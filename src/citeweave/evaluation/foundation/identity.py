@@ -25,12 +25,15 @@ class IdentityError(ValueError):
 class CertificationBinding(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     release_commit: str = Field(pattern=r"^[0-9a-f]{40}$")
-    profile: Literal["CONTROLLED_PRODUCT_E0", "E1A_PROVIDER_FREE", "E1B_PROVIDER_FREE"] = (
+    profile: Literal["CONTROLLED_PRODUCT_E0", "E1A_PROVIDER_FREE", "E1B_PROVIDER_FREE", "E2_REAL_RAG"] = (
         "CONTROLLED_PRODUCT_E0"
     )
-    adapter: Literal["conversation-public-api-v1", "source-range-review-v1", "real-components-v1"] = (
-        "conversation-public-api-v1"
-    )
+    adapter: Literal[
+        "conversation-public-api-v1",
+        "source-range-review-v1",
+        "real-components-v1",
+        "production-runtime-e2-v1",
+    ] = "conversation-public-api-v1"
     fixture_sha256: Sha256
     dataset_sha256: Sha256
     rubric_sha256: Sha256
@@ -43,6 +46,7 @@ class CertificationBinding(BaseModel):
             "CONTROLLED_PRODUCT_E0": "conversation-public-api-v1",
             "E1A_PROVIDER_FREE": "source-range-review-v1",
             "E1B_PROVIDER_FREE": "real-components-v1",
+            "E2_REAL_RAG": "production-runtime-e2-v1",
         }
         if self.adapter != expected[self.profile]:
             raise ValueError("certification_profile_adapter_mismatch")

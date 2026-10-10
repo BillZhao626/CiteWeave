@@ -25,6 +25,57 @@ packets stay ignored. This entry does not relicense third-party content, establi
 Human Gold, or broaden the publication allowlist. Parser success alone does not
 prove scientific-table/column/figure reading correctness.
 
+## E2 local Development sources
+
+E2 reuses the four exposed E1-B originals and the existing exposed RFC2616 PDF,
+and adds the following original public PDFs. Exact bytes, immutable source
+versions and rights tags are retained in the ignored E2 source manifest. Raw
+PDFs, full extracts, page renders, Provider content and review packets remain
+excluded from publication. Authored questions and paraphrases are commentary;
+the original CiteWeave MIT license does not relicense source material.
+
+- R. Fielding, J. Gettys, J. Mogul, H. Frystyk, L. Masinter, P. Leach and
+  T. Berners-Lee (June1999), *Hypertext Transfer Protocol -- HTTP/1.1*,
+  [RFC2616](https://www.rfc-editor.org/info/rfc2616),
+  [DOI](https://doi.org/10.17487/RFC2616).
+  SHA256 `cc3c00b9605ff8603ab71aab5e985b956970af7d2d8b9c3e33f54d7bb1e75f05`.
+  Copyright1999 The Internet Society. The original document's copyright and
+  permission notices are preserved. It is a historical edition used for explicit
+  version comparison, not a statement of current HTTP requirements.
+- R. Fielding, M. Nottingham and J. Reschke, editors (June2022), *HTTP Caching*,
+  [RFC9111](https://www.rfc-editor.org/info/rfc9111),
+  [DOI](https://doi.org/10.17487/RFC9111),
+  [official PDF](https://www.rfc-editor.org/rfc/rfc9111.pdf).
+  SHA256 `2663227a94ec8a81892a02f5697fc15c578571cdee96407adb5c60a60236c76f`.
+  Copyright2022 IETF Trust and the identified authors; subject to BCP78 and
+  the applicable [IETF Trust provisions](https://trustee.ietf.org/documents/trust-legal-provisions/).
+  Both RFCs are used under their original notices and the
+  [RFC Editor use policy](https://www.rfc-editor.org/series/rfc-use/).
+  The original editions are preserved without modification. No extracted Code
+  Components are adopted into the implementation.
+- Mark N. Landers and Jaime A. Painter (April2007), *How Much Water Is in the
+  Apalachicola, Chattahoochee, and Flint Rivers, and How Much Is Used?*,
+  U.S. Geological Survey [Fact Sheet2007-3034](https://pubs.usgs.gov/fs/2007/3034/),
+  [official PDF](https://pubs.usgs.gov/fs/2007/3034/pdf/fs2007-3034.pdf).
+  SHA256 `56730a636acb90c337f2b3d6df0371760d1b80bf53752a3d26454993a14d785b`.
+  The [USGS publication policy](https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted)
+  permits USGS-authored information with credit and retains exceptions for
+  third-party material. Only explicit authored prose supports provisional Gold;
+  maps, photographs and graphics are not redistributed or adopted as visual
+  evidence. Source-page review remains necessary for multi-column glyph lines.
+
+Thomas C. Winter, Judson W. Harvey, O. Lehn Franke and William M. Alley (1998),
+*Ground Water and Surface Water: A Single Resource*, USGS
+[Circular1139](https://pubs.usgs.gov/circ/circ1139/), was also acquired from the
+official publisher under the same USGS rights boundary. Its original PDF is
+retained only in the ignored acquisition register, SHA256
+`36fd3c29a74a6783eff0bb54e3df6cd948ec03254f969352daad46a07262ecf5`.
+The unchanged production parser rejected it with
+`unsupported_glyph_to_codepoint_mapping` before task freeze. It contributes
+zero READY documents and zero scored turns; acquisition and parser exclusion
+remain visible in the E2 report. No third-party artwork from this candidate is
+adopted or redistributed.
+
 ## RFC 3339 embedded notice (verbatim)
 
 ```text

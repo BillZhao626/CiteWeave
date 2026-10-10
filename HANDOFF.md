@@ -1,4 +1,8 @@
-# Current task — V03 E1-B Real Component Verification, Gold Quality & Benchmark Readiness (started2026-10-09; delivered2026-10-10)
+# Current task — V03 E2 System-Level Semantic Quality Benchmark (started2026-10-10)
+
+Owner attached request separately authorizes finite Development-only real RAG, focused evaluation repairs and local logical commits. Historical E0-E1B frozen as c612fb241d083d8a4f314b8d2876457eb6101247 on codex/v03-e2-system-benchmark; no push. [E2 preregistration](docs/V03_E2_PREREGISTRATION.md), [ADR0036](docs/adr/0036-development-system-benchmark.md). IN_PROGRESS; HUMAN_GOLD_PENDING / JUDGE_CALIBRATION_PENDING. Actual model calls so far0. Read-only official/provider checks confirm Flash/V4.1, CNY available, current peak2/8 CNY per M; receipt ignored under .runtime/evaluation/e2/session-20261010. Exact owner DB receipt in components/owner.json; original19tables/44DBs/264collections snapshot captured before E2 writes. Session owns hidden gateway and only started exact original project PG/Qdrant containers. Restore all three after owned cleanup. No sealed/private or Agent work; no product strategy/Prompt/ledger/schema changes. All failures/UNKNOWN retained. Restore from actual campaign journal before considering any dispatch.
+
+# Previous task — V03 E1-B Real Component Verification, Gold Quality & Benchmark Readiness (started2026-10-09; delivered2026-10-10)
 
 Owner's attached E1-B request separately authorizes autonomous evaluation engineering,
 licensed public-source candidates, isolated real local PG/Qdrant/E5/BGE and provider-free

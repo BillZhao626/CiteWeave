@@ -23,6 +23,7 @@ CiteWeave 是面向技术文档的证据问答工作台。最新正式发布为 
 
 | 记录 | 阅读范围 |
 | --- | --- |
+| [E2 系统评测预注册](V03_E2_PREREGISTRATION.md) / [Development Benchmark](V03_E2_BENCHMARK.md) / [有界真实测量 ADR](adr/0036-development-system-benchmark.md) | 本轮冻结的真实产品执行、60任务族/68轮及费用准入；新 Gold 均为 PROVISIONAL，实际执行与语义结论以本轮收据和交付报告为准 |
 | [E1-B 真实组件与 Gold 质量](V03_E1B_REAL_COMPONENTS.md) / [Benchmark 准备](V03_E1B_BENCHMARK_READINESS.md) / [E2 预注册](V03_E1B_PREREGISTRATION.md) / [实际执行记录](V03_E1B_EXECUTION_LOG.md) | E1B_IMPLEMENTATION_COMPLETE / REAL_COMPONENT_VERIFIED；隔离真实摄取/检索与 Provisional 范围诊断已验证，Human Gold/Judge/正式认证仍待审 |
 | [真实组件验证 ADR](adr/0035-provider-free-real-component-verification.md) | 现有产品路径、精确双层冻结、委托观测、独立 Gold/语义边界；Human architecture review pending |
 | [E1-A 真实证据与有效性](V03_E1A_REAL_EVIDENCE.md) / [覆盖建设计划](V03_E1A_BENCHMARK_PLAN.md) / [人工审核与反例](V03_E1A_VALIDITY_AND_REVIEW.md) / [预注册](V03_E1A_PREREGISTRATION.md) | 上轮本地适配交付与当时 E1A_PARTIALLY_COMPLETE 状态；真实链路后续结果见 E1-B，Human Gold/语义判别仍未完成 |

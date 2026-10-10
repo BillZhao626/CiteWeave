@@ -9,6 +9,8 @@ CiteWeave 是面向技术文档的证据问答工作台。最新正式发布为 
 | [快速开始](QUICKSTART.md) | 锁定依赖、离线检查、隔离服务烟测、Windows 本地工作台、停止与备份 |
 | [架构与职责](ARCHITECTURE.md) | 查询与摄取、History/State 与 Current Evidence、数据权威、可靠性与检查页面 |
 | [API](API.md) | 当前会话、结果、Trace、Context、Publication 与 Operations 路由；生成类型 |
+| [Evaluation Core v1 Freeze Candidate](EVALUATION_CORE_V1_FREEZE.md) / [架构](EVALUATION_CORE_V1_ARCHITECTURE.md) / [契约](EVALUATION_CORE_V1_CONTRACT.md) / [指标](EVALUATION_CORE_V1_METRICS.md) | E3统一RAG/Agent工程核心；Human Gold/Judge/Benchmark认证仍PENDING |
+| [评测工作台操作](EVALUATION_CORE_V1_PLATFORM.md) / [验证与恢复记录](EVALUATION_CORE_V1_VALIDATION.md) / [E4 Gold/Judge交接](EVALUATION_E4_GOLD_JUDGE_READINESS.md) / [ADR0037](adr/0037-evaluation-core-v1-platform.md) | 离线重评分、版本比较、人工审核/校准导入、只读UI、隔离启动和正式科学准入 |
 | [运行可靠性](V02B_RUNTIME_RELIABILITY_M1.md) | 幂等、有限 retry、UNKNOWN、取消、fencing 与显式恢复的实现记录和验证 |
 | [可观察性与恢复](V02B_OPERATIONAL_OBSERVABILITY_M2.md) | 持久 Trace、阶段诊断、只读 inspection 与隔离恢复测试 |
 | [并发测量](V02B_CONCURRENCY_PERFORMANCE_M3.md) | SQLAlchemy Session/Connection Pool、PostgreSQL 共享读锁、本地合成测量及复现限制 |

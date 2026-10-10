@@ -33,6 +33,7 @@ def create_app(
     lab_root: Path | None = None,
     *,
     conversation_runtime: ConversationalRuntime | None = None,
+    evaluation_root: Path | None = None,
 ):
     admin_token = admin_token or settings().admin_token.get_secret_value()
     workspace_id = workspace_id or settings().workspace_id
@@ -71,6 +72,16 @@ def create_app(
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             origin_ok(request)
         return workspace_id
+
+    from citeweave.evaluation.foundation.workspace import WorkspaceSnapshot, read_snapshot
+
+    @app.get("/v1/evaluation-workspace", response_model=WorkspaceSnapshot)
+    def evaluation_workspace(workspace=Depends(principal)):
+        try:
+            return read_snapshot(evaluation_root or settings().evaluation_workspace_root, workspace)
+        except ValueError as exc:
+            code = str(exc)
+            raise HTTPException(404 if code == "evaluation_workspace_scope_mismatch" else 503, code) from None
 
     @app.middleware("http")
     async def identity(request, call_next):

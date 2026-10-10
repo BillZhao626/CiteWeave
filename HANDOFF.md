@@ -1,4 +1,61 @@
-# Current task — V03 E2 System-Level Semantic Quality Benchmark (started/delivered2026-10-10)
+# Current task — E3 Evaluation Core v1.0 (2026-10-10)
+
+**EVALUATION_CORE_V1_FREEZE_CANDIDATE** for final Human architecture review.
+EVAL_CORE_V1_ENGINEERING_READY / RAG_EVALUATOR_READY /
+AGENT_EVALUATOR_CONTRACT_READY / OFFLINE_REGRADING_VERIFIED /
+PLATFORM_WORKSPACE_VERIFIED. HUMAN_GOLD_PENDING / JUDGE_CALIBRATION_PENDING /
+BENCHMARK_CERTIFICATION_PENDING are independent and remain actual0/0/unverified.
+
+Owner's E3 full-goal authorization permitted autonomous provider-free engineering,
+synthetic Agent tool environments, public E2 archive analysis, local isolated services,
+React/FastAPI operations and safe local commits. It did not authorize paid calls,
+E2 retry/restart/UNKNOWN budget reuse, Sealed/private access, product ranking/Prompt/
+Acceptance/ledger changes, real Agent Runtime or push/PR/merge/tag/release.
+
+Start with [freeze and actual identities](docs/EVALUATION_CORE_V1_FREEZE.md),
+[architecture/scope audit](docs/EVALUATION_CORE_V1_ARCHITECTURE.md),
+[contract](docs/EVALUATION_CORE_V1_CONTRACT.md), [metrics](docs/EVALUATION_CORE_V1_METRICS.md),
+[validation/incident recovery](docs/EVALUATION_CORE_V1_VALIDATION.md),
+[operational workspace](docs/EVALUATION_CORE_V1_PLATFORM.md),
+[E4 actionable handoff](docs/EVALUATION_E4_GOLD_JUDGE_READINESS.md),
+[ADR0037](docs/adr/0037-evaluation-core-v1-platform.md),
+[versioned state](docs/EVALUATION_E3_STATE.json).
+
+Current local branch `codex/v03-e3-evaluation-core`; E3 candidate identity is in freeze
+manifest (final documentation is separate). E2 paid candidate remains e26fe4b, original
+manifest158157d2… unchanged. 540 original JSON file hashes retained; 68fullplan,
+60families,153provisional aspects,1Accepted/1UNKNOWN/66NOT_RUN,3historical calls and
+0.00635536CNY estimated/actualbillUNAVAILABLE preserved. E3 generated0paid calls.
+
+Shared Foundation now supports append-only ScoreRevision, exact rubric/metric refs,
+R1–R5 and A1–A5 vectors,16actual deterministic sandbox controls, Human Gold-only and
+answer review lifecycle, adjudication, blind Judge request/result/invalid/refusal import,
+paired/batch calibration, standards-compatible comparison and immutable feedback.
+Real E2 RRF cutoff and historical-origin rejection are provider-free regressions;
+formal semantic labels remain missing. Current Gold and score input Gold are separate
+UI identities. CLI review imports/new projections do not overwrite prior execution.
+
+Final engineering1120offlinePASS/462integrationDESELECTED,72frontendPASS; backend
+lint/format/scoped8-module type, generated types and frontend lint/type/build PASS.
+Actual6isolatedPG/browser checks PASS,14synthetic CLI workflow commands PASS,
+bounded workspace server auth/read/write-denial/ownedDBcleanup VERIFIED.
+No representative RAG/realAgent/Judge scientific conclusion from these controls.
+
+Initial browser fixture omission touched configured DB (3synthetic rows and automatic
+migration0005→0014). Before restoration full affected DB backup retained, new13tables
+proved empty, owned fixture rows identified, exact original19table hashes restored
+transactionally; fixed fixture/strongUUID assertion and subsequent6checks PASS.
+Final19table hashes/44DBs/264Qdrant config+pointcounts match original; pointcontents
+NOT_READ. Original33containers19volumes preserved, allstopped/running0, Docker Desktop
+stopped; only verified staleIPC endpoints backed up for engine recovery. No globalprune.
+
+Raw artifacts/failed runs/backup remain ignored under `.runtime/evaluation/e3/`;
+final roots/identity in freeze report. Application/package/API remains0.2.0. All E3
+work stays local; no publication. Next authorized work requires actual E4 reviewers,
+attestations, source split and separately precise Judge/model budget/deadlines; no
+automatic campaign. Human absence did not block engineering completion.
+
+# Previous task — V03 E2 System-Level Semantic Quality Benchmark (started/delivered2026-10-10)
 
 **E2_PARTIALLY_COMPLETE / PROVISIONAL_DIAGNOSTICS_ONLY / HUMAN_GOLD_PENDING /
 JUDGE_CALIBRATION_PENDING / INDEPENDENT_CONFIRMATION_PENDING.** Evaluation engineering,

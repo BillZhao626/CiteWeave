@@ -33,6 +33,7 @@ import { DocumentsPage, StructureView } from "./structure-view";
 import { BenchmarkPage } from "./benchmark-page";
 import { PublicationPage, ReliabilityPage } from "./publication-inspector";
 import { ContextPage } from "./context-inspector";
+import { EvaluationWorkspace } from "./evaluation-workspace";
 import "./index.css";
 import "./product-polish.css";
 import "./product-inspectors.css";
@@ -162,6 +163,9 @@ function Layout() {
           </NavLink>
         </nav>
         <nav className="ops-nav secondary-nav" aria-label="开发与管理">
+          <NavLink className="nav-item" to="/evaluation-workspace">
+            评测工作台
+          </NavLink>
           <NavLink className="nav-item" to="/evaluations">
             评测
           </NavLink>
@@ -343,6 +347,10 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="runtime/reliability" element={<ReliabilityPage />} />
             <Route path="runtime/context" element={<ContextPage />} />
             <Route path="evaluations" element={<EvaluationsPage />} />
+            <Route
+              path="evaluation-workspace"
+              element={<EvaluationWorkspace />}
+            />
             <Route path="evaluations/:id" element={<EvaluationDetail />} />
             <Route path="documents/:id/versions" element={<VersionsPage />} />
             <Route path="system" element={<SystemPage />} />

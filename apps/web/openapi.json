@@ -5,6 +5,29 @@
     "version": "0.2.0"
   },
   "paths": {
+    "/v1/evaluation-workspace": {
+      "get": {
+        "summary": "Evaluation Workspace",
+        "operationId": "evaluation_workspace_v1_evaluation_workspace_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSnapshot"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health/live": {
       "get": {
         "summary": "Live",
@@ -2935,6 +2958,33 @@
         ],
         "title": "Answer"
       },
+      "ArtifactRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Version"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "sha256"
+        ],
+        "title": "ArtifactRef"
+      },
       "ArtifactView": {
         "properties": {
           "id": {
@@ -3113,6 +3163,127 @@
           "status"
         ],
         "title": "BrokerView"
+      },
+      "CalibrationView": {
+        "properties": {
+          "human_gold": {
+            "type": "integer",
+            "title": "Human Gold"
+          },
+          "human_assessments": {
+            "type": "integer",
+            "title": "Human Assessments"
+          },
+          "judge_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Calls"
+          },
+          "judge_results": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "type": "array",
+            "title": "Judge Results",
+            "default": []
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_MEASURED",
+              "OBSERVED_INPUT_LABELS"
+            ],
+            "title": "Status"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "recall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall"
+          },
+          "f1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "F1"
+          },
+          "critical_miss_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critical Miss Rate"
+          },
+          "human_agreement": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Human Agreement"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "blind_queue": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blind Queue"
+          },
+          "certification": {
+            "type": "string",
+            "const": "PENDING",
+            "title": "Certification",
+            "default": "PENDING"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "human_gold",
+          "human_assessments",
+          "judge_calls",
+          "status",
+          "protocol",
+          "blind_queue"
+        ],
+        "title": "CalibrationView"
       },
       "CaseRuntime": {
         "properties": {
@@ -3403,6 +3574,53 @@
           "current_version"
         ],
         "title": "CollectionObservation"
+      },
+      "ComparisonView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "planned": {
+            "type": "integer",
+            "title": "Planned"
+          },
+          "common": {
+            "type": "integer",
+            "title": "Common"
+          },
+          "compatible": {
+            "type": "integer",
+            "title": "Compatible"
+          },
+          "measured_pairs": {
+            "type": "integer",
+            "title": "Measured Pairs"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "baseline",
+          "candidate",
+          "planned",
+          "common",
+          "compatible",
+          "measured_pairs",
+          "reason"
+        ],
+        "title": "ComparisonView"
       },
       "ContextInputScope": {
         "properties": {
@@ -5180,6 +5398,50 @@
         ],
         "title": "EvidenceSpan"
       },
+      "EvidenceView": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "source_version": {
+            "type": "string",
+            "title": "Source Version"
+          },
+          "document_version_id": {
+            "type": "string",
+            "title": "Document Version Id"
+          },
+          "block_id": {
+            "type": "string",
+            "title": "Block Id"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_id",
+          "source_version",
+          "document_version_id",
+          "block_id",
+          "start",
+          "end",
+          "sha256"
+        ],
+        "title": "EvidenceView"
+      },
       "GCDelete": {
         "properties": {
           "name": {
@@ -5701,6 +5963,93 @@
           "token"
         ],
         "title": "Login"
+      },
+      "MetricDefinition": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Version"
+          },
+          "layer": {
+            "type": "string",
+            "pattern": "^(R[1-5]|A[1-5])$",
+            "title": "Layer"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "ratio",
+              "count",
+              "ms",
+              "tokens",
+              "CNY"
+            ],
+            "title": "Unit"
+          },
+          "denominator": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Denominator"
+          },
+          "applicability": {
+            "type": "string",
+            "enum": [
+              "RAG",
+              "AGENT",
+              "BOTH"
+            ],
+            "title": "Applicability"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "higher",
+              "lower",
+              "descriptive"
+            ],
+            "title": "Direction"
+          },
+          "evidence_level": {
+            "type": "string",
+            "enum": [
+              "RULE",
+              "SEMANTIC",
+              "PROVISIONAL_RANGE"
+            ],
+            "title": "Evidence Level"
+          },
+          "implementation_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Implementation Sha256"
+          },
+          "missing_policy": {
+            "type": "string",
+            "const": "retain_planned_not_pass",
+            "title": "Missing Policy",
+            "default": "retain_planned_not_pass"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "layer",
+          "unit",
+          "denominator",
+          "applicability",
+          "direction",
+          "evidence_level",
+          "implementation_sha256"
+        ],
+        "title": "MetricDefinition"
       },
       "NodeContext": {
         "properties": {
@@ -6357,6 +6706,42 @@
           "price_revision"
         ],
         "title": "ProviderDiagnostic"
+      },
+      "ProvisionalDiagnostic": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "title": "Metric"
+          },
+          "numerator": {
+            "type": "integer",
+            "title": "Numerator"
+          },
+          "denominator": {
+            "type": "integer",
+            "title": "Denominator"
+          },
+          "origin": {
+            "type": "string",
+            "const": "PROVISIONAL_AI_REVIEW",
+            "title": "Origin",
+            "default": "PROVISIONAL_AI_REVIEW"
+          },
+          "formal": {
+            "type": "boolean",
+            "const": false,
+            "title": "Formal",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "metric",
+          "numerator",
+          "denominator"
+        ],
+        "title": "ProvisionalDiagnostic"
       },
       "PublicConversation": {
         "properties": {
@@ -7410,6 +7795,107 @@
         ],
         "title": "Scope"
       },
+      "Score": {
+        "properties": {
+          "metric_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Metric Id"
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Revision"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "MEASURED",
+              "MISSING",
+              "N/A",
+              "UNCERTAIN",
+              "INVALID"
+            ],
+            "title": "Status"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "RULE",
+              "HUMAN",
+              "JUDGE"
+            ],
+            "title": "Method"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Refs",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "metric_id",
+          "revision",
+          "status",
+          "unit",
+          "method"
+        ],
+        "title": "Score"
+      },
       "ServiceObservation": {
         "properties": {
           "component": {
@@ -7986,6 +8472,242 @@
         ],
         "title": "TableCell"
       },
+      "TaskView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RAG",
+              "AGENT"
+            ],
+            "title": "Kind"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Question"
+          },
+          "dimensions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dimensions"
+          },
+          "source_clusters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Clusters"
+          },
+          "difficulty": {
+            "type": "string",
+            "title": "Difficulty"
+          },
+          "execution_status": {
+            "type": "string",
+            "title": "Execution Status"
+          },
+          "evidence_level": {
+            "type": "string",
+            "enum": [
+              "REAL_E2",
+              "GOLD_ONLY",
+              "SYNTHETIC_AGENT_ENGINEERING",
+              "SYNTHETIC_RAG_ENGINEERING"
+            ],
+            "title": "Evidence Level"
+          },
+          "gold_status": {
+            "type": "string",
+            "title": "Gold Status"
+          },
+          "review_status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "IMPORTED_HUMAN",
+              "DISAGREEMENT_PENDING",
+              "ADJUDICATED"
+            ],
+            "title": "Review Status",
+            "default": "PENDING"
+          },
+          "output_available": {
+            "type": "boolean",
+            "title": "Output Available"
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rubric": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/Score"
+            },
+            "type": "array",
+            "title": "Scores"
+          },
+          "failure_categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Failure Categories"
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/TraceView"
+            },
+            "type": "array",
+            "title": "Trace",
+            "default": []
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceView"
+            },
+            "type": "array",
+            "title": "Evidence",
+            "default": []
+          },
+          "elapsed_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elapsed Ms"
+          },
+          "estimated_cny": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cny"
+          },
+          "provider_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Calls"
+          },
+          "provisional": {
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalDiagnostic"
+            },
+            "type": "array",
+            "title": "Provisional",
+            "default": []
+          },
+          "review_imports": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "type": "array",
+            "title": "Review Imports",
+            "default": []
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score_gold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "family",
+          "kind",
+          "question",
+          "dimensions",
+          "source_clusters",
+          "difficulty",
+          "execution_status",
+          "evidence_level",
+          "gold_status",
+          "output_available",
+          "execution",
+          "score_revision",
+          "rubric",
+          "scores",
+          "failure_categories"
+        ],
+        "title": "TaskView"
+      },
       "TextSpan": {
         "properties": {
           "start": {
@@ -8222,6 +8944,51 @@
         ],
         "title": "TimelineItem"
       },
+      "TraceView": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          },
+          "candidate_count": {
+            "type": "integer",
+            "title": "Candidate Count"
+          },
+          "necessary_groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Necessary Groups",
+            "default": []
+          },
+          "lost_groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lost Groups",
+            "default": []
+          },
+          "trace_sha256": {
+            "type": "string",
+            "title": "Trace Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage",
+          "complete",
+          "candidate_count",
+          "trace_sha256"
+        ],
+        "title": "TraceView"
+      },
       "TurnSubmit": {
         "properties": {
           "question": {
@@ -8432,6 +9199,103 @@
           "versions"
         ],
         "title": "VersionList"
+      },
+      "WorkspaceSnapshot": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "const": "evaluation-workspace-v1",
+            "title": "Revision",
+            "default": "evaluation-workspace-v1"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "real_planned": {
+            "type": "integer",
+            "title": "Real Planned"
+          },
+          "real_families": {
+            "type": "integer",
+            "title": "Real Families"
+          },
+          "real_statuses": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Real Statuses"
+          },
+          "scientific_status": {
+            "type": "string",
+            "const": "PROVISIONAL_DIAGNOSTICS_ONLY",
+            "title": "Scientific Status"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskView"
+            },
+            "type": "array",
+            "title": "Tasks"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonView"
+            },
+            "type": "array",
+            "title": "Comparisons"
+          },
+          "calibration": {
+            "$ref": "#/components/schemas/CalibrationView"
+          },
+          "provider_calls_this_run": {
+            "type": "integer",
+            "const": 0,
+            "title": "Provider Calls This Run",
+            "default": 0
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricDefinition"
+            },
+            "type": "array",
+            "title": "Metrics",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "id",
+          "version",
+          "dataset",
+          "experiment",
+          "real_planned",
+          "real_families",
+          "real_statuses",
+          "scientific_status",
+          "tasks",
+          "comparisons",
+          "calibration"
+        ],
+        "title": "WorkspaceSnapshot"
       }
     },
     "securitySchemes": {

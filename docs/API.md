@@ -4,6 +4,10 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 
 使用本机 workspace Bearer token 或同源 HttpOnly session cookie。写请求使用 cookie 时必须同源；提供商凭据始终保留在服务器。所有业务读取按 workspace 和固定来源版本授权。
 
+## Evaluation Workspace
+
+`GET /v1/evaluation-workspace` 返回 Pydantic/OpenAPI 定义的 `WorkspaceSnapshot`，使用相同认证与 workspace scope。它只读取显式配置的 `CW_EVALUATION_WORKSPACE_ROOT/workspace.json`，展示冻结任务、分层指标、比较、审核、校准、Trace/Evidence元数据及版本；不暴露原忽略目录、全文、Provider请求或凭据。未配置/无效投影503，scope不符404，未认证401。评测审核没有写API；使用版本绑定CLI追加新投影。安全的自有UUID数据库启动器及操作流程见 [Evaluation Platform](EVALUATION_CORE_V1_PLATFORM.md)。
+
 ## Conversation / Turn / Run
 
 | 操作 | 路由与语义 |

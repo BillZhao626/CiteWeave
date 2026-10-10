@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/v1/evaluation-workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluation Workspace */
+        get: operations["evaluation_workspace_v1_evaluation_workspace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -874,6 +891,15 @@ export interface components {
              */
             actual_cost: "unavailable";
         };
+        /** ArtifactRef */
+        ArtifactRef: {
+            /** Id */
+            id: string;
+            /** Version */
+            version: string;
+            /** Sha256 */
+            sha256: string;
+        };
         /** ArtifactView */
         ArtifactView: {
             /**
@@ -953,6 +979,44 @@ export interface components {
             role: string;
             /** Task Names */
             task_names?: string[];
+        };
+        /** CalibrationView */
+        CalibrationView: {
+            /** Human Gold */
+            human_gold: number;
+            /** Human Assessments */
+            human_assessments: number;
+            /** Judge Calls */
+            judge_calls: number | null;
+            /**
+             * Judge Results
+             * @default []
+             */
+            judge_results: components["schemas"]["ArtifactRef"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NOT_MEASURED" | "OBSERVED_INPUT_LABELS";
+            /** Precision */
+            precision?: number | null;
+            /** Recall */
+            recall?: number | null;
+            /** F1 */
+            f1?: number | null;
+            /** Critical Miss Rate */
+            critical_miss_rate?: number | null;
+            /** Human Agreement */
+            human_agreement?: number | null;
+            protocol: components["schemas"]["ArtifactRef"];
+            /** Blind Queue */
+            blind_queue: string[];
+            /**
+             * Certification
+             * @default PENDING
+             * @constant
+             */
+            certification: "PENDING";
         };
         /** CaseRuntime */
         CaseRuntime: {
@@ -1099,6 +1163,23 @@ export interface components {
              * @default false
              */
             observed: boolean;
+        };
+        /** ComparisonView */
+        ComparisonView: {
+            /** Id */
+            id: string;
+            baseline: components["schemas"]["ArtifactRef"];
+            candidate: components["schemas"]["ArtifactRef"];
+            /** Planned */
+            planned: number;
+            /** Common */
+            common: number;
+            /** Compatible */
+            compatible: number;
+            /** Measured Pairs */
+            measured_pairs: number;
+            /** Reason */
+            reason: string;
         };
         /**
          * ContextInputScope
@@ -1740,6 +1821,23 @@ export interface components {
              */
             support_status: "not_assessed";
         };
+        /** EvidenceView */
+        EvidenceView: {
+            /** Source Id */
+            source_id: string;
+            /** Source Version */
+            source_version: string;
+            /** Document Version Id */
+            document_version_id: string;
+            /** Block Id */
+            block_id: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Sha256 */
+            sha256: string;
+        };
         /** GCDelete */
         GCDelete: {
             /** Name */
@@ -1950,6 +2048,45 @@ export interface components {
              * Format: password
              */
             token: string;
+        };
+        /** MetricDefinition */
+        MetricDefinition: {
+            /** Id */
+            id: string;
+            /** Version */
+            version: string;
+            /** Layer */
+            layer: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "ratio" | "count" | "ms" | "tokens" | "CNY";
+            /** Denominator */
+            denominator: string;
+            /**
+             * Applicability
+             * @enum {string}
+             */
+            applicability: "RAG" | "AGENT" | "BOTH";
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "higher" | "lower" | "descriptive";
+            /**
+             * Evidence Level
+             * @enum {string}
+             */
+            evidence_level: "RULE" | "SEMANTIC" | "PROVISIONAL_RANGE";
+            /** Implementation Sha256 */
+            implementation_sha256: string;
+            /**
+             * Missing Policy
+             * @default retain_planned_not_pass
+             * @constant
+             */
+            missing_policy: "retain_planned_not_pass";
         };
         /** NodeContext */
         NodeContext: {
@@ -2185,6 +2322,27 @@ export interface components {
             estimated_yuan: string | null;
             /** Price Revision */
             price_revision: string | null;
+        };
+        /** ProvisionalDiagnostic */
+        ProvisionalDiagnostic: {
+            /** Metric */
+            metric: string;
+            /** Numerator */
+            numerator: number;
+            /** Denominator */
+            denominator: number;
+            /**
+             * Origin
+             * @default PROVISIONAL_AI_REVIEW
+             * @constant
+             */
+            origin: "PROVISIONAL_AI_REVIEW";
+            /**
+             * Formal
+             * @default false
+             * @constant
+             */
+            formal: false;
         };
         /** PublicConversation */
         PublicConversation: {
@@ -2543,6 +2701,38 @@ export interface components {
              */
             revision_id: string;
         };
+        /** Score */
+        Score: {
+            /** Metric Id */
+            metric_id: string;
+            /** Revision */
+            revision: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "MEASURED" | "MISSING" | "N/A" | "UNCERTAIN" | "INVALID";
+            /** Numerator */
+            numerator?: number | null;
+            /** Denominator */
+            denominator?: number | null;
+            /** Value */
+            value?: number | null;
+            /** Unit */
+            unit: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "RULE" | "HUMAN" | "JUDGE";
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Evidence Refs
+             * @default []
+             */
+            evidence_refs: string[];
+        };
         /** ServiceObservation */
         ServiceObservation: {
             /**
@@ -2778,6 +2968,79 @@ export interface components {
             /** Column Header */
             column_header: string;
         };
+        /** TaskView */
+        TaskView: {
+            /** Id */
+            id: string;
+            /** Family */
+            family: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "RAG" | "AGENT";
+            /** Question */
+            question: string;
+            /** Dimensions */
+            dimensions: string[];
+            /** Source Clusters */
+            source_clusters: string[];
+            /** Difficulty */
+            difficulty: string;
+            /** Execution Status */
+            execution_status: string;
+            /**
+             * Evidence Level
+             * @enum {string}
+             */
+            evidence_level: "REAL_E2" | "GOLD_ONLY" | "SYNTHETIC_AGENT_ENGINEERING" | "SYNTHETIC_RAG_ENGINEERING";
+            /** Gold Status */
+            gold_status: string;
+            /**
+             * Review Status
+             * @default PENDING
+             * @enum {string}
+             */
+            review_status: "PENDING" | "IMPORTED_HUMAN" | "DISAGREEMENT_PENDING" | "ADJUDICATED";
+            /** Output Available */
+            output_available: boolean;
+            execution: components["schemas"]["ArtifactRef"] | null;
+            score_revision: components["schemas"]["ArtifactRef"] | null;
+            rubric: components["schemas"]["ArtifactRef"] | null;
+            /** Scores */
+            scores: components["schemas"]["Score"][];
+            /** Failure Categories */
+            failure_categories: string[];
+            /**
+             * Trace
+             * @default []
+             */
+            trace: components["schemas"]["TraceView"][];
+            /**
+             * Evidence
+             * @default []
+             */
+            evidence: components["schemas"]["EvidenceView"][];
+            /** Elapsed Ms */
+            elapsed_ms?: number | null;
+            /** Estimated Cny */
+            estimated_cny?: number | null;
+            /** Provider Calls */
+            provider_calls?: number | null;
+            /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalDiagnostic"][];
+            /**
+             * Review Imports
+             * @default []
+             */
+            review_imports: components["schemas"]["ArtifactRef"][];
+            task?: components["schemas"]["ArtifactRef"] | null;
+            gold?: components["schemas"]["ArtifactRef"] | null;
+            score_gold?: components["schemas"]["ArtifactRef"] | null;
+        };
         /** TextSpan */
         TextSpan: {
             /** Start */
@@ -2830,6 +3093,27 @@ export interface components {
             error_code?: string | null;
             /** Error Category */
             error_category?: ("admission" | "validation" | "database_transaction" | "retrieval" | "provider_known_safe" | "provider_unknown" | "provider_permanent" | "cancellation" | "deadline" | "reconciliation" | "stale_fenced" | "internal_invariant") | null;
+        };
+        /** TraceView */
+        TraceView: {
+            /** Stage */
+            stage: string;
+            /** Complete */
+            complete: boolean;
+            /** Candidate Count */
+            candidate_count: number;
+            /**
+             * Necessary Groups
+             * @default []
+             */
+            necessary_groups: string[];
+            /**
+             * Lost Groups
+             * @default []
+             */
+            lost_groups: string[];
+            /** Trace Sha256 */
+            trace_sha256: string;
         };
         /** TurnSubmit */
         TurnSubmit: {
@@ -2912,6 +3196,55 @@ export interface components {
             /** Versions */
             versions: components["schemas"]["Version"][];
         };
+        /** WorkspaceSnapshot */
+        WorkspaceSnapshot: {
+            /**
+             * Revision
+             * @default evaluation-workspace-v1
+             * @constant
+             */
+            revision: "evaluation-workspace-v1";
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+            /** Id */
+            id: string;
+            /** Version */
+            version: string;
+            dataset: components["schemas"]["ArtifactRef"];
+            experiment: components["schemas"]["ArtifactRef"];
+            /** Real Planned */
+            real_planned: number;
+            /** Real Families */
+            real_families: number;
+            /** Real Statuses */
+            real_statuses: {
+                [key: string]: number;
+            };
+            /**
+             * Scientific Status
+             * @constant
+             */
+            scientific_status: "PROVISIONAL_DIAGNOSTICS_ONLY";
+            /** Tasks */
+            tasks: components["schemas"]["TaskView"][];
+            /** Comparisons */
+            comparisons: components["schemas"]["ComparisonView"][];
+            calibration: components["schemas"]["CalibrationView"];
+            /**
+             * Provider Calls This Run
+             * @default 0
+             * @constant
+             */
+            provider_calls_this_run: 0;
+            /**
+             * Metrics
+             * @default []
+             */
+            metrics: components["schemas"]["MetricDefinition"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -2921,6 +3254,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    evaluation_workspace_v1_evaluation_workspace_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSnapshot"];
+                };
+            };
+        };
+    };
     live_health_live_get: {
         parameters: {
             query?: never;

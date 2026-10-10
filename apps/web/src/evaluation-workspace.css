@@ -1,0 +1,185 @@
+.eval-workspace {
+  padding: 36px;
+  max-width: 1600px;
+  margin: auto;
+}
+.eval-workspace h1 {
+  margin: 8px 0;
+}
+.eval-banner {
+  padding: 14px 18px;
+  background: #fff5df;
+  border: 1px solid #e4cf9b;
+  border-radius: 10px;
+  margin: 20px 0;
+  color: #6b4d12;
+}
+.eval-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.eval-stat-grid > div,
+.eval-summary-grid > article,
+.eval-columns > article,
+.eval-columns > aside {
+  background: white;
+  border: 1px solid #dfe4e2;
+  border-radius: 12px;
+  padding: 20px;
+}
+.eval-stat-grid strong {
+  display: block;
+  font-size: 30px;
+}
+.eval-stat-grid span {
+  color: #576963;
+  font-size: 13px;
+}
+.eval-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 20px 0;
+}
+.eval-workspace h2 {
+  font-size: 18px;
+  margin-top: 0;
+}
+.eval-workspace h3 {
+  font-size: 14px;
+}
+.eval-workspace details {
+  border-top: 1px solid #e5e9e7;
+  padding: 12px 0;
+}
+.eval-workspace summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.eval-workspace code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.eval-review-link {
+  display: block;
+  border: 0;
+  background: transparent;
+  color: #17634c;
+  text-align: left;
+  padding: 8px;
+  cursor: pointer;
+}
+.eval-filters {
+  display: flex;
+  gap: 16px;
+  margin: 20px 0;
+}
+.eval-filters label {
+  flex: 1;
+  font-size: 13px;
+}
+.eval-filters select,
+.eval-filters input {
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px;
+  border: 1px solid #ccd6d0;
+  border-radius: 6px;
+  background: white;
+}
+.eval-columns {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 16px;
+}
+.eval-task-list {
+  max-height: 750px;
+  overflow: auto;
+}
+.eval-task-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #e1e7e3;
+  background: white;
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.eval-task-list button.selected {
+  background: #eaf5ef;
+  border-color: #31785a;
+}
+.eval-task-list strong,
+.eval-task-list span,
+.eval-task-list small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.eval-task-list span,
+.eval-task-list small {
+  font-size: 11px;
+  margin-top: 6px;
+  color: #586960;
+}
+.eval-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border-bottom: 1px solid #ddd;
+  margin: 20px 0;
+}
+.eval-tabs button {
+  border: none;
+  background: transparent;
+  padding: 12px 10px;
+  cursor: pointer;
+}
+.eval-tabs button[aria-selected="true"] {
+  border-bottom: 3px solid #23634b;
+  font-weight: 600;
+}
+.eval-table-wrap {
+  overflow: auto;
+}
+.eval-workspace table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.eval-workspace th,
+.eval-workspace td {
+  padding: 12px 6px;
+  text-align: left;
+  border-bottom: 1px solid #e3e7e5;
+  vertical-align: top;
+}
+.eval-workspace td small {
+  display: block;
+  color: #68746c;
+  font-size: 11px;
+  margin-top: 5px;
+  max-width: 330px;
+}
+@media (max-width: 1100px) {
+  .eval-columns {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .eval-stat-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .eval-summary-grid,
+  .eval-columns {
+    grid-template-columns: 1fr;
+  }
+  .eval-filters {
+    flex-wrap: wrap;
+  }
+  .eval-task-list {
+    max-height: 300px;
+  }
+}

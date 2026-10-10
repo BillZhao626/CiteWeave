@@ -1,0 +1,34 @@
+{
+  "revision": "e3-work-state-v1",
+  "status": "ENGINEERING_GATES_PASSED_FINAL_CERTIFICATE_PENDING",
+  "baseline_commit": "6df1e3e",
+  "e2_candidate": "e26fe4b",
+  "authority": "Owner E3 prompt; provider-free; local commits; no publication",
+  "milestones": {
+    "scope_audit": "COMPLETE",
+    "shared_scoring_and_agent": "COMPLETE",
+    "review_judge_regrading_comparison": "COMPLETE",
+    "workspace_and_operation": "COMPLETE",
+    "gates_and_freeze": "FINAL_IDENTITY_PENDING"
+  },
+  "scientific": {
+    "human_gold": "PENDING",
+    "judge_calibration": "PENDING",
+    "benchmark_certification": "PENDING"
+  },
+  "resume": "Read E3 state and current HANDOFF; preserve E2 receipts; finish all engineering gates before freeze candidate.",
+  "branch": "codex/v03-e3-evaluation-core",
+  "code_candidate": null,
+  "final_run": ".runtime/evaluation/e3/freeze-run-01/",
+  "validation": {
+    "backend_offline_pass": 1120,
+    "integration_deselected": 462,
+    "frontend_pass": 72,
+    "isolated_pg_browser_pass": 6,
+    "synthetic_cli_commands": 14,
+    "agent_scenarios": 16,
+    "paid_calls": 0,
+    "scope_incident": "RESTORED_EXACT_ORIGINAL_HASHES",
+    "resources": "ORIGINAL_MATCH_AND_ALL_STOPPED"
+  }
+}

@@ -22,7 +22,16 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "ruff>=0.11,<1", "reportlab>=4,<5", "pdfplumber>=0.11,<1", "pypdf>=5,<7", "pypdfium2>=4,<6", "psutil>=6,<8"]
+dev = [
+    "pytest>=8,<10",
+    "ruff>=0.11,<1",
+    "reportlab>=4,<5",
+    "pdfplumber>=0.11,<1",
+    "pypdf>=5,<7",
+    "pypdfium2>=4,<6",
+    "psutil>=6,<8",
+    "mypy>=1.18,<2",
+]
 
 [project.optional-dependencies]
 models = ["sentence-transformers>=3,<6", "huggingface-hub>=0.28,<2"]
@@ -38,6 +47,21 @@ packages = ["src/citeweave"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 markers = ["integration: needs isolated CiteWeave services"]
+
+[tool.mypy]
+files = [
+  "src/citeweave/evaluation/foundation/core.py",
+  "src/citeweave/evaluation/foundation/agent_evaluator.py",
+  "src/citeweave/evaluation/foundation/hybrid.py",
+  "src/citeweave/evaluation/foundation/comparison_v1.py",
+  "src/citeweave/evaluation/foundation/e2_regrading.py",
+  "src/citeweave/evaluation/foundation/workspace.py",
+  "src/citeweave/evaluation/foundation/platform_run.py",
+  "src/citeweave/evaluation/foundation/workspace_review.py",
+]
+follow_imports = "skip"
+ignore_missing_imports = true
+check_untyped_defs = true
 
 [tool.ruff]
 target-version = "py312"

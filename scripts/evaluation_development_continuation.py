@@ -44,12 +44,12 @@ from citeweave.trace import runtime_config
 
 
 def run(output, source_commit):
-    old = load(ROOT_RUN / "pilot-04/manifest.json")
-    prior = load(ROOT_RUN / "pilot-04/pilot-summary.json")
+    old = load(ROOT_RUN / "pilot-05/manifest.json")
+    prior = load(ROOT_RUN / "pilot-05/pilot-summary.json")
     if prior["planned"] != 10 or prior["attempted"] > 10:
         raise ValueError("development_turn_ceiling_identity_conflict")
     parent = CampaignBudget(
-        ROOT_RUN / "pilot-04/budget", CampaignGrant.model_validate(load(ROOT_RUN / "pilot-04/grant.json"))
+        ROOT_RUN / "pilot-05/budget", CampaignGrant.model_validate(load(ROOT_RUN / "pilot-05/grant.json"))
     )
     parent_rows = parent.evidence()
     if any(s in {"RESERVED", "DISPATCHED", "UNKNOWN"} for s in parent.summary()["states"].values()):

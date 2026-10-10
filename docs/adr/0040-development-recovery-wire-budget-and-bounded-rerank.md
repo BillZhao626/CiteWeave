@@ -5,9 +5,10 @@
 Development reference Gold and UNCALIBRATED Judge do not change Core certification.
 
 Observed E2 and E4BC traces lose the second RFC2119 definition line at RRF→pool:
-Dense29/RRF41 is outside the fixed20; deduplication is by child identity, not by
-semantic necessary group. BGE never sees that child. Parent expansion cannot
-recover a missing sibling when the PDF structure assigns a different Parent.
+E2 Dense29/RRF41 and E4BC RRF42 are outside the fixed20; deduplication is by child identity, not by
+semantic necessary group. BGE never sees that child. The E4BC two definition
+children share a Parent, but its FALLBACK_PAGE confidence makes expansion seed-only;
+sharing a Parent therefore does not recover the excluded sibling.
 Falsifier: exact witness already in the20 supplied child texts, or a60 candidate
 ablation still fails to admit it. Test pool60 using three sequential <=20 gateway
 batches, identical scores/text membership and a shared10s stage bound. Only

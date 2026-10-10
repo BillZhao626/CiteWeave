@@ -165,6 +165,10 @@ def stop_reason(record):
     return None
 
 
+def write_bindings(store, bindings):
+    store.write("bindings", [b.model_dump(mode="json") for b in bindings])
+
+
 def snapshot_collections(client):
     return {
         c.name: dict(
@@ -336,9 +340,21 @@ def run(prepared, output, tokenizer, source_commit):
                             dict(workspace_id=str(workspace), kb_id=str(kb.id), version_id=str(version.id)),
                         )
                     bindings.append(binding)
+                    store.write(
+                        "index-verification-" + source.id,
+                        dict(
+                            collection=index.name,
+                            child_count=len(draft["children"]),
+                            version_id=str(upload.version.id),
+                            authority="POSTGRESQL_READY_AND_EXACT_EXTERNAL_CHILD_VERIFICATION",
+                        ),
+                    )
                     store.write("binding-" + source.id, binding)
-                    print(json.dumps(dict(source=source.id, status="READY")), flush=True)
-                store.write("bindings", bindings)
+                    print(
+                        json.dumps(dict(source=source.id, status="READY", children=len(draft["children"]))),
+                        flush=True,
+                    )
+                write_bindings(store, bindings)
                 deadline = min(
                     datetime.now(timezone.utc) + timedelta(minutes=30),
                     datetime(2026, 10, 10, 15, 59, tzinfo=timezone.utc),
@@ -422,6 +438,9 @@ def run(prepared, output, tokenizer, source_commit):
                     records.append(record)
                     previous[task_id] = record
                     print(json.dumps(dict(task=task_id, status=record["status"], stop=stop)), flush=True)
+            except Exception as exc:
+                stop = "local_" + type(exc).__name__.lower()
+                raise
             finally:
                 cleanup_indices(owner, jobs, before, external.client, store)
         store.write("cleanup-complete", dict(uuid_database_removed=True, original_collections_unchanged=True))
@@ -466,6 +485,13 @@ def main():
         if isinstance(exc, ValueError) and re.fullmatch(r"e4bc_[a-z_]{1,100}", str(exc)):
             code = str(exc)
         receipt = dict(status="STOPPED", error_class=type(exc).__name__, error_code=code)
+        receipt["frames"] = []
+        tb = exc.__traceback__
+        while tb:
+            frame = Path(tb.tb_frame.f_code.co_filename).resolve()
+            if frame.is_relative_to(ROOT):
+                receipt["frames"].append(dict(file=frame.relative_to(ROOT).as_posix(), line=tb.tb_lineno))
+            tb = tb.tb_next
         if args.output.is_dir() and not (args.output / "failure.json").exists():
             LocalStore(args.output).write("failure", receipt)
         print(json.dumps(receipt))

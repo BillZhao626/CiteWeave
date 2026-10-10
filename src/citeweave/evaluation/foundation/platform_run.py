@@ -170,14 +170,14 @@ def definitions(scores, *, agent=False):
 
 def core_rubric():
     rag = tuple(
-        Score(metric_id=name, revision="2", status="MISSING", unit="ratio", method="RULE")
+        Score(metric_id=name, revision="3", status="MISSING", unit="ratio", method="RULE")
         for name in (*RAG_RULE_NAMES, *SEMANTIC_LAYERS)
     )
     scenario = agent_control_scenarios()[0]
     agent = current_scores(evaluate_agent(scenario, run_sandbox(scenario)))
     return Rubric(
         id="evaluation-core-rubric",
-        version="2",
+        version="3",
         metric_refs=tuple(artifact_ref(d) for d in (*definitions(rag), *definitions(agent, agent=True))),
         critical_errors=("context_support", "source_attribution", "authorization", "agent_task_success"),
         review_policy=json.dumps(
@@ -193,8 +193,8 @@ def core_rubric():
 
 
 def current_scores(scores):
-    """New E3-Final scorer identity; historical scores keep their original versions."""
-    return tuple(s.model_copy(update={"revision": "2"}) for s in scores)
+    """E4BC origin extension has new source identity; historical v2 stays frozen."""
+    return tuple(s.model_copy(update={"revision": "3"}) for s in scores)
 
 
 def actual_review_plan(archive):

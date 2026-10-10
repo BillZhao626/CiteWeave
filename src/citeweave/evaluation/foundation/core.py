@@ -31,7 +31,7 @@ class Environment(Contract):
     tool_catalogue: ArtifactRef | None = None
     scope: tuple[str, ...]
     expected_state: ArtifactRef | None = None
-    execution_evidence: Literal["REAL_E2", "CONTROLLED_PRODUCT", "SYNTHETIC_AGENT"]
+    execution_evidence: Literal["REAL_E2", "REAL_E4BC", "CONTROLLED_PRODUCT", "SYNTHETIC_AGENT"]
 
 
 class EvaluationInput(Contract):
@@ -51,7 +51,7 @@ class EvaluationInput(Contract):
     def task_environment(self):
         if self.task.kind != self.environment.kind or self.task.split == "SealedConfirmation":
             raise ValueError("core_task_environment_or_custody_mismatch")
-        if (self.environment.execution_evidence == "REAL_E2" and self.task.kind != "RAG") or (
+        if (self.environment.execution_evidence in {"REAL_E2", "REAL_E4BC"} and self.task.kind != "RAG") or (
             self.environment.execution_evidence == "SYNTHETIC_AGENT" and self.task.kind != "AGENT"
         ):
             raise ValueError("core_execution_evidence_kind_mismatch")

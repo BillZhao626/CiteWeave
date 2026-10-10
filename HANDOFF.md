@@ -22,8 +22,16 @@ Fresh manifest plans8 single turns plus1 genuine accepted-head follow-up;
 all are diagnostic and exposed, not independently certified. New projection fields
 are additive; old E3 certificate is historical, not a certificate of the new tree.
 Complete initial engineering gates1153offlinePASS/464integrationDESELECTED and
-72frontendPASS; subsequent manifest controls14PASS. Actual pilot has not run at
-this checkpoint. Historical E2 denominator, receipts and costs remain frozen.
+72frontendPASS; subsequent manifest controls14PASS. Actual pilot attempt01
+completed6 real READY ingestion/index checks but failed before budget/provider
+creation on nested binding serialization;0turns/0calls,all9NOT_RUN. Its UUID DB/
+6collections removed, original metadata/counts identical; exact failure reproduced
+and multi-binding/exclusive-write regression passed. New actual-origin metadata
+advances default Core definitions to3 and distinct pilot metrics3-e4bc-pilot;
+old v2 artifacts remain frozen. Repair/full gates03:1159offlinePASS/464integration
+DESELECTED,72frontendPASS,71focusedPASS,7ownedPGPASS and2Chromium workflowsPASS.
+Attempt02 next, new owned resources and current candidate certificate;
+Human/paidJudge remain0. Historical E2 denominator, receipts and costs frozen.
 
 # Previous task — E3 Restricted Freeze / E4-A Gold Readiness (2026-10-10)
 

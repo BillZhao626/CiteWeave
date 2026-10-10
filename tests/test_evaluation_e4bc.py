@@ -159,6 +159,40 @@ def test_completed_transport_unknown_still_stops_next_turn():
     assert pilot.stop_reason({**accepted, "observation_errors": [{}]}) == "trace_unavailable"
 
 
+def test_multiple_binding_receipts_roundtrip_before_budget_admission(tmp_path, monkeypatch):
+    from test_evaluation_e1a_evidence import material
+
+    from citeweave.evaluation.foundation.real_evidence import ProductEvidenceBinding
+
+    monkeypatch.setattr(pilot, "ROOT", tmp_path)
+    binding, _ = material(text="Authorized original fixture")
+    store = pilot.LocalStore(tmp_path / ".runtime/evaluation/e3/test")
+    pilot.write_bindings(store, [binding, binding])
+    rows = json.loads((store.root / "bindings.json").read_bytes())
+    assert tuple(ProductEvidenceBinding.model_validate(b) for b in rows) == (binding, binding)
+    assert digest(rows) == digest([binding.model_dump(mode="json"), binding.model_dump(mode="json")])
+    with pytest.raises(FileExistsError):
+        pilot.write_bindings(store, [binding])
+
+
+def test_e4bc_origin_is_distinct_and_never_creates_formal_labels():
+    from test_evaluation_core_v1 import observation
+
+    from citeweave.evaluation.foundation.hybrid import semantic_vector
+
+    value = observation()
+    env = value.environment.model_copy(update={"execution_evidence": "REAL_E4BC"})
+    assert (
+        type(value)
+        .model_validate(value.model_copy(update={"environment": env}).model_dump(mode="json"))
+        .environment.execution_evidence
+        == "REAL_E4BC"
+    )
+    plan = review_plan().model_copy(update={"origin": "REAL_E4BC"})
+    scores = semantic_vector(plan)
+    assert all(s.status == "MISSING" and s.value is None for s in scores)
+
+
 def test_official_price_parser_rejects_alias_and_rate_drift():
     rows = [
         ["模型", "deepseek-flash(1)", "deepseek-v4-pro"],

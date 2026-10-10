@@ -61,6 +61,13 @@
   font-size: 11px;
   overflow-wrap: anywhere;
 }
+.eval-workspace pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+}
 .eval-review-link {
   display: block;
   border: 0;

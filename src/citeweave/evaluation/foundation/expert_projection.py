@@ -21,6 +21,7 @@ class ExpertReviewView(Contract):
     corrections: tuple[str, ...]
     source_sections: tuple[str, ...]
     arbitration: tuple[str, ...] = ()
+    reference_answer: str | None = Field(default=None, max_length=65536)
 
 
 class CampaignView(Contract):
@@ -48,6 +49,22 @@ class CampaignView(Contract):
         return self
 
 
+class AnswerEvidenceView(Contract):
+    evidence_id: str
+    document_version_id: str
+    block_id: str
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    quote: str = Field(max_length=65536)
+    cited: bool
+
+    @model_validator(mode="after")
+    def span(self):
+        if self.start >= self.end:
+            raise ValueError("answer_excerpt_offsets_invalid")
+        return self
+
+
 class AnswerReviewView(Contract):
     plan: ArtifactRef
     segmentation_status: Literal["AI_PROPOSAL_AWAITING_HUMAN"] = "AI_PROPOSAL_AWAITING_HUMAN"
@@ -55,3 +72,5 @@ class AnswerReviewView(Contract):
     dependence_groups: dict[str, tuple[str, ...]]
     human_labels: Literal["PENDING"] = "PENDING"
     judge_labels: Literal["NOT_RUN"] = "NOT_RUN"
+    candidate_output: str | None = Field(default=None, max_length=65536)
+    actual_context: tuple[AnswerEvidenceView, ...] = ()

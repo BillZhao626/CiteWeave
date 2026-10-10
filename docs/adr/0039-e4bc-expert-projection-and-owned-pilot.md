@@ -48,6 +48,16 @@ rebuilding Runner/Judge or changing production retrieval confounds the pilot.
 Migration impact: no Alembic revision or business schema change. New optional
 projection fields and generated contract files have new source identity; the old
 E3 certificate remains a historical certificate and is not claimed unchanged.
-Core scoring/hybrid/identity/database-safety code and production semantics remain
-byte-identical. Full scientific calibration still requires actual Human labels,
+Add REAL_E4BC origin/environment discriminants to the existing Core/ReviewPlan
+contracts so new observations cannot masquerade as historical E2. Their scoring
+and Human admission logic is preserved; metadata source bytes change. New
+default Core source identity advances to3 and adapter metrics are explicitly
+3-e4bc-pilot, rubric evaluation-e4bc-rubric@1;
+old rubric-core@2 definitions/scores remain immutable saved artifacts. Do not
+recompute old version2 artifacts with the new source hashes or infer a quality
+delta. The adapter delegates finite range scoring to E2Archive and regrade,
+uses existing ReviewPlan/semantic_vector/blind requests, and keeps empty positive
+coverage N/A. It does not create a second evaluator or Gold approval system.
+Identity/database-safety and production semantics remain byte-identical.
+Full scientific calibration still requires actual Human labels,
 retained e4-calibration@1 thresholds and sufficient independent source components.

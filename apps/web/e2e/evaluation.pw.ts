@@ -10,11 +10,15 @@ test("authenticate → actual E2 → metrics → trace → evidence → review �
     if (request.method() === "POST" && !request.url().endsWith("/auth/session"))
       writes.push(request.url());
   });
-  expect((await page.request.get("/v1/evaluation-workspace")).status()).toBe(401);
+  expect((await page.request.get("/v1/evaluation-workspace")).status()).toBe(
+    401,
+  );
   expect(
-    (await page.request.get("/v1/evaluation-workspace", {
-      headers: { Authorization: "Bearer synthetic-invalid-audit-token" },
-    })).status(),
+    (
+      await page.request.get("/v1/evaluation-workspace", {
+        headers: { Authorization: "Bearer synthetic-invalid-audit-token" },
+      })
+    ).status(),
   ).toBe(401);
   await page.goto("/evaluation-workspace");
   await page
@@ -30,7 +34,9 @@ test("authenticate → actual E2 → metrics → trace → evidence → review �
   await expect(detail).toContainText("physical_citation_validity@2");
   await expect(detail).toContainText("context_support@2");
   await expect(detail).toContainText("MISSING");
-  const physical = detail.getByRole("row").filter({ hasText: "physical_citation_validity@2" });
+  const physical = detail
+    .getByRole("row")
+    .filter({ hasText: "physical_citation_validity@2" });
   await physical.getByText("计算口径", { exact: true }).click();
   await expect(physical).toContainText("all citations in the accepted answer");
   await page.getByRole("tab", { name: "Trace / 失败" }).click();
@@ -39,7 +45,9 @@ test("authenticate → actual E2 → metrics → trace → evidence → review �
   await page.getByRole("tab", { name: "Evidence", exact: true }).click();
   await expect(detail).toContainText("DocumentVersion");
   await detail.locator("summary").first().click();
-  await expect(detail.locator("details[open]")).toContainText("DocumentVersion");
+  await expect(detail.locator("details[open]")).toContainText(
+    "DocumentVersion",
+  );
   await page.getByRole("tab", { name: "Human Review" }).click();
   await expect(detail).toContainText("PROVISIONAL");
   await page.getByRole("tab", { name: "版本身份" }).click();
@@ -48,8 +56,21 @@ test("authenticate → actual E2 → metrics → trace → evidence → review �
   await expect(page.getByText(/Rubric \/ Metric 变化/)).toBeVisible();
   await page.getByText("same-version · 1 可测配对", { exact: true }).click();
   await expect(page.getByText(/相同 E2 执行，无系统优化/)).toBeVisible();
-  await page.getByText("候选盲审待办（9）", { exact: true }).click();
-  await page.getByRole("button", { name: "e2-cloud-counts", exact: true }).click();
+  const projection = await (
+    await page.request.get("/v1/evaluation-workspace", {
+      headers: {
+        Authorization: "Bearer synthetic-e3-browser-token-not-a-secret",
+      },
+    })
+  ).json();
+  await page
+    .getByText(`候选盲审待办（${projection.calibration.blind_queue.length}）`, {
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "e2-cloud-counts", exact: true })
+    .click();
   await expect(detail).toContainText("NOT_RUN");
   await expect(detail).toContainText("只能进行 Gold 审核");
   await page.getByLabel("执行状态").selectOption("UNKNOWN");
@@ -79,4 +100,66 @@ test("authenticate → actual E2 → metrics → trace → evidence → review �
   });
   expect(errors).toEqual([]);
   expect(writes).toEqual([]);
+});
+
+test("E4BC expert scope, actual answer proposal and bound downloads", async ({
+  page,
+}, info) => {
+  test.skip(!process.env.CW_E4BC_BROWSER, "E4BC projection opt-in");
+  await page.goto("/evaluation-workspace");
+  await page
+    .getByLabel("访问令牌", { exact: true })
+    .fill("synthetic-e3-browser-token-not-a-secret");
+  await page.getByRole("button", { name: "进入工作空间" }).click();
+  const campaign = page.getByRole("article", {
+    name: "E4BC Development Pilot",
+  });
+  await expect(campaign).toContainText("Development Diagnostic");
+  await expect(campaign).toContainText("合计上限 20");
+  await expect(page.getByLabel("真实 E2 运行状态")).toContainText("68");
+  const detail = page.getByRole("article", { name: "任务详情" });
+  await page.getByRole("tab", { name: "Expert / Gold" }).click();
+  await expect(detail).toContainText("HUMAN_ATTESTATION_PENDING");
+  await page.getByLabel("任务搜索").fill("e2-cloud-counts");
+  await page.getByRole("button", { name: /^e2-cloud-counts / }).click();
+  await page.getByRole("tab", { name: "Expert / Gold" }).click();
+  await expect(detail).toContainText("Names of all twelve items");
+  await expect(detail).toContainText(
+    "Expert1 requires item names; Expert2 requires category correspondence",
+  );
+  await page.getByLabel("任务搜索").fill("e2-normative-must");
+  await page
+    .getByRole("button", { name: /^e2-normative-must ACCEPTED/ })
+    .click();
+  await page.getByRole("tab", { name: "Human Review" }).click();
+  await expect(detail).toContainText("AI_PROPOSAL_AWAITING_HUMAN");
+  await expect(detail).toContainText("Claims 不作为独立答案样本");
+  for (const [label, filename] of [
+    ["导出当前评测报告", "evaluation-report.json"],
+    ["导出审核队列", "review-queue.json"],
+  ]) {
+    const pending = page.waitForEvent("download");
+    await page.getByRole("button", { name: label }).click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe(filename);
+    await download.saveAs(info.outputPath(filename));
+  }
+  const response = await (
+    await page.request.get("/v1/evaluation-workspace", {
+      headers: {
+        Authorization: "Bearer synthetic-e3-browser-token-not-a-secret",
+      },
+    })
+  ).json();
+  expect(response.calibration.human_gold).toBe(0);
+  expect(response.calibration.human_assessments).toBe(0);
+  expect(response.calibration.judge_calls).toBe(0);
+  expect(JSON.stringify(response)).not.toContain("custody_path");
+  expect(JSON.stringify(response)).not.toContain("test-admin.json");
+  await page.reload();
+  await expect(campaign).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("workspace-e4bc.png"),
+    fullPage: true,
+  });
 });

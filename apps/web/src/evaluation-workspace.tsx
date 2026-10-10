@@ -415,6 +415,26 @@ export function EvaluationWorkspace() {
                     </p>
                     {task.answer_review && (
                       <>
+                        <h4>实际 Accepted 答案</h4>
+                        <pre>
+                          {task.answer_review.candidate_output ??
+                            "未配置实际答案文本"}
+                        </pre>
+                        <h4>实际 Generation Context</h4>
+                        {task.answer_review.actual_context.map((excerpt) => (
+                          <details key={excerpt.evidence_id}>
+                            <summary>
+                              {excerpt.cited ? "被引用" : "未被引用"} ·{" "}
+                              {excerpt.block_id}
+                            </summary>
+                            <p>
+                              DocumentVersion{" "}
+                              <code>{excerpt.document_version_id}</code> ·
+                              offsets {excerpt.start}–{excerpt.end}
+                            </p>
+                            <pre>{excerpt.quote}</pre>
+                          </details>
+                        ))}
                         <h3>原子 Claim / Human–Judge</h3>
                         <p>{task.answer_review.segmentation_status}</p>
                         <p>
@@ -454,6 +474,11 @@ export function EvaluationWorkspace() {
                           {task.expert_review.source_status} ·{" "}
                           {task.expert_review.human_status}
                         </p>
+                        <h4>Gold 候选参考答案 · 正式批准 PENDING</h4>
+                        <pre>
+                          {task.expert_review.reference_answer ??
+                            "请查看已绑定的 Gold 提案"}
+                        </pre>
                         {(
                           [
                             ["必答", task.expert_review.necessary],
@@ -489,11 +514,11 @@ export function EvaluationWorkspace() {
                 {tab === "versions" && (
                   <>
                     {[
-                      ["Dataset", data.dataset],
+                      ["Dataset", task.dataset ?? data.dataset],
+                      ["Experiment", task.experiment ?? data.experiment],
                       ["Task", task.task],
                       ["Gold (current review)", task.gold],
                       ["Gold (score input)", task.score_gold],
-                      ["Experiment", data.experiment],
                       ["Execution", task.execution],
                       ["ScoreRevision", task.score_revision],
                       ["Rubric", task.rubric],

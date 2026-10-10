@@ -891,6 +891,23 @@ export interface components {
              */
             actual_cost: "unavailable";
         };
+        /** AnswerEvidenceView */
+        AnswerEvidenceView: {
+            /** Evidence Id */
+            evidence_id: string;
+            /** Document Version Id */
+            document_version_id: string;
+            /** Block Id */
+            block_id: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Quote */
+            quote: string;
+            /** Cited */
+            cited: boolean;
+        };
         /** AnswerReviewView */
         AnswerReviewView: {
             plan: components["schemas"]["ArtifactRef"];
@@ -920,6 +937,13 @@ export interface components {
              * @constant
              */
             judge_labels: "NOT_RUN";
+            /** Candidate Output */
+            candidate_output?: string | null;
+            /**
+             * Actual Context
+             * @default []
+             */
+            actual_context: components["schemas"]["AnswerEvidenceView"][];
         };
         /** ArtifactRef */
         ArtifactRef: {
@@ -1954,6 +1978,8 @@ export interface components {
              * @default []
              */
             arbitration: string[];
+            /** Reference Answer */
+            reference_answer?: string | null;
         };
         /** GCDelete */
         GCDelete: {
@@ -3110,7 +3136,7 @@ export interface components {
              * Evidence Level
              * @enum {string}
              */
-            evidence_level: "REAL_E2" | "GOLD_ONLY" | "SYNTHETIC_AGENT_ENGINEERING" | "SYNTHETIC_RAG_ENGINEERING";
+            evidence_level: "REAL_E2" | "REAL_E4BC" | "GOLD_ONLY" | "SYNTHETIC_AGENT_ENGINEERING" | "SYNTHETIC_RAG_ENGINEERING";
             /** Gold Status */
             gold_status: string;
             /**
@@ -3155,6 +3181,8 @@ export interface components {
              */
             review_imports: components["schemas"]["ArtifactRef"][];
             task?: components["schemas"]["ArtifactRef"] | null;
+            dataset?: components["schemas"]["ArtifactRef"] | null;
+            experiment?: components["schemas"]["ArtifactRef"] | null;
             gold?: components["schemas"]["ArtifactRef"] | null;
             score_gold?: components["schemas"]["ArtifactRef"] | null;
             expert_review?: components["schemas"]["ExpertReviewView"] | null;

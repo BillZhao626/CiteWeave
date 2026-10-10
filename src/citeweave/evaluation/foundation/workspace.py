@@ -49,7 +49,7 @@ class TaskView(Contract):
     difficulty: str
     execution_status: str
     evidence_level: Literal[
-        "REAL_E2", "GOLD_ONLY", "SYNTHETIC_AGENT_ENGINEERING", "SYNTHETIC_RAG_ENGINEERING"
+        "REAL_E2", "REAL_E4BC", "GOLD_ONLY", "SYNTHETIC_AGENT_ENGINEERING", "SYNTHETIC_RAG_ENGINEERING"
     ]
     gold_status: str
     review_status: Literal["PENDING", "IMPORTED_HUMAN", "DISAGREEMENT_PENDING", "ADJUDICATED"] = "PENDING"
@@ -67,6 +67,8 @@ class TaskView(Contract):
     provisional: tuple[ProvisionalDiagnostic, ...] = ()
     review_imports: tuple[ArtifactRef, ...] = ()
     task: ArtifactRef | None = None
+    dataset: ArtifactRef | None = None
+    experiment: ArtifactRef | None = None
     gold: ArtifactRef | None = None
     score_gold: ArtifactRef | None = None
     expert_review: ExpertReviewView | None = None

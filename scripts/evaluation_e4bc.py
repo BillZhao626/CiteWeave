@@ -166,6 +166,7 @@ def safe_projection(snapshot, packets, register, manifest, admission, claims, pl
         row["gold"] = refs[row["id"]].model_dump(mode="json")
         row["expert_review"] = ExpertReviewView(
             scope_register=register_ref,
+            reference_answer=next(p.proposed_gold.reference for p in packets if p.task.id == row["id"]),
             **{
                 k: check[k]
                 for k in (

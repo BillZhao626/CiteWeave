@@ -265,7 +265,7 @@ def run(output, source_commit):
         CertificationBinding(
             release_commit=source_commit,
             profile="E2_REAL_RAG",
-            adapter="production-runtime-development-recovery-v1",
+            adapter="production-runtime-e2-v1",
             fixture_sha256=digest(manifest),
             dataset_sha256=digest(dataset),
             rubric_sha256=load(PREPARED / "pilot-manifest.json")["rubric"]["sha256"],

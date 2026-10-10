@@ -1,6 +1,6 @@
 {
   "revision": "e3-work-state-v1",
-  "status": "EVALUATION_CORE_V1_FREEZE_CANDIDATE",
+  "status": "E3_CLOSED_RESTRICTED_ENGINEERING_FREEZE",
   "baseline_commit": "6df1e3e",
   "e2_candidate": "e26fe4b",
   "authority": "Owner E3 prompt; provider-free; local commits; no publication",
@@ -16,7 +16,7 @@
     "judge_calibration": "PENDING",
     "benchmark_certification": "PENDING"
   },
-  "resume": "E3-Final independent audit delivered; CONDITIONAL GO restricted to provider-free files/owned environments. Owner architecture and evidence-limit review pending; no automatic E4 paid campaign, business migration, Agent Runtime or publication. Preserve historical fields and ignored receipts.",
+  "resume": "E3 closed by explicit Owner restricted freeze instruction. E4-A provider-free data quality/review readiness authorized; scientific Human/Judge/Benchmark and full historical DB recovery remain pending/partial. No paid dispatch or publication.",
   "branch": "codex/v03-e3-evaluation-core",
   "code_candidate": "29ce5599b0942cc7211b20e1ccafd058a0474acd",
   "final_run": ".runtime/evaluation/e3/freeze-run-01/",
@@ -103,5 +103,13 @@
       "NO_REAL_AGENT_RUNTIME",
       "NO_PUBLICATION"
     ]
+  },
+  "owner_freeze_decision": {
+    "status": "E3_CLOSED_RESTRICTED_ENGINEERING_FREEZE",
+    "authority": "Explicit Owner E3 Restricted Freeze Approval & E4-A task section 2.2",
+    "record": "docs/EVALUATION_CORE_V1_OWNER_FREEZE_DECISION.md",
+    "source_candidate": "94b16b3f6dbb916d92f3c57d1844399d2a70fb9a",
+    "db_recovery": "DB_RECOVERY_PARTIALLY_VERIFIED",
+    "scientific_approval": false
   }
 }

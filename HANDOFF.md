@@ -1,6 +1,58 @@
-# Current task — V03 E2 System-Level Semantic Quality Benchmark (started2026-10-10)
+# Current task — V03 E2 System-Level Semantic Quality Benchmark (started/delivered2026-10-10)
 
-Owner attached request separately authorizes finite Development-only real RAG, focused evaluation repairs and local logical commits. Historical E0-E1B frozen as c612fb241d083d8a4f314b8d2876457eb6101247 on codex/v03-e2-system-benchmark; no push. [E2 preregistration](docs/V03_E2_PREREGISTRATION.md), [ADR0036](docs/adr/0036-development-system-benchmark.md). IN_PROGRESS; HUMAN_GOLD_PENDING / JUDGE_CALIBRATION_PENDING. Candidatee8c797c and immutable campaignv1 were rejected before admission: benchmark counted messages rather than accepted Turns; database confirms0Runs/0Provider phases, no campaign journal or physical inference. Preserve failed-campaign-v1.json and freeze/ unchanged. Corrected authoring history counter requires a new candidate/campaignv2; question/Gold semantics, product and all68 planned turns unchanged. Read actual frozen manifest/execution/journal before considering any dispatch; do not infer live counts from this progress paragraph. Read-only official/provider checks confirm Flash/V4.1, CNY available, current peak2/8 CNY per M; receipt ignored under .runtime/evaluation/e2/session-20261010. Exact owner DB receipt in components/owner.json;7sources nowREADY/7848children, original19tables/44DBs/264collections snapshot captured before E2 writes. Session owns hidden gateway and only started exact original project PG/Qdrant containers. Restore all three after owned cleanup. No sealed/private or Agent work; no product strategy/Prompt/ledger/schema changes. All failures/UNKNOWN retained.
+**E2_PARTIALLY_COMPLETE / PROVISIONAL_DIAGNOSTICS_ONLY / HUMAN_GOLD_PENDING /
+JUDGE_CALIBRATION_PENDING / INDEPENDENT_CONFIRMATION_PENDING.** Evaluation engineering,
+independent source/semantic diagnostics, final analysis, review preparation and resource
+restoration are delivered. One real full product Turn is verified; a broad semantic
+baseline is not measured. [Owner system quality report](docs/V03_E2_SYSTEM_QUALITY_REPORT.md),
+[Benchmark/Gold](docs/V03_E2_BENCHMARK.md), [preregistration](docs/V03_E2_PREREGISTRATION.md),
+[ADR0036](docs/adr/0036-development-system-benchmark.md),
+[Agent quality contract — entry NOT MET](docs/V03_E2_AGENT_QUALITY_CONTRACT.md).
+
+Local branch `codex/v03-e2-system-benchmark`. Historical E0–E1B ownership baseline
+`c612fb241d083d8a4f314b8d2876457eb6101247`; E2 initial `e8c797c7e6633b590d15b3e14638bd20a5bfddf3`;
+paid candidate **`e26fe4bd07c73f48ae52e5cb4fa72bdacbd79d0f`**. Final documentation commit
+is separate and does not rename the experimental candidate. No push/PR/merge/tag/release;
+package/API remains0.2.0. No product ranking/Prompt/Acceptance/ledger/schema or Agent work.
+
+| Actual final evidence | Boundary |
+| --- | --- |
+| Frozen v2 |campaign `e2-development-20261010-v2`; manifest `158157d2c98d14c46f9ab4a67bbfbda7e2f24f323b1900f4c39fdc865ca68b45`;249-file certificate `0055615c6be0cacab9e98d827359e62eb6d04fa6af606fda62b00b8691efdbf9` reverified before documentation edits |
+| Full plan |60families/68turns,153necessary aspects; all68Gold PROVISIONAL; Human0/Judge0 |
+| Real components |7PDFs/7848children, actual owned PG READY/PUBLISHED and exact Qdrant points; CUDA E5/BGE; sync ingestion does not test Redis/Celery |
+| Real runtime |2attempted,1ACCEPTED,0FAILED,1UNKNOWN,66NOT_RUN; Pilot12families/16turns has14explicit NOT_RUN, other52preserved by full-plan report |
+| Accepted diagnostic |Correct normative fact/completeness, but defining continuation Dense29/RRF41 excluded top20; actual context/cited span support FAIL in AI PROVISIONAL review; physical citation exact |
+| UNKNOWN diagnostic |Actual corrected-question terms SHOULD/RECOMMENDED assigned false history origins; exact product messages reconstruct from durable history; validator replay rejects. No followup retrieval/Generation/Acceptance/head mutation |
+| Paid accounting |3physical calls, all COMPLETED/known;4604input/626output/6144reservedoutput;3complete PG estimates total0.00635536CNY; actual bill UNAVAILABLE; risk reservation0.058360CNY; no transport unknown |
+| Stop |RunUNKNOWN=KNOWN_RESULT_NOT_ACCEPTED; frozen expansion documentary_coverage/reliability FAIL, no admission receipt. No new paid dispatch, retry or automatic restart |
+| Verification |Final candidate1088offlinePASS/461integrationDESELECTED,72frontendPASS,357files lint/format and contracts/typecheck/build. Development2PGchecksPASS used fake provider/models; no contemporaneous source/log certification or finalV2 PG rerun. Real paid chain above is separate |
+| Restoration |Only owned DB `cw_conversation_test_0e930ba1ce0442d5be09651e0e16e559` and7exactattempt collections deleted; original19table hashes/44DB list/264collection config+pointcounts unchanged;33containers19volumes retained; gateway+projectPG/Qdrant stopped, running0 |
+
+Owner's finite authorization expires2026-10-17 23:59Asia/Shanghai and supplies ceilings,
+not an exception to failed frozen gates. No remaining-budget campaign, relaxed UNKNOWN,
+product tuning or Agent authority may be inferred. Raw roots are ignored
+`.runtime/evaluation/e2/session-20261010/` and `.runtime/evaluation/e2/audit-foundation/`.
+Primary receipts: `freeze-v2/`, `execution-v2/`, `budget-v2/`, `expansion-v2/`,
+`campaign-finalization-v2.json`, `final-report-v2/`, actual AI review/replay subdirectories,
+`resource-verification-v2.json`, `services-final.json`, `gateway-restored.json`.
+Concentrated actual Human review: `delivery-v2/owner-review.html`, two empty outcome
+forms, all68Gold packets/forms/153aspect proposals. One actual blind JudgeInput is
+prepared with empty expected labels; calibration/confusion/F1/agreement NOT_MEASURED.
+No missing formal labels were replaced by AI labels or historical Human approval.
+
+Preserve immutablev1: counted2messages instead of1Accepted Turn, rejected before
+admission, independent0Runs/0phases/nojournal proof. V2 corrects only8history counters
+and Task applicability; questions/Gold semantics/thresholds/fullplan unchanged.
+Retain failed logs, first format/security fixtures, HTTP403/404, excluded1139parser
+failure, longRFC2616heartbeat warning and gateway first ownership-check rejection.
+All source safety/original resource limits are detailed in the report; no old point
+contents, private audit material or sealed contents were read.
+
+Next decision is actual concentrated Human review plus a distinct, precisely scoped
+repair/experiment contract for the known interpretation/evidence issues. One accepted
+Turn and no successful2-turn family do not satisfy Agent entry; a reviewed bounded
+slice with refusal/partial/history/scope/dependency can suffice without200families.
+No automatic follow-up execution, Git publication or fabricated approval.
 
 # Previous task — V03 E1-B Real Component Verification, Gold Quality & Benchmark Readiness (started2026-10-09; delivered2026-10-10)
 

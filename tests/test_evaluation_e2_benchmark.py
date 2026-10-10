@@ -1,11 +1,15 @@
 """E2 authoring identity and scope checks; no providers or Human labels."""
 
 from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 
 from citeweave.evaluation.foundation import e2_benchmark as benchmark
-from citeweave.evaluation.foundation.contracts import digest
+from citeweave.evaluation.foundation.contracts import Source, digest
+from citeweave.evaluation.foundation.e2_runtime import validate_task_modes
+from citeweave.evaluation.foundation.real_evidence import ProductEvidenceBinding
+from citeweave.evidence import Block, Box, Scope, bind_span
 
 
 def test_authored_register_has_finite_closed_loops_and_partial_boundaries():
@@ -101,3 +105,71 @@ def test_no_new_human_claim_is_authored_in_task_register():
         "unanswerable",
         "partial_answerability",
     } <= tags
+
+
+def test_built_register_and_pilot_are_admitted_as_actual_closed_loop_tasks(monkeypatch):
+    # Synthetic source ranges isolate cross-module Task admission. Canonical byte
+    # guards are exercised separately above; these are not real PG readbacks.
+    workspace, kb = uuid4(), uuid4()
+    bindings = []
+    for source_id, source_sha in benchmark.SOURCE_HASHES.items():
+        document_version = uuid4()
+        block = Block(
+            scope=Scope(workspace_id=workspace, kb_id=kb, revision_id=document_version),
+            source_sha256=source_sha,
+            block_id="synthetic-" + source_id,
+            text="Synthetic admission fixture only.",
+            boxes=(Box(page_index=0, left=0.1, top=0.1, right=0.9, bottom=0.2),),
+        )
+        bindings.append(
+            ProductEvidenceBinding(
+                source=Source(
+                    id=source_id,
+                    family=source_id,
+                    version=benchmark.SOURCE_EDITIONS[source_id],
+                    sha256=source_sha,
+                    license="Original synthetic fixture",
+                    domain="synthetic",
+                    structure="synthetic",
+                    provenance="Synthetic admission fixture; no actual PG readback",
+                ),
+                workspace_id=str(workspace),
+                kb_id=str(kb),
+                document_id=str(uuid4()),
+                document_version_id=str(document_version),
+                canonical_sha256="c" * 64,
+                parser_revision="glyph-structure-v2",
+                index_name="synthetic-index-" + source_id,
+                index_identity_sha256="d" * 64,
+                blocks=(block,),
+                spans=(bind_span(block, 0, len(block.text), block.text),),
+                authority="POSTGRESQL_READBACK",
+                ready_status="READY",
+            )
+        )
+    monkeypatch.setattr(benchmark, "_select_clause", lambda binding, key: binding.blocks)
+    dataset, gold, _, _, _, metadata = benchmark.build_benchmark(bindings)
+    tasks = {task.id: task for task in dataset.tasks}
+    full = tuple(tasks)
+    pilot = tuple(identity for identity in tasks if metadata[identity]["pilot"])
+    assert dataset.version == "2"
+    assert len(full) == 68 and len(pilot) == 16
+    validate_task_modes(tasks, metadata, full)
+    validate_task_modes(tasks, metadata, pilot)
+    followups = [task for task in tasks.values() if metadata[task.id]["previous_task_id"]]
+    assert len(followups) == 8
+    for task in followups:
+        previous = tasks[metadata[task.id]["previous_task_id"]]
+        assert task.history_turns == previous.history_turns + 1 == 1
+        assert task.family_id == previous.family_id
+        assert full.index(previous.id) < full.index(task.id)
+        assert metadata[task.id]["task_authoring_version"] == "2"
+        assert metadata[previous.id]["task_authoring_version"] == "1"
+    assert all(entry.status == "PROVISIONAL" for entry in gold)
+    # The exact zero-paid v1 defect must remain rejected by the unchanged guard.
+    wrong = dict(tasks)
+    wrong[followups[0].id] = followups[0].model_copy(update={"history_turns": 2})
+    with pytest.raises(ValueError, match="closed_loop_lineage_conflict"):
+        validate_task_modes(wrong, metadata, full)
+    with pytest.raises(ValueError, match="closed_loop_lineage_conflict"):
+        validate_task_modes(tasks, metadata, tuple(reversed(pilot)))

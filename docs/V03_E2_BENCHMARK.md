@@ -13,6 +13,19 @@ depends on its own real accepted initial product turn. A failed or unaccepted
 prefix cannot be replaced with a fabricated answer or fixed history. There are
 no5–8-turn families, repeats, independent Confirmation or Challenge executions.
 
+Dataset version2 corrects a predispatch adapter defect in version1: the authoring
+adapter counted a prior user message and assistant answer as two history units,
+but the existing Runtime contract counts their single accepted durable Turn.
+Version1's pilot admission failed with `e2_closed_loop_lineage_conflict` before
+any paid dispatch. Its frozen manifest, candidate commit and failed log remain
+immutable. All8 follow-ups now declare one prior accepted Turn, with metadata
+`task_authoring_version=2`; initial tasks retain authoring version1. The fixed
+`evaluation-task-v1` schema revision is unchanged. Gold semantic content,
+questions, source ranges and rubric thresholds are unchanged, and new review
+applicability binds the corrected Task bytes. A regression builds all68 tasks
+and admits both the full plan and16-turn pilot through the actual Runtime mode
+validator, while retaining rejection of the original count and reversed order.
+
 The initial60–100-family interval was a construction planning range, not a
 statistical adequacy claim. These60 families were individually authored around
 operational decisions, conditions, exceptions, source identity and scientific

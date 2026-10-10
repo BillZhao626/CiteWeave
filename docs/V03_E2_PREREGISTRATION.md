@@ -26,6 +26,14 @@ the preceding durable accepted result. Fixed-history/paraphrase tasks are labell
 separately. All planned rows, failed turns, unknowns and unexecuted suffix remain.
 An adaptation bug creates a new code/experiment identity, retaining the old run.
 
+The first candidatee8c797c/campaignv1 was rejected by the chronology guard before
+any admission or inference: authored follow-ups counted two messages per accepted
+Turn. The corrected Datasetversion2 counts accepted Turns, with unchanged questions,
+Gold semantics, thresholds and68-turn plan. Immutablev1 and its zero-paid PG/journal
+proof are retained; a new local candidate and campaignv2 must pass whole-dataset
+and pilot chronology admission before any send. This is a pre-outcome evaluation
+adapter repair, with no product or scoring optimization.
+
 ## Freeze and execution
 
 Before dispatch, an ignored immutable manifest binds current HEAD and exact source

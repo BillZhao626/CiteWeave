@@ -1240,7 +1240,7 @@ def build_benchmark(bindings):
                 variant_of=("e2-" + row["id"],) if turn_index else (),
                 dimensions=tags,
                 difficulty=row["difficulty"],
-                history_turns=turn_index * 2,
+                history_turns=turn_index,
                 necessary_evidence_count=sum(len(g.alternatives[0]) for g in selected),
             )
             tasks.append(task)
@@ -1265,6 +1265,7 @@ def build_benchmark(bindings):
             metadata[identity] = dict(
                 mode="closed_loop" if len(turns) > 1 else "single_turn",
                 sequence_index=turn_index,
+                task_authoring_version="2" if turn_index else "1",
                 previous_task_id="e2-" + row["id"] if turn_index else None,
                 answerability=answerability,
                 unsupported_requested_aspects=unsupported,
@@ -1283,10 +1284,10 @@ def build_benchmark(bindings):
             )
     dataset = Dataset(
         id="e2-system-development",
-        version="1",
+        version="2",
         exposure="DEVELOPMENT_EXPOSED",
         license="Authored tasks; local public source references only; no raw source redistribution.",
-        provenance="E2 pre-response authored Development batch2026-10-10; original PDF identities frozen.",
+        provenance="E2 pre-response authored Development batch2026-10-10; version2 corrects prior accepted-Turn counts after zero-paid v1 admission rejection; original PDF identities frozen.",
         sources=tuple(b.source for b in bindings),
         tasks=tuple(tasks),
         gold_status="PROVISIONAL",

@@ -9,6 +9,7 @@ from pydantic import Field
 
 from citeweave.evaluation.foundation.contracts import ArtifactRef, Contract, Score
 from citeweave.evaluation.foundation.core import MetricDefinition
+from citeweave.evaluation.foundation.development_projection import DevelopmentDiagnosticView
 from citeweave.evaluation.foundation.expert_projection import AnswerReviewView, CampaignView, ExpertReviewView
 
 
@@ -49,7 +50,12 @@ class TaskView(Contract):
     difficulty: str
     execution_status: str
     evidence_level: Literal[
-        "REAL_E2", "REAL_E4BC", "GOLD_ONLY", "SYNTHETIC_AGENT_ENGINEERING", "SYNTHETIC_RAG_ENGINEERING"
+        "REAL_E2",
+        "REAL_E4BC",
+        "REAL_DEVELOPMENT",
+        "GOLD_ONLY",
+        "SYNTHETIC_AGENT_ENGINEERING",
+        "SYNTHETIC_RAG_ENGINEERING",
     ]
     gold_status: str
     review_status: Literal["PENDING", "IMPORTED_HUMAN", "DISAGREEMENT_PENDING", "ADJUDICATED"] = "PENDING"
@@ -73,6 +79,7 @@ class TaskView(Contract):
     score_gold: ArtifactRef | None = None
     expert_review: ExpertReviewView | None = None
     answer_review: AnswerReviewView | None = None
+    development: DevelopmentDiagnosticView | None = None
 
 
 class ComparisonView(Contract):
@@ -84,6 +91,7 @@ class ComparisonView(Contract):
     compatible: int
     measured_pairs: int
     reason: str
+    basis: Literal["LEGACY", "CONTROLLED_RETRIEVAL"] = "LEGACY"
 
 
 class CalibrationView(Contract):

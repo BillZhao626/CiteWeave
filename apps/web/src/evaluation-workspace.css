@@ -84,6 +84,7 @@
 }
 .eval-filters label {
   flex: 1;
+  min-width: 0;
   font-size: 13px;
 }
 .eval-filters select,

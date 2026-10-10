@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, message, unwrap } from "./api";
 import type { components } from "./generated/api";
+import { DevelopmentDiagnostics } from "./development-diagnostics";
 import "./evaluation-workspace.css";
 
 type Task = components["schemas"]["TaskView"];
@@ -13,6 +14,7 @@ export function EvaluationWorkspace() {
   });
   const [kind, setKind] = useState("ALL");
   const [status, setStatus] = useState("ALL");
+  const [experiment, setExperiment] = useState("ALL");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState("e2-normative-must");
   const [tab, setTab] = useState("metrics");
@@ -32,6 +34,8 @@ export function EvaluationWorkspace() {
     (task) =>
       (kind === "ALL" || task.kind === kind) &&
       (status === "ALL" || task.execution_status === status) &&
+      (experiment === "ALL" ||
+        (task.experiment?.id ?? data.experiment.id) === experiment) &&
       `${task.id} ${task.question} ${task.dimensions.join(" ")}`
         .toLowerCase()
         .includes(search.toLowerCase()),
@@ -89,13 +93,22 @@ export function EvaluationWorkspace() {
         </button>
       </div>
       {(data.campaigns ?? []).map((campaign) => (
-        <article key={campaign.id} aria-label="E4BC Development Pilot">
+        <article
+          key={campaign.id}
+          aria-label={
+            campaign.id.startsWith("development-")
+              ? campaign.id
+              : "E4BC Development Pilot"
+          }
+        >
           <h2>{campaign.id}</h2>
           <p>{campaign.status} · Development Diagnostic</p>
           <p>
             计划 {campaign.planned} · ACCEPTED {campaign.accepted} · UNKNOWN{" "}
             {campaign.unknown} · FAILED {campaign.failed} · NOT_RUN{" "}
-            {campaign.not_run}
+            {campaign.not_run} · SKIPPED_BY_DEPENDENCY{" "}
+            {campaign.skipped_by_dependency ?? 0} · SCOPED_ABSTENTION{" "}
+            {campaign.scoped_abstention ?? 0}（Accepted 子集）
           </p>
           <p>
             Provider calls {campaign.provider_calls} · 估算费用{" "}
@@ -105,6 +118,7 @@ export function EvaluationWorkspace() {
           <p>
             账单 {campaign.billing} · {campaign.blocks.join(" / ")}
           </p>
+          {campaign.budget_scope && <p>{campaign.budget_scope}</p>}
           <details>
             <summary>Pilot manifest identity</summary>
             <code>{campaign.manifest.sha256}</code>
@@ -136,11 +150,13 @@ export function EvaluationWorkspace() {
                 同口径 {comparison.compatible}
               </p>
               <p>
-                {comparison.id === "changed-rubric"
-                  ? "Rubric / Metric 变化：不可直接比较；需同版重评分。"
-                  : comparison.baseline.sha256 !== comparison.candidate.sha256
-                    ? "不同实验与评分身份：无兼容语义配对，不推断质量变化或胜者。"
-                    : "同版离线重评分：相同 E2 执行，无系统优化或质量提升结论。"}
+                {comparison.basis === "CONTROLLED_RETRIEVAL"
+                  ? "同一物理快照和有限参考范围：候选池、Pack 保留与延迟已测；语义质量认证 PENDING。"
+                  : comparison.id === "changed-rubric"
+                    ? "Rubric / Metric 变化：不可直接比较；需同版重评分。"
+                    : comparison.baseline.sha256 !== comparison.candidate.sha256
+                      ? "不同实验与评分身份：无兼容语义配对，不推断质量变化或胜者。"
+                      : "同版离线重评分：相同 E2 执行，无系统优化或质量提升结论。"}
               </p>
               <p>{comparison.reason}</p>
             </details>
@@ -179,6 +195,27 @@ export function EvaluationWorkspace() {
         </article>
       </div>
       <div className="eval-filters">
+        <label>
+          实验
+          <select
+            aria-label="实验"
+            value={experiment}
+            onChange={(e) => setExperiment(e.target.value)}
+          >
+            <option value="ALL">全部实验</option>
+            {[
+              ...new Set(
+                data.tasks.map(
+                  (item) => item.experiment?.id ?? data.experiment.id,
+                ),
+              ),
+            ]
+              .sort()
+              .map((id) => (
+                <option key={id}>{id}</option>
+              ))}
+          </select>
+        </label>
         <label>
           任务形态
           <select
@@ -255,6 +292,9 @@ export function EvaluationWorkspace() {
                   ["review", "Human Review"],
                   ["expert", "Expert / Gold"],
                   ["versions", "版本身份"],
+                  ...(task.development
+                    ? [["development", "Development 诊断"]]
+                    : []),
                 ].map(([key, name]) => (
                   <button
                     key={key}
@@ -267,6 +307,12 @@ export function EvaluationWorkspace() {
                 ))}
               </div>
               <div role="tabpanel">
+                {tab === "development" && task.development && (
+                  <DevelopmentDiagnostics
+                    data={task.development}
+                    download={download}
+                  />
+                )}
                 {tab === "metrics" && (
                   <>
                     <p>

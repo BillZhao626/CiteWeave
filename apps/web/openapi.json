@@ -3441,6 +3441,36 @@
             "minimum": 0.0,
             "title": "Not Run"
           },
+          "skipped_by_dependency": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Skipped By Dependency",
+            "default": 0
+          },
+          "scoped_abstention": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Scoped Abstention",
+            "default": 0
+          },
+          "judge_calls": {
+            "type": "integer",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Judge Calls",
+            "default": 0
+          },
+          "budget_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Scope"
+          },
           "provider_calls": {
             "type": "integer",
             "maximum": 24.0,
@@ -3825,6 +3855,15 @@
           "reason": {
             "type": "string",
             "title": "Reason"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "LEGACY",
+              "CONTROLLED_RETRIEVAL"
+            ],
+            "title": "Basis",
+            "default": "LEGACY"
           }
         },
         "additionalProperties": false,
@@ -4792,6 +4831,325 @@
           "split_policy"
         ],
         "title": "DatasetSummary"
+      },
+      "DevelopmentAIView": {
+        "properties": {
+          "origin": {
+            "type": "string",
+            "const": "AI_PROVISIONAL_REVIEW",
+            "title": "Origin",
+            "default": "AI_PROVISIONAL_REVIEW"
+          },
+          "formal": {
+            "type": "boolean",
+            "const": false,
+            "title": "Formal",
+            "default": false
+          },
+          "plan": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/DevelopmentLabelView"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plan",
+          "labels",
+          "limitations"
+        ],
+        "title": "DevelopmentAIView"
+      },
+      "DevelopmentDiagnosticView": {
+        "properties": {
+          "source_commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "title": "Source Commit"
+          },
+          "configuration": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "result_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Kind"
+          },
+          "scoped_abstention": {
+            "type": "boolean",
+            "title": "Scoped Abstention",
+            "default": false
+          },
+          "context_budget": {
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Context Budget",
+            "default": []
+          },
+          "root_causes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Root Causes",
+            "default": []
+          },
+          "repair_candidate": {
+            "type": "string",
+            "title": "Repair Candidate"
+          },
+          "regressions": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "type": "array",
+            "title": "Regressions",
+            "default": []
+          },
+          "ai_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DevelopmentAIView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DevelopmentJudgeView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blank_human_form_json": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 262144
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blank Human Form Json"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_commit",
+          "configuration",
+          "repair_candidate"
+        ],
+        "title": "DevelopmentDiagnosticView"
+      },
+      "DevelopmentJudgeView": {
+        "properties": {
+          "calibration": {
+            "type": "string",
+            "const": "UNCALIBRATED",
+            "title": "Calibration",
+            "default": "UNCALIBRATED"
+          },
+          "human_labels": {
+            "type": "integer",
+            "const": 0,
+            "title": "Human Labels",
+            "default": 0
+          },
+          "plan": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "result": {
+            "$ref": "#/components/schemas/JudgeResult"
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "FAILED",
+              "UNKNOWN",
+              "KNOWN_NOT_SENT"
+            ],
+            "title": "Transport"
+          },
+          "call_id": {
+            "type": "string",
+            "title": "Call Id"
+          },
+          "raw_output": {
+            "type": "string",
+            "maxLength": 65536,
+            "title": "Raw Output"
+          },
+          "actual_models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actual Models"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "estimated_cny": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cny"
+          },
+          "reserved_cny": {
+            "type": "number",
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Reserved Cny"
+          },
+          "blank_human_form_json": {
+            "type": "string",
+            "maxLength": 262144,
+            "title": "Blank Human Form Json"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plan",
+          "result",
+          "transport",
+          "call_id",
+          "raw_output",
+          "actual_models",
+          "reserved_cny",
+          "blank_human_form_json",
+          "limitations"
+        ],
+        "title": "DevelopmentJudgeView"
+      },
+      "DevelopmentLabelView": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "title": "Metric"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL",
+              "UNCERTAIN",
+              "PENDING"
+            ],
+            "title": "Verdict"
+          },
+          "rationale": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Rationale"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Ids",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "metric",
+          "item_id",
+          "verdict",
+          "rationale"
+        ],
+        "title": "DevelopmentLabelView"
       },
       "DispatchView": {
         "properties": {
@@ -6073,6 +6431,127 @@
           "events"
         ],
         "title": "Job"
+      },
+      "JudgeIdentity": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "rubric": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "IMPORTED_AUTHORIZED_RESULT",
+              "SYNTHETIC_PROVIDER_FREE"
+            ],
+            "title": "Origin"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "provider",
+          "model",
+          "prompt",
+          "rubric",
+          "origin"
+        ],
+        "title": "JudgeIdentity"
+      },
+      "JudgeResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "judge": {
+            "$ref": "#/components/schemas/JudgeIdentity"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCORED",
+              "INVALID",
+              "REFUSED",
+              "UNAVAILABLE"
+            ],
+            "title": "Status"
+          },
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SemanticAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "raw_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Raw Sha256"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "accounting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "judge",
+          "plan",
+          "status",
+          "raw_sha256"
+        ],
+        "title": "JudgeResult"
       },
       "KnowledgeBase": {
         "properties": {
@@ -7751,6 +8230,105 @@
         ],
         "title": "ResultEvent"
       },
+      "ReviewLabel": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Item Id"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PENDING",
+              "UNCERTAIN"
+            ],
+            "title": "Verdict"
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Reference"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item_id",
+          "verdict",
+          "reference"
+        ],
+        "title": "ReviewLabel"
+      },
+      "ReviewMetricInput": {
+        "properties": {
+          "planned_item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Planned Item Ids"
+          },
+          "not_applicable_item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Applicable Item Ids",
+            "default": []
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewLabel"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "HUMAN",
+              "JUDGE"
+            ],
+            "title": "Method"
+          },
+          "rubric_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Rubric Id"
+          },
+          "rubric_revision": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Rubric Revision"
+          },
+          "calibration_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibration Ref"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "planned_item_ids",
+          "labels",
+          "method",
+          "rubric_id",
+          "rubric_revision"
+        ],
+        "title": "ReviewMetricInput",
+        "description": "Applicability is an input frozen before reviewing, never inferred from labels."
+      },
       "Rollback": {
         "properties": {
           "target_version_id": {
@@ -8211,6 +8789,56 @@
           "method"
         ],
         "title": "Score"
+      },
+      "SemanticAssessment": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "title": "Revision",
+            "default": "semantic-assessment-v1"
+          },
+          "task": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "gold": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "rubric": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "output": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "segmentation": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReviewMetricInput"
+            },
+            "type": "object",
+            "title": "Metrics"
+          },
+          "reviewer_reference": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task",
+          "gold",
+          "rubric",
+          "output",
+          "evidence",
+          "segmentation",
+          "metrics",
+          "reviewer_reference"
+        ],
+        "title": "SemanticAssessment"
       },
       "ServiceObservation": {
         "properties": {
@@ -8839,6 +9467,7 @@
             "enum": [
               "REAL_E2",
               "REAL_E4BC",
+              "REAL_DEVELOPMENT",
               "GOLD_ONLY",
               "SYNTHETIC_AGENT_ENGINEERING",
               "SYNTHETIC_RAG_ENGINEERING"
@@ -9037,6 +9666,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/AnswerReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "development": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DevelopmentDiagnosticView"
               },
               {
                 "type": "null"

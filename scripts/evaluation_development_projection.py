@@ -28,7 +28,7 @@ from citeweave.evaluation.foundation.expert_projection import (
     CampaignView,
 )
 from citeweave.evaluation.foundation.gold_workflow import ReviewPacket
-from citeweave.evaluation.foundation.hybrid import SEMANTIC_LAYERS, semantic_vector
+from citeweave.evaluation.foundation.hybrid import SEMANTIC_LAYERS, ReviewPlan, semantic_vector
 from citeweave.evaluation.foundation.real_evidence import EvidenceResolver, ProductEvidenceBinding
 from citeweave.evaluation.foundation.reporting import ArtifactStore
 from citeweave.evaluation.foundation.workspace import ComparisonView, TraceView, WorkspaceSnapshot
@@ -41,6 +41,7 @@ PILOT = RUN / "pilot-06"
 PREPARED = ROOT / ".runtime/evaluation/e3/e4bc-20261010/review-03"
 CONTROL = "dev-context-budget-rejection"
 PREFIX = "recovery-"
+ATOMIC = RUN / "atomic-segmentation-main.json"
 BASE_SNAPSHOT = ROOT / ".runtime/evaluation/e3/e4bc-20261010/projection-04/workspace.json"
 existing.SCORER = "1-development-recovery"
 
@@ -144,6 +145,103 @@ def definitions(scores):
     )
 
 
+def actual_review_plan(a, tid, rubric, out, packet):
+    """Accepted control results may omit Pack DTO; retain actual sent context."""
+    plan = existing.review_plan(a, tid, rubric, out, packet)
+    row = a.records[tid]
+    generation = next(
+        (p for p in row.get("provider", ()) if p["purpose"] == "generation" and p["status"] == "COMPLETED"),
+        None,
+    )
+    if generation is None:
+        return plan
+    wire = load(PILOT / ("request-" + generation["call_id"] + ".json"))
+    trace = row["component_traces"][0]
+    if digest(wire["messages"]) != trace["generation_messages_sha256"]:
+        raise ValueError("development_review_generation_wire_mismatch")
+    prompt = json.loads(wire["messages"][1]["content"].split("\n", 1)[1])
+    stage = next(s for s in trace["stages"] if s["stage"] == "generation_context")
+    ids = [c["candidate_id"] for c in stage["candidates"]]
+    if not stage["complete"] or len(ids) != len(prompt["evidence"]):
+        raise ValueError("development_review_generation_membership_mismatch")
+    originals = {s["id"]: s for b in a.manifest["bindings"] for s in b["spans"]}
+    versions = {s["source"]: s["version"] for s in prompt["sources"]}
+    result = row["readback"]["accepted"]["result"]
+    cited = {c["evidence_id"] for c in result.get("answer", {}).get("citations", ())}
+    excerpts = []
+    for eid, item in zip(ids, prompt["evidence"], strict=True):
+        source = originals[eid]
+        if source["quote"] != item["text"] or source["scope"]["revision_id"] != versions[item["source"]]:
+            raise ValueError("development_review_generation_source_mismatch")
+        excerpts.append(
+            dict(
+                evidence_id=eid,
+                document_version_id=source["scope"]["revision_id"],
+                block_id=source["block_id"],
+                start=source["start_offset"],
+                end=source["end_offset"],
+                quote=source["quote"],
+                cited=eid in cited,
+            )
+        )
+    plan = plan.model_copy(
+        update={
+            "judge_input": plan.judge_input.model_copy(
+                update={
+                    "authorized_excerpts": tuple(excerpts),
+                    "evidence": ArtifactRef(
+                        id=PREFIX + tid + "-actual-context", version="2", sha256=digest(excerpts)
+                    ),
+                    "context_assessment_status": "ACTUAL_ACCEPTED_OUTPUT_ACTUAL_PACK",
+                }
+            )
+        }
+    )
+    if ATOMIC and ATOMIC.exists():
+        atomic = load(ATOMIC).get(tid)
+        if atomic:
+            text = plan.judge_input.candidate_output
+            if atomic["output_sha256"] != digest(text) or any(
+                text[c["start_offset"] : c["end_offset"]] != c["output_quote"] for c in atomic["claims"]
+            ):
+                raise ValueError("development_atomic_output_binding_mismatch")
+            claims = {c["id"]: c["text"] for c in atomic["claims"]}
+            if len(claims) != len(atomic["claims"]):
+                raise ValueError("development_atomic_duplicate_claim")
+            units = {
+                n: tuple(claims)
+                if n
+                in {
+                    "claim_correctness",
+                    "context_support",
+                    "cited_span_support",
+                    "faithfulness",
+                    "source_attribution",
+                    "unsupported_claims",
+                }
+                else items
+                for n, items in plan.units.items()
+            }
+            plan = plan.model_copy(
+                update={
+                    "version": "2-ai-atomic",
+                    "units": units,
+                    "judge_input": plan.judge_input.model_copy(
+                        update={
+                            "planned_claims": claims,
+                            "segmentation": ArtifactRef(
+                                id=PREFIX + tid + "-atomic-segmentation",
+                                version="2",
+                                sha256=digest(dict(claims=claims, aspects=plan.judge_input.planned_aspects)),
+                            ),
+                        }
+                    ),
+                }
+            )
+            write(out / ("atomic-segmentation-" + tid + ".json"), atomic)
+    return ReviewPlan.model_validate(plan.model_dump(mode="json"))
+
+
 def ablation_report(a, out):
     rows = []
     for tid in a.tasks:
@@ -233,7 +331,7 @@ def project(out):
     )
     rubric = Rubric(
         id="evaluation-development-" + PREFIX.rstrip("-") + "-rubric",
-        version="1",
+        version="2",
         metric_refs=tuple(artifact_ref(d) for d in definitions(universal)),
         critical_errors=("context_support", "source_attribution"),
         review_policy=existing.core_rubric().review_policy,
@@ -253,14 +351,23 @@ def project(out):
         directory = out / tid
         directory.mkdir()
         write(directory / "packet.json", packet)
-        plan = existing.review_plan(a, tid, rubric, out, packet) if row["accepted"] else None
+        plan = actual_review_plan(a, tid, rubric, out, packet) if row["accepted"] else None
         if plan:
             # Existing exact review/Gold/rubric/segmentation contract; distinct plan identity.
-            plan = plan.model_copy(update={"id": PREFIX + tid + "-review"})
+            plan = plan.model_copy(
+                update={
+                    "id": PREFIX + tid + "-review",
+                    "origin": "REAL_DEVELOPMENT",
+                    "author_id": "AI_DEVELOPMENT",
+                }
+            )
             # Save a new exact plan and regenerate its blind request; previous proposal retained.
             write(out / ("review-plan-final-" + tid + ".json"), plan)
             write(out / ("human-form-final-" + tid + ".json"), answer_form(plan))
             write(out / ("judge-request-final-" + tid + ".json"), existing.blind_judge_request(plan, rubric))
+            (out / ("answer-review-final-" + tid + ".html")).write_text(
+                existing.answer_html(plan), encoding="utf8"
+            )
             plans.append({"task_id": tid, "plan": artifact_ref(plan).model_dump(mode="json")})
             observation = observation.model_copy(
                 update={
@@ -304,7 +411,7 @@ def project(out):
             definitions=defs,
             evaluator=lambda _: scores,
             identity=PREFIX + tid,
-            version="1",
+            version="2",
             reason="New Development execution; fixed finite ranges; formal Human semantics missing",
         )
         save_revision(store, revision)
@@ -375,6 +482,7 @@ def project(out):
                 "question": a.tasks[tid].question,
                 "execution_status": row["status"],
                 "gold_status": "DEVELOPMENT_REFERENCE_GOLD",
+                "evidence_level": "REAL_DEVELOPMENT",
                 "output_available": row["accepted"],
                 "execution": observation.execution
                 if row["status"] not in {"NOT_RUN", "SKIPPED_BY_DEPENDENCY"}
@@ -410,7 +518,14 @@ def project(out):
         accepted=counts["ACCEPTED"],
         unknown=counts["UNKNOWN"],
         failed=counts["FAILED"],
-        not_run=counts["NOT_RUN"] + counts["SKIPPED_BY_DEPENDENCY"],
+        not_run=counts["NOT_RUN"],
+        skipped_by_dependency=counts["SKIPPED_BY_DEPENDENCY"],
+        scoped_abstention=sum(
+            (r.get("readback", {}).get("accepted") or {}).get("result", {}).get("kind")
+            == "evidence_insufficient"
+            for r in a.records.values()
+        ),
+        budget_scope="Shared recovery generation16CNY + Judge4CNY = combined20CNY; parent/child ceilings are not additive.",
         provider_calls=sum(existing.dispatched_calls(r) for r in a.records.values()),
         estimated_cny=sum(r.estimated_cny or 0 for r in rows),
         reserved_cny=float(summary["budget"]["reserved_yuan"]),
@@ -441,6 +556,7 @@ def project(out):
             compatible=len(report["rows"]),
             measured_pairs=sum(bool(a.manifest["groups"][r["task_id"]]) for r in report["rows"]),
             reason="Same source snapshot/questions/Gold finite ranges; nonempty positive-group pairs only; no certified semantic paired outputs. RRF ranking unchanged; pool/Pack retention and latency measured.",
+            basis="CONTROLLED_RETRIEVAL",
         ),
     )
     final = snapshot.model_copy(
@@ -472,7 +588,7 @@ def project(out):
         tid = row.task.id
         body += "<article><h2>" + escape(tid) + "</h2><p>" + escape(row.execution_status) + "</p>"
         if row.answer_review:
-            body += f"<a href='answer-review-{tid}.html'>Actual answer/source/context</a> · <a href='human-form-final-{tid}.json'>Bound blank Human form</a> · <a href='judge-request-final-{tid}.json'>Blind exploratory Judge request</a>"
+            body += f"<a href='answer-review-final-{tid}.html'>Actual answer/source/context</a> · <a href='human-form-final-{tid}.json'>Bound blank Human form</a> · <a href='judge-request-final-{tid}.json'>Blind exploratory Judge request</a>"
         body += "</article>"
     (out / "owner-review.html").write_text(page("Development Recovery actual review", body), encoding="utf8")
     print(
@@ -488,7 +604,11 @@ if __name__ == "__main__":
     parser.add_argument("--pilot", type=Path, default=PILOT)
     parser.add_argument("--snapshot", type=Path, default=BASE_SNAPSHOT)
     parser.add_argument("--prefix", default=PREFIX)
+    parser.add_argument("--atomic", type=Path, default=ATOMIC)
     args = parser.parse_args()
     PILOT, BASE_SNAPSHOT, PREFIX = args.pilot, args.snapshot, args.prefix
-    existing.SCORER = "2-development-continuation" if PREFIX != "recovery-" else "1-development-recovery"
+    ATOMIC = args.atomic
+    existing.SCORER = (
+        "3-development-continuation" if PREFIX != "recovery-" else "2-development-recovery-atomic-context"
+    )
     project(args.output)

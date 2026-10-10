@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 test("authenticate → actual E2 → metrics → trace → evidence → review → versions → Agent controls → reload", async ({
   page,
@@ -75,7 +76,7 @@ test("authenticate → actual E2 → metrics → trace → evidence → review �
   await expect(detail).toContainText("只能进行 Gold 审核");
   await page.getByLabel("执行状态").selectOption("UNKNOWN");
   await page
-    .getByRole("button", { name: /e2-normative-must-followup UNKNOWN/ })
+    .getByRole("button", { name: /^e2-normative-must-followup UNKNOWN/ })
     .click();
   await page.getByRole("tab", { name: "Trace / 失败" }).click();
   await expect(detail).toContainText("KNOWN_RESULT_NOT_ACCEPTED");
@@ -166,7 +167,9 @@ test("E4BC expert scope, actual answer proposal and bound downloads", async ({
   ).json();
   expect(response.calibration.human_gold).toBe(0);
   expect(response.calibration.human_assessments).toBe(0);
-  expect(response.calibration.judge_calls).toBe(0);
+  expect(response.calibration.judge_calls).toBe(
+    process.env.CW_RECOVERY_BROWSER ? 2 : 0,
+  );
   expect(JSON.stringify(response)).not.toContain("custody_path");
   expect(JSON.stringify(response)).not.toContain("test-admin.json");
   await page.reload();
@@ -175,4 +178,109 @@ test("E4BC expert scope, actual answer proposal and bound downloads", async ({
     path: info.outputPath("workspace-e4bc.png"),
     fullPage: true,
   });
+});
+
+test("Development experiments retain failed control and expose bound uncalibrated evidence", async ({
+  page,
+}, info) => {
+  test.skip(
+    !process.env.CW_RECOVERY_BROWSER,
+    "Actual Recovery projection opt-in",
+  );
+  const errors: string[] = [];
+  const writes: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("request", (request) => {
+    if (request.method() === "POST" && !request.url().endsWith("/auth/session"))
+      writes.push(request.url());
+  });
+  await page.goto("/evaluation-workspace");
+  await page
+    .getByLabel("访问令牌", { exact: true })
+    .fill("synthetic-e3-browser-token-not-a-secret");
+  await page.getByRole("button", { name: "进入工作空间" }).click();
+  const response = await (
+    await page.request.get("/v1/evaluation-workspace", {
+      headers: {
+        Authorization: "Bearer synthetic-e3-browser-token-not-a-secret",
+      },
+    })
+  ).json();
+  expect(response.real_planned).toBe(68);
+  expect(response.real_statuses.NOT_RUN).toBe(66);
+  expect(response.calibration.human_gold).toBe(0);
+  expect(response.calibration.human_assessments).toBe(0);
+  expect(response.calibration.judge_calls).toBe(2);
+  expect(response.calibration.precision).toBeNull();
+  expect(response.calibration.recall).toBeNull();
+  expect(response.calibration.f1).toBeNull();
+  const recovery = response.campaigns.find(
+    (row: { id: string }) => row.id === "development-recovery-20261010",
+  );
+  expect(recovery.planned).toBe(10);
+  expect(
+    recovery.accepted +
+      recovery.failed +
+      recovery.unknown +
+      recovery.not_run +
+      recovery.skipped_by_dependency,
+  ).toBe(10);
+  await expect(
+    page.getByRole("article", { name: recovery.id, exact: true }),
+  ).toContainText("SKIPPED_BY_DEPENDENCY");
+  await expect(
+    page.getByRole("article", { name: "E4BC Development Pilot", exact: true }),
+  ).toContainText("计划 9");
+  await page.getByLabel("实验", { exact: true }).selectOption(recovery.id);
+  await page.getByLabel("任务搜索").fill("dev-context-budget-rejection");
+  await page
+    .getByRole("button", {
+      name: /^recovery-dev-context-budget-rejection FAILED/,
+    })
+    .click();
+  const detail = page.getByRole("article", { name: "任务详情" });
+  await page.getByRole("tab", { name: "Development 诊断" }).click();
+  await expect(detail).toContainText("conversation_context_overflow");
+  await expect(detail).toContainText("1024");
+  const actual = response.tasks.find(
+    (row: { id: string; development?: { judge?: unknown } }) =>
+      row.id.startsWith("recovery-") && row.development?.judge,
+  );
+  expect(actual).toBeTruthy();
+  expect(actual.answer_review.plan.sha256).not.toBe(
+    actual.development.judge.plan.sha256,
+  );
+  expect(
+    actual.scores.find(
+      (s: { metric_id: string }) => s.metric_id === "context_support",
+    ).status,
+  ).toBe("MISSING");
+  await page.getByLabel("任务搜索").fill(actual.id);
+  await page
+    .getByRole("button", { name: new RegExp(`^${actual.id} ACCEPTED`) })
+    .click();
+  await page.getByRole("tab", { name: "Development 诊断" }).click();
+  await expect(detail).toContainText("UNCALIBRATED");
+  await expect(detail).toContainText("AI_PROVISIONAL_REVIEW");
+  await expect(detail).toContainText(actual.development.source_commit);
+  await expect(detail).toContainText(actual.development.judge.plan.sha256);
+  await expect(detail).toContainText("F1 NOT_MEASURED");
+  for (const [button, sha] of [
+    ["下载绑定的空白 Human 表", actual.answer_review.plan.sha256],
+    ["下载 Judge 同计划空白 Human 表", actual.development.judge.plan.sha256],
+  ]) {
+    const pending = page.waitForEvent("download");
+    await detail.getByRole("button", { name: button, exact: true }).click();
+    const download = await pending;
+    const path = info.outputPath(download.suggestedFilename());
+    await download.saveAs(path);
+    const form = JSON.parse(await readFile(path, "utf8"));
+    expect(form.grade.plan_sha256).toBe(sha);
+  }
+  await page.screenshot({
+    path: info.outputPath("workspace-development-judge.png"),
+    fullPage: true,
+  });
+  expect(errors).toEqual([]);
+  expect(writes).toEqual([]);
 });

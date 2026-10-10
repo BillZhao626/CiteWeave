@@ -69,7 +69,7 @@ class ReviewPlan(Contract):
     gold_status: Literal["PROVISIONAL", "HUMAN_REVIEWED", "ADJUDICATED"]
     units: dict[str, tuple[str, ...]]
     author_id: str
-    origin: Literal["REAL_E2", "REAL_E4BC", "GOLD_ONLY", "SYNTHETIC_CONTROL"]
+    origin: Literal["REAL_E2", "REAL_E4BC", "REAL_DEVELOPMENT", "GOLD_ONLY", "SYNTHETIC_CONTROL"]
     gold_packet: ReviewPacket | None = None
     gold_approval: dict | None = None
 

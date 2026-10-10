@@ -35,6 +35,10 @@ class CampaignView(Contract):
     unknown: int = Field(ge=0)
     failed: int = Field(ge=0)
     not_run: int = Field(ge=0)
+    skipped_by_dependency: int = Field(default=0, ge=0)
+    scoped_abstention: int = Field(default=0, ge=0)
+    judge_calls: int = Field(default=0, ge=0, le=2)
+    budget_scope: str | None = None
     provider_calls: int = Field(ge=0, le=24)
     estimated_cny: float | None = Field(default=None, ge=0, le=20)
     reserved_cny: float = Field(ge=0, le=20)
@@ -44,8 +48,13 @@ class CampaignView(Contract):
 
     @model_validator(mode="after")
     def denominator(self):
-        if self.accepted + self.unknown + self.failed + self.not_run != self.planned:
+        if (
+            self.accepted + self.unknown + self.failed + self.not_run + self.skipped_by_dependency
+            != self.planned
+        ):
             raise ValueError("campaign_projection_denominator_mismatch")
+        if self.scoped_abstention > self.accepted or self.judge_calls > self.provider_calls:
+            raise ValueError("campaign_projection_subset_mismatch")
         return self
 
 

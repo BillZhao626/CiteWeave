@@ -1092,6 +1092,23 @@ export interface components {
             failed: number;
             /** Not Run */
             not_run: number;
+            /**
+             * Skipped By Dependency
+             * @default 0
+             */
+            skipped_by_dependency: number;
+            /**
+             * Scoped Abstention
+             * @default 0
+             */
+            scoped_abstention: number;
+            /**
+             * Judge Calls
+             * @default 0
+             */
+            judge_calls: number;
+            /** Budget Scope */
+            budget_scope?: string | null;
             /** Provider Calls */
             provider_calls: number;
             /** Estimated Cny */
@@ -1278,6 +1295,12 @@ export interface components {
             measured_pairs: number;
             /** Reason */
             reason: string;
+            /**
+             * Basis
+             * @default LEGACY
+             * @enum {string}
+             */
+            basis: "LEGACY" | "CONTROLLED_RETRIEVAL";
         };
         /**
          * ContextInputScope
@@ -1580,6 +1603,126 @@ export interface components {
             target_case_count?: number | null;
             /** Holdout Status */
             holdout_status?: string | null;
+        };
+        /** DevelopmentAIView */
+        DevelopmentAIView: {
+            /**
+             * Origin
+             * @default AI_PROVISIONAL_REVIEW
+             * @constant
+             */
+            origin: "AI_PROVISIONAL_REVIEW";
+            /**
+             * Formal
+             * @default false
+             * @constant
+             */
+            formal: false;
+            plan: components["schemas"]["ArtifactRef"];
+            /** Labels */
+            labels: components["schemas"]["DevelopmentLabelView"][];
+            /** Limitations */
+            limitations: string[];
+        };
+        /** DevelopmentDiagnosticView */
+        DevelopmentDiagnosticView: {
+            /** Source Commit */
+            source_commit: string;
+            configuration: components["schemas"]["ArtifactRef"];
+            /** Result Kind */
+            result_kind?: string | null;
+            /**
+             * Scoped Abstention
+             * @default false
+             */
+            scoped_abstention: boolean;
+            /**
+             * Context Budget
+             * @default []
+             */
+            context_budget: {
+                [key: string]: string | number | boolean;
+            }[];
+            /**
+             * Root Causes
+             * @default []
+             */
+            root_causes: string[];
+            /** Repair Candidate */
+            repair_candidate: string;
+            /**
+             * Regressions
+             * @default []
+             */
+            regressions: components["schemas"]["ArtifactRef"][];
+            ai_review?: components["schemas"]["DevelopmentAIView"] | null;
+            judge?: components["schemas"]["DevelopmentJudgeView"] | null;
+            /** Blank Human Form Json */
+            blank_human_form_json?: string | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+        };
+        /** DevelopmentJudgeView */
+        DevelopmentJudgeView: {
+            /**
+             * Calibration
+             * @default UNCALIBRATED
+             * @constant
+             */
+            calibration: "UNCALIBRATED";
+            /**
+             * Human Labels
+             * @default 0
+             * @constant
+             */
+            human_labels: 0;
+            plan: components["schemas"]["ArtifactRef"];
+            result: components["schemas"]["JudgeResult"];
+            /**
+             * Transport
+             * @enum {string}
+             */
+            transport: "COMPLETED" | "FAILED" | "UNKNOWN" | "KNOWN_NOT_SENT";
+            /** Call Id */
+            call_id: string;
+            /** Raw Output */
+            raw_output: string;
+            /** Actual Models */
+            actual_models: string[];
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /** Estimated Cny */
+            estimated_cny?: number | null;
+            /** Reserved Cny */
+            reserved_cny: number;
+            /** Blank Human Form Json */
+            blank_human_form_json: string;
+            /** Limitations */
+            limitations: string[];
+        };
+        /** DevelopmentLabelView */
+        DevelopmentLabelView: {
+            /** Metric */
+            metric: string;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PASS" | "FAIL" | "UNCERTAIN" | "PENDING";
+            /** Rationale */
+            rationale: string;
+            /**
+             * Evidence Ids
+             * @default []
+             */
+            evidence_ids: string[];
         };
         /** DispatchView */
         DispatchView: {
@@ -2084,6 +2227,44 @@ export interface components {
             events: {
                 [key: string]: unknown;
             }[];
+        };
+        /** JudgeIdentity */
+        JudgeIdentity: {
+            /** Id */
+            id: string;
+            /** Version */
+            version: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            prompt: components["schemas"]["ArtifactRef"];
+            rubric: components["schemas"]["ArtifactRef"];
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "IMPORTED_AUTHORIZED_RESULT" | "SYNTHETIC_PROVIDER_FREE";
+        };
+        /** JudgeResult */
+        JudgeResult: {
+            /** Id */
+            id: string;
+            /** Version */
+            version: string;
+            judge: components["schemas"]["JudgeIdentity"];
+            plan: components["schemas"]["ArtifactRef"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "SCORED" | "INVALID" | "REFUSED" | "UNAVAILABLE";
+            assessment?: components["schemas"]["SemanticAssessment"] | null;
+            /** Raw Sha256 */
+            raw_sha256: string;
+            /** Reason */
+            reason?: string | null;
+            accounting?: components["schemas"]["ArtifactRef"] | null;
         };
         /** KnowledgeBase */
         KnowledgeBase: {
@@ -2703,6 +2884,44 @@ export interface components {
             type: "result";
             accepted: components["schemas"]["AcceptedResult"];
         };
+        /** ReviewLabel */
+        ReviewLabel: {
+            /** Item Id */
+            item_id: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PASS" | "FAIL" | "PENDING" | "UNCERTAIN";
+            /** Reference */
+            reference: string;
+        };
+        /**
+         * ReviewMetricInput
+         * @description Applicability is an input frozen before reviewing, never inferred from labels.
+         */
+        ReviewMetricInput: {
+            /** Planned Item Ids */
+            planned_item_ids: string[];
+            /**
+             * Not Applicable Item Ids
+             * @default []
+             */
+            not_applicable_item_ids: string[];
+            /** Labels */
+            labels: components["schemas"]["ReviewLabel"][];
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "HUMAN" | "JUDGE";
+            /** Rubric Id */
+            rubric_id: string;
+            /** Rubric Revision */
+            rubric_revision: string;
+            /** Calibration Ref */
+            calibration_ref?: string | null;
+        };
         /** Rollback */
         Rollback: {
             /**
@@ -2875,6 +3094,25 @@ export interface components {
              * @default []
              */
             evidence_refs: string[];
+        };
+        /** SemanticAssessment */
+        SemanticAssessment: {
+            /**
+             * Revision
+             * @default semantic-assessment-v1
+             */
+            revision: string;
+            task: components["schemas"]["ArtifactRef"];
+            gold: components["schemas"]["ArtifactRef"];
+            rubric: components["schemas"]["ArtifactRef"];
+            output: components["schemas"]["ArtifactRef"];
+            evidence: components["schemas"]["ArtifactRef"];
+            segmentation: components["schemas"]["ArtifactRef"];
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["ReviewMetricInput"];
+            };
+            reviewer_reference: components["schemas"]["ArtifactRef"];
         };
         /** ServiceObservation */
         ServiceObservation: {
@@ -3136,7 +3374,7 @@ export interface components {
              * Evidence Level
              * @enum {string}
              */
-            evidence_level: "REAL_E2" | "REAL_E4BC" | "GOLD_ONLY" | "SYNTHETIC_AGENT_ENGINEERING" | "SYNTHETIC_RAG_ENGINEERING";
+            evidence_level: "REAL_E2" | "REAL_E4BC" | "REAL_DEVELOPMENT" | "GOLD_ONLY" | "SYNTHETIC_AGENT_ENGINEERING" | "SYNTHETIC_RAG_ENGINEERING";
             /** Gold Status */
             gold_status: string;
             /**
@@ -3187,6 +3425,7 @@ export interface components {
             score_gold?: components["schemas"]["ArtifactRef"] | null;
             expert_review?: components["schemas"]["ExpertReviewView"] | null;
             answer_review?: components["schemas"]["AnswerReviewView"] | null;
+            development?: components["schemas"]["DevelopmentDiagnosticView"] | null;
         };
         /** TextSpan */
         TextSpan: {

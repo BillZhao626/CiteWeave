@@ -48,7 +48,7 @@ from citeweave.evaluation.foundation.workspace import (
 from citeweave.evaluation.telecom_dataset import SupportGroup
 from citeweave.settings import ROOT
 
-SCORER = "5-e4bc-pilot"
+SCORER = "6-e4bc-pilot"
 
 
 def dispatched_calls(row):
@@ -440,7 +440,7 @@ def project(prepared, pilot, output):
     )
     rubric = Rubric(
         id="evaluation-e4bc-rubric",
-        version="2",
+        version="3",
         metric_refs=tuple(artifact_ref(d) for d in metric_definitions(universal)),
         critical_errors=("context_support", "source_attribution"),
         review_policy=core_rubric().review_policy,
@@ -496,6 +496,20 @@ def project(prepared, pilot, output):
             for s in archive.rag_scores(observation)
         )
         scores = scores_version((*rules, *semantic))
+        if plan:
+            observation = observation.model_copy(
+                update={
+                    "materials": {
+                        **observation.materials,
+                        **{
+                            "review_" + name: getattr(plan.judge_input, name)
+                            for name in ("output", "evidence", "segmentation")
+                        },
+                        "review_plan": artifact_ref(plan),
+                    }
+                }
+            )
+        write(output / ("input-" + identity + ".json"), observation)
         defs = metric_definitions(scores)
         revision = regrade(
             observation,

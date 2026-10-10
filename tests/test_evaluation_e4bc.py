@@ -308,3 +308,137 @@ def test_claim_proposals_bind_exact_output_offsets_without_semantic_labels():
     assert len(claims) == 3
     assert all(text[c["start_offset"] : c["end_offset"]] == c["output_quote"] for c in claims)
     assert all("verdict" not in c for c in claims)
+
+
+def test_review_refresh_selects_distinct_execution_and_preserves_frozen_definitions(tmp_path):
+    from test_evaluation_core_v1 import human, observation
+
+    from citeweave.evaluation.foundation.core import regrade, rule_score
+    from citeweave.evaluation.foundation.e2_scoring import artifact_ref, task_ref
+    from citeweave.evaluation.foundation.hybrid import semantic_vector
+    from citeweave.evaluation.foundation.platform_run import definitions
+    from citeweave.evaluation.foundation.workspace_review import refresh_review
+
+    plan = review_plan(reviewed=True).model_copy(update={"origin": "REAL_E4BC"})
+    obs = observation().model_copy(
+        update={
+            "materials": {
+                "review_" + name: getattr(plan.judge_input, name)
+                for name in ("output", "evidence", "segmentation")
+            }
+        }
+    )
+    scores = tuple(
+        s.model_copy(update={"revision": "fixture-bound-v1"})
+        for s in (rule_score("physical_citation_validity", 1, 1), *semantic_vector(plan))
+    )
+    defs = tuple(
+        d.model_copy(update={"implementation_sha256": digest("original fixture scorer")})
+        for d in definitions(scores)
+    )
+    previous = regrade(
+        obs,
+        rubric=plan.judge_input.rubric,
+        definitions=defs,
+        evaluator=lambda _: scores,
+        identity="new-execution-score",
+        version="1",
+        reason="Synthetic fixture only",
+    )
+    new = TaskView(
+        id="new-experiment-task",
+        task=task_ref(obs.task),
+        family=obs.task.family_id,
+        kind="RAG",
+        question=obs.task.question,
+        dimensions=(),
+        source_clusters=(),
+        difficulty="fixture",
+        execution_status="ACCEPTED",
+        evidence_level="REAL_E4BC",
+        gold_status="PROVISIONAL",
+        output_available=True,
+        execution=obs.execution,
+        score_revision=artifact_ref(previous),
+        rubric=previous.rubric,
+        scores=previous.scores,
+        failure_categories=(),
+    )
+    historical = new.model_copy(
+        update={
+            "id": obs.task.id,
+            "execution": obs.execution.model_copy(update={"id": "historical"}),
+            "score_revision": None,
+            "evidence_level": "REAL_E2",
+        }
+    )
+    base = snapshot(uuid4()).model_copy(update={"tasks": (historical, new), "metrics": defs})
+    result = refresh_review(base, obs, previous, plan, human(plan), tmp_path / "fresh")
+    assert result.tasks[0] == historical and result.tasks[1].review_status == "IMPORTED_HUMAN"
+    assert result.calibration.human_assessments == 1
+    from citeweave.evaluation.foundation.core import ScoreRevision
+
+    scored = next((tmp_path / "fresh").glob("score-*.json"))
+    current = ScoreRevision.model_validate_json(scored.read_bytes())
+    assert current.metrics == previous.metrics
+    with pytest.raises(ValueError, match="frozen_metric_definition_missing"):
+        refresh_review(
+            base.model_copy(update={"metrics": ()}), obs, previous, plan, human(plan), tmp_path / "bad-defs"
+        )
+    with pytest.raises(ValueError, match="previous_score_mismatch"):
+        refresh_review(
+            base.model_copy(update={"tasks": (new, new.model_copy(update={"id": "ambiguous"}))}),
+            obs,
+            previous,
+            plan,
+            human(plan),
+            tmp_path / "ambiguous",
+        )
+
+
+def test_gold_refresh_selects_new_dataset_when_same_task_gold_is_reused(tmp_path):
+    from test_evaluation_e1a_gold import decision, roster
+
+    from citeweave.evaluation.foundation.e2_scoring import artifact_ref, task_ref
+    from citeweave.evaluation.foundation.gold_workflow import approve_gold
+    from citeweave.evaluation.foundation.workspace_review import refresh_gold
+
+    p = packet()
+    approved, receipt = approve_gold(
+        p,
+        (decision(p, "fixture-h1"), decision(p, "fixture-h2")),
+        roster("fixture-h1", "fixture-h2"),
+        independent_required=True,
+    )
+    new = TaskView(
+        id="new-experiment-task",
+        task=task_ref(p.task),
+        dataset=p.dataset,
+        family=p.task.family_id,
+        kind="RAG",
+        question=p.task.question,
+        dimensions=(),
+        source_clusters=(),
+        difficulty="fixture",
+        execution_status="NOT_RUN",
+        evidence_level="REAL_E4BC",
+        gold_status="PROVISIONAL",
+        gold=artifact_ref(p.proposed_gold),
+        output_available=False,
+        execution=None,
+        score_revision=None,
+        rubric=p.rubric,
+        scores=(),
+        failure_categories=(),
+    )
+    historical = new.model_copy(
+        update={
+            "id": p.task.id,
+            "dataset": None,
+            "evidence_level": "REAL_E2",
+        }
+    )
+    base = snapshot(uuid4()).model_copy(update={"tasks": (historical, new)})
+    changed = refresh_gold(base, p, receipt, tmp_path / "new-gold")
+    assert changed.tasks[0] == historical and changed.tasks[1].gold == artifact_ref(approved)
+    assert changed.calibration.human_gold == 1 and changed.calibration.human_assessments == 0

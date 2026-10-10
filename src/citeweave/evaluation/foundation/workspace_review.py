@@ -2,7 +2,7 @@
 
 from citeweave.evaluation.foundation.contracts import canonical, digest
 from citeweave.evaluation.foundation.core import EvaluationInput, regrade, save_revision
-from citeweave.evaluation.foundation.e2_scoring import artifact_ref
+from citeweave.evaluation.foundation.e2_scoring import artifact_ref, task_ref
 from citeweave.evaluation.foundation.hybrid import (
     human_agreement,
     import_human,
@@ -36,9 +36,16 @@ def refresh_review(
         for name in ("output", "evidence", "segmentation")
     ):
         raise ValueError("workspace_review_frozen_material_mismatch")
-    target = next((t for t in snapshot.tasks if t.id == observation.task.id), None)
-    if target is None or target.score_revision != artifact_ref(previous):
+    targets = tuple(
+        t
+        for t in snapshot.tasks
+        if (t.task == task_ref(observation.task) or t.task is None and t.id == observation.task.id)
+        and t.execution == observation.execution
+        and t.score_revision == artifact_ref(previous)
+    )
+    if len(targets) != 1:
         raise ValueError("workspace_review_previous_score_mismatch")
+    target = targets[0]
     agreement = (
         human_agreement(plan, review, second_review, adjudication=adjudication) if second_review else None
     )
@@ -47,7 +54,10 @@ def refresh_review(
     selected = adjudication or review
     assessment = import_human(plan, selected)
     semantic = semantic_vector(plan, assessment, human_import=selected)
-    if plan.judge_input.rubric.version == "2":
+    if plan.origin == "REAL_E4BC":
+        revisions = {s.metric_id: s.revision for s in previous.scores}
+        semantic = tuple(s.model_copy(update={"revision": revisions[s.metric_id]}) for s in semantic)
+    elif plan.judge_input.rubric.version == "2":
         semantic = current_scores(semantic)
     if agreement and agreement["status"] == "DISAGREEMENT_PENDING":
         semantic = tuple(
@@ -75,10 +85,22 @@ def refresh_review(
             },
         }
     )
+    frozen = {artifact_ref(d): d for d in snapshot.metrics}
+    previous_defs = {r.id: frozen[r] for r in previous.metrics if r in frozen}
+    selected_defs = []
+    for score, generated in zip(scores, definitions(scores), strict=True):
+        retained = previous_defs.get(score.metric_id)
+        if score.method == "RULE" or plan.origin == "REAL_E4BC":
+            if retained and retained.version == score.revision:
+                selected_defs.append(retained)
+                continue
+            if plan.origin == "REAL_E4BC":
+                raise ValueError("workspace_review_frozen_metric_definition_missing")
+        selected_defs.append(generated)
     current = regrade(
         observation,
         rubric=plan.judge_input.rubric,
-        definitions=definitions(scores),
+        definitions=tuple(selected_defs),
         evaluator=lambda _: scores,
         identity=previous.id,
         version=str(int(previous.version) + 1),
@@ -118,12 +140,14 @@ def refresh_review(
         update={
             "human_gold": sum(
                 t.kind == "RAG"
-                and t.evidence_level in {"REAL_E2", "GOLD_ONLY"}
+                and t.evidence_level in {"REAL_E2", "REAL_E4BC", "GOLD_ONLY"}
                 and t.gold_status in {"HUMAN_REVIEWED", "ADJUDICATED"}
                 for t in tasks
             ),
             "human_assessments": sum(
-                len(t.review_imports) for t in tasks if t.evidence_level in {"REAL_E2", "GOLD_ONLY"}
+                len(t.review_imports)
+                for t in tasks
+                if t.evidence_level in {"REAL_E2", "REAL_E4BC", "GOLD_ONLY"}
             ),
             "human_agreement": agreement["agreement"] if agreement else snapshot.calibration.human_agreement,
         }
@@ -187,7 +211,15 @@ def refresh_gold(snapshot, packet, receipt, output):
         if receipt["adjudication"]
         else None,
     )
-    target = next((t for t in snapshot.tasks if t.id == packet.task.id), None)
+    candidates = tuple(
+        t
+        for t in snapshot.tasks
+        if t.task == task_ref(packet.task) and t.gold == artifact_ref(packet.proposed_gold)
+    )
+    targets = tuple(t for t in candidates if t.dataset == packet.dataset)
+    if not targets:
+        targets = tuple(t for t in candidates if t.dataset is None and t.id == packet.task.id)
+    target = targets[0] if len(targets) == 1 else None
     if (
         actual != receipt
         or target is None
@@ -207,7 +239,7 @@ def refresh_gold(snapshot, packet, receipt, output):
         update={
             "human_gold": sum(
                 t.kind == "RAG"
-                and t.evidence_level in {"REAL_E2", "GOLD_ONLY"}
+                and t.evidence_level in {"REAL_E2", "REAL_E4BC", "GOLD_ONLY"}
                 and t.gold_status in {"HUMAN_REVIEWED", "ADJUDICATED"}
                 for t in tasks
             )

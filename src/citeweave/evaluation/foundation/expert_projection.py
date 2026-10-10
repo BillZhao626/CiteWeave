@@ -80,6 +80,6 @@ class AnswerReviewView(Contract):
     claims: dict[str, str]
     dependence_groups: dict[str, tuple[str, ...]]
     human_labels: Literal["PENDING"] = "PENDING"
-    judge_labels: Literal["NOT_RUN"] = "NOT_RUN"
+    judge_labels: Literal["NOT_RUN", "UNCALIBRATED"] = "NOT_RUN"
     candidate_output: str | None = Field(default=None, max_length=65536)
     actual_context: tuple[AnswerEvidenceView, ...] = ()

@@ -934,9 +934,9 @@ export interface components {
             /**
              * Judge Labels
              * @default NOT_RUN
-             * @constant
+             * @enum {string}
              */
-            judge_labels: "NOT_RUN";
+            judge_labels: "NOT_RUN" | "UNCALIBRATED";
             /** Candidate Output */
             candidate_output?: string | null;
             /**

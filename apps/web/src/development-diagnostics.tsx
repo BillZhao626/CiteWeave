@@ -9,6 +9,15 @@ export function DevelopmentDiagnostics({
   data: Diagnostic;
   download: (name: string, value: unknown) => void;
 }) {
+  const units = new Map<
+    string,
+    NonNullable<Diagnostic["ai_review"]>["labels"]
+  >();
+  for (const label of data.ai_review?.labels ?? []) {
+    const rows = units.get(label.item_id) ?? [];
+    rows.push(label);
+    units.set(label.item_id, rows);
+  }
   return (
     <section aria-label="Development diagnostics">
       <h3>Development Diagnostic · certification PENDING</h3>
@@ -54,13 +63,23 @@ export function DevelopmentDiagnostics({
           <p>
             审核计划 <code>{data.ai_review.plan.sha256}</code>
           </p>
-          {data.ai_review.labels.map((label) => (
-            <p key={`${label.metric}:${label.item_id}`}>
-              <strong>
-                {label.metric} / {label.item_id}: {label.verdict}
-              </strong>{" "}
-              · {label.rationale} · {label.evidence_ids.join(", ")}
-            </p>
+          {[...units].map(([id, labels]) => (
+            <details key={id}>
+              <summary>
+                {id} ·{" "}
+                {labels
+                  .map((label) => `${label.metric}: ${label.verdict}`)
+                  .join(" / ")}
+              </summary>
+              {labels.map((label) => (
+                <p key={label.metric}>
+                  <strong>
+                    {label.metric}: {label.verdict}
+                  </strong>{" "}
+                  · {label.rationale} · {label.evidence_ids.join(", ")}
+                </p>
+              ))}
+            </details>
           ))}
           {data.ai_review.limitations.map((item) => (
             <p key={item}>{item}</p>

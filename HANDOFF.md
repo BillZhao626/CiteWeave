@@ -1,4 +1,66 @@
-# Current task — E4-B/C expert governance and Development Diagnostic (2026-10-10)
+# Current task — Development RAG Recovery (2026-10-10 → 2026-10-11)
+
+**DEVELOPMENT_EXECUTION_COMPLETE / RAG_IMPROVEMENT_PARTIAL /
+HUMAN_AND_JUDGE_CERTIFICATION_PENDING.** See the
+[final report](docs/EVALUATION_DEVELOPMENT_RECOVERY_REPORT.md),
+[state](docs/EVALUATION_DEVELOPMENT_RECOVERY_STATE.json),
+[plan](docs/EVALUATION_DEVELOPMENT_RECOVERY_PLAN.md) and ADR0040–0042.
+Baseline verified b130a30293cfe20f390385fd894ed07cf8d0d5ec; local branch
+`codex/v03-development-recovery`. Actual main source9be646a, continuation9d56e90;
+final diagnostic-view code9f519e4. No publication or real Agent execution.
+
+New main10attempted:5Accepted/4UNKNOWN/1FAILED; separate preregistered
+continuation2attempted/2Accepted. Combined12/12turns:7Accepted/4UNKNOWN/1FAILED,
+0NOT_RUN/0SKIPPED; scoped abstention1 is an Accepted subset. All seven previously
+unrun directions actually executed. Known completed-transport local UNKNOWN did
+not stop independent tasks; historical E2/E4BC UNKNOWNs stay frozen, never resent.
+All21transportsCOMPLETED:11Interpretation/8Generation/2Judge; no unresolved calls.
+Estimate0.07381696CNY, reservation0.671472CNY, actual billUNAVAILABLE. Shared20CNY
+ceiling respected; the12-turn ceiling is now exhausted. **No further paid work
+or automatic campaign restart is authorized by this request.**
+
+RRF top20 hid the needed RFC2119 line; pool60 makes it visible to BGE but it stays
+below four Pack seeds. A separate default-off bounded physical next-child option
+raises MUST Pack group coverage0→1 and the actual answer states the complete
+absolute requirement. SHOULD still has incomplete section3 context and mixes
+SHOULD NOT. Assembly incorrectly charged durable citation geometry as Generation
+input; exact shared prompt projection plus complete wire/token preflight now lets
+actual94080–510408byte DTOs reach Generation with3038–7634byte requests, unchanged
+65536-byte ceiling. The1024-byte failure control rejects before payment. Partial-
+transfer itself still fails earlier Interpretation quote validation, no Generation.
+Defaults, frozen scope/offset/Acceptance/ledger/Core score semantics stay intact.
+
+Seven actual Accepted review plans,32AI-proposed exact-offset claim units and224
+AI_PROVISIONAL labels; no invented Human labels. Counts5/3/4 and continuationMUST
+are supported; IETF omission, version applicability, original incompleteMUST and
+SHOULD errors remain. Two actual UNCALIBRATED Judge calls:1INVALID(fencedJSON),
+1SCORED with a false IETF aspectPASS; Human0/calibration/F1NOT_MEASURED. Separate
+blank Human forms bind final atomic plans and actual Judge plans. Gold remains
+DEVELOPMENT_REFERENCE_GOLD; anonymous expert transcripts UNATTESTED. Scientific
+protocol thresholds/independent review and source-component requirements unchanged.
+
+Ignored root `.runtime/evaluation/e3/recovery-20261010/`; consolidated entry
+`owner-review.html` (51 local links), final `view-03/workspace.json`105rows.
+Main `pilot-06`, continuation `continuation-01`, Judge `judge-01`, paired retrieval
+comparisons in `projection-03`/`projection-continuation-01`, actual failure roots
+in `failure-diagnostics.json`. Four new failure regressions:2pure product-function
+replays/2captured contract witnesses, not four full runtime replays. Preserve
+failed setups01–05, failed/draft projections, old summaries and all raw receipts.
+
+Final9requiredgatesPASS:1200offlinePASS/464integrationDESELECTED,72frontendPASS,
+configuredmypy9filesPASS, lint/format/contracts/buildPASS; ownedPG7+2PASS,
+focusedbinding6PASS; final browser wrapper1PASS drives3Chromium workflowsPASS.
+Extra unconfigured all-src mypy probe154errors remains recorded, not a passed gate.
+Screenshot inspected. Final resource audit:original34containers/20volumes retained
+with exact final stopped states, total35/21; new own Qdrant retained stopped,
+ownUUIDDB0/collection0/native modelstopped. Historical measured858files rehash
+unchanged. Docker accidental exit/restart and a failed default-circuit connection
+attempt before business connection/SQL are explicitly recorded; no uninterrupted
+lifecycle/full business-data hash claim. Credential rotation/encrypted original/
+redacted view verified, new failed-console/XML redaction regressionsPASS.
+Historical database recovery remains PARTIALLY_VERIFIED.
+
+# Previous task — E4-B/C expert governance and Development Diagnostic (2026-10-10)
 
 **E4BC_ENGINEERING_COMPLETE / REAL_RAG_PILOT_PARTIAL / HUMAN_ATTESTATION_PENDING /
 JUDGE_CALIBRATION_PENDING / BENCHMARK_CERTIFICATION_PENDING.** Owner authorizes

@@ -201,6 +201,8 @@ def import_human(plan, review):
     review = ReviewImport.model_validate(review.model_dump(mode="json"))
     if review.reviewer.id == plan.author_id:
         raise ValueError("independent_human_required")
+    if not review.independent_blind:
+        raise ValueError("independent_blind_human_required")
     return bind_assessment(plan, review.grade, method="HUMAN", reviewer_reference=artifact_ref(review))
 
 

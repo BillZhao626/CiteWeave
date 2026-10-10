@@ -231,6 +231,7 @@ def approve_gold(packet, decisions, reviewers, *, independent_required=False, ad
         {
             **packet.proposed_gold.model_dump(mode="json"),
             "status": status,
+            "version": packet.proposed_gold.version + "-" + status.lower(),
             "review_receipt": ArtifactRef(id=packet.id + "-approval", version="1", sha256=digest(receipt)),
         }
     )

@@ -42,6 +42,16 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app):
+        if evaluation_root is not None or settings().evaluation_workspace_root is not None:
+            from citeweave.db import engine
+            from citeweave.evaluation.foundation.database_safety import (
+                require_owned_configuration,
+                require_owned_database,
+            )
+
+            require_owned_configuration()
+            with engine().connect() as connection:
+                require_owned_database(connection)
         migrate()
         yield
 

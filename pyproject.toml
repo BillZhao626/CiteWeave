@@ -51,6 +51,7 @@ markers = ["integration: needs isolated CiteWeave services"]
 [tool.mypy]
 files = [
   "src/citeweave/evaluation/foundation/core.py",
+  "src/citeweave/evaluation/foundation/database_safety.py",
   "src/citeweave/evaluation/foundation/agent_evaluator.py",
   "src/citeweave/evaluation/foundation/hybrid.py",
   "src/citeweave/evaluation/foundation/comparison_v1.py",

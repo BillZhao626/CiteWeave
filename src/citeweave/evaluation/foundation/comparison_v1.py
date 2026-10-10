@@ -2,8 +2,9 @@
 
 from collections import Counter, defaultdict
 from statistics import mean
+from typing import Literal
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from citeweave.evaluation.foundation.contracts import ArtifactRef, Contract, Dataset, PlannedExecution
 from citeweave.evaluation.foundation.core import ScoreRevision
@@ -13,10 +14,21 @@ from citeweave.evaluation.foundation.e2_scoring import task_ref
 class ExecutionView(Contract):
     planned: PlannedExecution
     receipt: ArtifactRef | None = None
-    status: str = "NOT_RUN"
+    status: Literal[
+        "NOT_RUN",
+        "ACCEPTED",
+        "FAILED",
+        "UNKNOWN",
+        "CANCELLED",
+        "INTERRUPTED",
+        "STALE",
+        "ADMITTED",
+        "UNAVAILABLE",
+        "INVALID",
+    ] = "NOT_RUN"
     score: ScoreRevision | None = None
-    elapsed_ms: float | None = None
-    estimated_cny: float | None = None
+    elapsed_ms: float | None = Field(default=None, ge=0)
+    estimated_cny: float | None = Field(default=None, ge=0)
     failure_categories: tuple[str, ...] = ()
 
     @model_validator(mode="after")
@@ -53,6 +65,11 @@ class ExperimentView(Contract):
     def plan(self):
         tasks = {t.id: t for t in self.dataset.tasks}
         keys = [(r.planned.task_id, r.planned.repeat, r.planned.mode) for r in self.rows]
+        receipts = [r.receipt.sha256 for r in self.rows if r.receipt is not None]
+        if len(receipts) != len(set(receipts)):
+            raise ValueError("comparison_reused_execution_receipt")
+        if set(tasks) != {r.planned.task_id for r in self.rows}:
+            raise ValueError("comparison_incomplete_dataset_plan")
         if len(set(keys)) != len(keys) or len({r.planned.execution_id for r in self.rows}) != len(self.rows):
             raise ValueError("comparison_duplicate_plan")
         for r in self.rows:
@@ -131,6 +148,15 @@ def compare_experiments(baseline, candidate):
             compatible=compatible,
             reason=reason,
             deltas=deltas,
+            pair_kind="SAME_EXECUTION_REGRADING"
+            if x
+            and y
+            and x.receipt is not None
+            and y.receipt is not None
+            and x.receipt.sha256 == y.receipt.sha256
+            else "INDEPENDENT_EXECUTIONS"
+            if x and y and x.receipt is not None and y.receipt is not None
+            else "UNEXECUTED_OR_UNPAIRED",
             latency_delta_ms=y.elapsed_ms - x.elapsed_ms
             if x and y and x.elapsed_ms is not None and y.elapsed_ms is not None
             else None,
@@ -175,6 +201,10 @@ def compare_experiments(baseline, candidate):
         baseline_plan=summary(baseline),
         candidate_plan=summary(candidate),
         common_tasks=len(a.keys() & b.keys()),
+        independent_execution_pairs=sum(
+            r["compatible"] and r["pair_kind"] == "INDEPENDENT_EXECUTIONS" for r in rows
+        ),
+        same_execution_regrading_pairs=sum(r["pair_kind"] == "SAME_EXECUTION_REGRADING" for r in rows),
         union_planned=len(rows),
         rows=rows,
         family_level=grouped(families),

@@ -17,21 +17,9 @@ from citeweave.tokenization import TOKENIZERS
 
 
 def require_isolated_database(connection):
-    from uuid import UUID
+    from citeweave.evaluation.foundation.database_safety import require_owned_database
 
-    from sqlalchemy import text
-
-    name = connection.scalar(text("SELECT current_database()"))
-    prefix = "cw_conversation_test_"
-    if not name.startswith(prefix):
-        raise RuntimeError("isolated_context_test_database_required")
-    suffix = name[len(prefix) :]
-    try:
-        valid = UUID(suffix).hex == suffix
-    except ValueError:
-        valid = False
-    if not valid:
-        raise RuntimeError("isolated_context_test_database_required")
+    return require_owned_database(connection)
 
 
 class FakeModel:

@@ -51,6 +51,10 @@ class EvaluationInput(Contract):
     def task_environment(self):
         if self.task.kind != self.environment.kind or self.task.split == "SealedConfirmation":
             raise ValueError("core_task_environment_or_custody_mismatch")
+        if (self.environment.execution_evidence == "REAL_E2" and self.task.kind != "RAG") or (
+            self.environment.execution_evidence == "SYNTHETIC_AGENT" and self.task.kind != "AGENT"
+        ):
+            raise ValueError("core_execution_evidence_kind_mismatch")
         if self.execution_status not in {
             "ACCEPTED",
             "FAILED",
@@ -119,7 +123,17 @@ class FeedbackCase(Contract):
 
 
 def regrade(
-    observation, *, rubric, definitions, evaluator: Callable, identity, version, reason, previous=None
+    observation,
+    *,
+    rubric,
+    definitions,
+    evaluator: Callable,
+    identity,
+    version,
+    reason,
+    previous=None,
+    review_plan=None,
+    human_review=None,
 ):
     """No model dispatch; copy/revalidate at boundaries to contain nested mutable inputs."""
     value = EvaluationInput.model_validate(observation.model_dump(mode="json"))
@@ -149,6 +163,41 @@ def regrade(
                 or not {plan.sha256, review.sha256} <= set(s.evidence_refs)
             ):
                 raise ValueError("formal_semantic_requires_bound_reviewed_gold_and_human")
+            from citeweave.evaluation.foundation.hybrid import (
+                ReviewImport,
+                ReviewPlan,
+                import_human,
+                semantic_vector,
+            )
+
+            if review_plan is None or human_review is None:
+                raise ValueError("formal_semantic_requires_replayable_review_material")
+            bound_plan = ReviewPlan.model_validate(review_plan.model_dump(mode="json"))
+            bound_review = ReviewImport.model_validate(human_review.model_dump(mode="json"))
+            if (
+                artifact_ref(bound_plan) != plan
+                or artifact_ref(bound_review) != review
+                or bound_plan.execution != value.execution
+                or bound_plan.judge_input.task != task_ref(value.task)
+                or bound_plan.judge_input.gold != value.gold
+                or bound_plan.gold_status != value.gold_status
+                or bound_plan.judge_input.rubric != rubric
+                or any(
+                    value.materials.get("review_" + name) != getattr(bound_plan.judge_input, name)
+                    for name in ("output", "evidence", "segmentation")
+                )
+            ):
+                raise ValueError("formal_semantic_review_binding_mismatch")
+            expected = {
+                x.metric_id: x
+                for x in semantic_vector(
+                    bound_plan, import_human(bound_plan, bound_review), human_import=bound_review
+                )
+            }
+            if s.metric_id not in expected or s != expected[s.metric_id].model_copy(
+                update={"revision": s.revision}
+            ):
+                raise ValueError("formal_semantic_score_not_reproducible")
         if levels.get(s.metric_id) in {"RULE", "PROVISIONAL_RANGE"} and s.method != "RULE":
             raise ValueError("rule_metric_method_mismatch")
         if value.execution_status != "ACCEPTED" and layers.get(s.metric_id) not in {"R5", "A5"}:
@@ -158,6 +207,11 @@ def regrade(
         previous = ScoreRevision.model_validate(previous.model_dump(mode="json"))
         if previous.execution != value.execution or previous.task != task_ref(value.task):
             raise ValueError("regrade_execution_identity_mismatch")
+        prior_refs = {(m.id, m.version): m for m in (*previous.metrics, previous.rubric, previous.gold)}
+        for ref in (*tuple(artifact_ref(m) for m in definitions), rubric, value.gold):
+            prior = prior_refs.get((ref.id, ref.version))
+            if prior is not None and prior.sha256 != ref.sha256:
+                raise ValueError("artifact_bytes_changed_requires_new_version")
     old = {s.metric_id: s for s in previous.scores} if previous else {}
     differences = {}
     for s in scores:

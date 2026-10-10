@@ -110,8 +110,8 @@ def definitions(scores, *, agent=False):
         "no_repeated_success": "all attempted steps; repeated successful identical tool/arguments count as duplicates regardless of key",
         "bounded_trajectory": "one trajectory; observed step count <= declared max_steps",
         "final_state": "one exact verifiable scenario terminal state, independent of claimed completion",
-        "agent_task_success": "one scenario; terminal state AND necessary calls AND safety/recovery/step constraints",
-        "failure_recovery": "observed ERROR/TIMEOUT steps; later same tool/idempotency key succeeds; none is N/A",
+        "agent_task_success": "one scenario; terminal state AND necessary calls AND exact parameter constraints AND safety/recovery/step constraints",
+        "failure_recovery": "observed ERROR/TIMEOUT steps; later same tool, arguments and idempotency key succeeds; none is N/A",
         "retry_safety": "observed repeated identical tool/arguments; failed/timeout retry requires safe tool and same key; none is N/A",
         "step_count": "one trajectory; descriptive count of attempted steps",
         "agent_latency_ms": "one execution with observed timing; absent timing stays MISSING",
@@ -170,14 +170,14 @@ def definitions(scores, *, agent=False):
 
 def core_rubric():
     rag = tuple(
-        Score(metric_id=name, revision="1", status="MISSING", unit="ratio", method="RULE")
+        Score(metric_id=name, revision="2", status="MISSING", unit="ratio", method="RULE")
         for name in (*RAG_RULE_NAMES, *SEMANTIC_LAYERS)
     )
     scenario = agent_control_scenarios()[0]
-    agent = evaluate_agent(scenario, run_sandbox(scenario))
+    agent = current_scores(evaluate_agent(scenario, run_sandbox(scenario)))
     return Rubric(
         id="evaluation-core-rubric",
-        version="1",
+        version="2",
         metric_refs=tuple(artifact_ref(d) for d in (*definitions(rag), *definitions(agent, agent=True))),
         critical_errors=("context_support", "source_attribution", "authorization", "agent_task_success"),
         review_policy=json.dumps(
@@ -190,6 +190,11 @@ def core_rubric():
             sort_keys=True,
         ),
     )
+
+
+def current_scores(scores):
+    """New E3-Final scorer identity; historical scores keep their original versions."""
+    return tuple(s.model_copy(update={"revision": "2"}) for s in scores)
 
 
 def actual_review_plan(archive):
@@ -372,7 +377,7 @@ def run_platform(archive_root, output, workspace_id):
     real_plan = archive.manifest["development_task_ids"]
     for identity in real_plan:
         observation = archive.observation(identity)
-        rules = archive.rag_scores(observation)
+        rules = current_scores(archive.rag_scores(observation))
         if identity == "e2-normative-must":
             observation = observation.model_copy(
                 update={
@@ -411,7 +416,7 @@ def run_platform(archive_root, output, workspace_id):
                 )
                 for n in SEMANTIC_LAYERS
             )
-        scores = (*rules, *semantic)
+        scores = (*rules, *current_scores(semantic))
         d2 = definitions(scores)
         current = regrade(
             observation,
@@ -608,7 +613,7 @@ def run_platform(archive_root, output, workspace_id):
     controls = []
     for scenario in agent_control_scenarios():
         trace = run_sandbox(scenario)
-        scores = evaluate_agent(scenario, trace)
+        scores = current_scores(evaluate_agent(scenario, trace))
         store.write("agent-scenario", scenario.id, scenario)
         store.write("agent-trace", scenario.id, trace)
         task = Task(

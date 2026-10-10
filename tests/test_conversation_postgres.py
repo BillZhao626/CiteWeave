@@ -14,8 +14,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi import HTTPException
-from pydantic import SecretStr
-from sqlalchemy import create_engine, event, func, select, text
+from sqlalchemy import event, func, select, text
 from sqlalchemy.orm import Session
 
 from citeweave import conversations as core
@@ -46,8 +45,9 @@ from citeweave.conversation_models import (
 )
 from citeweave.db import engine, migrate, transaction
 from citeweave.domain import DocumentRow, KnowledgeBaseRow, QueryRunRow, VersionRow
+from citeweave.evaluation.foundation.database_safety import owned_database, require_owned_database
 from citeweave.query_evidence import read_query
-from citeweave.settings import ROOT, settings
+from citeweave.settings import ROOT
 
 pytestmark = [
     pytest.mark.integration,
@@ -59,21 +59,9 @@ pytestmark = [
 
 @pytest.fixture(scope="module", autouse=True)
 def isolated_pg():
-    from sqlalchemy.engine import make_url
-
-    config = settings()
-    original = config.database_url
-    url = make_url(config.db_url())
-    assert url.host in {"127.0.0.1", "localhost", "::1"}, "local PostgreSQL required"
-    database = "cw_conversation_test_" + uuid4().hex
-    admin = create_engine(url, isolation_level="AUTOCOMMIT", connect_args={"connect_timeout": 3})
-    created = False
-    try:
-        with admin.connect() as connection:
-            connection.execute(text('CREATE DATABASE "' + database + '"'))
-        created = True
-        engine.cache_clear()
-        config.database_url = SecretStr(url.set(database=database).render_as_string(hide_password=False))
+    with owned_database():
+        with engine().connect() as connection:
+            require_owned_database(connection)
         cfg = Config(str(ROOT / "alembic.ini"))
         cfg.set_main_option("script_location", str(ROOT / "migrations"))
         command.upgrade(cfg, "0008")
@@ -99,14 +87,6 @@ def isolated_pg():
         migrate()
         migrate()
         yield legacy, before
-    finally:
-        if created:
-            engine().dispose()
-            engine.cache_clear()
-            config.database_url = original
-            with admin.connect() as connection:
-                connection.execute(text('DROP DATABASE "' + database + '"'))
-        admin.dispose()
 
 
 def metadata():

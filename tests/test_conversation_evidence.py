@@ -310,14 +310,15 @@ def test_historical_wider_scope_cannot_enter_current_retrieval(context, fixture)
 def test_isolation_guard_rejects_application_database_before_fixture_writes(name):
     from conversation_evidence_fixtures import require_isolated_database
 
-    with pytest.raises(RuntimeError, match="isolated_context_test_database_required"):
+    with pytest.raises(RuntimeError, match="evaluation_database_ownership_required"):
         require_isolated_database(NS(scalar=lambda query: name))
 
 
-def test_isolation_fixture_remains_registered_and_uuid_guard_accepts():
+def test_isolation_fixture_remains_registered_and_uuid_name_alone_is_rejected():
     import test_conversation_evidence_postgres as pg
     from conversation_evidence_fixtures import require_isolated_database
 
     assert pg.isolated_pg is pg.pg.isolated_pg
     assert pg.pytestmark is pg.pg.pytestmark
-    require_isolated_database(NS(scalar=lambda query: "cw_conversation_test_" + uuid4().hex))
+    with pytest.raises(RuntimeError, match="evaluation_database_ownership_required"):
+        require_isolated_database(NS(scalar=lambda query: "cw_conversation_test_" + uuid4().hex))

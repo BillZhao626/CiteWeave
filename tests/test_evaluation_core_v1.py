@@ -565,7 +565,7 @@ def test_import_refresh_is_append_only_and_rejects_different_scoring_material(tm
             }
         }
     )
-    old = revision(obs)
+    old = revision(obs, rubric=plan.judge_input.rubric)
     task = TaskView(
         id=obs.task.id,
         family=obs.task.family_id,

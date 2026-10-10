@@ -9,7 +9,7 @@ from citeweave.evaluation.foundation.hybrid import (
     paired_calibration,
     semantic_vector,
 )
-from citeweave.evaluation.foundation.platform_run import definitions
+from citeweave.evaluation.foundation.platform_run import current_scores, definitions
 from citeweave.evaluation.foundation.reporting import ArtifactStore
 from citeweave.evaluation.foundation.workspace import WorkspaceSnapshot
 
@@ -47,6 +47,8 @@ def refresh_review(
     selected = adjudication or review
     assessment = import_human(plan, selected)
     semantic = semantic_vector(plan, assessment, human_import=selected)
+    if plan.judge_input.rubric.version == "2":
+        semantic = current_scores(semantic)
     if agreement and agreement["status"] == "DISAGREEMENT_PENDING":
         semantic = tuple(
             s.model_copy(
@@ -82,10 +84,13 @@ def refresh_review(
         version=str(int(previous.version) + 1),
         reason="Bound actual Human import; no generation",
         previous=previous,
+        review_plan=plan,
+        human_review=selected,
     )
     store = ArtifactStore(output)
     save_revision(store, current)
     store.write("input", "current", observation)
+    store.write("review-plan", "current", plan)
     imported = tuple(r for r in (review, second_review, adjudication) if r is not None)
     for imported_review in imported:
         store.write("review-import", imported_review.id, imported_review)

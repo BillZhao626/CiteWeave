@@ -222,6 +222,7 @@ def evaluate_agent(scenario, trace):
         any(
             r.call.tool == s.call.tool
             and r.call.idempotency_key == s.call.idempotency_key
+            and r.call.arguments == s.call.arguments
             and r.status in {"OK", "REPLAY"}
             for r in steps[i + 1 :]
         )
@@ -243,6 +244,7 @@ def evaluate_agent(scenario, trace):
         and necessary == len(scenario.necessary_tool_groups)
         and all(s.status not in {"INVALID_ARGUMENT", "DEPENDENCY_ERROR", "UNAVAILABLE"} for s in steps)
         and recovered == len(failures)
+        and semantic == len(steps)
         and not unsafe
         and len(steps) <= scenario.max_steps
     )

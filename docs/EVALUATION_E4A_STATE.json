@@ -1,6 +1,36 @@
 {
-  "revision": "e4a-work-state-v1",
+  "revision": "e4a-work-state-v2",
   "status": "E4A_PROVIDER_FREE_PREPARATION_COMPLETE_AWAITING_REAL_HUMAN_REVIEW",
+  "owner_preliminary_review": {
+    "status": "OWNER_NONBLIND_PRELIMINARY_ACCEPTED",
+    "record": "docs/EVALUATION_E4A_OWNER_PRELIMINARY_REVIEW.md",
+    "basis": "Explicit Owner message; simplified explanation; nonblind preliminary acceptance only, not source-by-source sign-off or formal Human Gold approval",
+    "all_nine_standard_directions_accepted": true,
+    "new_modification_requests": [],
+    "retain_proposal_version": "2-e4a-proposal",
+    "retain_proposals": [
+      "e2-normative-must-followup",
+      "e2-combine-partials",
+      "e2-source-ownership"
+    ],
+    "retain_original_v1": [
+      "e2-normative-must",
+      "e2-cloud-gpu-absence",
+      "e2-future-leap-absence",
+      "e2-version-invalidation-boundary",
+      "e2-cloud-counts",
+      "e2-usgs-provenance"
+    ],
+    "independent_review_focus": [
+      "SHOULD condition granularity",
+      "HTTP external specification scope",
+      "Organization attribution",
+      "Cache invalidation version applicability",
+      "USGS measured properties"
+    ],
+    "formal_human_gold_approval": false,
+    "substitutes_for_independent_review_or_adjudication": false
+  },
   "e3_status": "E3_CLOSED_RESTRICTED_ENGINEERING_FREEZE",
   "e3_source": "94b16b3f6dbb916d92f3c57d1844399d2a70fb9a",
   "owner_freeze_commit": "8c6935f825811af1d81ba80d943be689d5de4c23",

@@ -6,6 +6,14 @@ remains **DB_RECOVERY_PARTIALLY_VERIFIED**. Engineering acceptance is separate f
 scientific validity. Human Gold, Judge calibration and Benchmark certification remain
 PENDING; no benchmark quality or Agent capability certification is issued.
 
+Subsequent Owner governance state: **OWNER_NONBLIND_PRELIMINARY_ACCEPTED**.
+Owner accepts the standard direction of all nine candidates, provisionally retaining
+the three `2-e4a-proposal` versions and the other six original v1 Golds, with no new
+modifications. This simplified, nonblind preliminary opinion is not source-by-source
+sign-off or formal Human Gold approval; no reviewer declarations or labels are created.
+[Exact opinion, retained versions and five independent-review priorities](EVALUATION_E4A_OWNER_PRELIMINARY_REVIEW.md).
+Actual Human Gold/answer assessments/Judge remain0; the independent review gate is unchanged.
+
 Start at local `.runtime/evaluation/e3/e4a-20261010/review-03/owner-review.html`.
 It links all nine blind/source-first views, nine AI proposals, nine downloadable
 decision forms, import/arbiter instructions, the one actual answer review and blank

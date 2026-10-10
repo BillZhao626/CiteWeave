@@ -10,6 +10,14 @@ Gold approval, answer assessment and Judge calibration are separate operations.
 The nine Gold candidates have no Human approval. Only `e2-normative-must` has an
 Accepted answer. The follow-up has an actual rejected Interpretation, not an answer.
 
+Owner has since recorded **OWNER_NONBLIND_PRELIMINARY_ACCEPTED** for all nine
+standard directions (three proposal versions, six original v1, no new edits).
+This is not an approval receipt or an independent review. After saving source-first
+notes, reviewers should explicitly check SHOULD condition granularity, external HTTP
+scope, organization attribution, cache invalidation version boundaries and USGS measured
+properties; details are in the [nonblind governance record](EVALUATION_E4A_OWNER_PRELIMINARY_REVIEW.md).
+Keep that record and Owner opinions withheld during the initial blind stage.
+
 1. Owner establishes two actual independent reviewers, custody/permission and truthful
    attestations. Give each only their `blind.html` files and original source access,
    not the Owner index, proposal, AI analysis or peer notes. Save independent source

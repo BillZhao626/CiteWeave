@@ -11,6 +11,15 @@ workflows and verified owned environments; historical DB recovery remains PARTIA
 [recoverable state](docs/EVALUATION_E4A_STATE.json).
 
 Local Owner entry: `.runtime/evaluation/e3/e4a-20261010/review-03/owner-review.html`.
+Subsequent [Owner preliminary opinion](docs/EVALUATION_E4A_OWNER_PRELIMINARY_REVIEW.md):
+**OWNER_NONBLIND_PRELIMINARY_ACCEPTED**. All nine standard directions accepted;
+principally retain SHOULD/combine-partials/source-ownership `2-e4a-proposal`, other
+six Gold v1; no new edits. Based on simplified nonblind explanation, not per-source
+sign-off or formal Human Gold. No reviewer identity/independence/time or approval
+receipt created. Two independent humans and genuine adjudication if needed remain
+required; Human Gold/assessments/Judge remain0. Independent review focuses on SHOULD
+granularity, external HTTP scope, organization attribution, invalidation versions and
+USGS measured properties; save blind source notes before exposure to this opinion.
 9 source-checked AI candidates /8families /6PDFs /19aspects /64literal ranges;
 3 new Gold proposals (SHOULD valid-reasons/timing, same-representation conditional
 combination, attribution/partial refusal),6 unchanged Gold versions. All9 await actual

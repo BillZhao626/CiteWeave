@@ -19,10 +19,12 @@ download/export itself is never approval or a new execution.
 New REAL_E4BC origin/environment variants prevent mislabeling new runs as E2.
 The existing Core lifecycle and scoring logic remain in use. Source identities
 change, so default Core definitions advance to3; the thin pilot adapter binds its
-own implementation as3-e4bc-pilot with evaluation-e4bc-rubric@1. Historical v2
+own implementation as6-e4bc-pilot with evaluation-e4bc-rubric@3. Historical v2
 artifacts remain immutable, not regenerated under these new bytes. No different-
 definition quality delta is inferred. Gold6v1/3v2 identities and necessary aspects
-are retained; the new actual packet may refine mixed-source answerability to
+are retained as original proposals; seven explicit physical binding copies have
+*-e4bc-bind1 versions, with exact full-block invariants and old/new identities saved.
+The new actual packet refines mixed-source answerability to
 PARTIAL without inventing a positive evidence group for the denied request.
 
 Human Gold decisions and actual-answer labels still use existing bound imports,
@@ -58,6 +60,7 @@ E5 priorities, with separate future product authority where required:
 |---|---|---|
 |1|Investigate complete-condition evidence lost at RRF cutoff; propose a bounded retrieval candidate|Saved finite group loss; falsified if replay shows the complete alternative survived. Any production cutoff/ranking change needs separate authorization and matched regrade.|
 |2|Improve provenance diagnostics for current corrections versus inherited constraints|Saved incomplete-origin rejection and synthetic controls; no retry of old UNKNOWN. A new runtime candidate requires explicit product-semantic authority.|
+|2a|Inspect assembled-context size before Generation|New partial-response UNKNOWN has Pack46 and a validation overflow before any Generation. Exact rejected byte count is unavailable; instrument/replay a new bounded candidate before proposing a limit or selection change.|
 |3|Obtain authenticated source-first Gold decisions and real-answer grades|Current full transcripts are unattested; exact packet/plan templates exist. Authentic decisions, not metadata guesses, close the gap.|
 |4|Add a few table/formula/conditional cases with audited new lineage|Existing2components and uneven task difficulty; candidate designs do not count as acquired or certified sources.|
 |5|Measure Judge critical errors/bias only after eligibility gates|Human labels0 and pairs0; retained protocol and blind request controls exist. No empirical reliability claim now.|
@@ -66,3 +69,24 @@ No production retrieval tuning, answer Prompt change, Acceptance/ledger change,
 real Agent runtime, Git publication or broader experiment was performed. Resource
 safety/restoration is scoped to this task; historical full DB recovery remains
 DB_RECOVERY_PARTIALLY_VERIFIED.
+
+Final workspace projection-04 contains93 rows, original68-turn E2 summary and a
+separate9-turn E4BC campaign1ACCEPTED/1UNKNOWN/7NOT_RUN. Its Accepted answer has
+2 proposed correlated units,4 actual context excerpts and2 cited memberships.
+Evidence lists actual source/version/block/offset/hash identities. New comparison
+has1 common executed task and0 compatible measured pairs; the UI explicitly says
+different experiments/definitions and draws no quality delta. Three physical
+dispatches and three reserved calls agree; estimate0.00433736CNY, reservation
+0.074276CNY, bill unavailable. The first actual browser check exposed an incorrect
+new-comparison label and a wrong test tab locator; both were corrected and failure
+receipts retained. Source/input/calibration queue exports remain read-only.
+
+Future imports select an actual-answer row by exact Task/execution/previous-score
+bindings, and Gold-only rows by explicit dataset/Task/Gold bindings. Ambiguous
+matches reject; a same-question historical E2 row is not the new experiment target.
+Frozen metric definitions are retained for saved rules and E4BC semantic grading;
+missing exact definitions reject instead of regenerating a different hash under
+the same metric version. Accepted EvaluationInput exports preserve exact output/
+context/segmentation materials for the existing workspace-refresh CLI. Synthetic
+controls verify refresh, ambiguity, absent definitions and dataset collision; they
+are never imported into final real projections as Human labels.

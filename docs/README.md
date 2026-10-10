@@ -9,6 +9,7 @@ CiteWeave 是面向技术文档的证据问答工作台。最新正式发布为 
 | [快速开始](QUICKSTART.md) | 锁定依赖、离线检查、隔离服务烟测、Windows 本地工作台、停止与备份 |
 | [架构与职责](ARCHITECTURE.md) | 查询与摄取、History/State 与 Current Evidence、数据权威、可靠性与检查页面 |
 | [API](API.md) | 当前会话、结果、Trace、Context、Publication 与 Operations 路由；生成类型 |
+| [E4-B/C准备度](EVALUATION_E4BC_FINAL_READINESS.md) / [专家意见](EVALUATION_E4BC_EXPERT_CONSENSUS.md) / [Gold治理](EVALUATION_E4BC_GOLD_GOVERNANCE.md) / [真实Pilot](EVALUATION_E4BC_REAL_RAG_PILOT.md) / [Judge](EVALUATION_E4BC_JUDGE_CALIBRATION.md) / [平台闭环](EVALUATION_E4BC_PLATFORM_AND_FLYWHEEL.md) / [状态](EVALUATION_E4BC_STATE.json) | 两份完整但未认证的专家副本；9题原文对照；新Development实验1Accepted/1UNKNOWN/7未运行，3调用；Human/Judge0，科学认证待补 |
 | [Owner受限冻结](EVALUATION_CORE_V1_OWNER_FREEZE_DECISION.md) / [E4-A Gold质量](EVALUATION_E4A_GOLD_QUALITY_REPORT.md) / [审核操作](EVALUATION_E4A_REVIEW_OPERATIONS.md) / [科学准备度](EVALUATION_E4A_READINESS.md) / [Judge与E4-B协议](EVALUATION_E4A_JUDGE_PROTOCOL.md) | E3已受限关闭；9项原文核验候选/3项修订，真实Human/Judge仍0，2来源组件不足；本地审核入口与下一阶段精确授权条件 |
 | [Evaluation Core v1 Freeze Candidate](EVALUATION_CORE_V1_FREEZE.md) / [架构](EVALUATION_CORE_V1_ARCHITECTURE.md) / [契约](EVALUATION_CORE_V1_CONTRACT.md) / [指标](EVALUATION_CORE_V1_METRICS.md) | E3统一RAG/Agent工程核心；Human Gold/Judge/Benchmark认证仍PENDING |
 | [E3-Final独立审计](EVALUATION_CORE_V1_INDEPENDENT_AUDIT.md) / [数据库安全](EVALUATION_CORE_V1_DB_SAFETY_REVIEW.md) / [最终验收](EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md) / [ADR0038](adr/0038-evaluation-final-audit-safety-and-scoring.md) | 修复候选94b16b3；CONDITIONAL GO，自有隔离环境验证，历史恢复证据部分验证；Owner受限批准见后续决策；科学认证仍待审 |

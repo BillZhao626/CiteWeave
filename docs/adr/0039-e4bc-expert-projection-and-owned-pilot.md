@@ -52,7 +52,7 @@ Add REAL_E4BC origin/environment discriminants to the existing Core/ReviewPlan
 contracts so new observations cannot masquerade as historical E2. Their scoring
 and Human admission logic is preserved; metadata source bytes change. New
 default Core source identity advances to3 and adapter metrics are explicitly
-3-e4bc-pilot, rubric evaluation-e4bc-rubric@1;
+6-e4bc-pilot, rubric evaluation-e4bc-rubric@3;
 old rubric-core@2 definitions/scores remain immutable saved artifacts. Do not
 recompute old version2 artifacts with the new source hashes or infer a quality
 delta. The adapter delegates finite range scoring to E2Archive and regrade,
@@ -61,3 +61,28 @@ coverage N/A. It does not create a second evaluator or Gold approval system.
 Identity/database-safety and production semantics remain byte-identical.
 Full scientific calibration still requires actual Human labels,
 retained e4-calibration@1 thresholds and sufficient independent source components.
+
+Actual rebinding decision: canonical block hashes include scope UUIDs, so identical
+source ingestion into a new owned workspace has a different canonical identity.
+Do not bypass EvidenceResolver or silently substitute an old canonical hash.
+Compare all physical block fields except scope exactly; reject changed source,
+parser, text, page/character boxes or existing canonical refs. Derive new SourceRange
+canonical refs with unchanged literal offsets, then seven *-e4bc-bind1 Gold copies
+with updated evidence refs and explicit previous refs/reasons. Two empty-positive
+proposals need no new Gold. Old6v1/3E4A proposals remain immutable. Alternatives:
+reusing old hash lies about physical identity; editing old Gold destroys history;
+redesigning canonical/source contracts exceeds the frozen task. Migration impact
+is local file artifacts only, no business schema or production offset semantics.
+Earlier scorer3/4/5 and incomplete/intermediate projections are retained as prior
+preparation/debug attempts, not certified comparable score versions.
+
+Distinct experiment rows retain original Task bytes and use separate display IDs.
+Existing refresh therefore selects exact execution/previous-score bindings for
+answers and explicit dataset/Task/Gold for Gold-only decisions, rejecting ambiguity.
+Legacy dataset-less rows remain readable only as an unambiguous fallback. E4BC
+imports retain all frozen metric definitions and revisions; absent definitions fail
+closed. Input material refs are exported alongside the saved ScoreRevision. This
+repairs the existing import path rather than adding another approval/runner API.
+The workspace_review source consequently has a new identity; no business workflow
+or schema change results. Synthetic declarations test this path in separate controls;
+final Human counts remain0. Final scorer6/rubric3 supersedes earlier debug views.

@@ -1,0 +1,234 @@
+{
+  "revision": "evaluation-e4bc-state-v1",
+  "status": "E4BC_ENGINEERING_COMPLETE_REAL_RAG_PILOT_PARTIAL_SCIENCE_PENDING",
+  "date": "2026-10-10",
+  "timezone": "Asia/Shanghai",
+  "authority": "Owner pasted request and explicit follow-up replies; attached handoff/intake treated as evidence",
+  "implementation_commit": "9012add5ef528b847b5285bde35f62374fc2e6dc",
+  "paid_source_candidate": "2cfee0a52f511df9c7c857f8bcfc4b15c5ec54bb",
+  "expert_intake": {
+    "status": "OWNER_PASTED_TRANSCRIPT_UNATTESTED",
+    "transcripts": 2,
+    "responses": 18,
+    "archive_sha256": "0446ce0804599ee03ea0503dfe47c69690b739a9105c0ce17f489ef1be94365a",
+    "expert1_sha256": "2e9a7b812387dbbe5cd1d71ed1f8d4942ed33ca62bc703f349cff3fad3dba24d",
+    "expert2_sha256": "4fc6afce33f8618a8fb399263df441dff4a5f4f30c878cdb6971c1b0c342b0a9",
+    "reviewer_identity": "UNKNOWN",
+    "review_time": "UNKNOWN",
+    "independence": "PENDING",
+    "ai_owner_exposure": "PENDING"
+  },
+  "gold": {
+    "original_versions": {
+      "1": 6,
+      "2-e4a-proposal": 3
+    },
+    "physical_rebindings": 7,
+    "unchanged_empty_positive_proposals": 2,
+    "positive_aspects": 19,
+    "active_literal_ranges": 61,
+    "sources": 6,
+    "human_approved": 0,
+    "formal_adjudication": "PENDING"
+  },
+  "pilot": {
+    "accepted": 1,
+    "billing": "UNAVAILABLE",
+    "blocks": [
+      "execution_unknown"
+    ],
+    "ceiling_cny": 20,
+    "estimated_cny": 0.00433736,
+    "failed": 0,
+    "id": "e4bc-development-diagnostic-20261010",
+    "manifest": {
+      "id": "e4bc-development-diagnostic-20261010",
+      "sha256": "7ae4d4f2ecfcc196b1f02536536e1856fd81bff5bee1a7b7f979c4f4e60e2b48",
+      "version": "1"
+    },
+    "not_run": 7,
+    "planned": 9,
+    "provider_calls": 3,
+    "reserved_cny": 0.074276,
+    "status": "PILOT_STOPPED",
+    "unknown": 1,
+    "actual_input_tokens": 4370,
+    "actual_output_tokens": 180,
+    "reserved_output_tokens": 8192,
+    "estimated_cny_exact": "0.00433736",
+    "reserved_cny_exact": "0.074276",
+    "actual_bill": "UNAVAILABLE",
+    "human_assessments": 0,
+    "judge_calls": 0,
+    "closed_loop_followup": "NOT_RUN",
+    "scope": "DEVELOPMENT_DIAGNOSTIC",
+    "first_attempt": {
+      "status": "PRE_ADMISSION_ENGINEERING_FAILURE",
+      "turns": 0,
+      "calls": 0,
+      "retained": true
+    },
+    "unknown_detail": {
+      "task": "e2-combine-partials",
+      "reason": "conversation_context_overflow",
+      "provider_outcome": "COMPLETED",
+      "publication": "KNOWN_RESULT_NOT_ACCEPTED",
+      "generation_calls": 0,
+      "retry": "NOT_EXECUTED"
+    }
+  },
+  "projection": {
+    "root": ".runtime/evaluation/e3/e4bc-20261010/projection-04",
+    "rows": 93,
+    "workspace_sha256": "7866f9721d2a55f710170b461f1c9fb642fa7d3797fb2f097cc5d5b2ef2d9673",
+    "adapter_metric": "6-e4bc-pilot",
+    "rubric_version": "3",
+    "actual_review_plans": 1,
+    "proposed_new_claims": 2,
+    "actual_generation_excerpts": 4,
+    "cited_excerpts": 2,
+    "invariant": "Exact physical blocks compared excluding UUID scope; literal offsets unchanged"
+  },
+  "validation": {
+    "gates": [
+      {
+        "exit_code": 0,
+        "gate": "backend_lint",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "backend_format",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "backend_type",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "generated_contracts",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "backend_offline",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_lint",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_type",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_tests",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_build",
+        "passed": true
+      }
+    ],
+    "backend_offline_pass": 1165,
+    "integration_deselected": 464,
+    "frontend_pass": 72,
+    "focused_pass": 54,
+    "owned_pg_integration_pass": 7,
+    "final_browser_pytest_pass": 1,
+    "chromium_workflows_pass": 2,
+    "static": {
+      "status": "PASS",
+      "links": 33,
+      "source_first_note_downloads": 9,
+      "actual_answer_pages": 1,
+      "human_labels": 0,
+      "judge_calls": 0
+    },
+    "workflow": {
+      "actual_packets_validated": 9,
+      "empty_approvals_rejected": 9,
+      "judge_request_cli": "PASS_IDENTICAL_NOT_DISPATCHED",
+      "blank_actual_answer_human_import": "EXPECTED_REJECTION",
+      "human_assessments": 0,
+      "judge_calls": 0
+    },
+    "limits": "Synthetic controls create no actual Human/Judge evidence",
+    "retained_failures": [
+      "pilot-01 serialization",
+      "projection-01 canonical rebind rejection",
+      "browser comparison/locator failure",
+      "browser-final-03 restart-port timeout; exact XML encrypted and readable copy redacted"
+    ]
+  },
+  "resources": {
+    "original_containers_preserved": 33,
+    "original_container_states_equal": true,
+    "original_volumes_preserved": 19,
+    "new_container": "cw-e4bc-pg-42d4fdad50a3",
+    "new_container_state": "exited",
+    "new_volume": "cw-e4bc-pgdata-42d4fdad50a3",
+    "new_volume_retained": true,
+    "uuid_databases_remaining": 0,
+    "new_instance_database_names": [
+      "postgres",
+      "template0",
+      "template1"
+    ],
+    "business_pg_state": "exited",
+    "qdrant_restored": "exited",
+    "final_verified": true,
+    "current_loopback_port": 58032,
+    "credential_rotated": true
+  },
+  "history": {
+    "checked_files": 1356,
+    "changed_files": 0,
+    "e2_statuses": {
+      "ACCEPTED": 1,
+      "UNKNOWN": 1,
+      "NOT_RUN": 66
+    },
+    "e2_costs": "UNCHANGED",
+    "e3_original_source": {
+      "original_files": 311,
+      "changed": [
+        "apps/web/openapi.json",
+        "apps/web/src/evaluation-workspace.css",
+        "apps/web/src/evaluation-workspace.tsx",
+        "apps/web/src/generated/api.ts",
+        "contracts/openapi.json",
+        "src/citeweave/evaluation/foundation/core.py",
+        "src/citeweave/evaluation/foundation/hybrid.py",
+        "src/citeweave/evaluation/foundation/platform_run.py",
+        "src/citeweave/evaluation/foundation/workspace.py",
+        "src/citeweave/evaluation/foundation/workspace_review.py"
+      ]
+    },
+    "historical_db_recovery": "DB_RECOVERY_PARTIALLY_VERIFIED"
+  },
+  "scientific": {
+    "human_gold": 0,
+    "human_answer_assessments": 0,
+    "judge_calls": 0,
+    "eligible_pairs": 0,
+    "independent_source_components": 2,
+    "calibration": "PENDING_NOT_MEASURED",
+    "benchmark": "PENDING",
+    "independent_confirmation": "PENDING",
+    "minimum_human_info": [
+      "Stable IDs and truthful Owner authenticity attestation",
+      "Actual review times, independence and AI/Owner exposure",
+      "Exact per-packet decisions and separate real-answer grades; real adjudicator for actual unresolved differences"
+    ]
+  },
+  "publication": "NOT_EXECUTED",
+  "resume": "No UNKNOWN retry/E2 redispatch or inferred paid authority; genuine Human inputs may progress the existing bound workflow"
+}

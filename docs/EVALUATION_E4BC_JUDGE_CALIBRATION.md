@@ -55,3 +55,10 @@ declarations, and explicit per-packet decisions. Actual-answer assessment furthe
 requires grades of the saved real outputs/context/citations on exact review plans.
 Gold comments alone cannot fill that second requirement. A real adjudicator is
 needed only for actual unresolved differences; AI has not taken that role.
+
+The new Pilot provides one additional Accepted answer:2 AI-bound sentence units,
+4 actual generation excerpts,2 cited. Final projection-04 supplies its distinct
+ReviewPlan/Gold physical-binding/rubric identities and an empty assessment. The
+partial-response UNKNOWN has no Generation output and supplies no answer units;
+the7NOT_RUN cases add none. New source bindings/metric definitions prevent direct
+quality comparison with old E2. Paid Judge remains0 despite unused budget.

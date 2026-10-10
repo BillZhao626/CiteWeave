@@ -2,8 +2,9 @@
 
 APPROVAL_READY_CANDIDATES / FORMAL_HUMAN_GOLD_PENDING. Nine existing task bytes
 and scopes are retained. Six Gold v1 remain; three2-e4a-proposal versions are
-reverified, not rewritten for cosmetic uniformity. No new Gold, rubric, metric,
-source-offset or historical ScoreRevision bytes were created for expert opinions.
+reverified, not rewritten for cosmetic uniformity. Expert opinions did not create
+new semantic aspects or overwrite historical Gold/ScoreRevision bytes. The actual
+run later requires explicit physical rebinding, described below.
 
 | Task | Gold version | Necessary positive aspects | Evidence logic |
 |---|---|---:|---|
@@ -50,3 +51,16 @@ delta. Archived v1 scores and any proposal regrade coexist with their exact refs
 Approval refresh preserves score/output/execution history, and the workspace shows
 current proposal and scoring identities separately. No historical E2 rejection was
 accepted by importing a better interpretation or expert reference answer.
+
+Final projection-04 uses evaluation-e4bc-rubric@3 and adapter metrics6-e4bc-pilot.
+New UUID-scoped canonical snapshots have different physical hashes. Before mapping
+any old range, all source/parser identities and complete blocks excluding scope
+UUIDs must match exactly, including text/boxes/character boxes. Then only the
+canonical SHA is rebound; page/block/offset/quote, AND/OR alternatives,19 aspects,
+questions and source scopes remain unchanged. Seven positive-evidence copies have
+*-e4bc-bind1 versions with new evidence refs and explicit previous-Gold/reason;
+the two empty-positive Gold proposals retain v1. source-rebinding.json retains
+original/derived groups and identities. These are additional PROVISIONAL physical
+bindings, not seven new expert semantic revisions or Human approvals. Original
+6v1/3E4A proposals and historical scores remain untouched. Final packet decisions
+must use the final hashes rather than review-03's earlier physical bindings.

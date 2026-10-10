@@ -1,6 +1,7 @@
 # Current task — E4-B/C expert governance and Development Diagnostic (2026-10-10)
 
-**E4BC_IN_PROGRESS / HUMAN_ATTESTATION_PENDING.** Owner separately authorizes
+**E4BC_ENGINEERING_COMPLETE / REAL_RAG_PILOT_PARTIAL / HUMAN_ATTESTATION_PENDING /
+JUDGE_CALIBRATION_PENDING / BENCHMARK_CERTIFICATION_PENDING.** Owner authorizes
 all nonblocked E4BC engineering, local commits and a distinct DeepSeek Development
 Diagnostic: generation/Judge combined20CNY, at most12 new RAG turns (initial8),
 no E2 restart or UNKNOWN retry, no production semantic changes or publication.
@@ -10,7 +11,7 @@ Judge remain0. See [scope register](docs/EVALUATION_E4BC_SCOPE_REGISTER.json) an
 [ADR0039](docs/adr/0039-e4bc-expert-projection-and-owned-pilot.md).
 
 Owner also explicitly authorizes a fresh dedicated local PG test container.
-`cw-e4bc-pg-42d4fdad50a3`, loopback50350, separate labeled volume, pinned18.1 image;
+`cw-e4bc-pg-42d4fdad50a3`, initial loopback50350, separate labeled volume, pinned18.1 image;
 generated ignored credentials and explicit postgres test-admin configuration.
 Minimum LOGIN/CREATEDB role has no superuser/role-creation/replication. Unchanged
 E3 UUID/OID/marker guard migrated the probe to0014 and removed it successfully.
@@ -30,8 +31,38 @@ and multi-binding/exclusive-write regression passed. New actual-origin metadata
 advances default Core definitions to3 and distinct pilot metrics3-e4bc-pilot;
 old v2 artifacts remain frozen. Repair/full gates03:1159offlinePASS/464integration
 DESELECTED,72frontendPASS,71focusedPASS,7ownedPGPASS and2Chromium workflowsPASS.
-Attempt02 next, new owned resources and current candidate certificate;
-Human/paidJudge remain0. Historical E2 denominator, receipts and costs frozen.
+Attempt02 completed a distinct partial diagnostic on2cfee0a:9planned,
+1ACCEPTED/1UNKNOWN/7NOT_RUN;3physical calls/4370input/180output/8192reservedoutput,
+estimate0.00433736CNY/reservation0.074276CNY/billUNAVAILABLE. Partial-response
+UNKNOWN is KNOWN_RESULT_NOT_ACCEPTED after conversation_context_overflow before
+Generation. Batch stopped with no retry; real follow-up NOT_RUN. All6sources READY,
+7796exact indexed children; UUID DB and6owned collections removed,264original
+metadata/counts match. New final projection-04:93rows, own9turncampaign beside
+original68E2;1newactualplan/2proposed claims/4context excerpts/2cited. Seven Gold
+copies have explicit *-e4bc-bind1 physical bindings after exact blocks excluding
+UUID-scope compare;2empty-positive retainv1; old6v1/3E4A remain immutable.
+Final adapter metrics6-e4bc-pilot/rubric@3. Exact execution/score or dataset/Gold
+refresh prevents same-task historical collisions and retains frozen definitions;
+EvaluationInputs carry review material refs. Source implementation9012add.
+Final gates05:1165offlinePASS/464integrationDESELECTED,72frontendPASS,54focusedPASS,
+7ownedPGPASS,final authenticated PG/HTTP Chromium2workflowsPASS; static33links/
+9notes/1actualanswerPASS. Judge-request CLI matches blind input,9empty approvals
+and blank answer import expected-rejected; realHuman/Judge remain0.
+1356historical files rehashed unchanged; measured subset only. Ten of311old source
+files changed legitimately, original E3 certificate remains historical. Original
+33containers/19volumes and container states match; ownmodel/Qdrant/newPG stopped,
+new container/volume retained,0UUIDDBs. A Docker-assigned port changed on restart;
+only owned loopback config was rebound. Failure XML exposed a test credential:
+own role password rotated/authenticated, exact XML encrypted with verified custody,
+readable copy redacted. Credentials/forensic key remain ignored. No business DSN
+fallback, business PG startup, product semantic change, real Agent or publication.
+See [final readiness](docs/EVALUATION_E4BC_FINAL_READINESS.md), [Pilot](docs/EVALUATION_E4BC_REAL_RAG_PILOT.md),
+[Gold](docs/EVALUATION_E4BC_GOLD_GOVERNANCE.md), [expert comparison](docs/EVALUATION_E4BC_EXPERT_CONSENSUS.md),
+[Judge](docs/EVALUATION_E4BC_JUDGE_CALIBRATION.md), [platform](docs/EVALUATION_E4BC_PLATFORM_AND_FLYWHEEL.md)
+and [state](docs/EVALUATION_E4BC_STATE.json). Entry: ignored
+`.runtime/evaluation/e3/e4bc-20261010/projection-04/owner-review.html`.
+Actual metadata/per-packet decisions and real-answer labels remain required;
+2components/0pairs do not certify calibration. No automatic paid continuation.
 
 # Previous task — E3 Restricted Freeze / E4-A Gold Readiness (2026-10-10)
 

@@ -204,7 +204,9 @@ def test_overflow_is_not_evidence_insufficient(context, fixture):
     material = fixture.material()
     run_id = uuid4()
     assembled = assemble(fixture.workspace, run_id, context, decision, material, max_input_bytes=131072)
-    count = len(assembled.model_dump_json().encode("utf-8"))
+    from citeweave.generation_context import generation_user_content
+
+    count = len(generation_user_content(assembled).encode("utf-8"))
     assert (
         assemble(fixture.workspace, run_id, context, decision, material, max_input_bytes=count) == assembled
     )

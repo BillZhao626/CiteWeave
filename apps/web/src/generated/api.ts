@@ -3035,7 +3035,7 @@ export interface components {
              * Pool Reason
              * @enum {string}
              */
-            pool_reason: "top20" | "outside_pool";
+            pool_reason: "top20" | "bounded_pool" | "outside_pool";
             bge?: components["schemas"]["RerankerRanking"] | null;
             /** Seed Rank */
             seed_rank?: number | null;

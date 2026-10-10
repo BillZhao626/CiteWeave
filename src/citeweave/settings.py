@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     broker_url: str = "redis://127.0.0.1:16379/0"
     qdrant_url: str = "http://127.0.0.1:16333"
     model_url: str = "http://127.0.0.1:18081"
+    # Explicit candidate override; released/default retrieval keeps its original 20.
+    structural_rerank_pool_size: int = Field(default=20, ge=20, le=60, strict=True)
     model_token: SecretStr = SecretStr("")
     blob_root: Path = ROOT / ".runtime/blobs"
     web_root: Path = ROOT / "apps/web/dist"

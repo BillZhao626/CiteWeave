@@ -68,7 +68,9 @@ def test_d6_complete_context_capacity_boundary_keeps_overflow_distinct(repositor
 
     full = execute_l1(ROOT, "D6.V1", ARM_IDS[-1], retriever=repository)
     context = GenerationContext.model_validate(full["calls"][0]["context"])
-    limit = len(context.model_dump_json().encode())
+    from citeweave.generation_context import generation_user_content
+
+    limit = len(generation_user_content(context).encode())
     for capacity in (limit - 1, limit, limit + 1):
         result = execute_l1(ROOT, "D6.V1", ARM_IDS[-1], retriever=repository, test_max_input_bytes=capacity)
         if capacity < limit:

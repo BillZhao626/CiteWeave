@@ -149,7 +149,11 @@ def observe_components(
     rrf = sorted(rows, key=lambda c: c.rrf_rank)
     if [c.rrf_rank for c in rrf] != list(range(1, len(rrf) + 1)):
         raise ValueError("rrf_rank_incomplete")
-    for name, selected, cutoff in (("rrf", rrf, None), ("rrf_pool", rrf[:20], 20)):
+    pool = [c for c in rrf if c.pool_reason != "outside_pool"]
+    pool_limit = 60 if any(c.pool_reason == "bounded_pool" for c in pool) else 20
+    if pool != rrf[: min(len(rrf), pool_limit)]:
+        raise ValueError("rerank_pool_membership_mismatch")
+    for name, selected, cutoff in (("rrf", rrf, None), ("rrf_pool", pool, pool_limit)):
         append(
             name,
             [
@@ -165,8 +169,8 @@ def observe_components(
             cutoff=cutoff,
             complete=successful_retrieval,
         )
-    reranked = sorted((c for c in rrf[:20] if c.bge and c.bge.output_rank), key=lambda c: c.bge.output_rank)
-    complete = successful_retrieval and len(reranked) == len(rrf[:20]) and pack.degraded is None
+    reranked = sorted((c for c in pool if c.bge and c.bge.output_rank), key=lambda c: c.bge.output_rank)
+    complete = successful_retrieval and len(reranked) == len(pool) and pack.degraded is None
     if complete and [c.bge.output_rank for c in reranked] != list(range(1, len(reranked) + 1)):
         raise ValueError("bge_rank_incomplete")
     append(
@@ -182,7 +186,7 @@ def observe_components(
             for c in reranked
         ],
         complete=complete,
-        cutoff=20,
+        cutoff=pool_limit,
         reason=None if complete else "reranker_observation_unavailable",
     )
     timings = {(c.bge.queue_ms, c.bge.inference_ms) for c in reranked}

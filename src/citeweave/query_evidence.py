@@ -44,8 +44,8 @@ class BranchHit(Typed):
 
 
 class RerankerRanking(Typed):
-    input_rank: int = Field(ge=1, le=20)
-    output_rank: int | None = Field(default=None, ge=1, le=20)
+    input_rank: int = Field(ge=1, le=60)
+    output_rank: int | None = Field(default=None, ge=1, le=60)
     score: float = Field(allow_inf_nan=False)
     model: dict[str, str]
     pair_tokens: int = Field(ge=1, le=512)
@@ -67,7 +67,7 @@ class StructuralCandidate(Typed):
     retrieval: list[BranchHit]
     rrf_rank: int
     rrf_score: float
-    pool_reason: Literal["top20", "outside_pool"]
+    pool_reason: Literal["top20", "bounded_pool", "outside_pool"]
     bge: RerankerRanking | None = None
     seed_rank: int | None = None
     selection_reason: str = "outside_pool"

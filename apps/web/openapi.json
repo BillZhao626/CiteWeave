@@ -7661,7 +7661,7 @@
         "properties": {
           "input_rank": {
             "type": "integer",
-            "maximum": 20.0,
+            "maximum": 60.0,
             "minimum": 1.0,
             "title": "Input Rank"
           },
@@ -7669,7 +7669,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 20.0,
+                "maximum": 60.0,
                 "minimum": 1.0
               },
               {
@@ -8591,6 +8591,7 @@
             "type": "string",
             "enum": [
               "top20",
+              "bounded_pool",
               "outside_pool"
             ],
             "title": "Pool Reason"

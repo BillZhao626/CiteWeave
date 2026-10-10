@@ -165,7 +165,21 @@ def assemble(workspace, run_id, context, decision, evidence, *, max_input_bytes)
         working_state=state,
         evidence=evidence,
     )
-    if max_input_bytes <= 0 or len(assembled.model_dump_json().encode("utf-8")) > max_input_bytes:
+    from citeweave.generation_context import generation_user_content, record_context_budget
+
+    # Citation geometry and audit lineage are validated above and retained durably;
+    # they are not provider input. The runtime separately checks the FULL request,
+    # including system instructions, framing and pinned tokenizer, before dispatch.
+    user_bytes = len(generation_user_content(assembled).encode("utf-8"))
+    record_context_budget(
+        stage="assembly",
+        internal_dto_bytes=len(assembled.model_dump_json().encode("utf-8")),
+        generation_user_bytes=user_bytes,
+        evidence_bytes=len(evidence.pack.prompt_json.encode("utf-8")),
+        limit_bytes=max_input_bytes,
+        accepted=0 < max_input_bytes >= user_bytes,
+    )
+    if max_input_bytes <= 0 or user_bytes > max_input_bytes:
         raise CoreConflict("conversation_context_overflow")
     return assembled
 

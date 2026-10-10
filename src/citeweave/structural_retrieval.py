@@ -120,6 +120,7 @@ class StructuralRetriever:
         *,
         parent_expansion=True,
         capture_selection=False,
+        rerank_pool_size=None,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.model = model or ModelGateway()
@@ -131,6 +132,11 @@ class StructuralRetriever:
         self.parent_expansion = parent_expansion
         self.capture_selection = capture_selection
         self.selection_inputs = None
+        self.rerank_pool_size = (
+            settings().structural_rerank_pool_size if rerank_pool_size is None else rerank_pool_size
+        )
+        if type(self.rerank_pool_size) is not int or self.rerank_pool_size not in {20, 60}:
+            raise ValueError("rerank_pool_limit")
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:
@@ -205,9 +211,15 @@ class StructuralRetriever:
                     retrieval=retrieval[identity],
                     rrf_rank=rank,
                     rrf_score=score,
-                    pool_reason="top20" if rank <= 20 else "outside_pool",
+                    pool_reason=(
+                        "top20"
+                        if rank <= min(20, self.rerank_pool_size)
+                        else "bounded_pool"
+                        if rank <= self.rerank_pool_size
+                        else "outside_pool"
+                    ),
                 )
-            ordered = [i for i, _ in fused[:20]]
+            ordered = [i for i, _ in fused[: self.rerank_pool_size]]
             self.candidates = list(candidates.values())
             degraded, reason = None, None
             atoms = {}
@@ -224,8 +236,29 @@ class StructuralRetriever:
                 binding_spent += time.monotonic() - binding_started
                 try:
                     with bounded_stage(10), stage("structural_bge", input_count=len(ordered)) as info:
-                        response = self.model.structural_rerank(
-                            question, [children[i]["row"].retrieval_text for i in ordered]
+                        responses = []
+                        # Preserve the gateway's <=20 pair contract, total deadline,
+                        # exact texts and global score order. No Gold enters selection.
+                        for start in range(0, len(ordered), 20):
+                            batch = ordered[start : start + 20]
+                            response = self.model.structural_rerank(
+                                question, [children[i]["row"].retrieval_text for i in batch]
+                            )
+                            if (
+                                response["body_tokens"]
+                                != [children[i]["row"].token_counts["bge"] for i in batch]
+                                or response["bge_query"] != self.snapshot.query_tokens["bge_query"]
+                                or response["e5_input"] != self.snapshot.query_tokens["e5_input"]
+                            ):
+                                raise ValueError("reranker_token_accounting")
+                            responses.append(response)
+                        response = dict(
+                            responses[0],
+                            body_tokens=[v for r in responses for v in r["body_tokens"]],
+                            pair_tokens=[v for r in responses for v in r["pair_tokens"]],
+                            scores=[v for r in responses for v in r["scores"]],
+                            queue_ms=sum(r["queue_ms"] for r in responses),
+                            inference_ms=sum(r["inference_ms"] for r in responses),
                         )
                         if (
                             response["body_tokens"]

@@ -31,6 +31,7 @@ from citeweave.evaluation.foundation.contracts import canonical, digest
 from citeweave.evaluation.foundation.e2_budget import BudgetBlocked
 from citeweave.evaluation.foundation.live_observation import RecordingBranches, RecordingGateway
 from citeweave.evaluation.foundation.real_evidence import EvidenceResolver, verify_pg_binding
+from citeweave.generation_context import observe_context_budget
 from citeweave.llm import DeepSeekProvider, ProviderError
 from citeweave.operational_trace import safe_error_code
 from citeweave.provider_accounting import request_hash, serialize_request
@@ -423,8 +424,9 @@ def execute_task(
         ),
     )
     started, error = time.perf_counter(), None
+    context_budget = []
     try:
-        with observe_retrieval(retrieval):
+        with observe_retrieval(retrieval), observe_context_budget(context_budget):
             runtime.execute(workspace, run)
     except Exception as exc:
         error = safe_error_code(exc)
@@ -487,6 +489,7 @@ def execute_task(
         local_model_calls=model.observations,
         branches=branches.observations,
         semantic_scoring="PROVISIONAL_PENDING_HUMAN_REVIEW",
+        context_budget=context_budget,
     )
     store.write(f"execution-{task.id}", record)
     return record

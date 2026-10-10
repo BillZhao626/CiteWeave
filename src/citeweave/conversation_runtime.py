@@ -28,6 +28,7 @@ from citeweave.conversation_history import HistoryQuery
 from citeweave.conversation_history_pg import RuntimeHistoryRead, read_history
 from citeweave.conversation_interpretation import InterpretationDraft, InterpretationInput, interpret
 from citeweave.costs import RATE_CARD, maximum_cost
+from citeweave.generation_context import generation_user_content, record_context_budget
 from citeweave.history_relevance import (
     CandidateHistory,
     candidate_messages,
@@ -79,26 +80,9 @@ class RuntimePolicy(DurableDTO):
 
 
 def generation_messages(context, prompt):
-    intent = dict(
-        authority="contextual_intent_not_evidence",
-        original_question=context.original_question,
-        validated_query=context.retrieval_query,
-        interpretation=dict(
-            mode=context.interpretation.mode,
-            topic_relation=context.interpretation.topic_relation,
-            facts=[f.model_dump(mode="json") for f in context.interpretation.facts],
-        ),
-        history=[h.model_dump(mode="json") for h in context.history],
-        working_state=[s.model_dump(mode="json") for s in context.working_state],
-    )
     return [
         {"role": "system", "content": prompt},
-        {
-            "role": "user",
-            "content": json.dumps(intent, ensure_ascii=False, separators=(",", ":"))
-            + "\n"
-            + context.evidence.pack.prompt_json,
-        },
+        {"role": "user", "content": generation_user_content(context)},
     ]
 
 
@@ -140,9 +124,25 @@ class RuntimeCalls:
             raise CoreConflict("provider_phase_not_authorized")
         plan = plans[0]
         body = completion_payload(messages, settings().deepseek_model, plan.output_tokens)
-        if len(serialize_request(body)) > self.policy.context_max_bytes:
+        wire_bytes = len(serialize_request(body))
+        record_context_budget(
+            stage=purpose + "_wire",
+            request_bytes=wire_bytes,
+            system_bytes=len(messages[0]["content"].encode("utf-8")),
+            user_bytes=len(messages[1]["content"].encode("utf-8")),
+            limit_bytes=self.policy.context_max_bytes,
+            accepted=wire_bytes <= self.policy.context_max_bytes,
+        )
+        if wire_bytes > self.policy.context_max_bytes:
             raise CoreConflict("conversation_context_overflow")
         measured = self.accounting.measure(body)
+        record_context_budget(
+            stage=purpose + "_tokens",
+            input_tokens=measured["input_tokens"],
+            output_tokens=plan.output_tokens,
+            limit_input_tokens=plan.input_tokens,
+            accepted=measured["input_tokens"] <= plan.input_tokens,
+        )
         if measured["input_tokens"] > plan.input_tokens:
             raise CoreConflict("provider_input_authorization_exceeded")
         if plan.request_hash and plan.request_hash != request_hash(body):

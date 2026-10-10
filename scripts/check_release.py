@@ -11,6 +11,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# These design documents describe a future milestone, not current release identity.
+# Keep the public version guard strict everywhere else, including alpha identities.
+FUTURE_EVALUATION_DOCS = frozenset(
+    {
+        "docs/V03_EVALUATION_SPEC.md",
+        "docs/V03_EVALUATION_ASSETS.md",
+        "docs/V03_BENCHMARK_GOVERNANCE.md",
+        "docs/V03_METRICS_AND_ATTRIBUTION.md",
+        "docs/V03_EXPERIMENT_CERTIFICATION.md",
+    }
+)
+
 
 def check_release_metadata():
     versions = {
@@ -53,7 +65,10 @@ def check_release_metadata():
         paths += list((ROOT / "src").rglob("*.py"))
         paths += list((ROOT / "scripts").glob("*.py"))
     for path in paths:
-        if obsolete.search(path.read_text(encoding="utf-8")):
+        content = path.read_text(encoding="utf-8")
+        if path.relative_to(ROOT).as_posix() in FUTURE_EVALUATION_DOCS:
+            content = re.sub(r"\bv?0[.]3[.]0\b(?!a\d|-alpha)", "future-evaluation-design", content)
+        if obsolete.search(content):
             raise SystemExit(f"Obsolete release identity: {path.relative_to(ROOT)}")
     print("Release metadata is consistently 0.2.0", flush=True)
 

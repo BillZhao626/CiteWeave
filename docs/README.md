@@ -23,6 +23,12 @@ CiteWeave 是面向技术文档的证据问答工作台。最新正式发布为 
 
 | 记录 | 阅读范围 |
 | --- | --- |
+| [E1-B 真实组件与 Gold 质量](V03_E1B_REAL_COMPONENTS.md) / [Benchmark 准备](V03_E1B_BENCHMARK_READINESS.md) / [E2 预注册](V03_E1B_PREREGISTRATION.md) / [实际执行记录](V03_E1B_EXECUTION_LOG.md) | E1B_IMPLEMENTATION_COMPLETE / REAL_COMPONENT_VERIFIED；隔离真实摄取/检索与 Provisional 范围诊断已验证，Human Gold/Judge/正式认证仍待审 |
+| [真实组件验证 ADR](adr/0035-provider-free-real-component-verification.md) | 现有产品路径、精确双层冻结、委托观测、独立 Gold/语义边界；Human architecture review pending |
+| [E1-A 真实证据与有效性](V03_E1A_REAL_EVIDENCE.md) / [覆盖建设计划](V03_E1A_BENCHMARK_PLAN.md) / [人工审核与反例](V03_E1A_VALIDITY_AND_REVIEW.md) / [预注册](V03_E1A_PREREGISTRATION.md) | 上轮本地适配交付与当时 E1A_PARTIALLY_COMPLETE 状态；真实链路后续结果见 E1-B，Human Gold/语义判别仍未完成 |
+| [真实证据适配 ADR](adr/0034-real-evidence-review-observation-adapters.md) | 范围并集、只读观测、人工收据与独立适配身份；Human Review pending |
+| [E0 评测基础](V03_EVALUATION_SPEC.md) / [资产](V03_EVALUATION_ASSETS.md) / [Benchmark 与治理](V03_BENCHMARK_GOVERNANCE.md) / [指标](V03_METRICS_AND_ATTRIBUTION.md) / [认证](V03_EXPERIMENT_CERTIFICATION.md) | 当前评测基础、受控验证与后续 E1/E2 提案；正式语义认证和封存确认尚未完成 |
+| [评测文件 ADR](adr/0033-evaluation-foundation-file-receipts.md) | 独立文件收据、业务 PostgreSQL 权威、兼容和迁移取舍；Human Review pending |
 | [产品范围](V02_BLUEPRINT.md) / [技术基础](V02_FOUNDATION.md) | 产品目标、长期取舍与路线 |
 | [会话设计](V02_CONVERSATIONAL_RAG_ARCHITECTURE.md) / [首个切片](specs/07_V02_First_Conversational_Slice.md) | Conversation/Turn/Run、状态提交、上下文与证据边界的设计基线 |
 | [评测方法](specs/08_V02_Conversational_Evaluation.md) / [比较协议](V02_COMPARISON_PROTOCOL.md) | 人工接受的比较方法与执行限制 |

@@ -1,4 +1,173 @@
-# Current task — Final public repository and portfolio asset handoff (2026-10-06)
+# Current task — V03 E1-B Real Component Verification, Gold Quality & Benchmark Readiness (started2026-10-09; delivered2026-10-10)
+
+Owner's attached E1-B request separately authorizes autonomous evaluation engineering,
+licensed public-source candidates, isolated real local PG/Qdrant/E5/BGE and provider-free
+verification. It supersedes the previous E1-A Human stop only for this task. No paid
+Provider/Judge, sealed/private opening, fabricated Human review, Agent Runtime/MCP,
+business schema/ranking/Prompt/Acceptance/ledger change or automatic Git publication.
+HEAD remains `9846007dc8fb77715f18ded05e5fd8357e22c108`, branch
+`codex/final-public-handoff`; inherited E0/E1-A and new E1-B changes are local/uncommitted.
+Formal release/package/API remains0.2.0.
+
+**E1B_IMPLEMENTATION_COMPLETE / REAL_COMPONENT_VERIFIED /
+HUMAN_GOLD_PENDING / JUDGE_CALIBRATION_PENDING / BENCHMARK_CERTIFICATION_PENDING.**
+All independently executable authorized engineering and necessary final regressions
+are complete. Pending semantic/person/paid-campaign requirements are distinct from
+completed engineering. [Full Owner report](docs/V03_E1B_REAL_COMPONENTS.md),
+[actual execution/failure register](docs/V03_E1B_EXECUTION_LOG.md),
+[Benchmark construction/readiness](docs/V03_E1B_BENCHMARK_READINESS.md),
+[E2 preregistration](docs/V03_E1B_PREREGISTRATION.md),
+[ADR0035](docs/adr/0035-provider-free-real-component-verification.md).
+
+| Evidence state | Exact final boundary |
+| --- | --- |
+| DESIGNED | Thirteen capability strata/source independence, reasoned200-family/400-view authoring/workload/split plan and E2 finite identity/budget/deadline/Gold/Judge prerequisites; no execution grant |
+| IMPLEMENTED | Separate E1B certificate profile, current product-path ingestion/query harness, one-call delegating local-model/Qdrant observations, parallel branch union and provisional exact AND/OR interval/group/aspect retention/loss diagnostics, new-version aspect proposals/controls, blind Judge input and paired-assessment identities/statistics, pending review and coverage exports |
+| TESTED | Final1025backend offlinePASS/459integrationDESELECTED/0FAIL/0SKIP;342Pythonfiles lint/format;72frontendPASS and lint/typecheck/build/generated contracts/doc checks. Final isolated E1-A/E0 PG5PASS and real E1-B integration1PASS; reruns/controls overlap and are not summed |
+| LIVE_VERIFIED |4real frozen PDFs through existing catalog upload/fenced ingestion and durable committed READY;855exact verified external children; resident E5/BGE/CUDA, Qdrant1.16.3;14planned/completed tasks and14exact observed/unobserved candidate/rank/full-Pack pairs; PG/canonical/Span/source/index bindings,32observed branch calls/137observed local-model calls and production generation serialization |
+| HUMAN_REVIEWED | No new actual Human approvals or independent reviewers. Historical DEV-v3 review remains unchanged within its original scope |
+| UNVERIFIED | New semantic support/necessity/absence/alternatives/partial refusal,9semantic controls, representative benchmark and independent source/family confirmation, Judge calibration, actual Conversation history interpretation, LLM receipt/use/quality and Agent capability |
+
+Final frozen certificate `d266ece954ed259bbbad017f7aa74a6f0e8188e4c11ab0308af61248e94728ab`
+binds241current source files and was verified after final gates. Recipe identity freezes
+code/config/source/location/task proposals before ingestion; execution identity also
+binds actual Dataset/Gold/groups/aspects and PG/canonical/parser/index records before
+querying. New glyph-structure-v2 SourceRanges are explicitly inspected new proposals,
+not fuzzy rewrites of legacy offsets. Four verified child counts: RFC2119=77,
+RFC3339=627,NIST800-145=27,USGS Circular1301=124. The added USGS PDF hash is
+`242b797eea8769dec90308815d454133f038d6de84119ec81fcd40c766572bd1`; rights/third-party
+exclusions and local-only use are recorded in DATA_NOTICES. No model replacement,
+training, retrieval strategy/Prompt tuning or new infrastructure.
+
+Real provisional findings: e1b-must/e1b-hour declared groups absent from Dense/BM25
+union; normative-years loses years at RRF top20 and MUST at Pack; entity loses both
+groups at Pack. Nine of13nonempty support tasks retain all declared groups; this is
+finite proposed-range coverage, not nine correct answers. Insufficient-scope support
+denominator is null; partial Gold.answerable=None with a separate unsupported-request
+review unit. No LLM dispatch occurred; serialized context does not prove receipt or use.
+Corrected-history tasks use frozen effective queries, not actual runtime interpretation.
+
+All raw artifacts are ignored under `.runtime/evaluation/e1b/session-20261009/`:
+`live-final/` contains exact index/source/model/config/candidate/Trace/Pack/messages,
+timing/equivalence/attribution/range/noise receipts. `review-final/` contains eight revised
+Gold version2 packets with unchanged old22ranges/prior-Gold references,15aspects,
+12control proposals (3rules/9semantic pending),9blind Judge inputs and null pending
+calibration records. `delivery/human-review-index.html` links22candidate packets/44HTML
+views plus empty forms;14indexed packets have28aspects,21distinct new ranges/36range
+references and per-unit/partial-boundary sidecars. No reviewer/decision/time is invented.
+Use `scripts/evaluation_gold_review.py` only with actual Owner-attested declarations.
+
+`delivery/coverage-combined-exposed.json` has178catalogue records/10conservative source
+components (156historical+8label revisions+14indexed candidates); these are not178
+independent samples. New14alone form2components. Thirteen declared capability rows
+supplement old coverage-v1 aliases; all new Gold is exposed/PROVISIONAL and cannot be
+sealed by renaming. Three geometric templates over13nonempty tasks yield39overlapping
+deterministic checks, not semantic samples. Actual zero-declared-range dense candidates
+have cosine0.80929494–0.92672324; no predeclared high-similarity threshold or Human
+irrelevance result exists. Actual Human/Judge paired measurements0; calibration and
+human-human agreement NOT_MEASURED. E2 authority manifest fields remain null.
+
+Final commands: `.venv/Scripts/python.exe scripts/check_release.py` yields1025PASS/
+459deselected/72frontendPASS; with CW_RUN_INTEGRATION=1, pytest
+`tests/test_evaluation_e1a_public.py tests/test_evaluation_foundation_postgres.py` yields
+5PASS in26.25s and pytest `tests/test_evaluation_e1b_live.py` yields1PASS in484.19s.
+Exact environments/outputs are in the execution register. Six distinct integration
+tests were executed separately;453integration scenarios remain unexecuted in E1-B.
+Existing two Python deprecation warnings and Vite>500kB warning remain. Synthetic
+contract labels and finite geometry never establish semantic quality.
+
+Original failures are retained: missing implementation collection RED; Task.version
+export assumption; split-span synthetic char map; wrong runtime config identity key;
+too-long license label. Narrow fixes were refrozen before the final real run. Earlier
+3document/12pair live run passed but is superseded; its source certificate/receipts
+remain intact. The first cleanup immediate listener check raced owned process exit;
+subsequent independent readback proved both owned gateway processes/port absent,
+then recovery stopped only the two project containers. No repeated ingestion or
+ambiguous-resource deletion was performed.
+
+Safety: application19-table counts/content hashes and original database list match
+before/after. Original264Qdrant collection names match task-start inventory; delayed
+metadata/config/point-count baseline also matches (captured before final completion,
+not task start). Old point contents were neither read nor hashed. Only proven-owned
+UUID DBs and exact job/version/fence attempt collections were removed; preexisting
+test DBs were retained. Existing m0PG/Qdrant and session gateway restored to stopped;
+running-container count0, RAGFlow and all original containers/volumes preserved.
+`resource-verification.json` and `services-restored.json` retain checks. No application
+migration, paid Provider/Judge call, new provider spend, commit/push/PR/merge/tag/Release.
+Prior frozen Gold/receipts and approved PNG/PDF assets were not edited.
+Final delivery inspection verifies93document links, all inspected588artifact files
+ignored/none tracked, diff whitespace,39rule-control outcomes and unchanged241-file
+source certificate. Its first invalid encoding-alias failure and corrected read-only
+rerun are retained; no experiment/source identity changed.
+
+Next concrete entry: Owner reviews ADR/rubric,22candidate packets,9semantic controls,
+full-scope absence/alternatives/partial boundaries and actual reviewer/adjudicator
+capacity through the ignored review index. Before E2, select exact candidate/provider/
+account/model/Prompt, approve independent Gold and Judge calibration, freeze source-
+disjoint tasks/repeats and finite calls/tokens/CNY/deadline/custody. E2 paid execution
+and Agent development need separate precise authority; engineering completion does
+not supply that authority. Current recovery milestone is delivery complete, with
+Human/semantic/certification prerequisites pending; no automatic follow-up campaign.
+
+# Previous task — V03 E1-A Real Evidence & Benchmark Validity (2026-10-09)
+
+Owner's separately pasted E1-A request supersedes the previous stop-after-E0 boundary for this task. It authorizes focused E0 review/defect repair, real-source mapping/observations, Benchmark/Gold/validity/Judge preparation and provider-free local verification. No paid Provider/Judge, sealed opening, Agent Runtime/MCP, automatic commit/push/PR/tag/Release, business schema/semantics/ranking/Prompt/Acceptance/ledger changes or historical Gold/frozen-receipt rewrite. Starting HEAD remains `9846007dc8fb77715f18ded05e5fd8357e22c108`; all E0 and E1-A changes remain local/uncommitted; package/API/formal release remains0.2.0.
+
+Status: **E1A_PARTIALLY_COMPLETE — Human Review pending**. [Delivery and focused E0 review](docs/V03_E1A_REAL_EVIDENCE.md), [quantified coverage/construction plan](docs/V03_E1A_BENCHMARK_PLAN.md), [validity/Human/Judge protocol](docs/V03_E1A_VALIDITY_AND_REVIEW.md), [preregistration](docs/V03_E1A_PREREGISTRATION.md), [ADR0034](docs/adr/0034-real-evidence-review-observation-adapters.md).
+
+| Evidence state | Exact delivered boundary |
+| --- | --- |
+| DESIGNED | Proposed200families/400views retained as a coverage-authoring target, revised explicit single-fact/multi-aspect/multi-hop allocation, source-cluster quotas, real Human workload,10controls, calibration stratification and E1-B/E2 preregistration |
+| IMPLEMENTED | Reused E0 contracts/runner/store/registry; new exact SourceRange-to-DV/span/READY-index read adapter, captured-binding revalidation, range-union metrics, unchanged StructuralRetriever observation wrapper, source-connected coverage exporter, readable/blind HTML/JSON Gold packets and explicit reviewer/disagreement/adjudication/revision import, unified semantic assessment and descriptive calibration counts |
+| TESTED | Final source offline gates1014PASS /458integrationdeselected /0fail /0skip; frontend72PASS.335Pythonfiles lint/format; OpenAPI/generated TypeScript, frontend lint/typecheck/build passed. Actual3frozen PDFs and22ranges resolved;3rule controls executed,7semantic pairs exported with missing labels |
+| LIVE_VERIFIED |5isolated-PG tests PASS (2new real-source/adapter scenarios,3E0 product-path scenarios). Real NIST PDF bytes/canonical/spans with test-only PUBLISHED index metadata; scope,READY/canonical/index/fence drift. Actual FastAPI/ProductionRuntime/ledger/Acceptance/UNKNOWN controlled execution independently rerun |
+| UNVERIFIED | New actual Human Gold/independent reviewers, seven semantic controls, measured highly similar noise, representative partial/multi-hop/history task Gold, full real-document E5/BM25/Qdrant/BGE/final generator path, Judge calibration, sealed/generalization quality and Agent capability |
+
+Focused E0 review found a real lineage defect: stable source ID was omitted when family/hash changed across editions. `.runtime/evaluation/e1a/red-lineage.log` is1FAIL; minimum source-ID edge repair passes. New E1-A coverage review also reproduced missing explicit source-group edges (2clusters instead of1); `red-coverage.log` and `green-coverage.log` preserve RED→GREEN. Related families/variants/source groups now constrain the graph. E0 Human Review was **not** promoted to APPROVED.
+
+Actual public catalogue:156exposed views,9conservative source-connected clusters (3real-source clusters/144views plus6synthetic DEV clusters/12views). Proven independent families remainUNKNOWN; usable unseen confirmation0. Old DEV-v3 Human attestation12units remains valid in its original scope, separate from new PROVISIONAL proposals. Coverage uses explicit tags and never treats multi-source scope alone as integration. The revised200-family plan needs approximately97–137h Gold/source work, actual independent people and source audit;8workflow tasks do not replace it.
+
+Final ignored export: `.runtime/evaluation/e1a/review-final-v2/`:8Task/Gold packets,16readable/blind HTML files, real-source10control records, actual coverage, configuration/fixture/rubric/source-certificate and empty UNVERIFIED Judge report. Three PDFs (RFC2119,RFC3339,NIST800-145) are hash-verified local originals,22legacy quote ranges unchanged. New diagnostic UUID/canonical bindings are **CALLER_SNAPSHOT / READY UNVERIFIED**, not invented production versions/indexes. Default product resolution requires explicit POSTGRESQL_READBACK / committed READY/PUBLISHED; actual PG testing is separately labelled test index metadata without Qdrant. Full authorized parsed text is local-only, to support absence/alternative review. No new Human approval has been imported or fabricated.
+
+Final export source identity `2695387e37a571975c761cf867966150d43e263effcabbf73d046bbb7c7df42a` binds236current files, profileE1A_PROVIDER_FREE / adaptersource-range-review-v1; verified against the final current source. Controlled E0 preflight rejects this adapter-only profile. Existing product/Prompt/ranking bytes were not changed; new source/module/dependency changes invalidate the old certificates.
+
+Actual commands/results (overlapping runs are not summed; full variations in the [execution register](docs/V03_E1A_EXECUTION_LOG.md)):
+
+- `.venv/Scripts/python.exe -m pytest -q tests/test_evaluation_e1a_review.py --tb=short`: initial1FAIL before repair; preserved red-lineage.log. Initial combined mapping collection failure (missing module) preserved red-initial.log. New certification-profile RED1FAIL preserved red-profile.log; implemented profile tests pass.
+- Focused six-module E1-A run25PASS before the final profile/coverage additions; later integrated full gate includes all27new offline tests. New coverage RED1FAIL→GREEN1PASS. Synthetic reviewer/transport tests are contract evidence only.
+- `.venv/Scripts/python.exe scripts/check_release.py`: first1013PASS /458deselected /72frontendPASS; after final coverage repair, **1014PASS /458deselected /72frontendPASS**, final-offline-gates-v2.log. Existing2Pythondeprecation warnings and Vite>500kB warning remain.
+- With CW_RUN_INTEGRATION=1, `.venv/Scripts/python.exe -m pytest -q tests/test_evaluation_e1a_public.py tests/test_evaluation_foundation_postgres.py --tb=short`: first4PASS/1FAIL because concurrent formatting changed source during an E0 certified execution; pg-first.log retains certification_source_drift. Frozen reruns5PASS each; **latest final-source pg-final-v2.log5PASS**, no failure/skip. Other453integration scenarios were not run.
+- `.venv/Scripts/python.exe scripts/evaluation_e1a.py --output .runtime/evaluation/e1a/review-final-v2`: final8tasks/3documents/22ranges exported; packet models/source identity revalidated,8review+8blind HTML and10controls checked. sample-first serialization failure and sample-second no-op mutation failure remain; partial artifacts were not overwritten. Wrong component-test helper import was repaired and rerun.
+
+PG fixture created/migrated/dropped only `cw_conversation_test_<uuid>` databases. Application database before/after exact19table cardinality/content hashes and database list match, snapshots in ignored e1a/pg-before.json and pg-after-final-v2.json; no application migration or data write. Only existing citeweave-m0-postgres-1 was temporarily started, then stopped. No container/volume removed; Qdrant/model gateway and all old RAGFlow resources stayed stopped.
+
+**Provider/Judge/real-model network calls0; new spend0.** Business/runtime/schema/API/frontend/ranking/Prompt/Acceptance/ledger and approved PNG/PDF assets unchanged. No commit/push/PR/tag/Release. Final diff whitespace/local-document links and ignored-artifact exclusion verified.
+
+Next: Human Review of the E1-A adapters/ADR/coverage plan/rubric and eight packets; actual Gold reviewers and arbitration capacity, representative Development expansion, full real component validation and semantic controls. E1-B/E2 require separate exact candidate/data/model/account/finite-budget/deadline/campaign authority; no sealed material may be opened. Work stops here with partial status because real semantic/Human evidence remains missing.
+
+# Previous task — V03 E0 Evaluation Foundation (2026-10-09)
+
+Owner authorizes focused evaluation audit, specifications and foundation implementation, with nonpaid local verification; no paid Provider/model/Judge, formal sealed Campaign, Agent Runtime/MCP, automatic commit/push/PR/Release, business runtime/ranking/Prompt/ledger changes or historical artifact rewrite. This supersedes previous publication/push authority. Starting HEAD `9846007dc8fb77715f18ded05e5fd8357e22c108`; formal v0.2.0 `5885d6323c459e5b91bf5f90c5ca46197d0c8` and package/API identity0.2.0 unchanged.
+
+Complete: **E0_EVALUATION_FOUNDATION_COMPLETE**. [Unified Evaluation Spec](docs/V03_EVALUATION_SPEC.md), [asset inventory](docs/V03_EVALUATION_ASSETS.md), [coverage / split / Gold / Judge governance](docs/V03_BENCHMARK_GOVERNANCE.md), [metric / failure attribution](docs/V03_METRICS_AND_ATTRIBUTION.md), [experiment / certification](docs/V03_EXPERIMENT_CERTIFICATION.md), [ADR0033](docs/adr/0033-evaluation-foundation-file-receipts.md). Owner authorized E0 implementation; these new design proposals/ADR have Human Review pending, not invented ACCEPTED status.
+
+| Evidence state | Actual delivered scope |
+| --- | --- |
+| DESIGNED | Six-layer framework, formal Benchmark/sample/repeat/workload proposal, Gold/split/Judge governance, paired uncertainty and E1/E2 contracts. L5 Agent interfaces and semantic-success cost/profiling are design only |
+| IMPLEMENTED | Ten `foundation` files: contracts, governance, identity, preflight, compatibility, metrics, attribution, runner, reporting and package init; eight new test files; provider-free `scripts/evaluation_foundation.py`. Actual Task/source/immutable-version mapping, local controlled client gate, current Git/source/fixture/config identity, exact plan/receipt/rubric binding, all-plan missing/status counts and descriptive micro/execution/family/paired reports |
+| TESTED | Final `scripts/check_release.py`:987 offline PASS /456 integration deselected /0fail /0skip; backend lint/format, OpenAPI/generated TypeScript, frontend lint/typecheck/build and72frontend PASS. New foundation offline collection124 cases; old ranking definitions unchanged. All task-doc links and diff whitespace checks pass |
+| LIVE_VERIFIED | Separately opted-in3 isolated PostgreSQL tests PASS, real FastAPI/ProductionRuntime interpretation+generation, ledger request hashes, effective idempotency, durable Citation/Acceptance, UNKNOWN and committed-result lost-response GET recovery. Each exports11 versioned artifacts for its own real durable Run; current-source certificates reverified after final gates |
+| UNVERIFIED | Current real-model semantic quality, complete new Human Gold, calibrated Judge accuracy, independently sealed/generalization Campaign, real Qdrant/model quality/capacity, resource/throughput profiling, actual billing/qualified-success cost and Agent Runtime/grades. Synthetic transport/model/accounting do not prove these |
+
+Actual30-file candidate: six new design/ADR documents plus current docs map/HANDOFF/AGENTS; ten foundation modules; eight foundation tests; one provider-free example; narrowly scoped release-check compatibility plus two new metadata regressions. The release guard permits stable future identity only in the five named evaluation planning docs; active README/alpha identities and metadata drift still fail. No business schema/migration/API/frontend/ranking/Prompt/Acceptance/ledger modifications, new framework dependency or image/PDF changes.
+
+First PG example was1FAIL/2PASS because the new test used nonexistent ORM `purpose`; fixed to actual durable `phase`, then reran the three tests through a freshly frozen full per-execution chain:3PASS. Original failure remains in `.runtime/evaluation/e0/product-example/product-verification.log`; final example and all33 product artifacts are in `.runtime/evaluation/e0/product-example-final/`. First offline gate980PASS also remains; after new scope/report negatives, final offline gate987PASS/72frontendPASS is `.runtime/evaluation/e0/final-offline-gates.log`. Earlier focused RED outputs were observed in the task before implementation; final negative tests reproduce source/authorization/denominator/Judge/identity failures. Two existing Python deprecation warnings and the existing Vite large-chunk warning remain; no false skip-to-PASS conversion. Other453 existing integration cases were not executed in this task.
+
+PG fixture creates/migrates/drops only its UUID database. Before/after exact19 application-table row digests and the database list match; the configured application DB was not upgraded. Docker engine was initially unavailable; project `cw-e24-pg` was briefly started then stopped after confirming its21843port was not the configured endpoint. Actual validation used only `citeweave-m0-postgres-1` on loopback15432, now stopped again. No container/volume removed; old RAGFlow and every other container remain stopped. Local verification JSON, source hashes and row-digest receipts remain ignored under `.runtime/evaluation/e0/`.
+
+The formal campaign proposal covers200 new RAG families/400views, separate from historical12 diagnostic views and20 future Agent families. Gold creation, second-review/arbitration, Judge calibration and independently sealed data remain DESIGNED/UNVERIFIED; proposal is not acceptance or execution authority. Existing Human v6/UNKNOWN/ec9 labels and frozen originals remain intact. Provider/Judge/model network calls0, new spend0; controlled mock usage fields never become real tokens/cost. E1/E2 precise prerequisites and stop conditions are in the Spec. Work stopped at E0 with all30files local and uncommitted; no push/PR/tag/Release or further Campaign.
+
+# Previous task — Final public repository and portfolio asset handoff (2026-10-06)
 
 The owner explicitly authorizes a full current-tree/history publication audit, completion of legitimate accumulated product improvements, current public documentation, provider-free validation, logical commits and normal upstream push. Direct main push is authorized if protection permits. This supersedes earlier local-only delivery limits; no new version, tag, GitHub Release, provider/model/Judge execution or history rewriting is authorized.
 

@@ -8,6 +8,23 @@ The source PDFs are not included. Benchmark annotations and evaluation reports c
 
 Original source URLs and byte hashes are frozen in `evals/public-standards-v1.json`. Download using `scripts/fetch_eval_corpus.py`; a byte mismatch fails closed. Excerpts preserve physical-page and span attribution. Questions, translations/paraphrases and assessments are CiteWeave commentary, not official standards text. RFC printed page numbers may differ from PDF physical indices.
 
+## E1-B local Development source candidate
+
+Dale W. Blevins (2006), *The response of suspended sediment, turbidity, and velocity
+to historical alterations of the Missouri River*, U.S. Geological Survey
+Circular1301, prepared in cooperation with the U.S. Environmental Protection Agency.
+[Official reference PDF](https://pubs.usgs.gov/circ/2006/1301/pdf/circ_1301.pdf),
+SHA256242b797eea8769dec90308815d454133f038d6de84119ec81fcd40c766572bd1.
+The report's physical page4 states its public-domain status and exceptions for
+copyrighted material. [USGS policy](https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted)
+likewise requires attribution and asset-level exception checking. E1-B uses
+author/title and construction-timeline text as local provisional proposals.
+Maps, photographs and external quoted material are not adopted as Gold or
+redistributed. Raw PDF, full extraction, rendered inspection and all new benchmark
+packets stay ignored. This entry does not relicense third-party content, establish
+Human Gold, or broaden the publication allowlist. Parser success alone does not
+prove scientific-table/column/figure reading correctness.
+
 ## RFC 3339 embedded notice (verbatim)
 
 ```text

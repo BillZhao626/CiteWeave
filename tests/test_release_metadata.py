@@ -42,3 +42,29 @@ def test_tracked_obsolete_identity_still_blocks_release(monkeypatch, tmp_path):
     (tmp_path / "README.md").write_text("Obsolete active identity " + "0." + "3.0a1", encoding="utf-8")
     with pytest.raises(SystemExit, match="Obsolete release identity"):
         check.check_release_metadata()
+
+
+def test_named_future_evaluation_spec_keeps_current_release_metadata(monkeypatch, tmp_path):
+    check = metadata_fixture(monkeypatch, tmp_path)
+    path = tmp_path / "docs/V03_EVALUATION_SPEC.md"
+    path.write_text("Future v0.3.0 evaluation design; current release v0.2.0", encoding="utf-8")
+    monkeypatch.setattr(
+        check.subprocess,
+        "run",
+        lambda *a, **k: CompletedProcess(a, 0, b"README.md\0docs/V03_EVALUATION_SPEC.md\0", b""),
+    )
+    check.check_release_metadata()
+
+
+def test_future_spec_allowance_does_not_allow_alpha_or_active_readme(monkeypatch, tmp_path):
+    check = metadata_fixture(monkeypatch, tmp_path)
+    (tmp_path / "README.md").write_text("Active release v0.3.0", encoding="utf-8")
+    with pytest.raises(SystemExit, match="Obsolete release identity"):
+        check.check_release_metadata()
+    path = tmp_path / "docs/V03_EVALUATION_SPEC.md"
+    path.write_text("Old v0.3.0a1", encoding="utf-8")
+    monkeypatch.setattr(
+        check.subprocess, "run", lambda *a, **k: CompletedProcess(a, 0, b"docs/V03_EVALUATION_SPEC.md\0", b"")
+    )
+    with pytest.raises(SystemExit, match="Obsolete release identity"):
+        check.check_release_metadata()

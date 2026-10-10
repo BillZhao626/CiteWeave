@@ -16,7 +16,7 @@
     "judge_calibration": "PENDING",
     "benchmark_certification": "PENDING"
   },
-  "resume": "E3 engineering delivered; final Human architecture review and E4 actual Gold/Judge require separate authority. No paid follow-up, UNKNOWN retry or publication. Read freeze report and source/head distinction before certification.",
+  "resume": "E3-Final independent audit delivered; CONDITIONAL GO restricted to provider-free files/owned environments. Owner architecture and evidence-limit review pending; no automatic E4 paid campaign, business migration, Agent Runtime or publication. Preserve historical fields and ignored receipts.",
   "branch": "codex/v03-e3-evaluation-core",
   "code_candidate": "29ce5599b0942cc7211b20e1ccafd058a0474acd",
   "final_run": ".runtime/evaluation/e3/freeze-run-01/",
@@ -42,5 +42,66 @@
     "AGENT_EVALUATOR_CONTRACT_READY",
     "OFFLINE_REGRADING_VERIFIED",
     "PLATFORM_WORKSPACE_VERIFIED"
-  ]
+  ],
+  "final_audit": {
+    "status": "E3_FINAL_AUDIT_AND_REPAIR_COMPLETE_OWNER_REVIEW_PENDING",
+    "decision": "CONDITIONAL_GO",
+    "authority": "Owner E3-Final prompt; provider-free audit/repair, owned testing, local commits; no business writes or publication",
+    "source_candidate": "94b16b3f6dbb916d92f3c57d1844399d2a70fb9a",
+    "certificate": "d143c6805e27db4399cbd3bf6646dcf5b6625ca131aa3a19e481d69d6a9ea221",
+    "source_files": 311,
+    "rubric_version": "2",
+    "metric_version": "2",
+    "rubric_sha256": "dd679a7a5cad995a98e951e1d77391fdaca23cd5f5dce6e14b92fc14b3257808",
+    "workspace_sha256": "03a46e858f8e3ee48f6bd3ae1e3010e46f2ee8aa4d703b2b94314d3bb4fef4c3",
+    "validation_sha256": "8dd7869078ed980d4f6817f6b6b27f4a75f7e5a55dc2dd03bc1fa1d2b4097bf7",
+    "frozen_root": ".runtime/evaluation/e3/final-audit-20261010/freeze-run-02/",
+    "db_recovery_evidence_status": "PARTIALLY_VERIFIED",
+    "database_isolation_gate": "VERIFIED",
+    "gates": {
+      "A": "PARTIALLY_VERIFIED",
+      "B": "PASS",
+      "C": "ENGINEERING_PASS",
+      "D": "ENGINEERING_PASS",
+      "E": "PASS",
+      "F": "PASS",
+      "G": "PENDING"
+    },
+    "actual_validation": {
+      "backend_offline_pass": 1138,
+      "integration_deselected": 464,
+      "frontend_pass": 72,
+      "owned_pg_browser_unique_cases_pass": 8,
+      "final_projection_browser_repeat_pass": 1,
+      "synthetic_cli_commands": 14,
+      "deterministic_score_files_equal": 152,
+      "original_json_verified": 540,
+      "original_candidate_counterexample_failures": 12,
+      "counterexample_safety_deselected": 6,
+      "scoped_mypy_modules": 9,
+      "paid_calls": 0,
+      "actual_human_gold": 0,
+      "actual_judge_calls": 0
+    },
+    "resource_final": {
+      "original_containers": 33,
+      "original_volumes": 19,
+      "names_images_states_match_initial": true,
+      "running_containers": 0,
+      "task_ports_listening": [],
+      "old_ragflow": "STOPPED_AND_PRESERVED",
+      "new_database_resources": "REMOVED_44_ORIGINAL_NAMES_MATCH",
+      "point_contents": "NOT_READ",
+      "paid_calls": 0
+    },
+    "owner_review": "PENDING_NOT_APPROVED",
+    "boundaries": [
+      "PROVIDER_FREE",
+      "OWNED_ENVIRONMENTS_ONLY",
+      "NO_BUSINESS_MIGRATION",
+      "NO_UNKNOWN_REDISPATCH",
+      "NO_REAL_AGENT_RUNTIME",
+      "NO_PUBLICATION"
+    ]
+  }
 }

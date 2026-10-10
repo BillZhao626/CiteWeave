@@ -1,5 +1,14 @@
 # Evaluation Core v1.0 — 数据与执行契约
 
+E3-Final补充（rubric/metric@2）：同一metric/rubric/Gold id+version不得更换bytes，
+同执行的不同ScoreRevision在比较中明确标记SAME_EXECUTION_REGRADING，不能算独立系统。
+比较投影保留每个Dataset任务且不得重用执行receipt计作两次repeat。
+Gold批准产生独立reviewed版本；初始Human导入须独立盲审。
+正式语义MEASURED在regrade边界重放实际ReviewPlan/ReviewImport并复算对应分数，
+检查task/execution/Gold/rubric/output/evidence/segmentation；仅status与hash引用不足。
+Human身份真实性仍须Owner custody，工程代码不能代替真人证明。
+见[最终验收](EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md)及ADR0038；原v1收据不变。
+
 本契约以原 [Evaluation Spec](V03_EVALUATION_SPEC.md)、ADR0033–0036 为基础，只冻结 E3 增量。所有模型沿用 Pydantic `Contract(extra=forbid, frozen=True, allow_inf_nan=False)`；嵌套对象在边界重验，canonical JSON（排序、UTF-8、换行）SHA-256 绑定内容。属性冻结本身不等于深层不可变，因此评分前后另行检查 input digest。
 
 ## 身份与生命周期

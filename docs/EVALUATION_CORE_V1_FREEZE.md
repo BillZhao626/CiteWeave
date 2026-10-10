@@ -1,5 +1,16 @@
 # Evaluation Core v1.0 — Freeze Candidate
 
+E3-Final（2026-10-10）独立审计后，新修复候选为
+`94b16b3f6dbb916d92f3c57d1844399d2a70fb9a`，技术建议 **CONDITIONAL GO**。
+数据库隔离 VERIFIED；历史事故完整恢复证据 PARTIALLY_VERIFIED。
+当前适用 [最终验收与新证书](EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md)、
+[独立审计](EVALUATION_CORE_V1_INDEPENDENT_AUDIT.md)、
+[数据库复核](EVALUATION_CORE_V1_DB_SAFETY_REVIEW.md) 和
+[ADR0038](adr/0038-evaluation-final-audit-safety-and-scoring.md)。
+新 frozen projection 为 `.runtime/evaluation/e3/final-audit-20261010/freeze-run-02/`，
+rubric/metric@2；Human/Judge/Benchmark仍PENDING，Owner架构批准尚未作出。
+下文保留原E3候选、证书与历史交付范围，不能把修复后的PASS回填原候选。
+
 E3 交付对象为 **EVALUATION_CORE_V1_FREEZE_CANDIDATE**。这是可供最终 Human architecture review 的工程契约候选；不是 v0.3.0 Release、Judge 科学校准或正式 Benchmark 成绩。
 
 | 独立状态 | 结果 |

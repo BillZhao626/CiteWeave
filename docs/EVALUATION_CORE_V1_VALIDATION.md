@@ -1,5 +1,12 @@
 # Evaluation Core v1.0 — 冻结验证
 
+本页保留初轮E3历史验证。最新E3-Final独立门禁采用用户指定的新A–G定义，见
+[最终验收](EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md) 和
+[独立数据库安全复核](EVALUATION_CORE_V1_DB_SAFETY_REVIEW.md)。新源码候选94b16b3；
+实际1138offlinePASS/464integrationDESELECTED、72frontendPASS、8自有PG/browserPASS，
+另重复1次最终冻结投影browser路径；不累加为9个独立案例。
+初轮恢复的表hash证据不等于完整历史Schema证明。新隔离门禁VERIFIED，恢复证据PARTIALLY_VERIFIED。
+
 本报告区分工程门禁与科学认证。最终代码/运行身份见 [冻结清单](EVALUATION_CORE_V1_FREEZE.md)。E3 新付费 Provider/Judge 调用0，实际 Human 标签0；没有重新派发 E2。
 
 ## 工程 Gate

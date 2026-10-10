@@ -1,4 +1,41 @@
-# Current task — E3 Evaluation Core v1.0 (2026-10-10)
+# Current task — E3-Final Independent Audit (2026-10-10)
+
+**CONDITIONAL GO — repaired engineering freeze candidate; Owner review pending.**
+Read [acceptance](docs/EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md),
+[independent audit](docs/EVALUATION_CORE_V1_INDEPENDENT_AUDIT.md),
+[DB safety](docs/EVALUATION_CORE_V1_DB_SAFETY_REVIEW.md),
+[ADR0038](docs/adr/0038-evaluation-final-audit-safety-and-scoring.md).
+
+Actual source candidate `94b16b3f6dbb916d92f3c57d1844399d2a70fb9a`, new311-file
+certificate `d143c6805e27db4399cbd3bf6646dcf5b6625ca131aa3a19e481d69d6a9ea221`,
+rubric/metric@2 and frozen root `.runtime/evaluation/e3/final-audit-20261010/freeze-run-02/`.
+Original29ce559/c5372fb identities and raw evidence remain historical, not recertified.
+Twelve original-source adversarial failures are preserved separately from repairedPASS.
+
+DB_RECOVERY_EVIDENCE_STATUS=PARTIALLY_VERIFIED; DATABASE_ISOLATION_GATE=VERIFIED.
+Current0005 schema matches regenerated project reference; original19table row hashes
+match. Accident backup readable/hash-identical, but made after accident; no complete
+preincident schema/ACL/sequence record. Do not claim exact full historical recovery.
+Explicit `CW_TEST_POSTGRES_ADMIN_URL` selecting localpostgres is required; ownerOID/
+randommarker and pre-SQL guard protect startup/migration/cleanup. No business writes.
+
+Actual final1138offlinePASS/464integrationDESELECTED,72frontendPASS; lint/format,
+9scopedmypy/generatedcontracts/frontendlint/type/buildPASS. Eight ownedPG/browser
+checksPASS and one repeated final-projection browser checkPASS (not9independentcases).
+Fourteen syntheticCLIcommandsPASS; actual401/200/write405/ownedcleanup verified.
+All540originalE2JSONhashes unchanged; full68=1Accepted/1UNKNOWN/66NOT_RUN,
+3historicalcalls/4604input/626actualoutput/6144reservedoutput/0.00635536CNYestimate
+remain historical. ActualHuman0/Judge0; scientificGateG remainsPENDING.
+
+Scope: provider-free file workflows, deterministicAgent grading and ownedisolated
+Workspace. No realAgentRuntime, paidcalls, UNKNOWNretry, Sealed/private access,
+production ranking/Prompt/Acceptance/ledger/schema change or Gitpublication.
+Use new frozen materials for E4 review/import; actual reviewers/source split/Judge
+budget/deadline and formalbenchmark certification require separate authority.
+Stop at Owner architecture/evidence-limit review. Preserve all ignored receipts,
+backups and failed runs; final resource/repeat identities are in acceptance/state.
+
+# Previous initial E3 delivery — Evaluation Core v1.0 (2026-10-10)
 
 **EVALUATION_CORE_V1_FREEZE_CANDIDATE** for final Human architecture review.
 EVAL_CORE_V1_ENGINEERING_READY / RAG_EVALUATOR_READY /

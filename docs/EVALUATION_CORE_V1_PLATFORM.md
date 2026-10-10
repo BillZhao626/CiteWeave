@@ -18,6 +18,15 @@
 
 ## 安全查看工作台
 
+E3-Final收紧了启动准入：必须由操作者在进程环境中明确提供
+`CW_TEST_POSTGRES_ADMIN_URL`（本机管理连接，database必须为`postgres`，不得有URL query覆盖；
+包含凭据，勿输出、提交或放入截图）。缺失时拒绝启动，不从业务DSN回退。
+启动器创建UUID库并核对本次OID/随机marker；只匹配UUID名称的现存库不能用于启动或删除。
+普通FastAPI app配置evaluation root时也必须处于同一自有上下文；不要直接用业务app启动命令。
+共享PG测试同样需要此变量。具体证据与失败恢复范围见
+[数据库安全复核](EVALUATION_CORE_V1_DB_SAFETY_REVIEW.md)。
+最新冻结projection与rubric/metric@2见 [最终验收](EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md)。
+
 本机原应用数据库停留在其原有迁移版本，直接启动完整产品应用可能触发既有自动迁移。因此 E3 提供一个复用同一 app 的隔离启动器，先创建自己的 UUID 数据库、关闭 Provider、限制 HTTP 写入，再展示冻结评测投影。启动和清理不会迁移配置数据库。
 
 ```powershell

@@ -1,5 +1,13 @@
 # E4 — Human Gold / Judge 科学校准准入交接
 
+E3-Final当前入口为 [最终验收](EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md) 的修复源码94b16b3，
+建议CONDITIONAL GO，只用于文件流程与明确自有隔离环境；完整历史DB恢复仍部分验证。
+使用 `.runtime/evaluation/e3/final-audit-20261010/freeze-run-02/` 的 rubric/metric@2、
+新ReviewPlan hash与空表，不直接复用历史rubric@1标签。Owner架构批准、实际Human与付费Judge
+授权仍未发生。审核导入要求独立盲审声明；正式语义分需重放实际批准/评分材料，哈希引用或
+“已审核”字段不足以得到成绩。平台启动须显式本地postgres管理DSN及本轮自有数据库上下文。
+以上证据限制不妨碍独立Human审核材料，但不准许业务库迁移或恢复E2 Campaign。
+
 E3 工程已准备可运行审核与校准流程。当前适用真实 Human Gold **0**，真实 Human assessment **0**，Judge 调用 **0**；68 Gold 和153 necessary aspects 仍为 PROVISIONAL。E2 只有一个真实 Accepted 输出和一个真实 UNKNOWN 的 Interpretation 响应；其余66没有真实输出，不能制造 Human/Judge 模型评分对。工程控制声明不计入这些计数。
 
 ## 先审什么
@@ -30,7 +38,7 @@ E3 工程已准备可运行审核与校准流程。当前适用真实 Human Gold
 以下 `$batch` 指向最终 E3 run；最终位置与身份见 [冻结](EVALUATION_CORE_V1_FREEZE.md)。所有新输出必须不同目录。先从空表和 schema 填写真正 reviewer/attestation、时间和标签；不得使用测试的 synthetic 声明。core Gold 审核包与旧 E2 rubric 不同，旧批准不能直接挪用。
 
 ```powershell
-$batch = '.runtime/evaluation/e3/freeze-run-01'
+$batch = '.runtime/evaluation/e3/final-audit-20261010/freeze-run-02'
 .venv/Scripts/python.exe scripts/evaluation_gold_review.py --packet "$batch/gold-packet-actual.json" --decisions .runtime/evaluation/e3/e4-human/gold-decisions.json --reviewers .runtime/evaluation/e3/e4-human/reviewers.json --independent-required --output .runtime/evaluation/e3/e4-gold-approved-01
 .venv/Scripts/python.exe scripts/evaluation_core.py bind-reviewed-plan --plan "$batch/review-plan-actual.json" --packet "$batch/gold-packet-actual.json" --approval .runtime/evaluation/e3/e4-gold-approved-01/approval-e3-core-gold-review.json --output .runtime/evaluation/e3/e4-bound-plan-01
 ```

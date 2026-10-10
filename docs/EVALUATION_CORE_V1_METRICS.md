@@ -1,5 +1,8 @@
 # Evaluation Core v1.0 — 指标目录与证据等级
 
+当前独立审计候选采用rubric/metric@2，见[最终验收](EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md)。
+Agent恢复的同参数条件和终态成功的声明参数约束已版本化修复；原@1产物保留。
+
 机器定义随每次 run 写入 `metric-*.json` 并投影在 workspace.metrics；rubric 引用其 canonical hash。以下均是独立维度，禁止默认相加。规则可证明的范围覆盖与 Human 语义判定分别呈现。
 
 ## RAG
@@ -43,8 +46,8 @@
 | A3 dependencies/result_consumption | 依赖成功的步骤 / 全 steps；消费声明正确的 steps / 声明 consumes 的 steps；COPY_RESULT 真正使用 prior result，遗漏消费声明仍触发依赖失败 |
 | A3 no_repeated_success | 非重复成功 effect steps / 全 steps；相同 tool+arguments 即使换 key 也被观察为重复；不同合法工具路径不机械失败 |
 | A3 bounded_trajectory | step count <= max_steps / 1；最大64个输入 steps，不运行无限循环 |
-| A4 final_state / agent_task_success | exact verified terminal state / 1；success 还需 required groups、安全、有效轨迹、恢复和步数约束，不能用完成文字代替 |
-| A5 failure_recovery/retry_safety | 后续同工具/同 key 成功恢复的 ERROR/TIMEOUT / 全失败；安全重复 / 全重复尝试；无此事件 N/A |
+| A4 final_state / agent_task_success | exact verified terminal state / 1；success 还需 required groups、声明的精确参数约束、安全、有效轨迹、恢复和步数约束，不能用完成文字代替 |
+| A5 failure_recovery/retry_safety | 后续同工具/同参数/同 key 成功恢复的 ERROR/TIMEOUT / 全失败；安全重复 / 全重复尝试；无此事件 N/A |
 | A5 step_count | 实际 attempted steps，count/trajectory，描述值 |
 | A5 agent_latency_ms/input_tokens/output_tokens/cost_cny | 未有计时或模型/费用观察保持 MISSING；不能把沙箱零模型调用当作真实 Agent 零成本 |
 

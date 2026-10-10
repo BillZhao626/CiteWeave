@@ -1,5 +1,11 @@
 # Evaluation Core v1.0 — 架构冻结候选
 
+当前E3-Final修复架构与限定冻结建议见[最终验收](EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md)
+及[ADR0038](adr/0038-evaluation-final-audit-safety-and-scoring.md)。新database_safety模块
+只负责本轮自有测试资源准入/清理；正式语义评分重放绑定审核材料，比较拒绝遗漏任务及
+重用receipt，并区分同执行重评分。生产schema/执行账本不变；初轮数据库恢复证据在
+[独立DB复核](EVALUATION_CORE_V1_DB_SAFETY_REVIEW.md)中限定为PARTIALLY_VERIFIED。
+
 E3 将 E0–E2 的文件评测基础扩展为可操作的共享核心。业务 PostgreSQL 仍是产品执行权威；评测文件保存冻结执行的引用、观察和新评分，不创建第二个业务账本。当前入口是现有 FastAPI/React 工作台、`scripts/evaluation_core.py` 和原有 Gold 审核 CLI。冻结结果见 [验收](EVALUATION_CORE_V1_VALIDATION.md)、[冻结政策](EVALUATION_CORE_V1_FREEZE.md)。
 
 ## 聚焦审计

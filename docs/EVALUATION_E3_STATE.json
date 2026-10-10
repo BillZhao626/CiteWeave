@@ -1,6 +1,6 @@
 {
   "revision": "e3-work-state-v1",
-  "status": "ENGINEERING_GATES_PASSED_FINAL_CERTIFICATE_PENDING",
+  "status": "EVALUATION_CORE_V1_FREEZE_CANDIDATE",
   "baseline_commit": "6df1e3e",
   "e2_candidate": "e26fe4b",
   "authority": "Owner E3 prompt; provider-free; local commits; no publication",
@@ -9,16 +9,16 @@
     "shared_scoring_and_agent": "COMPLETE",
     "review_judge_regrading_comparison": "COMPLETE",
     "workspace_and_operation": "COMPLETE",
-    "gates_and_freeze": "FINAL_IDENTITY_PENDING"
+    "gates_and_freeze": "COMPLETE"
   },
   "scientific": {
     "human_gold": "PENDING",
     "judge_calibration": "PENDING",
     "benchmark_certification": "PENDING"
   },
-  "resume": "Read E3 state and current HANDOFF; preserve E2 receipts; finish all engineering gates before freeze candidate.",
+  "resume": "E3 engineering delivered; final Human architecture review and E4 actual Gold/Judge require separate authority. No paid follow-up, UNKNOWN retry or publication. Read freeze report and source/head distinction before certification.",
   "branch": "codex/v03-e3-evaluation-core",
-  "code_candidate": null,
+  "code_candidate": "29ce5599b0942cc7211b20e1ccafd058a0474acd",
   "final_run": ".runtime/evaluation/e3/freeze-run-01/",
   "validation": {
     "backend_offline_pass": 1120,
@@ -30,5 +30,17 @@
     "paid_calls": 0,
     "scope_incident": "RESTORED_EXACT_ORIGINAL_HASHES",
     "resources": "ORIGINAL_MATCH_AND_ALL_STOPPED"
-  }
+  },
+  "certificate": "8ed46f4eb8dee6149b022f0c8aab14704a303bd7c190d9d0b4dd181eed614a94",
+  "source_files": 310,
+  "workspace_sha256": "9eec3f61535575c9889e49b5f4affdab9cf2799cd967ce08a29b7abc770082c9",
+  "rubric_sha256": "b1b41d91829d18265fe4f3e66f32c68b9489c5206249f0967c2ef4e08278a35c",
+  "validation_sha256": "77a4c77fa0509d2003b07518bf3a3b9c3e2e385064889eb507c1ffd7a5074f5b",
+  "engineering_states": [
+    "EVAL_CORE_V1_ENGINEERING_READY",
+    "RAG_EVALUATOR_READY",
+    "AGENT_EVALUATOR_CONTRACT_READY",
+    "OFFLINE_REGRADING_VERIFIED",
+    "PLATFORM_WORKSPACE_VERIFIED"
+  ]
 }

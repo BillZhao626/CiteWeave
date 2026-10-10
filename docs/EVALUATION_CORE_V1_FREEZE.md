@@ -15,9 +15,20 @@ E3 交付对象为 **EVALUATION_CORE_V1_FREEZE_CANDIDATE**。这是可供最终 
 
 ## 身份清单
 
-工程起点HEAD `6df1e3e`，E2候选永久保留 `e26fe4bd07c73f48ae52e5cb4fa72bdacbd79d0f`。E3源代码候选、精确源码certificate、冻结run、workspace/rubric hash在最终交接提交时填入本清单；工程验证记录不会改名为E2实验。
+工程起点HEAD `6df1e3e`，E2候选永久保留 `e26fe4bd07c73f48ae52e5cb4fa72bdacbd79d0f`。E3源代码候选和下列机器身份已实际读取及验证；工程验证记录不会改名为E2实验。
 
-最终输出目录：`.runtime/evaluation/e3/freeze-run-01/`。代码候选与机器身份：**FINAL_IDENTITY_PENDING**（此占位必须在最终集中交付前由实际Git/运行收据替换）。
+最终输出目录：`.runtime/evaluation/e3/freeze-run-01/`。代码候选与机器身份：
+
+| 对象 | 实际身份 |
+| --- | --- |
+| E3 code candidate | `29ce5599b0942cc7211b20e1ccafd058a0474acd` |
+| source certificate（310实际文件） | `8ed46f4eb8dee6149b022f0c8aab14704a303bd7c190d9d0b4dd181eed614a94` |
+| workspace | `9eec3f61535575c9889e49b5f4affdab9cf2799cd967ce08a29b7abc770082c9` |
+| rubric-core@1 | `b1b41d91829d18265fe4f3e66f32c68b9489c5206249f0967c2ef4e08278a35c` |
+| validation-run | `77a4c77fa0509d2003b07518bf3a3b9c3e2e385064889eb507c1ffd7a5074f5b` |
+| E2 original540JSON manifest | `df65cff45927bf2a01731b45f74e05ddd7f04a127dbad5ba72bff387cf05ade6` |
+
+最终源码候选提交时严格verify_identity PASS。最后交接为独立文档提交，不更名该实验候选；之后核验全部310工作区source bytes及candidate→handoff允许源码路径零差异。严格认证函数要求HEAD等于上述code candidate；文档HEAD不是实验HEAD，不应绕过此检查。所有先前E3诊断run保留为冻结前草案，不与最终身份混合。
 
 实际操作、测试计数、scope事故和恢复范围见 [验证](EVALUATION_CORE_V1_VALIDATION.md)。运行入口见 [平台](EVALUATION_CORE_V1_PLATFORM.md)，科学准入见 [E4 handoff](EVALUATION_E4_GOLD_JUDGE_READINESS.md)。架构、契约、指标和ADR0037一起组成v1候选，不另造“完整平台已认证”声明。
 
@@ -32,6 +43,8 @@ E3 交付对象为 **EVALUATION_CORE_V1_FREEZE_CANDIDATE**。这是可供最终 
 ## v1.1与正式实验准入
 
 可延后：大型BI、共享写数据库/分布式评测调度、托管服务、充分独立样本下的CI、真实Agent环境/工具执行、真实Judge transport的运营集成和完整Human编辑UI。当前已具备本地审核导入、Gold-only生命周期、结果/拒评/分歧/校准统计与工作台状态，不把这些工程工作留作Human停止点。
+
+当前正式语义MEASURED采用已绑定Human审核；Judge-only结果保存为辅助UNCERTAIN，即使导入的校准报告有数值，也不自动提升为正式评分。E4可不改Core完成真实配对、统计和科学审核；若随后批准无人自动Judge评分，需显式版本化可信使用政策/评分器扩展，不能以一次校准import绕过准入。这项自动提升不属于本次冻结能力。
 
 后续Agent Runtime可直接使用同一Task/Dataset/Environment/Execution/Trace/Input/ScoreRevision/Comparison，增加真实工具环境与可验证终态适配器，并独立授权副作用与预算。沙箱结果不能充当真实Agent成绩或绕过E2的Agent产品准入。
 

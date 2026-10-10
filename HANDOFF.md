@@ -21,8 +21,10 @@ Start with [freeze and actual identities](docs/EVALUATION_CORE_V1_FREEZE.md),
 [ADR0037](docs/adr/0037-evaluation-core-v1-platform.md),
 [versioned state](docs/EVALUATION_E3_STATE.json).
 
-Current local branch `codex/v03-e3-evaluation-core`; E3 candidate identity is in freeze
-manifest (final documentation is separate). E2 paid candidate remains e26fe4b, original
+Current local branch `codex/v03-e3-evaluation-core`; E3 source candidate29ce5599b0942cc7211b20e1ccafd058a0474acd; strict certificate
+8ed46f4eb8dee6149b022f0c8aab14704a303bd7c190d9d0b4dd181eed614a94
+verified before final documentation,310source bytes unchanged. Final docs commit is
+separate, not a new experiment identity. E2 paid candidate remains e26fe4b, original
 manifest158157d2… unchanged. 540 original JSON file hashes retained; 68fullplan,
 60families,153provisional aspects,1Accepted/1UNKNOWN/66NOT_RUN,3historical calls and
 0.00635536CNY estimated/actualbillUNAVAILABLE preserved. E3 generated0paid calls.

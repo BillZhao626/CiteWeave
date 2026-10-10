@@ -53,4 +53,4 @@ flowchart LR
 2. Rubric / Metric：输入材料角色、原子单位、分母、缺失、版本和兼容规则的工程冻结候选；版本对象可运行，科学判别能力仍需 E4。
 3. Scientific Validation：当前 Human Gold 0、真实 Judge 0、独立确认未完成。工程冻结不认证语义准确率、样本代表性或 Judge 可靠性。
 
-没有更改生产排序、top20、Prompt、Acceptance、成本账本、数据库 schema 或公开 package/API 0.2.0 版本。没有增加 Kafka、Agent framework、数据库、Redis/Celery 调度或托管 Evals 依赖。
+E3功能未新增业务schema或迁移；首次浏览器隔离遗漏引发的临时schema事故已按验证记录恢复。生产排序、top20、Prompt、Acceptance、成本账本及公开package/API 0.2.0版本没有实现变更。没有增加Kafka、Agent framework、数据库、Redis/Celery调度或托管Evals依赖。

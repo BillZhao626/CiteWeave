@@ -1,0 +1,53 @@
+# ADR0039 — E4BC expert provenance, supplemental projection and dedicated test PG
+
+2026-10-10. Implemented evaluation adapters; scientific approval remains pending.
+
+Owner's E4BC request authorizes a distinct Development Diagnostic with DeepSeek,
+generation/Judge combined maximum20CNY, maximum12 new RAG turns, no historical
+E2 redispatch or UNKNOWN retry. Subsequent explicit instruction authorizes a new
+dedicated PostgreSQL test container with generated local credentials; no business
+DSN fallback. Two full Owner-pasted expert transcripts are UNATTESTED, not Human
+Gold approvals or actual-answer assessments. Hashes prove custody, not identities.
+
+Keep all nine existing task scopes and Gold identities: six v1 and three
+2-e4a-proposal. Expert overscoring and misattributed references are documented in
+a separately versioned scope register. This does not revise the frozen rubric,
+metrics, source offsets, product ranking, generation Prompt or Acceptance. Any
+future altered mandatory aspect requires a distinct Gold/plan and both standards
+must be regraded before comparison. Human scope objections remain a small review
+queue; AI source checks do not perform formal adjudication.
+
+Extend only the existing read projection with optional typed expert conclusions,
+proposed atomic answer units and a distinct campaign summary. Empty defaults read
+historical projections. Pydantic/OpenAPI generates TypeScript. No raw transcript,
+reviewer identity/contact, local directory or credential is projected. CLI retains
+the original Gold/Human/Judge lifecycle; exports are downloads, not approvals.
+Dataset/Experiment/Gold/ReviewPlan/ScoreRevision remain existing Core objects.
+
+The pilot delegates to existing product ingestion, READY readback and execute_task:
+Interpretation → dense/BM25 → RRF → BGE → Pack → generation → citation validation
+→ durable readback. New ignored store location adapts the existing exclusive
+ReceiptStore; PostgreSQL ledger and existing campaign budget remain authorities
+at their respective scopes. A new strict source certificate, fresh official price,
+pinned tokenizer, generated owned UUID/OID/marker and no-retry policy precede sends.
+Any non-Accepted execution, including completed-transport UNKNOWN, stops the batch.
+Unrun tasks remain planned. Gold/reference/expert replies never enter generation.
+
+Dedicated PostgreSQL uses the project's exact pinned18.1 image, a new labeled
+container/volume and Docker-assigned loopback port. A generated LOGIN/CREATEDB role
+has no superuser/role-creation/replication privilege. Explicit test admin selects
+postgres. The unchanged E3 context creates/migrates/drops only its owned UUID DB.
+Original business PG stays stopped. Only exact new attempt collections are removed;
+original Qdrant metadata/counts are checked without reading old point contents.
+
+Alternatives rejected: deriving test credentials from the business DSN violates
+E3 admission; bypassing startup guards repeats the incident; broad Docker cleanup
+risks historical resources; promoting transcripts fabricates Human approval;
+rebuilding Runner/Judge or changing production retrieval confounds the pilot.
+
+Migration impact: no Alembic revision or business schema change. New optional
+projection fields and generated contract files have new source identity; the old
+E3 certificate remains a historical certificate and is not claimed unchanged.
+Core scoring/hybrid/identity/database-safety code and production semantics remain
+byte-identical. Full scientific calibration still requires actual Human labels,
+retained e4-calibration@1 thresholds and sufficient independent source components.

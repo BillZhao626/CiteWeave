@@ -9,6 +9,7 @@ from pydantic import Field
 
 from citeweave.evaluation.foundation.contracts import ArtifactRef, Contract, Score
 from citeweave.evaluation.foundation.core import MetricDefinition
+from citeweave.evaluation.foundation.expert_projection import AnswerReviewView, CampaignView, ExpertReviewView
 
 
 class EvidenceView(Contract):
@@ -68,6 +69,8 @@ class TaskView(Contract):
     task: ArtifactRef | None = None
     gold: ArtifactRef | None = None
     score_gold: ArtifactRef | None = None
+    expert_review: ExpertReviewView | None = None
+    answer_review: AnswerReviewView | None = None
 
 
 class ComparisonView(Contract):
@@ -113,6 +116,7 @@ class WorkspaceSnapshot(Contract):
     calibration: CalibrationView
     provider_calls_this_run: Literal[0] = 0
     metrics: tuple[MetricDefinition, ...] = ()
+    campaigns: tuple[CampaignView, ...] = ()
 
 
 def read_snapshot(root: Path | None, workspace: UUID):

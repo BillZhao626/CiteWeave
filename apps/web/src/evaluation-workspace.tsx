@@ -42,6 +42,16 @@ export function EvaluationWorkspace() {
     setSelected(item.id);
     setTab("metrics");
   }
+  function download(name: string, value: unknown) {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
   return (
     <section className="eval-workspace">
       <p className="eyebrow">EVALUATION CORE · v1.0 FREEZE CANDIDATE</p>
@@ -53,6 +63,54 @@ export function EvaluationWorkspace() {
         {data.scientific_status} · Human Gold {calibration.human_gold} · Judge{" "}
         {calibration.status} · Benchmark certification PENDING
       </div>
+      <div className="eval-tabs">
+        <button onClick={() => download("evaluation-report.json", data)}>
+          导出当前评测报告
+        </button>
+        <button
+          onClick={() =>
+            download("review-queue.json", {
+              projection: { id: data.id, version: data.version },
+              tasks: data.tasks
+                .filter((item) => calibration.blind_queue.includes(item.id))
+                .map((item) => ({
+                  task: item.task,
+                  gold: item.gold,
+                  score_gold: item.score_gold,
+                  rubric: item.rubric,
+                  review_status: item.review_status,
+                  output_available: item.output_available,
+                })),
+              import_method: "Bound local CLI; export is not an approval",
+            })
+          }
+        >
+          导出审核队列
+        </button>
+      </div>
+      {(data.campaigns ?? []).map((campaign) => (
+        <article key={campaign.id} aria-label="E4BC Development Pilot">
+          <h2>{campaign.id}</h2>
+          <p>{campaign.status} · Development Diagnostic</p>
+          <p>
+            计划 {campaign.planned} · ACCEPTED {campaign.accepted} · UNKNOWN{" "}
+            {campaign.unknown} · FAILED {campaign.failed} · NOT_RUN{" "}
+            {campaign.not_run}
+          </p>
+          <p>
+            Provider calls {campaign.provider_calls} · 估算费用{" "}
+            {campaign.estimated_cny ?? "NOT_MEASURED"} CNY · 风险预留{" "}
+            {campaign.reserved_cny} CNY · 合计上限 {campaign.ceiling_cny} CNY
+          </p>
+          <p>
+            账单 {campaign.billing} · {campaign.blocks.join(" / ")}
+          </p>
+          <details>
+            <summary>Pilot manifest identity</summary>
+            <code>{campaign.manifest.sha256}</code>
+          </details>
+        </article>
+      ))}
       <div className="eval-stat-grid" aria-label="真实 E2 运行状态">
         <div>
           <strong>{data.real_planned}</strong>
@@ -193,6 +251,7 @@ export function EvaluationWorkspace() {
                   ["trace", "Trace / 失败"],
                   ["evidence", "Evidence"],
                   ["review", "Human Review"],
+                  ["expert", "Expert / Gold"],
                   ["versions", "版本身份"],
                 ].map(([key, name]) => (
                   <button
@@ -354,6 +413,77 @@ export function EvaluationWorkspace() {
                       工作流保存。校准状态 {calibration.status}；认证仍为
                       PENDING。
                     </p>
+                    {task.answer_review && (
+                      <>
+                        <h3>原子 Claim / Human–Judge</h3>
+                        <p>{task.answer_review.segmentation_status}</p>
+                        <p>
+                          Human {task.answer_review.human_labels} · Judge{" "}
+                          {task.answer_review.judge_labels} · 配对 NOT_MEASURED
+                        </p>
+                        {Object.entries(task.answer_review.claims).map(
+                          ([id, text]) => (
+                            <p key={id}>
+                              <strong>{id}</strong> · {text}
+                            </p>
+                          ),
+                        )}
+                        <p>
+                          依赖组{" "}
+                          {
+                            Object.keys(task.answer_review.dependence_groups)
+                              .length
+                          }
+                          ； Claims 不作为独立答案样本。
+                        </p>
+                        <code>{task.answer_review.plan.sha256}</code>
+                      </>
+                    )}
+                  </>
+                )}
+                {tab === "expert" && (
+                  <>
+                    <h3>专家意见与 Gold 范围</h3>
+                    {task.expert_review ? (
+                      <>
+                        <p>
+                          {task.expert_review.status} ·{" "}
+                          {task.expert_review.provenance}
+                        </p>
+                        <p>
+                          {task.expert_review.source_status} ·{" "}
+                          {task.expert_review.human_status}
+                        </p>
+                        {(
+                          [
+                            ["必答", task.expert_review.necessary],
+                            ["可选扩展", task.expert_review.optional],
+                            ["禁错", task.expert_review.forbidden],
+                            [
+                              "原文纠错与范围决定",
+                              task.expert_review.corrections,
+                            ],
+                            ["原文定位", task.expert_review.source_sections],
+                            ["实际仲裁待办", task.expert_review.arbitration],
+                          ] as const
+                        ).map(([label, items]) => (
+                          <div key={label}>
+                            <h4>{label}</h4>
+                            <ul>
+                              {items.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                            {!items.length && (
+                              <p>无已记录分歧；正式审批仍待真人。</p>
+                            )}
+                          </div>
+                        ))}
+                        <code>{task.expert_review.scope_register.sha256}</code>
+                      </>
+                    ) : (
+                      <p>未收到该任务的专家材料。</p>
+                    )}
                   </>
                 )}
                 {tab === "versions" && (

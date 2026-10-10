@@ -891,6 +891,36 @@ export interface components {
              */
             actual_cost: "unavailable";
         };
+        /** AnswerReviewView */
+        AnswerReviewView: {
+            plan: components["schemas"]["ArtifactRef"];
+            /**
+             * Segmentation Status
+             * @default AI_PROPOSAL_AWAITING_HUMAN
+             * @constant
+             */
+            segmentation_status: "AI_PROPOSAL_AWAITING_HUMAN";
+            /** Claims */
+            claims: {
+                [key: string]: string;
+            };
+            /** Dependence Groups */
+            dependence_groups: {
+                [key: string]: string[];
+            };
+            /**
+             * Human Labels
+             * @default PENDING
+             * @constant
+             */
+            human_labels: "PENDING";
+            /**
+             * Judge Labels
+             * @default NOT_RUN
+             * @constant
+             */
+            judge_labels: "NOT_RUN";
+        };
         /** ArtifactRef */
         ArtifactRef: {
             /** Id */
@@ -1017,6 +1047,50 @@ export interface components {
              * @constant
              */
             certification: "PENDING";
+        };
+        /**
+         * CampaignView
+         * @description Projection of a distinct execution manifest, never a second execution authority.
+         */
+        CampaignView: {
+            /** Id */
+            id: string;
+            manifest: components["schemas"]["ArtifactRef"];
+            /** Status */
+            status: string;
+            /** Planned */
+            planned: number;
+            /** Accepted */
+            accepted: number;
+            /** Unknown */
+            unknown: number;
+            /** Failed */
+            failed: number;
+            /** Not Run */
+            not_run: number;
+            /** Provider Calls */
+            provider_calls: number;
+            /** Estimated Cny */
+            estimated_cny?: number | null;
+            /** Reserved Cny */
+            reserved_cny: number;
+            /**
+             * Ceiling Cny
+             * @default 20
+             * @constant
+             */
+            ceiling_cny: 20;
+            /**
+             * Billing
+             * @default UNAVAILABLE
+             * @constant
+             */
+            billing: "UNAVAILABLE";
+            /**
+             * Blocks
+             * @default []
+             */
+            blocks: string[];
         };
         /** CaseRuntime */
         CaseRuntime: {
@@ -1837,6 +1911,49 @@ export interface components {
             end: number;
             /** Sha256 */
             sha256: string;
+        };
+        /** ExpertReviewView */
+        ExpertReviewView: {
+            /**
+             * Status
+             * @default EXPERT_CONSENSUS_PROVISIONAL
+             * @constant
+             */
+            status: "EXPERT_CONSENSUS_PROVISIONAL";
+            /**
+             * Provenance
+             * @default EXPERT_RESPONSES_RECEIVED_OWNER_MEDIATED
+             * @constant
+             */
+            provenance: "EXPERT_RESPONSES_RECEIVED_OWNER_MEDIATED";
+            /**
+             * Human Status
+             * @default HUMAN_ATTESTATION_PENDING
+             * @constant
+             */
+            human_status: "HUMAN_ATTESTATION_PENDING";
+            /**
+             * Source Status
+             * @default SOURCE_VERIFIED
+             * @constant
+             */
+            source_status: "SOURCE_VERIFIED";
+            scope_register: components["schemas"]["ArtifactRef"];
+            /** Necessary */
+            necessary: string[];
+            /** Optional */
+            optional: string[];
+            /** Forbidden */
+            forbidden: string[];
+            /** Corrections */
+            corrections: string[];
+            /** Source Sections */
+            source_sections: string[];
+            /**
+             * Arbitration
+             * @default []
+             */
+            arbitration: string[];
         };
         /** GCDelete */
         GCDelete: {
@@ -3040,6 +3157,8 @@ export interface components {
             task?: components["schemas"]["ArtifactRef"] | null;
             gold?: components["schemas"]["ArtifactRef"] | null;
             score_gold?: components["schemas"]["ArtifactRef"] | null;
+            expert_review?: components["schemas"]["ExpertReviewView"] | null;
+            answer_review?: components["schemas"]["AnswerReviewView"] | null;
         };
         /** TextSpan */
         TextSpan: {
@@ -3244,6 +3363,11 @@ export interface components {
              * @default []
              */
             metrics: components["schemas"]["MetricDefinition"][];
+            /**
+             * Campaigns
+             * @default []
+             */
+            campaigns: components["schemas"]["CampaignView"][];
         };
     };
     responses: never;

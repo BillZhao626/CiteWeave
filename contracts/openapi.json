@@ -2958,6 +2958,56 @@
         ],
         "title": "Answer"
       },
+      "AnswerReviewView": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "segmentation_status": {
+            "type": "string",
+            "const": "AI_PROPOSAL_AWAITING_HUMAN",
+            "title": "Segmentation Status",
+            "default": "AI_PROPOSAL_AWAITING_HUMAN"
+          },
+          "claims": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Claims"
+          },
+          "dependence_groups": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Dependence Groups"
+          },
+          "human_labels": {
+            "type": "string",
+            "const": "PENDING",
+            "title": "Human Labels",
+            "default": "PENDING"
+          },
+          "judge_labels": {
+            "type": "string",
+            "const": "NOT_RUN",
+            "title": "Judge Labels",
+            "default": "NOT_RUN"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plan",
+          "claims",
+          "dependence_groups"
+        ],
+        "title": "AnswerReviewView"
+      },
       "ArtifactRef": {
         "properties": {
           "id": {
@@ -3284,6 +3334,108 @@
           "blind_queue"
         ],
         "title": "CalibrationView"
+      },
+      "CampaignView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "planned": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Planned"
+          },
+          "accepted": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Accepted"
+          },
+          "unknown": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unknown"
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Failed"
+          },
+          "not_run": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Not Run"
+          },
+          "provider_calls": {
+            "type": "integer",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Provider Calls"
+          },
+          "estimated_cny": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 20.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cny"
+          },
+          "reserved_cny": {
+            "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Reserved Cny"
+          },
+          "ceiling_cny": {
+            "type": "integer",
+            "const": 20,
+            "title": "Ceiling Cny",
+            "default": 20
+          },
+          "billing": {
+            "type": "string",
+            "const": "UNAVAILABLE",
+            "title": "Billing",
+            "default": "UNAVAILABLE"
+          },
+          "blocks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocks",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "manifest",
+          "status",
+          "planned",
+          "accepted",
+          "unknown",
+          "failed",
+          "not_run",
+          "provider_calls",
+          "reserved_cny"
+        ],
+        "title": "CampaignView",
+        "description": "Projection of a distinct execution manifest, never a second execution authority."
       },
       "CaseRuntime": {
         "properties": {
@@ -5441,6 +5593,91 @@
           "sha256"
         ],
         "title": "EvidenceView"
+      },
+      "ExpertReviewView": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "EXPERT_CONSENSUS_PROVISIONAL",
+            "title": "Status",
+            "default": "EXPERT_CONSENSUS_PROVISIONAL"
+          },
+          "provenance": {
+            "type": "string",
+            "const": "EXPERT_RESPONSES_RECEIVED_OWNER_MEDIATED",
+            "title": "Provenance",
+            "default": "EXPERT_RESPONSES_RECEIVED_OWNER_MEDIATED"
+          },
+          "human_status": {
+            "type": "string",
+            "const": "HUMAN_ATTESTATION_PENDING",
+            "title": "Human Status",
+            "default": "HUMAN_ATTESTATION_PENDING"
+          },
+          "source_status": {
+            "type": "string",
+            "const": "SOURCE_VERIFIED",
+            "title": "Source Status",
+            "default": "SOURCE_VERIFIED"
+          },
+          "scope_register": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "necessary": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Necessary"
+          },
+          "optional": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Optional"
+          },
+          "forbidden": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Forbidden"
+          },
+          "corrections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Corrections"
+          },
+          "source_sections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Sections"
+          },
+          "arbitration": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Arbitration",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope_register",
+          "necessary",
+          "optional",
+          "forbidden",
+          "corrections",
+          "source_sections"
+        ],
+        "title": "ExpertReviewView"
       },
       "GCDelete": {
         "properties": {
@@ -8684,6 +8921,26 @@
                 "type": "null"
               }
             ]
+          },
+          "expert_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpertReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -9276,6 +9533,14 @@
             },
             "type": "array",
             "title": "Metrics",
+            "default": []
+          },
+          "campaigns": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignView"
+            },
+            "type": "array",
+            "title": "Campaigns",
             "default": []
           }
         },

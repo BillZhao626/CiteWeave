@@ -1,4 +1,31 @@
-# Current task — E3 Restricted Freeze / E4-A Gold Readiness (2026-10-10)
+# Current task — E4-B/C expert governance and Development Diagnostic (2026-10-10)
+
+**E4BC_IN_PROGRESS / HUMAN_ATTESTATION_PENDING.** Owner separately authorizes
+all nonblocked E4BC engineering, local commits and a distinct DeepSeek Development
+Diagnostic: generation/Judge combined20CNY, at most12 new RAG turns (initial8),
+no E2 restart or UNKNOWN retry, no production semantic changes or publication.
+Two complete Owner-pasted expert transcripts received,18 responses, UNATTESTED;
+no verified reviewer identity/time/independence/exposure. Human Gold/answer labels/
+Judge remain0. See [scope register](docs/EVALUATION_E4BC_SCOPE_REGISTER.json) and
+[ADR0039](docs/adr/0039-e4bc-expert-projection-and-owned-pilot.md).
+
+Owner also explicitly authorizes a fresh dedicated local PG test container.
+`cw-e4bc-pg-42d4fdad50a3`, loopback50350, separate labeled volume, pinned18.1 image;
+generated ignored credentials and explicit postgres test-admin configuration.
+Minimum LOGIN/CREATEDB role has no superuser/role-creation/replication. Unchanged
+E3 UUID/OID/marker guard migrated the probe to0014 and removed it successfully.
+Original business PG remains stopped. No Compose edits or old-resource cleanup.
+
+Ignored working root `.runtime/evaluation/e3/e4bc-20261010/`; usable preparation
+`review-03`, source-verified9 retained Gold candidates/19aspects/61active ranges.
+Fresh manifest plans8 single turns plus1 genuine accepted-head follow-up;
+all are diagnostic and exposed, not independently certified. New projection fields
+are additive; old E3 certificate is historical, not a certificate of the new tree.
+Complete initial engineering gates1153offlinePASS/464integrationDESELECTED and
+72frontendPASS; subsequent manifest controls14PASS. Actual pilot has not run at
+this checkpoint. Historical E2 denominator, receipts and costs remain frozen.
+
+# Previous task — E3 Restricted Freeze / E4-A Gold Readiness (2026-10-10)
 
 **E3_CLOSED_RESTRICTED_ENGINEERING_FREEZE / E4A_PROVIDER_FREE_PREPARATION_COMPLETE /
 AWAITING_REAL_HUMAN_REVIEW.** Owner explicitly accepted CONDITIONAL GO within file

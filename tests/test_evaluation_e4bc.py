@@ -1,0 +1,232 @@
+"""E4BC controls are engineering evidence, never authentic Human declarations."""
+
+import importlib
+import json
+import sys
+from pathlib import Path
+from uuid import uuid4
+from zipfile import ZipFile
+
+import pytest
+from test_evaluation_core_v1 import review_plan, snapshot
+from test_evaluation_e1a_gold import packet
+
+from citeweave.evaluation.foundation.contracts import Dataset, digest
+from citeweave.evaluation.foundation.expert_projection import CampaignView
+from citeweave.evaluation.foundation.workspace import TaskView, WorkspaceSnapshot
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+e4bc = importlib.import_module("evaluation_e4bc")
+pilot = importlib.import_module("evaluation_e4bc_pilot")
+
+
+def test_missing_explicit_admin_fails_without_connection_or_provider(monkeypatch):
+    monkeypatch.delenv("CW_TEST_POSTGRES_ADMIN_URL", raising=False)
+    monkeypatch.setattr("sqlalchemy.create_engine", lambda *a, **k: pytest.fail("no connection allowed"))
+    result = e4bc.preflight()
+    assert "explicit_test_postgres_admin_url_required" in result["blocks"]
+    assert result["provider_calls"] == result["resource_actions"] == 0
+
+
+def test_owner_transcripts_preserve_all18_and_never_promote_humans(tmp_path):
+    path = tmp_path / "intake.zip"
+    with ZipFile(path, "w") as archive:
+        for n in (1, 2):
+            archive.writestr(
+                f"CiteWeave_E4BC_Expert_{n}_OwnerPasted.md",
+                "\n".join(f"题号：第 {i} 题\nOpinion {n}/{i}" for i in range(1, 10)),
+            )
+        archive.writestr("CiteWeave_E4BC_Expert_Intake_README.md", "Unattested owner copies")
+    output = tmp_path / "out"
+    output.mkdir()
+    receipt = e4bc.intake_zip(path, output)
+    assert receipt["question_responses"] == 18 and receipt["human_gold"] == 0
+    assert receipt["review_time"] == "UNKNOWN"
+    assert receipt["independence_attestation"] == "PENDING"
+    assert all(len(f["units"]) == 9 for f in receipt["files"] if "OwnerPasted" in f["name"])
+
+
+@pytest.mark.parametrize("name", ["../outside.md", "C:/unsafe.md", "instructions.py"])
+def test_intake_rejects_unlisted_or_traversal_entries(tmp_path, name):
+    path = tmp_path / "bad.zip"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(name, "not executable instructions")
+    with pytest.raises(ValueError, match="entries_invalid"):
+        e4bc.intake_zip(path, tmp_path)
+    assert not (tmp_path.parent / "outside.md").exists()
+
+
+def test_expert_overlay_preserves_execution_scores_and_formal_statuses():
+    original = snapshot(uuid4())
+    p = packet()
+    # An original synthetic task stands in for a packet; no real-person declaration.
+    row = TaskView(
+        id=p.task.id,
+        family=p.task.family_id,
+        kind="RAG",
+        question=p.task.question,
+        dimensions=(),
+        source_clusters=(),
+        difficulty="basic",
+        execution_status="UNKNOWN",
+        evidence_level="REAL_E2",
+        gold_status="PROVISIONAL",
+        output_available=False,
+        execution=None,
+        score_revision=None,
+        rubric=None,
+        scores=(),
+        failure_categories=("HISTORY_INTERPRETATION",),
+    )
+    original = original.model_copy(update={"tasks": (row,)})
+    p = p.model_copy(
+        update={
+            "task": p.task.model_copy(update={"id": row.id}),
+            "proposed_gold": p.proposed_gold.model_copy(update={"task_id": row.id}),
+        }
+    )
+    register = dict(
+        rows=[
+            dict(
+                task_id=row.id,
+                necessary=["Necessary"],
+                optional=["Not required"],
+                forbidden=["Wrong"],
+                corrections=["Source correction"],
+                source_sections=["Original section"],
+                arbitration=[],
+            )
+        ]
+    )
+    plan = review_plan()
+    new = e4bc.safe_projection(
+        original,
+        (p,),
+        register,
+        dict(id="separate-pilot", version="1"),
+        dict(status="BLOCKED", blocks=["safe_test_block"]),
+        dict(task_id=row.id, claims={"c": "Actual proposed atomic claim"}, dependence_groups={"d": ["c"]}),
+        plan,
+    )
+    for field in (
+        "execution",
+        "scores",
+        "score_gold",
+        "output_available",
+        "execution_status",
+        "review_status",
+        "review_imports",
+    ):
+        assert getattr(new.tasks[0], field) == getattr(original.tasks[0], field)
+    assert new.calibration == original.calibration
+    assert new.real_statuses == original.real_statuses
+    assert new.tasks[0].expert_review.human_status == "HUMAN_ATTESTATION_PENDING"
+    assert new.campaigns[0].not_run == 9
+    assert digest(original) != digest(new)
+
+
+def test_campaign_complete_denominator_and_ceiling_required():
+    data = dict(
+        id="pilot",
+        manifest=dict(id="m", version="1", sha256=digest("m")),
+        status="BLOCKED",
+        planned=9,
+        accepted=0,
+        unknown=0,
+        failed=0,
+        not_run=9,
+        provider_calls=0,
+        reserved_cny=0,
+    )
+    assert CampaignView.model_validate(data).planned == 9
+    for change in (dict(not_run=8), dict(reserved_cny=21), dict(provider_calls=25), dict(ceiling_cny=200)):
+        with pytest.raises(ValueError):
+            CampaignView.model_validate({**data, **change})
+
+
+def test_completed_transport_unknown_still_stops_next_turn():
+    record = dict(status="UNKNOWN", accepted=False, provider=[dict(status="COMPLETED")])
+    assert pilot.stop_reason(record) == "execution_unknown"
+    accepted = dict(
+        status="ACCEPTED",
+        accepted=True,
+        component_traces=[{}],
+        observation_errors=[],
+        provider=[dict(status="COMPLETED")],
+        provider_durable=dict(phases=[dict(state="COMPLETED")]),
+    )
+    assert pilot.stop_reason(accepted) is None
+    assert pilot.stop_reason({**accepted, "observation_errors": [{}]}) == "trace_unavailable"
+
+
+def test_official_price_parser_rejects_alias_and_rate_drift():
+    rows = [
+        ["模型", "deepseek-flash(1)", "deepseek-v4-pro"],
+        ["模型版本", "DeepSeek-V4.1-Flash", "DeepSeek-V4-Pro-0813"],
+        ["高峰时段", "0.04元"],
+        ["高峰时段", "2元"],
+        ["高峰时段", "8元"],
+    ]
+    raw = (
+        "<table>"
+        + "".join("<tr>" + "".join("<td>" + c + "</td>" for c in r) + "</tr>" for r in rows)
+        + "</table>"
+    ).encode()
+    assert pilot.price_identity(raw)["peak_output_cny_per_million"] == 8
+    for changed in (raw.replace("8元".encode(), "9元".encode()), raw.replace(b"V4.1-Flash", b"V4.2-Flash")):
+        with pytest.raises(ValueError):
+            pilot.price_identity(changed)
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [("total_cny", 21), ("judge_calls", 1), ("new_rag_turns", 13), ("input_tokens_per_phase", 12001)],
+)
+def test_manifest_tampering_is_rejected_before_resource_or_provider_use(monkeypatch, key, value):
+    base = packet()
+    packets = []
+    for identity in e4bc.ORDER:
+        task = base.task.model_copy(update={"id": identity})
+        gold = base.proposed_gold.model_copy(update={"task_id": identity})
+        packets.append(base.model_copy(update={"task": task, "proposed_gold": gold}))
+    dataset = Dataset(
+        id="test",
+        version="1",
+        exposure="DEVELOPMENT_EXPOSED",
+        license="original synthetic test",
+        provenance="synthetic fixture",
+        sources=base.source_catalogue,
+        tasks=tuple(p.task for p in packets),
+    )
+    register = {"revision": "test-v2"}
+    values = {p.task.id: p.model_dump(mode="json") for p in packets}
+    monkeypatch.setattr(
+        pilot,
+        "load",
+        lambda path: register if path.name == "scope-register.json" else values[path.parent.name],
+    )
+    manifest = e4bc.pilot_manifest(dataset, packets, register)
+    assert pilot.validate_manifest(Path("test"), manifest) == dataset
+    manifest["limits"][key] = value
+    with pytest.raises(ValueError, match="authority_identity_conflict"):
+        pilot.validate_manifest(Path("test"), manifest)
+
+
+def test_scope_register_does_not_change_gold_or_blind_judge():
+    register = json.loads(e4bc.REGISTER.read_bytes())
+    rows = {r["task_id"]: r for r in register["rows"]}
+    assert len(rows) == 9
+    assert rows["e2-cloud-counts"]["necessary"] == [
+        "Five essential characteristics",
+        "Three service models",
+        "Four deployment models",
+    ]
+    assert "Names of all twelve items" in rows["e2-cloud-counts"]["optional"]
+    assert any("appendixD" in x for x in rows["e2-future-leap-absence"]["corrections"])
+    assert any("Warning" in x for x in rows["e2-combine-partials"]["forbidden"])
+    assert len(rows["e2-version-invalidation-boundary"]["necessary"]) == 3
+    # Typed safe projection rejects an accidentally exposed local raw directory.
+    data = snapshot(uuid4()).model_dump(mode="json")
+    data["custody_path"] = "private raw directory"
+    with pytest.raises(ValueError):
+        WorkspaceSnapshot.model_validate(data)

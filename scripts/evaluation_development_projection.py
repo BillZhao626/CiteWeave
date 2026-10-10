@@ -37,7 +37,7 @@ from citeweave.evaluation.telecom_dataset import SupportGroup
 from citeweave.settings import ROOT
 
 RUN = ROOT / ".runtime/evaluation/e3/recovery-20261010"
-PILOT = RUN / "pilot-05"
+PILOT = RUN / "pilot-06"
 PREPARED = ROOT / ".runtime/evaluation/e3/e4bc-20261010/review-03"
 CONTROL = "dev-context-budget-rejection"
 PREFIX = "recovery-"

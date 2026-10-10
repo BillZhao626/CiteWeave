@@ -354,7 +354,7 @@ def run(output, source_commit, reuse=None):
                         "reuse-verification",
                         dict(
                             previous_owner=load(reuse / "owner.json"),
-                            binding_sha256=digest(bindings),
+                            binding_sha256=digest([b.model_dump(mode="json") for b in bindings]),
                             durable_ready=True,
                             external_children_verified=True,
                             source_parsing_repeated=False,

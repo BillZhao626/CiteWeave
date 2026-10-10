@@ -35,7 +35,7 @@ from citeweave.provider_accounting import DeepSeekAccounting, request_hash, seri
 from citeweave.settings import ROOT
 
 RUN = ROOT / ".runtime/evaluation/e3/recovery-20261010"
-PILOT = RUN / "pilot-05"
+PILOT = RUN / "pilot-06"
 PROJECTION = RUN / "projection-01"
 PROMPT = (
     "Exploratory UNCALIBRATED Development Judge. Return exactly one JSON StructuredGrade matching output_schema, no Markdown. Copy plan_sha256 exactly. Supply every planned metric and item_id exactly once, no extra units. reference is a concise evidence rationale with source/excerpt identifiers. Separate factual correctness against source_reference from entailment by ACTUAL authorized_excerpts and by cited excerpts only. Never assume uncited source reference was supplied to generation. PASS/FAIL/UNCERTAIN/PENDING retain uncertainty; do not infer Human approval, calibration or statistical accuracy. Empty metric-unit arrays stay empty. Evaluate optional volunteered facts too. Refusal must retain source and date scope. Labels always follow the explicit per-metric criteria, including error-rate metrics. Criteria: "

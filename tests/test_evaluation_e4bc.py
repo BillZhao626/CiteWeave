@@ -18,6 +18,7 @@ from citeweave.evaluation.foundation.workspace import TaskView, WorkspaceSnapsho
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 e4bc = importlib.import_module("evaluation_e4bc")
 pilot = importlib.import_module("evaluation_e4bc_pilot")
+projection = importlib.import_module("evaluation_e4bc_projection")
 
 
 def test_missing_explicit_admin_fails_without_connection_or_provider(monkeypatch):
@@ -264,3 +265,46 @@ def test_scope_register_does_not_change_gold_or_blind_judge():
     data["custody_path"] = "private raw directory"
     with pytest.raises(ValueError):
         WorkspaceSnapshot.model_validate(data)
+
+
+def test_physical_rebind_preserves_literal_ranges_and_rejects_changed_blocks():
+    from test_evaluation_e1a_evidence import material
+
+    from citeweave.evaluation.telecom_dataset import SupportGroup
+
+    old, original = material()
+    new = old.model_copy(update={"canonical_sha256": "c" * 64})
+    group = SupportGroup(group_id="joint", alternatives=[[original, original]])
+    rebound = projection.rebind_groups((group,), old, new)
+    assert len(rebound[0].alternatives[0]) == 2
+    for r in rebound[0].alternatives[0]:
+        assert r.canonical_sha256 == new.canonical_sha256
+        assert r.model_dump(exclude={"canonical_sha256"}) == original.model_dump(exclude={"canonical_sha256"})
+    assert original.canonical_sha256 == old.canonical_sha256
+    changed = new.model_copy(update={"blocks": (new.blocks[0].model_copy(update={"text": "Changed text"}),)})
+    with pytest.raises(ValueError, match="source_blocks_changed"):
+        projection.rebind_groups((group,), old, changed)
+    with pytest.raises(ValueError, match="previous_canonical"):
+        projection.rebind_groups((group,), old.model_copy(update={"canonical_sha256": "f" * 64}), new)
+
+
+def test_dispatch_projection_does_not_count_reserved_unsent_calls():
+    row = dict(provider=[dict(dispatch_committed=False), dict(dispatch_committed=True)])
+    assert projection.dispatched_calls(row) == 1
+    assert projection.dispatched_calls(None) == 0
+
+
+def test_accepted_control_result_is_not_a_documentary_generated_answer():
+    text = "Please clarify the requested edition."
+    assert projection.accepted_text(dict(kind="clarification", text=text)) == text
+    assert projection.accepted_text(dict(answer=dict(text="Actual output"))) == "Actual output"
+    with pytest.raises(ValueError, match="output_kind_unrecognized"):
+        projection.accepted_text(dict(kind="invented", text=text))
+
+
+def test_claim_proposals_bind_exact_output_offsets_without_semantic_labels():
+    text = "  First clause.\n第二个断言。第三个断言！"
+    claims = projection.proposed_segments(text)
+    assert len(claims) == 3
+    assert all(text[c["start_offset"] : c["end_offset"]] == c["output_quote"] for c in claims)
+    assert all("verdict" not in c for c in claims)

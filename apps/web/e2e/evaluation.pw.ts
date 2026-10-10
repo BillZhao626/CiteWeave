@@ -134,6 +134,19 @@ test("E4BC expert scope, actual answer proposal and bound downloads", async ({
   await page.getByRole("tab", { name: "Human Review" }).click();
   await expect(detail).toContainText("AI_PROPOSAL_AWAITING_HUMAN");
   await expect(detail).toContainText("Claims 不作为独立答案样本");
+  if (process.env.CW_E4BC_ACTUAL_BROWSER) {
+    await page.getByLabel("任务搜索").fill("e4bc-e2-normative-must");
+    await page
+      .getByRole("button", { name: /^e4bc-e2-normative-must ACCEPTED/ })
+      .click();
+    await page.getByRole("tab", { name: "Human Review" }).click();
+    await expect(detail).toContainText("MUST, REQUIRED 和 SHALL");
+    await expect(detail).toContainText("AI_PROPOSAL_AWAITING_HUMAN");
+    await page.getByRole("tab", { name: "Evidence", exact: true }).click();
+    await expect(detail).toContainText("rfc2119");
+    await page.getByRole("tab", { name: "版本身份" }).click();
+    await expect(detail).toContainText("e4bc-bind1");
+  }
   for (const [label, filename] of [
     ["导出当前评测报告", "evaluation-report.json"],
     ["导出审核队列", "review-queue.json"],

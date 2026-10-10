@@ -8,7 +8,7 @@ from collections import Counter
 from html import escape
 from pathlib import Path
 
-from evaluation_e4a import answer_form, page
+from evaluation_e4a import answer_form, blind_html, decision_template, page
 from evaluation_e4bc import ORDER, fresh_output, load, write
 
 from citeweave.evaluation.foundation.contracts import ArtifactRef, Dataset, Rubric, Score, digest
@@ -26,7 +26,7 @@ from citeweave.evaluation.foundation.expert_projection import (
     AnswerReviewView,
     CampaignView,
 )
-from citeweave.evaluation.foundation.gold_workflow import ReviewPacket, build_packet
+from citeweave.evaluation.foundation.gold_workflow import ReviewPacket, build_packet, render_packet
 from citeweave.evaluation.foundation.hybrid import (
     JUDGE_PROMPT_TEXT,
     SEMANTIC_LAYERS,
@@ -38,9 +38,53 @@ from citeweave.evaluation.foundation.judge_preparation import JudgeInput
 from citeweave.evaluation.foundation.platform_run import core_rubric, definitions
 from citeweave.evaluation.foundation.real_evidence import EvidenceResolver, ProductEvidenceBinding
 from citeweave.evaluation.foundation.reporting import ArtifactStore
-from citeweave.evaluation.foundation.workspace import TaskView, TraceView, WorkspaceSnapshot
+from citeweave.evaluation.foundation.workspace import (
+    ComparisonView,
+    EvidenceView,
+    TaskView,
+    TraceView,
+    WorkspaceSnapshot,
+)
+from citeweave.evaluation.telecom_dataset import SupportGroup
+from citeweave.settings import ROOT
 
-SCORER = "3-e4bc-pilot"
+SCORER = "5-e4bc-pilot"
+
+
+def dispatched_calls(row):
+    return sum(p.get("dispatch_committed", False) for p in (row or {}).get("provider", ()))
+
+
+def accepted_text(result):
+    if "answer" in result:
+        return result["answer"]["text"]
+    if result.get("kind") in {"clarification", "evidence_insufficient"}:
+        return result["text"]
+    raise ValueError("e4bc_accepted_output_kind_unrecognized")
+
+
+def rebind_groups(groups, old, new):
+    """Explicit physical rebind only after exact full-block equality excluding UUID scope."""
+    if old.source != new.source or old.parser_revision != new.parser_revision:
+        raise ValueError("e4bc_source_identity_drift")
+    before = [b.model_dump(mode="json", exclude={"scope"}) for b in old.blocks]
+    after = [b.model_dump(mode="json", exclude={"scope"}) for b in new.blocks]
+    if before != after:
+        raise ValueError("e4bc_source_blocks_changed")
+    result = []
+    for group in groups:
+        alternatives = []
+        for alternative in group.alternatives:
+            ranges = []
+            for r in alternative:
+                if r.source_id == old.source.id:
+                    if r.canonical_sha256 != old.canonical_sha256:
+                        raise ValueError("e4bc_previous_canonical_identity_conflict")
+                    r = r.model_copy(update={"canonical_sha256": new.canonical_sha256})
+                ranges.append(r)
+            alternatives.append(ranges)
+        result.append(SupportGroup(group_id=group.group_id, alternatives=alternatives))
+    return tuple(result)
 
 
 def answer_html(plan):
@@ -80,8 +124,28 @@ def metric_definitions(scores):
 
 
 class PilotArchive:
-    rag_scores = E2Archive.rag_scores
     stage_diagnostic = E2Archive.stage_diagnostic
+
+    def rag_scores(self, observation):
+        row = self.records.get(observation.task.id)
+        result = row["readback"]["accepted"]["result"] if row and row["accepted"] else None
+        if result and "answer" not in result:
+            from citeweave.evaluation.foundation.core import rule_score
+
+            return (
+                rule_score("runtime_accepted", 1, 1, reason="durable_control_result_not_generated_answer"),
+                *(
+                    rule_score(
+                        n,
+                        0,
+                        0,
+                        status="N/A",
+                        reason="accepted_control_result_has_no_documentary_generation_pack",
+                    )
+                    for n in RAG_RULE_NAMES[1:]
+                ),
+            )
+        return E2Archive.rag_scores(self, observation)
 
     def __init__(self, pilot, prepared):
         self.root = pilot
@@ -100,6 +164,39 @@ class PilotArchive:
             groups={t: [g.model_dump(mode="json") for g in p.groups] for t, p in self.packets.items()},
             aspects={t: [a.model_dump(mode="json") for a in p.aspects] for t, p in self.packets.items()},
         )
+        self.rebindings = []
+        if self.manifest["bindings"]:
+            historical = E2Archive(ROOT / ".runtime/evaluation/e2/session-20261010")
+            old_bindings = {
+                b["source"]["id"]: ProductEvidenceBinding.model_validate(b)
+                for b in historical.manifest["bindings"]
+            }
+            current = {
+                b["source"]["id"]: ProductEvidenceBinding.model_validate(b) for b in self.manifest["bindings"]
+            }
+            for identity, packet in self.packets.items():
+                groups = packet.groups
+                for source in packet.task.source_ids:
+                    groups = rebind_groups(groups, old_bindings[source], current[source])
+                if groups != packet.groups:
+                    previous = artifact_ref(self.gold[identity])
+                    self.gold[identity] = self.gold[identity].model_copy(
+                        update={
+                            "version": self.gold[identity].version + "-e4bc-bind1",
+                            "evidence_refs": tuple(digest(g) for g in groups),
+                        }
+                    )
+                    self.rebindings.append(
+                        dict(
+                            task=identity,
+                            previous_gold=previous.model_dump(mode="json"),
+                            current_gold=artifact_ref(self.gold[identity]).model_dump(mode="json"),
+                            previous_groups=[g.model_dump(mode="json") for g in packet.groups],
+                            current_groups=[g.model_dump(mode="json") for g in groups],
+                            invariant="Exact source/parser/full physical blocks and literal offsets unchanged; only new canonical UUID scope",
+                        )
+                    )
+                self.manifest["groups"][identity] = [g.model_dump(mode="json") for g in groups]
         summary = load(pilot / "pilot-summary.json")
         if summary["manifest_sha256"] != digest(self.receipt_manifest) or summary["planned"] != len(ORDER):
             raise ValueError("e4bc_projection_manifest_summary_conflict")
@@ -172,12 +269,7 @@ def proposed_segments(text):
     return items
 
 
-def review_plan(archive, identity, rubric, output):
-    row = archive.records[identity]
-    result = row["readback"]["accepted"]["result"]
-    text = result["answer"]["text"]
-    segments = proposed_segments(text)
-    claims = {c["id"]: c["text"] for c in segments}
+def current_packet(archive, identity, rubric):
     old = archive.packets[identity]
     bindings = tuple(
         ProductEvidenceBinding.model_validate(b)
@@ -187,12 +279,12 @@ def review_plan(archive, identity, rubric, output):
     resolver = EvidenceResolver(
         bindings, workspace_id=bindings[0].workspace_id, kb_id=bindings[0].kb_id, require_ready=False
     )
-    packet = build_packet(
+    return build_packet(
         resolver=resolver,
         task=old.task,
         dataset=artifact_ref(archive.dataset),
-        gold=old.proposed_gold,
-        groups=old.groups,
+        gold=archive.gold[identity],
+        groups=tuple(SupportGroup.model_validate(g) for g in archive.manifest["groups"][identity]),
         aspects=old.aspects,
         rubric=artifact_ref(rubric),
         instructions=old.instructions,
@@ -200,16 +292,35 @@ def review_plan(archive, identity, rubric, output):
         answerability="PARTIAL" if identity == "e2-source-ownership" else old.answerability,
         scope_limitations=old.scope_limitations,
         packet_id="e4bc-" + identity,
+        **(
+            dict(
+                previous_gold=artifact_ref(old.proposed_gold),
+                revision_reason="Exact physical rebind to new UUID-scoped canonical snapshot; no question/aspect/reference/offset change",
+            )
+            if archive.gold[identity] != old.proposed_gold
+            else {}
+        ),
     )
-    cited = {c["evidence_id"] for c in result["answer"]["citations"]}
-    pack = {s["label"]: s for s in result["evidence_pack"]["spans"]}
+
+
+def review_plan(archive, identity, rubric, output, packet):
+    row = archive.records[identity]
+    result = row["readback"]["accepted"]["result"]
+    text = accepted_text(result)
+    segments = proposed_segments(text)
+    claims = {c["id"]: c["text"] for c in segments}
+    old = archive.packets[identity]
+    cited = {c["evidence_id"] for c in result.get("answer", {}).get("citations", ())}
+    pack = {s["label"]: s for s in result.get("evidence_pack", {}).get("spans", ())}
     originals = {
         s["id"]: s
         for b in archive.manifest["bindings"]
         for s in b["spans"]
         if b["source"]["id"] in old.task.source_ids
     }
-    actual_context = json.loads(result["evidence_pack"]["prompt_json"])["evidence"]
+    actual_context = (
+        json.loads(result["evidence_pack"]["prompt_json"])["evidence"] if "evidence_pack" in result else []
+    )
     excerpts = []
     for item in actual_context:
         s = originals[pack[item["label"]]["evidence_id"]]
@@ -230,7 +341,7 @@ def review_plan(archive, identity, rubric, output):
     j = JudgeInput(
         id="e4bc-" + identity,
         task=task_ref(old.task),
-        gold=artifact_ref(old.proposed_gold),
+        gold=artifact_ref(archive.gold[identity]),
         rubric=artifact_ref(rubric),
         output=ArtifactRef(id=identity + "-text", version="1", sha256=digest(text)),
         evidence=ArtifactRef(id=identity + "-context", version="1", sha256=digest(excerpts)),
@@ -244,7 +355,9 @@ def review_plan(archive, identity, rubric, output):
         authorized_excerpts=tuple(excerpts),
         answerability_proposal="WITHHELD_FOR_INDEPENDENT_REVIEW",
         prompt=ArtifactRef(id="evaluation-core-judge-prompt", version="1", sha256=digest(JUDGE_PROMPT_TEXT)),
-        context_assessment_status="ACTUAL_ACCEPTED_OUTPUT_ACTUAL_PACK",
+        context_assessment_status="ACTUAL_ACCEPTED_OUTPUT_ACTUAL_PACK"
+        if "answer" in result
+        else "ACTUAL_ACCEPTED_CONTROL_RESULT_NO_GENERATION_CONTEXT",
     )
     units = {
         n: tuple(claims)
@@ -327,23 +440,35 @@ def project(prepared, pilot, output):
     )
     rubric = Rubric(
         id="evaluation-e4bc-rubric",
-        version="1",
+        version="2",
         metric_refs=tuple(artifact_ref(d) for d in metric_definitions(universal)),
         critical_errors=("context_support", "source_attribution"),
         review_policy=core_rubric().review_policy,
     )
     write(output / "rubric-e4bc.json", rubric)
+    write(output / "source-rebinding.json", archive.rebindings)
     store = ArtifactStore(output / "scores")
     new_rows = []
     all_defs = {}
     queue = list(snapshot.calibration.blind_queue)
     reports = []
     by_old = {t.id: t for t in snapshot.tasks}
+    packets = {}
+    if archive.manifest["bindings"]:
+        for identity in ORDER:
+            packet = current_packet(archive, identity, rubric)
+            packets[identity] = packet
+            directory = output / identity
+            directory.mkdir()
+            write(directory / "packet.json", packet)
+            write(directory / "decision-template.json", decision_template(packet))
+            (directory / "blind.html").write_text(blind_html(packet), encoding="utf8")
+            (directory / "proposal.html").write_text(render_packet(packet), encoding="utf8")
     for identity in ORDER:
         observation = archive.observation(identity)
         row = archive.records.get(identity)
         accepted = observation.execution_status == "ACCEPTED"
-        plan = review_plan(archive, identity, rubric, output) if accepted else None
+        plan = review_plan(archive, identity, rubric, output, packets[identity]) if accepted else None
         semantic = (
             semantic_vector(plan)
             if plan
@@ -387,6 +512,10 @@ def project(prepared, pilot, output):
         diagnostic = archive.stage_diagnostic(identity) if row and row.get("component_traces") else None
         trace = []
         failures = []
+        if row and row["status"] not in {"ACCEPTED", "NOT_RUN"}:
+            failures.append(
+                "EXECUTION_" + row["status"] + "_" + (row.get("error_code") or "UNCLASSIFIED").upper()
+            )
         if diagnostic:
             write(output / ("diagnostic-" + identity + ".json"), diagnostic)
             component = row["component_traces"][0]
@@ -460,10 +589,22 @@ def project(prepared, pilot, output):
             scores=revision.scores,
             failure_categories=tuple(failures),
             trace=tuple(trace),
+            evidence=tuple(
+                EvidenceView(
+                    source_id=b["source"]["id"],
+                    source_version=b["source"]["version"],
+                    document_version_id=e.document_version_id,
+                    block_id=e.block_id,
+                    start=e.start,
+                    end=e.end,
+                    sha256=hashlib.sha256(e.quote.encode()).hexdigest(),
+                )
+                for e in (review.actual_context if review else ())
+                for b in archive.manifest["bindings"]
+                if b["document_version_id"] == e.document_version_id
+            ),
             elapsed_ms=(row or {}).get("elapsed_ms"),
-            provider_calls=len((row or {}).get("provider", ()))
-            if row and row["status"] != "NOT_RUN"
-            else None,
+            provider_calls=dispatched_calls(row) if row and row["status"] != "NOT_RUN" else None,
             estimated_cny=sum(float(c) for c in costs)
             if costs and all(c is not None for c in costs)
             else None,
@@ -493,6 +634,8 @@ def project(prepared, pilot, output):
                 id=view.id,
                 status=view.execution_status,
                 output_available=accepted,
+                result_kind=row["readback"]["accepted"]["result"]["kind"] if accepted else None,
+                error_code=(row or {}).get("error_code"),
                 failures=failures,
                 score=artifact_ref(revision).model_dump(mode="json"),
             )
@@ -517,7 +660,7 @@ def project(prepared, pilot, output):
         unknown=summary["unknown"],
         failed=summary["failed"],
         not_run=summary["not_run"],
-        provider_calls=budget.get("rag_calls", 0),
+        provider_calls=sum(dispatched_calls(r) for r in archive.records.values()),
         estimated_cny=sum(estimates) if estimates and all(c is not None for c in estimates) else None,
         reserved_cny=float(budget.get("reserved_yuan", 0)),
         blocks=(stop,) if stop else (),
@@ -528,6 +671,21 @@ def project(prepared, pilot, output):
         tasks=[t.model_dump(mode="json") for t in (*snapshot.tasks, *new_rows)],
         campaigns=[campaign.model_dump(mode="json")],
         metrics=[d.model_dump(mode="json") for d in (*snapshot.metrics, *all_defs.values())],
+    )
+    data["comparisons"].append(
+        ComparisonView(
+            id="e4bc-versus-historical-e2-identity-only",
+            baseline=snapshot.experiment,
+            candidate=campaign.manifest,
+            planned=9,
+            common=sum(
+                by_old[t.task.id].execution_status != "NOT_RUN" and t.execution_status != "NOT_RUN"
+                for t in new_rows
+            ),
+            compatible=0,
+            measured_pairs=0,
+            reason="Distinct execution and scoring definitions; no semantic labels; no quality delta or winner",
+        ).model_dump(mode="json")
     )
     data["calibration"]["blind_queue"] = queue
     # Populate the retained E2 Accepted review with its actual text/context too.
@@ -554,6 +712,8 @@ def project(prepared, pilot, output):
             judge_calls=0,
             semantic="NOT_MEASURED",
             independent_confirmation="PENDING",
+            physical_dispatch_calls=campaign.provider_calls,
+            budget_reserved_calls=budget.get("rag_calls", 0),
             projection_sha256=digest(final),
         ),
     )
@@ -567,8 +727,29 @@ def project(prepared, pilot, output):
             ],
             gold_pending=9,
             assessments_imported=0,
+            packets=[
+                dict(
+                    task=identity,
+                    packet=ArtifactRef(
+                        id=packet.id, version=packet.revision, sha256=digest(packet)
+                    ).model_dump(mode="json"),
+                )
+                for identity, packet in packets.items()
+            ],
         ),
     )
+    body = "<p>Development Diagnostic · Human Gold0 / Human Assessment0 / Judge0 · scientific certification PENDING.</p>"
+    body += "<p><a href='report.json'>Execution/report</a> · <a href='workspace.json'>Authenticated workspace projection</a> · <a href='queue.json'>Exact review queue</a></p>"
+    for identity in ORDER:
+        body += "<article><h2>" + escape(identity) + "</h2>"
+        if identity in packets:
+            body += f"<a href='{identity}/blind.html'>Source-first independent notes</a> · <a href='{identity}/proposal.html'>Gold proposal</a> · <a href='{identity}/decision-template.json'>Bound empty Gold decision</a>"
+        row = archive.records.get(identity)
+        body += "<p>Execution: " + escape(row["status"] if row else "NOT_RUN") + "</p>"
+        if row and row["accepted"]:
+            body += f"<a href='answer-review-{identity}.html'>Actual output review</a> · <a href='human-form-{identity}.json'>Bound empty assessment</a> · <a href='judge-request-blind-{identity}.json'>Blind Judge input — NOT_RUN</a>"
+        body += "</article>"
+    (output / "owner-review.html").write_text(page("E4BC final source/output review", body), encoding="utf8")
     print(
         {
             "projected": 9,

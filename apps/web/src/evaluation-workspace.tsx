@@ -138,7 +138,9 @@ export function EvaluationWorkspace() {
               <p>
                 {comparison.id === "changed-rubric"
                   ? "Rubric / Metric 变化：不可直接比较；需同版重评分。"
-                  : "同版离线重评分：相同 E2 执行，无系统优化或质量提升结论。"}
+                  : comparison.baseline.sha256 !== comparison.candidate.sha256
+                    ? "不同实验与评分身份：无兼容语义配对，不推断质量变化或胜者。"
+                    : "同版离线重评分：相同 E2 执行，无系统优化或质量提升结论。"}
               </p>
               <p>{comparison.reason}</p>
             </details>

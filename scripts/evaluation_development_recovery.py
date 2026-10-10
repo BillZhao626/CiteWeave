@@ -223,7 +223,7 @@ def retrieval_ablations(dataset, bindings, store, config_ref):
 
 def run(output, source_commit):
     manifest = load(ROOT_RUN / "preregistered-manifest.json")
-    if manifest != make_manifest():
+    if digest(manifest) != digest(make_manifest()):
         raise ValueError("development_preregistration_drift")
     dataset = Dataset.model_validate(manifest["dataset"])
     store = LocalStore(fresh_output(output))

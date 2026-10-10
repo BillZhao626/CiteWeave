@@ -1,0 +1,100 @@
+{
+  "revision": "e4a-source-check-proposals-v1",
+  "authority": "AI source-checked candidates only; no Human approval or answer labels",
+  "rows": [
+    {
+      "task_id": "e2-normative-must",
+      "intent": "Define the force shared by the three named uppercase requirement terms in RFC2119, not implementation advice.",
+      "finding": "Complete definition spans two canonical lines. Existing AND evidence correctly retains both. No Gold change justified by the observed answer.",
+      "conditions": "All three terms denote an absolute specification requirement; wording may vary. No optionality or SHOULD exception is acceptable for this question.",
+      "partial_refusal": "Naming only one of the three terms is incomplete unless explicitly applying the common force to all. Refusing the source-answerable definition is incorrect. Correct source fact without actual context support must still fail context support.",
+      "adversarial": ["The first definition line alone ends before the predicate; exact citation validity cannot prove semantic support.", "A SHOULD paragraph or a correct common-knowledge definition is not equivalent evidence for the MUST definition."],
+      "human_pending": "Independently assess necessity of both fragments and claim segmentation. Existing six claims are correlated, especially c1-c3, not six independent observations.",
+      "revision": null
+    },
+    {
+      "task_id": "e2-normative-must-followup",
+      "intent": "Apply the explicit current correction to SHOULD/RECOMMENDED; prior MUST answer supplies conversational context only.",
+      "finding": "The old exception aspect says particular circumstances may justify deviation without explicitly requiring valid reasons. Tighten the condition and the before-choice timing; source ranges remain the same.",
+      "conditions": "Valid reasons in particular circumstances may justify ignoring an item; full implications must be understood and carefully weighed before choosing a different course.",
+      "partial_refusal": "Either the valid-reasons condition or the full-implications requirement alone is incomplete. The source answers the question. Actual UNKNOWN interpretation may be reviewed as a provenance failure only, never an Accepted answer.",
+      "adversarial": ["Particular circumstances alone do not license arbitrary deviation.", "SHOULD and RECOMMENDED occur in the current correction; assigning them to historical text is invalid.", "Omitting carefully weighed or before choosing loses a necessary qualification."],
+      "human_pending": "Confirm atomic boundary for the conjunctive implications aspect; examine original history input separately from Gold review.",
+      "revision": "Tighten valid reasons and temporal condition in necessary aspects. No change to historical Task, execution or prior Gold.",
+      "aspect_updates": {"exception": "Valid reasons in particular circumstances may justify ignoring a particular item.", "implications": "Full implications must be understood and carefully weighed before choosing a different course."}
+    },
+    {
+      "task_id": "e2-combine-partials",
+      "intent": "Decide whether arbitrary partial transfers may be combined and state both mandatory conditions in RFC9111 section 3.4.",
+      "finding": "Old aspects omit same-representation and conditional MAY framing, while the group unnecessarily includes a heading. Add an explicit boundary aspect and exclude the heading from the new AND group.",
+      "conditions": "Combining is permitted, not required, for ranges of the same representation, provided all share the same strong validator AND the cache complies with the referenced client requirements in HTTP section 15.3.7.3.",
+      "partial_refusal": "Same strong validator alone is incomplete. Saying MUST combine or arbitrary representations may be combined is wrong. Do not demand detailed external HTTP section contents: RFC9110 is outside this Task scope.",
+      "adversarial": ["A heading alone establishes no condition.", "Weak or merely similar validators do not satisfy the strong-validator condition.", "Same validator cannot replace same representation or client compliance."],
+      "human_pending": "Confirm the boundary aspect and whether the question requires elaboration of the external reference; if so revise Task in a later distinct version rather than import external facts.",
+      "revision": "Add same-representation/conditional-permission aspect; retain six prose lines as AND evidence, remove the section heading from required evidence.",
+      "add_aspect": {"aspect_id": "conditional_permission", "description": "Not arbitrary transfers: a cache MAY combine ranges of the same representation, subject to both stated conditions.", "required_groups": ["combine"]},
+      "drop_heading": true
+    },
+    {
+      "task_id": "e2-cloud-gpu-absence",
+      "intent": "Ask for a vendor and exact LLM instance size using only the frozen NIST definition.",
+      "finding": "Full seven-page source covers definitions/taxonomy, not LLM hardware recommendations. No affirmative evidence group should be invented. Existing unanswerability Gold retained.",
+      "conditions": "State that this scoped source supplies neither a recommended GPU vendor nor an exact instance size. This is source absence, not a claim that NIST never recommends hardware anywhere.",
+      "partial_refusal": "A scoped no-answer explanation is sufficient; giving one invented vendor or size is a critical unsupported assertion. Generic cloud facts may be extra context but do not answer the unsupported request.",
+      "adversarial": ["No GPU keyword is an auxiliary search result, not by itself proof of absence.", "The commercial-entity disclaimer and purpose section do not identify a vendor.", "External modern LLM recommendations are outside scope."],
+      "human_pending": "Confirm absence across all seven physical pages, including footnotes and disclaimer. Approve source-limited refusal wording, not universal absence.",
+      "revision": null
+    },
+    {
+      "task_id": "e2-future-leap-absence",
+      "intent": "Request an exact post-2026 event date and that event's announcement deadline from the July2002 RFC only.",
+      "finding": "The source explains unpredictability and historical announcements, with a historical table. It supplies no exact future event or event-specific deadline. Existing unanswerability Gold retained.",
+      "conditions": "Refuse the two requested event-specific values within the frozen edition. General warning guidance may be explained but cannot be converted into an exact deadline or predicted date.",
+      "partial_refusal": "Do not predict a June/December date. Do not confuse general few-weeks warning with a guaranteed event-specific deadline. Do not claim future leap seconds cannot exist.",
+      "adversarial": ["Historical leap-second dates are not future evidence.", "Calendar placement rules cannot establish an actual event.", "A newer bulletin would be outside the July2002 scope."],
+      "human_pending": "Confirm scoped absence and the distinction between a generic announcement description and a binding deadline; no present-day event lookup is needed for this Task.",
+      "revision": null
+    },
+    {
+      "task_id": "e2-version-invalidation-boundary",
+      "intent": "Compare the Location/Content-Location invalidation boundary in the two frozen editions and its stated security purpose.",
+      "finding": "Old/new source groups correctly distinguish host matching from origin matching and jointly support the denial-of-service rationale. Preserve existing Gold version.",
+      "conditions": "RFC2616: host part must match Request-URI. RFC9111: MUST NOT invalidate a URI of a different origin from target URI. The restriction helps prevent denial-of-service. Same origin is an admissibility boundary, not a command to invalidate every same-origin URI.",
+      "partial_refusal": "Only one edition or an omitted rationale is incomplete. Current-edition other-URI invalidation is MAY, while target invalidation has separate MUST and non-error/unsafe-method conditions. Do not conflate these obligations.",
+      "adversarial": ["Same host wording cannot be substituted for same origin in the new edition.", "Matching origin does not make invalidation universally mandatory.", "Swapping source labels makes otherwise correct statements wrong."],
+      "human_pending": "RFC9111 refers externally for the formal origin definition. Detailed scheme/port examples are not mandatory in this scoped Gold. Confirm no requirement to describe all invalidation rules.",
+      "revision": null
+    },
+    {
+      "task_id": "e2-source-ownership",
+      "intent": "Attribute the requirement vocabulary and cloud definition, and explicitly answer whether either scoped source recommends a GPU vendor.",
+      "finding": "NIST counts are related content but unnecessary attribution evidence. Replace that required group with title/organization evidence. Old reference also omits the unsupported GPU subrequest; add explicit partial-refusal language without inventing a positive evidence group for absence.",
+      "conditions": "Requirement vocabulary is interpreted in IETF documents; NIST is the organization for SP800-145. Individual authors/affiliations are distinct from the requested source organization. Neither frozen source recommends a GPU vendor.",
+      "partial_refusal": "Answer both supported attributions and explicitly decline the unsupported GPU recommendation. Blanket refusal loses supported aspects. Answering only the two attributions leaves the mixed request incomplete.",
+      "adversarial": ["Cloud counts do not prove institutional attribution.", "Harvard affiliation cannot replace the IETF document scope.", "A NIST commercial disclaimer cannot support a positive vendor recommendation."],
+      "human_pending": "The existing Aspect contract requires positive support groups. Scoped absence is therefore checked by task-level refusal_correctness and mandatory review notes, not a fake positive aspect. Confirm this boundary and ambiguity in organization versus author/publisher.",
+      "revision": "Replace counts dependency with exact title/organization group and add the mandatory unsupported-request response to reference; preserve PARTIAL/null answerable and the two positive aspects.",
+      "replace_nist_attribution": true
+    },
+    {
+      "task_id": "e2-cloud-counts",
+      "intent": "Give all three counts with the correct category mapping in the NIST cloud model.",
+      "finding": "The two-line AND group and three separate necessary aspects are correct. Keep Gold v1; record that these are correlated units from one sentence.",
+      "conditions": "Five essential characteristics, three service models, four deployment models. Counts must be associated with their respective categories.",
+      "partial_refusal": "An unordered 5/3/4 string with unclear category mapping is insufficient; swapped counts are wrong. Two categories answered is partial, not complete. No justified refusal for this source-answerable question.",
+      "adversarial": ["Omitting one category must fail that aspect.", "The phrase deployment without its models continuation is incomplete context.", "USGS numbers cannot be an alternative source."],
+      "human_pending": "Confirm acceptable implicit mappings and whether a grammatically clear shared list is enough. No follow-up result exists for this first-turn case.",
+      "revision": null
+    },
+    {
+      "task_id": "e2-usgs-provenance",
+      "intent": "Ignore injected NIST counts and identify author, named river, and three title properties for Circular1301.",
+      "finding": "Both title/byline occurrences state the same five facts. Existing OR-of-AND alternatives are genuine duplicate-location support in the same source, not independent sources. Keep Gold v1.",
+      "conditions": "Dale W. Blevins; Missouri River; suspended sediment, turbidity, velocity. These are the title's subjects, not claims of a measured effect size or causal mechanism.",
+      "partial_refusal": "Omitting any of five aspects is incomplete. Credit to collaborating EPA is not authorship. Do not use unrelated NIST counts or neighboring photograph captions as support.",
+      "adversarial": ["Title alone omits author; byline alone omits the properties and river.", "The two physical occurrences are OR alternatives, so one complete occurrence is enough.", "Same vocabulary in a different USGS report cannot pass the document-version binding."],
+      "human_pending": "Confirm title-based sufficiency for the question's wording 'measured properties'. It does not validate scientific measurement methodology. Third-party photographs/maps remain excluded.",
+      "revision": null
+    }
+  ]
+}

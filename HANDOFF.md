@@ -1,4 +1,45 @@
-# Current task — E3-Final Independent Audit (2026-10-10)
+# Current task — E3 Restricted Freeze / E4-A Gold Readiness (2026-10-10)
+
+**E3_CLOSED_RESTRICTED_ENGINEERING_FREEZE / E4A_PROVIDER_FREE_PREPARATION_COMPLETE /
+AWAITING_REAL_HUMAN_REVIEW.** Owner explicitly accepted CONDITIONAL GO within file
+workflows and verified owned environments; historical DB recovery remains PARTIALLY_VERIFIED.
+[Owner decision](docs/EVALUATION_CORE_V1_OWNER_FREEZE_DECISION.md),
+[Gold quality](docs/EVALUATION_E4A_GOLD_QUALITY_REPORT.md),
+[concentrated readiness](docs/EVALUATION_E4A_READINESS.md),
+[review operations](docs/EVALUATION_E4A_REVIEW_OPERATIONS.md),
+[Judge protocol / E4-B proposal](docs/EVALUATION_E4A_JUDGE_PROTOCOL.md),
+[recoverable state](docs/EVALUATION_E4A_STATE.json).
+
+Local Owner entry: `.runtime/evaluation/e3/e4a-20261010/review-03/owner-review.html`.
+9 source-checked AI candidates /8families /6PDFs /19aspects /64literal ranges;
+3 new Gold proposals (SHOULD valid-reasons/timing, same-representation conditional
+combination, attribution/partial refusal),6 unchanged Gold versions. All9 await actual
+Human review. Source-first blind notes, proposals, decision downloads, exact identities,
+CLI binding/import/adjudication and blind Judge material are usable. Actual Human Gold0,
+answer assessments0,Judge0,eligiblepairs0. One Accepted answer has6correlated claims;
+UNKNOWN is rejected Interpretation only;7selected tasks have no answers. Full E2
+60families/68turns/153original aspects and1Accepted/1UNKNOWN/66NOT_RUN unchanged.
+
+Conservative graph recomputed:2components (53IETF/NIST tasks,15USGS),not3publisher
+independent samples. Current data cannot satisfy original >=3component/20eligible
+per-category calibration requirements; validation split remains UNASSIGNED. No threshold
+relaxation or scientific result. Future E4-B proposal is not dispatch authority.
+
+New E4-A tooling candidate `70352974a2a0333d8f290755a2ef2e3160e76532`; explicit E3
+closure commit `8c6935f825811af1d81ba80d943be689d5de4c23`; E3source94b16b3 and its
+311certified bytes unchanged. 5489historical E2/E3 files rehashed identically. Final
+60relevant backend tests/72frontend tests PASS; lint/format/type/contracts/build PASS.
+36synthetic CLI attempts:35exit0 and1expected disagreement rejection;9actual candidate
+packets compatible and Gold-only refresh retains old scores/status/output. Chromium
+static9candidate/35link/note+decision downloads PASS,0external requests, no app/PG start.
+Unrelated full integration suite not rerun. Failed material runs01/02 retained; usable03.
+
+No paid calls, business writes, sealed/private access, product changes, real Agent or
+Git publication. Old Docker/RAGFlow resources not started/changed. Historical costs
+and ignored receipts/backups preserved. Stop for genuine Human review; separately exact
+source/output/provider/Judge budget/identity/deadline authority required for E4-B.
+
+# Previous task — E3-Final Independent Audit (2026-10-10)
 
 **CONDITIONAL GO — repaired engineering freeze candidate; Owner review pending.**
 Read [acceptance](docs/EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md),

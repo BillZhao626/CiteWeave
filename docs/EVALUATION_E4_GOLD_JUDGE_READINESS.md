@@ -1,5 +1,7 @@
 # E4 — Human Gold / Judge 科学校准准入交接
 
+后续Owner决定（2026-10-10）：[受限工程冻结已批准，E3关闭](EVALUATION_CORE_V1_OWNER_FREEZE_DECISION.md)。当前 [E4-A材料与真实审核入口](EVALUATION_E4A_READINESS.md) 已交付；Human/Judge/Benchmark仍PENDING，历史DB恢复仍PARTIALLY_VERIFIED。下文待批准表述保留原交付时点，不能覆盖此后决策。
+
 E3-Final当前入口为 [最终验收](EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md) 的修复源码94b16b3，
 建议CONDITIONAL GO，只用于文件流程与明确自有隔离环境；完整历史DB恢复仍部分验证。
 使用 `.runtime/evaluation/e3/final-audit-20261010/freeze-run-02/` 的 rubric/metric@2、

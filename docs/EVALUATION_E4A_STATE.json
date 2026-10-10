@@ -1,0 +1,82 @@
+{
+  "revision": "e4a-work-state-v1",
+  "status": "E4A_PROVIDER_FREE_PREPARATION_COMPLETE_AWAITING_REAL_HUMAN_REVIEW",
+  "e3_status": "E3_CLOSED_RESTRICTED_ENGINEERING_FREEZE",
+  "e3_source": "94b16b3f6dbb916d92f3c57d1844399d2a70fb9a",
+  "owner_freeze_commit": "8c6935f825811af1d81ba80d943be689d5de4c23",
+  "e4a_tooling_candidate": "70352974a2a0333d8f290755a2ef2e3160e76532",
+  "authority": "Explicit Owner restricted freeze and E4-A instruction; provider-free data checks/materials/synthetic controls/local commits only",
+  "batch_root": ".runtime/evaluation/e3/e4a-20261010/review-03",
+  "entry": ".runtime/evaluation/e3/e4a-20261010/review-03/owner-review.html",
+  "milestones": {
+    "restricted_e3_close": "COMPLETE",
+    "nine_source_checks": "COMPLETE_AI_CANDIDATES",
+    "three_semantic_proposals": "COMPLETE_NOT_HUMAN_APPROVED",
+    "blind_review_and_import": "ENGINEERING_VERIFIED",
+    "judge_protocol_and_gap_analysis": "COMPLETE_NOT_CALIBRATED",
+    "regression": "PASS"
+  },
+  "actual": {
+    "accepted_answers_available": 1,
+    "eligible_pairs": 0,
+    "history_faults_available": 1,
+    "human_assessments": 0,
+    "human_gold": 0,
+    "judge_calls": 0
+  },
+  "selected": {
+    "aspects": 19,
+    "components": 2,
+    "families": 8,
+    "revised": 3,
+    "source_usage": {
+      "nist800145": 3,
+      "rfc2119": 3,
+      "rfc2616": 1,
+      "rfc3339": 1,
+      "rfc9111": 2,
+      "usgs-c1301": 1
+    },
+    "tasks": 9
+  },
+  "historical_e2": {
+    "accepted": 1,
+    "families": 60,
+    "necessary_aspects": 153,
+    "not_run": 66,
+    "provider_physical_calls": 3,
+    "tasks": 68,
+    "unknown": 1
+  },
+  "validation": {
+    "backend_focused_pass": 60,
+    "frontend_pass": 72,
+    "backend_lint_format_type_contracts": "PASS",
+    "frontend_lint_type_build": "PASS",
+    "synthetic_cli_exit_zero": 35,
+    "synthetic_cli_expected_rejection": 1,
+    "source_ranges": 64,
+    "static_browser": "PASS_35_LINKS_NO_NETWORK_NO_APP_DB",
+    "postgres": "NOT_STARTED_NOT_NEEDED_FILE_WORKFLOW",
+    "historical_files_unchanged": 5489,
+    "certified_e3_source_files_unchanged": 311
+  },
+  "scientific": {
+    "human_gold": "PENDING",
+    "actual_answer_assessment": "PENDING",
+    "judge_calibration": "PENDING",
+    "benchmark_certification": "PENDING",
+    "source_components": 2,
+    "independent_split": "UNASSIGNED_INSUFFICIENT",
+    "db_historical_recovery": "PARTIALLY_VERIFIED"
+  },
+  "resume": "Actual two independent Human source-first reviews, genuine adjudication if needed, bound Gold and actual Accepted answer labels. E4-B independent-source/output acquisition/model/Judge requires distinct exact authority; no automatic dispatch or E2 UNKNOWN retry. Preserve failures/receipts/backups.",
+  "boundaries": [
+    "NO_PAID_PROVIDER_JUDGE",
+    "NO_BUSINESS_WRITES",
+    "NO_PRIVATE_SEALED",
+    "NO_REAL_AGENT_RUNTIME",
+    "NO_PRODUCTION_CHANGES",
+    "NO_PUBLICATION"
+  ]
+}

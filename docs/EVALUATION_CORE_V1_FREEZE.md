@@ -1,5 +1,7 @@
 # Evaluation Core v1.0 — Freeze Candidate
 
+后续Owner决定（2026-10-10）：[受限工程冻结已批准，E3关闭](EVALUATION_CORE_V1_OWNER_FREEZE_DECISION.md)。当前 [E4-A材料与真实审核入口](EVALUATION_E4A_READINESS.md) 已交付；Human/Judge/Benchmark仍PENDING，历史DB恢复仍PARTIALLY_VERIFIED。下文待批准表述保留原交付时点，不能覆盖此后决策。
+
 E3-Final（2026-10-10）独立审计后，新修复候选为
 `94b16b3f6dbb916d92f3c57d1844399d2a70fb9a`，技术建议 **CONDITIONAL GO**。
 数据库隔离 VERIFIED；历史事故完整恢复证据 PARTIALLY_VERIFIED。

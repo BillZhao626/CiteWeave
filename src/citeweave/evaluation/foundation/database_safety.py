@@ -76,7 +76,9 @@ def owned_database(admin_url=None):
     original = config.database_url
     name = "cw_conversation_test_" + uuid4().hex
     marker = "citeweave-evaluation-owner:" + uuid4().hex
-    admin = create_engine(url, isolation_level="AUTOCOMMIT", connect_args={"connect_timeout": 3})
+    admin = create_engine(
+        url, isolation_level="AUTOCOMMIT", pool_pre_ping=True, connect_args={"connect_timeout": 3}
+    )
     created = False
     owned_engine = None
     try:

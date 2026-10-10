@@ -86,6 +86,7 @@ def select_evidence(
     seed_atoms=None,
     *,
     parent_expansion=True,
+    fallback_line_continuation=False,
 ):
     snapshot = repository.snapshot
     # Reuse this run's already verified seed atoms. Read expansion atoms only
@@ -199,7 +200,10 @@ def select_evidence(
             seen.add(str(parent.id))
             anchors.append(identity)
     if not degraded and parent_expansion:
-        neighbors = repository.neighbors([children[i] for i in anchors])
+        neighbor_seeds = list(anchors)
+        if fallback_line_continuation:
+            neighbor_seeds.extend(i for i in seeds if i not in neighbor_seeds)
+        neighbors = repository.neighbors([children[i] for i in neighbor_seeds])
         all_children.update(neighbors)
         added_ids = {i for c in neighbors.values() for i in c["span_ids"]}
         added_ids.update(i for anchor in anchors for i in children[anchor]["parent"].heading_ids)
@@ -284,6 +288,59 @@ def select_evidence(
                         decisions.append(
                             dict(seed_child_id=identity, origin=origin, reason="expansion_budget")
                         )
+        if fallback_line_continuation:
+            from citeweave.fallback_continuation import fallback_continuation
+
+            for identity in seeds:
+                child = children[identity]
+                neighbor = next(
+                    (
+                        c
+                        for c in neighbors.values()
+                        if c["row"].parent_node_id == child["row"].parent_node_id
+                        and c["row"].ordinal == child["row"].ordinal + 1
+                    ),
+                    None,
+                )
+                incoming = fallback_continuation(child, neighbor, atoms)
+                if not incoming:
+                    continue
+                proposal, lineage = merge_atoms(selected, incoming, atoms)
+                if proposal == selected:
+                    continue
+                before, after = (
+                    union_chars(atoms[i] for i in selected),
+                    union_chars(atoms[i] for i in proposal),
+                )
+                if after - seed_chars > min(seed_chars, 3200):
+                    decisions.append(dict(seed_child_id=identity, reason="continuation_addition_budget"))
+                    continue
+                proposed_origins = dict(origins)
+                for eid in proposal:
+                    proposed_origins.setdefault(
+                        eid,
+                        dict(
+                            seed_child_id=identity,
+                            parent_id=str(child["parent"].id),
+                            origin="sibling",
+                            cross_page=False,
+                            budget_before=before,
+                            budget_after=after,
+                        ),
+                    )
+                accepted, _, _ = fits(proposal, proposed_origins)
+                if not accepted:
+                    decisions.append(dict(seed_child_id=identity, reason="continuation_pack_budget"))
+                    continue
+                selected, origins = proposal, proposed_origins
+                decisions.extend(lineage)
+                decisions.append(
+                    dict(
+                        seed_child_id=identity,
+                        reason="bounded_fallback_line_continuation",
+                        evidence_ids=incoming,
+                    )
+                )
     selected, encoded = serialize(selected, origins)
     total_tokens = tokenizer.count([encoded])[0]["bge"]
     if len(encoded) > 6400 or total_tokens > 2048 or len(selected) > 96:

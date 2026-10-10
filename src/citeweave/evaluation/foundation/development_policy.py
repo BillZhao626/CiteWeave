@@ -3,6 +3,8 @@
 
 def development_stop(record):
     """Only hazards stop independent tasks. Completed-result UNKNOWN stays frozen."""
+    if (record.get("error_code") or "").startswith("campaign_"):
+        return "budget_" + record["error_code"]
     if record.get("error_code") in {
         "database_transaction_failed",
         "documentary_scope_conflict",

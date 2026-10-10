@@ -5,7 +5,9 @@ import re
 from urllib.parse import unquote, urlsplit
 
 _URL = re.compile(r"(?i)\b(?:postgres(?:ql)?(?:\+psycopg)?|redis|rediss|https?)://[^\s\"'<>]+")
-_ASSIGNMENT = re.compile(r"(?i)((?:password|api_key|admin_token|model_token)\s*[=:]\s*)[^\s,;\"'<>]+")
+_ASSIGNMENT = re.compile(
+    r"(?i)((?:password|api_key|admin_token|model_token)[\"']?\s*[=:]\s*[\"']?)[^\s,;\"'<>]+"
+)
 
 
 def redact(value):

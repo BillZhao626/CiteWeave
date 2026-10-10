@@ -194,7 +194,7 @@ class StructuralRetriever:
                         )
                     )
                 rankings.append(ranking)
-            with stage("rrf", k=60, input_count=len(identities), output_limit=20):
+            with stage("rrf", k=60, input_count=len(identities), rerank_pool_limit=self.rerank_pool_size):
                 fused = fuse_rrf(rankings, k=60)
             candidates = {}
             for rank, (identity, score) in enumerate(fused, 1):
@@ -321,6 +321,7 @@ class StructuralRetriever:
                     reason,
                     seed_atoms=atoms,
                     parent_expansion=self.parent_expansion,
+                    fallback_line_continuation=settings().structural_fallback_line_continuation,
                 )
             self.binding_remaining = 2 - binding_spent - (time.monotonic() - binding_started)
             return chunks, [c.model_dump(mode="json") for c in candidates.values()]

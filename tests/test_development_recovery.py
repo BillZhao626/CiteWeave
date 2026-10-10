@@ -136,7 +136,7 @@ def test_redaction_in_actual_failed_pytest_xml_and_console(tmp_path):
     source = Path(__file__).parent / "conftest.py"
     (tmp_path / "conftest.py").write_bytes(source.read_bytes())
     (tmp_path / "test_deliberate.py").write_text(
-        "import os, logging\ndef test_failure():\n    v=os.environ['CW_TEST_POSTGRES_ADMIN_URL']\n    logging.error(v)\n    assert False, v\n",
+        "import os, logging\ndef test_failure():\n    v=os.environ['CW_TEST_POSTGRES_ADMIN_URL']\n    try:\n        raise RuntimeError(v)\n    except RuntimeError:\n        logging.exception(v)\n    assert False, v\n",
         encoding="utf8",
     )
     env = {
@@ -145,7 +145,15 @@ def test_redaction_in_actual_failed_pytest_xml_and_console(tmp_path):
     }
     xml = tmp_path / "result.xml"
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", str(tmp_path), "--junitxml=" + str(xml)],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            str(tmp_path),
+            "--log-cli-level=ERROR",
+            "--junitxml=" + str(xml),
+        ],
         env=env,
         capture_output=True,
         timeout=30,
@@ -160,6 +168,17 @@ def test_redaction_unknown_url_and_plain_password(caplog):
     with caplog.at_level(logging.ERROR):
         logging.error("postgresql://other:secret@localhost/db")
     assert "secret" not in caplog.text
+    assert "secret" not in redact('{"password":"secret"}')
+
+
+def test_budget_block_is_preserved_and_stops_paid_schedule():
+    from citeweave.evaluation.foundation.e2_budget import BudgetBlocked
+    from citeweave.evaluation.foundation.e2_runtime import execution_error_code
+
+    code = execution_error_code(BudgetBlocked("campaign_budget_exhausted"))
+    assert code == "campaign_budget_exhausted"
+    assert development_stop({"error_code": code}) == "budget_campaign_budget_exhausted"
+    assert execution_error_code(BudgetBlocked("postgresql://user:secret@localhost/db")) == "internal_error"
 
 
 @pytest.mark.parametrize("pool,fail_second", [(20, False), (60, False), (60, True)])

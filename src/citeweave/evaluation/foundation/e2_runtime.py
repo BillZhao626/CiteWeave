@@ -103,6 +103,12 @@ def transport_outcome(exc, dispatched, observed):
     return "UNKNOWN"
 
 
+def execution_error_code(exc):
+    if isinstance(exc, BudgetBlocked) and re.fullmatch(r"campaign_[a-z_]{1,70}", str(exc)):
+        return str(exc)
+    return safe_error_code(exc)
+
+
 class ObservingProvider:
     """Delegate unchanged stream parts and retain the exact request identity."""
 
@@ -167,7 +173,7 @@ class ObservingProvider:
                 status, code = "UNKNOWN", "provider_usage_exceeded_authorization"
         except BaseException as exc:
             status = transport_outcome(exc, dispatched, bool(parts))
-            code = exc.code if isinstance(exc, ProviderError) else safe_error_code(exc)
+            code = exc.code if isinstance(exc, ProviderError) else execution_error_code(exc)
             raise
         finally:
             usage = next((p["usage"] for p in reversed(parts) if p.get("usage") is not None), None)
@@ -429,7 +435,7 @@ def execute_task(
         with observe_retrieval(retrieval), observe_context_budget(context_budget):
             runtime.execute(workspace, run)
     except Exception as exc:
-        error = safe_error_code(exc)
+        error = execution_error_code(exc)
     read = core.read_run_id(workspace, conversation_id, run.id)
     observed = [p.observation for p in providers if p.observation is not None]
     generations = [

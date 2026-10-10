@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import httpx
+from evaluation_development_reuse import reuse_owned_database
 from evaluation_e4bc import ORDER, fresh_output, load
 from evaluation_e4bc_pilot import (
     PRICE_URL,
@@ -221,10 +222,21 @@ def retrieval_ablations(dataset, bindings, store, config_ref):
             )
 
 
-def run(output, source_commit):
+def run(output, source_commit, reuse=None):
     manifest = load(ROOT_RUN / "preregistered-manifest.json")
     if digest(manifest) != digest(make_manifest()):
         raise ValueError("development_preregistration_drift")
+    if reuse is not None:
+        previous = load(reuse / "pilot-summary.json")
+        if previous["attempted"] != 0 or previous["budget"] is not None:
+            raise ValueError("development_reuse_requires_zero_paid_setup_failure")
+        manifest = dict(
+            manifest,
+            id=manifest["id"] + "-engine-recovery",
+            version="2",
+            reused_manifest_sha256=digest(load(reuse / "manifest.json")),
+            reuse_reason="Owner-confirmed accidental Docker exit; exact UUID/OID/marker and READY bindings reverified; no historical Run reuse",
+        )
     dataset = Dataset.model_validate(manifest["dataset"])
     store = LocalStore(fresh_output(output))
     store.write("manifest", manifest)
@@ -276,23 +288,78 @@ def run(output, source_commit):
     store.write("configuration", configuration)
     config_ref = ArtifactRef(id=configuration["id"], version="1", sha256=digest(configuration))
     original_blobs = settings().blob_root
-    settings().blob_root = store.root / "blobs"
+    settings().blob_root = reuse / "blobs" if reuse else store.root / "blobs"
     external = QdrantIndex()
     before = snapshot_collections(external.client)
-    if before:
+    if before and reuse is None:
         raise ValueError("development_fresh_owned_qdrant_required")
     store.write("collections-before", before)
     records, jobs, budget, stop = [], [], None, None
     try:
-        with owned_database() as owner:
+        with reuse_owned_database(load(reuse / "owner.json")) if reuse else owned_database() as owner:
             store.write("owner", dict(name=owner.name, oid=owner.oid, marker=owner.marker))
             migrate()
-            workspace = uuid4()
-            kb, _ = catalog.create_kb(
-                workspace, schemas.KnowledgeBaseCreate(name="Development Recovery"), uuid4().hex
-            )
+            workspace, kb = None, None
+            if reuse is None:
+                workspace = uuid4()
+                kb, _ = catalog.create_kb(
+                    workspace, schemas.KnowledgeBaseCreate(name="Development Recovery"), uuid4().hex
+                )
             try:
-                bindings = ingest(dataset, workspace, kb, store, external, jobs)
+                if reuse is None:
+                    bindings = ingest(dataset, workspace, kb, store, external, jobs)
+                else:
+                    from citeweave.evaluation.foundation.real_evidence import (
+                        ProductEvidenceBinding,
+                        verify_pg_binding,
+                    )
+
+                    bindings = [
+                        ProductEvidenceBinding.model_validate(b) for b in load(reuse / "bindings.json")
+                    ]
+                    workspace = UUID(bindings[0].workspace_id)
+                    expected = set()
+                    with transaction() as db:
+                        require_owned_database(db.connection())
+                        for binding in bindings:
+                            verify_pg_binding(db, LocalBlobStore(settings().blob_root), binding)
+                            version = db.get(VersionRow, UUID(binding.document_version_id))
+                            index = db.get(IndexRow, binding.index_name)
+                            job = db.get(IngestionJobRow, index.job_id)
+                            if version.status != "READY" or job.status != "READY":
+                                raise ValueError("development_reuse_not_durable_ready")
+                            draft = load_published(db, index.artifact_id)
+                            external.verify_children(
+                                index.name,
+                                draft["children"],
+                                dict(
+                                    unit_kind=index.unit_kind,
+                                    artifact_id=str(index.artifact_id),
+                                    index_profile_hash=index.index_profile_hash,
+                                    embedding_identity=index.embedding_identity,
+                                    bm25_hash=index.bm25_hash,
+                                ),
+                                dict(
+                                    workspace_id=str(workspace),
+                                    kb_id=binding.kb_id,
+                                    version_id=binding.document_version_id,
+                                ),
+                            )
+                            jobs.append(str(job.id))
+                            expected.add(index.name)
+                    if expected != set(before):
+                        raise ValueError("development_reuse_external_identity_drift")
+                    write_bindings(store, bindings)
+                    store.write(
+                        "reuse-verification",
+                        dict(
+                            previous_owner=load(reuse / "owner.json"),
+                            binding_sha256=digest(bindings),
+                            durable_ready=True,
+                            external_children_verified=True,
+                            source_parsing_repeated=False,
+                        ),
+                    )
                 retrieval_ablations(dataset, bindings, store, config_ref)
                 settings().structural_rerank_pool_size = 60
                 budget = CampaignBudget(
@@ -395,7 +462,7 @@ def run(output, source_commit):
                 # Judge is a distinct adapter using the same append-only budget.
                 # Its offline preparation follows execution; no missing Human gate here.
             finally:
-                cleanup_indices(owner, jobs, before, external.client, store)
+                cleanup_indices(owner, jobs, {} if reuse else before, external.client, store)
         store.write("cleanup-complete", dict(uuid_database_removed=True, original_collections_unchanged=True))
     finally:
         settings().blob_root = original_blobs
@@ -438,6 +505,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--source-commit")
+    parser.add_argument("--reuse", type=Path)
     parser.add_argument("--output", type=Path, default=ROOT_RUN / "pilot-01")
     args = parser.parse_args()
     if args.prepare:
@@ -449,7 +517,7 @@ def main():
     load_admin_config(ROOT_RUN / "test-admin.json")
     os.environ["CW_INTERPRETATION_CONTEXT_RECEIPTS"] = "1"
     try:
-        run(args.output, args.source_commit)
+        run(args.output, args.source_commit, args.reuse)
     except Exception as exc:
         receipt = dict(error_class=type(exc).__name__, error_code=safe_error_code(exc))
         receipt["frames"] = []

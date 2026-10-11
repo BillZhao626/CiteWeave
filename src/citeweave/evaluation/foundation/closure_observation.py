@@ -4,7 +4,7 @@ import hashlib
 import json
 from types import SimpleNamespace
 
-from citeweave.agent_closure import ClosureTools, validate_closure
+from citeweave.agent_closure import ClosureTools, affirmative_quote_claim, validate_closure
 from citeweave.agent_contract import AgentView, ToolResult
 from citeweave.agent_research import EvidenceReuse
 from citeweave.agent_tools import ReadOnlyTools
@@ -115,12 +115,10 @@ def verify_closure_trace(raw):
     if view.status in {"COMPLETED", "REFUSED"}:
         validation = next(e for e in view.trace if e["kind"] == "final_quote_validation")
         final_raw = responses[validation["step"]]["choices"][0]["message"]["content"]
-        import re
-
         answer, proof = validate_closure(
             final_raw,
             view.citations,
-            exact_required=bool(re.search(r"逐字|verbatim|精确引文|原文引句", view.request.goal, re.I)),
+            exact_required=affirmative_quote_claim(view.request.goal),
         )
         if (
             answer != view.final_answer

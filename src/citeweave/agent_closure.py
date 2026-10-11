@@ -16,6 +16,13 @@ from citeweave.settings import ROOT
 MARKER = "CITEWEAVE_RECEIPT_WORKING_SET_V1\n"
 
 
+def affirmative_quote_claim(text, pattern=r"逐字|verbatim|精确引文|原文引句"):
+    return any(
+        not re.search(r"(?:不|非|未|not)[^，。；\n]{0,12}$", text[max(0, m.start() - 15) : m.start()], re.I)
+        for m in re.finditer(pattern, text, re.I)
+    )
+
+
 class ClosureFinal(BaseModel):
     model_config = ConfigDict(extra="forbid")
     answer: str = Field(min_length=1, max_length=20000)
@@ -38,8 +45,8 @@ def validate_closure(raw, citations, *, exact_required=False):
         raise ValueError("CITATION_ID_INVALID") from None
     if final.answer != REFUSAL and not selected:
         raise ValueError("CITATION_ID_INVALID")
-    claims_verbatim = bool(
-        re.search(r"逐字(?:引文|摘录|引用)|verbatim|(?:英文)?原文[：:]", final.answer, re.I)
+    claims_verbatim = affirmative_quote_claim(
+        final.answer, r"逐字(?:引文|摘录|引用)|verbatim|(?:英文)?原文[：:]"
     )
     if (exact_required or claims_verbatim) and final.answer != REFUSAL and not final.quotes:
         raise ValueError("VERBATIM_QUOTE_INVALID")
@@ -224,6 +231,4 @@ class ClosureTools(ResearchV2Tools):
 
     def final_answer(self, raw):
         selected = tuple(c for c in self.citations.values() if c.label in self.visible_labels)
-        return validate_closure(
-            raw, selected, exact_required=bool(re.search(r"逐字|verbatim|精确引文|原文引句", self.goal, re.I))
-        )
+        return validate_closure(raw, selected, exact_required=affirmative_quote_claim(self.goal))

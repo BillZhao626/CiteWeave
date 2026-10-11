@@ -35,7 +35,7 @@ def package(out):
         if p.name not in {"test-admin.json", "browser-private.json", "workspace-private.json"}:
             take(p)
     for p in sorted(RUN.glob("*.log")):
-        if not p.name.startswith("model."):
+        if not p.name.startswith(("model.", "review-build-")):
             take(p)
     for p in sorted(RUN.glob("owned-postgres*.xml")):
         take(p)
@@ -257,7 +257,8 @@ def package(out):
             failed_setups=load(RUN / "delivery-attempts.json"),
             source_mapping_and_stages=load(RUN / "retrieval-stage-diagnostics.json"),
             repair=load(RUN / "v2-not-sent-04.json"),
-            delivery_identity=load(RUN / "delivery-source-identity.json"),
+            delivery_identity=load(RUN / "delivery-source-identity-02.json"),
+            paired_initial_input=load(RUN / "paired-input-verification.json"),
             final_resource_verification=load(RUN / "resource-final-verification.json"),
             final_engineering_gates=load(ROOT / ".runtime/evaluation/e3/a12-final-01/gates.json"),
             third_party_notices="Licensed local RFC sources retain IETF notices; federal NIST/USGS sources attributed in immutable bindings. Local review only; no publication.",

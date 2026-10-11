@@ -117,7 +117,7 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6):
             record(dict(kind="tool_started", step=step, proposal=call))
             started = time.perf_counter()
             result = tools.execute(call)
-            observed = ReadOnlyTools.observation(result)
+            observed = getattr(tools, "observation", ReadOnlyTools.observation)(result)
             record(
                 dict(
                     kind="tool_result",

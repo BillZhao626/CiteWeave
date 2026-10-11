@@ -94,9 +94,13 @@ def verify_trace(raw):
                 raise ValueError("agent_live_tool_identity")
             from citeweave.agent_contract import ToolResult
 
-            if json.loads(ReadOnlyTools.observation(ToolResult.model_validate(r))) != json.loads(
-                e["model_observation"]
-            ):
+            expected = json.loads(ReadOnlyTools.observation(ToolResult.model_validate(r)))
+            actual = json.loads(e["model_observation"])
+            if "projection_revision" in actual:
+                from citeweave.evaluation.foundation.agent_observation import compact_observation
+
+                expected = json.loads(compact_observation(ToolResult.model_validate(r)))
+            if expected != actual:
                 raise ValueError("agent_live_tool_projection")
             if r["status"] in {"OK", "INVALID_ARGUMENT"}:
                 observations.append(e["model_observation"])

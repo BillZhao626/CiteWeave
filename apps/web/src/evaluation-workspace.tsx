@@ -126,10 +126,10 @@ export function EvaluationWorkspace() {
           </details>
         </article>
       ))}
-      <div className="eval-stat-grid" aria-label="真实 E2 运行状态">
+      <div className="eval-stat-grid" aria-label="真实执行状态">
         <div>
           <strong>{data.real_planned}</strong>
-          <span>E2 计划回合 · {data.real_families} 任务族</span>
+          <span>真实计划回合 · {data.real_families} 任务族</span>
         </div>
         {Object.entries(data.real_statuses).map(([name, count]) => (
           <div key={name}>
@@ -235,8 +235,8 @@ export function EvaluationWorkspace() {
             onChange={(e) => setKind(e.target.value)}
           >
             <option value="ALL">全部</option>
-            <option value="RAG">RAG · 真实 E2 / Gold 待审</option>
-            <option value="AGENT">Agent · Synthetic 工程控制</option>
+            <option value="RAG">RAG</option>
+            <option value="AGENT">Agent</option>
           </select>
         </label>
         <label>

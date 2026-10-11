@@ -55,8 +55,21 @@ def package(root, out):
             take(RUN / filename)
     for path in sorted(root.glob("injection-base-*.json")):
         take(path)
+    for pattern in (
+        "fault-controls.*",
+        "owned-postgres*",
+        "predispatch-diagnostic-*.json",
+        "provider-free-observation-repair.json",
+        "provider-readiness.json",
+    ):
+        for path in sorted(RUN.glob(pattern)):
+            if path.is_file():
+                take(path)
+    for directory in sorted(RUN.glob("projection-*")):
+        for path in sorted(directory.glob("*.json")):
+            take(path)
 
-    def task(path, identity, category, goal, aspects, synthetic=False):
+    def task(path, identity, category, goal, aspects, synthetic=False, key_prefix="agent/"):
         row, name = load(path), take(path)
         view = row.get("view")
         if view:
@@ -73,7 +86,7 @@ def package(root, out):
         raw = trace[index]["raw_message"].get("content") if index is not None else None
         visible = view.get("final_answer") if view else None
         contexts = [e["body"]["messages"] for e in trace if e["kind"] == "model_request"]
-        context_name = "receipts/projected-context-" + identity + ".json"
+        context_name = "receipts/projected-context-" + key_prefix.replace("/", "-") + identity + ".json"
         receipts[context_name] = canonical(
             dict(messages=contexts, source_receipt=name, source_sha256=sha(receipts[name]))
         )
@@ -116,7 +129,7 @@ def package(root, out):
             binds.append(bind(ai_name, "", "/evaluation/AI Provisional/assessment"))
         tasks.append(
             dict(
-                key=("fault/" if synthetic else "agent/") + identity,
+                key=key_prefix + identity,
                 identity=dict(
                     task_id=identity,
                     experiment_id=plan()["id"],
@@ -151,16 +164,21 @@ def package(root, out):
 
     for identity, category, goal, _, aspects in CASES:
         task(root / ("agent-" + identity + ".json"), identity, category, goal, aspects)
-    for path in sorted((RUN / "fault-receipts").glob("*.json")):
-        row = load(path)
-        task(
-            path,
-            row["task_id"],
-            "PROVIDER_FREE_FAULT",
-            row["view"]["request"]["goal"],
-            ("deterministic boundary only; model immunity not measured",),
-            synthetic=True,
-        )
+        form = root / ("blank-owner-form-" + identity + ".json")
+        if form.exists():
+            take(form)
+    for directory in ("fault-receipts", "repair-fault-receipts", "repair-fault-receipts-02"):
+        for path in sorted((RUN / directory).glob("*.json")):
+            row = load(path)
+            task(
+                path,
+                row["task_id"],
+                "PROVIDER_FREE_FAULT",
+                row["view"]["request"]["goal"],
+                ("deterministic boundary only; model immunity not measured",),
+                synthetic=True,
+                key_prefix=directory + "/",
+            )
     data = dict(
         revision="portable-owner-review-v1",
         planned_task_keys=[t["key"] for t in tasks],
@@ -175,12 +193,13 @@ def package(root, out):
             human_labels=0,
             calibrated_judge_labels=0,
             agent_task_denominator=8,
-            fault_denominator=8,
+            fault_denominator=len(tasks) - 8,
             scientific_status="PENDING; AI provisional only",
             failed_setups=[load(p) for p in sorted(RUN.glob("attempt-*/failure.json"))],
             historical_results="IMMUTABLE; no old task/label changes",
             third_party_notices="Authorized local RFC reference with IETF notices; NIST and USGS federal text attributed in bindings. Raw sensitive materials Git ignored; no publication.",
             scope="All actual requests, responses, proposals, results, contexts and citations; synthetic controls separate",
+            provider_free_repair=load(RUN / "provider-free-observation-repair.json"),
         ),
     )
     outputs = build(data, receipts)

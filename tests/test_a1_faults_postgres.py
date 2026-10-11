@@ -233,3 +233,56 @@ def test_worker_loss_reconciles_unknown_without_retry_or_budget_release(tmp_path
         before=before,
         deterministic_checks="PASS; durable UNKNOWN and conservative journal reservation, no reissue",
     )
+
+
+def test_compact_projection_optin_native_wire_and_tamper_detection(tmp_path, monkeypatch):
+    from copy import deepcopy
+
+    from citeweave.agent_service import DeepSeekFunctions
+    from citeweave.evaluation.foundation.agent_observation import CompactObservationTools, expand_observation
+
+    runtime, workspace, scope, requests = service(tmp_path, [])
+    responses = iter(
+        [
+            response(
+                call(
+                    name="get_document_metadata", arguments={"document_version_id": str(scope.version_ids[0])}
+                )
+            ),
+            response(content=REFUSAL),
+        ]
+    )
+    runtime.provider = DeepSeekFunctions(
+        httpx.MockTransport(
+            lambda request: (
+                requests.append(request)
+                or httpx.Response(
+                    200, json={**next(responses), "usage": {"prompt_tokens": 100, "completion_tokens": 20}}
+                )
+            )
+        )
+    )
+    monkeypatch.setattr("citeweave.agent_service.ReadOnlyTools", CompactObservationTools)
+    view, _ = runtime.submit(
+        workspace, AgentRequest(goal="synthetic compact metadata control", scope=scope), "compact"
+    )
+    runtime.execute(workspace, view.id)
+    final = runtime.read(workspace, view.id)
+    assert final.status == "REFUSED" and len(requests) == 2
+    event = next(e for e in final.trace if e["kind"] == "tool_result")
+    assert expand_observation(event["model_observation"])["untrusted_data"] == event["result"]["data"]
+    raw = final.model_dump(mode="json")
+    verify_trace(raw)
+    forged = deepcopy(raw)
+    tool = next(e for e in forged["trace"] if e["kind"] == "tool_result")
+    wire = json.loads(tool["model_observation"])
+    wire["untrusted_data"]["filename"] = "forged-source.pdf"
+    tool["model_observation"] = json.dumps(wire)
+    with pytest.raises(ValueError, match="tool_projection"):
+        verify_trace(forged)
+    receipt(
+        "compact-native-metadata",
+        runtime,
+        final,
+        deterministic_checks="PASS; opt-in exact wire and tamper rejection; synthetic model only",
+    )

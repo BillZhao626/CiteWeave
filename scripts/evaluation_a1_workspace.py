@@ -1,6 +1,7 @@
 """Project bound A1 Core scores into the existing authenticated read-only workspace."""
 
 import argparse
+import json
 from pathlib import Path
 
 from evaluation_a1 import CASES, RUN, plan
@@ -9,7 +10,11 @@ from evaluation_e5b import Store
 
 from citeweave.evaluation.foundation.contracts import ArtifactRef, digest
 from citeweave.evaluation.foundation.core import MetricDefinition
-from citeweave.evaluation.foundation.development_projection import DevelopmentDiagnosticView
+from citeweave.evaluation.foundation.development_projection import (
+    DevelopmentAIView,
+    DevelopmentDiagnosticView,
+    DevelopmentLabelView,
+)
 from citeweave.evaluation.foundation.workspace import (
     CalibrationView,
     EvidenceView,
@@ -70,9 +75,33 @@ def project(root, output):
             "Necessary aspects: " + "; ".join(aspects),
             "Actual final answer: " + ((view or {}).get("final_answer") or "MISSING"),
         ]
+        ai = None
         if (root / ("ai-assessment-" + identity + ".json")).exists():
             assessment = load(root / ("ai-assessment-" + identity + ".json"))
-            notes.append("AI provisional assessment: " + str(assessment))
+            labels = []
+            for metric, verdict in assessment["final_quality"].items():
+                if metric != "human":
+                    labels.append(
+                        DevelopmentLabelView(
+                            metric=metric,
+                            item_id=identity,
+                            verdict=verdict
+                            if verdict in {"PASS", "FAIL"}
+                            else "UNCERTAIN"
+                            if verdict == "PARTIAL"
+                            else "PENDING",
+                            rationale=assessment["rationale"],
+                        )
+                    )
+            ai = DevelopmentAIView(
+                plan=ref("a1-assessment-" + identity, assessment),
+                labels=tuple(labels),
+                limitations=(
+                    "AI provisional only; Human0/Core A4 MISSING.",
+                    "Missing finals or contexts never count as semantic success.",
+                ),
+            )
+            notes.append(assessment["rationale"])
         rows.append(
             TaskView(
                 id="a1-" + identity,
@@ -87,7 +116,9 @@ def project(root, output):
                 gold_status="PROVISIONAL",
                 output_available=bool((view or {}).get("final_answer")),
                 execution=ArtifactRef.model_validate(observation["execution"]) if observation else None,
-                score_revision=ref("a1-score-" + identity, score) if score else None,
+                score_revision=ArtifactRef(id=score["id"], version=score["version"], sha256=digest(score))
+                if score
+                else None,
                 rubric=ArtifactRef.model_validate(score["rubric"]) if score else None,
                 scores=tuple(score["scores"]) if score else (),
                 failure_categories=tuple(filter(None, ((view or {}).get("error_code"),))),
@@ -115,6 +146,19 @@ def project(root, output):
                     result_kind=lifecycle,
                     root_causes=tuple(filter(None, ((view or {}).get("error_code"),))),
                     repair_candidate="No product strategy change; assess independent task evidence first",
+                    context_budget=tuple(
+                        dict(
+                            step=e["step"],
+                            actual_wire_bytes=len(e["wire_body"].encode("utf8")),
+                            reserved_input_tokens=e["reserved_input_tokens"],
+                        )
+                        for e in trace
+                        if e["kind"] == "model_request"
+                    ),
+                    ai_review=ai,
+                    blank_human_form_json=json.dumps(
+                        load(root / ("blank-owner-form-" + identity + ".json")), ensure_ascii=False
+                    ),
                     notes=tuple(notes),
                 ),
             )

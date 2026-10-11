@@ -1,0 +1,193 @@
+"""Candidate regressions and adverse controls; synthetic data is not semantic proof."""
+
+import json
+from copy import deepcopy
+from types import SimpleNamespace as NS
+from uuid import uuid4
+
+import pytest
+from test_conversation_evidence import context as context
+from test_history_relevance import candidate_context
+
+from citeweave.answering import REFUSAL, validate_citations
+from citeweave.conversation_contract import CoreConflict
+from citeweave.conversation_interpretation import interpret
+from citeweave.evaluation.foundation.development_format import json_format_probe
+from citeweave.fallback_paragraph import paragraph_completion
+from citeweave.generation_context import observe_context_budget
+from citeweave.history_relevance import candidate_messages, resolve_response
+from citeweave.settings import settings
+
+
+def wire(facts=(), **changes):
+    return json.dumps(
+        dict(topic_relation="shift", dependency="none", relevant_sources=[], facts=facts, **changes)
+    )
+
+
+def current(kind, value, occurrence=0):
+    return dict(kind=kind, value=value, origin=dict(type="current", occurrence=occurrence))
+
+
+@pytest.mark.parametrize("candidate", [False, True])
+def test_literal_compound_task_and_rejected_paraphrase(context, monkeypatch, candidate):
+    monkeypatch.setattr(
+        settings(), "interpretation_contract", "relevance-v2" if candidate else "relevance-v1"
+    )
+    c, h = candidate_context(
+        context.request.scope, question="Who authored it, which river, and what properties?"
+    )
+    raw = wire([current("task", c.request.question)])
+    resolved, draft, _ = resolve_response(raw, context=c, candidates=h, run_id=uuid4())
+    result = interpret(resolved, draft=draft)
+    assert result.delta.signals.task == c.request.question
+    assert result.selected_query == c.request.question
+    for invalid in (current("task", "Identify the properties"), current("task", c.request.question, 1)):
+        with pytest.raises(CoreConflict, match="quote_occurrence"):
+            resolve_response(wire([invalid]), context=c, candidates=h, run_id=uuid4())
+
+
+@pytest.mark.parametrize("occurrence", ["0", True, -1, 0.5])
+def test_invalid_occurrence_types_rejected(context, occurrence):
+    c, h = candidate_context(context.request.scope, question="task")
+    with pytest.raises(CoreConflict, match="format_schema"):
+        resolve_response(wire([current("task", "task", occurrence)]), context=c, candidates=h, run_id=uuid4())
+
+
+def test_multiple_task_signals_still_rejected(context):
+    c, h = candidate_context(context.request.scope, question="one and two")
+    resolved, draft, _ = resolve_response(
+        wire([current("task", "one"), current("task", "two")]), context=c, candidates=h, run_id=uuid4()
+    )
+    with pytest.raises(CoreConflict, match="signal_conflict"):
+        interpret(resolved, draft=draft)
+
+
+def test_candidate_namespaces_empty_corrections_and_source_rejection(context, monkeypatch):
+    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v2")
+    c, h = candidate_context(context.request.scope, question="Correction: one")
+    body = json.loads(candidate_messages(c, h)[1]["content"])
+    assert body["identity_namespaces"]["active_correction_item_ids"] == []
+    assert body["task_contract"]["maximum_distinct_task_signals"] == 1
+    invalid = wire(corrections=[dict(item_id=str(uuid4()), mention=dict(quote="Correction", occurrence=0))])
+    resolved, draft, _ = resolve_response(invalid, context=c, candidates=h, run_id=uuid4())
+    with pytest.raises(CoreConflict, match="correction_unavailable"):
+        interpret(resolved, draft=draft)
+    fake = dict(acceptance_id=str(uuid4()), turn_id=str(uuid4()))
+    raw = json.loads(wire())
+    raw["relevant_sources"] = [fake]
+    with pytest.raises(CoreConflict, match="source_unavailable"):
+        resolve_response(json.dumps(raw), context=c, candidates=h, run_id=uuid4())
+
+
+@pytest.mark.parametrize("text", [REFUSAL, REFUSAL[:-1], " \n" + REFUSAL[:-1] + "\n"])
+def test_candidate_refusal_preserves_exact_output_and_audits(text, monkeypatch):
+    monkeypatch.setattr(settings(), "refusal_protocol", "terminal-optional-v2")
+    rows = []
+    with observe_context_budget(rows):
+        assert validate_citations(text, []) == []
+    assert rows[-1]["original_text_preserved"] and rows[-1]["recognized"]
+    assert text != REFUSAL or rows[-1]["terminal_full_stop_present"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "证据不足，无法回答!",
+        REFUSAL + "所以答案是42",
+        "Evidence insufficient",
+        REFUSAL + "[E1]",
+        REFUSAL[:-1] + "？",
+    ],
+)
+def test_non_protocol_refusal_and_factual_extensions_need_citations(text, monkeypatch):
+    monkeypatch.setattr(settings(), "refusal_protocol", "terminal-optional-v2")
+    with pytest.raises(ValueError):
+        validate_citations(text, [])
+
+
+def test_default_protocol_remains_exact(monkeypatch):
+    monkeypatch.setattr(settings(), "refusal_protocol", "exact-v1")
+    with pytest.raises(ValueError, match="missing_citation"):
+        validate_citations(REFUSAL[:-1], [])
+
+
+def paragraph_fixture():
+    version, artifact, parent = uuid4(), uuid4(), uuid4()
+    texts = [
+        "1. RULE This requirement applies in",
+        "   particular circumstances, but its full",
+        "   implications must be weighed before choosing.",
+        "2. OTHER Unrelated prohibited behavior",
+    ]
+    ids = [str(uuid4()) for _ in texts]
+    node = NS(id=parent, confidence="FALLBACK_PAGE", content_ids=ids)
+    atoms, children = {}, {}
+    for n, (identity, text) in enumerate(zip(ids, texts, strict=True)):
+        atoms[identity] = NS(
+            version_id=version,
+            text=text,
+            evidence=dict(boxes=[dict(page_index=0, top=n * 0.012, bottom=n * 0.012 + 0.01, left=0.1)]),
+        )
+        children[n] = dict(
+            parent=node,
+            row=NS(parent_node_id=parent, version_id=version, artifact_id=artifact, ordinal=n),
+            span_ids=[identity],
+        )
+    return atoms, children
+
+
+@pytest.mark.parametrize("anchor", [0, 1, 2])
+def test_whole_paragraph_from_heading_or_middle_excludes_next_rule(anchor):
+    atoms, children = paragraph_fixture()
+    assert paragraph_completion(children[anchor], children, atoms) == [
+        children[n]["span_ids"][0] for n in range(3)
+    ]
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["page", "version", "artifact", "parent", "gap", "membership", "missing", "degraded_confidence"],
+)
+def test_paragraph_rejects_cross_source_and_physical_boundary(mutation):
+    atoms, children = paragraph_fixture()
+    children = deepcopy(children)
+    middle = children[1]
+    if mutation == "page":
+        atoms[middle["span_ids"][0]].evidence["boxes"][0]["page_index"] = 1
+    elif mutation in {"version", "artifact", "parent"}:
+        setattr(middle["row"], mutation + "_id" if mutation != "parent" else "parent_node_id", uuid4())
+    elif mutation == "gap":
+        atoms[middle["span_ids"][0]].evidence["boxes"][0]["top"] += 0.1
+    elif mutation == "membership":
+        children[0]["parent"].content_ids = list(reversed(children[0]["parent"].content_ids))
+    elif mutation == "missing":
+        del children[1]
+    else:
+        children[0]["parent"].confidence = "LOW"
+    result = paragraph_completion(children[0], children, atoms)
+    assert not set(middle["span_ids"]) & set(result)
+
+
+@pytest.mark.parametrize("raw", ['```json\n{"a":1}\n```', '{"a":1}'])
+def test_json_probe_preserves_original_and_only_changes_fence(raw):
+    result = json_format_probe(raw)
+    assert result["original"] == raw
+    assert json.loads(result["normalized"]) == {"a": 1}
+    assert result["historical_result_mutated"] is False
+    assert result["semantic_schema_verified"] is False
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        'preface\n```json\n{"a":1}\n```',
+        '```\n{"a":1}\n```',
+        '{"a":1,"a":2}',
+        "[]",
+        "```json\n{}\n```\n```json\n{}\n```",
+    ],
+)
+def test_probe_rejects_prose_wrong_fence_duplicate_and_multiple_objects(raw):
+    with pytest.raises(ValueError):
+        json_format_probe(raw)

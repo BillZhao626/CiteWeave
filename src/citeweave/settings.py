@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # Explicit candidate override; released/default retrieval keeps its original 20.
     structural_rerank_pool_size: int = Field(default=20, ge=20, le=60, strict=True)
     structural_fallback_line_continuation: bool = False
+    structural_fallback_paragraph_completion: bool = False
+    interpretation_contract: Literal["relevance-v1", "relevance-v2"] = "relevance-v1"
+    refusal_protocol: Literal["exact-v1", "terminal-optional-v2"] = "exact-v1"
     model_token: SecretStr = SecretStr("")
     blob_root: Path = ROOT / ".runtime/blobs"
     web_root: Path = ROOT / "apps/web/dist"

@@ -38,7 +38,7 @@ from citeweave.conversation_history import (
 from citeweave.conversation_interpretation import InterpretationInput, selected_sources
 from citeweave.interpretation_format import FormatDraft, decode_format
 from citeweave.interpretation_response import record_interpretation_failure
-from citeweave.settings import ROOT
+from citeweave.settings import ROOT, settings
 
 
 class CandidateSource(DurableDTO):
@@ -149,10 +149,24 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         candidate_history=payload.model_dump(mode="json"),
         output_schema=RelevanceDraft.model_json_schema(),
     )
+    prompt_name = "conversation-interpretation-" + settings().interpretation_contract + ".txt"
+    if settings().interpretation_contract == "relevance-v2":
+        value["identity_namespaces"] = dict(
+            active_correction_item_ids=[str(e.item.id) for e in payload.working_state if e.active],
+            history_source_pairs=[
+                s.source.model_dump(mode="json") for g in payload.groups for s in g.sources
+            ],
+            acceptance_ids_are_not_state_item_ids=True,
+        )
+        value["task_contract"] = dict(
+            maximum_distinct_task_signals=1,
+            compound_current_task_literal=context.request.question,
+            current_values_are_verbatim=True,
+        )
     return [
         {
             "role": "system",
-            "content": (ROOT / "prompts/conversation-interpretation-relevance-v1.txt").read_text("utf8"),
+            "content": (ROOT / "prompts" / prompt_name).read_text("utf8"),
         },
         {"role": "user", "content": json.dumps(value, ensure_ascii=False, separators=(",", ":"))},
     ]

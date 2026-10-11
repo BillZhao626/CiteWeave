@@ -246,7 +246,9 @@ def citation_for(chunk, label, *, session=None):
 
 
 def validate_citations(answer, selected):
-    if answer.strip() == REFUSAL:
+    from citeweave.refusal_protocol import recognized_refusal
+
+    if recognized_refusal(answer):
         return []
     # Only [E...] is reserved; technical/reference brackets remain ordinary text.
     labels = []

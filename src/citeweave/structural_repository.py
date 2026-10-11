@@ -265,7 +265,9 @@ class StructuralRepository:
             raise ValueError("evidence_membership_missing")
         return result
 
-    def neighbors(self, seeds):
+    def neighbors(self, seeds, radius=1):
+        if type(radius) is not int or not 1 <= radius <= 8 or len(seeds) > 6:
+            raise ValueError("neighbor_read_bound")
         identities = []
         with self._read() as db:
             for seed in seeds:
@@ -278,7 +280,13 @@ class StructuralRepository:
                             RetrievalChildRow.parent_node_id == c.parent_node_id,
                             RetrievalChildRow.artifact_id == c.artifact_id,
                             RetrievalChildRow.version_id == c.version_id,
-                            RetrievalChildRow.ordinal.in_([c.ordinal - 1, c.ordinal + 1]),
+                            RetrievalChildRow.ordinal.in_(
+                                [
+                                    i
+                                    for i in range(c.ordinal - radius, c.ordinal + radius + 1)
+                                    if i != c.ordinal
+                                ]
+                            ),
                         )
                         .order_by(RetrievalChildRow.ordinal)
                     )

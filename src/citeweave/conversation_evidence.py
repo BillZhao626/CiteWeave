@@ -185,6 +185,9 @@ def assemble(workspace, run_id, context, decision, evidence, *, max_input_bytes)
 
 
 def make_result(context: GenerationContext, answer: Answer) -> DocumentaryResult:
+    from citeweave.refusal_protocol import recognized_refusal
+    from citeweave.settings import settings
+
     answer = Answer.model_validate(answer.model_dump(mode="json"))
     if answer.run_id != context.run_id or not 0 < len(answer.text) <= 8192:
         raise CoreConflict("documentary_answer_identity_conflict")
@@ -193,7 +196,13 @@ def make_result(context: GenerationContext, answer: Answer) -> DocumentaryResult
         raise CoreConflict("documentary_answer_citation_conflict")
     decision = context.interpretation
     return DocumentaryResult(
-        kind="evidence_insufficient" if answer.text == REFUSAL else "documentary_answer",
+        kind="evidence_insufficient"
+        if (
+            recognized_refusal(answer.text)
+            if settings().refusal_protocol != "exact-v1"
+            else answer.text == REFUSAL
+        )
+        else "documentary_answer",
         text=answer.text,
         answer=answer,
         snapshot=context.evidence.snapshot,

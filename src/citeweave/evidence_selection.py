@@ -87,6 +87,7 @@ def select_evidence(
     *,
     parent_expansion=True,
     fallback_line_continuation=False,
+    fallback_paragraph_completion=False,
 ):
     snapshot = repository.snapshot
     # Reuse this run's already verified seed atoms. Read expansion atoms only
@@ -201,9 +202,13 @@ def select_evidence(
             anchors.append(identity)
     if not degraded and parent_expansion:
         neighbor_seeds = list(anchors)
-        if fallback_line_continuation:
+        if fallback_line_continuation or fallback_paragraph_completion:
             neighbor_seeds.extend(i for i in seeds if i not in neighbor_seeds)
-        neighbors = repository.neighbors([children[i] for i in neighbor_seeds])
+        neighbors = (
+            repository.neighbors([children[i] for i in neighbor_seeds], radius=8)
+            if fallback_paragraph_completion
+            else repository.neighbors([children[i] for i in neighbor_seeds])
+        )
         all_children.update(neighbors)
         added_ids = {i for c in neighbors.values() for i in c["span_ids"]}
         added_ids.update(i for anchor in anchors for i in children[anchor]["parent"].heading_ids)
@@ -288,8 +293,9 @@ def select_evidence(
                         decisions.append(
                             dict(seed_child_id=identity, origin=origin, reason="expansion_budget")
                         )
-        if fallback_line_continuation:
+        if fallback_line_continuation or fallback_paragraph_completion:
             from citeweave.fallback_continuation import fallback_continuation
+            from citeweave.fallback_paragraph import paragraph_completion
 
             for identity in seeds:
                 child = children[identity]
@@ -302,7 +308,11 @@ def select_evidence(
                     ),
                     None,
                 )
-                incoming = fallback_continuation(child, neighbor, atoms)
+                incoming = (
+                    paragraph_completion(child, neighbors, atoms)
+                    if fallback_paragraph_completion
+                    else fallback_continuation(child, neighbor, atoms)
+                )
                 if not incoming:
                     continue
                 proposal, lineage = merge_atoms(selected, incoming, atoms)
@@ -337,7 +347,9 @@ def select_evidence(
                 decisions.append(
                     dict(
                         seed_child_id=identity,
-                        reason="bounded_fallback_line_continuation",
+                        reason="bounded_physical_paragraph_completion"
+                        if fallback_paragraph_completion
+                        else "bounded_fallback_line_continuation",
                         evidence_ids=incoming,
                     )
                 )

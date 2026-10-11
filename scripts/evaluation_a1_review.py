@@ -15,6 +15,9 @@ from citeweave.evaluation.foundation.portable_review import FILES, build, sha, v
 
 
 def package(root, out):
+    root, out = root.absolute(), out.absolute()
+    if not root.is_relative_to(RUN) or not out.is_relative_to(RUN):
+        raise ValueError("a1_review_paths_must_stay_in_experiment")
     if out.exists():
         raise ValueError("a1_fresh_package_required")
     receipts, tasks = {}, []
@@ -64,6 +67,10 @@ def package(root, out):
         "predispatch-diagnostic-*.json",
         "provider-free-observation-repair.json",
         "provider-readiness.json",
+        "review-build-failure-*.json",
+        "portable-browser-failure-*.json",
+        "portable-view-*-browser-verification.json",
+        "secret-scan-final-*.json",
     ):
         for path in sorted(RUN.glob(pattern)):
             if path.is_file():
@@ -199,6 +206,7 @@ def package(root, out):
             fault_denominator=len(tasks) - 8,
             scientific_status="PENDING; AI provisional only",
             failed_setups=[load(p) for p in sorted(RUN.glob("attempt-*/failure.json"))],
+            review_build_failures=[load(p) for p in sorted(RUN.glob("review-build-failure-*.json"))],
             historical_results="IMMUTABLE; no old task/label changes",
             third_party_notices="Authorized local RFC reference with IETF notices; NIST and USGS federal text attributed in bindings. Raw sensitive materials Git ignored; no publication.",
             scope="All actual requests, responses, proposals, results, contexts and citations; synthetic controls separate",

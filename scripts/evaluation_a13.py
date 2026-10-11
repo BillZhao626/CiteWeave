@@ -256,7 +256,7 @@ def work(dataset, bindings, store, owner, external):
     ):
         raise ValueError("a13_preflight_required")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    with httpx.Client(trust_env=False, timeout=20) as client:
+    with httpx.Client(trust_env=False, timeout=20, follow_redirects=True) as client:
         price = client.get(PRICE_URL)
         price.raise_for_status()
         store.bytes("official-price.html", price.content)

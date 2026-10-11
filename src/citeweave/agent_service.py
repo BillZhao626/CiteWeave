@@ -14,7 +14,7 @@ from sqlalchemy import func, select, text
 from citeweave.agent_contract import AgentRequest, AgentView
 from citeweave.agent_models import AgentRunRow
 from citeweave.agent_runtime import run_loop
-from citeweave.agent_tools import TOOL_REVISION, ReadOnlyTools, tool_schemas
+from citeweave.agent_tools import TOOL_REVISION, ReadOnlyTools, tool_schemas, unique_object
 from citeweave.catalog import fingerprint
 from citeweave.conversations import _scope
 from citeweave.costs import RATE_CARD, estimated_cost, maximum_cost
@@ -36,8 +36,10 @@ class AgentTransportError(Exception):
 class DeepSeekFunctions:
     def __init__(self, transport=None):
         self.transport = transport
+        self.last_wire_response = None
 
     def complete(self, body, *, before_send, timeout):
+        self.last_wire_response = None
         key = settings().deepseek_api_key.get_secret_value()
         if not key:
             raise AgentTransportError("llm_key_missing", True)
@@ -68,7 +70,10 @@ class DeepSeekFunctions:
                         if size > 65536:
                             raise AgentTransportError("agent_provider_output_limit")
                         chunks.append(chunk)
-                    return json.loads(b"".join(chunks))
+                    raw = b"".join(chunks)
+                    value = json.loads(raw, object_pairs_hook=unique_object)
+                    self.last_wire_response = raw.decode("utf8")
+                    return value
         except httpx.ConnectError:
             raise AgentTransportError("llm_connection_failed", True) from None
         except (httpx.HTTPError, ValueError):
@@ -379,6 +384,12 @@ class AgentService:
                     response=response,
                     wire_response=serialize_request(response).decode("utf8"),
                     response_sha256=rh,
+                    raw_provider_wire_response=getattr(self.provider, "last_wire_response", None),
+                    raw_provider_wire_sha256=(
+                        hashlib.sha256(self.provider.last_wire_response.encode("utf8")).hexdigest()
+                        if getattr(self.provider, "last_wire_response", None) is not None
+                        else None
+                    ),
                 )
             )
             return response

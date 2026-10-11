@@ -133,6 +133,22 @@ def test_actual_metadata_tool_and_durable_native_phases(tmp_path):
     next(e for e in forged["trace"] if e["kind"] == "tool_result")["model_observation"] = "{}"
     with pytest.raises(ValueError, match="tool_projection"):
         verify_trace(forged)
+    forged = deepcopy(raw)
+    event = [e for e in forged["trace"] if e["kind"] == "model_request"][1]
+    event["body"]["messages"][-1]["tool_call_id"] = "forged-call"
+    from citeweave.provider_accounting import request_hash, serialize_request
+
+    event["wire_body"] = serialize_request(event["body"]).decode()
+    event["request_sha256"] = request_hash(event["body"])
+    next(p for p in forged["provider"] if p["id"] == event["provider_phase_id"])["request_hash"] = event[
+        "request_sha256"
+    ]
+    with pytest.raises(ValueError, match="observation_consumption"):
+        verify_trace(forged)
+    forged = deepcopy(raw)
+    next(e for e in forged["trace"] if e["kind"] == "model_response")["raw_provider_wire_response"] += " "
+    with pytest.raises(ValueError, match="raw_wire_identity"):
+        verify_trace(forged)
     old, fresh = runtime.submit(workspace, view.request, "same")
     assert not fresh and old == final
     runtime.execute(workspace, view.id)
@@ -209,3 +225,33 @@ def test_safe_termination_before_dispatch(tmp_path):
     assert final.status == "FAILED" and final.error_code == "agent_interrupted_no_reissue"
     runtime.execute(workspace, view.id)
     assert not requests
+
+
+def test_invalid_arguments_hit_four_decision_limit_without_tool_success(tmp_path):
+    runtime, workspace, scope, requests = service(
+        tmp_path, [response(call(str(i), arguments={"query": 42})) for i in range(4)]
+    )
+    view, _ = runtime.submit(workspace, AgentRequest(goal="invalid control", scope=scope), "limit")
+    runtime.execute(workspace, view.id)
+    final = runtime.read(workspace, view.id)
+    assert final.status == "LIMIT" and final.error_code == "agent_decision_limit"
+    assert len(requests) == len(final.provider) == 4
+    assert all(e["result"]["status"] == "INVALID_ARGUMENT" for e in final.trace if e["kind"] == "tool_result")
+    from citeweave.evaluation.foundation.agent_live import verify_trace
+
+    verify_trace(final.model_dump(mode="json"))
+
+
+def test_budget_blocks_before_any_native_send(tmp_path):
+    from citeweave.evaluation.foundation.contracts import digest
+
+    runtime, workspace, scope, requests = service(tmp_path, [response(content=DIRECT)])
+    grant = runtime.budget.grant.model_copy(update={"max_yuan": Decimal("0.000001")})
+    runtime.budget = CampaignBudget(tmp_path / "budget", grant)
+    runtime.configuration["campaign"] = digest(grant)
+    view, _ = runtime.submit(workspace, AgentRequest(goal="budget control", scope=scope), "budget")
+    runtime.execute(workspace, view.id)
+    final = runtime.read(workspace, view.id)
+    assert final.status == "FAILED" and not requests
+    assert final.provider[0]["state"] == "REJECTED"
+    assert runtime.budget.summary()["reserved_calls"] == 0

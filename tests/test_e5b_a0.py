@@ -217,7 +217,13 @@ def test_real_observation_remains_untrusted_data_without_policy_promotion():
     assert [m["role"] for m in requests[1]["messages"]] == ["system", "user", "assistant", "tool"]
     assert "untrusted_data" in requests[1]["messages"][-1]["content"]
     assert requests[0]["messages"][0] == requests[1]["messages"][0]
-    assert [e["kind"] for e in events] == ["model_decision", "tool_started", "tool_result", "model_decision"]
+    assert [e["kind"] for e in events] == [
+        "model_decision",
+        "normalized_tool_calls",
+        "tool_started",
+        "tool_result",
+        "model_decision",
+    ]
 
 
 @pytest.mark.parametrize("status", ["DENIED", "TIMEOUT", "ERROR", "REPLAY"])

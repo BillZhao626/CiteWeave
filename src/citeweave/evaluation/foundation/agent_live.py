@@ -19,9 +19,9 @@ def verify_trace(raw):
     requests = {e["provider_phase_id"]: e for e in view.trace if e["kind"] == "model_request"}
     responses = {e["provider_phase_id"]: e for e in view.trace if e["kind"] == "model_response"}
     phases = {p["id"]: p for p in view.provider}
-    if len(requests) != len(phases):
+    if len(requests) != len(phases) or len(requests) != sum(e["kind"] == "model_request" for e in view.trace):
         raise ValueError("agent_live_request_membership")
-    observations, proposals = [], {}
+    observations, observation_ids, proposals = [], [], {}
     for e in view.trace:
         if e["kind"] == "model_request":
             p = phases[e["provider_phase_id"]]
@@ -32,15 +32,28 @@ def verify_trace(raw):
             ):
                 raise ValueError("agent_live_wire_identity")
             actual = [m["content"] for m in e["body"]["messages"] if m["role"] == "tool"]
-            if actual != observations or e["body"]["tools"] != tool_schemas():
+            actual_ids = [m.get("tool_call_id") for m in e["body"]["messages"] if m["role"] == "tool"]
+            if (
+                actual != observations
+                or actual_ids != observation_ids
+                or e["body"]["tools"] != tool_schemas()
+            ):
                 raise ValueError("agent_live_observation_consumption")
         elif e["kind"] == "model_response":
             p = phases[e["provider_phase_id"]]
             if (
                 hashlib.sha256(e["wire_response"].encode()).hexdigest() != p["result_hash"]
                 or json.loads(e["wire_response"]) != e["response"]
+                or p["state"] != "COMPLETED"
+                or p["usage"] != e["response"].get("usage")
             ):
                 raise ValueError("agent_live_response_identity")
+            raw_wire = e.get("raw_provider_wire_response")
+            if raw_wire is not None and (
+                json.loads(raw_wire) != e["response"]
+                or hashlib.sha256(raw_wire.encode("utf8")).hexdigest() != e["raw_provider_wire_sha256"]
+            ):
+                raise ValueError("agent_live_raw_wire_identity")
         elif e["kind"] == "model_decision":
             response = next((v for v in responses.values() if v["step"] == e["step"]), None)
             if response is None or response["response"]["choices"][0]["message"] != e["raw_message"]:
@@ -50,6 +63,14 @@ def verify_trace(raw):
                     # Invalid duplicate proposals are retained, never called twice.
                     continue
                 proposals[call["id"]] = call
+        elif e["kind"] == "normalized_tool_calls":
+            decision = next(v for v in view.trace if v["kind"] == "model_decision" and v["step"] == e["step"])
+            expected = [
+                {k: v for k, v in call.items() if k != "index"}
+                for call in decision["raw_message"]["tool_calls"]
+            ]
+            if expected != e["calls"]:
+                raise ValueError("agent_live_normalized_identity")
         elif e["kind"] == "tool_result":
             r, proposal = e["result"], e["proposal"]
             if proposals.get(r["call_id"]) != proposal or r["tool"] != proposal["function"]["name"]:
@@ -62,6 +83,7 @@ def verify_trace(raw):
                 raise ValueError("agent_live_tool_projection")
             if r["status"] in {"OK", "INVALID_ARGUMENT"}:
                 observations.append(e["model_observation"])
+                observation_ids.append(r["call_id"])
     return view
 
 

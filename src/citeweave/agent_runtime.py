@@ -37,9 +37,16 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6):
         )
         response = decision(body, step)
         choices = response.get("choices", [])
-        if len(choices) != 1 or choices[0].get("finish_reason") not in {"stop", "tool_calls"}:
+        if (
+            not isinstance(choices, list)
+            or len(choices) != 1
+            or not isinstance(choices[0], dict)
+            or choices[0].get("finish_reason") not in {"stop", "tool_calls"}
+        ):
             return LoopOutcome("FAILED", error="agent_decision_incomplete")
         message = choices[0].get("message", {})
+        if not isinstance(message, dict):
+            return LoopOutcome("FAILED", error="agent_decision_invalid")
         calls, text = message.get("tool_calls"), message.get("content")
         if calls is None:
             calls = []
@@ -85,9 +92,17 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6):
                 or not isinstance(call["function"], dict)
                 or set(call["function"]) != {"name", "arguments"}
                 or not isinstance(call["function"]["name"], str)
+                or not isinstance(call["function"]["arguments"], str)
             ):
                 return LoopOutcome("FAILED", error="agent_call_identity_invalid")
             seen_ids.add(call["id"])
+        record(
+            dict(
+                kind="normalized_tool_calls",
+                step=step,
+                calls=[{k: v for k, v in call.items() if k != "index"} for call in calls],
+            )
+        )
         # Retain the exact response/proposals in Trace. The provider's positional
         # response metadata is not part of an assistant request's tool contract.
         messages.append(

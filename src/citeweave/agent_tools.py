@@ -27,6 +27,15 @@ REGISTRY = {
 TOOL_REVISION = "agent-read-only-tools-v1"
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate_json_member")
+        result[key] = value
+    return result
+
+
 def tool_schemas():
     return [
         dict(
@@ -82,6 +91,7 @@ class ReadOnlyTools:
             raw = call["function"]["arguments"]
             if not isinstance(raw, str) or len(raw.encode("utf8")) > 4096:
                 raise ValueError("argument_size")
+            json.loads(raw, object_pairs_hook=unique_object)
             args = REGISTRY[name][0].model_validate_json(raw)
         except (ValidationError, ValueError, TypeError):
             return ToolResult(

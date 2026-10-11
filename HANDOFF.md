@@ -1,4 +1,68 @@
-# Current task — Development RAG Recovery (2026-10-10 → 2026-10-11)
+# Current task — E5-Dev Interpretation reliability / Grounded Answer (2026-10-11)
+
+**DEVELOPMENT_EXECUTION_COMPLETE / QUALITY_IMPROVEMENT_PARTIAL / SCIENCE_PENDING.**
+See [precise report](docs/EVALUATION_E5_DEV_REPORT.md),
+[state](docs/EVALUATION_E5_DEV_STATE.json), [plan](docs/EVALUATION_E5_DEV_PLAN.md)
+and [ADR0043](docs/adr/0043-e5-dev-interpretation-and-paragraph-candidates.md).
+Verified clean baseline22a05815a1ec223341d50e3c455303928d6cbf44; new local branch
+`codex/v03-e5-dev-reliability`. Paid RAG Source22959b3; delivery engineering3634d9b.
+No publication, business migration or real Agent. All candidates remain default-off.
+
+All12new RAG turns attempted:10Accepted/1UNKNOWN(topic_relation_conflict)/1FAILED
+(llm_connection_failed, KNOWN_NOT_SENT),0NOT_RUN/0SKIPPED; scoped abstention2subset.
+Before3Accepted, after9:7Accepted/1UNKNOWN/1FAILED. USGS/partial-transfer actual
+Accepted outputs correct and supported; future-leap accepts the new canonical
+refusal, not proof that optional terminal punctuation caused improvement.
+Old four UNKNOWN outputs still rejected and frozen. Correction UUID misuse avoided
+in new output but changed task under continue remains rejected; no silently dropped
+facts or reinterpreted state. MUST both new groups correct. No complete SHOULD
+after answer or controlled semantic pair; old source ownership and RFC2616 gaps remain.
+
+SHOULD necessary ranges192/260→260/260, Pack group0→1, aspects0→2; still contains
+opposite-rule seed. Reverse SHOULD NOT/MUST NOT two controls incomplete because
+keyword paragraph spends addition budget first. Finite aggregate groups5/9→6/9,
+aspects13/19→15/19 are retrieval diagnostics. pool60 BGE pairs mean50.333 vs20;
+initial median1.55s vs1.43s, paragraph1.69s; repeated medians vary. No default promotion.
+
+Historical Judge1INVALID/1SCORED immutable. New v2 planned6/actual4/NOT_RUN2;
+distinct v3 planned2/actual2. All6newCOMPLETED/SCORED, UNCALIBRATED, Human0.
+Old MUST/IETF omissions detected. v2 false NIST FAIL corrected by v3, missing
+history becomes UNCERTAIN, but SHOULD completeness/sufficiency false PASS remains
+and v3 claim support regresses. No formal accuracy/F1 or reliable Judge claim.
+
+28reserved attempts:27COMPLETED(11Interpretation/10Generation/6Judge),1KNOWN_NOT_SENT.
+Actual98628input/12991output; reservation101050input/114688output.
+Estimate0.13804800CNY / reservation1.119604CNY / actualbillUNAVAILABLE, shared5CNY.
+Both12-turn and6-Judge sublimits exhausted; no automatic restart or further paid
+authority despite remaining monetary ceiling. No historical UNKNOWN redispatch.
+
+Ignored root `.runtime/evaluation/e5/dev-20261011/`; final owner entry
+`view-02/owner-review.html` (10bound new Owner nonblind blank forms/23links),
+`reference-review-02` (7historical plans/14links), `view-02/workspace.json`117rows
+preserves old105 and appends12. Exact Actual Context/Claim/Aspect/Trace/uncalibrated
+raw Judge and plans visible through existing authenticated React/FastAPI Workspace.
+Owner nonblind labels would be Development evidence, not formal independent Human.
+
+One owned7796child snapshot exported; twice restored into fresh UUID/OID/marker
+databases and empty owned Qdrant with complete READY/blob/binding/external-child
+verification. Restore46.626/39.913s. 36repeatedPrompts exact; four USGS raw audit
+arrays differ only rejected atom set order; delivery code has an audit-only order
+repair. 36initial+36restored+16reverse/HTTP retrieval observations retained.
+
+Final9gatesPASS:1243offline/464integrationdeselected/72frontend, configuredmypy9,
+lint/format/contracts/build. Focused83PASS, ownedPG7PASS, browser wrapper1PASS drives
+4Chromium workflows. Initial final gate1failure from widened historical display
+call limit is retained and repaired; historical20CNY24/2limits remain enforced.
+READY heartbeat StaleAttempt warning retained. All35originalcontainers/21volumes
+and exact final stopped states preserved; ownedUUIDDB0/collections0/modelstopped.
+Historical1670small receipt/review files rehashed unchanged; no full old-data
+untouched claim. 604nonprivate text artifacts scan finds no configured secrets;
+binary dump/all-unknown-secret certification not claimed. HistoricalDB recovery
+stillPARTIALLY_VERIFIED. Next priorities: explicit continuation task-role schema,
+paragraph budget/group selection, IETF/RFC2616 missing evidence, predicate-specific
+Judge controls, and real Owner development labels; scientific certification pending.
+
+# Previous task — Development RAG Recovery (2026-10-10 → 2026-10-11)
 
 **DEVELOPMENT_EXECUTION_COMPLETE / RAG_IMPROVEMENT_PARTIAL /
 HUMAN_AND_JUDGE_CERTIFICATION_PENDING.** See the

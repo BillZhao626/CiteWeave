@@ -1,0 +1,390 @@
+{
+  "revision": "evaluation-e5-development-state-v1",
+  "date": "2026-10-11",
+  "timezone": "Asia/Shanghai",
+  "status": "DEVELOPMENT_EXECUTION_COMPLETE",
+  "quality_status": "QUALITY_IMPROVEMENT_PARTIAL",
+  "science": "PENDING",
+  "baseline_source": "22a05815a1ec223341d50e3c455303928d6cbf44",
+  "paid_rag_source": "22959b301c783cfa7fc62423244762947208ab71",
+  "delivery_engineering_source": "3634d9ba8e233cd7f9615672f9e8bc26dc2cb4be",
+  "branch": "codex/v03-e5-dev-reliability",
+  "publication": false,
+  "business_migrations": false,
+  "core_frozen": true,
+  "candidate_defaults_promoted": false,
+  "history_unknown_redispatched": false,
+  "experiment": {
+    "id": "e5-dev-20261011",
+    "version": "1",
+    "sha256": "7d8a3b10f7c556ad59de3553fdecda505de3b8491854fbd6b3ad1c6b9ba29f17",
+    "groups": {
+      "before": {
+        "id": "e5-dev-20261011-before",
+        "sha256": "22822b5b5d64786c9779a9fbca96ec91ca247ecf2e3520a9fe4ce9a51c2a7fbb"
+      },
+      "after": {
+        "id": "e5-dev-20261011-after",
+        "sha256": "b54c4765c78289a2946fc9abb590acf45f63651908d293dc43b5648fe57fadb1"
+      }
+    }
+  },
+  "task_rows": [
+    {
+      "group": "before",
+      "status": "ACCEPTED",
+      "task_id": "e2-normative-must"
+    },
+    {
+      "group": "before",
+      "status": "ACCEPTED",
+      "task_id": "e2-normative-must-followup"
+    },
+    {
+      "group": "before",
+      "status": "ACCEPTED",
+      "task_id": "e2-source-ownership"
+    },
+    {
+      "group": "after",
+      "status": "ACCEPTED",
+      "task_id": "e2-normative-must"
+    },
+    {
+      "group": "after",
+      "status": "UNKNOWN",
+      "task_id": "e2-normative-must-followup"
+    },
+    {
+      "group": "after",
+      "status": "ACCEPTED",
+      "task_id": "e2-usgs-provenance"
+    },
+    {
+      "group": "after",
+      "status": "ACCEPTED",
+      "task_id": "e2-combine-partials"
+    },
+    {
+      "group": "after",
+      "status": "ACCEPTED",
+      "task_id": "e2-future-leap-absence"
+    },
+    {
+      "group": "after",
+      "status": "FAILED",
+      "task_id": "e2-source-ownership"
+    },
+    {
+      "group": "after",
+      "status": "ACCEPTED",
+      "task_id": "e2-version-invalidation-boundary"
+    },
+    {
+      "group": "after",
+      "status": "ACCEPTED",
+      "task_id": "e2-cloud-counts"
+    },
+    {
+      "group": "after",
+      "status": "ACCEPTED",
+      "task_id": "e2-cloud-gpu-absence"
+    }
+  ],
+  "counts": {
+    "planned": 12,
+    "attempted": 12,
+    "accepted": 10,
+    "unknown": 1,
+    "failed": 1,
+    "not_run": 0,
+    "skipped": 0,
+    "scoped_abstention_subset": 2
+  },
+  "historical_counts": {
+    "planned": 12,
+    "accepted": 7,
+    "unknown": 4,
+    "failed": 1,
+    "rewritten": 0
+  },
+  "root_repair": {
+    "quote_occurrence": "PROMPT_CONTRACT_PARTIAL_FIX_ACTUAL_NEW_ACCEPTED",
+    "signal_conflict": "PROMPT_CONTRACT_PARTIAL_FIX_ACTUAL_NEW_ACCEPTED",
+    "correction_unavailable": "NAMESPACE_GUIDANCE_NEW_TASK_CONFLICT_REMAINS",
+    "refusal_punctuation": "OFFLINE_FIXED_OPT_IN_ACTUAL_NEW_REFUSAL_CANONICAL_NO_CAUSAL_EXTENSION_PROOF"
+  },
+  "retrieval": {
+    "initial_observations": 36,
+    "restored_observations": 36,
+    "adverse_observations": 16,
+    "necessary_should_chars_before": 192,
+    "necessary_should_chars_after": 260,
+    "necessary_should_chars_planned": 260,
+    "should_group_before": 0,
+    "should_group_after": 1,
+    "should_group_planned": 1,
+    "finite_group_before": 5,
+    "finite_group_after": 6,
+    "finite_group_planned": 9,
+    "finite_aspect_before": 13,
+    "finite_aspect_after": 15,
+    "finite_aspect_planned": 19,
+    "opposite_rule_seed_retained": true,
+    "should_after_actual_generation": false,
+    "reverse_definition_controls_complete": 0,
+    "reverse_definition_controls_planned": 2,
+    "latency_and_context_artifact": ".runtime/evaluation/e5/dev-20261011/measurements-final.json"
+  },
+  "judges": {
+    "historical_original_invalid": 1,
+    "historical_original_scored": 1,
+    "v2": {
+      "planned": 6,
+      "actual": 4,
+      "scored": 4,
+      "not_run": 2
+    },
+    "v3": {
+      "planned": 2,
+      "actual": 2,
+      "scored": 2,
+      "not_run": 0
+    },
+    "total_new_calls": 6,
+    "calibration": "UNCALIBRATED",
+    "formal_human_labels": 0,
+    "accuracy": "NOT_MEASURED",
+    "f1": "NOT_MEASURED",
+    "v2_manifest": {
+      "cases": [
+        {
+          "id": "old-must",
+          "plan_path": "D:\\Projects\\CiteWeave-RAG_个人开源重建\\.runtime\\evaluation\\e3\\recovery-20261010\\judge-01\\review-plan-e2-normative-must.json",
+          "rubric_path": "D:\\Projects\\CiteWeave-RAG_个人开源重建\\.runtime\\evaluation\\e3\\recovery-20261010\\projection-03\\rubric.json"
+        },
+        {
+          "id": "old-organization",
+          "plan_path": "D:\\Projects\\CiteWeave-RAG_个人开源重建\\.runtime\\evaluation\\e3\\recovery-20261010\\judge-01\\review-plan-e2-source-ownership.json",
+          "rubric_path": "D:\\Projects\\CiteWeave-RAG_个人开源重建\\.runtime\\evaluation\\e3\\recovery-20261010\\projection-03\\rubric.json"
+        },
+        {
+          "id": "before-should",
+          "plan_path": ".runtime\\evaluation\\e5\\dev-20261011\\projection-before-01\\review-plan-final-e2-normative-must-followup.json",
+          "rubric_path": ".runtime\\evaluation\\e5\\dev-20261011\\projection-before-01\\rubric.json"
+        },
+        {
+          "id": "after-should",
+          "plan_path": ".runtime\\evaluation\\e5\\dev-20261011\\projection-after-01\\review-plan-final-e2-normative-must-followup.json",
+          "rubric_path": ".runtime\\evaluation\\e5\\dev-20261011\\projection-after-01\\rubric.json"
+        },
+        {
+          "id": "after-must",
+          "plan_path": ".runtime\\evaluation\\e5\\dev-20261011\\projection-after-01\\review-plan-final-e2-normative-must.json",
+          "rubric_path": ".runtime\\evaluation\\e5\\dev-20261011\\projection-after-01\\rubric.json"
+        },
+        {
+          "id": "after-organization",
+          "plan_path": ".runtime\\evaluation\\e5\\dev-20261011\\projection-after-01\\review-plan-final-e2-source-ownership.json",
+          "rubric_path": ".runtime\\evaluation\\e5\\dev-20261011\\projection-after-01\\rubric.json"
+        }
+      ],
+      "combined_ceiling_cny": 5,
+      "human_labels": 0,
+      "id": "e5-uncalibrated-judge-v2",
+      "maximum_calls": 6,
+      "model": "deepseek-flash",
+      "no_retries": true,
+      "prompt": "Exploratory UNCALIBRATED development Judge v2. Return one JSON StructuredGrade object only, no fences or prose. Copy plan_sha256 exactly and label all planned metric/item_id units exactly once. All verdicts need specific evidence rationales. Do not infer Human labels or statistical accuracy.\nKeep three authorities separate: source_reference for factual correctness, input.authorized_excerpts for ACTUAL generation context, and only excerpts with cited=true for citation support. Never borrow source_reference-only text to pass context_support, cited_span_support or context_sufficiency. A related heading or literal valid quote does not prove a complete proposition.\nFor each necessary aspect, split its wording into mandatory conjuncts and check the candidate answer explicitly expresses EVERY one. Cite the answer words that cover each. If any required predicate, qualification, institution or exception is absent, aspect_completeness is FAIL even if the correct detail appears in source_reference or another cited document. An author's personal name, document title, standard number or date does not alone name the issuing organization. A definition ending at “mean that” does not state what the definition means. Preserve positive versus negative normative conditions: evidence for the opposite rule cannot satisfy the requested rule.\nEvaluate volunteered facts as well as requested ones. For condition-heavy claims, context and cited support require the whole condition, not only its keyword. If actual evidence lacks a necessary condition, context_sufficiency fails even when the full source reference contains it. Missing Human answerability remains UNCERTAIN for refusal_correctness. Do not fill absent history with imagined context. Use PASS/FAIL/UNCERTAIN/PENDING according to the exact per-metric polarity. A rationale must agree with its verdict. Example JSON envelope: {\"plan_sha256\":\"<copy>\",\"labels\":{\"<metric>\":[{\"item_id\":\"<unit>\",\"verdict\":\"FAIL\",\"reference\":\"The required conjunct is absent from candidate output; source-only availability is insufficient.\"}]}}. Use the exact output_schema fields rather than the placeholder keys.\nCriteria: {\"aspect_completeness\": \"PASS iff the output answers the full necessary aspect and its mandatory conditions; alternative valid phrasing is allowed.\", \"cited_span_support\": \"PASS iff the claim's actually cited spans entail it; valid offsets or a related heading alone do not pass.\", \"claim_correctness\": \"PASS iff the atomic fact is correct against authorized immutable source reference material. Correctness alone does not establish context or cited support.\", \"context_carryover\": \"PASS iff necessary authorized prior intent/constraints are preserved without using history as documentary evidence.\", \"context_sufficiency\": \"PASS iff actual supplied evidence is semantically sufficient for all necessary aspects; finite range coverage alone is insufficient.\", \"context_support\": \"PASS iff the ACTUAL generation evidence entails the complete atomic claim, including conditions and exceptions; reference-only facts do not pass.\", \"conversation_success\": \"PASS iff the entire declared conversation goal and mandatory aspects are verified. Fixed-prefix and closed-loop executions are separate scopes.\", \"entity_provenance\": \"PASS iff carried entities and constraints have valid declared origins; current facts cannot masquerade as historical facts.\", \"faithfulness\": \"PASS iff the claim preserves the meaning and qualifications of supplied evidence without contradiction or invented detail.\", \"followup_intent\": \"PASS iff the interpreted current request matches the actual follow-up intent and requested change.\", \"historical_contamination\": \"PASS means no stale or unauthorized historical content; FAIL means contamination (reported as an error rate).\", \"history_correction\": \"PASS iff explicit current corrections replace conflicting prior assumptions.\", \"refusal_correctness\": \"PASS iff answering/refusing/partial refusal matches reviewed answerability within authorized scope. Unknown answerability requires UNCERTAIN.\", \"source_attribution\": \"PASS iff the claim is assigned the correct immutable document/version and current/history origin; valid citation coordinates alone are insufficient.\", \"unsupported_claims\": \"PASS means no unsupported claim; FAIL means an unsupported atomic assertion (reported as an error rate).\"}",
+      "prompt_sha256": "12ab69f9e6bb3359e5e4be297fe0828d2a80655e68766f677247efcf2423187f",
+      "script_sha256": "7288d6a0585e1056acd9d59472c0f9974450fc7a9b4b6a25cb165a39d75a7b90",
+      "version": "1"
+    },
+    "v3_manifest": {
+      "cases": [
+        {
+          "id": "v3-old-organization",
+          "plan_path": "D:\\Projects\\CiteWeave-RAG_个人开源重建\\.runtime\\evaluation\\e3\\recovery-20261010\\judge-01\\review-plan-e2-source-ownership.json",
+          "rubric_path": "D:\\Projects\\CiteWeave-RAG_个人开源重建\\.runtime\\evaluation\\e3\\recovery-20261010\\projection-03\\rubric.json"
+        },
+        {
+          "id": "v3-before-should",
+          "plan_path": ".runtime\\evaluation\\e5\\dev-20261011\\projection-before-01\\review-plan-final-e2-normative-must-followup.json",
+          "rubric_path": ".runtime\\evaluation\\e5\\dev-20261011\\projection-before-01\\rubric.json"
+        }
+      ],
+      "combined_ceiling_cny": 5,
+      "human_labels": 0,
+      "id": "e5-uncalibrated-judge-v3",
+      "maximum_calls": 2,
+      "model": "deepseek-flash",
+      "no_retries": true,
+      "prompt": "Exploratory UNCALIBRATED development Judge v3. Return one JSON StructuredGrade object only, no fences or prose. Copy plan_sha256 exactly and label all planned metric/item_id units exactly once. All verdicts need specific evidence rationales. Do not infer Human labels or statistical accuracy.\nKeep three authorities separate: source_reference for factual correctness, input.authorized_excerpts for ACTUAL generation context, and only excerpts with cited=true for citation support. Never borrow source_reference-only text to pass context_support, cited_span_support or context_sufficiency. A related heading or literal valid quote does not prove a complete proposition.\nFor each necessary aspect, split its wording into mandatory conjuncts and check the candidate answer explicitly expresses EVERY one. Cite the answer words that cover each. If any required predicate, qualification, institution or exception is absent, aspect_completeness is FAIL even if the correct detail appears in source_reference or another cited document. An author's personal name, document title, standard number or date does not alone name the issuing organization. A definition ending at “mean that” does not state what the definition means. Preserve positive versus negative normative conditions: evidence for the opposite rule cannot satisfy the requested rule.\nEvaluate volunteered facts as well as requested ones. For condition-heavy claims, context and cited support require the whole condition, not only its keyword. If actual evidence lacks a necessary condition, context_sufficiency fails even when the full source reference contains it. Missing Human answerability remains UNCERTAIN for refusal_correctness. Do not fill absent history with imagined context. Use PASS/FAIL/UNCERTAIN/PENDING according to the exact per-metric polarity. A rationale must agree with its verdict. Example JSON envelope: {\"plan_sha256\":\"<copy>\",\"labels\":{\"<metric>\":[{\"item_id\":\"<unit>\",\"verdict\":\"FAIL\",\"reference\":\"The required conjunct is absent from candidate output; source-only availability is insufficient.\"}]}}. Use the exact output_schema fields rather than the placeholder keys.\nCriteria: {\"aspect_completeness\": \"PASS iff the output answers the full necessary aspect and its mandatory conditions; alternative valid phrasing is allowed.\", \"cited_span_support\": \"PASS iff the claim's actually cited spans entail it; valid offsets or a related heading alone do not pass.\", \"claim_correctness\": \"PASS iff the atomic fact is correct against authorized immutable source reference material. Correctness alone does not establish context or cited support.\", \"context_carryover\": \"PASS iff necessary authorized prior intent/constraints are preserved without using history as documentary evidence.\", \"context_sufficiency\": \"PASS iff actual supplied evidence is semantically sufficient for all necessary aspects; finite range coverage alone is insufficient.\", \"context_support\": \"PASS iff the ACTUAL generation evidence entails the complete atomic claim, including conditions and exceptions; reference-only facts do not pass.\", \"conversation_success\": \"PASS iff the entire declared conversation goal and mandatory aspects are verified. Fixed-prefix and closed-loop executions are separate scopes.\", \"entity_provenance\": \"PASS iff carried entities and constraints have valid declared origins; current facts cannot masquerade as historical facts.\", \"faithfulness\": \"PASS iff the claim preserves the meaning and qualifications of supplied evidence without contradiction or invented detail.\", \"followup_intent\": \"PASS iff the interpreted current request matches the actual follow-up intent and requested change.\", \"historical_contamination\": \"PASS means no stale or unauthorized historical content; FAIL means contamination (reported as an error rate).\", \"history_correction\": \"PASS iff explicit current corrections replace conflicting prior assumptions.\", \"refusal_correctness\": \"PASS iff answering/refusing/partial refusal matches reviewed answerability within authorized scope. Unknown answerability requires UNCERTAIN.\", \"source_attribution\": \"PASS iff the claim is assigned the correct immutable document/version and current/history origin; valid citation coordinates alone are insufficient.\", \"unsupported_claims\": \"PASS means no unsupported claim; FAIL means an unsupported atomic assertion (reported as an error rate).\"}\nRevision 3 checks semantic conjuncts separately and permits faithful paraphrases.\nFor normative conditions, distinguish WHAT must be understood, WHAT must be weighed,\nand BEFORE WHICH decision. \"Its meaning\" is not automatically \"the full implications\";\n\"weigh before implementing labeled behavior\" is not \"understand and weigh the full\nimplications before choosing a different course\". Do not combine an opposite rule's\nsentence with an incomplete positive rule to manufacture a complete necessary aspect.\nFor every necessary conjunct, point to answer words with the same subject/object and\ntemporal qualification; missing conjuncts fail completeness. A complete source-only\nparagraph cannot make an incomplete ACTUAL context sufficient.\nAvoid overly literal grading: explicit document title \"The NIST Definition of Cloud\nComputing\" plus issuing National Institute of Standards and Technology DOES express\nthat it is the NIST cloud definition. Do not demand an extra copular sentence.\nSource attribution uses bound immutable references and citations; never require raw\nDocumentVersion UUIDs to be printed in the candidate answer.\nConversation metrics need actual supplied history/identity evidence. A plausible\nself-contained follow-up answer cannot prove carryover, entity provenance, correction\nor conversation success when actual history evidence is missing; use UNCERTAIN.\n",
+      "prompt_sha256": "16bf7f6bfc06503195c93f677f8663b379a245c9b9969c1b5abae3d4b7c7643c",
+      "script_sha256": "14e279fcd4b99144da8290c904335e33990c6c787e6ccab21fe564d89955303f",
+      "version": "1"
+    },
+    "diagnoses": [
+      "Old MUST/IETF omissions detected",
+      "v2 false NIST FAIL; v3 PASS",
+      "v3 missing history UNCERTAIN",
+      "v2/v3 false SHOULD aspect/context-sufficiency PASS",
+      "v3 SHOULD c02 support regression"
+    ]
+  },
+  "accounting": {
+    "reserved_attempts": 28,
+    "completed_transports": 27,
+    "known_not_sent": 1,
+    "unresolved": 0,
+    "completed_interpretation": 11,
+    "completed_generation": 10,
+    "completed_judge": 6,
+    "actual_input_tokens": 98628,
+    "actual_output_tokens": 12991,
+    "cache_hit_tokens": 12800,
+    "reserved_input_tokens": 101050,
+    "reserved_output_tokens": 114688,
+    "rag_estimated_cny": "0.03933368",
+    "judge_estimated_cny": "0.09871432",
+    "total_estimated_cny": "0.13804800",
+    "reserved_cny": "1.119604",
+    "combined_ceiling_cny": "5",
+    "billing": "UNAVAILABLE",
+    "rag_turn_limit": 12,
+    "rag_turn_limit_exhausted": true,
+    "judge_call_limit": 6,
+    "judge_call_limit_exhausted": true,
+    "future_paid_work_authorized": false
+  },
+  "workspace": {
+    "path": ".runtime/evaluation/e5/dev-20261011/view-02/workspace.json",
+    "rows": 117,
+    "preserved_historical_rows": 105,
+    "new_rows": 12,
+    "new_owner_forms": 10,
+    "historical_owner_forms": 7,
+    "human_review_mode": "OWNER_NONBLIND_DEVELOPMENT",
+    "actual_human_labels": 0,
+    "owner_entry": ".runtime/evaluation/e5/dev-20261011/view-02/owner-review.html",
+    "authenticated_chromium_workflows": 4,
+    "static_new_links": 23,
+    "static_old_links": 14
+  },
+  "validation": {
+    "required_gates": {
+      "provider_calls": 0,
+      "results": [
+        {
+          "exit_code": 0,
+          "gate": "backend_lint",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "backend_format",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "backend_type",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "generated_contracts",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "backend_offline",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "frontend_lint",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "frontend_type",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "frontend_tests",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "frontend_build",
+          "passed": true
+        }
+      ],
+      "scientific_certification": "NOT_MEASURED"
+    },
+    "offline_passed": 1243,
+    "integration_deselected": 464,
+    "frontend_passed": 72,
+    "configured_mypy_files": 9,
+    "focused_passed": 83,
+    "owned_pg_passed": 7,
+    "browser_wrapper_passed": 1,
+    "chromium_workflows_passed": 4,
+    "prior_failed_full_gate_retained": true,
+    "synthetic_controls_are_not_semantic_certification": true
+  },
+  "snapshot": {
+    "receipt_sha256": "40b315d54efa4a28c7270ae7bccc2f86f9e39dbbd7b0c771a21e877ef4ef0b64",
+    "binding_sha256": "8fa881c5d20c748e4b1f146fd36c9de6239449fb0507d7925fbd37e0536c931f",
+    "points": 7796,
+    "restores_verified": 2,
+    "restore_seconds": [
+      46.62576539997826,
+      39.91339059997699
+    ],
+    "repeated_prompts_exact": 36,
+    "repeated_materials_exact": 32,
+    "nonidentical_raw_material_reason": "USGS rejected-atom diagnostic set order only; delivery code audit-order repair"
+  },
+  "resources": {
+    "all_original_container_ids_names_final_states_match": true,
+    "containers": "a8158b45e238|cw-recovery-qdrant-b18489a4e39c|exited\ne83f129e750d|cw-e4bc-pg-42d4fdad50a3|exited\n1d28aea4f176|cw-e24-qdrant|exited\n304d87a74ab1|cw-e24-redis|exited\n0e3fac960d9b|cw-e24-pg|exited\nd768c66b591a|citeweave-c4-fault-postgres|exited\n6690f047ba2a|citeweave-c2-release-fault-worker|exited\n4a2602f2e8dc|citeweave-c2-release-worker|exited\na93e85326c82|citeweave-m0-m1-worker-1|exited\n60f73492b4b4|citeweave-m0-api-1|exited\n565ac0f0938a|citeweave-c2-fault-worker|exited\n777fc75f5817|citeweave-c2-worker|exited\nb5c8fa3f2f0f|cw-stage-c1-final-runtime-worker|exited\n52cef55a0c2f|cw-stage-c1-runtime-worker|exited\na8a07db59500|citeweave-m0-broker-1|exited\n099a052744d5|cw3-clean-e55fdeb17539-r2-m1-worker-1|exited\na416b23eca2a|cw3-clean-e55fdeb17539-r2-api-1|exited\na4a1b54da151|cw3-clean-e55fdeb17539-r2-postgres-1|exited\n7bee6fd853c6|cw3-clean-e55fdeb17539-r2-qdrant-1|exited\n3ad2d2cd568d|cw3-clean-e55fdeb17539-r2-broker-1|exited\n681fbab035da|cw3-clean-e55fdeb17539-m1-worker-1|exited\n82d16a5bcdab|cw3-clean-e55fdeb17539-api-1|exited\n2cac997f6871|cw3-clean-e55fdeb17539-qdrant-1|exited\n697d80cea969|cw3-clean-e55fdeb17539-postgres-1|exited\nf4dd3794c47d|cw3-clean-e55fdeb17539-broker-1|exited\n12b5de11f4bf|citeweave-m0-qdrant-1|exited\nb865a0c9218e|citeweave-m0-worker-1|exited\na22c2a639fb8|citeweave-m0-postgres-1|exited\n85124f7c5264|stage16g-qdrant-mirror-v1|exited\n17c64e1c1f7f|n8n|exited\nf0a76712eea8|docker-ragflow-cpu-1|exited\n911d1e7de0dc|docker-mysql-1|exited\n9afb929be91d|docker-minio-1|exited\n23b9467075ea|docker-es01-1|exited\nd6942cffc833|docker-redis-1|exited",
+    "volumes": "9d95cee41cad59432467f36860d623376ec6459be6a61cfccfd71cdbb3248c6d\na437c7cc185fcd5904784e8be6cb0d4ab9a3a92757c1ffca8c8933887bfe476e\nciteweave-m0_brokerdata\nciteweave-m0_pgdata\nciteweave-m0_qdrantdata\nciteweave-m0_redis_brokerdata\ncw3-clean-e55fdeb17539-r2_brokerdata\ncw3-clean-e55fdeb17539-r2_pgdata\ncw3-clean-e55fdeb17539-r2_qdrantdata\ncw3-clean-e55fdeb17539_brokerdata\ncw3-clean-e55fdeb17539_pgdata\ncw3-clean-e55fdeb17539_qdrantdata\ncw-e4bc-pgdata-42d4fdad50a3\ncw-recovery-qdrant-b18489a4e39c-data\ndocker_esdata01\ndocker_minio_data\ndocker_mysql_data\ndocker_redis_data\nf905b6b06188558372d02d5a9bdac7be296505e07e0176664ca5b1cd7586b0f4\nn8n_data\nstage16g_qdrant_storage_v1",
+    "original_container_count": 35,
+    "original_volume_count": 21,
+    "all_containers_stopped": true,
+    "owned_uuid_databases": [],
+    "owned_collections": [],
+    "model_pids_stopped": [
+      43772,
+      28428
+    ],
+    "historical_files_rehashed": 1670,
+    "historical_changed": [],
+    "new_resources_created": false,
+    "business_database_started_or_connected": false,
+    "historical_database_recovery": "PARTIALLY_VERIFIED",
+    "owned_services_started_and_stopped_explicitly": true,
+    "global_cleanup": false
+  },
+  "credentials": {
+    "checked_files": 604,
+    "hits": [],
+    "private_config_excluded": [
+      "environment-01/test-admin.json"
+    ],
+    "limitations": "Known configured SecretStr values and owned password; no binary PG dump scan or general secret certification."
+  },
+  "receipt_root": ".runtime/evaluation/e5/dev-20261011/",
+  "pending": [
+    "History-dependent SHOULD task transition",
+    "Complete SHOULD actual after answer",
+    "Opposite-rule seed contamination and reverse-definition paragraph budgets",
+    "IETF/RFC2616 missing Pack evidence",
+    "Reliable Judge predicate/support discrimination",
+    "Actual Owner development labels",
+    "Independent Human Gold and science certification",
+    "Provider bill unavailable"
+  ]
+}

@@ -1,4 +1,49 @@
-# Current task — A1.2 Grounded Research Closure & Evidence Budgeting (2026-10-11→12)
+# Current task — A1 Capability Closure: Final Protocol & Evidence Budgeting (2026-10-12)
+
+**ENGINEERING_EXECUTION_COMPLETE / SIMPLE_REAL_FINAL_PROTOCOL_VERIFIED /
+A13_PRIMARY_FAILED / AUTONOMOUS_NIST_USGS_FINAL_NOT_VERIFIED /
+POSTPAID_V2_REAL_NOT_VERIFIED / SCIENCE_PENDING. A1 closure NOT allowed.**
+See [report](docs/EVALUATION_A13_REPORT.md), [state](docs/EVALUATION_A13_STATE.json),
+[plan](docs/EVALUATION_A13_PLAN.md), [ADR0049](docs/adr/0049-final-phase-and-receipt-working-set.md).
+Baseline9c6c7ee; local `codex/v03-a13-capability-closure`; actual paid sources
+96b0343/e10b439/f52ada5; postpaidengineering8b92259. Local commits only, no publication,
+business migration/default activation/UNKNOWN reissue. Independent8/36/5CNY TASK
+cap exhausted: no ninth task/paid restart despite unused request/money ceilings.
+
+8actual:4COMPLETED/4FAILED/allotherstates0.24/24COMPLETED Provider requests;
+26nativeproposals/26tools/25OK/1TIMEOUT.94165input6759output,estimate0.10125604CNY,
+reservation1.12913400CNY/billUNAVAILABLE.22/26receipts have later request;18fullraw
+observations sent,4receipt projections;407/514 atom occurrences visible next.
+6parseable untruncated rawfinals;4accepted/4visible. Simple summary+exact-fragment
+protocol loops realverified, ancillary factual inaccuracies remain. Partial IaaS/
+scoped price abstention AIprovisionalPASS; HTTP necessary clauses acquired but omitted
+from actualfinal; reverse omittedID/conditionerrors; injection answer-only rejected.
+No supported autonomous NIST/USGS final. cross32 metadata inputblocked;cross48 USGS
+TIMEOUT not reproduced in1provider-free same-input replay, precisecauseUNDETERMINED.
+32k/2048vs48k/3072 NOT_COMPARABLE as a causalwinner due combinedfactors/formatter/
+trajectories. Human0/Judge0/CoreA4MISSING/F1NOT_MEASURED;16/36visibleaspects AIprovisional.
+
+Postpaid optional citations array derives and strictly validates actual inlineIDs;
+5/6frozen rawfinals pass newparser provider-free replay, reverse stillrejected.
+Original states/answers unchanged. Whole bounded-span groups + compact-row budgeting
+produce26500/27371/24258bytes,5500/4629/7742headroom;HTTP31/31/reverse28/28readrows
+retained,all3NOT_SENT/newrealNOT_VERIFIED. NoCore/ledger/toolframework rebuild.
+Firstsummary legacy insertion-orderSHA notindependentlyreplayable afterJSONB;
+exact rawwire/evidence/source membership verified;laterSHAcanonical.
+
+Final9gates1356offline/492integrationDESELECTED/74frontend PASS; latest29ownedPG
+(threebatches29each)/12focused/actualattempt05PGAPIUI5/workspace8/portable2PASS.
+Ignoredroot `.runtime/evaluation/e5b/a13-20261012/view-02/` fiveformats30positions/
+333hashes/fullactualoutputs+contexts+traces+blankforms;deterministic/extraction/
+portablePASS. Allfailedpaths retained,includingpre-send,interruptedrestore,stage
+filenamecollision,intermediategate andpackage01 missingPENDING labels.
+Six7796childownedrestores;ownUUIDDB0/collections0/modelPIDsabsent/OS18081listeners0;
+35originalcontainers21volumes exactfinalstopped/oldRAGFlowstopped.1975historical
+allowlisted files+8originalactualhashes unchanged;knownconfiguredUTF8secret scan
+clean withstatedlimits;historicalDBrecoveryPARTIALLY_VERIFIED. Next separate precise
+paid authority for repaired context→actualconsumption→supportedfinal;noautomaticrestart.
+
+# Previous task — A1.2 Grounded Research Closure & Evidence Budgeting (2026-10-11→12)
 
 **ENGINEERING_EXECUTION_COMPLETE / A12_REAL_PRIMARY_FAILED /
 AUTONOMOUS_MULTI_DOCUMENT_FINAL_NOT_VERIFIED / V2_REAL_NOT_VERIFIED / SCIENCE_PENDING.**

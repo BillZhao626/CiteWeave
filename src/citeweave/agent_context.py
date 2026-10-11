@@ -22,6 +22,8 @@ BUDGET_MARKER = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_V1\n"
 
 
 def context_revision(profile):
+    if profile in ("a13-2048", "a13-3072", "a13-large-3072"):
+        return "agent-a13-v1"
     if profile is True:
         return "agent-a11-v1"
     if profile == "a11-v2":
@@ -85,7 +87,7 @@ def budget_message(step, tools_used, max_decisions=4, max_tools=6, *, profile=Tr
         data = json.loads(message["content"][len(BUDGET_MARKER) :])
         data.update(max_output_tokens=1024, final_target_tokens=600)
         message["content"] = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_V2\n" + json.dumps(data, separators=(",", ":"))
-    if context_revision(profile) in ("agent-a12-v1", "agent-a12-v2"):
+    if context_revision(profile) in ("agent-a12-v1", "agent-a12-v2", "agent-a13-v1"):
         from citeweave.agent_research import output_limit
 
         data = json.loads(message["content"][len(BUDGET_MARKER) :])

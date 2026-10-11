@@ -19,6 +19,8 @@ INVENTORY_MARKER = "CITEWEAVE_OBSERVED_SOURCE_INVENTORY_V1\n"
 
 
 def output_limit(profile):
+    if profile in ("a13-2048", "a13-3072", "a13-large-3072"):
+        return int(profile.rsplit("-", 1)[1])
     if profile in ("a12-1024", "a12-2048", "a12-3072", "a12-v2-1024", "a12-v2-2048", "a12-v2-3072"):
         return int(profile.rsplit("-", 1)[1])
     return 1024

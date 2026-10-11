@@ -1,0 +1,218 @@
+"""Opt-in final protocol and receipt-derived working set; no production activation."""
+
+import hashlib
+import json
+import re
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from citeweave.agent_quotes import ExactQuote, validate_final
+from citeweave.agent_research import ResearchV2Tools
+from citeweave.agent_tools import unique_object
+from citeweave.answering import REFUSAL, validate_citations
+from citeweave.provider_accounting import serialize_request
+from citeweave.settings import ROOT
+
+MARKER = "CITEWEAVE_RECEIPT_WORKING_SET_V1\n"
+
+
+class ClosureFinal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    answer: str = Field(min_length=1, max_length=20000)
+    citations: list[str] = Field(max_length=100)
+    quotes: list[ExactQuote] = Field(default_factory=list, max_length=16)
+
+
+def validate_closure(raw, citations, *, exact_required=False):
+    try:
+        json.loads(raw, object_pairs_hook=unique_object)
+        final = ClosureFinal.model_validate_json(raw)
+    except ValueError:
+        raise ValueError("FORMAT_INVALID") from None
+    labels = re.findall(r"\[(E[1-9][0-9]*)\]", final.answer)
+    if len(final.citations) != len(set(final.citations)) or set(labels) != set(final.citations):
+        raise ValueError("CITATION_ID_INVALID")
+    try:
+        selected = validate_citations(final.answer, citations)
+    except ValueError:
+        raise ValueError("CITATION_ID_INVALID") from None
+    if final.answer != REFUSAL and not selected:
+        raise ValueError("CITATION_ID_INVALID")
+    claims_verbatim = bool(
+        re.search(r"逐字(?:引文|摘录|引用)|verbatim|(?:英文)?原文[：:]", final.answer, re.I)
+    )
+    if (exact_required or claims_verbatim) and final.answer != REFUSAL and not final.quotes:
+        raise ValueError("VERBATIM_QUOTE_INVALID")
+    # Declared quotations always retain the immutable single-span/page guards.
+    try:
+        answer, proof = validate_final(
+            json.dumps(
+                dict(answer=final.answer, quotes=[q.model_dump() for q in final.quotes]), ensure_ascii=False
+            ),
+            citations,
+            allow_pdf_boundary=True,
+        )
+    except ValueError:
+        raise ValueError("VERBATIM_QUOTE_INVALID") from None
+    return answer, dict(
+        protocol="FINAL_ACCEPTED",
+        parsed=final.model_dump(),
+        quote_proof=proof,
+        semantic_support="SEMANTIC_SUPPORT_UNVERIFIED",
+        completeness="NOT_AUTOMATICALLY_ASSESSED",
+        normalization="JSON parsing only; visible answer equals parsed model answer",
+    )
+
+
+class ClosureTools(ResearchV2Tools):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.receipts = []
+        self.visible_labels = set()
+        self.goal = ""
+        self.final_phase = False
+
+    def execute(self, call):
+        result = super().execute(call)
+        self.receipts.append(dict(proposal=call, result=result.model_dump(mode="json")))
+        return result
+
+    def working_set(self, goal, byte_budget):
+        rows, origins = {}, {}
+        for receipt in self.receipts:
+            result = receipt["result"]
+            for row in result["data"].get("evidence", []):
+                if row["label"] in rows and rows[row["label"]] != row:
+                    raise ValueError("agent_working_set_identity_conflict")
+                rows[row["label"]] = row
+                origins.setdefault(row["label"], []).append(result["call_id"])
+        # Goal-only lexical relevance, round-robin across observed sources. No Gold/rubric input.
+        terms = set(re.findall(r"[a-z0-9]{3,}", goal.lower()))
+        groups = {}
+        for label, row in rows.items():
+            score = sum(t in row["quote"].lower() for t in terms)
+            groups.setdefault(row["document_version_id"], []).append((score, int(label[1:]), row))
+        queues = [sorted(g, key=lambda r: (-r[0], r[1])) for g in groups.values()]
+        order = []
+        while any(queues):
+            for q in queues:
+                if q:
+                    order.append(q.pop(0)[2])
+        included, omitted = [], []
+        used = 0
+        for row in order:
+            size = len(serialize_request(row))
+            if used + size <= byte_budget:
+                included.append(row)
+                used += size
+            else:
+                omitted.append(
+                    dict(
+                        label=row["label"],
+                        reason="working_set_byte_budget",
+                        raw_call_ids=origins[row["label"]],
+                    )
+                )
+        # Restore actual observed row order within the selected set; never edit quotes.
+        included.sort(key=lambda r: int(r["label"][1:]))
+        return dict(
+            revision="receipt-working-set-v1",
+            necessary_subitems=re.split(r"[？?；;\n]", goal),
+            completeness="NOT_AUTOMATICALLY_ASSESSED; model must identify missing subitems",
+            evidence=included,
+            evidence_origins={r["label"]: origins[r["label"]] for r in included},
+            omitted_evidence=omitted,
+            receipts=[
+                dict(
+                    call_id=r["result"]["call_id"],
+                    tool=r["result"]["tool"],
+                    status=r["result"]["status"],
+                    result_sha256=hashlib.sha256(serialize_request(r["result"])).hexdigest(),
+                    non_evidence={
+                        k: v
+                        for k, v in r["result"]["data"].items()
+                        if k
+                        in {
+                            "adversarial_notice",
+                            "context_window",
+                            "filename",
+                            "document_version_id",
+                            "source_sha256",
+                        }
+                    },
+                    omitted_fields=[
+                        k
+                        for k in r["result"]["data"]
+                        if k
+                        not in {
+                            "evidence",
+                            "adversarial_notice",
+                            "context_window",
+                            "filename",
+                            "document_version_id",
+                            "source_sha256",
+                        }
+                    ],
+                    omitted_fields_reason="audit metadata retained in raw receipt; not model evidence",
+                )
+                for r in self.receipts
+            ],
+            selection_rule="goal lexical overlap, source round-robin, exact whole atoms, observed-order display",
+        )
+
+    def prepare(self, body, request, step, record, profile, finalize=False):
+        self.goal = request.goal
+        hard = 48000 if profile == "a13-large-3072" else 32000
+        # Reserve 4096 bytes beyond the existing 2048 accounting allowance.
+        self.final_phase = finalize or step == 3 or body["tool_choice"] == "none"
+        body["messages"][0]["content"] = (ROOT / "prompts/agent-a13-v1.txt").read_text("utf8")
+        budget = json.loads(body["messages"][2]["content"].split("\n", 1)[1])
+        budget.update(max_input_bytes_conservative=hard, final_phase=self.final_phase)
+        body["messages"][2]["content"] = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_A13\n" + json.dumps(
+            budget, separators=(",", ":")
+        )
+        body["tool_choice"] = "none" if self.final_phase else "auto"
+        if self.final_phase:
+            body["response_format"] = {"type": "json_object"}
+        original_bytes = len(serialize_request(body)) + 2048
+        # Simple cases verify JSON+native history. Larger cases use an explicit new
+        # evidence phase, without inventing assistant/tool messages.
+        projection = None
+        if original_bytes > hard - 4096 or (self.final_phase and len(self.receipts) > 2):
+            base = body["messages"][:4]
+            for allowance in range(hard - 13000, 1999, -1000):
+                projection = self.working_set(request.goal, allowance)
+                body["messages"] = base + [
+                    dict(
+                        role="user",
+                        content=MARKER + json.dumps(projection, ensure_ascii=False, separators=(",", ":")),
+                    )
+                ]
+                if len(serialize_request(body)) + 2048 <= hard - 4096:
+                    break
+            else:
+                raise ValueError("agent_working_set_budget")
+            self.visible_labels = {r["label"] for r in projection["evidence"]}
+        else:
+            self.visible_labels = {c.label for c in self.citations.values()}
+        record(
+            dict(
+                kind="evidence_working_set",
+                step=step,
+                final_phase=self.final_phase,
+                mode="FRESH_RECEIPT_CONTEXT" if projection else "ACTUAL_NATIVE_HISTORY",
+                projection=projection,
+                visible_labels=sorted(self.visible_labels),
+                original_conservative_bytes=original_bytes,
+                actual_conservative_bytes=len(serialize_request(body)) + 2048,
+                hard_limit=hard,
+                required_headroom=4096,
+            )
+        )
+        return body
+
+    def final_answer(self, raw):
+        selected = tuple(c for c in self.citations.values() if c.label in self.visible_labels)
+        return validate_closure(
+            raw, selected, exact_required=bool(re.search(r"逐字|verbatim|精确引文|原文引句", self.goal, re.I))
+        )

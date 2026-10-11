@@ -15,6 +15,10 @@ def ref(identity, value):
 
 
 def verify_trace(raw):
+    if any(e["kind"] == "evidence_working_set" for e in raw["trace"]):
+        from citeweave.evaluation.foundation.closure_observation import verify_closure_trace
+
+        return verify_closure_trace(raw)
     view = AgentView.model_validate(raw)
     requests = {e["provider_phase_id"]: e for e in view.trace if e["kind"] == "model_request"}
     responses = {e["provider_phase_id"]: e for e in view.trace if e["kind"] == "model_response"}

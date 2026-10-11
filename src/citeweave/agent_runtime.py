@@ -25,7 +25,8 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
     revision = context_revision(context_profile)
     from citeweave.agent_research import output_limit
 
-    research = revision in ("agent-a12-v1", "agent-a12-v2")
+    research = revision in ("agent-a12-v1", "agent-a12-v2", "agent-a13-v1")
+    closure, finalize = revision == "agent-a13-v1", False
     messages = [
         dict(
             role="system",
@@ -62,6 +63,8 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
             from citeweave.agent_research import apply_input_guard
 
             apply_input_guard(body)
+        if closure:
+            body = tools.prepare(body, request, step, record, context_profile, finalize)
         response = decision(body, step)
         choices = response.get("choices", [])
         if (
@@ -92,6 +95,10 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
         if not calls:
             if choices[0]["finish_reason"] != "stop" or not text:
                 return LoopOutcome("FAILED", error="agent_empty_answer")
+            if closure and not tools.final_phase:
+                record(dict(kind="acquisition_stop", step=step, raw_signal=text, visible_answer=None))
+                finalize = True
+                continue
             if text == REFUSAL:
                 return LoopOutcome("REFUSED", text)
             if text == DIRECT and tool_count == 0:
@@ -118,13 +125,13 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
                             else "agent_final_protocol_invalid",
                         )
                     )
-                return LoopOutcome("FAILED", error="agent_final_citation_invalid")
+                return LoopOutcome("FAILED", error=str(exc) if closure else "agent_final_citation_invalid")
             return LoopOutcome("COMPLETED", text, selected)
         if not isinstance(calls, list) or not 1 <= len(calls) <= max_tools - tool_count:
             return LoopOutcome("LIMIT", error="agent_tool_limit")
         if context_profile and step == max_decisions - 1:
             return LoopOutcome("LIMIT", error="agent_decision_limit")
-        if revision == "agent-a12-v2" and body["tool_choice"] == "none":
+        if (revision == "agent-a12-v2" or closure) and body["tool_choice"] == "none":
             return LoopOutcome("LIMIT", error="agent_context_input_limit")
         if choices[0]["finish_reason"] != "tool_calls":
             return LoopOutcome("FAILED", error="agent_decision_invalid")

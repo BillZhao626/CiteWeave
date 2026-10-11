@@ -103,7 +103,7 @@ class AgentService:
         from citeweave.agent_research import output_limit
 
         self.output_tokens = output_limit(context_profile)
-        self.research = self.prompt_revision in ("agent-a12-v1", "agent-a12-v2")
+        self.research = self.prompt_revision in ("agent-a12-v1", "agent-a12-v2", "agent-a13-v1")
         self.tools_factory, self.context_profile = tools_factory, context_profile
         self.configuration = dict(
             revision="agent-a0-v1",
@@ -145,6 +145,13 @@ class AgentService:
                 if self.prompt_revision == "agent-a12-v2":
                     self.configuration.update(
                         context_profile="agent-research-a12-v2", response_format={"type": "json_object"}
+                    )
+                if self.prompt_revision == "agent-a13-v1":
+                    self.configuration.update(
+                        context_profile="agent-closure-a13-v1",
+                        max_input_tokens=48000 if context_profile == "a13-large-3072" else 32000,
+                        response_format="FINAL_PHASE_ONLY_json_object",
+                        working_set_headroom=4096,
                     )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
@@ -344,7 +351,7 @@ class AgentService:
         self.identity_guard()
         wire, h = serialize_request(body), request_hash(body)
         inputs = len(wire) + 2048
-        if inputs > 32000 or body["max_tokens"] != self.output_tokens:
+        if inputs > self.configuration["max_input_tokens"] or body["max_tokens"] != self.output_tokens:
             raise ValueError("agent_request_budget")
         cost, call_id = maximum_cost(inputs, self.output_tokens), "agent-" + str(identity) + "-" + str(step)
         with transaction() as db:

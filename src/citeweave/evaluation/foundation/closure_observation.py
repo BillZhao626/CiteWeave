@@ -1,0 +1,123 @@
+"""Receipt and exact working-set verification for the opt-in closure adapter."""
+
+import hashlib
+import json
+from types import SimpleNamespace
+
+from citeweave.agent_closure import ClosureTools, validate_closure
+from citeweave.agent_contract import AgentView, ToolResult
+from citeweave.agent_research import EvidenceReuse
+from citeweave.agent_tools import ReadOnlyTools
+from citeweave.provider_accounting import serialize_request
+
+
+def verify_closure_trace(raw):
+    view = AgentView.model_validate(raw)
+    phases = {p["id"]: p for p in view.provider}
+    requests = [e for e in view.trace if e["kind"] == "model_request"]
+    if len(requests) != len(phases) or len({e["provider_phase_id"] for e in requests}) != len(phases):
+        raise ValueError("closure_request_membership")
+    receipts, responses, working, tools, decoder = [], {}, None, None, EvidenceReuse()
+    for e in view.trace:
+        if e["kind"] == "evidence_working_set":
+            working = e
+        elif e["kind"] == "model_request":
+            p = phases[e["provider_phase_id"]]
+            if (
+                json.loads(e["wire_body"]) != e["body"]
+                or hashlib.sha256(e["wire_body"].encode()).hexdigest() != p["request_hash"]
+                or p["request_hash"] != e["request_sha256"]
+            ):
+                raise ValueError("closure_request_identity")
+            body = e["body"]
+            if tools is None:
+                inventory = json.loads(body["messages"][3]["content"].split("\n", 1)[1])
+                tools = ClosureTools(inventory["scope"]["workspace_id"], view.request.scope, None)
+            if working is None or working["step"] != e["step"]:
+                raise ValueError("closure_working_set_missing")
+            actual_bytes = len(serialize_request(body)) + 2048
+            if (
+                actual_bytes != working["actual_conservative_bytes"]
+                or actual_bytes > working["hard_limit"] - 4096
+            ):
+                raise ValueError("closure_budget_headroom")
+            if body["messages"][3] != tools.inventory_message():
+                raise ValueError("closure_inventory_identity")
+            projection = working["projection"]
+            if projection:
+                from citeweave.agent_closure import MARKER
+
+                shown = json.loads(body["messages"][-1]["content"][len(MARKER) :])
+                if (
+                    shown != projection
+                    or tools.working_set(
+                        view.request.goal, sum(len(serialize_request(r)) for r in projection["evidence"])
+                    )
+                    != projection
+                ):
+                    raise ValueError("closure_projection_identity")
+                labels = {r["label"] for r in projection["evidence"]}
+                if any(m["role"] in {"assistant", "tool"} for m in body["messages"]):
+                    raise ValueError("closure_fabricated_history")
+            else:
+                actual = [m["content"] for m in body["messages"] if m["role"] == "tool"]
+                if actual != [r["model_observation"] for r in receipts]:
+                    raise ValueError("closure_native_observation_identity")
+                labels = {
+                    r["label"] for receipt in receipts for r in receipt["result"]["data"].get("evidence", [])
+                }
+            if set(working["visible_labels"]) != labels or body["tool_choice"] != (
+                "none" if working["final_phase"] else "auto"
+            ):
+                raise ValueError("closure_visibility_identity")
+            if working["final_phase"] != (body.get("response_format") == {"type": "json_object"}):
+                raise ValueError("closure_json_phase")
+        elif e["kind"] == "model_response":
+            p = phases[e["provider_phase_id"]]
+            if (
+                json.loads(e["wire_response"]) != e["response"]
+                or hashlib.sha256(e["wire_response"].encode()).hexdigest() != p["result_hash"]
+                or p["usage"] != e["response"].get("usage")
+                or p["state"] != "COMPLETED"
+            ):
+                raise ValueError("closure_response_identity")
+            wire = e.get("raw_provider_wire_response")
+            if wire is not None and (
+                json.loads(wire) != e["response"]
+                or hashlib.sha256(wire.encode()).hexdigest() != e["raw_provider_wire_sha256"]
+            ):
+                raise ValueError("closure_raw_wire_identity")
+            responses[e["step"]] = e["response"]
+        elif e["kind"] == "model_decision":
+            if responses[e["step"]]["choices"][0]["message"] != e["raw_message"]:
+                raise ValueError("closure_decision_identity")
+        elif e["kind"] == "tool_result":
+            proposal = e["proposal"]
+            calls = responses[e["step"]]["choices"][0]["message"]["tool_calls"]
+            if proposal not in calls or e["result"]["call_id"] != proposal["id"]:
+                raise ValueError("closure_tool_identity")
+            result = ToolResult.model_validate(e["result"])
+            if decoder.expand(e["model_observation"]) != json.loads(ReadOnlyTools.observation(result)):
+                raise ValueError("closure_raw_observation_identity")
+            tools.inventory.observe(result)
+            tools.receipts.append(dict(proposal=proposal, result=e["result"]))
+            for row in result.data.get("evidence", []):
+                tools.citations[row["evidence_id"]] = SimpleNamespace(label=row["label"])
+            receipts.append(e)
+    if view.status in {"COMPLETED", "REFUSED"}:
+        validation = next(e for e in view.trace if e["kind"] == "final_quote_validation")
+        final_raw = responses[validation["step"]]["choices"][0]["message"]["content"]
+        import re
+
+        answer, proof = validate_closure(
+            final_raw,
+            view.citations,
+            exact_required=bool(re.search(r"逐字|verbatim|精确引文|原文引句", view.request.goal, re.I)),
+        )
+        if (
+            answer != view.final_answer
+            or proof != validation["proof"]
+            or validation["visible_answer"] != answer
+        ):
+            raise ValueError("closure_final_identity")
+    return view

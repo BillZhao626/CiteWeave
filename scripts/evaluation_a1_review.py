@@ -50,6 +50,9 @@ def package(root, out):
         "historical-final-verification.json",
         "source-controls.json",
         "secret-scan.json",
+        "workspace-browser-verification.json",
+        "workspace-browser-process.json",
+        "workspace-server-receipt.json",
     ):
         if (RUN / filename).exists():
             take(RUN / filename)

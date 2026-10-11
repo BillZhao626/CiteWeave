@@ -2,6 +2,14 @@
 
 本页描述 `main` 的当前实现。最新正式发布为 `v0.2.0`；发布后的改进尚未形成新版本。API 与包元数据保持 `0.2.0`。安装见[快速开始](QUICKSTART.md)，路由与类型见[API](API.md)。
 
+当前本地 E5-B 分支增加默认不可用、显式注入的只读 A0 Agent：原生 Function
+Calling、有界工具循环、PostgreSQL run/Trace 与既有 ProviderPhase 账本、稳定键恢复
+和过期安全终止。三个工具仅搜索、读取授权不可变元数据和精确证据 span；不增加写入
+能力或新基础设施。Alembic0015仅在隔离拥有环境验证，未迁移业务库。真实六任务中的
+五个原生响应 envelope 失败保留，修复后的完整多步原生最终答案尚未验证；见
+[ADR0044](adr/0044-a0-read-only-agent-and-e5b-quality-controls.md) 与
+[实际结果/边界](EVALUATION_E5B_A0_REPORT.md)。此本地候选不代表 `main` 已发布该功能。
+
 ## 查询与会话
 
 ```mermaid

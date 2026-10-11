@@ -1,4 +1,62 @@
-# Current task — E5-Dev Interpretation reliability / Grounded Answer (2026-10-11)
+# Current task — E5-B RAG Quality / A0 Read-Only Agent (2026-10-11)
+
+**ENGINEERING_EXECUTION_COMPLETE / RAG_QUALITY_PARTIAL / A0_REAL_E2E_PARTIAL /
+SCIENCE_PENDING.** See [report](docs/EVALUATION_E5B_A0_REPORT.md),
+[state](docs/EVALUATION_E5B_A0_STATE.json), [plan](docs/EVALUATION_E5B_A0_PLAN.md)
+and [ADR0044](docs/adr/0044-a0-read-only-agent-and-e5b-quality-controls.md).
+Verified baseline `b03cdf5c1b2d3518608395e6b140fbdd7fcdcabc`; branch
+`codex/v03-e5b-a0`; engineering source `ec9de22`; actual RAG source `d3af367`,
+six-Agent/organization-Judge source `d2a8e37`, held-out Judge source `5da088d`.
+Local commits only; no publication or business migration; defaults unavailable/off.
+
+All8 RAG turns attempted:6Accepted/2UNKNOWN/0FAILED/0NOT_RUN/0SKIPPED.
+Both SHOULD drafts forge historical topic despite correct current turn_task;
+provenance rejection is retained. Actual predecessor states differ (baseline has
+RFC2119 constraint, candidate no typed facts), so provider-free v4 legal proposals
+inherit vs clarify respectively; no actual v4 answer. MUST both supported; IETF
+omitted both; version baseline answers current RFC9111 but historical scope remains
+partial, candidate refuses despite identical evidence text. No semantic winner.
+Density group ordering improves reverse SHOULD NOT132/333→333/333 provider-free;
+MUST NOT67/129 remains cross-Parent; positive SHOULD260/260 still opposite seed.
+IETF lost at pool truncation before BGE; candidate stays default-off.
+
+Six actual native Agent tasks:1COMPLETED capability/5FAILED
+`agent_call_identity_invalid`, six completed Provider requests, original tools0.
+Optional response index repaired with strict positional validation. Exact completed
+native proposal replay executes real tools5OK/1DENIED/1ERROR, plus2 explicitly
+AI-authored offline metadata/span proposalsOK. Next model decisions NOT_SENT;
+original failed tasks immutable. Full native tool-observation→final path NOT_VERIFIED,
+Gate B PARTIAL, no task-cap bypass/retry. Durable owned A0 migration0015/API/React,
+stable-key readback/safe termination/Trace and frozen A1–A5 adapter delivered.
+
+Judge4planned:1SCORED/1INVALID/2NOT_RUN, UNCALIBRATED. IETF aspect falsePASS
+persists; held-out negative omits context_sufficiency and returns extra metrics.
+Raw invalid labels preserved, not promoted. Human0/accuracy/F1NOT_MEASURED.
+All22 physical requests COMPLETED:8Interpretation/6Generation/6Agent/2Judge.
+59822input/9066output; estimate0.08391832CNY / conservative0.614734CNY /
+actualbillUNAVAILABLE / shared5CNY. Eight-RAG/six-Agent sublimits exhausted;
+two missing-answer Judge slots stay NOT_RUN, no automatic restart/further paid work.
+
+Ignored root `.runtime/evaluation/e5b/session-20261011/`; final `view-03/` has
+18planned positions and synchronized `owner-review.html`, `OWNER_REVIEW_FULL_TEXT.md`,
+`review-data.json`, `review-manifest.json`, `owner-review-package.zip`.
+Full actual outputs/contexts/claim proposals/aspects/Agent traces, no truncated
+substitute.107hashes/task+version bindings/deterministic generation PASS; Chromium
+original and independent ZIP extraction2workflows PASS,18cards/18anchors/3downloads.
+Human labels blank. Five-format Owner HTML delivery is permanent in AGENTS.md.
+
+Final9gatesPASS:1286offline/469integrationdeselected/74frontend; focused43PASS;
+ownedPG52PASS; six read-only UI cases twice PASS. Original actual browser locator
+failure and all failed gates/setups/timeouts retained; no synthetic end-to-end claim.
+Seven full snapshot restores verify7796children/READY/blobs/external bindings;
+one failed pre-send restore cleaned. Original35containers/21volumes exact final
+stopped states retained, ownUUIDDB0/collections0/modelstopped. Historical1690small
+receipt hashes unchanged;874allowedtext known-secret scan0hits with statedlimits.
+Historical DB recovery PARTIALLY_VERIFIED unchanged. Next: actual labels, new
+separately authorized v4/native final-path tests, IETF/RFC2616 evidence and Judge
+predicate/schema reliability. No automatic publication or default activation.
+
+# Previous task — E5-Dev Interpretation reliability / Grounded Answer (2026-10-11)
 
 **DEVELOPMENT_EXECUTION_COMPLETE / QUALITY_IMPROVEMENT_PARTIAL / SCIENCE_PENDING.**
 See [precise report](docs/EVALUATION_E5_DEV_REPORT.md),

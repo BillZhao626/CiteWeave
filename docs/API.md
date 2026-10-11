@@ -48,6 +48,30 @@ Context 的持久查询、使用来源及 Current Evidence 与可选输入观察
 
 Operations 读取 PostgreSQL 状态，并执行有限 Redis/Celery/Qdrant/本地模型健康观察；不提交任务、不推理、不调用 LLM provider。配置了 Key 只表示配置存在，不能作为提供商健康证明。以上接口均不授予运行、恢复或重派权限。
 
+## A0 只读 Agent（受控开发入口）
+
+`POST /v1/agent-runs` 接受 `{goal, scope: {kb_id, version_ids}}` 与必填
+`Idempotency-Key`，返回 202 的持久准入结果；同键同请求读取原 Run，同键不同
+请求返回 409。`GET /v1/agent-runs/{run_id}` 返回真实状态、工具 Trace、已验证最终
+回答和引用；`POST /v1/agent-runs/{run_id}/terminate` 仅安全终止已过期限的执行。
+认证、workspace、READY 不可变版本与 scope 检查沿用现有 API。
+
+默认服务未注入 AgentService，返回 503。当前 AgentService 只接受 UUID/OID/marker
+已证明归属的隔离开发数据库，并要求有限 CampaignGrant、源码身份守卫和环境 Key；
+不接受业务 DSN 回退。迁移 0015 只在本轮隔离实例验证。React 知识库的
+“Agent · 只读工具问答”模式（`?ask=agent`）提供用户入口，不能自行获得执行授权。
+
+运行上限为四次模型决策、六次工具执行、90 秒、每次 32000 保守输入预算和
+1024 输出 token、每任务保守费用 0.35 CNY，并受共享 campaign 总上限约束。
+已认领的 Run 不重新执行；不确定派发保留 UNKNOWN，稳定键和 GET 只恢复读取。
+只读工具为 search_evidence、get_document_metadata、read_evidence_span，参数与
+返回类型由 Pydantic/OpenAPI 生成。Trace 含受控开发的真实请求和原始文档观察，
+应按授权工作空间访问。引用物理有效不等于语义正确。
+
+本轮 6 个真实任务为 1 COMPLETED / 5 FAILED；原生提议已发生，索引字段兼容性
+修复通过原始响应回放和真实工具验证，但没有重跑这些任务取得最终答案。
+详见 [E5-B/A0 报告](EVALUATION_E5B_A0_REPORT.md)。
+
 ## 文档、证据与兼容接口
 
 摄取和结构化查询示例见[快速开始](QUICKSTART.md#公开技术语料)。`POST /v1/queries` 的兼容单轮 SSE delta 是草稿，只有校验后的 final 是最终结果；HTTP 200 流也可能以 error 结束。

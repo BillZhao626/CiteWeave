@@ -1,6 +1,6 @@
 # ADR 0044 — Read-only A0 Agent and E5-B quality controls
 
-Status: implemented, verification in progress (2026-10-11). Scope: local authorized Development; defaults remain disabled. Supersedes no frozen Core, offset, scope, Acceptance or historic ledger behavior.
+Status: implemented; real A0 end-to-end acceptance PARTIAL (2026-10-11). Scope: local authorized Development; defaults remain disabled. Supersedes no frozen Core, offset, scope, Acceptance or historic ledger behavior.
 
 The legacy Interpretation task fact describes the contextual task but cannot also describe a follow-up's new instruction without triggering the existing task-change/topic-change invariant. An opt-in relevance-v3 DTO adds a separately provenance-bound current `turn_task`; old DTOs, serialization and defaults stay exact. Contextual task/topic facts still obey the old transition checks. The new instruction must literally cover the current question, never a history or StateItem UUID. This preserves genuine corrections and rejects invented state; it does not silently reinterpret a failed historical attempt.
 
@@ -9,6 +9,8 @@ The eight actual v3 RAG turns retained two SHOULD UNKNOWN results: the model pro
 An opt-in physical paragraph candidate sorts complete expansion groups by descending fraction already covered by ranked seeds, then incremental union-character cost after retaining ranked seed spans. Ties retain seed rank. It uses neither task keywords nor Gold. Physical source/version/block membership, exact offsets and Pack ceilings stay fixed. Alternatives were query-specific polarity rules (risk of overfitting), unbounded neighbors (budget/scope risk), and increasing rerank depth alone (cannot restore lost continuation members). Cost ordering can still prefer irrelevant short groups or retain an opposite-polarity seed; it is a hypothesis, not a measured semantic winner or new default.
 
 A0 uses DeepSeek native Function Calling and an application-owned finite loop: four decisions, six tools, exact Schema/allowlist/auth checks, bounded requests and structured failures. The three adapters search existing structural retrieval, read authorized immutable metadata, and read an exact evidence span. Model proposals do not execute arbitrary names/code. Document observations remain untrusted data. Documentary completion requires physically valid citations; semantic support remains separately assessed. The only no-tool final is the fixed capability statement or scoped refusal.
+
+Actual native responses exposed optional positional `index` metadata even without streaming. The first six tasks finished with one capability completion and five `agent_call_identity_invalid` failures before tools. The repair accepts only an integer index exactly equal to the array position, retains original response/proposal bytes in Trace and omits response metadata from the next assistant request. Other undeclared fields and invalid indices still fail. The six original task results are immutable and are not retried to improve results. Replaying their completed first responses executes actual read-only tools under unchanged scope; subsequent model decisions are explicitly not sent. This verifies the repaired adapter/tool boundary, not a newly completed native multi-step task. A0 real final-answer acceptance remains PARTIAL.
 
 The first execution script failed before Agent admission because it omitted the existing structural retriever's required local model adapter. Its eight RAG turns and fourteen completed requests remain frozen. A separate source-bound continuation may execute only the six never-admitted Agent tasks and four never-sent Judge slots, deducting the parent's conservative reservations from the same 5 CNY and token/request ceilings. The continuation verifies exact snapshot bindings, unchanged parent accounting, nine provider-free gates, and actual local search/read/metadata execution before native sends. It has no RAG redispatch path. Missing-answer Judge slots remain NOT_RUN, rather than substituting an invented answer.
 
@@ -23,3 +25,14 @@ Real A0 traces use a new adapter over frozen Core A1–A5. CONTROLLED_PRODUCT id
 Owner review is generated from one receipt-bound model into complete HTML/Markdown/JSON/Manifest/ZIP. All planned states are retained; raw outputs and actual sent contexts are byte-bound, Agent observations match durable tool results, source/version bindings are checked, and Human/calibrated labels remain blank. Portability and deterministic generation are tested. This is a permanent delivery rule in AGENTS.md; private credentials and unapproved material are excluded by explicit receipt allowlists.
 
 Validation, actual experiment identities, finite coverage, costs and resource restoration are recorded in the E5-B/A0 report and HANDOFF. Provider stochasticity and unpinnable aliases limit paired causal inference. Four Judge v4 calls at most are exploratory, with unseen offline predicate counterexamples; no formal calibration, accuracy, Recall or F1 is claimed.
+
+Judge v4 actually uses two slots: one SCORED organization answer still falsely passes IETF aspect completeness, and the held-out negative returns INVALID because it omits `context_sufficiency` and adds rule metrics. Two SHOULD slots remain NOT_RUN because no actual answer exists. The held-out segmentation-construction failure was repaired before that slot's first dispatch, under a distinct source and a one-request residual grant. Neither completed call is retried; raw invalid labels are retained but never imported as scored assessments.
+
+Final engineering source `ec9de22`; [delivery report](../EVALUATION_E5B_A0_REPORT.md)
+and [state](../EVALUATION_E5B_A0_STATE.json) retain actual sources and acceptance
+limits. Nine gates pass (1286 offline,74 frontend);52 owned-PG tests, six read-only
+UI cases twice and two portable review browser workflows pass. Full18-position
+review export verifies107 hashes. All22 requests complete; estimate0.08391832CNY,
+reservation0.614734CNY, invoice unavailable. All35 original containers/21 volumes
+and stopped states match, owned databases/collections0. Eight-RAG/six-Agent task
+limits are exhausted; no automatic restart, default activation or publication.

@@ -88,7 +88,7 @@ def dispatch(identity, query_owner, query_fence, token=None):
     with transaction() as db:
         lock(db)
         row = db.get(ProviderPhaseRow, identity)
-        if row.conversation_run_id is not None:
+        if row.conversation_run_id is not None or row.agent_run_id is not None:
             raise ValueError("conversation_provider_requires_conversation_guard")
         now = guard(db, row.query_run_id, query_owner, query_fence, token, row.phase)
         owner, fence = (token.owner, token.fence) if token else (query_owner, query_fence)
@@ -101,7 +101,7 @@ def complete(identity, query_owner, query_fence, token, parts=None, code=None, o
     with transaction() as db:
         lock(db)
         row = db.get(ProviderPhaseRow, identity)
-        if row.conversation_run_id is not None:
+        if row.conversation_run_id is not None or row.agent_run_id is not None:
             raise ValueError("conversation_provider_requires_conversation_guard")
         try:
             guard(db, row.query_run_id, query_owner, query_fence, token, row.phase)

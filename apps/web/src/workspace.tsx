@@ -26,6 +26,7 @@ import { generationLabel, sectionPath } from "./product-facts";
 import { PdfEvidence } from "./pdf-evidence";
 import { CitationText } from "./citation-text";
 import { ConversationPanel } from "./conversation-panel";
+import { AgentPanel } from "./agent-panel";
 
 const statuses: Record<string, string> = {
   PENDING: "已排队",
@@ -46,9 +47,11 @@ export function KnowledgeWorkspace() {
 function Workspace({ id }: { id: string }) {
   const [params, setParams] = useSearchParams();
   const surface =
-    params.get("ask") === "single" || params.has("run")
-      ? "single"
-      : "conversation";
+    params.get("ask") === "agent"
+      ? "agent"
+      : params.get("ask") === "single" || params.has("run")
+        ? "single"
+        : "conversation";
   const replayId = params.get("run") ?? "";
   const replay = useQuery({
     queryKey: ["run", replayId],
@@ -285,6 +288,7 @@ function Workspace({ id }: { id: string }) {
         >
           <option value="conversation">会话 · 多轮证据问答</option>
           <option value="single">单轮 · 文档问答</option>
+          <option value="agent">Agent · 只读工具问答</option>
         </select>
       </label>
       {(kb.error || docs.error) && (
@@ -374,7 +378,14 @@ function Workspace({ id }: { id: string }) {
             </p>
           )}
         </aside>
-        {surface === "conversation" ? (
+        {surface === "agent" ? (
+          <AgentPanel
+            kbId={id}
+            docs={docs.data ?? []}
+            selected={selected}
+            onSelect={setSelected}
+          />
+        ) : surface === "conversation" ? (
           <ConversationPanel
             kbId={id}
             docs={docs.data ?? []}

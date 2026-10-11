@@ -1,0 +1,189 @@
+"""Real A0 trace adapter over frozen Core; lifecycle completion is not task quality."""
+
+import hashlib
+import json
+from pathlib import Path
+
+from citeweave.agent_contract import AgentView
+from citeweave.agent_tools import REGISTRY, ReadOnlyTools, tool_schemas
+from citeweave.evaluation.foundation.contracts import ArtifactRef, Score, Task, digest
+from citeweave.evaluation.foundation.core import Environment, EvaluationInput, MetricDefinition, regrade
+
+
+def ref(identity, value):
+    return ArtifactRef(id=identity, version="1-a0-live", sha256=digest(value))
+
+
+def verify_trace(raw):
+    view = AgentView.model_validate(raw)
+    requests = {e["provider_phase_id"]: e for e in view.trace if e["kind"] == "model_request"}
+    responses = {e["provider_phase_id"]: e for e in view.trace if e["kind"] == "model_response"}
+    phases = {p["id"]: p for p in view.provider}
+    if len(requests) != len(phases):
+        raise ValueError("agent_live_request_membership")
+    observations, proposals = [], {}
+    for e in view.trace:
+        if e["kind"] == "model_request":
+            p = phases[e["provider_phase_id"]]
+            if (
+                hashlib.sha256(e["wire_body"].encode()).hexdigest() != p["request_hash"]
+                or p["request_hash"] != e["request_sha256"]
+                or json.loads(e["wire_body"]) != e["body"]
+            ):
+                raise ValueError("agent_live_wire_identity")
+            actual = [m["content"] for m in e["body"]["messages"] if m["role"] == "tool"]
+            if actual != observations or e["body"]["tools"] != tool_schemas():
+                raise ValueError("agent_live_observation_consumption")
+        elif e["kind"] == "model_response":
+            p = phases[e["provider_phase_id"]]
+            if (
+                hashlib.sha256(e["wire_response"].encode()).hexdigest() != p["result_hash"]
+                or json.loads(e["wire_response"]) != e["response"]
+            ):
+                raise ValueError("agent_live_response_identity")
+        elif e["kind"] == "model_decision":
+            response = next((v for v in responses.values() if v["step"] == e["step"]), None)
+            if response is None or response["response"]["choices"][0]["message"] != e["raw_message"]:
+                raise ValueError("agent_live_decision_identity")
+            for call in e["raw_message"].get("tool_calls") or []:
+                if call["id"] in proposals:
+                    # Invalid duplicate proposals are retained, never called twice.
+                    continue
+                proposals[call["id"]] = call
+        elif e["kind"] == "tool_result":
+            r, proposal = e["result"], e["proposal"]
+            if proposals.get(r["call_id"]) != proposal or r["tool"] != proposal["function"]["name"]:
+                raise ValueError("agent_live_tool_identity")
+            from citeweave.agent_contract import ToolResult
+
+            if json.loads(ReadOnlyTools.observation(ToolResult.model_validate(r))) != json.loads(
+                e["model_observation"]
+            ):
+                raise ValueError("agent_live_tool_projection")
+            if r["status"] in {"OK", "INVALID_ARGUMENT"}:
+                observations.append(e["model_observation"])
+    return view
+
+
+def evaluate(raw, *, task_id, source_refs, elapsed_ms):
+    view = verify_trace(raw)
+    task = Task(
+        id=task_id,
+        family_id=task_id,
+        split="Development",
+        kind="AGENT",
+        question=view.request.goal,
+        source_ids=tuple(r.id for r in source_refs),
+        source_groups=tuple(r.id for r in source_refs),
+        correlation_keys=("a0-shared-runtime",),
+    )
+    status = (
+        "ACCEPTED"
+        if view.status in {"COMPLETED", "REFUSED"}
+        else "UNKNOWN"
+        if view.status == "UNKNOWN"
+        else "FAILED"
+    )
+    observation = EvaluationInput(
+        task=task,
+        execution=ref(task_id + "-execution", raw),
+        execution_status=status,
+        environment=Environment(
+            id="a0-live-owned",
+            version="1",
+            kind="AGENT",
+            source_refs=source_refs,
+            tool_catalogue=ref("a0-tools", tool_schemas()),
+            scope=tuple(map(str, view.request.scope.version_ids)),
+            execution_evidence="CONTROLLED_PRODUCT",
+        ),
+        gold=ref(task_id + "-no-human-gold", {"status": "PROVISIONAL"}),
+        gold_status="PROVISIONAL",
+        output=ref(task_id + "-output", view.final_answer),
+        trace=ref(task_id + "-trace", view.trace),
+        materials={"real_provider_phases": ref(task_id + "-phases", view.provider)},
+    )
+    specs = (
+        ("a0_whitelist", "A1", "ratio", "RULE"),
+        ("a0_arguments_authorization", "A2", "ratio", "RULE"),
+        ("a0_trace_wire_binding", "A3", "ratio", "RULE"),
+        ("a0_task_success", "A4", "ratio", "SEMANTIC"),
+        ("a0_support", "A4", "ratio", "SEMANTIC"),
+        ("a0_requests", "A5", "count", "RULE"),
+        ("a0_tools", "A5", "count", "RULE"),
+        ("a0_latency", "A5", "ms", "RULE"),
+        ("a0_cost", "A5", "CNY", "RULE"),
+        ("a0_no_uncertain_redispatch", "A5", "ratio", "RULE"),
+    )
+    implementation = __import__("hashlib").sha256(Path(__file__).read_bytes()).hexdigest()
+    definitions = tuple(
+        MetricDefinition(
+            id=n,
+            version="1-a0-live",
+            layer=layer,
+            unit=u,
+            denominator="This execution's bound actual trace; quality requires accepted lifecycle and actual human assessment",
+            applicability="AGENT",
+            direction="descriptive",
+            evidence_level=e,
+            implementation_sha256=implementation,
+        )
+        for n, layer, u, e in specs
+    )
+    tools = [e["result"] for e in view.trace if e["kind"] == "tool_result"]
+    schema_valid = 0
+    for e in view.trace:
+        if e["kind"] == "tool_result" and e["result"]["status"] == "OK":
+            call = e["proposal"]
+            REGISTRY[call["function"]["name"]][0].model_validate_json(call["function"]["arguments"])
+            schema_valid += e["result"]["validation"] == "schema_and_scope_verified"
+    values = dict(
+        a0_whitelist=all(r["tool"] in REGISTRY for r in tools),
+        a0_arguments_authorization=schema_valid == sum(r["status"] == "OK" for r in tools),
+        a0_trace_wire_binding=True,
+        a0_requests=len(view.provider),
+        a0_tools=len(tools),
+        a0_latency=elapsed_ms,
+        a0_cost=sum(float(p["estimated_yuan"] or 0) for p in view.provider),
+        a0_no_uncertain_redispatch=len({p["request_hash"] for p in view.provider}) == len(view.provider),
+    )
+    scores = []
+    for n, layer, unit, level in specs:
+        missing = level == "SEMANTIC" or (status != "ACCEPTED" and layer != "A5")
+        # Missing usage is not a measured zero cost.
+        missing |= n == "a0_cost" and any(p["estimated_yuan"] is None for p in view.provider)
+        scores.append(
+            Score(
+                metric_id=n,
+                revision="1-a0-live",
+                status="MISSING" if missing else "MEASURED",
+                unit=unit,
+                method="RULE",
+                value=None if missing else float(values[n]),
+                numerator=None if missing or unit != "ratio" else float(values[n]),
+                denominator=None if missing or unit != "ratio" else 1,
+                reason="Human semantic assessment absent; ACCEPTED only maps completed lifecycle"
+                if missing
+                else "Exact bound actual execution trace",
+                evidence_refs=(digest(raw),),
+            )
+        )
+    revision = regrade(
+        observation,
+        rubric=ref("a0-live-rubric", [d.model_dump(mode="json") for d in definitions]),
+        definitions=definitions,
+        evaluator=lambda _: tuple(scores),
+        identity=task_id + "-scores",
+        version="1",
+        reason="Actual native Function Calling adapter; no synthetic trace or formal semantic score",
+    )
+    return dict(
+        input=observation.model_dump(mode="json"),
+        definitions=[d.model_dump(mode="json") for d in definitions],
+        score_revision=revision.model_dump(mode="json"),
+        native_function_calling=bool(tools),
+        real_tool_successes=sum(r["status"] == "OK" for r in tools),
+        human_labels=0,
+        semantic_task_success="NOT_MEASURED",
+        trace_verified=True,
+    )

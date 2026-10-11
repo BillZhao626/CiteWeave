@@ -16,6 +16,7 @@ from citeweave.conversation_interpretation import (
     FactKind,
     IntentFact,
     InterpretationDraft,
+    InterpretationTurnDraft,
     ReferenceDraft,
     RetrievalRewrite,
     StateCorrection,
@@ -81,6 +82,10 @@ class FormatDraft(DurableDTO):
     corrections: tuple[FormatCorrection, ...] = ()
 
 
+class FormatTurnDraft(FormatDraft):
+    turn_task: FormatFact
+
+
 def quote_span(question, quote, occurrence):
     # Exact Unicode codepoint positions; overlapping occurrences count too.
     start = -1
@@ -91,9 +96,9 @@ def quote_span(question, quote, occurrence):
     return TextSpan(start=start, end=start + len(quote))
 
 
-def decode_format(raw, context):
+def decode_format(raw, context, *, turn_tasks=False):
     try:
-        value = FormatDraft.model_validate_json(raw)
+        value = (FormatTurnDraft if turn_tasks else FormatDraft).model_validate_json(raw)
     except ValidationError as exc:
         raise CoreConflict("interpretation_format_schema") from exc
     entries = {e.item.id: e for e in context.history.state_projection if e.active}
@@ -153,7 +158,9 @@ def decode_format(raw, context):
         if value.dependency == "required" and inherited
         else None
     )
-    return InterpretationDraft(
+    draft_type = InterpretationTurnDraft if isinstance(value, FormatTurnDraft) else InterpretationDraft
+    return draft_type(
+        **({"turn_task": fact(value.turn_task)} if isinstance(value, FormatTurnDraft) else {}),
         topic_relation=value.topic_relation,
         dependency=value.dependency,
         facts=facts,

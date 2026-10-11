@@ -43,17 +43,29 @@ PROMPT = (
 )
 
 
-async def judge_one(plan, blind, budget, accounting, store, tid):
+async def judge_one(
+    plan,
+    blind,
+    budget,
+    accounting,
+    store,
+    tid,
+    *,
+    prompt=None,
+    output_limit=8192,
+    input_limit=120000,
+    guard=None,
+):
     body = completion_payload(
         [
-            {"role": "system", "content": PROMPT},
+            {"role": "system", "content": prompt or PROMPT},
             {"role": "user", "content": json.dumps(blind, ensure_ascii=False, separators=(",", ":"))},
         ],
         "deepseek-flash",
-        8192,
+        output_limit,
     )
     measured = accounting.measure(body)
-    if measured["input_tokens"] > 120000 or len(serialize_request(body)) > 1200000:
+    if measured["input_tokens"] > input_limit or len(serialize_request(body)) > 1200000:
         raise ValueError("exploratory_judge_input_limit")
     call = uuid4().hex
     store.bytes("request-" + call + ".json", serialize_request(body))
@@ -72,7 +84,7 @@ async def judge_one(plan, blind, budget, accounting, store, tid):
         task_id=tid,
         request_sha256=request_hash(body),
         input_tokens=measured["input_tokens"],
-        output_tokens=8192,
+        output_tokens=output_limit,
         pilot=False,
         judge=True,
     )
@@ -84,6 +96,8 @@ async def judge_one(plan, blind, budget, accounting, store, tid):
 
     def send():
         nonlocal dispatched
+        if guard:
+            guard()
         budget.transition(call, "DISPATCHED")
         dispatched = True
 
@@ -105,7 +119,7 @@ async def judge_one(plan, blind, budget, accounting, store, tid):
         usage = next((p["usage"] for p in reversed(parts) if p.get("usage") is not None), None)
         if usage and (
             usage.get("prompt_tokens", 0) > measured["input_tokens"]
-            or usage.get("completion_tokens", 0) > 8192
+            or usage.get("completion_tokens", 0) > output_limit
         ):
             status = "UNKNOWN"
             code = "provider_usage_exceeded_authorization"

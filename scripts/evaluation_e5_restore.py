@@ -24,13 +24,14 @@ from citeweave.settings import settings
 from citeweave.structural_ingestion import load_published
 
 
-def run(output, controls_only=False):
+def run(output, controls_only=False, *, work=None, store_factory=E5Store, environment=None):
     if output.exists():
         raise ValueError("e5_fresh_restore_output_required")
-    store = E5Store(output)
+    store = store_factory(output)
     exported = RUN / "owned-ingestion-snapshot-01"
     snap = load(exported / "snapshot.json")
-    env = load(RUN / "environment-01/verified.json")
+    environment = environment or RUN / "environment-01"
+    env = load(environment / "verified.json")
     for resource in env["resources"]:
         actual = json.loads(subprocess.check_output(["docker", "inspect", resource["id"]]))[0]
         if (
@@ -92,8 +93,8 @@ def run(output, controls_only=False):
                 provider_calls=0,
             ),
         )
-    load_admin_config(RUN / "environment-01/test-admin.json")
-    settings().qdrant_url = load(RUN / "environment-01/qdrant-owned.json")["url"]
+    load_admin_config(environment / "test-admin.json")
+    settings().qdrant_url = load(environment / "qdrant-owned.json")["url"]
     original = settings().blob_root
     settings().blob_root = Path(snap["blob_directory"])
     external = QdrantIndex()
@@ -197,16 +198,19 @@ def run(output, controls_only=False):
                         provider_calls=0,
                     ),
                 )
-                ablations(
-                    dataset,
-                    bindings,
-                    store,
-                    ArtifactRef(
-                        id="e5-restored-config",
-                        version="1",
-                        sha256=digest(load(RUN / "attempt-01/configuration.json")),
-                    ),
-                )
+                if work is not None:
+                    work(dataset, bindings, store, owner, external)
+                else:
+                    ablations(
+                        dataset,
+                        bindings,
+                        store,
+                        ArtifactRef(
+                            id="e5-restored-config",
+                            version="1",
+                            sha256=digest(load(RUN / "attempt-01/configuration.json")),
+                        ),
+                    )
             finally:
                 cleanup_indices(owner, jobs, before, external.client, store)
         store.write("finished", dict(database_dropped=True, collections_restored_to=before, provider_calls=0))

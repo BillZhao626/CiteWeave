@@ -1,0 +1,110 @@
+"""Finite native Function Calling loop; exact proposals and final citation validation."""
+
+import json
+from dataclasses import dataclass
+
+from citeweave.agent_tools import ReadOnlyTools, tool_schemas
+from citeweave.answering import REFUSAL, validate_citations
+from citeweave.settings import ROOT
+
+DIRECT = "我可以在授权文档内检索证据、查看文档元数据和读取精确证据片段。"
+
+
+@dataclass(frozen=True)
+class LoopOutcome:
+    status: str
+    answer: str | None = None
+    citations: tuple = ()
+    error: str | None = None
+
+
+def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6):
+    messages = [
+        dict(role="system", content=(ROOT / "prompts/agent-a0-v1.txt").read_text("utf8")),
+        dict(role="user", content=json.dumps(request.model_dump(mode="json"), ensure_ascii=False)),
+    ]
+    seen_ids, repeats, tool_count = set(), 0, 0
+    for step in range(max_decisions):
+        body = dict(
+            model="deepseek-flash",
+            thinking={"type": "disabled"},
+            stream=False,
+            max_tokens=1024,
+            messages=messages,
+            tools=tool_schemas(),
+            tool_choice="auto",
+        )
+        response = decision(body, step)
+        choices = response.get("choices", [])
+        if len(choices) != 1 or choices[0].get("finish_reason") not in {"stop", "tool_calls"}:
+            return LoopOutcome("FAILED", error="agent_decision_incomplete")
+        message = choices[0].get("message", {})
+        calls, text = message.get("tool_calls"), message.get("content")
+        if calls is None:
+            calls = []
+        if not isinstance(calls, list):
+            return LoopOutcome("FAILED", error="agent_decision_invalid")
+        if message.get("role") != "assistant" or (text is not None and not isinstance(text, str)):
+            return LoopOutcome("FAILED", error="agent_decision_invalid")
+        record(
+            dict(
+                kind="model_decision",
+                step=step,
+                raw_message=message,
+                finish_reason=choices[0]["finish_reason"],
+            )
+        )
+        if not calls:
+            if choices[0]["finish_reason"] != "stop" or not text:
+                return LoopOutcome("FAILED", error="agent_empty_answer")
+            if text == REFUSAL:
+                return LoopOutcome("REFUSED", text)
+            if text == DIRECT and tool_count == 0:
+                return LoopOutcome("COMPLETED", text)
+            try:
+                selected = tuple(validate_citations(text, tuple(tools.citations.values())))
+                if not selected:
+                    raise ValueError("agent_documentary_citations_required")
+            except ValueError:
+                return LoopOutcome("FAILED", error="agent_final_citation_invalid")
+            return LoopOutcome("COMPLETED", text, selected)
+        if not isinstance(calls, list) or not 1 <= len(calls) <= max_tools - tool_count:
+            return LoopOutcome("LIMIT", error="agent_tool_limit")
+        if choices[0]["finish_reason"] != "tool_calls":
+            return LoopOutcome("FAILED", error="agent_decision_invalid")
+        for call in calls:
+            if (
+                not isinstance(call, dict)
+                or set(call) != {"id", "type", "function"}
+                or call["type"] != "function"
+                or not isinstance(call["id"], str)
+                or not 0 < len(call["id"]) <= 200
+                or call["id"] in seen_ids
+                or not isinstance(call["function"], dict)
+                or set(call["function"]) != {"name", "arguments"}
+                or not isinstance(call["function"]["name"], str)
+            ):
+                return LoopOutcome("FAILED", error="agent_call_identity_invalid")
+            seen_ids.add(call["id"])
+        messages.append(dict(role="assistant", content=text, tool_calls=calls))
+        for call in calls:
+            tool_count += 1
+            record(dict(kind="tool_started", step=step, proposal=call))
+            result = tools.execute(call)
+            observed = ReadOnlyTools.observation(result)
+            record(
+                dict(
+                    kind="tool_result",
+                    step=step,
+                    proposal=call,
+                    result=result.model_dump(mode="json"),
+                    model_observation=observed,
+                )
+            )
+            repeats += result.status == "REPLAY"
+            if repeats:
+                return LoopOutcome("LIMIT", error="agent_repeated_call")
+            if result.status in {"DENIED", "TIMEOUT", "ERROR"}:
+                return LoopOutcome("FAILED", error=result.error_code)
+            messages.append(dict(role="tool", tool_call_id=call["id"], content=observed))
+    return LoopOutcome("LIMIT", error="agent_decision_limit")

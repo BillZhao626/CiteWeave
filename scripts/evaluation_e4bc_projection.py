@@ -399,6 +399,8 @@ def review_plan(archive, identity, rubric, output, packet):
         origin="REAL_E4BC",
         gold_packet=packet,
     )
+    if output is None:
+        return plan
     for name, value in (
         ("review-plan", plan),
         ("human-form", answer_form(plan)),

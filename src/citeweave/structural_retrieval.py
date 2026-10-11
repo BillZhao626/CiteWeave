@@ -323,6 +323,7 @@ class StructuralRetriever:
                     parent_expansion=self.parent_expansion,
                     fallback_line_continuation=settings().structural_fallback_line_continuation,
                     fallback_paragraph_completion=settings().structural_fallback_paragraph_completion,
+                    paragraph_budget_order=settings().structural_paragraph_budget_order,
                 )
             self.binding_remaining = 2 - binding_spent - (time.monotonic() - binding_started)
             return chunks, [c.model_dump(mode="json") for c in candidates.values()]

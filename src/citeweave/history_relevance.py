@@ -36,7 +36,7 @@ from citeweave.conversation_history import (
     select_history,
 )
 from citeweave.conversation_interpretation import InterpretationInput, selected_sources
-from citeweave.interpretation_format import FormatDraft, decode_format
+from citeweave.interpretation_format import FormatDraft, FormatFact, decode_format
 from citeweave.interpretation_response import record_interpretation_failure
 from citeweave.settings import ROOT, settings
 
@@ -67,6 +67,10 @@ class CandidateInput(DurableDTO):
 class RelevanceDraft(FormatDraft):
     # Required even for []: omission cannot masquerade as an explicit decision.
     relevant_sources: tuple[SourceRef, ...]
+
+
+class RelevanceTurnDraft(RelevanceDraft):
+    turn_task: FormatFact
 
 
 class CandidateHistory(DurableDTO):
@@ -147,10 +151,12 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         scope=context.request.scope.model_dump(mode="json"),
         required=[r.model_dump(mode="json") for r in context.required],
         candidate_history=payload.model_dump(mode="json"),
-        output_schema=RelevanceDraft.model_json_schema(),
+        output_schema=(
+            RelevanceTurnDraft if settings().interpretation_contract == "relevance-v3" else RelevanceDraft
+        ).model_json_schema(),
     )
     prompt_name = "conversation-interpretation-" + settings().interpretation_contract + ".txt"
-    if settings().interpretation_contract == "relevance-v2":
+    if settings().interpretation_contract in {"relevance-v2", "relevance-v3"}:
         value["identity_namespaces"] = dict(
             active_correction_item_ids=[str(e.item.id) for e in payload.working_state if e.active],
             history_source_pairs=[
@@ -163,6 +169,9 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
             compound_current_task_literal=context.request.question,
             current_values_are_verbatim=True,
         )
+        if settings().interpretation_contract == "relevance-v3":
+            value["task_contract"]["current_instruction_field"] = "turn_task"
+            value["task_contract"]["contextual_task_facts_keep_legacy_conflict_guard"] = True
     return [
         {
             "role": "system",
@@ -176,7 +185,9 @@ def resolve_response(raw: str, *, context: InterpretationInput, candidates: Cand
     try:
         candidates.validate_for(context)
         try:
-            wire = RelevanceDraft.model_validate_json(raw)
+            wire = (
+                RelevanceTurnDraft if settings().interpretation_contract == "relevance-v3" else RelevanceDraft
+            ).model_validate_json(raw)
         except ValidationError as exc:
             raise CoreConflict("interpretation_format_schema") from exc
         chosen = set(wire.relevant_sources)
@@ -199,6 +210,8 @@ def resolve_response(raw: str, *, context: InterpretationInput, candidates: Cand
             *(f for a in wire.ambiguities for f in a.candidates),
         )
         origins = {f.origin.source for f in facts if f.origin.type != "current"}
+        if isinstance(wire, RelevanceTurnDraft) and wire.turn_task.origin.type != "current":
+            raise CoreConflict("interpretation_turn_task_origin")
         items = {e.item.id: e for e in candidates.history.state_projection}
         correction_sources = {items[c.item_id].introduced_by for c in wire.corrections if c.item_id in items}
         if not origins <= chosen or not chosen <= origins | correction_sources:
@@ -218,7 +231,11 @@ def resolve_response(raw: str, *, context: InterpretationInput, candidates: Cand
         final_context = context.model_copy(update={"history": resolved})
         # Strip only the declared relevance field; the existing converter and
         # semantic validator still reject unsupported facts/rewrites/corrections.
-        draft = decode_format(wire.model_dump_json(exclude={"relevant_sources"}), final_context)
+        draft = decode_format(
+            wire.model_dump_json(exclude={"relevant_sources"}),
+            final_context,
+            turn_tasks=isinstance(wire, RelevanceTurnDraft),
+        )
         selected_sources(final_context)
         return final_context, draft, wire
     except ValueError as exc:

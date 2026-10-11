@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/v1/agent-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Agent */
+        post: operations["start_agent_v1_agent_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Agent */
+        get: operations["read_agent_v1_agent_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-runs/{run_id}/terminate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Terminate Agent */
+        post: operations["terminate_agent_v1_agent_runs__run_id__terminate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/evaluation-workspace": {
         parameters: {
             query?: never;
@@ -864,6 +915,83 @@ export interface components {
             created_at: string;
             /** Result */
             result: components["schemas"]["ClarificationResult"] | components["schemas"]["InsufficientResult"] | components["schemas"]["DocumentaryAnswer"];
+        };
+        /** AgentRequest */
+        AgentRequest: {
+            /** Goal */
+            goal: string;
+            scope: components["schemas"]["AgentScope"];
+        };
+        /**
+         * AgentScope
+         * @description Distinct OpenAPI name preserves the existing evidence Scope identity.
+         */
+        AgentScope: {
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /** Version Ids */
+            version_ids: string[];
+        };
+        /** AgentView */
+        AgentView: {
+            /**
+             * Revision
+             * @default agent-a0-v1
+             * @constant
+             */
+            revision: "agent-a0-v1";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            request: components["schemas"]["AgentRequest"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "RUNNING" | "COMPLETED" | "REFUSED" | "FAILED" | "UNKNOWN" | "LIMIT";
+            /** Stage */
+            stage: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Deadline
+             * Format: date-time
+             */
+            deadline: string;
+            /** Final Answer */
+            final_answer: string | null;
+            /**
+             * Citations
+             * @default []
+             */
+            citations: components["schemas"]["Citation"][];
+            /** Error Code */
+            error_code: string | null;
+            /** Trace */
+            trace: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Provider
+             * @default []
+             */
+            provider: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Semantic Support
+             * @default NOT_ASSESSED
+             * @constant
+             */
+            semantic_support: "NOT_ASSESSED";
         };
         /** Answer */
         Answer: {
@@ -3656,6 +3784,103 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    start_agent_v1_agent_runs_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_agent_v1_agent_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    terminate_agent_v1_agent_runs__run_id__terminate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     evaluation_workspace_v1_evaluation_workspace_get: {
         parameters: {
             query?: never;

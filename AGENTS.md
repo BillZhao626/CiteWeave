@@ -11,6 +11,7 @@
 - Test meaningful risks: migrations, scope, idempotency, state transitions, partial indexing, worker loss, citation identity. Run backend lint/format/tests and frontend lint/typecheck/build. Report real failures/skips and synthetic-data limits.
 - Record architecture changes in ADRs with alternatives and migration impact. Avoid unrelated refactors, invented reliability/performance claims, infinite retries and swallowed errors.
 - All changes stay here. Preserve old RAGFlow containers/volumes and keep them stopped. Do not run global Docker prune/reset.
+- Every Owner-facing HTML review must have same-receipt full readable Markdown, structured JSON, hash manifest and portable ZIP beside it. Include all planned states, exact actual inputs/answers/contexts/tool traces and missing assessments; never substitute summaries, Gold or unseen context for actual output. Verify cross-format identities, byte hashes and portable relative links; keep sensitive/raw materials Git-ignored and export only authorized content.
 
 ## Task navigation
 

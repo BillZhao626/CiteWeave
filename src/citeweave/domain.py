@@ -319,6 +319,14 @@ class ProviderPhaseRow(Stamp, Base):
             name="ck_provider_retry_classification",
         ),
         UniqueConstraint("logical_key", "phase_attempt"),
+        CheckConstraint(
+            "agent_run_id IS NULL OR (conversation_run_id IS NULL AND query_run_id IS NULL "
+            "AND eval_run_id IS NULL AND case_id IS NULL AND phase='agent-decision' "
+            "AND phase_attempt=1 AND transport_limit=1 AND authorization_id IS NOT NULL "
+            "AND authorization_deadline IS NOT NULL AND request_hash IS NOT NULL "
+            "AND input_tokens > 0 AND output_tokens > 0 AND reserved_yuan > 0)",
+            name="ck_provider_agent_owner",
+        ),
         # Existing 0008 constraints, now also represented in ORM metadata.
         ForeignKeyConstraint(
             ["eval_run_id", "case_id"], ["cw2_eval_cases.eval_run_id", "cw2_eval_cases.case_id"]
@@ -357,6 +365,7 @@ class ProviderPhaseRow(Stamp, Base):
     case_id: Mapped[str | None] = mapped_column(String(80))
     query_run_id: Mapped[UUID | None] = mapped_column(ForeignKey("cw1_query_runs.id"))
     conversation_run_id: Mapped[UUID | None] = mapped_column(ForeignKey("cw5_runs.id"))
+    agent_run_id: Mapped[UUID | None] = mapped_column(ForeignKey("cw6_agent_runs.id"))
     provider: Mapped[str | None] = mapped_column(String(80))
     model: Mapped[str | None] = mapped_column(String(160))
     price_revision: Mapped[str | None] = mapped_column(String(100))

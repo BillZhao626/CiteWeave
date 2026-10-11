@@ -1,0 +1,406 @@
+"""PostgreSQL lifecycle and existing Provider ledger guard every Agent send."""
+
+import hashlib
+import json
+import time
+from datetime import timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+import httpx
+from fastapi import HTTPException
+from sqlalchemy import func, select, text
+
+from citeweave.agent_contract import AgentRequest, AgentView
+from citeweave.agent_models import AgentRunRow
+from citeweave.agent_runtime import run_loop
+from citeweave.agent_tools import TOOL_REVISION, ReadOnlyTools, tool_schemas
+from citeweave.catalog import fingerprint
+from citeweave.conversations import _scope
+from citeweave.costs import RATE_CARD, estimated_cost, maximum_cost
+from citeweave.db import transaction
+from citeweave.domain import ChunkRow, ProviderEventRow, ProviderPhaseRow
+from citeweave.evaluation.foundation.database_safety import require_owned_database
+from citeweave.evidence import Block, resolve_span
+from citeweave.provider_accounting import request_hash, serialize_request
+from citeweave.schemas import Citation
+from citeweave.settings import ROOT, settings
+
+
+class AgentTransportError(Exception):
+    def __init__(self, code, known_not_sent=False):
+        self.code, self.known_not_sent = code, known_not_sent
+        super().__init__(code)
+
+
+class DeepSeekFunctions:
+    def __init__(self, transport=None):
+        self.transport = transport
+
+    def complete(self, body, *, before_send, timeout):
+        key = settings().deepseek_api_key.get_secret_value()
+        if not key:
+            raise AgentTransportError("llm_key_missing", True)
+        before_send()
+        started = time.monotonic()
+        try:
+            with httpx.Client(
+                transport=self.transport,
+                trust_env=False,
+                timeout=httpx.Timeout(timeout, connect=min(5, timeout)),
+            ) as client:
+                with client.stream(
+                    "POST",
+                    "https://api.deepseek.com/chat/completions",
+                    headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+                    content=serialize_request(body),
+                ) as response:
+                    if response.status_code != 200:
+                        raise AgentTransportError(
+                            "llm_http_" + str(response.status_code),
+                            response.status_code in {400, 401, 403, 429},
+                        )
+                    chunks, size = [], 0
+                    for chunk in response.iter_bytes():
+                        if time.monotonic() - started > timeout:
+                            raise AgentTransportError("agent_transport_timeout_unknown")
+                        size += len(chunk)
+                        if size > 65536:
+                            raise AgentTransportError("agent_provider_output_limit")
+                        chunks.append(chunk)
+                    return json.loads(b"".join(chunks))
+        except httpx.ConnectError:
+            raise AgentTransportError("llm_connection_failed", True) from None
+        except (httpx.HTTPError, ValueError):
+            raise AgentTransportError("agent_transport_unknown") from None
+
+
+class AgentService:
+    def __init__(
+        self, *, retriever, budget, source_identity, provider=None, max_tasks=6, identity_guard=None
+    ):
+        self.retriever, self.budget = retriever, budget
+        self.provider = provider or DeepSeekFunctions()
+        self.source_identity, self.max_tasks = source_identity, max_tasks
+        self.identity_guard = identity_guard or (lambda: None)
+        self.configuration = dict(
+            revision="agent-a0-v1",
+            source=source_identity,
+            tools=TOOL_REVISION,
+            tool_schema_sha256=fingerprint(tool_schemas()),
+            prompt_sha256=hashlib.sha256((ROOT / "prompts/agent-a0-v1.txt").read_bytes()).hexdigest(),
+            max_decisions=4,
+            max_tools=6,
+            max_input_tokens=32000,
+            max_output_tokens=1024,
+            input_accounting="utf8_request_bytes_plus_2048_conservative_v1",
+            max_yuan="0.35",
+            timeout_seconds=90,
+            price_revision=RATE_CARD,
+            campaign=fingerprint(budget.grant.model_dump(mode="json")),
+        )
+
+    def _row(self, db, workspace, identity, *, active=False, owner=None):
+        require_owned_database(db.connection())
+        row = db.scalar(
+            select(AgentRunRow)
+            .where(AgentRunRow.id == identity, AgentRunRow.workspace_id == workspace)
+            .with_for_update()
+        )
+        if row is None:
+            raise HTTPException(404, "agent_run_not_found")
+        if active:
+            if (
+                row.status != "RUNNING"
+                or row.owner != owner
+                or row.deadline <= db.scalar(select(func.clock_timestamp()))
+            ):
+                raise ValueError("agent_owner_or_deadline_lost")
+            if row.configuration != self.configuration:
+                raise ValueError("agent_configuration_changed")
+            _scope(db, workspace, AgentRequest.model_validate(row.request).scope, current=True)
+        return row
+
+    def submit(self, workspace, request, key):
+        request = AgentRequest.model_validate(request.model_dump(mode="json"))
+        if not key or len(key) > 128:
+            raise HTTPException(422, "agent_idempotency_key_required")
+        with transaction() as db:
+            require_owned_database(db.connection())
+            db.execute(text("SELECT pg_advisory_xact_lock(17702206)"))
+            _scope(db, workspace, request.scope, current=True)
+            old = db.scalar(
+                select(AgentRunRow).where(AgentRunRow.workspace_id == workspace, AgentRunRow.key == key)
+            )
+            if old:
+                if old.fingerprint != fingerprint(request.model_dump(mode="json")):
+                    raise HTTPException(409, "agent_idempotency_conflict")
+                identity, fresh = old.id, False
+            else:
+                count = db.scalar(select(func.count()).select_from(AgentRunRow))
+                if count >= self.max_tasks:
+                    raise HTTPException(429, "agent_task_limit")
+                now = db.scalar(select(func.clock_timestamp()))
+                row = AgentRunRow(
+                    workspace_id=workspace,
+                    key=key,
+                    fingerprint=fingerprint(request.model_dump(mode="json")),
+                    request=request.model_dump(mode="json"),
+                    configuration=self.configuration,
+                    owner=uuid4(),
+                    deadline=min(now + timedelta(seconds=90), self.budget.grant.expires_at),
+                    max_yuan=Decimal("0.35"),
+                    trace=[],
+                )
+                db.add(row)
+                db.flush()
+                identity, fresh = row.id, True
+        return self.read(workspace, identity), fresh
+
+    def read(self, workspace, identity):
+        with transaction() as db:
+            row = self._row(db, workspace, identity)
+            _scope(db, workspace, AgentRequest.model_validate(row.request).scope)
+            phases = list(
+                db.scalars(
+                    select(ProviderPhaseRow)
+                    .where(ProviderPhaseRow.agent_run_id == identity)
+                    .order_by(ProviderPhaseRow.created_at)
+                )
+            )
+            result = row.result or {}
+            return AgentView(
+                id=row.id,
+                request=AgentRequest.model_validate(row.request),
+                status=row.status,
+                stage=row.stage,
+                created_at=row.created_at,
+                deadline=row.deadline,
+                final_answer=result.get("answer"),
+                citations=tuple(Citation.model_validate(c) for c in result.get("citations", [])),
+                error_code=row.error_code,
+                trace=tuple(row.trace),
+                provider=tuple(
+                    dict(
+                        id=str(p.id),
+                        state=p.state,
+                        request_hash=p.request_hash,
+                        result_hash=p.result_hash,
+                        usage=p.usage,
+                        reserved_yuan=str(p.reserved_yuan),
+                        estimated_yuan=str(p.estimated_yuan) if p.estimated_yuan is not None else None,
+                        error_code=p.error_code,
+                    )
+                    for p in phases
+                ),
+            )
+
+    def terminate(self, workspace, identity):
+        with transaction() as db:
+            row = self._row(db, workspace, identity)
+            if row.status == "RUNNING":
+                if row.deadline > db.scalar(select(func.clock_timestamp())):
+                    raise HTTPException(409, "agent_deadline_not_elapsed")
+                phases = list(
+                    db.scalars(select(ProviderPhaseRow).where(ProviderPhaseRow.agent_run_id == identity))
+                )
+                uncertain = any(p.state in {"DISPATCHED", "UNKNOWN"} for p in phases)
+                for p in phases:
+                    if p.state == "DISPATCHED":
+                        p.state, p.outcome, p.error_code = "UNKNOWN", "unknown", "agent_worker_lost"
+                row.status, row.stage, row.error_code = (
+                    ("UNKNOWN" if uncertain else "FAILED"),
+                    "terminated",
+                    "agent_interrupted_no_reissue",
+                )
+                row.completed_at = db.scalar(select(func.clock_timestamp()))
+        return self.read(workspace, identity)
+
+    def execute(self, workspace, identity):
+        with transaction() as db:
+            row = self._row(db, workspace, identity)
+            if row.status != "RUNNING" or row.stage != "admitted":
+                return
+            owner, request = row.owner, AgentRequest.model_validate(row.request)
+            self._row(db, workspace, identity, active=True, owner=owner)
+            row.stage = "deciding"
+
+        def record(event):
+            with transaction() as db:
+                row = self._row(db, workspace, identity, active=True, owner=owner)
+                if len(serialize_request(row.trace + [event])) > 2_000_000:
+                    raise ValueError("agent_trace_limit")
+                row.trace = row.trace + [event]
+                row.stage = event["kind"]
+
+        tools = ReadOnlyTools(workspace, request.scope, self.retriever)
+        try:
+            outcome = run_loop(
+                request,
+                tools,
+                lambda body, step: self.decision(workspace, identity, owner, body, step, record),
+                record,
+            )
+            with transaction() as db:
+                row = self._row(db, workspace, identity, active=True, owner=owner)
+                for c in outcome.citations:
+                    atom = db.get(ChunkRow, c.evidence_id)
+                    if not atom or atom.version_id != c.document_version_id:
+                        raise ValueError("agent_final_source_unavailable")
+                    resolve_span(c.span, Block.model_validate(atom.block), c.span.scope)
+                row.status, row.stage, row.error_code = outcome.status, "terminal", outcome.error
+                row.result = dict(
+                    answer=outcome.answer, citations=[c.model_dump(mode="json") for c in outcome.citations]
+                )
+                row.completed_at = db.scalar(select(func.clock_timestamp()))
+        except Exception:
+            with transaction() as db:
+                row = self._row(db, workspace, identity)
+                if row.status == "RUNNING" and row.owner == owner:
+                    phases = list(
+                        db.scalars(select(ProviderPhaseRow).where(ProviderPhaseRow.agent_run_id == identity))
+                    )
+                    uncertain = any(p.state in {"DISPATCHED", "UNKNOWN"} for p in phases)
+                    row.status = "UNKNOWN" if uncertain else "FAILED"
+                    row.stage, row.error_code = (
+                        "terminal",
+                        "agent_execution_unknown" if uncertain else "agent_execution_failed",
+                    )
+                    row.completed_at = db.scalar(select(func.clock_timestamp()))
+
+    def decision(self, workspace, identity, owner, body, step, record):
+        self.identity_guard()
+        wire, h = serialize_request(body), request_hash(body)
+        inputs = len(wire) + 2048
+        if inputs > 32000 or body["max_tokens"] != 1024:
+            raise ValueError("agent_request_budget")
+        cost, call_id = maximum_cost(inputs, 1024), "agent-" + str(identity) + "-" + str(step)
+        with transaction() as db:
+            row = self._row(db, workspace, identity, active=True, owner=owner)
+            phases = list(
+                db.scalars(select(ProviderPhaseRow).where(ProviderPhaseRow.agent_run_id == identity))
+            )
+            if (
+                len(phases) >= 4
+                or any(p.state in {"DISPATCHED", "UNKNOWN", "PREPARED"} for p in phases)
+                or sum((p.reserved_yuan for p in phases), Decimal(0)) + cost > row.max_yuan
+            ):
+                raise ValueError("agent_provider_budget_or_unknown")
+            phase = ProviderPhaseRow(
+                agent_run_id=identity,
+                logical_key=call_id,
+                phase="agent-decision",
+                phase_attempt=1,
+                owner=owner,
+                fence=1,
+                provider="deepseek",
+                model="deepseek-flash",
+                price_revision=RATE_CARD,
+                authorization_id=uuid4(),
+                authorization_deadline=row.deadline,
+                input_tokens=inputs,
+                output_tokens=1024,
+                prompt_revision="agent-a0-v1",
+                request_hash=h,
+                reserved_at=db.scalar(select(func.clock_timestamp())),
+                reserved_yuan=cost,
+                transport_limit=1,
+            )
+            db.add(phase)
+            db.flush()
+            pid, deadline = phase.id, row.deadline
+        record(
+            dict(
+                kind="model_request",
+                step=step,
+                provider_phase_id=str(pid),
+                request_sha256=h,
+                body=body,
+                wire_body=wire.decode("utf8"),
+                reserved_input_tokens=inputs,
+                reserved_yuan=str(cost),
+            )
+        )
+        reserved = dispatched = False
+
+        def before_send():
+            nonlocal reserved, dispatched
+            self.identity_guard()
+            self.budget.reserve(
+                call_id=call_id,
+                task_id=str(identity),
+                request_sha256=h,
+                input_tokens=inputs,
+                output_tokens=1024,
+                pilot=True,
+            )
+            reserved = True
+            with transaction() as db:
+                self._row(db, workspace, identity, active=True, owner=owner)
+                p = db.get(ProviderPhaseRow, pid)
+                if p.state != "PREPARED":
+                    raise ValueError("agent_duplicate_dispatch")
+                p.state, p.outcome, p.transport_attempt = "DISPATCHED", "unknown", 1
+                p.dispatched_at = db.scalar(select(func.clock_timestamp()))
+            self.budget.transition(call_id, "DISPATCHED")
+            dispatched = True
+
+        try:
+            with transaction() as db:
+                now = db.scalar(select(func.clock_timestamp()))
+            response = self.provider.complete(
+                body, before_send=before_send, timeout=max(0.1, min(25, (deadline - now).total_seconds()))
+            )
+            if not dispatched or not isinstance(response, dict):
+                raise AgentTransportError("agent_invalid_transport")
+            usage = response.get("usage")
+            if (
+                not isinstance(usage, dict)
+                or type(usage.get("prompt_tokens")) is not int
+                or type(usage.get("completion_tokens")) is not int
+                or not 0 <= usage["prompt_tokens"] <= inputs
+                or not 0 <= usage["completion_tokens"] <= 1024
+            ):
+                raise AgentTransportError("provider_usage_exceeded_authorization")
+            rh = hashlib.sha256(serialize_request(response)).hexdigest()
+            with transaction() as db:
+                self._row(db, workspace, identity, active=True, owner=owner)
+                p = db.get(ProviderPhaseRow, pid)
+                if p.state != "DISPATCHED":
+                    raise AgentTransportError("agent_late_result_rejected")
+                p.state, p.outcome, p.result, p.result_hash = "COMPLETED", "known", [response], rh
+                p.usage, p.request_id, p.estimated_yuan = usage, response.get("id"), estimated_cost(usage)
+            self.budget.transition(call_id, "COMPLETED", response_sha256=rh, usage=usage)
+            record(
+                dict(
+                    kind="model_response",
+                    step=step,
+                    provider_phase_id=str(pid),
+                    response=response,
+                    wire_response=serialize_request(response).decode("utf8"),
+                    response_sha256=rh,
+                )
+            )
+            return response
+        except Exception as exc:
+            known = isinstance(exc, AgentTransportError) and exc.known_not_sent
+            code = exc.code if isinstance(exc, AgentTransportError) else "agent_transport_unknown"
+            state = "REJECTED" if known or not dispatched else "UNKNOWN"
+            with transaction() as db:
+                p = db.get(ProviderPhaseRow, pid)
+                if p.state in {"PREPARED", "DISPATCHED"}:
+                    p.state, p.outcome, p.error_code = (
+                        state,
+                        "known_not_executed" if state == "REJECTED" else "unknown",
+                        code,
+                    )
+                    db.add(
+                        ProviderEventRow(
+                            phase_id=pid, kind="agent_transport_terminated", detail=dict(error_code=code)
+                        )
+                    )
+            if reserved:
+                self.budget.transition(
+                    call_id, "KNOWN_NOT_SENT" if known or not dispatched else "UNKNOWN", error_code=code
+                )
+            raise

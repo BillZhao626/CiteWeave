@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from typing import Literal, Protocol
 from uuid import UUID
 
+from pydantic import SerializeAsAny
+
 from citeweave.answering import REFUSAL, validate_citations
 from citeweave.catalog import fingerprint
 from citeweave.conversation_contract import (
@@ -53,7 +55,7 @@ class GenerationContext(DurableDTO):
     run_id: UUID
     original_question: str
     retrieval_query: str
-    interpretation: InterpretationResult
+    interpretation: SerializeAsAny[InterpretationResult]
     history: tuple[IntentHistory, ...]
     working_state: tuple[StateEntry, ...]
     evidence: CurrentEvidence

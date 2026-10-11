@@ -99,6 +99,11 @@ class InterpretationDraft(DurableDTO):
     corrections: tuple[StateCorrection, ...] = ()
 
 
+class InterpretationTurnDraft(InterpretationDraft):
+    # Versioned extension; legacy DTO bytes and schema remain unchanged.
+    turn_task: IntentFact
+
+
 class InterpretationInput(DurableDTO):
     conversation_id: UUID
     turn_id: UUID
@@ -127,6 +132,10 @@ class InterpretationResult(DurableDTO):
     delta: ResolvedConversationDelta
     delta_identity: str
     control_result: ProducedResult | None
+
+
+class InterpretationTurnResult(InterpretationResult):
+    turn_task: IntentFact
 
 
 class Interpreter(Protocol):
@@ -205,7 +214,16 @@ def interpret(
         input_mode = "injected_interpreter"
         draft = interpreter.interpret(context)
     # Validate even injected objects; model_copy is not a validation boundary.
-    draft = InterpretationDraft.model_validate(draft.model_dump(mode="json"))
+    draft_type = (
+        InterpretationTurnDraft if isinstance(draft, InterpretationTurnDraft) else InterpretationDraft
+    )
+    draft = draft_type.model_validate(draft.model_dump(mode="json"))
+    if isinstance(draft, InterpretationTurnDraft):
+        task = draft.turn_task
+        if task.kind != "task" or task.source is not None or task.state_item_id is not None:
+            raise CoreConflict("interpretation_turn_task_origin")
+        if _span(context, task.span) != task.value or task.value != context.request.question:
+            raise CoreConflict("interpretation_turn_task_literal")
     for term in context.required:
         if term.value not in context.request.question:
             raise CoreConflict("interpretation_required_term_invalid")
@@ -450,7 +468,11 @@ def interpret(
         delta,
     )
     all_used = used | {r.target for r in relations}
-    return InterpretationResult(
+    result_type = (
+        InterpretationTurnResult if isinstance(draft, InterpretationTurnDraft) else InterpretationResult
+    )
+    return result_type(
+        **({"turn_task": draft.turn_task} if isinstance(draft, InterpretationTurnDraft) else {}),
         mode=mode,
         input_mode=input_mode,
         original_question=context.request.question,

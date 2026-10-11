@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -34,6 +34,7 @@ def create_app(
     *,
     conversation_runtime: ConversationalRuntime | None = None,
     evaluation_root: Path | None = None,
+    agent_runtime=None,
 ):
     admin_token = admin_token or settings().admin_token.get_secret_value()
     workspace_id = workspace_id or settings().workspace_id
@@ -82,6 +83,34 @@ def create_app(
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             origin_ok(request)
         return workspace_id
+
+    from citeweave.agent_contract import AgentRequest, AgentView
+
+    def agent_service():
+        if agent_runtime is None:
+            raise HTTPException(503, "agent_runtime_not_authorized")
+        return agent_runtime
+
+    @app.post("/v1/agent-runs", response_model=AgentView, status_code=202)
+    def start_agent(
+        body: AgentRequest,
+        background: BackgroundTasks,
+        idempotency_key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128),
+        workspace=Depends(principal),
+    ):
+        service = agent_service()
+        view, fresh = service.submit(workspace, body, idempotency_key)
+        if fresh:
+            background.add_task(service.execute, workspace, view.id)
+        return view
+
+    @app.get("/v1/agent-runs/{run_id}", response_model=AgentView)
+    def read_agent(run_id: UUID, workspace=Depends(principal)):
+        return agent_service().read(workspace, run_id)
+
+    @app.post("/v1/agent-runs/{run_id}/terminate", response_model=AgentView)
+    def terminate_agent(run_id: UUID, workspace=Depends(principal)):
+        return agent_service().terminate(workspace, run_id)
 
     from citeweave.evaluation.foundation.workspace import WorkspaceSnapshot, read_snapshot
 

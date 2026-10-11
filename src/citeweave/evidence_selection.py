@@ -1,6 +1,7 @@
 """Whole-atom seed selection and bounded, confidence-aware Parent projection."""
 
 import json
+from fractions import Fraction
 
 from citeweave.query_evidence import EvidencePack, PackSpan, SourceCoverage
 from citeweave.trace import network_timeout
@@ -88,6 +89,7 @@ def select_evidence(
     parent_expansion=True,
     fallback_line_continuation=False,
     fallback_paragraph_completion=False,
+    paragraph_budget_order=False,
 ):
     snapshot = repository.snapshot
     # Reuse this run's already verified seed atoms. Read expansion atoms only
@@ -302,7 +304,40 @@ def select_evidence(
             from citeweave.fallback_continuation import fallback_continuation
             from citeweave.fallback_paragraph import paragraph_completion
 
-            for identity in seeds:
+            completion_seeds = list(seeds)
+            if paragraph_budget_order and fallback_paragraph_completion:
+                # Prefer completing groups already most represented by ranked
+                # seeds, then incremental cost and seed rank. No query/Gold.
+                groups = {i: paragraph_completion(children[i], neighbors, atoms) for i in seeds}
+                group_chars = {i: union_chars(atoms[e] for e in groups[i]) for i in seeds}
+                costs = {
+                    i: union_chars(atoms[e] for e in merge_atoms(seed_ids, groups[i], atoms)[0]) - seed_chars
+                    for i in seeds
+                }
+                represented = {i: group_chars[i] - costs[i] for i in seeds}
+                completion_seeds.sort(
+                    key=lambda i: (
+                        -Fraction(represented[i], group_chars[i] or 1),
+                        costs[i],
+                        seeds.index(i),
+                    )
+                )
+                decisions.append(
+                    dict(
+                        reason="whole_group_seed_density_order",
+                        seed_order=completion_seeds,
+                        groups=[
+                            dict(
+                                seed_child_id=i,
+                                group_chars=group_chars[i],
+                                seed_covered_chars=represented[i],
+                                incremental_chars=costs[i],
+                            )
+                            for i in completion_seeds
+                        ],
+                    )
+                )
+            for identity in completion_seeds:
                 child = children[identity]
                 neighbor = next(
                     (

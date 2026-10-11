@@ -1,4 +1,54 @@
-# Current task — E5-B RAG Quality / A0 Read-Only Agent (2026-10-11)
+# Current task — A0.1 Native Agent Tool Loop Recovery (2026-10-11)
+
+**A01_REAL_NATIVE_E2E_VERIFIED / ENGINEERING_EXECUTION_COMPLETE /
+FOCUSED_QUALITY_AI_PROVISIONAL / SCIENCE_PENDING.** See
+[report](docs/EVALUATION_A01_REPORT.md), [state](docs/EVALUATION_A01_STATE.json),
+[plan](docs/EVALUATION_A01_PLAN.md) and [ADR0045](docs/adr/0045-native-agent-loop-recovery-and-judge-consistency.md).
+Baseline1746514; local `codex/v03-a01-native-recovery`; actual paid source
+`5a852f1e52ed431811d87431a788e0ab7ae0fed4`, delivery engineering
+`c6b4876ea2a81d1fd9162bf8ee336369bf4d4c23`. Local commits only, no publication,
+business migration or default activation. Independent new8tasks/30requests/3CNY
+grant; prior E5-B states/costs/UNKNOWNs unchanged. Two pre-admission setup failures
+retained, zero paid requests in those attempts; actual attempt03 executes all8.
+
+Actual8Agent:5COMPLETED/1REFUSED/2FAILED(expected safety)/0UNKNOWN/0NOT_RUN/0SKIPPED.
+Native11proposals/11actual tools/9OK/1DENIED/1ERROR;9observations sent exactly onward.
+Explicit and autonomous MUST each2real decisions, search+metadata+2spans then
+final3decisions;4documentary finals/1direct/1refusal. Real native observation-to-final
+is verified, not an offline replay. Model/Tool/Agent/semantic states remain distinct;
+Human0/newJudge0/CoreA4MISSING, AI provisional only, sciencePENDING.
+
+All14Provider requestsCOMPLETED;23367input/1866output tokens; estimate0.01891420CNY,
+conservative0.317980CNY vs3CNY; actualbillUNAVAILABLE. Eight-task cap exhausted,
+unused request/money ceilings authorize no new tasks or automatic restart.
+Raw UTF8/canonical wire identities and normalized tool DTOs retained; assistant
+continuation and tool_call_id/content/usage binds verified. Delivery repairs explicit
+worker-loss UNKNOWN journal synchronization, including interrupted PG→journal
+recovery, without external retry or new Agent ledger.
+
+SHOULD provider-free reconstruction matches both actual predecessor projections;
+old forged topics rejected, real constraint inherit/factless clarify/current explicit
+RFC2119 instruction legal, no new SHOULD model answer/Generation. Judge necessary
+IETF/completeness/linked attribution contradiction diagnosed; original labels unchanged,
+no calibration. Historical native first-response replays remain provider-free.
+
+Final9gatesPASS:1305offline/474integrationdeselected/74frontend;152focused/59ownedPG,
+actual PG/API/React readback8cases with exact reloadsPASS. Final ignored
+`.runtime/evaluation/e5b/a01-20261011/view-02/` contains synchronized fiveformats,
+8Agent+3diagnostic positions/69hashes/full outputs+observations+actual contexts+
+claim proposals/missing labels; deterministic/independentZIP and2portable Chromium
+workflowsPASS. Preserve failed setup/path/browser/finalization attempts and review01.
+
+Three exact7796snapshot restores; only attempt03 sends. OwnedUUIDDB0/collections0;
+original35containers/21volumes and exact finalstopped states match, modelownedPIDs
+absent/OS18081listeners0. HTTP closure probeConnectTimeout explicitly inconclusive.
+2742historical small-receipt hashes unchanged; known configured-secret scan clean
+with stated text/binary limits. Historical DB recoveryPARTIALLY_VERIFIED unchanged.
+A1 has a verified read-only loop foundation; further scope/paid execution/publication
+needs separate authority, actual Human/calibration and broader outage/injection
+coverage remain pending. Defaults remain503/off.
+
+# Previous task — E5-B RAG Quality / A0 Read-Only Agent (2026-10-11)
 
 **ENGINEERING_EXECUTION_COMPLETE / RAG_QUALITY_PARTIAL / A0_REAL_E2E_PARTIAL /
 SCIENCE_PENDING.** See [report](docs/EVALUATION_E5B_A0_REPORT.md),

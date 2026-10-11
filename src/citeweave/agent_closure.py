@@ -117,6 +117,7 @@ class ClosureTools(ResearchV2Tools):
         included.sort(key=lambda r: int(r["label"][1:]))
         return dict(
             revision="receipt-working-set-v1",
+            receipt_hash_revision="canonical-json-v1",
             necessary_subitems=re.split(r"[？?；;\n]", goal),
             completeness="NOT_AUTOMATICALLY_ASSESSED; model must identify missing subitems",
             evidence=included,
@@ -127,7 +128,15 @@ class ClosureTools(ResearchV2Tools):
                     call_id=r["result"]["call_id"],
                     tool=r["result"]["tool"],
                     status=r["result"]["status"],
-                    result_sha256=hashlib.sha256(serialize_request(r["result"])).hexdigest(),
+                    result_sha256=hashlib.sha256(
+                        json.dumps(
+                            r["result"],
+                            ensure_ascii=False,
+                            sort_keys=True,
+                            separators=(",", ":"),
+                            allow_nan=False,
+                        ).encode("utf8")
+                    ).hexdigest(),
                     non_evidence={
                         k: v
                         for k, v in r["result"]["data"].items()
@@ -140,19 +149,21 @@ class ClosureTools(ResearchV2Tools):
                             "source_sha256",
                         }
                     },
-                    omitted_fields=[
-                        k
-                        for k in r["result"]["data"]
-                        if k
-                        not in {
-                            "evidence",
-                            "adversarial_notice",
-                            "context_window",
-                            "filename",
-                            "document_version_id",
-                            "source_sha256",
-                        }
-                    ],
+                    omitted_fields=sorted(
+                        [
+                            k
+                            for k in r["result"]["data"]
+                            if k
+                            not in {
+                                "evidence",
+                                "adversarial_notice",
+                                "context_window",
+                                "filename",
+                                "document_version_id",
+                                "source_sha256",
+                            }
+                        ]
+                    ),
                     omitted_fields_reason="audit metadata retained in raw receipt; not model evidence",
                 )
                 for r in self.receipts

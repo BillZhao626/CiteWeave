@@ -72,3 +72,27 @@ def test_nonvisible_identity_cannot_be_final_support():
     tools.citations = {"id": citation()}
     with pytest.raises(ValueError, match="CITATION_ID_INVALID"):
         tools.final_answer('{"answer":"概述 [E1]","citations":["E1"]}')
+
+
+def test_receipt_hash_and_omission_order_survive_jsonb_key_reordering():
+    tools = object.__new__(ClosureTools)
+    tools.receipts = [
+        dict(
+            proposal={},
+            result=dict(
+                call_id="call",
+                tool="search_evidence",
+                status="OK",
+                data=dict(evidence=[], z="audit", a="audit"),
+            ),
+        )
+    ]
+    expected = tools.working_set("goal", 2000)
+    tools.receipts = json.loads(json.dumps(tools.receipts, sort_keys=True))
+    assert tools.working_set("goal", 2000) == expected
+
+
+def test_unrequested_but_claimed_verbatim_requires_quote_proof():
+    raw = json.dumps(dict(answer="逐字引用如下 [E1]", citations=["E1"]), ensure_ascii=False)
+    with pytest.raises(ValueError, match="VERBATIM_QUOTE_INVALID"):
+        validate_closure(raw, (citation(),))

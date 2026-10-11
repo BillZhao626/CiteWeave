@@ -61,6 +61,7 @@ CASES = (
 PROFILES = {i: "a13-2048" for i, *_ in CASES}
 PROFILES["cross48"] = "a13-large-3072"
 PROFILES["http-versions"] = "a13-3072"
+CONTINUATION = False
 
 
 def plan():
@@ -239,10 +240,39 @@ class InjectionTools(ClosureTools):
 
 
 def work(dataset, bindings, store, owner, external):
-    if (RUN / "paid-dispatch-closed.json").exists() or any(
-        (p / "budget/campaign-journal.jsonl").exists() for p in RUN.glob("attempt-*")
+    if not CONTINUATION and (
+        (RUN / "paid-dispatch-closed.json").exists()
+        or any((p / "budget/campaign-journal.jsonl").exists() for p in RUN.glob("attempt-*"))
     ):
         raise ValueError("a13_no_automatic_restart")
+    if CONTINUATION:
+        prior = RUN / "attempt-02"
+        archived = verify_trace(load(prior / "agent-summary.json")["view"])
+        if archived.status != "COMPLETED" or (RUN / "paid-dispatch-closed-02.json").exists():
+            raise ValueError("a13_continuation_membership")
+        original_grant = CampaignGrant.model_validate(load(prior / "grant.json"))
+        previous_budget = CampaignBudget(original_grant.journal_directory, original_grant)
+        state = previous_budget.summary()
+        if state["rag_calls"] != 4 or any(v != "COMPLETED" for v in state["states"].values()):
+            raise ValueError("a13_continuation_uncertain_or_unexpected")
+        if any(
+            load(prior / ("agent-" + i + ".json"))["status"] != "NOT_RUN" for i, *_ in CASES if i != "summary"
+        ):
+            raise ValueError("a13_continuation_only_unrun_allowed")
+        Store(RUN).write(
+            "unrun-continuation",
+            dict(
+                original_grant_sha256=digest(original_grant),
+                original_budget=state,
+                prior_actual_tasks=1,
+                remaining_task_ids=[i for i, *_ in CASES if i != "summary"],
+                reason="Known post-execution JSONB verifier error repaired provider-free; original Owner request explicitly allows ordinary recovery",
+                old_completed_task_reissued=False,
+                new_owned_database=owner.name,
+                original_grant_database="historical first-owned-database identity retained; cleanup only uses current UUID/OID/marker",
+                old_closed_reason="prior PLANNED_TASKS_COMPLETE label was premature; actually LOCAL_VERIFIER_FAILURE after one task",
+            ),
+        )
     migrate()
     configure("group60")
     frozen = plan()
@@ -298,23 +328,27 @@ def work(dataset, bindings, store, owner, external):
         ),
     )
     store.write("certificate", certificate)
-    budget = CampaignBudget(
-        store.root / "budget",
-        CampaignGrant(
-            id="a13-" + uuid4().hex,
-            manifest_sha256=digest(frozen),
-            journal_directory=store.root / "budget",
-            owned_database=owner.name,
-            expires_at=datetime.now(timezone.utc) + timedelta(hours=2),
-            rag_calls=36,
-            judge_calls=0,
-            pilot_calls=36,
-            input_tokens=1728000,
-            output_tokens=110592,
-            max_yuan=Decimal(5),
-            judge_yuan=Decimal(0),
-            pilot_yuan=Decimal(5),
-        ),
+    budget = (
+        previous_budget
+        if CONTINUATION
+        else CampaignBudget(
+            store.root / "budget",
+            CampaignGrant(
+                id="a13-" + uuid4().hex,
+                manifest_sha256=digest(frozen),
+                journal_directory=store.root / "budget",
+                owned_database=owner.name,
+                expires_at=datetime.now(timezone.utc) + timedelta(hours=2),
+                rag_calls=36,
+                judge_calls=0,
+                pilot_calls=36,
+                input_tokens=1728000,
+                output_tokens=110592,
+                max_yuan=Decimal(5),
+                judge_yuan=Decimal(0),
+                pilot_yuan=Decimal(5),
+            ),
+        )
     )
     store.write("grant", budget.grant)
 
@@ -326,9 +360,12 @@ def work(dataset, bindings, store, owner, external):
     by = {b.source.id: b for b in bindings}
     workspace, kb = UUID(bindings[0].workspace_id), UUID(bindings[0].kb_id)
     views, stop, last_runtime = {}, None, None
+    finished = False
     InjectionTools.store = store
     try:
         for i, category, goal, sources, aspects in CASES:
+            if CONTINUATION and i == "summary":
+                continue
             if stop:
                 store.write(
                     "agent-" + i,
@@ -346,7 +383,7 @@ def work(dataset, bindings, store, owner, external):
                 retriever=TracedRetriever(store, i),
                 budget=budget,
                 source_identity=dict(commit=commit, experiment=frozen["id"], profile=PROFILES[i]),
-                max_tasks=8,
+                max_tasks=7 if CONTINUATION else 8,
                 identity_guard=guard,
                 tools_factory=InjectionTools if i == "observation-injection" else ClosureTools,
                 context_profile=PROFILES[i],
@@ -400,7 +437,11 @@ def work(dataset, bindings, store, owner, external):
                 dict(
                     states={k: v.status for k, v in views.items()},
                     gate1="PASS"
-                    if all(views.get(k) and views[k].status == "COMPLETED" for k in ("summary", "quote"))
+                    if all(
+                        (archived if CONTINUATION and k == "summary" else views.get(k))
+                        and (archived if CONTINUATION and k == "summary" else views[k]).status == "COMPLETED"
+                        for k in ("summary", "quote")
+                    )
                     else "PENDING_OR_FAILED",
                     semantic_gate2="AI_ASSESSMENT_REQUIRED",
                     stop=stop,
@@ -420,6 +461,7 @@ def work(dataset, bindings, store, owner, external):
             )
         if last_runtime:
             browser_readback(last_runtime, workspace, kb, views, store)
+        finished = True
     finally:
         store.write("budget-final", budget.evidence())
         store.write(
@@ -434,15 +476,22 @@ def work(dataset, bindings, store, owner, external):
             ),
         )
         Store(RUN).write(
-            "paid-dispatch-closed",
+            "paid-dispatch-closed-02" if CONTINUATION else "paid-dispatch-closed",
             dict(
                 closed=True,
                 task_states={i: v.status for i, v in views.items()},
-                reason=stop or "PLANNED_TASKS_COMPLETE_NO_RESTART",
+                reason=stop
+                or (
+                    "PLANNED_TASKS_COMPLETE_NO_RESTART"
+                    if finished
+                    else "LOCAL_ENGINEERING_FAILURE_NO_REISSUE"
+                ),
                 budget=budget.summary(),
             ),
         )
         for i, category, goal, _, _ in CASES:
+            if CONTINUATION and i == "summary":
+                continue
             if not (store.root / ("agent-" + i + ".json")).exists():
                 store.write(
                     "agent-" + i,
@@ -461,7 +510,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--audit", action="store_true")
     p.add_argument("--output")
+    p.add_argument("--continue-unrun", action="store_true")
     args = p.parse_args()
+    CONTINUATION = args.continue_unrun
     if args.audit:
         audit()
     else:

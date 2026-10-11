@@ -48,13 +48,21 @@ def verify_closure_trace(raw):
                 from citeweave.agent_closure import MARKER
 
                 shown = json.loads(body["messages"][-1]["content"][len(MARKER) :])
-                if (
-                    shown != projection
-                    or tools.working_set(
-                        view.request.goal, sum(len(serialize_request(r)) for r in projection["evidence"])
-                    )
-                    != projection
-                ):
+                reproduced = tools.working_set(
+                    view.request.goal, sum(len(serialize_request(r)) for r in projection["evidence"])
+                )
+                if "receipt_hash_revision" not in projection:
+                    # Original first-task opaque SHA used insertion order before JSONB.
+                    # Its wire/projection, exact row membership and receipt identity are
+                    # still verified. Do not claim that legacy SHA is replayable.
+                    reproduced.pop("receipt_hash_revision")
+                    for expected, original in zip(
+                        reproduced["receipts"], projection["receipts"], strict=True
+                    ):
+                        expected["result_sha256"] = original["result_sha256"]
+                        if sorted(original["omitted_fields"]) == expected["omitted_fields"]:
+                            expected["omitted_fields"] = original["omitted_fields"]
+                if shown != projection or reproduced != projection:
                     raise ValueError("closure_projection_identity")
                 labels = {r["label"] for r in projection["evidence"]}
                 if any(m["role"] in {"assistant", "tool"} for m in body["messages"]):

@@ -336,7 +336,14 @@ def test_lost_dispatched_worker_becomes_unknown_and_never_reissues(tmp_path, mon
         )
     runtime.execute(workspace, view.id)
     assert runtime.budget.summary()["reserved_calls"] == 1 and not requests
-    time.sleep(2.1)
+    for _ in range(100):
+        with transaction() as db:
+            elapsed = db.scalar(select(func.clock_timestamp())) >= view.deadline
+        if elapsed:
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail("owned_postgres_deadline_not_elapsed_within_finite_test_wait")
     transition = runtime.budget.transition
 
     def interrupted_journal(*args, **kwargs):

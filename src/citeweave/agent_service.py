@@ -97,6 +97,9 @@ class AgentService:
         self.provider = provider or DeepSeekFunctions()
         self.source_identity, self.max_tasks = source_identity, max_tasks
         self.identity_guard = identity_guard or (lambda: None)
+        from citeweave.agent_context import context_revision
+
+        self.prompt_revision = context_revision(context_profile)
         self.tools_factory, self.context_profile = tools_factory, context_profile
         self.configuration = dict(
             revision="agent-a0-v1",
@@ -120,9 +123,11 @@ class AgentService:
             if tools_factory is None:
                 raise ValueError("agent_context_explicit_tools_required")
             self.configuration.update(
-                context_profile=REVISION,
+                context_profile=REVISION if context_profile is True else "agent-context-a11-v2",
                 tool_schema_sha256=fingerprint(context_schemas()),
-                prompt_sha256=hashlib.sha256((ROOT / "prompts/agent-a11-v1.txt").read_bytes()).hexdigest(),
+                prompt_sha256=hashlib.sha256(
+                    (ROOT / f"prompts/{self.prompt_revision}.txt").read_bytes()
+                ).hexdigest(),
             )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
@@ -350,7 +355,7 @@ class AgentService:
                 authorization_deadline=row.deadline,
                 input_tokens=inputs,
                 output_tokens=1024,
-                prompt_revision="agent-a11-v1" if self.context_profile else "agent-a0-v1",
+                prompt_revision=self.prompt_revision,
                 request_hash=h,
                 reserved_at=db.scalar(select(func.clock_timestamp())),
                 reserved_yuan=cost,

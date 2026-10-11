@@ -20,12 +20,13 @@ class LoopOutcome:
 
 
 def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, context_profile=False):
+    from citeweave.agent_context import context_revision
+
+    revision = context_revision(context_profile)
     messages = [
         dict(
             role="system",
-            content=(
-                ROOT / ("prompts/agent-a11-v1.txt" if context_profile else "prompts/agent-a0-v1.txt")
-            ).read_text("utf8"),
+            content=(ROOT / f"prompts/{revision}.txt").read_text("utf8"),
         ),
         dict(role="user", content=json.dumps(request.model_dump(mode="json"), ensure_ascii=False)),
     ]
@@ -36,7 +37,9 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
             from citeweave.agent_context import budget_message
 
             visible = (
-                messages[:2] + [budget_message(step, tool_count, max_decisions, max_tools)] + messages[2:]
+                messages[:2]
+                + [budget_message(step, tool_count, max_decisions, max_tools, profile=context_profile)]
+                + messages[2:]
             )
         body = dict(
             model="deepseek-flash",

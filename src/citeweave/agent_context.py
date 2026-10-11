@@ -21,6 +21,16 @@ REVISION = "agent-context-a11-v1"
 BUDGET_MARKER = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_V1\n"
 
 
+def context_revision(profile):
+    if profile is True:
+        return "agent-a11-v1"
+    if profile == "a11-v2":
+        return "agent-a11-v2"
+    if profile is False:
+        return "agent-a0-v1"
+    raise ValueError("agent_context_profile_invalid")
+
+
 class LocatedSearchArguments(SearchArguments):
     document_version_id: UUID | None = None
 
@@ -50,8 +60,8 @@ def context_schemas():
     return tool_schemas(CONTEXT_REGISTRY)
 
 
-def budget_message(step, tools_used, max_decisions=4, max_tools=6):
-    return dict(
+def budget_message(step, tools_used, max_decisions=4, max_tools=6, *, profile=True):
+    message = dict(
         role="system",
         content=BUDGET_MARKER
         + json.dumps(
@@ -67,6 +77,11 @@ def budget_message(step, tools_used, max_decisions=4, max_tools=6):
             separators=(",", ":"),
         ),
     )
+    if context_revision(profile) == "agent-a11-v2":
+        data = json.loads(message["content"][len(BUDGET_MARKER) :])
+        data.update(max_output_tokens=1024, final_target_tokens=600)
+        message["content"] = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_V2\n" + json.dumps(data, separators=(",", ":"))
+    return message
 
 
 class ContextTools(ReadOnlyTools):

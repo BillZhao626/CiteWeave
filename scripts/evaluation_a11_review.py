@@ -37,15 +37,41 @@ def package(root, out):
         "owned-postgres.json",
         "owned-postgres-02.json",
         "owned-postgres-final.json",
+        "owned-postgres-v2.json",
         "model-owner.json",
         "actual-metrics.json",
+        "actual-metrics-02.json",
+        "actual-metrics-03.json",
+        "actual-next-input-diagnostic.json",
+        "actual-frozen-hashes.json",
+        "retrieval-stage-diagnostics.json",
+        "delivery-attempts.json",
+        "v2-not-sent.json",
+        "v2-not-sent-02.json",
+        "prompt-check-repair.json",
+        "resource-first-failure.json",
+        "final-gates.json",
+        "final-validation-summary.json",
+        "final-validation-summary-02.json",
         "resource-final-verification.json",
+        "resource-workspace-final-recheck.json",
+        "resource-workspace-final-recheck-02.json",
+        "workspace-03-failure.json",
         "historical-final-verification.json",
         "secret-scan.json",
         "failed-log-protection.json",
         "workspace-browser-verification.json",
         "workspace-browser-process.json",
         "workspace-server-receipt.json",
+        "workspace-browser-verification-02.json",
+        "workspace-browser-process-02.json",
+        "workspace-server-receipt-02.json",
+        "workspace-browser-verification-03.json",
+        "workspace-browser-process-03.json",
+        "workspace-server-receipt-03.json",
+        "workspace-browser-verification-04.json",
+        "workspace-browser-process-04.json",
+        "workspace-server-receipt-04.json",
     ):
         path = RUN / name
         if path.exists():
@@ -53,6 +79,8 @@ def package(root, out):
     for pattern in ("historical-input-*.json", "owned-postgres*.log", "owned-postgres*.xml"):
         for path in sorted(RUN.glob(pattern)):
             take(path)
+    if (RUN / "workspace-browser-04.log").exists():
+        take(RUN / "workspace-browser-04.log")
     for directory in sorted(RUN.glob("source-controls-*")):
         for path in sorted(directory.glob("*.json")):
             take(path)
@@ -76,11 +104,13 @@ def package(root, out):
             (
                 i
                 for i in range(len(trace) - 1, -1, -1)
-                if trace[i]["kind"] == "model_decision" and not trace[i]["raw_message"].get("tool_calls")
+                if trace[i]["kind"] == "model_response"
+                and trace[i]["response"].get("choices")
+                and not trace[i]["response"]["choices"][0]["message"].get("tool_calls")
             ),
             None,
         )
-        raw = trace[index]["raw_message"].get("content") if index is not None else None
+        raw = trace[index]["response"]["choices"][0]["message"].get("content") if index is not None else None
         visible = view.get("final_answer") if view else None
         contexts = [e["body"]["messages"] for e in trace if e["kind"] == "model_request"]
         context_name = "receipts/projected-context-" + key_prefix.replace("/", "-") + identity + ".json"
@@ -91,7 +121,7 @@ def package(root, out):
         if trace:
             binds.append(bind(name, "/view/trace", "/agent_trace"))
         if raw is not None:
-            binds.append(bind(name, f"/view/trace/{index}/raw_message/content", "/raw_answer"))
+            binds.append(bind(name, f"/view/trace/{index}/response/choices/0/message/content", "/raw_answer"))
         if visible is not None:
             binds.append(bind(name, "/view/final_answer", "/visible_answer"))
         evaluation = {m: "PENDING" for m in METHODS}
@@ -118,6 +148,9 @@ def package(root, out):
             tool_steps_in_goal=False if not synthetic else "SYNTHETIC_CONTROL",
         )
         assessment = root / ("ai-assessment-" + identity + ".json")
+        derivative = root / ("ai-assessment-v2-" + identity + ".json")
+        if derivative.exists():
+            assessment = derivative
         if assessment.exists() and not synthetic:
             ai = take(assessment)
             evaluation["AI Provisional"]["assessment"] = load(assessment)
@@ -179,8 +212,8 @@ def package(root, out):
             manifest=plan(),
             configuration=load(root / "configuration.json"),
             execution_summary=load(root / "summary.json"),
-            metrics=load(RUN / "actual-metrics.json")
-            if (RUN / "actual-metrics.json").exists()
+            metrics=load(RUN / "actual-metrics-03.json")
+            if (RUN / "actual-metrics-03.json").exists()
             else "PENDING",
             human_labels=0,
             calibrated_judge_labels=0,
@@ -192,6 +225,28 @@ def package(root, out):
                     attempt=p.name,
                     failure=load(p / "failure.json") if (p / "failure.json").exists() else None,
                     planned_cases=["http-versions", "reverse-condition", "exact-source", "partial-answer"],
+                    case_states=[
+                        dict(
+                            case=case,
+                            expansion_state="FAILED"
+                            if any(
+                                load(x)["result"]["status"] != "OK"
+                                for x in p.glob(f"expansion-{case}-*.json")
+                            )
+                            else "COMPLETED"
+                            if len(list(p.glob(f"expansion-{case}-*.json"))) == expected
+                            else "NOT_RUN",
+                            expected_expansions=expected,
+                            observed_expansions=len(list(p.glob(f"expansion-{case}-*.json"))),
+                            semantics="MODEL_NOT_SENT; source retrieval control only",
+                        )
+                        for case, expected in (
+                            ("http-versions", 2),
+                            ("reverse-condition", 2),
+                            ("exact-source", 1),
+                            ("partial-answer", 1),
+                        )
+                    ],
                     completed_or_failed_tool_results=[
                         load(x)
                         for x in sorted(p.glob("expansion-*.json"))

@@ -17,7 +17,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", default="owned-postgres")
     args = parser.parse_args()
-    if args.name not in {"owned-postgres", "owned-postgres-02", "owned-postgres-final"}:
+    if args.name not in {"owned-postgres", "owned-postgres-02", "owned-postgres-final", "owned-postgres-v2"}:
         raise ValueError("a11_bounded_check_identity_required")
     load_admin_config(RUN / "environment-01/test-admin.json")
     output = RUN / (args.name + ".log")

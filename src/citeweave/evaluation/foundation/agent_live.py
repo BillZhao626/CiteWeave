@@ -45,17 +45,19 @@ def verify_trace(raw):
                 # The exact wire retains archived prompts; the explicit catalogue
                 # identifies the profile without comparing a mutable local file.
                 context_profile = e["body"]["tools"] == context_schemas()
+                if context_profile and e["body"]["messages"][2]["content"].startswith(
+                    "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_V2\n"
+                ):
+                    context_profile = "a11-v2"
             expected_schemas = tool_schemas()
             if context_profile:
                 from citeweave.agent_context import budget_message, context_schemas
 
                 expected_schemas = context_schemas()
-                if e["body"]["messages"][2] != budget_message(e["step"], tools_used):
+                expected_budget = budget_message(e["step"], tools_used, profile=context_profile)
+                if e["body"]["messages"][2] != expected_budget:
                     raise ValueError("agent_live_trusted_budget")
-                if (
-                    e["body"]["messages"]
-                    != initial_messages + [budget_message(e["step"], tools_used)] + history_messages
-                ):
+                if e["body"]["messages"] != initial_messages + [expected_budget] + history_messages:
                     raise ValueError("agent_live_context_message_order")
                 expected_choice = "none" if e["step"] == 3 or tools_used == 6 else "auto"
                 if e["body"]["tool_choice"] != expected_choice:

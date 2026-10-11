@@ -15,7 +15,7 @@ from citeweave.evaluation.foundation.agent_live import verify_trace
 from citeweave.evaluation.foundation.agent_observation import expand_observation
 
 
-def measure(root):
+def measure(root, *, name="actual-metrics"):
     tasks = []
     for identity, category, goal, sources, aspects in CASES:
         row = load(root / ("agent-" + identity + ".json"))
@@ -76,6 +76,9 @@ def measure(root):
             Decimal(p["estimated_yuan"]) for p in view["provider"] if p["estimated_yuan"] is not None
         ]
         assessment = root / ("ai-assessment-" + identity + ".json")
+        derivative = root / ("ai-assessment-v2-" + identity + ".json")
+        if derivative.exists():
+            assessment = derivative
         tasks.append(
             dict(
                 task_id=identity,
@@ -151,11 +154,15 @@ def measure(root):
         or Decimal(summary["reservation_cny"]) > 3
     ):
         raise ValueError("a11_global_budget_exceeded")
-    Store(RUN).write("actual-metrics", result)
+    if name not in {"actual-metrics", "actual-metrics-02", "actual-metrics-03"}:
+        raise ValueError("a11_bounded_metrics_identity_required")
+    Store(RUN).write(name, result)
     print(json.dumps(summary), flush=True)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--attempt", type=Path, required=True)
-    measure(p.parse_args().attempt)
+    p.add_argument("--name", default="actual-metrics")
+    args = p.parse_args()
+    measure(args.attempt, name=args.name)

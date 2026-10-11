@@ -47,3 +47,23 @@ owned UUID databases. Model-only schemas use Pydantic. New real tasks use an
 independent8-task/30-request/3CNY grant counting all continuations. No historical
 UNKNOWN reissue, business writes, publication or default activation. Actual outcomes
 are recorded in EVALUATION_A11_REPORT.
+
+Actual v1 outcome: all eight tasks attempted, five COMPLETED and three FAILED;
+19 completed Provider transports,22 successful real tools and20 observations
+consumed onward. Tables are consumed in real decisions; windows add the missing
+SHOULD NOT closing clause and leap-second conditions. Primary two-source grounded
+final remains NOT_VERIFIED: control/HTTP drafts hit the unchanged1024 output cap;
+candidate guessed UUID/source associations, corrected them, then accumulated47591
+conservative next-input bytes. A physical window did not supply all RFC2616 rules.
+No new default recommendation or semantic winner follows from this finite sample.
+
+Retain v1 prompt/counters/catalogue and paid receipts unchanged. Explicit
+context_profile="a11-v2" selects a separate prompt and budget marker: never infer
+UUID/name association from position; filter only after observed association;
+target600 final tokens within1024; check necessary conditions, exact row quotes
+and zero-based physical pages. Alternative automatic source catalogue was deferred:
+it adds another input structure and would need identity/untrusted-caption controls.
+Simply enlarging the output or input caps would change the fixed comparison.
+The v2 policy is provider-free tested with owned native-wire mocks, not sent to a
+real model, and cannot be claimed to fix planning, grounding or truncation. No
+new ledger, source contents, reference answer, migration or public API is introduced.

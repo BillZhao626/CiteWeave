@@ -15,7 +15,8 @@ from citeweave.answering import REFUSAL
 from citeweave.evaluation.foundation.agent_live import verify_trace
 
 
-def test_owned_profile_budget_wire_tamper_and_stable_readback(tmp_path):
+@pytest.mark.parametrize("profile", [True, "a11-v2"])
+def test_owned_profile_budget_wire_tamper_and_stable_readback(tmp_path, profile):
     runtime, workspace, scope, requests = service(
         tmp_path,
         [
@@ -52,7 +53,8 @@ def test_owned_profile_budget_wire_tamper_and_stable_readback(tmp_path):
             )
         )
     )
-    runtime.tools_factory, runtime.context_profile = ContextTools, True
+    runtime.tools_factory, runtime.context_profile = ContextTools, profile
+    runtime.prompt_revision = "agent-a11-v2" if profile == "a11-v2" else "agent-a11-v1"
     runtime.configuration["test_context_profile"] = "explicit-native-mock"
     view, _ = runtime.submit(
         workspace, AgentRequest(goal="synthetic budget metadata", scope=scope), "a11-wire"
@@ -60,6 +62,8 @@ def test_owned_profile_budget_wire_tamper_and_stable_readback(tmp_path):
     runtime.execute(workspace, view.id)
     final = runtime.read(workspace, view.id)
     assert final.status == "REFUSED" and len(final.provider) == 2
+    wire = [e["body"] for e in final.trace if e["kind"] == "model_request"]
+    assert all(body["max_tokens"] == 1024 for body in wire)
     verify_trace(final.model_dump(mode="json"))
     modified = deepcopy(final.model_dump(mode="json"))
     request = next(e for e in modified["trace"] if e["kind"] == "model_request" and e["step"] == 1)

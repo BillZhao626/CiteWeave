@@ -12,10 +12,22 @@ from evaluation_e5b import Store
 
 
 def project(root, output):
-    with patch.multiple(workspace, CASES=CASES, RUN=RUN, plan=plan):
-        workspace.project(root, output)
-    value = load(output / "workspace.json")
+    source = output.parent / (output.name + "-source")
+
+    def assessed_load(path):
+        if path.name.startswith("ai-assessment-"):
+            derivative = path.with_name(path.name.replace("ai-assessment-", "ai-assessment-v2-", 1))
+            if derivative.exists():
+                return load(derivative)
+        return load(path)
+
+    with patch.multiple(workspace, CASES=CASES, RUN=RUN, plan=plan, load=assessed_load):
+        workspace.project(root, source)
+    value = load(source / "workspace.json")
     value["id"] = "a11-context-evidence-workspace"
+    for row in value["tasks"]:
+        row["id"] = row["id"].replace("a1-", "a11-", 1)
+        row["family"] = row["family"].replace("a1-", "a11-", 1)
     Store(output).write("workspace", value)
 
 

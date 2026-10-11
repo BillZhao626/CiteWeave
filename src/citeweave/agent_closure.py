@@ -6,10 +6,12 @@ import re
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from citeweave.agent_contract import ToolResult
 from citeweave.agent_quotes import ExactQuote, validate_final
 from citeweave.agent_research import ResearchV2Tools
 from citeweave.agent_tools import unique_object
 from citeweave.answering import REFUSAL, validate_citations
+from citeweave.evaluation.foundation.agent_observation import compact_observation, expand_observation
 from citeweave.provider_accounting import serialize_request
 from citeweave.settings import ROOT
 
@@ -21,6 +23,63 @@ def affirmative_quote_claim(text, pattern=r"逐字|verbatim|精确引文|原文�
         not re.search(r"(?:不|非|未|not)[^，。；\n]{0,12}$", text[max(0, m.start() - 15) : m.start()], re.I)
         for m in re.finditer(pattern, text, re.I)
     )
+
+
+def compact_working_set(value):
+    """Reversible table and repeated audit-reference encoding; exact quotes unchanged."""
+    data = json.loads(
+        compact_observation(
+            ToolResult(
+                call_id="projection",
+                tool="search_evidence",
+                status="OK",
+                validation="projection_only",
+                data={"evidence": value["evidence"]},
+            )
+        )
+    )["untrusted_data"]
+    refs = {r["call_id"]: "R" + str(i + 1) for i, r in enumerate(value["receipts"])}
+    return {
+        **value,
+        "wire_revision": "working-set-table-v1",
+        "evidence": data,
+        "evidence_origins": {
+            label: [refs[c] for c in calls] for label, calls in value["evidence_origins"].items()
+        },
+        "omitted_evidence": {
+            "labels": [r["label"] for r in value["omitted_evidence"]],
+            "reason": "working_set_byte_budget; full call mapping in raw receipts",
+        },
+    }
+
+
+def expand_working_set(value, audit):
+    if value.get("wire_revision") != "working-set-table-v1":
+        return value
+    refs = {"R" + str(i + 1): r["call_id"] for i, r in enumerate(value["receipts"])}
+    data = expand_observation(
+        json.dumps(
+            dict(
+                projection_revision="agent-observation-table-v1",
+                status="OK",
+                error_code=None,
+                untrusted_data=value["evidence"],
+            ),
+            ensure_ascii=False,
+        )
+    )["untrusted_data"]
+    result = {
+        **value,
+        "evidence": data["evidence"],
+        "evidence_origins": {
+            label: [refs[c] for c in calls] for label, calls in value["evidence_origins"].items()
+        },
+        "omitted_evidence": audit["omitted_evidence"],
+    }
+    if value["omitted_evidence"]["labels"] != [r["label"] for r in audit["omitted_evidence"]]:
+        raise ValueError("closure_omission_identity")
+    result.pop("wire_revision")
+    return result
 
 
 class ClosureFinal(BaseModel):
@@ -203,7 +262,10 @@ class ClosureTools(ResearchV2Tools):
                 body["messages"] = base + [
                     dict(
                         role="user",
-                        content=MARKER + json.dumps(projection, ensure_ascii=False, separators=(",", ":")),
+                        content=MARKER
+                        + json.dumps(
+                            compact_working_set(projection), ensure_ascii=False, separators=(",", ":")
+                        ),
                     )
                 ]
                 if len(serialize_request(body)) + 2048 <= hard - 4096:

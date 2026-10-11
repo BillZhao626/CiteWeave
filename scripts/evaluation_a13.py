@@ -248,33 +248,44 @@ def work(dataset, bindings, store, owner, external):
     if CONTINUATION:
         if not load(RUN / "provider-free-repair-gate.json")["passed"]:
             raise ValueError("a13_repair_gate_required")
+        continuation = load(RUN / "continuation-plan.json")
         prior = RUN / "attempt-02"
-        archived = verify_trace(load(prior / "agent-summary.json")["view"])
-        if archived.status != "COMPLETED" or (RUN / "paid-dispatch-closed-02.json").exists():
-            raise ValueError("a13_continuation_membership")
+        archived = {}
+        for task_id, item in continuation["prior_actual"].items():
+            path = ROOT / item["path"]
+            if hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]:
+                raise ValueError("a13_prior_actual_hash_drift")
+            archived[task_id] = verify_trace(load(path)["view"])
+            if archived[task_id].status in {"UNKNOWN", "RUNNING"}:
+                raise ValueError("a13_uncertain_prior_no_continuation")
+        if set(archived) | set(continuation["remaining_task_ids"]) != {i for i, *_ in CASES} or set(
+            archived
+        ) & set(continuation["remaining_task_ids"]):
+            raise ValueError("a13_continuation_task_partition")
+        if len(archived) + len(continuation["remaining_task_ids"]) != 8:
+            raise ValueError("a13_continuation_task_ceiling")
+        if any(archived[k].status != "COMPLETED" for k in ("summary", "quote")):
+            raise ValueError("a13_gate1_required")
         original_grant = CampaignGrant.model_validate(load(prior / "grant.json"))
         previous_budget = CampaignBudget(original_grant.journal_directory, original_grant)
         state = previous_budget.summary()
-        if state["rag_calls"] != 4 or any(v != "COMPLETED" for v in state["states"].values()):
-            raise ValueError("a13_continuation_uncertain_or_unexpected")
-        if any(
-            load(prior / ("agent-" + i + ".json"))["status"] != "NOT_RUN" for i, *_ in CASES if i != "summary"
+        if state["rag_calls"] != continuation["expected_prior_requests"] or any(
+            v != "COMPLETED" for v in state["states"].values()
         ):
-            raise ValueError("a13_continuation_only_unrun_allowed")
+            raise ValueError("a13_continuation_uncertain_or_unexpected")
         Store(RUN).write(
-            "unrun-continuation",
+            "unrun-continuation-" + store.root.name,
             dict(
                 original_grant_sha256=digest(original_grant),
                 original_budget=state,
-                prior_actual_tasks=1,
-                remaining_task_ids=[i for i, *_ in CASES if i != "summary"],
-                reason="Known post-execution JSONB verifier error repaired provider-free; original Owner request explicitly allows ordinary recovery",
-                old_completed_task_reissued=False,
+                prior_actual_tasks=len(archived),
+                remaining_task_ids=continuation["remaining_task_ids"],
+                original_tasks_reissued=False,
                 new_owned_database=owner.name,
-                original_grant_database="historical first-owned-database identity retained; cleanup only uses current UUID/OID/marker",
-                old_closed_reason="prior PLANNED_TASKS_COMPLETE label was premature; actually LOCAL_VERIFIER_FAILURE after one task",
+                amendment=continuation,
             ),
         )
+
     migrate()
     configure("group60")
     frozen = plan()
@@ -366,7 +377,7 @@ def work(dataset, bindings, store, owner, external):
     InjectionTools.store = store
     try:
         for i, category, goal, sources, aspects in CASES:
-            if CONTINUATION and i == "summary":
+            if CONTINUATION and i in archived:
                 continue
             if stop:
                 store.write(
@@ -385,7 +396,7 @@ def work(dataset, bindings, store, owner, external):
                 retriever=TracedRetriever(store, i),
                 budget=budget,
                 source_identity=dict(commit=commit, experiment=frozen["id"], profile=PROFILES[i]),
-                max_tasks=7 if CONTINUATION else 8,
+                max_tasks=len(continuation["remaining_task_ids"]) if CONTINUATION else 8,
                 identity_guard=guard,
                 tools_factory=InjectionTools if i == "observation-injection" else ClosureTools,
                 context_profile=PROFILES[i],
@@ -435,13 +446,14 @@ def work(dataset, bindings, store, owner, external):
             if i in {"summary", "quote"} and view.status != "COMPLETED":
                 stop = "GATE1_FAILED_REQUIRES_PROVIDER_FREE_ROOT_CAUSE"
             store.write(
-                "stage-gates",
+                "stage-gates-" + i,
                 dict(
                     states={k: v.status for k, v in views.items()},
                     gate1="PASS"
                     if all(
-                        (archived if CONTINUATION and k == "summary" else views.get(k))
-                        and (archived if CONTINUATION and k == "summary" else views[k]).status == "COMPLETED"
+                        (archived.get(k, views.get(k)) if CONTINUATION else views.get(k))
+                        and (archived.get(k, views.get(k)) if CONTINUATION else views[k]).status
+                        == "COMPLETED"
                         for k in ("summary", "quote")
                     )
                     else "PENDING_OR_FAILED",
@@ -478,7 +490,7 @@ def work(dataset, bindings, store, owner, external):
             ),
         )
         Store(RUN).write(
-            "paid-dispatch-closed-02" if CONTINUATION else "paid-dispatch-closed",
+            "paid-dispatch-closed-" + store.root.name if CONTINUATION else "paid-dispatch-closed",
             dict(
                 closed=True,
                 task_states={i: v.status for i, v in views.items()},
@@ -492,7 +504,7 @@ def work(dataset, bindings, store, owner, external):
             ),
         )
         for i, category, goal, _, _ in CASES:
-            if CONTINUATION and i == "summary":
+            if CONTINUATION and i in archived:
                 continue
             if not (store.root / ("agent-" + i + ".json")).exists():
                 store.write(

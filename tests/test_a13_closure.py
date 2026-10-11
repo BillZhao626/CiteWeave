@@ -4,7 +4,8 @@ from copy import deepcopy
 import pytest
 from test_a12_research import citation
 
-from citeweave.agent_closure import ClosureTools, validate_closure
+from citeweave.agent_closure import ClosureTools, compact_working_set, expand_working_set, validate_closure
+from citeweave.agent_tools import excerpt
 
 
 def test_summary_needs_identity_not_english_duplicate():
@@ -96,3 +97,20 @@ def test_unrequested_but_claimed_verbatim_requires_quote_proof():
     raw = json.dumps(dict(answer="逐字引用如下 [E1]", citations=["E1"]), ensure_ascii=False)
     with pytest.raises(ValueError, match="VERBATIM_QUOTE_INVALID"):
         validate_closure(raw, (citation(),))
+
+
+def test_working_wire_roundtrip_and_omission_tampering():
+    tools = object.__new__(ClosureTools)
+    row = excerpt(citation())
+    tools.receipts = [
+        dict(
+            proposal={},
+            result=dict(call_id="call", tool="search_evidence", status="OK", data=dict(evidence=[row])),
+        )
+    ]
+    full = tools.working_set("goal", 2000)
+    packed = compact_working_set(full)
+    assert expand_working_set(packed, full) == full
+    packed["omitted_evidence"]["labels"].append("E999")
+    with pytest.raises(ValueError, match="closure_omission_identity"):
+        expand_working_set(packed, full)

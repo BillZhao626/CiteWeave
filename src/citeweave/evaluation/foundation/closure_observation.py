@@ -4,7 +4,12 @@ import hashlib
 import json
 from types import SimpleNamespace
 
-from citeweave.agent_closure import ClosureTools, affirmative_quote_claim, validate_closure
+from citeweave.agent_closure import (
+    ClosureTools,
+    affirmative_quote_claim,
+    expand_working_set,
+    validate_closure,
+)
 from citeweave.agent_contract import AgentView, ToolResult
 from citeweave.agent_research import EvidenceReuse
 from citeweave.agent_tools import ReadOnlyTools
@@ -48,6 +53,7 @@ def verify_closure_trace(raw):
                 from citeweave.agent_closure import MARKER
 
                 shown = json.loads(body["messages"][-1]["content"][len(MARKER) :])
+                shown = expand_working_set(shown, projection)
                 reproduced = tools.working_set(
                     view.request.goal, sum(len(serialize_request(r)) for r in projection["evidence"])
                 )

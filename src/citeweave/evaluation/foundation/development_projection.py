@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from citeweave.evaluation.foundation.contracts import ArtifactRef, Contract, digest
+from citeweave.evaluation.foundation.development_format import json_format_probe
 from citeweave.evaluation.foundation.hybrid import JudgeResult
 
 
@@ -47,9 +48,14 @@ class DevelopmentJudgeView(Contract):
     reserved_cny: float = Field(ge=0, le=4)
     blank_human_form_json: str = Field(max_length=262144)
     limitations: tuple[str, ...]
+    format_probe_json: str | None = Field(default=None, max_length=262144)
 
     @model_validator(mode="after")
     def binding(self):
+        if self.format_probe_json is not None and json.loads(self.format_probe_json) != json_format_probe(
+            self.raw_output
+        ):
+            raise ValueError("development_judge_format_probe_mismatch")
         form = json.loads(self.blank_human_form_json)
         if (
             self.result.plan != self.plan

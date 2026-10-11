@@ -117,6 +117,12 @@ export function DevelopmentDiagnostics({
             <summary>原始 StructuredGrade 输出</summary>
             <pre>{data.judge.raw_output}</pre>
           </details>
+          {data.judge.format_probe_json && (
+            <details>
+              <summary>确定性格式探针 · 保留原文与原始状态</summary>
+              <pre>{data.judge.format_probe_json}</pre>
+            </details>
+          )}
           {data.judge.limitations.map((item) => (
             <p key={item}>{item}</p>
           ))}

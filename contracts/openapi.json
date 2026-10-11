@@ -3023,6 +3023,13 @@
             "type": "object",
             "title": "Claims"
           },
+          "necessary_aspects": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Necessary Aspects"
+          },
           "dependence_groups": {
             "additionalProperties": {
               "items": {
@@ -3313,6 +3320,14 @@
             "title": "Judge Results",
             "default": []
           },
+          "judge_diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/DevelopmentJudgeView"
+            },
+            "type": "array",
+            "title": "Judge Diagnostics",
+            "default": []
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -3458,7 +3473,7 @@
           },
           "judge_calls": {
             "type": "integer",
-            "maximum": 2.0,
+            "maximum": 6.0,
             "minimum": 0.0,
             "title": "Judge Calls",
             "default": 0
@@ -3476,7 +3491,7 @@
           },
           "provider_calls": {
             "type": "integer",
-            "maximum": 24.0,
+            "maximum": 30.0,
             "minimum": 0.0,
             "title": "Provider Calls"
           },
@@ -3501,7 +3516,10 @@
           },
           "ceiling_cny": {
             "type": "integer",
-            "const": 20,
+            "enum": [
+              5,
+              20
+            ],
             "title": "Ceiling Cny",
             "default": 20
           },
@@ -5092,6 +5110,18 @@
             },
             "type": "array",
             "title": "Limitations"
+          },
+          "format_probe_json": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 262144
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format Probe Json"
           }
         },
         "additionalProperties": false,

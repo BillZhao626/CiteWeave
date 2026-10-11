@@ -462,6 +462,7 @@ def project(out):
             AnswerReviewView(
                 plan=artifact_ref(plan),
                 claims=plan.judge_input.planned_claims,
+                necessary_aspects=plan.judge_input.planned_aspects,
                 dependence_groups={tid: tuple(plan.judge_input.planned_claims)},
                 candidate_output=plan.judge_input.candidate_output,
                 actual_context=tuple(

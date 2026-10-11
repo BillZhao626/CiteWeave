@@ -9,7 +9,10 @@ from pydantic import Field
 
 from citeweave.evaluation.foundation.contracts import ArtifactRef, Contract, Score
 from citeweave.evaluation.foundation.core import MetricDefinition
-from citeweave.evaluation.foundation.development_projection import DevelopmentDiagnosticView
+from citeweave.evaluation.foundation.development_projection import (
+    DevelopmentDiagnosticView,
+    DevelopmentJudgeView,
+)
 from citeweave.evaluation.foundation.expert_projection import AnswerReviewView, CampaignView, ExpertReviewView
 
 
@@ -99,6 +102,7 @@ class CalibrationView(Contract):
     human_assessments: int
     judge_calls: int | None
     judge_results: tuple[ArtifactRef, ...] = ()
+    judge_diagnostics: tuple[DevelopmentJudgeView, ...] = ()
     status: Literal["NOT_MEASURED", "OBSERVED_INPUT_LABELS"]
     precision: float | None = None
     recall: float | None = None

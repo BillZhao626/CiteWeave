@@ -110,3 +110,35 @@ def test_refusal_text_cannot_invent_a_scoped_abstention_state():
     )
     with pytest.raises(ValidationError, match="requires_product_state"):
         DevelopmentDiagnosticView(**value)
+
+
+def test_format_probe_preserves_raw_output_and_cannot_supply_a_fake_normalization():
+    from citeweave.evaluation.foundation.development_format import json_format_probe
+
+    value = judge_view()
+    probe = json_format_probe(value["raw_output"])
+    assert DevelopmentJudgeView(**value, format_probe_json=json.dumps(probe)).result.status == "INVALID"
+    probe["normalized"] = '{"fabricated":"grade"}'
+    with pytest.raises(ValidationError, match="format_probe_mismatch"):
+        DevelopmentJudgeView(**value, format_probe_json=json.dumps(probe))
+
+
+@pytest.mark.parametrize("field", ["estimated_cny", "reserved_cny"])
+def test_five_yuan_projection_rejects_over_ceiling_even_with_valid_denominator(field):
+    value = dict(
+        id="e5-synthetic",
+        manifest=reference(),
+        status="TEST",
+        planned=12,
+        accepted=10,
+        unknown=1,
+        failed=1,
+        not_run=0,
+        provider_calls=28,
+        judge_calls=6,
+        ceiling_cny=5,
+        reserved_cny=1,
+    )
+    assert CampaignView(**value).ceiling_cny == 5
+    with pytest.raises(ValidationError, match="ceiling_mismatch"):
+        CampaignView(**{**value, field: 5.01})

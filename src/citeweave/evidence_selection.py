@@ -244,7 +244,12 @@ def select_evidence(
                         and min(abs(page(atoms[i]) - p) for p in seed_pages) <= 1
                     )
                 ]
-                for i in set(incoming) - set(allowed):
+                # Keep canonical atom order in diagnostic decisions too. A set
+                # difference made otherwise identical restored Packs' audit
+                # arrays depend on the process hash seed.
+                for i in incoming:
+                    if i in allowed:
+                        continue
                     decisions.append(
                         dict(evidence_id=i, seed_child_id=identity, reason="confidence_page_limit")
                     )

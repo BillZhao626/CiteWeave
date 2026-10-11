@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from test_conversation_evidence import context as context
+from test_conversation_evidence import fixture as fixture
 from test_history_relevance import candidate_context
 
 from citeweave.answering import REFUSAL, validate_citations
@@ -61,6 +62,38 @@ def test_multiple_task_signals_still_rejected(context):
     )
     with pytest.raises(CoreConflict, match="signal_conflict"):
         interpret(resolved, draft=draft)
+
+
+def test_continuation_task_conflict_has_a_legal_explicit_output_not_a_silent_repair(context):
+    from datetime import datetime, timezone
+
+    from test_conversation_history import source
+    from test_history_relevance import historical_fact, resolved
+    from test_history_relevance import wire as history_wire
+
+    from citeweave.conversation_contract import Acceptance, ProducedResult, ResolvedSignals
+
+    old = source(context.request.scope, signals=ResolvedSignals(topic="RFC2119", task="Define MUST"))
+    # Construct the actual typed Acceptance, including its state, rather than
+    # silently converting a compact AcceptedHistory into a WorkingState.
+    previous = Acceptance(
+        id=old.acceptance.id,
+        conversation_id=old.acceptance.conversation_id,
+        turn_id=old.acceptance.turn_id,
+        run_id=old.acceptance.run_id,
+        state=old.acceptance.state,
+        result=ProducedResult(kind="clarification", text="control"),
+        created_at=datetime.now(timezone.utc),
+    )
+    c, h = candidate_context(context.request.scope, (old,), previous=previous, question="Define SHOULD")
+    facts = [historical_fact(old, "RFC2119", "topic"), current("entity", "SHOULD")]
+    with pytest.raises(CoreConflict, match="topic_relation_conflict"):
+        resolved(c, h, history_wire(old.ref, facts=[*facts, current("task", "Define SHOULD")]))
+    _, _, decision, _ = resolved(c, h, history_wire(old.ref, facts=facts))
+    assert decision.selected_query == "Define SHOULD\nRFC2119"
+    assert decision.delta.signals.task is None and decision.sources == (old.ref,)
+    with pytest.raises(CoreConflict, match="topic_shift_inheritance"):
+        resolved(c, h, history_wire(old.ref, topic="shift", facts=facts))
 
 
 def test_candidate_namespaces_empty_corrections_and_source_rejection(context, monkeypatch):
@@ -191,3 +224,66 @@ def test_json_probe_preserves_original_and_only_changes_fence(raw):
 def test_probe_rejects_prose_wrong_fence_duplicate_and_multiple_objects(raw):
     with pytest.raises(ValueError):
         json_format_probe(raw)
+
+
+def test_v2_active_state_namespace_is_exact_and_acceptance_id_still_rejected(context, monkeypatch):
+    from test_conversation_history import state_step
+    from test_history_relevance import compact_source, resolved
+    from test_history_relevance import wire as history_wire
+
+    from citeweave.conversation_contract import StateValue
+
+    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v2")
+    item = StateValue(id=uuid4(), kind="entity", key="device", value="Device A")
+    previous = state_step(context.request.scope, put=(item,))
+    old = compact_source(previous)
+    c, h = candidate_context(context.request.scope, (old,), previous=previous, question="Use Device B")
+    payload = json.loads(candidate_messages(c, h)[1]["content"])
+    assert payload["identity_namespaces"]["active_correction_item_ids"] == [str(item.id)]
+    value = dict(
+        dependency="none",
+        facts=[current("entity", "Device B")],
+        corrections=[dict(item_id=str(item.id), mention=dict(quote="Device B", occurrence=0))],
+        put=[
+            StateValue(
+                id=uuid4(), kind="entity", key="device", value="Device B", replaces=(item.id,)
+            ).model_dump(mode="json")
+        ],
+    )
+    _, _, decision, _ = resolved(c, h, history_wire(old.ref, **value))
+    assert item.id in decision.delta.deactivate or decision.delta.put[0].replaces == (item.id,)
+    value["corrections"][0]["item_id"] = str(previous.id)
+    # No origin gets invented when the caller supplies the wrong UUID namespace.
+    with pytest.raises(CoreConflict):
+        resolved(c, h, history_wire(old.ref, **value))
+
+
+@pytest.mark.parametrize("previous_turn", [False, True])
+def test_terminal_optional_refusal_produces_control_kind_with_original_answer(
+    context, fixture, monkeypatch, previous_turn
+):
+    from conversation_evidence_fixtures import FakeGenerator
+    from test_conversation_evidence import original
+    from test_conversation_interpretation import completion
+
+    from citeweave.conversation_evidence import assemble, make_result
+
+    monkeypatch.setattr(settings(), "refusal_protocol", "terminal-optional-v2")
+    if previous_turn:
+        context, draft, _ = completion(context)
+    else:
+        draft = original()
+    assembled = assemble(
+        fixture.workspace,
+        uuid4(),
+        context,
+        interpret(context, draft=draft),
+        fixture.material(),
+        max_input_bytes=65536,
+    )
+    answer = FakeGenerator().generate(assembled)
+    answer.text, answer.citations = REFUSAL[:-1], []
+    result = make_result(assembled, answer)
+    assert result.kind == "evidence_insufficient"
+    assert result.text == result.answer.text == REFUSAL[:-1]
+    assert result.answer.run_id == assembled.run_id and result.evidence_pack == assembled.evidence.pack

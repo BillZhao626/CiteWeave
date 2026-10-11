@@ -13,6 +13,15 @@ class Counter:
         return [{"bge": len(t) // 4 + 1} for t in texts]
 
 
+def test_rejected_cross_page_atoms_keep_declared_physical_order_in_audit():
+    ordered, candidates, children, repo, _ = fixture(confidence="HEURISTIC", sources=1)
+    children[ordered[0]]["parent"].heading_ids = ["a0-4", "a0-3"]
+    _, pack = select_evidence(ordered, candidates, children, repo, Counter())
+    rejected = [d["evidence_id"] for d in pack.decisions if d.get("reason") == "confidence_page_limit"]
+    assert rejected[:2] == ["a0-4", "a0-3"]
+    assert all(s.evidence_id not in {"a0-4", "a0-3"} for s in pack.spans)
+
+
 def test_evaluation_seed_only_preserves_healthy_seeds_and_default_parent():
     from copy import deepcopy
 

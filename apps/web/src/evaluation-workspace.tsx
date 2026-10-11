@@ -96,7 +96,8 @@ export function EvaluationWorkspace() {
         <article
           key={campaign.id}
           aria-label={
-            campaign.id.startsWith("development-")
+            campaign.id.startsWith("development-") ||
+            campaign.id.startsWith("e5-")
               ? campaign.id
               : "E4BC Development Pilot"
           }
@@ -170,6 +171,16 @@ export function EvaluationWorkspace() {
             {calibration.judge_calls ?? "MISSING"} · Imported results{" "}
             {calibration.judge_results.length}
           </p>
+          {(calibration.judge_diagnostics ?? []).map((judge) => (
+            <details key={judge.call_id}>
+              <summary>
+                {judge.result.id} · {judge.calibration} · {judge.result.status}
+              </summary>
+              <p>Plan {judge.plan.sha256} · Human labels 0 · 不是校准准确率</p>
+              <p>{judge.limitations.join(" / ")}</p>
+              <pre>{judge.raw_output}</pre>
+            </details>
+          ))}
           <p>
             Precision {calibration.precision ?? "NOT_MEASURED"} · Recall{" "}
             {calibration.recall ?? "NOT_MEASURED"} · F1{" "}
@@ -496,6 +507,14 @@ export function EvaluationWorkspace() {
                             </p>
                           ),
                         )}
+                        <h4>Necessary Aspects / Owner Development Review</h4>
+                        {Object.entries(
+                          task.answer_review.necessary_aspects ?? {},
+                        ).map(([id, text]) => (
+                          <p key={id}>
+                            <strong>{id}</strong> · {text}
+                          </p>
+                        ))}
                         <p>
                           依赖组{" "}
                           {

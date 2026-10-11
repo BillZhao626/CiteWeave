@@ -37,12 +37,12 @@ class CampaignView(Contract):
     not_run: int = Field(ge=0)
     skipped_by_dependency: int = Field(default=0, ge=0)
     scoped_abstention: int = Field(default=0, ge=0)
-    judge_calls: int = Field(default=0, ge=0, le=2)
+    judge_calls: int = Field(default=0, ge=0, le=6)
     budget_scope: str | None = None
-    provider_calls: int = Field(ge=0, le=24)
+    provider_calls: int = Field(ge=0, le=30)
     estimated_cny: float | None = Field(default=None, ge=0, le=20)
     reserved_cny: float = Field(ge=0, le=20)
-    ceiling_cny: Literal[20] = 20
+    ceiling_cny: Literal[5, 20] = 20
     billing: Literal["UNAVAILABLE"] = "UNAVAILABLE"
     blocks: tuple[str, ...] = ()
 
@@ -55,6 +55,12 @@ class CampaignView(Contract):
             raise ValueError("campaign_projection_denominator_mismatch")
         if self.scoped_abstention > self.accepted or self.judge_calls > self.provider_calls:
             raise ValueError("campaign_projection_subset_mismatch")
+        if self.ceiling_cny == 20 and (self.provider_calls > 24 or self.judge_calls > 2):
+            raise ValueError("historical_campaign_projection_call_limit")
+        if self.reserved_cny > self.ceiling_cny or (
+            self.estimated_cny is not None and self.estimated_cny > self.ceiling_cny
+        ):
+            raise ValueError("campaign_projection_ceiling_mismatch")
         return self
 
 
@@ -78,6 +84,7 @@ class AnswerReviewView(Contract):
     plan: ArtifactRef
     segmentation_status: Literal["AI_PROPOSAL_AWAITING_HUMAN"] = "AI_PROPOSAL_AWAITING_HUMAN"
     claims: dict[str, str]
+    necessary_aspects: dict[str, str] = Field(default_factory=dict)
     dependence_groups: dict[str, tuple[str, ...]]
     human_labels: Literal["PENDING"] = "PENDING"
     judge_labels: Literal["NOT_RUN", "UNCALIBRATED"] = "NOT_RUN"

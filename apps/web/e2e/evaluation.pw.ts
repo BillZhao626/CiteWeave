@@ -103,6 +103,88 @@ test("authenticate → actual E2 → metrics → trace → evidence → review �
   expect(writes).toEqual([]);
 });
 
+test("E5 preserves all twelve rows, exact context, necessary aspects and uncalibrated Judge", async ({
+  page,
+}, info) => {
+  test.skip(!process.env.CW_E5_BROWSER, "E5 projection opt-in");
+  const errors: string[] = [];
+  const writes: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("request", (request) => {
+    if (request.method() === "POST" && !request.url().endsWith("/auth/session"))
+      writes.push(request.url());
+  });
+  await page.goto("/evaluation-workspace");
+  await page
+    .getByLabel("访问令牌", { exact: true })
+    .fill("synthetic-e3-browser-token-not-a-secret");
+  await page.getByRole("button", { name: "进入工作空间" }).click();
+  const response = await (
+    await page.request.get("/v1/evaluation-workspace", {
+      headers: {
+        Authorization: "Bearer synthetic-e3-browser-token-not-a-secret",
+      },
+    })
+  ).json();
+  const rows = response.tasks.filter((t: { id: string }) =>
+    t.id.startsWith("e5-"),
+  );
+  expect(rows).toHaveLength(12);
+  expect(
+    rows.filter(
+      (t: { execution_status: string }) => t.execution_status === "ACCEPTED",
+    ),
+  ).toHaveLength(10);
+  expect(response.calibration.f1).toBeNull();
+  await expect(
+    page.getByRole("article", { name: "e5-dev-20261011-after", exact: true }),
+  ).toContainText("合计上限 5");
+  await page
+    .getByLabel("实验", { exact: true })
+    .selectOption("e5-dev-20261011-after");
+  await page.getByLabel("任务搜索").fill("e5-after-e2-normative-must-followup");
+  await page
+    .getByRole("button", {
+      name: /^e5-after-e2-normative-must-followup UNKNOWN/,
+    })
+    .click();
+  const detail = page.getByRole("article", { name: "任务详情" });
+  await page.getByRole("tab", { name: "Development 诊断" }).click();
+  await expect(detail).toContainText("topic_relation_conflict");
+  await page.getByLabel("任务搜索").fill("e5-after-e2-normative-must");
+  await page
+    .getByRole("button", { name: /^e5-after-e2-normative-must ACCEPTED/ })
+    .click();
+  await page.getByRole("tab", { name: "Human Review" }).click();
+  await expect(detail).toContainText(
+    "absolute requirement of the specification",
+  );
+  await expect(detail).toContainText("Necessary Aspects");
+  await expect(detail).toContainText("DocumentVersion");
+  await page.getByRole("tab", { name: "Development 诊断" }).click();
+  await expect(detail).toContainText("UNCALIBRATED");
+  await expect(detail).toContainText("确定性格式探针");
+  const actual = rows.find(
+    (t: { id: string }) => t.id === "e5-after-e2-normative-must",
+  );
+  const pending = page.waitForEvent("download");
+  await detail
+    .getByRole("button", { name: "下载绑定的空白 Human 表", exact: true })
+    .click();
+  const download = await pending;
+  const path = info.outputPath("e5-owner-development-form.json");
+  await download.saveAs(path);
+  const form = JSON.parse(await readFile(path, "utf8"));
+  expect(form.grade.plan_sha256).toBe(actual.answer_review.plan.sha256);
+  expect(form.independent_blind).toBe(false);
+  await page.screenshot({
+    path: info.outputPath("workspace-e5.png"),
+    fullPage: true,
+  });
+  expect(errors).toEqual([]);
+  expect(writes).toEqual([]);
+});
+
 test("E4BC expert scope, actual answer proposal and bound downloads", async ({
   page,
 }, info) => {
@@ -168,7 +250,7 @@ test("E4BC expert scope, actual answer proposal and bound downloads", async ({
   expect(response.calibration.human_gold).toBe(0);
   expect(response.calibration.human_assessments).toBe(0);
   expect(response.calibration.judge_calls).toBe(
-    process.env.CW_RECOVERY_BROWSER ? 2 : 0,
+    process.env.CW_E5_BROWSER ? 8 : process.env.CW_RECOVERY_BROWSER ? 2 : 0,
   );
   expect(JSON.stringify(response)).not.toContain("custody_path");
   expect(JSON.stringify(response)).not.toContain("test-admin.json");
@@ -210,7 +292,9 @@ test("Development experiments retain failed control and expose bound uncalibrate
   expect(response.real_statuses.NOT_RUN).toBe(66);
   expect(response.calibration.human_gold).toBe(0);
   expect(response.calibration.human_assessments).toBe(0);
-  expect(response.calibration.judge_calls).toBe(2);
+  expect(response.calibration.judge_calls).toBe(
+    process.env.CW_E5_BROWSER ? 8 : 2,
+  );
   expect(response.calibration.precision).toBeNull();
   expect(response.calibration.recall).toBeNull();
   expect(response.calibration.f1).toBeNull();

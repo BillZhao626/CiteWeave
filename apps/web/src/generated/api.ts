@@ -921,6 +921,10 @@ export interface components {
             claims: {
                 [key: string]: string;
             };
+            /** Necessary Aspects */
+            necessary_aspects?: {
+                [key: string]: string;
+            };
             /** Dependence Groups */
             dependence_groups: {
                 [key: string]: string[];
@@ -1048,6 +1052,11 @@ export interface components {
              */
             judge_results: components["schemas"]["ArtifactRef"][];
             /**
+             * Judge Diagnostics
+             * @default []
+             */
+            judge_diagnostics: components["schemas"]["DevelopmentJudgeView"][];
+            /**
              * Status
              * @enum {string}
              */
@@ -1118,9 +1127,9 @@ export interface components {
             /**
              * Ceiling Cny
              * @default 20
-             * @constant
+             * @enum {integer}
              */
-            ceiling_cny: 20;
+            ceiling_cny: 5 | 20;
             /**
              * Billing
              * @default UNAVAILABLE
@@ -1704,6 +1713,8 @@ export interface components {
             blank_human_form_json: string;
             /** Limitations */
             limitations: string[];
+            /** Format Probe Json */
+            format_probe_json?: string | null;
         };
         /** DevelopmentLabelView */
         DevelopmentLabelView: {

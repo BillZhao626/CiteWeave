@@ -23,6 +23,9 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
     from citeweave.agent_context import context_revision
 
     revision = context_revision(context_profile)
+    from citeweave.agent_research import output_limit
+
+    research = revision == "agent-a12-v1"
     messages = [
         dict(
             role="system",
@@ -41,11 +44,13 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
                 + [budget_message(step, tool_count, max_decisions, max_tools, profile=context_profile)]
                 + messages[2:]
             )
+            if research:
+                visible.insert(3, tools.inventory_message())
         body = dict(
             model="deepseek-flash",
             thinking={"type": "disabled"},
             stream=False,
-            max_tokens=1024,
+            max_tokens=output_limit(context_profile),
             messages=visible,
             tools=getattr(tools, "schemas", tool_schemas)(),
             tool_choice="none"
@@ -87,10 +92,23 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
             if text == DIRECT and tool_count == 0:
                 return LoopOutcome("COMPLETED", text)
             try:
+                if research:
+                    text, proof = tools.final_answer(text)
+                    record(dict(kind="final_quote_validation", step=step, proof=proof, visible_answer=text))
                 selected = tuple(validate_citations(text, tuple(tools.citations.values())))
                 if not selected:
                     raise ValueError("agent_documentary_citations_required")
-            except ValueError:
+            except ValueError as exc:
+                if research:
+                    record(
+                        dict(
+                            kind="final_quote_rejected",
+                            step=step,
+                            error_code=str(exc)
+                            if str(exc).startswith("agent_quote_")
+                            else "agent_final_protocol_invalid",
+                        )
+                    )
                 return LoopOutcome("FAILED", error="agent_final_citation_invalid")
             return LoopOutcome("COMPLETED", text, selected)
         if not isinstance(calls, list) or not 1 <= len(calls) <= max_tools - tool_count:

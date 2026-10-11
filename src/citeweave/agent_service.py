@@ -100,6 +100,10 @@ class AgentService:
         from citeweave.agent_context import context_revision
 
         self.prompt_revision = context_revision(context_profile)
+        from citeweave.agent_research import output_limit
+
+        self.output_tokens = output_limit(context_profile)
+        self.research = self.prompt_revision == "agent-a12-v1"
         self.tools_factory, self.context_profile = tools_factory, context_profile
         self.configuration = dict(
             revision="agent-a0-v1",
@@ -110,9 +114,9 @@ class AgentService:
             max_decisions=4,
             max_tools=6,
             max_input_tokens=32000,
-            max_output_tokens=1024,
+            max_output_tokens=self.output_tokens,
             input_accounting="utf8_request_bytes_plus_2048_conservative_v1",
-            max_yuan="0.35",
+            max_yuan="0.45" if self.research else "0.35",
             timeout_seconds=90,
             price_revision=RATE_CARD,
             campaign=fingerprint(budget.grant.model_dump(mode="json")),
@@ -129,6 +133,15 @@ class AgentService:
                     (ROOT / f"prompts/{self.prompt_revision}.txt").read_bytes()
                 ).hexdigest(),
             )
+            if self.research:
+                from citeweave.agent_research import REVISION as RESEARCH_REVISION
+                from citeweave.agent_research import research_schemas
+
+                self.configuration.update(
+                    context_profile=RESEARCH_REVISION,
+                    tool_schema_sha256=fingerprint(research_schemas()),
+                    provider_timeout_seconds=40,
+                )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
         require_owned_database(db.connection())
@@ -179,7 +192,7 @@ class AgentService:
                     configuration=self.configuration,
                     owner=uuid4(),
                     deadline=min(now + timedelta(seconds=90), self.budget.grant.expires_at),
-                    max_yuan=Decimal("0.35"),
+                    max_yuan=Decimal(self.configuration["max_yuan"]),
                     trace=[],
                 )
                 db.add(row)
@@ -327,9 +340,9 @@ class AgentService:
         self.identity_guard()
         wire, h = serialize_request(body), request_hash(body)
         inputs = len(wire) + 2048
-        if inputs > 32000 or body["max_tokens"] != 1024:
+        if inputs > 32000 or body["max_tokens"] != self.output_tokens:
             raise ValueError("agent_request_budget")
-        cost, call_id = maximum_cost(inputs, 1024), "agent-" + str(identity) + "-" + str(step)
+        cost, call_id = maximum_cost(inputs, self.output_tokens), "agent-" + str(identity) + "-" + str(step)
         with transaction() as db:
             row = self._row(db, workspace, identity, active=True, owner=owner)
             phases = list(
@@ -354,7 +367,7 @@ class AgentService:
                 authorization_id=uuid4(),
                 authorization_deadline=row.deadline,
                 input_tokens=inputs,
-                output_tokens=1024,
+                output_tokens=self.output_tokens,
                 prompt_revision=self.prompt_revision,
                 request_hash=h,
                 reserved_at=db.scalar(select(func.clock_timestamp())),
@@ -386,7 +399,7 @@ class AgentService:
                 task_id=str(identity),
                 request_sha256=h,
                 input_tokens=inputs,
-                output_tokens=1024,
+                output_tokens=self.output_tokens,
                 pilot=True,
             )
             reserved = True
@@ -404,7 +417,9 @@ class AgentService:
             with transaction() as db:
                 now = db.scalar(select(func.clock_timestamp()))
             response = self.provider.complete(
-                body, before_send=before_send, timeout=max(0.1, min(25, (deadline - now).total_seconds()))
+                body,
+                before_send=before_send,
+                timeout=max(0.1, min(40 if self.research else 25, (deadline - now).total_seconds())),
             )
             if not dispatched or not isinstance(response, dict):
                 raise AgentTransportError("agent_invalid_transport")
@@ -414,7 +429,7 @@ class AgentService:
                 or type(usage.get("prompt_tokens")) is not int
                 or type(usage.get("completion_tokens")) is not int
                 or not 0 <= usage["prompt_tokens"] <= inputs
-                or not 0 <= usage["completion_tokens"] <= 1024
+                or not 0 <= usage["completion_tokens"] <= self.output_tokens
             ):
                 raise AgentTransportError("provider_usage_exceeded_authorization")
             rh = hashlib.sha256(serialize_request(response)).hexdigest()

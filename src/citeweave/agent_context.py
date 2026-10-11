@@ -26,6 +26,8 @@ def context_revision(profile):
         return "agent-a11-v1"
     if profile == "a11-v2":
         return "agent-a11-v2"
+    if profile in ("a12-1024", "a12-2048", "a12-3072"):
+        return "agent-a12-v1"
     if profile is False:
         return "agent-a0-v1"
     raise ValueError("agent_context_profile_invalid")
@@ -81,6 +83,16 @@ def budget_message(step, tools_used, max_decisions=4, max_tools=6, *, profile=Tr
         data = json.loads(message["content"][len(BUDGET_MARKER) :])
         data.update(max_output_tokens=1024, final_target_tokens=600)
         message["content"] = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_V2\n" + json.dumps(data, separators=(",", ":"))
+    if context_revision(profile) == "agent-a12-v1":
+        from citeweave.agent_research import output_limit
+
+        data = json.loads(message["content"][len(BUDGET_MARKER) :])
+        data.update(
+            max_output_tokens=output_limit(profile), final_target_tokens=output_limit(profile) * 2 // 3
+        )
+        message["content"] = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_A12\n" + json.dumps(
+            data, separators=(",", ":")
+        )
     return message
 
 
@@ -101,7 +113,7 @@ class ContextTools(ReadOnlyTools):
         return self.retriever.retrieve(self.workspace, self.search_scope(args), args.query)
 
     def span_data(self, db, args, version, row):
-        if args.adjacent_children == 0:
+        if args.adjacent_children == 0 and not getattr(args, "forward_children", 0):
             return super().span_data(db, args, version, row)
         # Expansion needs an observed anchor, never guessed hidden evidence IDs.
         if str(args.evidence_id) not in self.citations:
@@ -138,29 +150,34 @@ class ContextTools(ReadOnlyTools):
             raise CoreConflict("agent_context_order_unproven")
         center = anchors[0].details["artifact_order"]
         radius = args.adjacent_children
+        forward = getattr(args, "forward_children", 0)
+        if forward and radius:
+            raise CoreConflict("agent_context_window_ambiguous")
+        lower, upper = (center, center + forward) if forward else (max(0, center - radius), center + radius)
+        member_bound = 49 if forward else 17
         candidates = list(
             db.scalars(
                 select(RetrievalChildRow)
                 .where(
                     RetrievalChildRow.version_id == version.id,
                     RetrievalChildRow.artifact_id == artifact,
-                    RetrievalChildRow.details["artifact_order"]
-                    .as_integer()
-                    .between(max(0, center - radius), center + radius),
+                    RetrievalChildRow.details["artifact_order"].as_integer().between(lower, upper),
                 )
                 .order_by(RetrievalChildRow.details["artifact_order"].as_integer())
-                .limit(18)
+                .limit(member_bound + 1)
             )
         )
         orders = [c.details.get("artifact_order") for c in candidates]
         if (
             not orders
-            or len(candidates) > 17
+            or len(candidates) > member_bound
             or orders != list(range(orders[0], orders[-1] + 1))
             or center not in orders
         ):
             raise CoreConflict("agent_context_order_unproven")
         children = repo.children([str(c.id) for c in candidates])
+        if forward and sum(c.token_counts["e5_input"] for c in candidates) > 2048:
+            raise CoreConflict("agent_context_token_bound")
         physical = [
             (
                 children[str(c.id)]["parent"].reading_order,
@@ -207,6 +224,8 @@ class ContextTools(ReadOnlyTools):
                 completeness="NOT_ASSURED; do not infer missing conditions",
             ),
         )
+        if forward:
+            data["context_window"].update(forward_children=forward, max_children=49, max_e5_tokens=2048)
         projected = compact_observation(
             ToolResult(
                 call_id="context-bound",

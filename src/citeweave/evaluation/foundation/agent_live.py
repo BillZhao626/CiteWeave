@@ -26,6 +26,7 @@ def verify_trace(raw):
     context_profile = False
     tools_used = 0
     history_messages = []
+    inventory = projector = None
     for e in view.trace:
         if e["kind"] == "model_request":
             p = phases[e["provider_phase_id"]]
@@ -49,15 +50,32 @@ def verify_trace(raw):
                     "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_V2\n"
                 ):
                     context_profile = "a11-v2"
+                from citeweave.agent_research import EvidenceReuse, SourceInventory, research_schemas
+
+                if e["body"]["tools"] == research_schemas():
+                    context_profile = "a12-" + str(e["body"]["max_tokens"])
+                    workspace = json.loads(e["body"]["messages"][3]["content"].split("\n", 1)[1])["scope"][
+                        "workspace_id"
+                    ]
+                    inventory = SourceInventory(workspace, view.request.scope)
+                    projector = EvidenceReuse()
             expected_schemas = tool_schemas()
             if context_profile:
                 from citeweave.agent_context import budget_message, context_schemas
 
                 expected_schemas = context_schemas()
+                research = str(context_profile).startswith("a12-")
+                if research:
+                    from citeweave.agent_research import output_limit, research_schemas
+
+                    expected_schemas = research_schemas()
+                    if e["body"]["max_tokens"] != output_limit(context_profile):
+                        raise ValueError("agent_live_output_budget")
                 expected_budget = budget_message(e["step"], tools_used, profile=context_profile)
                 if e["body"]["messages"][2] != expected_budget:
                     raise ValueError("agent_live_trusted_budget")
-                if e["body"]["messages"] != initial_messages + [expected_budget] + history_messages:
+                trusted = [expected_budget] + ([inventory.message()] if research else [])
+                if e["body"]["messages"] != initial_messages + trusted + history_messages:
                     raise ValueError("agent_live_context_message_order")
                 expected_choice = "none" if e["step"] == 3 or tools_used == 6 else "auto"
                 if e["body"]["tool_choice"] != expected_choice:
@@ -123,7 +141,13 @@ def verify_trace(raw):
 
             expected = json.loads(ReadOnlyTools.observation(ToolResult.model_validate(r)))
             actual = json.loads(e["model_observation"])
-            if "projection_revision" in actual:
+            if projector is not None:
+                inventory.observe(ToolResult.model_validate(r))
+                expected = projector.expand(e["model_observation"])
+                if expected != json.loads(ReadOnlyTools.observation(ToolResult.model_validate(r))):
+                    raise ValueError("agent_live_reuse_roundtrip")
+                expected = actual
+            elif "projection_revision" in actual:
                 from citeweave.evaluation.foundation.agent_observation import compact_observation
 
                 expected = json.loads(compact_observation(ToolResult.model_validate(r)))
@@ -135,6 +159,20 @@ def verify_trace(raw):
                 history_messages.append(
                     dict(role="tool", tool_call_id=r["call_id"], content=e["model_observation"])
                 )
+    if inventory is not None and view.status == "COMPLETED" and view.citations:
+        from citeweave.agent_quotes import validate_final
+
+        candidate = next(e for e in reversed(view.trace) if e["kind"] == "model_decision")["raw_message"][
+            "content"
+        ]
+        answer, proof = validate_final(candidate, view.citations)
+        validation = next(e for e in view.trace if e["kind"] == "final_quote_validation")
+        if (
+            answer != view.final_answer
+            or validation["visible_answer"] != answer
+            or validation["proof"] != proof
+        ):
+            raise ValueError("agent_live_final_projection")
     return view
 
 
@@ -147,6 +185,10 @@ def evaluate(raw, *, task_id, source_refs, elapsed_ms):
         from citeweave.agent_context import CONTEXT_REGISTRY, context_schemas
 
         registry, catalogue = CONTEXT_REGISTRY, context_schemas()
+    from citeweave.agent_research import RESEARCH_REGISTRY, research_schemas
+
+    if any(e["kind"] == "model_request" and e["body"]["tools"] == research_schemas() for e in view.trace):
+        registry, catalogue = RESEARCH_REGISTRY, research_schemas()
     task = Task(
         id=task_id,
         family_id=task_id,

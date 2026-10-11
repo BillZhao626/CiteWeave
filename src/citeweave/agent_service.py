@@ -82,12 +82,22 @@ class DeepSeekFunctions:
 
 class AgentService:
     def __init__(
-        self, *, retriever, budget, source_identity, provider=None, max_tasks=6, identity_guard=None
+        self,
+        *,
+        retriever,
+        budget,
+        source_identity,
+        provider=None,
+        max_tasks=6,
+        identity_guard=None,
+        tools_factory=None,
+        context_profile=False,
     ):
         self.retriever, self.budget = retriever, budget
         self.provider = provider or DeepSeekFunctions()
         self.source_identity, self.max_tasks = source_identity, max_tasks
         self.identity_guard = identity_guard or (lambda: None)
+        self.tools_factory, self.context_profile = tools_factory, context_profile
         self.configuration = dict(
             revision="agent-a0-v1",
             source=source_identity,
@@ -104,6 +114,16 @@ class AgentService:
             price_revision=RATE_CARD,
             campaign=fingerprint(budget.grant.model_dump(mode="json")),
         )
+        if context_profile:
+            from citeweave.agent_context import REVISION, context_schemas
+
+            if tools_factory is None:
+                raise ValueError("agent_context_explicit_tools_required")
+            self.configuration.update(
+                context_profile=REVISION,
+                tool_schema_sha256=fingerprint(context_schemas()),
+                prompt_sha256=hashlib.sha256((ROOT / "prompts/agent-a11-v1.txt").read_bytes()).hexdigest(),
+            )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
         require_owned_database(db.connection())
@@ -262,13 +282,14 @@ class AgentService:
                 row.trace = row.trace + [event]
                 row.stage = event["kind"]
 
-        tools = ReadOnlyTools(workspace, request.scope, self.retriever)
+        tools = (self.tools_factory or ReadOnlyTools)(workspace, request.scope, self.retriever)
         try:
             outcome = run_loop(
                 request,
                 tools,
                 lambda body, step: self.decision(workspace, identity, owner, body, step, record),
                 record,
+                context_profile=self.context_profile,
             )
             with transaction() as db:
                 row = self._row(db, workspace, identity, active=True, owner=owner)
@@ -329,7 +350,7 @@ class AgentService:
                 authorization_deadline=row.deadline,
                 input_tokens=inputs,
                 output_tokens=1024,
-                prompt_revision="agent-a0-v1",
+                prompt_revision="agent-a11-v1" if self.context_profile else "agent-a0-v1",
                 request_hash=h,
                 reserved_at=db.scalar(select(func.clock_timestamp())),
                 reserved_yuan=cost,

@@ -7,9 +7,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from pydantic import SecretStr
-from sqlalchemy import create_engine, select, text
-from sqlalchemy.engine import make_url
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from test_conversation_postgres import execution, metadata
 from test_conversation_postgres import pytestmark as pytestmark
@@ -18,23 +16,14 @@ from citeweave import conversations as core
 from citeweave.conversation_contract import Admission
 from citeweave.db import engine, migrate, transaction
 from citeweave.domain import Base, EvalCaseRow, EvalRunRow, ProviderPhaseRow, QueryRunRow
-from citeweave.settings import ROOT, settings
+from citeweave.evaluation.foundation.database_safety import owned_database, require_owned_database
+from citeweave.settings import ROOT
 
 
 def test_populated_0009_upgrade_repeat_constraints_and_legacy_readers():
-    config = settings()
-    original = config.database_url
-    url = make_url(config.db_url())
-    assert url.host in {"127.0.0.1", "localhost", "::1"}
-    database = "cw_conversation_test_" + uuid4().hex
-    admin = create_engine(url, isolation_level="AUTOCOMMIT", connect_args={"connect_timeout": 3})
-    created = False
-    try:
-        with admin.connect() as connection:
-            connection.execute(text('CREATE DATABASE "' + database + '"'))
-        created = True
-        engine.cache_clear()
-        config.database_url = SecretStr(url.set(database=database).render_as_string(hide_password=False))
+    with owned_database():
+        with engine().connect() as connection:
+            require_owned_database(connection)
         cfg = Config(str(ROOT / "alembic.ini"))
         cfg.set_main_option("script_location", str(ROOT / "migrations"))
         command.upgrade(cfg, "0009")
@@ -204,11 +193,3 @@ def test_populated_0009_upgrade_repeat_constraints_and_legacy_readers():
                 },
             )
             assert compare_metadata(ctx, Base.metadata) == []
-    finally:
-        if created:
-            engine().dispose()
-            engine.cache_clear()
-            config.database_url = original
-            with admin.connect() as connection:
-                connection.execute(text('DROP DATABASE "' + database + '"'))
-        admin.dispose()

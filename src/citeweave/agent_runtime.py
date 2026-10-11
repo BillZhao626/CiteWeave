@@ -19,21 +19,35 @@ class LoopOutcome:
     error: str | None = None
 
 
-def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6):
+def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, context_profile=False):
     messages = [
-        dict(role="system", content=(ROOT / "prompts/agent-a0-v1.txt").read_text("utf8")),
+        dict(
+            role="system",
+            content=(
+                ROOT / ("prompts/agent-a11-v1.txt" if context_profile else "prompts/agent-a0-v1.txt")
+            ).read_text("utf8"),
+        ),
         dict(role="user", content=json.dumps(request.model_dump(mode="json"), ensure_ascii=False)),
     ]
     seen_ids, repeats, tool_count = set(), 0, 0
     for step in range(max_decisions):
+        visible = messages
+        if context_profile:
+            from citeweave.agent_context import budget_message
+
+            visible = (
+                messages[:2] + [budget_message(step, tool_count, max_decisions, max_tools)] + messages[2:]
+            )
         body = dict(
             model="deepseek-flash",
             thinking={"type": "disabled"},
             stream=False,
             max_tokens=1024,
-            messages=messages,
-            tools=tool_schemas(),
-            tool_choice="auto",
+            messages=visible,
+            tools=getattr(tools, "schemas", tool_schemas)(),
+            tool_choice="none"
+            if context_profile and (step == max_decisions - 1 or tool_count == max_tools)
+            else "auto",
         )
         response = decision(body, step)
         choices = response.get("choices", [])
@@ -78,6 +92,8 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6):
             return LoopOutcome("COMPLETED", text, selected)
         if not isinstance(calls, list) or not 1 <= len(calls) <= max_tools - tool_count:
             return LoopOutcome("LIMIT", error="agent_tool_limit")
+        if context_profile and step == max_decisions - 1:
+            return LoopOutcome("LIMIT", error="agent_decision_limit")
         if choices[0]["finish_reason"] != "tool_calls":
             return LoopOutcome("FAILED", error="agent_decision_invalid")
         for position, call in enumerate(calls):

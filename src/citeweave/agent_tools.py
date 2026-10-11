@@ -36,13 +36,13 @@ def unique_object(pairs):
     return result
 
 
-def tool_schemas():
+def tool_schemas(registry=None):
     return [
         dict(
             type="function",
             function=dict(name=name, description=description, parameters=schema.model_json_schema()),
         )
-        for name, (schema, description) in REGISTRY.items()
+        for name, (schema, description) in (REGISTRY if registry is None else registry).items()
     ]
 
 
@@ -64,6 +64,8 @@ def excerpt(citation):
 
 
 class ReadOnlyTools:
+    registry = REGISTRY
+
     def __init__(self, workspace, scope, retriever, *, timeout=8):
         self.workspace, self.scope, self.retriever, self.timeout = workspace, scope, retriever, timeout
         self.citations = {}
@@ -79,7 +81,7 @@ class ReadOnlyTools:
 
     def execute(self, call):
         identity, name = call["id"], call["function"]["name"]
-        if name not in REGISTRY:
+        if name not in self.registry:
             return ToolResult(
                 call_id=identity,
                 tool=name,
@@ -92,7 +94,7 @@ class ReadOnlyTools:
             if not isinstance(raw, str) or len(raw.encode("utf8")) > 4096:
                 raise ValueError("argument_size")
             json.loads(raw, object_pairs_hook=unique_object)
-            args = REGISTRY[name][0].model_validate_json(raw)
+            args = self.registry[name][0].model_validate_json(raw)
         except (ValidationError, ValueError, TypeError):
             return ToolResult(
                 call_id=identity,
@@ -111,8 +113,8 @@ class ReadOnlyTools:
                 with transaction() as db:
                     _scope(db, self.workspace, self.scope, current=True)
                 if isinstance(args, SearchArguments):
-                    material = self.retriever.retrieve(self.workspace, self.scope, args.query)
-                    validate_evidence(self.workspace, self.scope, material)
+                    material = self.search(args)
+                    validate_evidence(self.workspace, self.search_scope(args), material)
                     data = dict(
                         evidence=[self.remember(c) for c in material.citations],
                         evidence_pack=material.pack.model_dump(mode="json"),
@@ -140,7 +142,7 @@ class ReadOnlyTools:
                             ):
                                 raise CoreConflict("agent_span_denied")
                             resolve_span(s, b, b.scope)
-                            data = dict(evidence=[self.remember(citation_for(row, "E1", session=db))])
+                            data = self.span_data(db, args, v, row)
                         else:
                             data = dict(
                                 document_id=str(d.id),
@@ -184,6 +186,15 @@ class ReadOnlyTools:
                 validation="schema_verified",
                 error_code="tool_execution_failed",
             )
+
+    def search(self, args):
+        return self.retriever.retrieve(self.workspace, self.scope, args.query)
+
+    def search_scope(self, args):
+        return self.scope
+
+    def span_data(self, db, args, version, row):
+        return dict(evidence=[self.remember(citation_for(row, "E1", session=db))])
 
     @staticmethod
     def observation(result):

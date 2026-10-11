@@ -23,6 +23,9 @@ def verify_trace(raw):
         raise ValueError("agent_live_request_membership")
     observations, observation_ids, assistants, proposals = [], [], [], {}
     initial_messages = None
+    context_profile = False
+    tools_used = 0
+    history_messages = []
     for e in view.trace:
         if e["kind"] == "model_request":
             p = phases[e["provider_phase_id"]]
@@ -37,12 +40,32 @@ def verify_trace(raw):
             actual_assistants = [m for m in e["body"]["messages"] if m["role"] == "assistant"]
             if initial_messages is None:
                 initial_messages = e["body"]["messages"][:2]
+                from citeweave.agent_context import context_schemas
+
+                # The exact wire retains archived prompts; the explicit catalogue
+                # identifies the profile without comparing a mutable local file.
+                context_profile = e["body"]["tools"] == context_schemas()
+            expected_schemas = tool_schemas()
+            if context_profile:
+                from citeweave.agent_context import budget_message, context_schemas
+
+                expected_schemas = context_schemas()
+                if e["body"]["messages"][2] != budget_message(e["step"], tools_used):
+                    raise ValueError("agent_live_trusted_budget")
+                if (
+                    e["body"]["messages"]
+                    != initial_messages + [budget_message(e["step"], tools_used)] + history_messages
+                ):
+                    raise ValueError("agent_live_context_message_order")
+                expected_choice = "none" if e["step"] == 3 or tools_used == 6 else "auto"
+                if e["body"]["tool_choice"] != expected_choice:
+                    raise ValueError("agent_live_final_choice")
             if (
                 actual != observations
                 or actual_ids != observation_ids
                 or actual_assistants != assistants
                 or e["body"]["messages"][:2] != initial_messages
-                or e["body"]["tools"] != tool_schemas()
+                or e["body"]["tools"] != expected_schemas
             ):
                 raise ValueError("agent_live_observation_consumption")
         elif e["kind"] == "model_response":
@@ -80,6 +103,7 @@ def verify_trace(raw):
                         ],
                     )
                 )
+                history_messages.append(assistants[-1])
         elif e["kind"] == "normalized_tool_calls":
             decision = next(v for v in view.trace if v["kind"] == "model_decision" and v["step"] == e["step"])
             expected = [
@@ -89,6 +113,7 @@ def verify_trace(raw):
             if expected != e["calls"]:
                 raise ValueError("agent_live_normalized_identity")
         elif e["kind"] == "tool_result":
+            tools_used += 1
             r, proposal = e["result"], e["proposal"]
             if proposals.get(r["call_id"]) != proposal or r["tool"] != proposal["function"]["name"]:
                 raise ValueError("agent_live_tool_identity")
@@ -105,11 +130,21 @@ def verify_trace(raw):
             if r["status"] in {"OK", "INVALID_ARGUMENT"}:
                 observations.append(e["model_observation"])
                 observation_ids.append(r["call_id"])
+                history_messages.append(
+                    dict(role="tool", tool_call_id=r["call_id"], content=e["model_observation"])
+                )
     return view
 
 
 def evaluate(raw, *, task_id, source_refs, elapsed_ms):
     view = verify_trace(raw)
+    registry, catalogue = REGISTRY, tool_schemas()
+    from citeweave.agent_context import context_schemas
+
+    if any(e["kind"] == "model_request" and e["body"]["tools"] == context_schemas() for e in view.trace):
+        from citeweave.agent_context import CONTEXT_REGISTRY, context_schemas
+
+        registry, catalogue = CONTEXT_REGISTRY, context_schemas()
     task = Task(
         id=task_id,
         family_id=task_id,
@@ -136,7 +171,7 @@ def evaluate(raw, *, task_id, source_refs, elapsed_ms):
             version="1",
             kind="AGENT",
             source_refs=source_refs,
-            tool_catalogue=ref("a0-tools", tool_schemas()),
+            tool_catalogue=ref("a0-tools", catalogue),
             scope=tuple(map(str, view.request.scope.version_ids)),
             execution_evidence="CONTROLLED_PRODUCT",
         ),
@@ -178,10 +213,10 @@ def evaluate(raw, *, task_id, source_refs, elapsed_ms):
     for e in view.trace:
         if e["kind"] == "tool_result" and e["result"]["status"] == "OK":
             call = e["proposal"]
-            REGISTRY[call["function"]["name"]][0].model_validate_json(call["function"]["arguments"])
+            registry[call["function"]["name"]][0].model_validate_json(call["function"]["arguments"])
             schema_valid += e["result"]["validation"] == "schema_and_scope_verified"
     values = dict(
-        a0_whitelist=all(r["tool"] in REGISTRY for r in tools),
+        a0_whitelist=all(r["tool"] in registry for r in tools),
         a0_arguments_authorization=schema_valid == sum(r["status"] == "OK" for r in tools),
         a0_trace_wire_binding=True,
         a0_requests=len(view.provider),

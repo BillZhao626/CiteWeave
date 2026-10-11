@@ -246,6 +246,8 @@ def work(dataset, bindings, store, owner, external):
     ):
         raise ValueError("a13_no_automatic_restart")
     if CONTINUATION:
+        if not load(RUN / "provider-free-repair-gate.json")["passed"]:
+            raise ValueError("a13_repair_gate_required")
         prior = RUN / "attempt-02"
         archived = verify_trace(load(prior / "agent-summary.json")["view"])
         if archived.status != "COMPLETED" or (RUN / "paid-dispatch-closed-02.json").exists():

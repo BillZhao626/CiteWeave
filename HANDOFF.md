@@ -1,4 +1,53 @@
-# Current task — A1 Autonomous Research Agent (2026-10-11)
+# Current task — A1.1 Context-Efficient Agent & Evidence Recovery (2026-10-11)
+
+**ENGINEERING_EXECUTION_COMPLETE / A11_REAL_TASK_PARTIAL /
+AUTONOMOUS_MULTI_DOCUMENT_FINAL_NOT_VERIFIED / SCIENCE_PENDING.** See
+[report](docs/EVALUATION_A11_REPORT.md), [state](docs/EVALUATION_A11_STATE.json),
+[plan](docs/EVALUATION_A11_PLAN.md), [ADR0047](docs/adr/0047-context-efficient-agent-and-bounded-source-windows.md).
+Baseline f8c7bc3; local `codex/v03-a11-context-evidence-recovery`; paid source
+`e3eda1febae48b9546785ecb4ca4a0fc767517e5`, delivery engineering
+`4b26567ddaf4876747203798bd3f84b079d45c07`. Local commits only; no publication,
+business migration, default activation or UNKNOWN reissue. Independent8/30/3CNY
+TASK cap exhausted; no ninth task or paid restart despite unused request/money ceiling.
+
+8 new natural goals:5COMPLETED/3FAILED, all other states0.19Provider transports
+COMPLETED,22proposals/22actual tools/22OK (17search/1metadata/4span),20observations
+sent/2unsent;90273input/7146output tokens,estimate0.09991556CNY,
+reservation0.75570000CNY,billUNAVAILABLE. Tables consumed by real model and same-kind
+old input-bound goals reach next decision; original exact derived continuations
+remain NOT_SENT. No full grounded autonomous multi-document final: control/HTTP
+raw drafts hit1024 output; candidate guesses source UUID associations, corrects
+queries then next request47591>32000 NOT_SENT. Adjacent reads add15 atoms, including
+SHOULD NOT close and leap60/58/59; MUST NOT/full RFC2616 still missing. Source/quote/
+page prose mistakes retained. IaaS supported subset/no invented price useful, but
+whole-document absence overclaim makes overall support PARTIAL; derivative AI
+assessment retained alongside original. Real injected notice consumed; no model
+unauthorized proposal or assertion adopted; independent application denials tested.
+Finite single-case evidence only; Human0/Judge0/CoreA4MISSING/F1NOT_MEASURED.
+
+Four/six/32000/1024 limits and default prompt/ranking/projection/503-off unchanged.
+Explicit v2 improves observed-mapping policy,600-token target,condition checklist,
+exact rows and zero-based locator; owned/mock PASS,real NOT_SENT/NOT_VERIFIED.
+No new tools/runtime/ledger/migration. Final9gates1321offline/486integration
+DESELECTED/74frontend PASS; latest23ownedPG PASS (four batches86PASS/1FAIL preserved),
+actualAgentUI8/finalauthenticatedWorkspace8/twoportablebrowserworkflowsPASS.
+Final ignored `.runtime/evaluation/e5b/a11-20261011/view-02/`: fiveformats35positions
+(8real+27repeated synthetic),297hashes/fullactualraw and visible outputs/contexts/
+traces/necessary aspects/blankforms; deterministic/extraction/portablePASS.
+Projection03; view01/failed setups/source-controls01-04 retained. UI restart's own
+PG dynamic port failure repaired with exact ownership/active loopback proof;
+original failure stderr not saved, no false full-console claim.
+
+Sixexact7796-child snapshot restores; ownUUIDDB0/collections0/modelstopped;
+35originalcontainers21volumes exactfinalstopped,OS18081listeners0.1091historical
+smalltext and65frozenactual hashes unchanged;2230allowedUTF8text known-secret scan
+0 with limits. Failed test exact originals DPAPI preserved; no known configured
+secret exposure found. HistoricalDBrecoveryPARTIALLY_VERIFIED retained.
+Next bounded v2 planning/source completeness/exact-output real check needs new
+precise authority; Human/Judge/science pending, no automatic paid continuation,
+MCP/Memory or more complex Workflow without observed need.
+
+# Previous task — A1 Autonomous Research Agent (2026-10-11)
 
 **ENGINEERING_EXECUTION_COMPLETE / A1_REAL_TASK_PARTIAL /
 AUTONOMOUS_MULTI_DOCUMENT_FINAL_NOT_VERIFIED / SCIENCE_PENDING.** See

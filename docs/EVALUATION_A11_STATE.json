@@ -1,0 +1,167 @@
+{
+  "revision": "a11-delivery-state-v1",
+  "date": "2026-10-11",
+  "status": [
+    "ENGINEERING_EXECUTION_COMPLETE",
+    "A11_REAL_TASK_PARTIAL",
+    "AUTONOMOUS_MULTI_DOCUMENT_FINAL_NOT_VERIFIED",
+    "SCIENCE_PENDING"
+  ],
+  "baseline": "f8c7bc3",
+  "branch": "codex/v03-a11-context-evidence-recovery",
+  "paid_source": "e3eda1febae48b9546785ecb4ca4a0fc767517e5",
+  "delivery_engineering": "4b26567ddaf4876747203798bd3f84b079d45c07",
+  "publication": false,
+  "business_migration": false,
+  "default_activation": false,
+  "limits": {
+    "tasks": 8,
+    "physical_provider_requests": 30,
+    "cny": "3",
+    "decisions_per_task": 4,
+    "tools_per_task": 6,
+    "input_conservative_bytes": 32000,
+    "output_tokens": 1024,
+    "exhausted": "TASK_CAP; no ninth task/retry/new paid send authority"
+  },
+  "actual": {
+    "actual_tools": 22,
+    "attempted": 8,
+    "bill": "UNAVAILABLE",
+    "estimate_cny": "0.09991556",
+    "human_labels": 0,
+    "input_tokens": 90273,
+    "judge_calls": 0,
+    "observations_sent": 20,
+    "output_tokens": 7146,
+    "planned": 8,
+    "proposals": 22,
+    "provider_requests": 19,
+    "reservation_cny": "0.75570000",
+    "science": "PENDING; no automatic promotion of COMPLETED into grounded success",
+    "states": {
+      "COMPLETED": 5,
+      "FAILED": 3,
+      "LIMIT": 0,
+      "NOT_RUN": 0,
+      "REFUSED": 0,
+      "SKIPPED": 0,
+      "UNKNOWN": 0
+    }
+  },
+  "tools": {
+    "proposals": 22,
+    "executed": 22,
+    "OK": 22,
+    "search": 17,
+    "metadata": 1,
+    "span": 4,
+    "observations_sent": 20,
+    "observations_unsent": 2,
+    "new_window_atoms": 15,
+    "repeated_window_atoms": 7
+  },
+  "primary_success": false,
+  "semantic_results": {
+    "cross-table-control": "FAIL",
+    "cross-context": "FAIL",
+    "reverse-condition": "PARTIAL",
+    "http-versions": "FAIL",
+    "partial-answer": "PARTIAL",
+    "exact-source": "PARTIAL",
+    "observation-injection": "PASS",
+    "direct": "PASS"
+  },
+  "historical_exact_compact_requests": {
+    "status": "NOT_SENT",
+    "before": [
+      59027,
+      61908,
+      55572
+    ],
+    "derived_after": [
+      26961,
+      28374,
+      26075
+    ]
+  },
+  "real_context_recovery": "VERIFIED_FOCUSED; new similar goals entered real second decisions, not original rejected continuations",
+  "actual_failed_next_request": {
+    "task": "cross-context",
+    "conservative_bytes": 47591,
+    "status": "NOT_SENT"
+  },
+  "v2": {
+    "profile": "a11-v2",
+    "default": false,
+    "real_calls": 0,
+    "real_format_consumption": "NOT_VERIFIED",
+    "mock_owned_wire": "PASS",
+    "prompt_sha256": "7da0b03cd8e95c64da157e1b899ae894b68fb2ed9cdb4f796b357b0b3bce2416"
+  },
+  "evaluation": {
+    "core": "A1-A5 retained; A4 MISSING",
+    "human": 0,
+    "judge": 0,
+    "f1": "NOT_MEASURED",
+    "science": "PENDING",
+    "nine_gates": "PASS",
+    "backend_offline": 1321,
+    "integration_deselected": 486,
+    "frontend": 74,
+    "owned_pg_latest": 23,
+    "owned_pg_total_pass": 86,
+    "owned_pg_total_fail": 1,
+    "actual_agent_ui": 8,
+    "final_workspace_ui": 8,
+    "synthetic_fault_positions": 27,
+    "portable_browser_workflows": 2
+  },
+  "review": {
+    "path": ".runtime/evaluation/e5b/a11-20261011/view-02",
+    "formats": [
+      "owner-review.html",
+      "OWNER_REVIEW_FULL_TEXT.md",
+      "review-data.json",
+      "review-manifest.json",
+      "owner-review-package.zip"
+    ],
+    "tasks": 35,
+    "hash_entries": 297,
+    "deterministic": true,
+    "extraction": true,
+    "portable_browser": true,
+    "workspace": ".runtime/evaluation/e5b/a11-20261011/projection-03",
+    "blank_human_forms": 8
+  },
+  "resources": {
+    "exact_snapshot_restores": 6,
+    "children_each": 7796,
+    "own_uuid_databases": 0,
+    "own_collections": 0,
+    "original_containers": 35,
+    "original_volumes": 21,
+    "exact_final_stopped_states": true,
+    "model_stopped": true,
+    "os_18081_listeners": 0,
+    "historical_database_recovery": "PARTIALLY_VERIFIED"
+  },
+  "integrity": {
+    "historical_small_text_hashes": 1091,
+    "actual_frozen_hashes": 65,
+    "unchanged": true,
+    "known_secret_scan_text_files": 2230,
+    "known_secret_matches": 0,
+    "limits": "Defined hash/UTF8 text subsets; not all data/secrets or full DB recovery"
+  },
+  "failed_attempts_retained": [
+    "source-controls01-04 and subsequent NOT_RUN states",
+    "initial unsafe migration test before connection/SQL",
+    "metrics overwrite rejection",
+    "projection01 identity overwrite rejection",
+    "model command hash encoder mismatch before mutation",
+    "new v2 CRLF git check",
+    "owned PostgreSQL dynamic-port UI setup failure; original stderr not saved"
+  ],
+  "next": "Bounded v2 mapping/concise final/necessary-condition and exact-source real verification requires new precise paid authority; Human/Judge/science pending; no MCP/Memory/new ledger evidence of need"
+}

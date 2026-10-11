@@ -1,7 +1,7 @@
 # 工程文档
 
 
-Current: [A1 actual tasks](EVALUATION_A1_REPORT.md), [state](EVALUATION_A1_STATE.json), [preregistration](EVALUATION_A1_PLAN.md), [ADR0046](adr/0046-autonomous-research-evaluation-and-untrusted-observation-controls.md). Engineering complete; autonomous multi-document grounded final NOT_VERIFIED; science pending.
+Current: [A1.1 actual recovery](EVALUATION_A11_REPORT.md), [state](EVALUATION_A11_STATE.json), [preregistration](EVALUATION_A11_PLAN.md), [ADR0047](adr/0047-context-efficient-agent-and-bounded-source-windows.md). Engineering complete; tables consumed and bounded clauses acquired; full autonomous multi-document grounded final NOT_VERIFIED; v2 real NOT_SENT, science pending.
 CiteWeave 是面向技术文档的证据问答工作台。最新正式发布为 [v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)；`main` 持续开发发布后的 Unreleased 改进。当前产品入口如下，历史文件中的阶段状态、授权与计数仅属于记录时点。
 
 ## 当前产品与开发

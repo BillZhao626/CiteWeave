@@ -252,7 +252,7 @@ def work(dataset, bindings, store, owner, external):
             release_commit=commit,
             profile="E2_REAL_RAG",
             adapter="production-runtime-e2-v1",
-            fixture_sha256=digest(bindings),
+            fixture_sha256=digest([b.model_dump(mode="json") for b in bindings]),
             dataset_sha256=digest(frozen),
             rubric_sha256=digest(frozen),
             configuration_sha256=digest(config),
@@ -452,5 +452,17 @@ if __name__ == "__main__":
             )
         except Exception as exc:
             Store(args.output).write("failure", dict(error_class=type(exc).__name__))
+            for identity, category, goal in CASES:
+                if not (args.output / ("agent-" + identity + ".json")).exists():
+                    Store(args.output).write(
+                        "agent-" + identity,
+                        dict(
+                            task_id=identity,
+                            category=category,
+                            goal=goal,
+                            status="NOT_RUN",
+                            reason="local_setup_failure",
+                        ),
+                    )
             print(json.dumps(dict(error_class=type(exc).__name__)), flush=True)
             raise SystemExit(1) from None

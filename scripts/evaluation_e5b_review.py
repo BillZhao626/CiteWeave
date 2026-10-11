@@ -360,11 +360,21 @@ def package(root, out, agent_root=None, judge_root=None):
             wire, wire_name = load(wire_path), take(wire_path)
             if request_hash(wire) != receipt["request_sha256"]:
                 raise ValueError("e5b_judge_request_identity")
+            plan_path = current_judge_root / ("judge-plan-" + arm + "-" + tid + ".json")
+            actual_plan, plan_name = load(plan_path), take(plan_path)
+            if (
+                receipt["call_id"] != row["call_id"]
+                or receipt["task_id"] != arm + "-" + tid
+                or receipt["plan"]["sha256"] != digest(actual_plan)
+                or actual_plan["judge_input"]["task"]["id"] != tid
+            ):
+                raise ValueError("e5b_judge_plan_execution_conflict")
             contexts = wire["messages"]
             binds.extend(
                 [
                     binding(provider_name, "/text", "/raw_answer"),
                     binding(wire_name, "/messages", "/actual_generation_context"),
+                    binding(plan_name, "", "/actual_input/plan"),
                 ]
             )
             if not row.get("control"):
@@ -373,10 +383,15 @@ def package(root, out, agent_root=None, judge_root=None):
             dict(
                 key="judge/" + arm + "/" + tid,
                 identity=dict(
-                    task_id=tid,
+                    task_id=row["task_id"],
+                    original_task_id=tid,
                     arm=arm,
                     execution_id=row.get("call_id"),
-                    status=row.get("transport", row.get("status")),
+                    status=row.get("result", {}).get("status", row.get("status")),
+                    transport_status=row.get("transport"),
+                    source_commit=load(current_judge_root / "certificate.json")["binding"]["release_commit"]
+                    if row.get("call_id")
+                    else None,
                     experiment_id=frozen["id"],
                     calibration="UNCALIBRATED",
                     receipt=name,
@@ -395,6 +410,13 @@ def package(root, out, agent_root=None, judge_root=None):
                 agent_trace=[],
                 before_after={},
                 bindings=binds,
+                identity_binding=dict(
+                    receipt=name,
+                    task_id=row["task_id"],
+                    arm=None,
+                    receipt_task_pointer="/task_id",
+                    receipt_execution_pointer="/call_id" if row.get("call_id") else None,
+                ),
             )
         )
     summary = dict(
@@ -413,6 +435,9 @@ def package(root, out, agent_root=None, judge_root=None):
         source_licenses=all_sources,
         actual_context="Only exact actual request messages; Gold excerpts are separately labeled",
         scientific_claim="No certified benchmark or causal quality winner",
+        cost_summary=load(judge_root / "cost-summary.json")
+        if (judge_root / "cost-summary.json").exists()
+        else "See exact per-call usage and reservations",
     )
     data = dict(
         revision="portable-owner-review-v1",
@@ -457,6 +482,15 @@ def package(root, out, agent_root=None, judge_root=None):
     for derivative_root in (agent_root, judge_root):
         for path in derivative_root.glob("*provider-free*.json"):
             take(path)
+        for filename in (
+            "cost-summary.json",
+            "browser-readonly-result.json",
+            "actual-rag-metrics.json",
+            "failure.json",
+            "browser-process.json",
+        ):
+            if (derivative_root / filename).exists():
+                take(derivative_root / filename)
     outputs = build(data, receipts)
     if outputs != build(data, receipts):
         raise ValueError("e5b_review_nondeterministic")

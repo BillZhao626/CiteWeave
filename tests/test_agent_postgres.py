@@ -86,7 +86,9 @@ def test_actual_metadata_tool_and_durable_native_phases(tmp_path):
     version = str(scope.version_ids[0])
     responses = iter(
         [
-            response(call(name="get_document_metadata", arguments={"document_version_id": version})),
+            response(
+                dict(call(name="get_document_metadata", arguments={"document_version_id": version}), index=0)
+            ),
             response(content=REFUSAL),
         ]
     )

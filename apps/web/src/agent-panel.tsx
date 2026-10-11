@@ -4,6 +4,7 @@ import { api, message, unwrap, type Citation, type Doc } from "./api";
 import { Button } from "./components/ui/button";
 import { CitationText } from "./citation-text";
 import { PdfEvidence } from "./pdf-evidence";
+import "./agent.css";
 import type { components } from "./generated/api";
 import {
   readPendingAgent,
@@ -90,7 +91,7 @@ export function AgentPanel({
   const view = run.data;
   const busy = start.isPending || view?.status === "RUNNING";
   return (
-    <section className="chat-panel" aria-label="只读 Agent">
+    <section className="chat-panel agent-panel" aria-label="只读 Agent">
       <div className="section-heading">
         <h3>只读 Agent</h3>
         <span role="status">

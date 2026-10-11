@@ -1,0 +1,40 @@
+.agent-panel {
+  padding: 20px;
+  gap: 14px;
+  overflow: auto;
+}
+.agent-panel .section-heading {
+  padding: 0 0 12px;
+  margin: 0;
+}
+.agent-panel > p {
+  margin: 0;
+}
+.agent-panel form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.agent-panel textarea {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+}
+.agent-panel form > button,
+.agent-panel > button:not(.citation-card) {
+  width: fit-content;
+  align-self: flex-start;
+}
+.agent-panel .question-bubble {
+  margin: 0 0 0 auto;
+}
+.agent-panel ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.agent-panel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 450px;
+  overflow: auto;
+}

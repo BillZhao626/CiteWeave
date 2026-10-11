@@ -155,25 +155,52 @@ def build(data, receipts):
                 if isinstance(value, str)
                 else json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True)
             )
-            sections.append("<h3>" + html.escape(title) + "</h3><pre>" + html.escape(shown) + "</pre>")
+            content = "<pre>" + html.escape(shown) + "</pre>"
+            sections.append(
+                "<h3>" + html.escape(title) + "</h3>" + content
+                if field in {"raw_answer", "visible_answer"}
+                else "<details><summary>"
+                + html.escape(title)
+                + " · 完整内容</summary>"
+                + content
+                + "</details>"
+            )
+        anchor = "task-" + sha(task["key"].encode())[:16]
+        question = task["actual_input"].get("question", task["actual_input"].get("goal"))
         cards.append(
             "<article data-task-key='"
             + html.escape(task["key"], quote=True)
+            + "' id='"
+            + anchor
             + "'><h2>"
             + html.escape(task["key"])
-            + "</h2>"
+            + "</h2><p>状态："
+            + html.escape(str(task["identity"].get("status")))
+            + "</p>"
+            + ("<pre>" + html.escape(question) + "</pre>" if question else "")
             + "".join(sections)
             + "</article>"
         )
     data_bytes = canonical(data)
     body = (
         "<!doctype html><html lang='zh'><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
-        "<title>Owner complete execution review</title><style>body{max-width:1100px;margin:32px auto;font:16px system-ui;padding:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f5f6;padding:16px}article{border-top:2px solid #aaa;margin-top:36px}a{margin-right:20px}</style>"
+        "<title>Owner complete execution review</title><style>body{max-width:1100px;margin:32px auto;font:16px system-ui;padding:16px;color:#203b34}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f5f6;padding:16px;max-height:560px;overflow:auto}article{border-top:2px solid #aaa;margin-top:36px}a{margin-right:20px}details{margin:14px 0}summary{cursor:pointer;font-weight:600}li{margin:9px 0}</style>"
         "<h1>完整执行审核</h1><p>全部计划状态与原始内容；Human 标签未填写，Judge 未校准。</p>"
         "<nav><a href='OWNER_REVIEW_FULL_TEXT.md'>完整 Markdown</a><a href='review-data.json'>结构化 JSON</a><a href='review-manifest.json'>Manifest</a></nav>"
-        "<pre>"
+        "<h2>全部计划任务</h2><ol>"
+        + "".join(
+            "<li><a href='#task-"
+            + sha(t["key"].encode())[:16]
+            + "'>"
+            + html.escape(t["key"])
+            + "</a> · "
+            + html.escape(str(t["identity"].get("status")))
+            + "</li>"
+            for t in data["tasks"]
+        )
+        + "</ol><details><summary>完整实验身份、预算与来源许可</summary><pre>"
         + html.escape(json.dumps(data["summary"], ensure_ascii=False, indent=2))
-        + "</pre>"
+        + "</pre></details>"
         + "".join(cards)
         + "<script type='application/json' id='review-data'>"
         + data_bytes.decode("utf8").replace("<", "\\u003c")

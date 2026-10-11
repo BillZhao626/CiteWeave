@@ -23,18 +23,20 @@ METHODS = (
 )
 
 
-def package(root, out, agent_root=None):
+def package(root, out, agent_root=None, judge_root=None):
     agent_root = agent_root or root
+    judge_root = judge_root or agent_root
     if out.exists():
         raise ValueError("e5b_fresh_review_required")
     receipts, tasks = {}, []
 
     def take(path):
-        name = "receipts/" + (
-            path.relative_to(root).as_posix()
-            if path.is_relative_to(root)
-            else "a0-continuation/" + path.relative_to(agent_root).as_posix()
-        )
+        if path.is_relative_to(root):
+            name = "receipts/" + path.relative_to(root).as_posix()
+        elif path.is_relative_to(agent_root):
+            name = "receipts/a0-continuation/" + path.relative_to(agent_root).as_posix()
+        else:
+            name = "receipts/judge-completion/" + path.relative_to(judge_root).as_posix()
         receipts[name] = path.read_bytes()
         return name
 
@@ -65,6 +67,9 @@ def package(root, out, agent_root=None):
     else:
         projection_root = agent_root
     by_pair = {}
+    ai_path = agent_root / "ai-provisional-rag-review.json"
+    ai = load(ai_path) if ai_path.exists() else None
+    ai_name = take(ai_path) if ai else None
     for arm in frozen["arms"]:
         for tid in ORDER:
             path = root / arm / ("execution-" + tid + ".json")
@@ -184,11 +189,48 @@ def package(root, out, agent_root=None):
                 receipt_task_pointer="/task_id",
                 receipt_execution_pointer="/run_id" if row.get("run_id") else None,
             )
+            if ai:
+                index = next(i for i, v in enumerate(ai["rows"]) if v["key"] == key)
+                assessed = ai["rows"][index]
+                if assessed["execution_sha256"] != digest(row) or assessed["output_sha256"] != digest(
+                    visible
+                ):
+                    raise ValueError("e5b_ai_review_execution_conflict")
+                for claim in assessed["atomic_claims"]:
+                    if (
+                        claim["answer_sha256"] != digest(visible)
+                        or visible[claim["answer_start_offset"] : claim["answer_end_offset"]]
+                        != claim["raw_answer_quote"]
+                    ):
+                        raise ValueError("e5b_ai_claim_answer_offset_conflict")
+                evaluation["AI Provisional"] = assessed
+                binds.append(binding(ai_name, f"/rows/{index}", "/evaluation/AI Provisional"))
             tasks.append(task)
             by_pair[arm, tid] = task
     for tid in ORDER:
         before, after = by_pair["baseline", tid], by_pair["candidate", tid]
-        histories = [t["actual_input"]["interpretation_and_actual_history_requests"] for t in (before, after)]
+        histories = [
+            json.loads(
+                t["actual_input"]["interpretation_and_actual_history_requests"][0]["actual_request"][
+                    "messages"
+                ][1]["content"]
+            )["candidate_history"]
+            for t in (before, after)
+        ]
+        history_facts = [
+            [
+                dict(original_question=s["original_question"], signals=s["signals"], scope=s["scope"])
+                for g in h["groups"]
+                for s in g["sources"]
+            ]
+            for h in histories
+        ]
+        evidence = [
+            json.loads(t["actual_generation_context"][1]["content"].split("\n", 1)[1])["evidence"]
+            if t["actual_generation_context"]
+            else None
+            for t in (before, after)
+        ]
         comparison = dict(
             baseline_raw_answer=before["raw_answer"],
             candidate_raw_answer=after["raw_answer"],
@@ -198,7 +240,9 @@ def package(root, out, agent_root=None):
             candidate_status=after["identity"]["status"],
             source_task_gold_rubric_same=True,
             physical_policy_only_config_variable=True,
-            history_equal=histories[0] == histories[1],
+            history_input_bytes_equal=histories[0] == histories[1],
+            history_structured_facts_equal=history_facts[0] == history_facts[1],
+            actual_generation_evidence_text_equal=evidence[0] == evidence[1] if all(evidence) else None,
             closed_loop=tid == ORDER[1],
             complete_answer_pair=before["visible_answer"] is not None and after["visible_answer"] is not None,
             quality_difference="PENDING actual Owner/Human review; no controlled semantic winner",
@@ -252,7 +296,13 @@ def package(root, out, agent_root=None):
             task_outcome="NOT_MEASURED",
             evidence_support="PENDING",
             fault=row.get("fault"),
-            native_function_calling=any(e["kind"] == "tool_result" for e in trace),
+            native_function_call_proposals=sum(
+                len(e["raw_message"].get("tool_calls") or []) for e in trace if e["kind"] == "model_decision"
+            ),
+            actual_tool_executions=sum(e["kind"] == "tool_result" for e in trace),
+            actual_tool_successes=sum(
+                e["kind"] == "tool_result" and e["result"]["status"] == "OK" for e in trace
+            ),
             complete_lifecycle_is_not_semantic_success=True,
         )
         tasks.append(
@@ -265,7 +315,10 @@ def package(root, out, agent_root=None):
                     source_commit=row.get("source_commit"),
                     status=row["status"],
                     source=all_sources,
-                    configuration=load(root / "configuration.json"),
+                    configuration=dict(
+                        source_certificate=load(agent_root / "certificate.json"),
+                        actual_model_requests=[e["body"] for e in trace if e["kind"] == "model_request"],
+                    ),
                     receipt=name,
                     receipt_sha256=sha(receipts[name]),
                 ),
@@ -291,16 +344,19 @@ def package(root, out, agent_root=None):
             )
         )
     for arm, tid in JUDGE_CASES:
-        path = agent_root / ("judge-" + arm + "-" + tid + ".json")
+        current_judge_root = (
+            judge_root if (judge_root / ("judge-" + arm + "-" + tid + ".json")).exists() else agent_root
+        )
+        path = current_judge_root / ("judge-" + arm + "-" + tid + ".json")
         row, name = load(path), take(path)
         evaluation = {method: "PENDING" for method in METHODS}
         evaluation["Uncalibrated Judge"] = row
         raw, contexts, binds = None, [], []
         if row.get("call_id"):
-            p = agent_root / ("provider-result-" + row["call_id"] + ".json")
+            p = current_judge_root / ("provider-result-" + row["call_id"] + ".json")
             receipt, provider_name = load(p), take(p)
             raw = receipt["text"]
-            wire_path = agent_root / ("request-" + row["call_id"] + ".json")
+            wire_path = current_judge_root / ("request-" + row["call_id"] + ".json")
             wire, wire_name = load(wire_path), take(wire_path)
             if request_hash(wire) != receipt["request_sha256"]:
                 raise ValueError("e5b_judge_request_identity")
@@ -327,7 +383,7 @@ def package(root, out, agent_root=None):
                     receipt_sha256=sha(receipts[name]),
                 ),
                 actual_input=dict(
-                    plan=load(agent_root / ("judge-plan-" + arm + "-" + tid + ".json"))
+                    plan=load(current_judge_root / ("judge-plan-" + arm + "-" + tid + ".json"))
                     if row.get("call_id")
                     else None,
                     reason=row.get("reason"),
@@ -344,8 +400,8 @@ def package(root, out, agent_root=None):
     summary = dict(
         experiment=frozen["id"],
         full_planned_denominator=dict(rag=8, agent=6, judge=4),
-        budget=load(agent_root / "summary.json")
-        if (agent_root / "summary.json").exists()
+        budget=load(judge_root / "summary.json")
+        if (judge_root / "summary.json").exists()
         else "See budget-final receipt",
         human_labels=0,
         owner_development_review="PENDING",
@@ -387,6 +443,20 @@ def package(root, out, agent_root=None):
         data["summary"]["ordinary_setup_failure"] = (
             "Initial missing local model adapter, no Agent admission or dispatch. Original NOT_RUN receipts retained; only never-admitted tasks continued under parent-deducted budget. RAG source and all eight turns unchanged."
         )
+    if judge_root != agent_root:
+        for filename in (
+            "completion-plan.json",
+            "certificate.json",
+            "grant.json",
+            "budget-final.json",
+            "summary.json",
+            "judge-heldout-control.json",
+        ):
+            if (judge_root / filename).exists():
+                take(judge_root / filename)
+    for derivative_root in (agent_root, judge_root):
+        for path in derivative_root.glob("*provider-free*.json"):
+            take(path)
     outputs = build(data, receipts)
     if outputs != build(data, receipts):
         raise ValueError("e5b_review_nondeterministic")
@@ -404,5 +474,6 @@ if __name__ == "__main__":
     parser.add_argument("--attempt", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--agent-attempt", type=Path)
+    parser.add_argument("--judge-attempt", type=Path)
     args = parser.parse_args()
-    package(args.attempt, args.output, args.agent_attempt)
+    package(args.attempt, args.output, args.agent_attempt, args.judge_attempt)

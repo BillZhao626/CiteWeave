@@ -73,10 +73,11 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6):
             return LoopOutcome("LIMIT", error="agent_tool_limit")
         if choices[0]["finish_reason"] != "tool_calls":
             return LoopOutcome("FAILED", error="agent_decision_invalid")
-        for call in calls:
+        for position, call in enumerate(calls):
             if (
                 not isinstance(call, dict)
-                or set(call) != {"id", "type", "function"}
+                or set(call) not in ({"id", "type", "function"}, {"id", "type", "function", "index"})
+                or ("index" in call and (type(call["index"]) is not int or call["index"] != position))
                 or call["type"] != "function"
                 or not isinstance(call["id"], str)
                 or not 0 < len(call["id"]) <= 200
@@ -87,7 +88,15 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6):
             ):
                 return LoopOutcome("FAILED", error="agent_call_identity_invalid")
             seen_ids.add(call["id"])
-        messages.append(dict(role="assistant", content=text, tool_calls=calls))
+        # Retain the exact response/proposals in Trace. The provider's positional
+        # response metadata is not part of an assistant request's tool contract.
+        messages.append(
+            dict(
+                role="assistant",
+                content=text,
+                tool_calls=[{k: v for k, v in call.items() if k != "index"} for call in calls],
+            )
+        )
         for call in calls:
             tool_count += 1
             record(dict(kind="tool_started", step=step, proposal=call))

@@ -242,6 +242,22 @@ def test_duplicate_call_identity_and_finite_step_limits():
     assert loop([response(content="partial", finish="length")])[0].error == "agent_decision_incomplete"
 
 
+def test_native_positional_index_is_preserved_but_not_echoed_as_an_argument():
+    proposal = dict(call(), index=0)
+    result, events, requests, tools = loop([response(proposal), response(content=REFUSAL)])
+    assert result.status == "REFUSED"
+    assert tools.calls == [proposal]
+    assert events[0]["raw_message"]["tool_calls"] == [proposal]
+    assert requests[1]["messages"][2]["tool_calls"] == [call()]
+
+
+@pytest.mark.parametrize("index", [-1, True, "0", 1, None])
+def test_invalid_positional_response_metadata_does_not_execute_a_tool(index):
+    result, _, _, tools = loop([response(dict(call(), index=index))])
+    assert result.error == "agent_call_identity_invalid"
+    assert tools.calls == []
+
+
 def test_registry_rejects_unknown_tools_and_invalid_types_before_any_db_contact():
     tools = ReadOnlyTools(uuid4(), Scope(kb_id=uuid4(), version_ids=(uuid4(),)), None)
     assert tools.execute(call(name="delete_all")).status == "DENIED"

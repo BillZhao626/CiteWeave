@@ -303,10 +303,12 @@ def execute_agents(bindings, store, budget, guard, commit, workspace, kb, stop=N
     return stop
 
 
-def execute_judges(rag_root, store, budget, accounting, guard, stop=None):
-    rubric, available = plans(rag_root, store)
+def execute_judges(
+    rag_root, store, budget, accounting, guard, stop=None, *, judge_cases=JUDGE_CASES, prepared=None
+):
+    rubric, available = prepared if prepared is not None else plans(rag_root, store)
     prompt = (ROOT / "prompts/evaluation-judge-predicate-v4.txt").read_text("utf8")
-    for arm, tid in JUDGE_CASES:
+    for arm, tid in judge_cases:
         key = arm + "-" + tid
         if stop or (arm, tid) not in available:
             store.write(
@@ -336,7 +338,11 @@ def execute_judges(rag_root, store, budget, accounting, guard, stop=None):
                     "candidate_output": text,
                     "planned_claims": claims,
                     "output": ArtifactRef(id="e5b-heldout-output", version="1", sha256=digest(text)),
-                    "segmentation": ArtifactRef(id="e5b-heldout-units", version="1", sha256=digest(claims)),
+                    "segmentation": ArtifactRef(
+                        id="e5b-heldout-units",
+                        version="1",
+                        sha256=digest(dict(claims=claims, aspects=plan.judge_input.planned_aspects)),
+                    ),
                 }
             )
             units = {

@@ -100,3 +100,28 @@ def test_absolute_or_escaping_material_paths_denied(path):
     receipts[path] = b""
     with pytest.raises(ValueError, match="portable_receipt_path"):
         check(data, receipts)
+
+
+@pytest.mark.parametrize("mutation", ["arm", "execution", "task"])
+def test_cross_arm_or_execution_identity_is_rejected(mutation):
+    data, old = fixture()
+    task = data["tasks"][1]
+    name = "receipts/candidate/execution.json"
+    record = dict(json.loads(old["receipts/execution.json"]), task_id="t1", run_id="run1")
+    receipt = canonical(record)
+    for binding in task["bindings"]:
+        binding.update(receipt=name, sha256=sha(receipt))
+    task["identity"].update(
+        task_id="t1", execution_id="run1", arm="candidate", receipt=name, receipt_sha256=sha(receipt)
+    )
+    task["identity_binding"] = dict(
+        receipt=name,
+        task_id="t1",
+        arm="candidate",
+        receipt_task_pointer="/task_id",
+        receipt_execution_pointer="/run_id",
+    )
+    assert check(data, {name: receipt})
+    task["identity"][{"arm": "arm", "execution": "execution_id", "task": "task_id"}[mutation]] = "wrong"
+    with pytest.raises(ValueError, match="identity_conflict"):
+        check(data, {name: receipt})

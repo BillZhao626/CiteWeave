@@ -86,6 +86,9 @@ def validate_final(raw, citations):
     # intentionally not accepted by this finite candidate output protocol.
     if "```" in final.answer or re.search(r"(?m)^\s*>", final.answer):
         raise ValueError("agent_quote_undeclared_block")
-    if "完整句子" in final.answer and not any(q.complete_sentence for q in final.quotes):
+    affirmative = re.search(
+        r"(?<![不非])(?:是|为|称为|属于)(?:一个|一条|一句)?完整句子|完整句子(?:如下|为|是)", final.answer
+    )
+    if affirmative and not any(q.complete_sentence for q in final.quotes):
         raise ValueError("agent_quote_undeclared_complete_sentence")
     return final.answer, receipts

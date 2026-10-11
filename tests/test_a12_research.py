@@ -182,3 +182,13 @@ def test_pdf_line_start_is_not_proven_sentence_start_and_unseen_continuation_rej
 def test_forward_window_has_strict_finite_bounds(forward):
     with pytest.raises(ValidationError):
         ResearchSpanArguments(document_version_id=uuid4(), evidence_id=uuid4(), forward_children=forward)
+
+
+def test_honest_fragment_disclaimer_is_not_an_affirmative_complete_sentence_claim():
+    c = citation("An unfinished line")
+    value = json.loads(final(c, complete_sentence=False))
+    value["answer"] += "。这不是一个完整句子。"
+    assert validate_final(json.dumps(value), (c,))[0] == value["answer"]
+    value["answer"] = c.span.quote + " [E1]。这是一个完整句子。"
+    with pytest.raises(ValueError, match="undeclared_complete_sentence"):
+        validate_final(json.dumps(value), (c,))

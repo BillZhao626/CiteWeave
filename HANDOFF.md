@@ -1,4 +1,42 @@
-# Current task — A1.1 Context-Efficient Agent & Evidence Recovery (2026-10-11)
+# Current task — A1.2 Grounded Research Closure & Evidence Budgeting (2026-10-11→12)
+
+**ENGINEERING_EXECUTION_COMPLETE / A12_REAL_PRIMARY_FAILED /
+AUTONOMOUS_MULTI_DOCUMENT_FINAL_NOT_VERIFIED / V2_REAL_NOT_VERIFIED / SCIENCE_PENDING.**
+See [report](docs/EVALUATION_A12_REPORT.md), [state](docs/EVALUATION_A12_STATE.json),
+[plan](docs/EVALUATION_A12_PLAN.md), [ADR0048](docs/adr/0048-observed-source-research-and-exact-quote-budget.md).
+Baseline54aa74f; local `codex/v03-a12-grounded-research-closure`; actualpaid27d97bb,
+runtimeengineeringc5d07c6/deliverypack71053a8. Local commits only; no publication,
+business migration/default activation/UNKNOWN reissue. Independent8tasks/36requests/5CNY
+TASK cap exhausted; no ninth task/paid restart despite unused request/money ceilings.
+
+8actualFAILED/allotherstates0;18COMPLETEDProvider transports;28proposals/28actual/28OK,
+22search/6span/0metadata;19observations onward/9unsent.79643input/5165output tokens,
+estimate0.07847644CNY/reservation0.83724400CNY/billUNAVAILABLE. Correct observed source
+aliases actually used; autonomous forward30 acquires RFC2616 full method/host/unknown
+clauses, next33437>32000 NOT_SENT. Cross2048/3072 next42045/32649; injection33752, all
+NOT_SENT. Norm conditions and leap60/58/59 actually consumed, but final JSON/quote
+protocol rejects4untruncated drafts; no visible final, primary0. Pair same goal/static
+prompt/scope/tools/projection; cap and derived2/3 target differ; no output quality winner.
+Source-wide absence/reverse control overclaims retained. Model injection NOT_VERIFIED.
+
+Postpaid default-off V2 derivedSHA/shortprompt/JSONmode/30000softfinalguard replays
+42045→31985,32649→24270,33437→27161,33752→26039 losslessly; allNOT_SENT, real semantic
+and JSON/native compatibility NOT_VERIFIED; first15bytesheadroom only. Defaults/ranking/
+Core/offset/ledger/schema unchanged, no runtime rebuild. Human0/Judge0/CoreA4MISSING/
+F1NOT_MEASURED;8AI manual nonblinddiagnostics/8blankOwnerforms. Final9gates1344offline/
+491integrationDESELECTED/74frontend PASS; latest28ownedPG PASS; actualarchiveUI8/
+authenticatedWorkspace8/portable2 PASS. Ignoredroot `.runtime/evaluation/e5b/a12-20261011/`,
+finalview03 fiveformats59positions295hashes/fullactualoutputs+contexts+traces+missing
+assessments; deterministic/independent extraction/portableverified, failedpathsretained.
+
+Five7796child ownedrestores inclfailedattempts;ownUUIDDB0/Qcollections0/modelPIDsabsent/
+OS18081listeners0;35originalcontainers21volumes exactfinalstopped/oldRAGFlowstopped.
+1857historicalallowlistedreceipts+70originalactualJSONhashes unchanged. Knownconfigured
+textsecret scans clean within stated limits; historicalDBrecoveryPARTIALLY_VERIFIED.
+Next separate precise paid authority must verify repaired input→actual model consumption→
+protocol-valid supported final. No automatic continuation or default activation.
+
+# Previous task — A1.1 Context-Efficient Agent & Evidence Recovery (2026-10-11)
 
 **ENGINEERING_EXECUTION_COMPLETE / A11_REAL_TASK_PARTIAL /
 AUTONOMOUS_MULTI_DOCUMENT_FINAL_NOT_VERIFIED / SCIENCE_PENDING.** See

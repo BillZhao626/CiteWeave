@@ -1,7 +1,10 @@
 # 工程文档
 
+Current: [A1.2 grounded closure report](EVALUATION_A12_REPORT.md), [state](EVALUATION_A12_STATE.json), [preregistration](EVALUATION_A12_PLAN.md), [ADR0048](adr/0048-observed-source-research-and-exact-quote-budget.md). Engineering complete; 8 real FAILED, primary visible multi-document final0; observed source binding/forward clauses verified, V2 real NOT_SENT/NOT_VERIFIED; paid task cap exhausted, defaults off, science pending.
 
-Current: [A1.1 actual recovery](EVALUATION_A11_REPORT.md), [state](EVALUATION_A11_STATE.json), [preregistration](EVALUATION_A11_PLAN.md), [ADR0047](adr/0047-context-efficient-agent-and-bounded-source-windows.md). Engineering complete; tables consumed and bounded clauses acquired; full autonomous multi-document grounded final NOT_VERIFIED; v2 real NOT_SENT, science pending.
+
+
+Previous: [A1.1 actual recovery](EVALUATION_A11_REPORT.md), [state](EVALUATION_A11_STATE.json), [preregistration](EVALUATION_A11_PLAN.md), [ADR0047](adr/0047-context-efficient-agent-and-bounded-source-windows.md). Engineering complete; tables consumed and bounded clauses acquired; full autonomous multi-document grounded final NOT_VERIFIED; v2 real NOT_SENT, science pending.
 CiteWeave 是面向技术文档的证据问答工作台。最新正式发布为 [v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)；`main` 持续开发发布后的 Unreleased 改进。当前产品入口如下，历史文件中的阶段状态、授权与计数仅属于记录时点。
 
 ## 当前产品与开发

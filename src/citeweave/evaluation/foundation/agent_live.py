@@ -21,7 +21,8 @@ def verify_trace(raw):
     phases = {p["id"]: p for p in view.provider}
     if len(requests) != len(phases) or len(requests) != sum(e["kind"] == "model_request" for e in view.trace):
         raise ValueError("agent_live_request_membership")
-    observations, observation_ids, proposals = [], [], {}
+    observations, observation_ids, assistants, proposals = [], [], [], {}
+    initial_messages = None
     for e in view.trace:
         if e["kind"] == "model_request":
             p = phases[e["provider_phase_id"]]
@@ -33,9 +34,14 @@ def verify_trace(raw):
                 raise ValueError("agent_live_wire_identity")
             actual = [m["content"] for m in e["body"]["messages"] if m["role"] == "tool"]
             actual_ids = [m.get("tool_call_id") for m in e["body"]["messages"] if m["role"] == "tool"]
+            actual_assistants = [m for m in e["body"]["messages"] if m["role"] == "assistant"]
+            if initial_messages is None:
+                initial_messages = e["body"]["messages"][:2]
             if (
                 actual != observations
                 or actual_ids != observation_ids
+                or actual_assistants != assistants
+                or e["body"]["messages"][:2] != initial_messages
                 or e["body"]["tools"] != tool_schemas()
             ):
                 raise ValueError("agent_live_observation_consumption")
@@ -63,6 +69,17 @@ def verify_trace(raw):
                     # Invalid duplicate proposals are retained, never called twice.
                     continue
                 proposals[call["id"]] = call
+            if e["raw_message"].get("tool_calls"):
+                assistants.append(
+                    dict(
+                        role="assistant",
+                        content=e["raw_message"].get("content"),
+                        tool_calls=[
+                            {k: v for k, v in call.items() if k != "index"}
+                            for call in e["raw_message"]["tool_calls"]
+                        ],
+                    )
+                )
         elif e["kind"] == "normalized_tool_calls":
             decision = next(v for v in view.trace if v["kind"] == "model_decision" and v["step"] == e["step"])
             expected = [

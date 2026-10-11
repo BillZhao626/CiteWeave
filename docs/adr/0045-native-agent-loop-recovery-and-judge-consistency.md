@@ -1,6 +1,6 @@
 # ADR 0045 — Native loop wire identity and necessary-predicate diagnostics
 
-Status: implemented, real verification pending (2026-10-11).
+Status: implemented; real native observation-to-final verified (2026-10-11).
 
 A0 already accepts the native provider's optional integer positional `index`.
 Retain that strict rule and reject undeclared fields, non-string arguments,
@@ -16,6 +16,15 @@ The next request verifier checks observation content and `tool_call_id` ordering
 raw response hashes, normalized proposals and completed-phase usage. This makes
 the real proposal → execution → observation → next decision chain reviewable.
 It cannot prove private model cognition or semantic support merely from a wire.
+
+The delivery verifier additionally binds the continuation assistant's normalized
+calls and unchanged initial system/user messages. A provider-free worker-loss
+control exposed a recovery gap: PostgreSQL could mark a dispatched phase UNKNOWN
+while the additional campaign ceiling stayed DISPATCHED. Explicit termination now
+synchronizes that conservative UNKNOWN without external I/O. A crash after the
+PostgreSQL commit is recoverable by the same operation on the terminal UNKNOWN
+row; it never rewrites terminal business facts or releases the reserved risk.
+No automatic retry or second Agent state ledger is introduced.
 
 Alternatives: dropping strict validation accepts identity ambiguity; canonical
 reserialization alone loses original formatting; changing historic ledger hashes

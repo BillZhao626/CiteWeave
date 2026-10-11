@@ -201,8 +201,17 @@ class AgentService:
             )
 
     def terminate(self, workspace, identity):
+        uncertain_calls = []
         with transaction() as db:
             row = self._row(db, workspace, identity)
+            if row.status == "UNKNOWN":
+                uncertain_calls = list(
+                    db.scalars(
+                        select(ProviderPhaseRow.logical_key).where(
+                            ProviderPhaseRow.agent_run_id == identity, ProviderPhaseRow.state == "UNKNOWN"
+                        )
+                    )
+                )
             if row.status == "RUNNING":
                 if row.deadline > db.scalar(select(func.clock_timestamp())):
                     raise HTTPException(409, "agent_deadline_not_elapsed")
@@ -213,12 +222,27 @@ class AgentService:
                 for p in phases:
                     if p.state == "DISPATCHED":
                         p.state, p.outcome, p.error_code = "UNKNOWN", "unknown", "agent_worker_lost"
+                    if p.state == "UNKNOWN":
+                        uncertain_calls.append(p.logical_key)
                 row.status, row.stage, row.error_code = (
                     ("UNKNOWN" if uncertain else "FAILED"),
                     "terminated",
                     "agent_interrupted_no_reissue",
                 )
                 row.completed_at = db.scalar(select(func.clock_timestamp()))
+        # PostgreSQL owns the recovery fact. Bring the recoverable campaign
+        # ceiling to that same conservative terminal without issuing any I/O.
+        if uncertain_calls:
+            states = self.budget.summary()["states"]
+            for call_id in uncertain_calls:
+                state = states.get(call_id)
+                if state == "RESERVED":
+                    self.budget.transition(call_id, "DISPATCHED")
+                    state = "DISPATCHED"
+                if state == "DISPATCHED":
+                    self.budget.transition(call_id, "UNKNOWN", error_code="agent_worker_lost")
+                elif state != "UNKNOWN":
+                    raise ValueError("agent_campaign_recovery_identity")
         return self.read(workspace, identity)
 
     def execute(self, workspace, identity):

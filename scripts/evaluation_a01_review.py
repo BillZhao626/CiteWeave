@@ -62,6 +62,7 @@ def package(root, diagnostics, out):
     for filename in (
         "manifest.json",
         "configuration.json",
+        "bindings.json",
         "certificate.json",
         "restore-verified.json",
         "grant.json",
@@ -74,6 +75,21 @@ def package(root, diagnostics, out):
             take(root / filename)
     for path in sorted((root / "historical-native-replay").glob("*.json")):
         take(path)
+    setups = []
+    for directory in (RUN / "attempt-01", RUN / "attempt-02"):
+        setup = dict(
+            attempt=directory.name,
+            status="FAILED_BEFORE_AGENT_ADMISSION",
+            provider_calls=0,
+            planned_agent_states=[dict(task_id=i, status="NOT_RUN") for i, _, _ in CASES],
+        )
+        for filename in ("failure.json", "restore-verified.json", "collections-after.json"):
+            path = directory / filename
+            if path.exists():
+                value = load(path)
+                setup[filename] = value
+                receipts["receipts/setup-" + directory.name + "/" + filename] = path.read_bytes()
+        setups.append(setup)
     for identity, category, goal in CASES:
         path = root / ("agent-" + identity + ".json")
         row, name = load(path), take(path)
@@ -210,6 +226,13 @@ def package(root, diagnostics, out):
             manifest=load(root / "manifest.json"),
             configuration=load(root / "configuration.json"),
             execution_summary=load(root / "summary.json"),
+            prior_setup_failures=setups,
+            metrics=load(RUN / "actual-metrics.json")
+            if (RUN / "actual-metrics.json").exists()
+            else "PENDING",
+            resource_restore=load(RUN / "resource-final-verification.json")
+            if (RUN / "resource-final-verification.json").exists()
+            else "PENDING",
             historical_results="IMMUTABLE",
             human_labels=0,
             calibrated_judge_labels=0,

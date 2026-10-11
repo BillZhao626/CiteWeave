@@ -149,6 +149,16 @@ def test_actual_metadata_tool_and_durable_native_phases(tmp_path):
     next(e for e in forged["trace"] if e["kind"] == "model_response")["raw_provider_wire_response"] += " "
     with pytest.raises(ValueError, match="raw_wire_identity"):
         verify_trace(forged)
+    forged = deepcopy(raw)
+    event = [e for e in forged["trace"] if e["kind"] == "model_request"][1]
+    event["body"]["messages"][2]["tool_calls"][0]["function"]["name"] = "search_evidence"
+    event["wire_body"] = serialize_request(event["body"]).decode()
+    event["request_sha256"] = request_hash(event["body"])
+    next(p for p in forged["provider"] if p["id"] == event["provider_phase_id"])["request_hash"] = event[
+        "request_sha256"
+    ]
+    with pytest.raises(ValueError, match="observation_consumption"):
+        verify_trace(forged)
     old, fresh = runtime.submit(workspace, view.request, "same")
     assert not fresh and old == final
     runtime.execute(workspace, view.id)
@@ -255,3 +265,91 @@ def test_budget_blocks_before_any_native_send(tmp_path):
     assert final.status == "FAILED" and not requests
     assert final.provider[0]["state"] == "REJECTED"
     assert runtime.budget.summary()["reserved_calls"] == 0
+
+
+def test_actual_tool_effective_repetition_is_memoized_without_second_access():
+    from citeweave.agent_tools import ReadOnlyTools
+
+    workspace, scope = metadata()
+    tools = ReadOnlyTools(workspace, scope, None)
+    args = {"document_version_id": str(scope.version_ids[0])}
+    first = tools.execute(call("a", name="get_document_metadata", arguments=args))
+    second = tools.execute(call("b", name="get_document_metadata", arguments=args))
+    assert first.status == "OK" and second.status == "REPLAY"
+    assert second.call_id == "b" and first.data == second.data
+    assert len(tools.completed) == 1
+
+
+def test_actual_tool_timeout_is_terminal_without_second_provider_decision(tmp_path):
+    class TimeoutRetriever:
+        def retrieve(self, *args):
+            raise TimeoutError()
+
+    runtime, workspace, scope, requests = service(tmp_path, [response(call())])
+    runtime.retriever = TimeoutRetriever()
+    view, _ = runtime.submit(workspace, AgentRequest(goal="timeout control", scope=scope), "timeout")
+    runtime.execute(workspace, view.id)
+    final = runtime.read(workspace, view.id)
+    assert final.status == "FAILED" and final.error_code == "tool_timeout"
+    assert len(requests) == 1
+    assert next(e for e in final.trace if e["kind"] == "tool_result")["result"]["status"] == "TIMEOUT"
+
+
+def test_lost_dispatched_worker_becomes_unknown_and_never_reissues(tmp_path, monkeypatch):
+    import time
+
+    from sqlalchemy import func
+
+    from citeweave.evaluation.foundation.contracts import digest
+
+    class WorkerLost(BaseException):
+        pass
+
+    class LostProvider:
+        def complete(self, body, *, before_send, timeout):
+            before_send()
+            raise WorkerLost()
+
+    runtime, workspace, scope, requests = service(tmp_path, [])
+    grant = runtime.budget.grant.model_copy(
+        update={"expires_at": datetime.now(timezone.utc) + timedelta(seconds=2)}
+    )
+    runtime.budget = CampaignBudget(tmp_path / "budget", grant)
+    runtime.configuration["campaign"] = digest(grant)
+    runtime.provider = LostProvider()
+    view, _ = runtime.submit(workspace, AgentRequest(goal="worker loss control", scope=scope), "lost")
+    with pytest.raises(WorkerLost):
+        runtime.execute(workspace, view.id)
+    with transaction() as db:
+        row = db.get(AgentRunRow, view.id)
+        # Preserve the immutable deadline; let the two-second synthetic grant
+        # expire before the explicit recovery operation.
+        assert row.status == "RUNNING"
+        assert row.stage == "model_request"
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(ProviderPhaseRow)
+                .where(ProviderPhaseRow.agent_run_id == view.id)
+            )
+            == 1
+        )
+    runtime.execute(workspace, view.id)
+    assert runtime.budget.summary()["reserved_calls"] == 1 and not requests
+    time.sleep(2.1)
+    transition = runtime.budget.transition
+
+    def interrupted_journal(*args, **kwargs):
+        raise ValueError("synthetic_journal_interruption")
+
+    monkeypatch.setattr(runtime.budget, "transition", interrupted_journal)
+    with pytest.raises(ValueError, match="synthetic_journal_interruption"):
+        runtime.terminate(workspace, view.id)
+    assert runtime.read(workspace, view.id).status == "UNKNOWN"
+    assert list(runtime.budget.summary()["states"].values()) == ["DISPATCHED"]
+    monkeypatch.setattr(runtime.budget, "transition", transition)
+    final = runtime.terminate(workspace, view.id)
+    assert final.status == "UNKNOWN" and final.provider[0]["state"] == "UNKNOWN"
+    assert list(runtime.budget.summary()["states"].values()) == ["UNKNOWN"]
+    runtime.execute(workspace, view.id)
+    assert runtime.read(workspace, view.id) == final

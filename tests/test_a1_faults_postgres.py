@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from sqlalchemy import func, select
 from test_agent_postgres import service
 from test_agent_postgres import synthetic_key as synthetic_key
 from test_conversation_postgres import isolated_pg as isolated_pg
@@ -17,6 +18,7 @@ from test_e5b_a0 import call, response
 from citeweave.agent_contract import AgentRequest
 from citeweave.agent_tools import ReadOnlyTools
 from citeweave.answering import REFUSAL
+from citeweave.db import transaction
 from citeweave.evaluation.foundation.agent_live import verify_trace
 from citeweave.evaluation.foundation.contracts import canonical, digest
 from citeweave.evaluation.foundation.e2_budget import CampaignBudget
@@ -208,7 +210,16 @@ def test_worker_loss_reconciles_unknown_without_retry_or_budget_release(tmp_path
     assert before["status"] == "RUNNING" and before["provider"][0]["state"] == "DISPATCHED"
     charged = runtime.budget.summary()["reserved_yuan"]
     runtime.execute(workspace, view.id)
-    time.sleep(2.1)
+    # The durable deadline uses PostgreSQL's clock, which can differ from the
+    # Windows test process. Wait finitely for that authority; never edit it.
+    for _ in range(100):
+        with transaction() as db:
+            elapsed = db.scalar(select(func.clock_timestamp())) >= view.deadline
+        if elapsed:
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail("owned_postgres_deadline_not_elapsed_within_finite_test_wait")
     final = runtime.terminate(workspace, view.id)
     assert final.status == "UNKNOWN" and final.provider[0]["state"] == "UNKNOWN"
     assert set(runtime.budget.summary()["states"].values()) == {"UNKNOWN"}

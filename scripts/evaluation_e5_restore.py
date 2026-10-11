@@ -10,6 +10,7 @@ from pathlib import Path
 from evaluation_e4bc import load
 from evaluation_e4bc_pilot import cleanup_indices, load_admin_config, snapshot_collections
 from evaluation_e5_dev import RUN, E5Store, ablations
+from qdrant_client import QdrantClient
 from qdrant_client import models as qm
 from sqlalchemy import select
 
@@ -24,7 +25,9 @@ from citeweave.settings import settings
 from citeweave.structural_ingestion import load_published
 
 
-def run(output, controls_only=False, *, work=None, store_factory=E5Store, environment=None):
+def run(
+    output, controls_only=False, *, work=None, store_factory=E5Store, environment=None, restore_timeout=None
+):
     if output.exists():
         raise ValueError("e5_fresh_restore_output_required")
     store = store_factory(output)
@@ -98,6 +101,12 @@ def run(output, controls_only=False, *, work=None, store_factory=E5Store, enviro
     original = settings().blob_root
     settings().blob_root = Path(snap["blob_directory"])
     external = QdrantIndex()
+    if restore_timeout is not None:
+        if not 8 <= restore_timeout <= 60:
+            raise ValueError("e5_bounded_snapshot_restore_timeout_required")
+        external.client.close()
+        external.client = QdrantClient(url=settings().qdrant_url, timeout=restore_timeout)
+        store.write("restore-environment", dict(local_index_timeout_seconds=restore_timeout, retries=0))
     before = snapshot_collections(external.client)
     if before:
         raise ValueError("e5_restore_requires_empty_owned_index")

@@ -228,7 +228,13 @@ if __name__ == "__main__":
     args = p.parse_args()
     os.environ["CW_INTERPRETATION_CONTEXT_RECEIPTS"] = "1"
     try:
-        restore(args.output, work=continue_unrun, store_factory=Store, environment=RUN / "environment-01")
+        restore(
+            args.output,
+            work=continue_unrun,
+            store_factory=Store,
+            environment=RUN / "environment-01",
+            restore_timeout=30,
+        )
     except Exception as exc:
         Store(args.output).write("failure", dict(error_class=type(exc).__name__))
         print(json.dumps(dict(error_class=type(exc).__name__)), flush=True)

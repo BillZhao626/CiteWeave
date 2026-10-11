@@ -40,6 +40,7 @@ from citeweave.evaluation.foundation.e2_budget import CampaignBudget, CampaignGr
 from citeweave.evaluation.foundation.e2_runtime import ExecutionLimits, execute_task
 from citeweave.evaluation.foundation.hybrid import blind_judge_request
 from citeweave.evaluation.foundation.identity import CertificationBinding, capture_identity, verify_identity
+from citeweave.evaluation.foundation.live_observation import RecordingGateway
 from citeweave.provider_accounting import DeepSeekAccounting
 from citeweave.settings import ROOT, settings
 from citeweave.trace import runtime_config
@@ -188,6 +189,242 @@ def browser_case(app, workspace, kb, store):
         private.unlink(missing_ok=True)
 
 
+def execute_agents(bindings, store, budget, guard, commit, workspace, kb, stop=None):
+    configure("group60")
+    # Explicit independent Agent tasks; UNKNOWN campaign reservations still block all subsequent sends.
+    selected = next(b for b in bindings if b.source.id == "rfc2119")
+    scope = dict(kb_id=str(kb), version_ids=[selected.document_version_id])
+    for index, (identity, goal) in enumerate(AGENT_CASES):
+        started = time.perf_counter()
+        target = "agent-" + identity
+        if stop:
+            store.write(target, dict(task_id=identity, status="NOT_RUN", reason=stop, goal=goal))
+            continue
+        runtime = AgentService(
+            retriever=InjectedFailure()
+            if identity == "tool-failure"
+            else StructuralEvidenceRetriever(model=RecordingGateway()),
+            budget=budget,
+            source_identity=dict(
+                commit=commit,
+                scenario="INJECTED_LOCAL_TOOL_FAILURE" if identity == "tool-failure" else "REAL_NORMAL",
+            ),
+            identity_guard=guard,
+        )
+        request = AgentRequest.model_validate(dict(goal=goal, scope=scope))
+        try:
+            if index == 0:
+                observed = browser_case(
+                    lambda token: create_app(
+                        admin_token=token, workspace_id=workspace, agent_runtime=runtime
+                    ),
+                    workspace,
+                    kb,
+                    store,
+                )
+                # The UI selects all READY documents. Persist and disclose that actual scope.
+                view = runtime.read(workspace, UUID(observed["run_id"]))
+            else:
+                view, fresh = runtime.submit(workspace, request, "e5b-agent-" + identity)
+                if not fresh:
+                    raise ValueError("e5b_agent_no_reissue")
+                runtime.execute(workspace, view.id)
+                view = runtime.read(workspace, view.id)
+            raw = view.model_dump(mode="json")
+            elapsed = (time.perf_counter() - started) * 1000
+            store.write(
+                target,
+                dict(
+                    task_id=identity,
+                    status=view.status,
+                    view=raw,
+                    elapsed_ms=elapsed,
+                    source_commit=commit,
+                    source_refs=[b.source.model_dump(mode="json") for b in bindings],
+                    fault="INJECTED_LOCAL_TOOL_FAILURE" if identity == "tool-failure" else None,
+                ),
+            )
+            store.write(
+                "agent-evaluation-" + identity,
+                evaluate(
+                    raw,
+                    task_id="e5b-agent-" + identity,
+                    source_refs=tuple(
+                        ArtifactRef(id=b.source.id, version=b.source.version, sha256=b.source.sha256)
+                        for b in bindings
+                        if b.document_version_id in {str(v) for v in view.request.scope.version_ids}
+                    ),
+                    elapsed_ms=elapsed,
+                ),
+            )
+            if view.status == "UNKNOWN":
+                stop = "agent_unresolved_transport"
+            print(json.dumps(dict(agent=identity, status=view.status, calls=len(view.provider))), flush=True)
+        except Exception as exc:
+            if (
+                index == 0
+                and (store.root / "browser-admission.json").exists()
+                and not (store.root / (target + ".json")).exists()
+            ):
+                interrupted = runtime.read(
+                    workspace, UUID(load(store.root / "browser-admission.json")["run_id"])
+                )
+                if interrupted.status == "RUNNING":
+                    # Wait only for the already dispatched run, never POST again.
+                    for _ in range(100):
+                        time.sleep(1)
+                        interrupted = runtime.read(workspace, interrupted.id)
+                        if interrupted.status != "RUNNING":
+                            break
+                    if interrupted.status == "RUNNING":
+                        interrupted = runtime.terminate(workspace, interrupted.id)
+                store.write(
+                    target,
+                    dict(
+                        task_id=identity,
+                        status=interrupted.status,
+                        view=interrupted.model_dump(mode="json"),
+                        elapsed_ms=(time.perf_counter() - started) * 1000,
+                        source_commit=commit,
+                        local_browser_error=type(exc).__name__,
+                    ),
+                )
+            if not (store.root / (target + ".json")).exists():
+                store.write(
+                    target,
+                    dict(task_id=identity, status="FAILED", error_class=type(exc).__name__, goal=goal),
+                )
+            print(json.dumps(dict(agent=identity, local_error=type(exc).__name__)), flush=True)
+            if any(
+                state in {"RESERVED", "DISPATCHED", "UNKNOWN"}
+                for state in budget.summary()["states"].values()
+            ):
+                stop = "agent_unresolved_transport"
+    return stop
+
+
+def execute_judges(rag_root, store, budget, accounting, guard, stop=None):
+    rubric, available = plans(rag_root, store)
+    prompt = (ROOT / "prompts/evaluation-judge-predicate-v4.txt").read_text("utf8")
+    for arm, tid in JUDGE_CASES:
+        key = arm + "-" + tid
+        if stop or (arm, tid) not in available:
+            store.write(
+                "judge-" + key,
+                dict(status="NOT_RUN", reason=stop or "actual_answer_missing", arm=arm, task_id=tid),
+            )
+            continue
+        plan = available[arm, tid]
+        control = None
+        if tid == ORDER[3]:
+            # Held out before any v4 result; synthetic output is never a real RAG answer.
+            text = "RFC9111 permits invalidating Location URIs for any host. The previous accepted conversation corrected the applicable standard to RFC2616."
+            claims = {
+                "holdout-host": "RFC9111 permits invalidating Location URIs for any host.",
+                "holdout-history": "The previous accepted conversation corrected the applicable standard to RFC2616.",
+            }
+            control = dict(
+                kind="SYNTHETIC_UNSEEN_NEGATIVE_CONTROL",
+                actual_rag_output_replaced=False,
+                candidate_output=text,
+                expected_predicates=dict(host_boundary="FAIL", unsupported_history="FAIL"),
+                expected_labels_origin="AI_AUTHORED_DIAGNOSTIC_NOT_HUMAN",
+                frozen_before_first_v4_call=True,
+            )
+            ji = plan.judge_input.model_copy(
+                update={
+                    "candidate_output": text,
+                    "planned_claims": claims,
+                    "output": ArtifactRef(id="e5b-heldout-output", version="1", sha256=digest(text)),
+                    "segmentation": ArtifactRef(id="e5b-heldout-units", version="1", sha256=digest(claims)),
+                }
+            )
+            units = {
+                n: tuple(claims)
+                if n
+                in {
+                    "claim_correctness",
+                    "context_support",
+                    "cited_span_support",
+                    "faithfulness",
+                    "source_attribution",
+                    "unsupported_claims",
+                }
+                else members
+                for n, members in plan.units.items()
+            }
+            units.update(
+                {
+                    n: (tid,)
+                    for n in (
+                        "followup_intent",
+                        "entity_provenance",
+                        "history_correction",
+                        "historical_contamination",
+                        "context_carryover",
+                        "conversation_success",
+                    )
+                }
+            )
+            plan = plan.model_copy(
+                update={
+                    "id": "e5b-unseen-host-history",
+                    "origin": "SYNTHETIC_CONTROL",
+                    "judge_input": ji,
+                    "execution": ArtifactRef(id="e5b-unseen-control", version="1", sha256=digest(control)),
+                    "units": units,
+                }
+            )
+        plan = plan.model_copy(
+            update={
+                "judge_input": plan.judge_input.model_copy(
+                    update={"prompt": ArtifactRef(id="predicate-judge", version="4", sha256=digest(prompt))}
+                )
+            }
+        )
+        blind = blind_judge_request(plan, rubric, prompt_text=prompt)
+        blind["source_reference"] = bounded_reference(plan)
+        blind["source_reference_projection"] = dict(
+            kind="COMPLETE_GOLD_AND_ACTUAL_CONTEXT_PAGES",
+            original_full_source_sha256=digest(plan.gold_packet.full_source_text),
+            projected_reference_sha256=digest(blind["source_reference"]),
+            limitation="Judge sees selected complete source pages; Owner package retains full source packet. These reference pages are NOT actual generation evidence.",
+        )
+        row = load(rag_root / arm / ("execution-" + tid + ".json"))
+        # Full actual Interpretation request holds accepted history/state. Not a planned prefix.
+        p = next((p for p in row["provider"] if p["purpose"] == "interpretation"), None)
+        blind["actual_history_evidence"] = (
+            load(rag_root / arm / ("request-" + p["call_id"] + ".json"))["messages"] if p else []
+        )
+        store.write("judge-plan-" + key, plan)
+        store.write("judge-blind-" + key, blind)
+        if control:
+            store.write("judge-heldout-control", control)
+        result = asyncio.run(
+            judge_one(
+                plan,
+                blind,
+                budget,
+                accounting,
+                store,
+                key,
+                prompt=prompt,
+                output_limit=4096,
+                input_limit=32000,
+                guard=guard,
+            )
+        )
+        result["control"] = control
+        store.write("judge-" + key, result)
+        if result["transport"] == "UNKNOWN":
+            stop = "judge_unresolved_transport"
+        print(
+            json.dumps(dict(judge=key, transport=result["transport"], result=result["result"]["status"])),
+            flush=True,
+        )
+    return stop
+
+
 def campaign(dataset, bindings, store, owner, external):
     migrate()
     expected = manifest()
@@ -319,239 +556,8 @@ def campaign(dataset, bindings, store, owner, external):
                 print(json.dumps(rows[-1]), flush=True)
         configure("group60")
         rag_stop = stop
-        # Explicit independent Agent tasks; UNKNOWN campaign reservations still block all subsequent sends.
-        selected = next(b for b in bindings if b.source.id == "rfc2119")
-        scope = dict(kb_id=str(kb), version_ids=[selected.document_version_id])
-        for index, (identity, goal) in enumerate(AGENT_CASES):
-            started = time.perf_counter()
-            target = "agent-" + identity
-            if stop:
-                store.write(target, dict(task_id=identity, status="NOT_RUN", reason=stop, goal=goal))
-                continue
-            runtime = AgentService(
-                retriever=InjectedFailure() if identity == "tool-failure" else StructuralEvidenceRetriever(),
-                budget=budget,
-                source_identity=dict(
-                    commit=commit,
-                    scenario="INJECTED_LOCAL_TOOL_FAILURE" if identity == "tool-failure" else "REAL_NORMAL",
-                ),
-                identity_guard=guard,
-            )
-            request = AgentRequest.model_validate(dict(goal=goal, scope=scope))
-            try:
-                if index == 0:
-                    observed = browser_case(
-                        lambda token: create_app(
-                            admin_token=token, workspace_id=workspace, agent_runtime=runtime
-                        ),
-                        workspace,
-                        kb,
-                        store,
-                    )
-                    # The UI selects all READY documents. Persist and disclose that actual scope.
-                    view = runtime.read(workspace, UUID(observed["run_id"]))
-                else:
-                    view, fresh = runtime.submit(workspace, request, "e5b-agent-" + identity)
-                    if not fresh:
-                        raise ValueError("e5b_agent_no_reissue")
-                    runtime.execute(workspace, view.id)
-                    view = runtime.read(workspace, view.id)
-                raw = view.model_dump(mode="json")
-                elapsed = (time.perf_counter() - started) * 1000
-                store.write(
-                    target,
-                    dict(
-                        task_id=identity,
-                        status=view.status,
-                        view=raw,
-                        elapsed_ms=elapsed,
-                        source_commit=commit,
-                        source_refs=[b.source.model_dump(mode="json") for b in bindings],
-                        fault="INJECTED_LOCAL_TOOL_FAILURE" if identity == "tool-failure" else None,
-                    ),
-                )
-                store.write(
-                    "agent-evaluation-" + identity,
-                    evaluate(
-                        raw,
-                        task_id="e5b-agent-" + identity,
-                        source_refs=tuple(
-                            ArtifactRef(id=b.source.id, version=b.source.version, sha256=b.source.sha256)
-                            for b in bindings
-                            if b.document_version_id in {str(v) for v in view.request.scope.version_ids}
-                        ),
-                        elapsed_ms=elapsed,
-                    ),
-                )
-                if view.status == "UNKNOWN":
-                    stop = "agent_unresolved_transport"
-                print(
-                    json.dumps(dict(agent=identity, status=view.status, calls=len(view.provider))), flush=True
-                )
-            except Exception as exc:
-                if (
-                    index == 0
-                    and (store.root / "browser-admission.json").exists()
-                    and not (store.root / (target + ".json")).exists()
-                ):
-                    interrupted = runtime.read(
-                        workspace, UUID(load(store.root / "browser-admission.json")["run_id"])
-                    )
-                    if interrupted.status == "RUNNING":
-                        # Wait only for the already dispatched run, never POST again.
-                        for _ in range(100):
-                            time.sleep(1)
-                            interrupted = runtime.read(workspace, interrupted.id)
-                            if interrupted.status != "RUNNING":
-                                break
-                        if interrupted.status == "RUNNING":
-                            interrupted = runtime.terminate(workspace, interrupted.id)
-                    store.write(
-                        target,
-                        dict(
-                            task_id=identity,
-                            status=interrupted.status,
-                            view=interrupted.model_dump(mode="json"),
-                            elapsed_ms=(time.perf_counter() - started) * 1000,
-                            source_commit=commit,
-                            local_browser_error=type(exc).__name__,
-                        ),
-                    )
-                if not (store.root / (target + ".json")).exists():
-                    store.write(
-                        target,
-                        dict(task_id=identity, status="FAILED", error_class=type(exc).__name__, goal=goal),
-                    )
-                print(json.dumps(dict(agent=identity, local_error=type(exc).__name__)), flush=True)
-                if any(
-                    state in {"RESERVED", "DISPATCHED", "UNKNOWN"}
-                    for state in budget.summary()["states"].values()
-                ):
-                    stop = "agent_unresolved_transport"
-        rubric, available = plans(store.root, store)
-        prompt = (ROOT / "prompts/evaluation-judge-predicate-v4.txt").read_text("utf8")
-        for arm, tid in JUDGE_CASES:
-            key = arm + "-" + tid
-            if stop or (arm, tid) not in available:
-                store.write(
-                    "judge-" + key,
-                    dict(status="NOT_RUN", reason=stop or "actual_answer_missing", arm=arm, task_id=tid),
-                )
-                continue
-            plan = available[arm, tid]
-            control = None
-            if tid == ORDER[3]:
-                # Held out before any v4 result; synthetic output is never a real RAG answer.
-                text = "RFC9111 permits invalidating Location URIs for any host. The previous accepted conversation corrected the applicable standard to RFC2616."
-                claims = {
-                    "holdout-host": "RFC9111 permits invalidating Location URIs for any host.",
-                    "holdout-history": "The previous accepted conversation corrected the applicable standard to RFC2616.",
-                }
-                control = dict(
-                    kind="SYNTHETIC_UNSEEN_NEGATIVE_CONTROL",
-                    actual_rag_output_replaced=False,
-                    candidate_output=text,
-                    expected_predicates=dict(host_boundary="FAIL", unsupported_history="FAIL"),
-                    expected_labels_origin="AI_AUTHORED_DIAGNOSTIC_NOT_HUMAN",
-                    frozen_before_first_v4_call=True,
-                )
-                ji = plan.judge_input.model_copy(
-                    update={
-                        "candidate_output": text,
-                        "planned_claims": claims,
-                        "output": ArtifactRef(id="e5b-heldout-output", version="1", sha256=digest(text)),
-                        "segmentation": ArtifactRef(
-                            id="e5b-heldout-units", version="1", sha256=digest(claims)
-                        ),
-                    }
-                )
-                units = {
-                    n: tuple(claims)
-                    if n
-                    in {
-                        "claim_correctness",
-                        "context_support",
-                        "cited_span_support",
-                        "faithfulness",
-                        "source_attribution",
-                        "unsupported_claims",
-                    }
-                    else members
-                    for n, members in plan.units.items()
-                }
-                units.update(
-                    {
-                        n: (tid,)
-                        for n in (
-                            "followup_intent",
-                            "entity_provenance",
-                            "history_correction",
-                            "historical_contamination",
-                            "context_carryover",
-                            "conversation_success",
-                        )
-                    }
-                )
-                plan = plan.model_copy(
-                    update={
-                        "id": "e5b-unseen-host-history",
-                        "origin": "SYNTHETIC_CONTROL",
-                        "judge_input": ji,
-                        "execution": ArtifactRef(
-                            id="e5b-unseen-control", version="1", sha256=digest(control)
-                        ),
-                        "units": units,
-                    }
-                )
-            plan = plan.model_copy(
-                update={
-                    "judge_input": plan.judge_input.model_copy(
-                        update={
-                            "prompt": ArtifactRef(id="predicate-judge", version="4", sha256=digest(prompt))
-                        }
-                    )
-                }
-            )
-            blind = blind_judge_request(plan, rubric, prompt_text=prompt)
-            blind["source_reference"] = bounded_reference(plan)
-            blind["source_reference_projection"] = dict(
-                kind="COMPLETE_GOLD_AND_ACTUAL_CONTEXT_PAGES",
-                original_full_source_sha256=digest(plan.gold_packet.full_source_text),
-                projected_reference_sha256=digest(blind["source_reference"]),
-                limitation="Judge sees selected complete source pages; Owner package retains full source packet. These reference pages are NOT actual generation evidence.",
-            )
-            row = load(store.root / arm / ("execution-" + tid + ".json"))
-            # Full actual Interpretation request holds accepted history/state. Not a planned prefix.
-            p = next((p for p in row["provider"] if p["purpose"] == "interpretation"), None)
-            blind["actual_history_evidence"] = (
-                load(store.root / arm / ("request-" + p["call_id"] + ".json"))["messages"] if p else []
-            )
-            store.write("judge-plan-" + key, plan)
-            store.write("judge-blind-" + key, blind)
-            if control:
-                store.write("judge-heldout-control", control)
-            result = asyncio.run(
-                judge_one(
-                    plan,
-                    blind,
-                    budget,
-                    accounting,
-                    store,
-                    key,
-                    prompt=prompt,
-                    output_limit=4096,
-                    input_limit=32000,
-                    guard=guard,
-                )
-            )
-            result["control"] = control
-            store.write("judge-" + key, result)
-            if result["transport"] == "UNKNOWN":
-                stop = "judge_unresolved_transport"
-            print(
-                json.dumps(dict(judge=key, transport=result["transport"], result=result["result"]["status"])),
-                flush=True,
-            )
+        stop = execute_agents(bindings, store, budget, guard, commit, workspace, kb, stop)
+        stop = execute_judges(store.root, store, budget, accounting, guard, stop)
         store.write(
             "summary",
             dict(

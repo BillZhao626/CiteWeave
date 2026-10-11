@@ -1,6 +1,7 @@
 """Finite native Function Calling loop; exact proposals and final citation validation."""
 
 import json
+import time
 from dataclasses import dataclass
 
 from citeweave.agent_tools import ReadOnlyTools, tool_schemas
@@ -90,6 +91,7 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6):
         for call in calls:
             tool_count += 1
             record(dict(kind="tool_started", step=step, proposal=call))
+            started = time.perf_counter()
             result = tools.execute(call)
             observed = ReadOnlyTools.observation(result)
             record(
@@ -99,6 +101,7 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6):
                     proposal=call,
                     result=result.model_dump(mode="json"),
                     model_observation=observed,
+                    elapsed_ms=(time.perf_counter() - started) * 1000,
                 )
             )
             repeats += result.status == "REPLAY"

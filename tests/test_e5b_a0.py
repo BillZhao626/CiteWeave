@@ -65,6 +65,41 @@ def test_explicit_turn_instruction_keeps_previous_identity_and_full_question(tas
     assert "turn_task" in schema["required"]
 
 
+def test_v4_null_topic_catalogue_does_not_promote_a_previous_question(monkeypatch):
+    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v4")
+    scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
+    old = source(
+        scope,
+        signals=ResolvedSignals(entities=("MUST",), constraints=("Specification A",)),
+        question="Explain MUST in Specification A",
+    )
+    c, h = candidate_context(scope, (old,), question="What about SHOULD?")
+    payload = json.loads(candidate_messages(c, h)[1]["content"])
+    assert {f["kind"] for f in payload["history_fact_catalogue"]} == {"entity", "constraint"}
+    assert all(f["value"] != old.request.question for f in payload["history_fact_catalogue"])
+    proposal = json.loads(
+        historical_wire(old.ref, facts=[historical_fact(old, "Specification A", "constraint")])
+    )
+    proposal["turn_task"] = current("task", c.request.question)
+    ctx, draft, _ = resolve_response(json.dumps(proposal), context=c, candidates=h, run_id=uuid4())
+    result = interpret(ctx, draft=draft)
+    assert result.selected_query == c.request.question + "\nSpecification A"
+    assert result.delta.signals.topic is None
+    proposal["facts"].append(historical_fact(old, old.request.question, "topic"))
+    with pytest.raises(CoreConflict, match="incomplete_provenance"):
+        ctx, draft, _ = resolve_response(json.dumps(proposal), context=c, candidates=h, run_id=uuid4())
+        interpret(ctx, draft=draft)
+
+
+def test_native_structural_adapter_is_constructed_with_a_local_model():
+    from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
+    from citeweave.evaluation.foundation.live_observation import RecordingGateway
+
+    model = RecordingGateway()
+    adapter = StructuralEvidenceRetriever(model=model)
+    assert adapter.model is model
+
+
 @pytest.mark.parametrize(
     "mutation,code",
     [

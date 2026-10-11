@@ -213,7 +213,18 @@ def run(output, controls_only=False, *, work=None, store_factory=E5Store, enviro
                     )
             finally:
                 cleanup_indices(owner, jobs, before, external.client, store)
-        store.write("finished", dict(database_dropped=True, collections_restored_to=before, provider_calls=0))
+        store.write(
+            "finished",
+            dict(
+                database_dropped=True,
+                collections_restored_to=before,
+                **(
+                    dict(provider_calls=0)
+                    if work is None
+                    else dict(restore_provider_calls=0, callback_accounting="SEE_CALLBACK_BUDGET_RECEIPTS")
+                ),
+            ),
+        )
     finally:
         settings().blob_root = original
         external.client.close()

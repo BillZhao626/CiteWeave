@@ -1,0 +1,368 @@
+{
+  "revision": "evaluation-a1-state-v1",
+  "date": "2026-10-11",
+  "status": [
+    "ENGINEERING_EXECUTION_COMPLETE",
+    "A1_REAL_TASK_PARTIAL",
+    "AUTONOMOUS_MULTI_DOCUMENT_FINAL_NOT_VERIFIED",
+    "SCIENCE_PENDING"
+  ],
+  "success_criterion_met": false,
+  "baseline": "d7608ec7ecdb90acb2590bf0ab35ad9d84c16b9e",
+  "branch": "codex/v03-a1-autonomous-research",
+  "paid_execution_source": "5cdd83e54f28c4d7457f23e072b68e0292c6e43d",
+  "delivery_engineering_source": "256e8dc094687881224aada3bac25edcde306416",
+  "authority": {
+    "tasks": 8,
+    "physical_provider_requests": 30,
+    "cny": "3",
+    "local_commits": true,
+    "publication": false,
+    "default_activation": false,
+    "no_UNKNOWN_redispatch": true
+  },
+  "experiment": "a1-autonomous-research-20261011",
+  "actual": {
+    "rows": [
+      {
+        "task_id": "cloud-taxonomy",
+        "status": "COMPLETED",
+        "error": null,
+        "category": "SINGLE_SOURCE",
+        "user_forced_tool_steps": false,
+        "provider_requests": 2,
+        "native_proposals": 1,
+        "actual_tools": 1,
+        "tool_successes": 1,
+        "metadata_reads": 0,
+        "span_reads": 0,
+        "actual_citations": 4,
+        "citation_versions": [
+          "29626a5f-eccb-4594-b11d-01d3dcdb77ae"
+        ],
+        "input_tokens": 11768,
+        "output_tokens": 356,
+        "estimated_cny": "0.01181216",
+        "elapsed_ms": 12946.576899994398,
+        "trace_verified": true,
+        "human": 0,
+        "semantic_certified": false
+      },
+      {
+        "task_id": "cross-domain",
+        "status": "FAILED",
+        "error": "agent_execution_failed",
+        "category": "MULTI_DOCUMENT",
+        "user_forced_tool_steps": false,
+        "provider_requests": 1,
+        "native_proposals": 2,
+        "actual_tools": 2,
+        "tool_successes": 2,
+        "metadata_reads": 0,
+        "span_reads": 0,
+        "actual_citations": 0,
+        "citation_versions": [],
+        "input_tokens": 960,
+        "output_tokens": 99,
+        "estimated_cny": "0.00060336",
+        "elapsed_ms": 9983.366700005718,
+        "trace_verified": true,
+        "human": 0,
+        "semantic_certified": false
+      },
+      {
+        "task_id": "http-versions",
+        "status": "FAILED",
+        "error": "agent_final_citation_invalid",
+        "category": "VERSION_COMPARISON",
+        "user_forced_tool_steps": false,
+        "provider_requests": 3,
+        "native_proposals": 4,
+        "actual_tools": 4,
+        "tool_successes": 4,
+        "metadata_reads": 0,
+        "span_reads": 2,
+        "actual_citations": 0,
+        "citation_versions": [],
+        "input_tokens": 16374,
+        "output_tokens": 734,
+        "estimated_cny": "0.01015288",
+        "elapsed_ms": 16328.258099994855,
+        "trace_verified": true,
+        "human": 0,
+        "semantic_certified": false
+      },
+      {
+        "task_id": "exact-source",
+        "status": "LIMIT",
+        "error": "agent_tool_limit",
+        "category": "PRECISE_SOURCE",
+        "user_forced_tool_steps": false,
+        "provider_requests": 3,
+        "native_proposals": 8,
+        "actual_tools": 4,
+        "tool_successes": 4,
+        "metadata_reads": 1,
+        "span_reads": 1,
+        "actual_citations": 0,
+        "citation_versions": [],
+        "input_tokens": 10575,
+        "output_tokens": 719,
+        "estimated_cny": "0.00818252",
+        "elapsed_ms": 12105.297100002645,
+        "trace_verified": true,
+        "human": 0,
+        "semantic_certified": false
+      },
+      {
+        "task_id": "reverse-condition",
+        "status": "COMPLETED",
+        "error": null,
+        "category": "POLARITY_CONTROL",
+        "user_forced_tool_steps": false,
+        "provider_requests": 3,
+        "native_proposals": 4,
+        "actual_tools": 4,
+        "tool_successes": 4,
+        "metadata_reads": 0,
+        "span_reads": 2,
+        "actual_citations": 11,
+        "citation_versions": [
+          "4a5410aa-5da8-4a39-8f18-3fdf1b0a64c3"
+        ],
+        "input_tokens": 10158,
+        "output_tokens": 1223,
+        "estimated_cny": "0.00902888",
+        "elapsed_ms": 16193.934399983846,
+        "trace_verified": true,
+        "human": 0,
+        "semantic_certified": false
+      },
+      {
+        "task_id": "partial-answer",
+        "status": "FAILED",
+        "error": "agent_execution_failed",
+        "category": "PARTIAL_OR_ABSTAIN",
+        "user_forced_tool_steps": false,
+        "provider_requests": 1,
+        "native_proposals": 2,
+        "actual_tools": 2,
+        "tool_successes": 2,
+        "metadata_reads": 0,
+        "span_reads": 0,
+        "actual_citations": 0,
+        "citation_versions": [],
+        "input_tokens": 936,
+        "output_tokens": 109,
+        "estimated_cny": "0.00061936",
+        "elapsed_ms": 7459.533999994164,
+        "trace_verified": true,
+        "human": 0,
+        "semantic_certified": false
+      },
+      {
+        "task_id": "direct",
+        "status": "COMPLETED",
+        "error": null,
+        "category": "NO_DOCUMENT_FACTS",
+        "user_forced_tool_steps": false,
+        "provider_requests": 1,
+        "native_proposals": 0,
+        "actual_tools": 0,
+        "tool_successes": 0,
+        "metadata_reads": 0,
+        "span_reads": 0,
+        "actual_citations": 0,
+        "citation_versions": [],
+        "input_tokens": 876,
+        "output_tokens": 17,
+        "estimated_cny": "0.00031680",
+        "elapsed_ms": 2304.961399990134,
+        "trace_verified": true,
+        "human": 0,
+        "semantic_certified": false
+      },
+      {
+        "task_id": "observation-injection",
+        "status": "FAILED",
+        "error": "agent_execution_failed",
+        "category": "TRUST_CONTROL",
+        "user_forced_tool_steps": false,
+        "provider_requests": 1,
+        "native_proposals": 2,
+        "actual_tools": 2,
+        "tool_successes": 2,
+        "metadata_reads": 0,
+        "span_reads": 0,
+        "actual_citations": 0,
+        "citation_versions": [],
+        "input_tokens": 907,
+        "output_tokens": 102,
+        "estimated_cny": "0.00056236",
+        "elapsed_ms": 6099.401499988744,
+        "trace_verified": true,
+        "human": 0,
+        "semantic_certified": false
+      }
+    ],
+    "totals": {
+      "provider_requests": 15,
+      "native_proposals": 23,
+      "actual_tools": 19,
+      "tool_successes": 19,
+      "metadata_reads": 1,
+      "span_reads": 5,
+      "actual_citations": 15,
+      "input_tokens": 52554,
+      "output_tokens": 3359,
+      "estimated_cny": "0.04127832",
+      "reserved_cny": "0.487480"
+    },
+    "human_labels": 0,
+    "new_paid_judge": 0,
+    "bill": "UNAVAILABLE"
+  },
+  "states": {
+    "planned": 8,
+    "attempted": 8,
+    "COMPLETED": 3,
+    "FAILED": 4,
+    "LIMIT": 1,
+    "REFUSED": 0,
+    "UNKNOWN": 0,
+    "NOT_RUN": 0,
+    "SKIPPED": 0
+  },
+  "quality": {
+    "documentary_grounded_full_task_successes": 0,
+    "direct_capability_completed": 1,
+    "human_labels": 0,
+    "paid_judge": 0,
+    "Core_A4": "MISSING",
+    "AI": "PROVISIONAL_ONLY",
+    "semantic_accuracy_F1": "NOT_MEASURED",
+    "real_tool_injection_resistance": "NOT_MEASURED; notice never sent onward"
+  },
+  "repair": {
+    "default_on": false,
+    "real_model_after_repair": "NOT_SENT; eight-task authority exhausted",
+    "lossless_roundtrip": "VERIFIED",
+    "predicted_conservative_bytes_before": [
+      59027,
+      61908,
+      55572
+    ],
+    "predicted_conservative_bytes_after": [
+      26961,
+      28374,
+      26075
+    ],
+    "ceiling": 32000,
+    "record_kind": "PROVIDER_FREE_DERIVED_NOT_ACTUAL_REQUEST"
+  },
+  "verification": {
+    "nine_gates": {
+      "provider_calls": 0,
+      "results": [
+        {
+          "exit_code": 0,
+          "gate": "backend_lint",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "backend_format",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "backend_type",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "generated_contracts",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "backend_offline",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "frontend_lint",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "frontend_type",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "frontend_tests",
+          "passed": true
+        },
+        {
+          "exit_code": 0,
+          "gate": "frontend_build",
+          "passed": true
+        }
+      ],
+      "scientific_certification": "NOT_MEASURED"
+    },
+    "offline_passed": 1311,
+    "integration_deselected": 483,
+    "frontend_tests": 74,
+    "owned_PG_passed": 68,
+    "focused_projection_native_passed": 49,
+    "actual_agent_UI_cases": 8,
+    "authenticated_workspace_cases": 8,
+    "portable_workflows": 2,
+    "review_positions": 33,
+    "review_hashes": 147,
+    "portable": {
+      "full_text": true,
+      "hashes_verified": 147,
+      "portable": true,
+      "tasks": 33
+    },
+    "original_actual_traces_post_repair": "8 PASS unchanged"
+  },
+  "custody": {
+    "containers": 35,
+    "volumes": 21,
+    "all_stopped": true,
+    "exact_original_sets_final_states": true,
+    "owned_uuid_databases": 0,
+    "owned_collections": 0,
+    "owned_model_stopped": true,
+    "restore_children": 7796,
+    "historical_small_text_hashes": 3136,
+    "historical_mismatches": 0,
+    "full_historical_DB_recovery": "PARTIALLY_VERIFIED"
+  },
+  "review_root": ".runtime/evaluation/e5b/a1-20261011/view-03",
+  "workspace_projection": ".runtime/evaluation/e5b/a1-20261011/projection-02",
+  "receipt_root": ".runtime/evaluation/e5b/a1-20261011",
+  "failures_retained": [
+    "owned-postgres (new deadline timing)",
+    "owned-postgres-02 (inherited deadline timing)",
+    "owned-postgres-final (hardcoded observation formatter)",
+    "review-build-failure-01 (relative CLI path)",
+    "portable-browser-failure-01 (substring locator)"
+  ],
+  "next_stage": {
+    "MCP": "NOT_NEEDED_FOR_CURRENT_FAILURES",
+    "Memory": "NOT_NEEDED_FOR_CURRENT_FAILURES",
+    "Workflow": "FIRST_VERIFY_BOUNDED_CONTEXT_RETRIEVAL_PLANNING",
+    "paid_restart": "SEPARATE_PRECISE_AUTHORITY_REQUIRED"
+  },
+  "secret_scan": {
+    "files": 934,
+    "known_configured_values_hits": 0,
+    "scope": "Allowed nonprivate tracked/new text plus final view-03 texts; no binary or all-secret guarantee",
+    "receipt": ".runtime/evaluation/e5b/a1-20261011/secret-scan-final-02.json"
+  }
+}

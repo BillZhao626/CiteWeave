@@ -1,4 +1,47 @@
-# Current task — A0.1 Native Agent Tool Loop Recovery (2026-10-11)
+# Current task — A1 Autonomous Research Agent (2026-10-11)
+
+**ENGINEERING_EXECUTION_COMPLETE / A1_REAL_TASK_PARTIAL /
+AUTONOMOUS_MULTI_DOCUMENT_FINAL_NOT_VERIFIED / SCIENCE_PENDING.** See
+[report](docs/EVALUATION_A1_REPORT.md), [state](docs/EVALUATION_A1_STATE.json),
+[plan](docs/EVALUATION_A1_PLAN.md), [ADR0046](docs/adr/0046-autonomous-research-evaluation-and-untrusted-observation-controls.md).
+Baseline d7608ec; local `codex/v03-a1-autonomous-research`; actual paid source
+5cdd83e, delivery engineering256e8dc. Local commits only; no publication,
+business migration, default activation or historical UNKNOWN retry.
+
+8exact autonomous natural goals/8attempts:3COMPLETED/4FAILED/1LIMIT/0REFUSED/
+0UNKNOWN/0NOT_RUN/0SKIPPED. No new full grounded documentary task success;
+fixed direct capabilities complete. Taxonomy supplies unseen IaaS prior knowledge;
+SHOULD answer incomplete/unsupported. Cross-document final NOT_VERIFIED.
+23native proposals/19actual tools/19OK (13search/1metadata/5span),13observations
+onward/6unsent; four proposed over-budget reads never execute. All15Provider
+requests COMPLETED,52554input/3359output; estimate0.04127832CNY,
+reservation0.487480CNY vs independent3CNY; billUNAVAILABLE. Eight-task cap
+exhausted; unused money/request ceilings are not restart or ninth-task authority.
+
+Three next stages rejected before dispatch: conservative input59027/61908/55572
+vs32000. Default-off lossless table adapter yields26961/28374/26075 with exact
+all-field/quote/order/offset/source roundtrips; these are derived NOT_SENT requests.
+No real model consumed repaired format or injected tool notice. Loop delegates
+formatter to adapter, original default unchanged; native mocked PG/tamper checks
+pass, old actual8 traces unchanged. Human0/newJudge0/CoreA4MISSING/F1NOT_MEASURED.
+Provider-free scope/invalid args/repetition/timeouts/errors/toolOK→UNKNOWN/worker
+loss/journal controls verified. Clock assumptions and hardcoded formatter failures,
+package relative-path error and browser locator failure retained and repaired.
+
+Final9gates1311offline/483integrationdeselected/74frontend;68ownedPG/49focused,
+actualPG+API+UI8cases/authenticatedWorkspace8cases/twoportablebrowserworkflowsPASS.
+Ignored final `.runtime/evaluation/e5b/a1-20261011/view-03/`: same-receipt fiveformats,
+33positions(8real+25repeated synthetic controls),147hashes/full outputs/contexts/
+claims/tool traces/blank forms; deterministic/independent extraction/portablePASS.
+Projection02 reuses Core A1–A5 with actual finals, no invented Human labels.
+One7796-child exactREADY/blob/external restore; ownUUIDDB0/collections0/model
+stopped; original35containers21volumes exact finalstopped.3136 historical small
+text hashes unchanged; known configured text secretscan clean with stated limits.
+DBrecoveryPARTIALLY_VERIFIED remains. Next precise real check of bounded evidence,
+partial answers/notice consumption; MCP/Memory not currently needed; no automatic
+paid continuation or more complex Workflow without observed need.
+
+# Previous task — A0.1 Native Agent Tool Loop Recovery (2026-10-11)
 
 **A01_REAL_NATIVE_E2E_VERIFIED / ENGINEERING_EXECUTION_COMPLETE /
 FOCUSED_QUALITY_AI_PROVISIONAL / SCIENCE_PENDING.** See

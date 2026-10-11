@@ -302,7 +302,9 @@ def work(dataset, bindings, store, owner, external):
     if preflight.status != "OK" or not preflight.data["evidence"]:
         raise ValueError("a01_real_tool_preflight_failed")
     # Raw completed old response replay remains explicitly provider-free and separate.
-    recorded_proposal_replays(bindings, Store(store.root / "historical-native-replay"))
+    recorded_proposal_replays(
+        bindings, Store(store.root / "historical-native-replay"), repair_original_evaluation=False
+    )
     runtime = AgentService(
         retriever=StructuralEvidenceRetriever(model=RecordingGateway()),
         budget=budget,

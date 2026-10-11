@@ -131,7 +131,7 @@ def archived_browser(bindings, store):
         private.unlink(missing_ok=True)
 
 
-def recorded_proposal_replays(bindings, store):
+def recorded_proposal_replays(bindings, store, *, repair_original_evaluation=True):
     """Execute exact known model proposals locally; never fabricate a final model answer."""
     configure("group60")
     workspace = UUID(bindings[0].workspace_id)
@@ -207,7 +207,7 @@ def recorded_proposal_replays(bindings, store):
         )
         # The original browser assertion failed after its native terminal read.
         # A separate derivative evaluation binds that unmodified saved view.
-        if case == "single":
+        if case == "single" and repair_original_evaluation:
             refs = tuple(b.source for b in bindings)
             from citeweave.evaluation.foundation.contracts import ArtifactRef
 

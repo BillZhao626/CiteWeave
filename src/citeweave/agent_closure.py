@@ -85,7 +85,7 @@ def expand_working_set(value, audit):
 class ClosureFinal(BaseModel):
     model_config = ConfigDict(extra="forbid")
     answer: str = Field(min_length=1, max_length=20000)
-    citations: list[str] = Field(max_length=100)
+    citations: list[str] | None = Field(default=None, max_length=100)
     quotes: list[ExactQuote] = Field(default_factory=list, max_length=16)
 
 
@@ -96,7 +96,9 @@ def validate_closure(raw, citations, *, exact_required=False):
     except ValueError:
         raise ValueError("FORMAT_INVALID") from None
     labels = re.findall(r"\[(E[1-9][0-9]*)\]", final.answer)
-    if len(final.citations) != len(set(final.citations)) or set(labels) != set(final.citations):
+    if final.citations is not None and (
+        len(final.citations) != len(set(final.citations)) or set(labels) != set(final.citations)
+    ):
         raise ValueError("CITATION_ID_INVALID")
     try:
         selected = validate_citations(final.answer, citations)
@@ -120,7 +122,7 @@ def validate_closure(raw, citations, *, exact_required=False):
         )
     except ValueError:
         raise ValueError("VERBATIM_QUOTE_INVALID") from None
-    return answer, dict(
+    receipt = dict(
         protocol="FINAL_ACCEPTED",
         parsed=final.model_dump(),
         quote_proof=proof,
@@ -128,6 +130,12 @@ def validate_closure(raw, citations, *, exact_required=False):
         completeness="NOT_AUTOMATICALLY_ASSESSED",
         normalization="JSON parsing only; visible answer equals parsed model answer",
     )
+    if final.citations is None:
+        receipt.update(
+            citation_origin="DERIVED_FROM_ACTUAL_INLINE_LABELS; not model-declared array",
+            validated_citations=list(dict.fromkeys(labels)),
+        )
+    return answer, receipt
 
 
 class ClosureTools(ResearchV2Tools):
@@ -143,7 +151,7 @@ class ClosureTools(ResearchV2Tools):
         self.receipts.append(dict(proposal=call, result=result.model_dump(mode="json")))
         return result
 
-    def working_set(self, goal, byte_budget):
+    def working_set(self, goal, byte_budget, *, prefer_spans=False):
         rows, origins = {}, {}
         for receipt in self.receipts:
             result = receipt["result"]
@@ -166,11 +174,51 @@ class ClosureTools(ResearchV2Tools):
                     order.append(q.pop(0)[2])
         included, omitted = [], []
         used = 0
+        chosen, blocked = set(), set()
+        shared = set()
+
+        def row_cost(row):
+            if not prefer_spans:
+                return len(serialize_request(row))
+            from citeweave.evaluation.foundation.agent_observation import FIELDS, SHARED
+
+            key = tuple(row[k] for k in SHARED)
+            return len(serialize_request([0, *(row[k] for k in FIELDS)])) + (
+                0 if key in shared else len(serialize_request(key))
+            )
+
+        if prefer_spans:
+            # An actually requested bounded continuation is one selection unit.
+            # Preserve its conditions together, without claiming a whole section.
+            for receipt in self.receipts:
+                if receipt["result"]["tool"] != "read_evidence_span":
+                    continue
+                group = [
+                    rows[r["label"]]
+                    for r in receipt["result"]["data"].get("evidence", [])
+                    if r["label"] not in chosen
+                ]
+                size = sum(row_cost(r) for r in group)
+                if used + size <= byte_budget:
+                    included.extend(group)
+                    chosen.update(r["label"] for r in group)
+                    used += size
+                    from citeweave.evaluation.foundation.agent_observation import SHARED
+
+                    shared.update(tuple(r[k] for k in SHARED) for r in group)
+                else:
+                    blocked.update(r["label"] for r in group)
         for row in order:
-            size = len(serialize_request(row))
-            if used + size <= byte_budget:
+            if row["label"] in chosen:
+                continue
+            size = row_cost(row)
+            if row["label"] not in blocked and used + size <= byte_budget:
                 included.append(row)
                 used += size
+                if prefer_spans:
+                    from citeweave.evaluation.foundation.agent_observation import SHARED
+
+                    shared.add(tuple(row[k] for k in SHARED))
             else:
                 omitted.append(
                     dict(
@@ -181,7 +229,7 @@ class ClosureTools(ResearchV2Tools):
                 )
         # Restore actual observed row order within the selected set; never edit quotes.
         included.sort(key=lambda r: int(r["label"][1:]))
-        return dict(
+        result = dict(
             revision="receipt-working-set-v1",
             receipt_hash_revision="canonical-json-v1",
             necessary_subitems=re.split(r"[？?；;\n]", goal),
@@ -236,6 +284,13 @@ class ClosureTools(ResearchV2Tools):
             ],
             selection_rule="goal lexical overlap, source round-robin, exact whole atoms, observed-order display",
         )
+        if prefer_spans:
+            result.update(
+                selection_revision="bounded-span-groups-v2",
+                selection_budget=byte_budget,
+                selection_rule="actual bounded span receipts as whole groups first; then goal lexical/source round-robin; compact-row cost; exact atoms unchanged",
+            )
+        return result
 
     def prepare(self, body, request, step, record, profile, finalize=False):
         self.goal = request.goal
@@ -258,7 +313,7 @@ class ClosureTools(ResearchV2Tools):
         if original_bytes > hard - 4096 or (self.final_phase and len(self.receipts) > 2):
             base = body["messages"][:4]
             for allowance in range(hard - 13000, 1999, -1000):
-                projection = self.working_set(request.goal, allowance)
+                projection = self.working_set(request.goal, allowance, prefer_spans=True)
                 body["messages"] = base + [
                     dict(
                         role="user",

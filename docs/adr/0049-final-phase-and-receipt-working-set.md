@@ -43,3 +43,25 @@ drafts silently (hides original output); increase every default budget (unmeasur
 new planner, tools, memory or ledger (unnecessary). No database migration or API type
 change. Real compatibility and task success must be reported from new actual receipts;
 Human labels, Judge calibration and scientific certification remain independent.
+
+Post-execution repair, still opt-in: an ordinary answer's actual inline labels are
+enough to identify citations. The redundant citations array is optional; when
+supplied it must match exactly, and when absent the parser records derived labels
+without rewriting the answer. Unknown, unauthorized or omitted labels still fail.
+This repairs the observed answer-only injection draft's schema rejection; five of
+six frozen real final drafts pass provider-free replay, while reverse-condition
+still fails identity validation. Original four visible answers and eight states
+are immutable. New-parser real runtime compatibility remains NOT_VERIFIED.
+
+The original per-atom selector omitted acquired RFC conditions. Selection v2 keeps
+each actually requested bounded span as a whole group before lexical/source
+selection and budgets compact row costs. The final serialized admission guard is
+unchanged. Three deterministic NOT_SENT candidates retain 5500/4629/7742 bytes
+headroom; HTTP and reverse retain all31/28 read rows. No real quality claim follows
+from these replays. The first summary's legacy receipt SHA used insertion order
+before JSONB: its exact raw wire and evidence membership verify, but that original
+opaque SHA cannot be independently recomputed. Later receipts use canonical JSON.
+
+The independent eight-task cap is exhausted: 4COMPLETED/4FAILED, 24COMPLETED
+requests, 25OK/1TIMEOUT tools. No autonomous supported NIST/USGS final exists;
+A1 closure is not allowed. No business migration or default activation occurred.

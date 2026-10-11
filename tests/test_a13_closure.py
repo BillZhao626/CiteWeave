@@ -114,3 +114,29 @@ def test_working_wire_roundtrip_and_omission_tampering():
     packed["omitted_evidence"]["labels"].append("E999")
     with pytest.raises(ValueError, match="closure_omission_identity"):
         expand_working_set(packed, full)
+
+
+def test_inline_citations_are_sufficient_without_redundant_array():
+    raw = json.dumps(dict(answer="中文概述 [E1]"), ensure_ascii=False)
+    answer, proof = validate_closure(raw, (citation(),))
+    assert answer == "中文概述 [E1]"
+    assert proof["validated_citations"] == ["E1"]
+    assert proof["parsed"]["citations"] is None
+    with pytest.raises(ValueError, match="CITATION_ID_INVALID"):
+        validate_closure(raw, ())
+
+
+def test_actual_span_group_preserves_zero_overlap_conditions_together():
+    tools = object.__new__(ClosureTools)
+    rows = [excerpt(citation("Original condition " + str(i) + ".", label="E" + str(i))) for i in range(1, 4)]
+    tools.receipts = [
+        dict(
+            proposal={},
+            result=dict(call_id="read", tool="read_evidence_span", status="OK", data=dict(evidence=rows)),
+        )
+    ]
+    full = tools.working_set("unrelated lexical terms", 10000, prefer_spans=True)
+    assert full["evidence"] == rows
+    too_small = tools.working_set("unrelated lexical terms", 1, prefer_spans=True)
+    assert not too_small["evidence"] and len(too_small["omitted_evidence"]) == 3
+    assert expand_working_set(compact_working_set(full), full) == full

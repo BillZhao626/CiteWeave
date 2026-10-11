@@ -55,7 +55,11 @@ def verify_closure_trace(raw):
                 shown = json.loads(body["messages"][-1]["content"][len(MARKER) :])
                 shown = expand_working_set(shown, projection)
                 reproduced = tools.working_set(
-                    view.request.goal, sum(len(serialize_request(r)) for r in projection["evidence"])
+                    view.request.goal,
+                    projection.get(
+                        "selection_budget", sum(len(serialize_request(r)) for r in projection["evidence"])
+                    ),
+                    prefer_spans=projection.get("selection_revision") == "bounded-span-groups-v2",
                 )
                 if "receipt_hash_revision" not in projection:
                     # Original first-task opaque SHA used insertion order before JSONB.

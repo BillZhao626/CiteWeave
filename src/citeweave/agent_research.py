@@ -1,5 +1,6 @@
 """Explicit A1.2 candidate: observed source aliases and reversible evidence reuse."""
 
+import hashlib
 import json
 import re
 from uuid import UUID
@@ -18,9 +19,31 @@ INVENTORY_MARKER = "CITEWEAVE_OBSERVED_SOURCE_INVENTORY_V1\n"
 
 
 def output_limit(profile):
-    if profile in ("a12-1024", "a12-2048", "a12-3072"):
+    if profile in ("a12-1024", "a12-2048", "a12-3072", "a12-v2-1024", "a12-v2-2048", "a12-v2-3072"):
         return int(profile.rsplit("-", 1)[1])
     return 1024
+
+
+def apply_input_guard(body):
+    """V2 soft final boundary, derived from the complete actual serialized body."""
+    from citeweave.provider_accounting import serialize_request
+
+    message = body["messages"][2]
+    marker, data = message["content"].split("\n", 1)
+    value = json.loads(data)
+    flag = False
+    for _ in range(4):
+        value["input_near_limit"] = flag
+        message["content"] = marker + "\n" + json.dumps(value, separators=(",", ":"))
+        current = len(serialize_request(body)) + 2048 >= 30000
+        if current == flag:
+            break
+        flag = current
+    else:
+        raise ValueError("agent_input_guard_unstable")
+    if flag:
+        body["tool_choice"] = "none"
+    return body
 
 
 class ResearchSearchArguments(SearchArguments):
@@ -149,6 +172,25 @@ class EvidenceReuse:
 
     def expand(self, raw):
         value = json.loads(raw)
+        if value.get("projection_revision") == "agent-observation-reuse-derived-v2":
+            if value.pop("derived_fields", None) != {"quote_sha256": "sha256:utf8-exact-quote"}:
+                raise ValueError("agent_reuse_derived_contract")
+            table = value["untrusted_data"].get("evidence")
+            if table:
+                if table["columns"] != [
+                    "source_index",
+                    "label",
+                    "evidence_id",
+                    "block_id",
+                    "start_offset",
+                    "end_offset",
+                    "quote",
+                ]:
+                    raise ValueError("agent_reuse_derived_columns")
+                table["columns"].append("quote_sha256")
+                for row in table["rows"]:
+                    row.append(hashlib.sha256(row[-1].encode("utf8")).hexdigest())
+            value["projection_revision"] = PROJECTION
         if value.get("projection_revision") != PROJECTION:
             raise ValueError("agent_reuse_revision")
         references = value.pop("evidence_references", None)
@@ -165,6 +207,24 @@ class EvidenceReuse:
             except KeyError:
                 raise ValueError("agent_reuse_unobserved_reference") from None
         return expanded
+
+
+class DerivedHashReuse(EvidenceReuse):
+    """Exact quote hash is a deterministic derived field, not omitted evidence."""
+
+    def project(self, result):
+        for e in result.data.get("evidence", []):
+            if hashlib.sha256(e["quote"].encode("utf8")).hexdigest() != e["quote_sha256"]:
+                raise ValueError("agent_reuse_quote_hash_mismatch")
+        value = json.loads(super().project(result))
+        table = value["untrusted_data"].get("evidence")
+        if table:
+            table["columns"].pop()
+            for row in table["rows"]:
+                row.pop()
+        value["projection_revision"] = "agent-observation-reuse-derived-v2"
+        value["derived_fields"] = {"quote_sha256": "sha256:utf8-exact-quote"}
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
 class ResearchTools(ContextTools):
@@ -201,3 +261,16 @@ class ResearchTools(ContextTools):
         from citeweave.agent_quotes import validate_final
 
         return validate_final(raw, tuple(self.citations.values()))
+
+
+class ResearchV2Tools(ResearchTools):
+    """Provider-free repair after A1.2's eight-task cap; real consumption unverified."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.reuse = DerivedHashReuse()
+
+    def final_answer(self, raw):
+        from citeweave.agent_quotes import validate_final
+
+        return validate_final(raw, tuple(self.citations.values()), allow_pdf_boundary=True)

@@ -4,7 +4,7 @@ import json
 import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from citeweave.agent_tools import unique_object
 
@@ -15,7 +15,7 @@ class ExactQuote(BaseModel):
     text: str = Field(min_length=1, max_length=6000)
     complete_sentence: bool = Field(strict=True)
     page_kind: Literal["page_index", "physical_pdf", "printed"]
-    pages: list[int] = Field(min_length=1, max_length=2)
+    pages: list[StrictInt] = Field(min_length=1, max_length=2)
 
 
 class ResearchFinal(BaseModel):
@@ -24,7 +24,7 @@ class ResearchFinal(BaseModel):
     quotes: list[ExactQuote] = Field(max_length=16)
 
 
-def validate_final(raw, citations):
+def validate_final(raw, citations, *, allow_pdf_boundary=False):
     json.loads(raw, object_pairs_hook=unique_object)
     final = ResearchFinal.model_validate_json(raw)
     by = {c.label: c for c in citations}
@@ -62,10 +62,24 @@ def validate_final(raw, citations):
             text = q.text.strip()
             internal_boundary = bool(prefix and re.search(r"[.!?。！？][\"'”’)]*$", prefix))
             paragraph_start = c.span.locator_kind == "paragraph" and c.span.start_offset == 0 and not prefix
+            previous_pdf_boundary = False
+            location = re.fullmatch(r"page-(\d+)-line-(\d+)-part-0", c.span.block_id)
+            if allow_pdf_boundary and location and not prefix and c.span.start_offset == 0:
+                page, line = map(int, location.groups())
+                previous_pdf_boundary = any(
+                    other.span.scope == c.span.scope
+                    and other.span.source_sha256 == c.span.source_sha256
+                    and other.span.block_id == f"page-{page}-line-{line - 1}-part-0"
+                    and f"[{other.label}]" in final.answer
+                    and pages == [page]
+                    and {b.page_index for b in other.span.boxes} == {page}
+                    and re.search(r"[.!?。！？][\"'”’)]*$", other.span.quote.rstrip())
+                    for other in citations
+                )
             if (
                 not re.search(r"[.!?。！？][\"'”’)]*$", text)
                 or not text[0].isupper()
-                or not (internal_boundary or paragraph_start)
+                or not (internal_boundary or paragraph_start or previous_pdf_boundary)
             ):
                 raise ValueError("agent_quote_sentence_boundary_unproven")
         receipts.append(

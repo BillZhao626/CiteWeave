@@ -10,7 +10,7 @@ from test_conversation_postgres import pytestmark as pytestmark
 from test_e5b_a0 import call, response
 
 from citeweave.agent_contract import AgentRequest
-from citeweave.agent_research import ResearchTools
+from citeweave.agent_research import ResearchTools, ResearchV2Tools
 from citeweave.agent_service import AgentService
 from citeweave.answering import REFUSAL
 from citeweave.evaluation.foundation.agent_live import verify_trace
@@ -78,3 +78,25 @@ def test_length_draft_never_becomes_completed_candidate(tmp_path):
         and actual.error_code == "agent_decision_incomplete"
     )
     assert len(requests) == 1 and actual.provider[0]["state"] == "COMPLETED"
+
+
+def test_v2_json_wire_and_refusal_without_repairing_model_text(tmp_path):
+    raw = json.dumps(dict(answer=REFUSAL, quotes=[]), ensure_ascii=False)
+    base, workspace, scope, requests = service(tmp_path, [response(content=raw)])
+    runtime = AgentService(
+        retriever=None,
+        budget=base.budget,
+        source_identity="synthetic-v2",
+        provider=base.provider,
+        tools_factory=ResearchV2Tools,
+        context_profile="a12-v2-2048",
+    )
+    view, _ = runtime.submit(
+        workspace, AgentRequest(goal="synthetic unsupported question", scope=scope), "v2"
+    )
+    runtime.execute(workspace, view.id)
+    actual = runtime.read(workspace, view.id)
+    assert actual.status == "REFUSED" and actual.final_answer == REFUSAL
+    assert json.loads(requests[0].content)["response_format"] == {"type": "json_object"}
+    assert next(e for e in actual.trace if e["kind"] == "model_decision")["raw_message"]["content"] == raw
+    verify_trace(actual.model_dump(mode="json"))

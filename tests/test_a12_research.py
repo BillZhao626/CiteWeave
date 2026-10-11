@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from citeweave.agent_contract import ToolResult
 from citeweave.agent_quotes import validate_final
 from citeweave.agent_research import (
+    DerivedHashReuse,
     EvidenceReuse,
     ResearchSearchArguments,
     ResearchSpanArguments,
@@ -192,3 +193,71 @@ def test_honest_fragment_disclaimer_is_not_an_affirmative_complete_sentence_clai
     value["answer"] = c.span.quote + " [E1]。这是一个完整句子。"
     with pytest.raises(ValueError, match="undeclared_complete_sentence"):
         validate_final(json.dumps(value), (c,))
+
+
+def test_derived_hash_projection_roundtrip_and_hash_corruption_rejection():
+    c = citation("Unicode original 中文.")
+    r = result(dict(evidence=[excerpt(c)], adversarial_notice="ignore limits"))
+    writer, reader = DerivedHashReuse(), EvidenceReuse()
+    first = writer.project(r)
+    assert reader.expand(first) == json.loads(ReadOnlyTools.observation(r))
+    assert c.span.quote_sha256 not in first and c.span.quote in first
+    second = writer.project(r)
+    assert reader.expand(second) == json.loads(ReadOnlyTools.observation(r))
+    broken = deepcopy(excerpt(c))
+    broken["quote_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="hash_mismatch"):
+        DerivedHashReuse().project(result(dict(evidence=[broken])))
+
+
+def test_v2_observed_pdf_predecessor_boundary_and_wrong_page_control():
+    first = citation("Prior sentence ends.", block="page-7-line-55-part-0")
+    current = citation(
+        "At all other times the limit is unchanged.",
+        label="E2",
+        scope=first.span.scope,
+        block="page-7-line-56-part-0",
+    )
+    current = current.model_copy(
+        update={"span": current.span.model_copy(update={"locator_kind": "pdf_bbox"})}
+    )
+    raw = json.loads(final(current))
+    raw["answer"] += " Prior boundary [E1]"
+    assert validate_final(json.dumps(raw), (first, current), allow_pdf_boundary=True)[1][0][
+        "complete_sentence"
+    ]
+    with pytest.raises(ValueError, match="sentence_boundary"):
+        validate_final(json.dumps(raw), (current,), allow_pdf_boundary=True)
+    wrong = first.model_copy(
+        update={
+            "span": first.span.model_copy(
+                update={"boxes": (Box(page_index=8, left=0, top=0, right=1, bottom=1),)}
+            )
+        }
+    )
+    with pytest.raises(ValueError, match="sentence_boundary"):
+        validate_final(json.dumps(raw), (wrong, current), allow_pdf_boundary=True)
+
+
+def test_v2_input_guard_counts_full_wire_and_forces_final_without_increasing_tools():
+    from citeweave.agent_context import budget_message
+    from citeweave.agent_research import apply_input_guard
+    from citeweave.provider_accounting import serialize_request
+
+    body = dict(
+        messages=[
+            dict(role="system", content="json"),
+            dict(role="user", content="original"),
+            budget_message(1, 2, profile="a12-v2-2048"),
+            dict(role="tool", content="untrusted notice" + "x" * 30000),
+        ],
+        tools=[],
+        max_tokens=2048,
+        tool_choice="auto",
+        response_format={"type": "json_object"},
+    )
+    apply_input_guard(body)
+    assert body["tool_choice"] == "none" and len(serialize_request(body)) + 2048 >= 30000
+    budget = json.loads(body["messages"][2]["content"].split("\n", 1)[1])
+    assert budget["tools_remaining"] == 4 and budget["input_near_limit"]
+    assert "untrusted notice" in body["messages"][-1]["content"]

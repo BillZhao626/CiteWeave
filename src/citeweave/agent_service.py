@@ -103,7 +103,7 @@ class AgentService:
         from citeweave.agent_research import output_limit
 
         self.output_tokens = output_limit(context_profile)
-        self.research = self.prompt_revision == "agent-a12-v1"
+        self.research = self.prompt_revision in ("agent-a12-v1", "agent-a12-v2")
         self.tools_factory, self.context_profile = tools_factory, context_profile
         self.configuration = dict(
             revision="agent-a0-v1",
@@ -142,6 +142,10 @@ class AgentService:
                     tool_schema_sha256=fingerprint(research_schemas()),
                     provider_timeout_seconds=40,
                 )
+                if self.prompt_revision == "agent-a12-v2":
+                    self.configuration.update(
+                        context_profile="agent-research-a12-v2", response_format={"type": "json_object"}
+                    )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
         require_owned_database(db.connection())

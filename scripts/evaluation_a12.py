@@ -137,6 +137,10 @@ class InjectionTools(ResearchTools):
 
 
 def work(dataset, bindings, store, owner, external):
+    if (RUN / "paid-dispatch-closed.json").exists() or any(
+        (p / "budget/campaign-journal.jsonl").exists() for p in RUN.glob("attempt-*")
+    ):
+        raise ValueError("a12_prior_paid_campaign_no_automatic_restart")
     migrate()
     configure("group60")
     frozen = plan()

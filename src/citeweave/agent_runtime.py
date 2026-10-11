@@ -25,7 +25,7 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
     revision = context_revision(context_profile)
     from citeweave.agent_research import output_limit
 
-    research = revision == "agent-a12-v1"
+    research = revision in ("agent-a12-v1", "agent-a12-v2")
     messages = [
         dict(
             role="system",
@@ -57,6 +57,11 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
             if context_profile and (step == max_decisions - 1 or tool_count == max_tools)
             else "auto",
         )
+        if revision == "agent-a12-v2":
+            body["response_format"] = {"type": "json_object"}
+            from citeweave.agent_research import apply_input_guard
+
+            apply_input_guard(body)
         response = decision(body, step)
         choices = response.get("choices", [])
         if (
@@ -95,6 +100,10 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
                 if research:
                     text, proof = tools.final_answer(text)
                     record(dict(kind="final_quote_validation", step=step, proof=proof, visible_answer=text))
+                    if text == REFUSAL:
+                        return LoopOutcome("REFUSED", text)
+                    if text == DIRECT and tool_count == 0:
+                        return LoopOutcome("COMPLETED", text)
                 selected = tuple(validate_citations(text, tuple(tools.citations.values())))
                 if not selected:
                     raise ValueError("agent_documentary_citations_required")
@@ -115,6 +124,8 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
             return LoopOutcome("LIMIT", error="agent_tool_limit")
         if context_profile and step == max_decisions - 1:
             return LoopOutcome("LIMIT", error="agent_decision_limit")
+        if revision == "agent-a12-v2" and body["tool_choice"] == "none":
+            return LoopOutcome("LIMIT", error="agent_context_input_limit")
         if choices[0]["finish_reason"] != "tool_calls":
             return LoopOutcome("FAILED", error="agent_decision_invalid")
         for position, call in enumerate(calls):

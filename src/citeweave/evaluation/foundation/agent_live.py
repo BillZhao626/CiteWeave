@@ -54,6 +54,8 @@ def verify_trace(raw):
 
                 if e["body"]["tools"] == research_schemas():
                     context_profile = "a12-" + str(e["body"]["max_tokens"])
+                    if "BUDGET_A12_V2\n" in e["body"]["messages"][2]["content"]:
+                        context_profile = "a12-v2-" + str(e["body"]["max_tokens"])
                     workspace = json.loads(e["body"]["messages"][3]["content"].split("\n", 1)[1])["scope"][
                         "workspace_id"
                     ]
@@ -71,13 +73,29 @@ def verify_trace(raw):
                     expected_schemas = research_schemas()
                     if e["body"]["max_tokens"] != output_limit(context_profile):
                         raise ValueError("agent_live_output_budget")
+                    if str(context_profile).startswith("a12-v2-") and e["body"].get("response_format") != {
+                        "type": "json_object"
+                    }:
+                        raise ValueError("agent_live_response_format")
                 expected_budget = budget_message(e["step"], tools_used, profile=context_profile)
+                if str(context_profile).startswith("a12-v2-"):
+                    from copy import deepcopy
+
+                    from citeweave.agent_research import apply_input_guard
+
+                    proposed = deepcopy(e["body"])
+                    proposed["messages"][2] = expected_budget
+                    proposed["tool_choice"] = "none" if e["step"] == 3 or tools_used == 6 else "auto"
+                    apply_input_guard(proposed)
+                    expected_budget = proposed["messages"][2]
                 if e["body"]["messages"][2] != expected_budget:
                     raise ValueError("agent_live_trusted_budget")
                 trusted = [expected_budget] + ([inventory.message()] if research else [])
                 if e["body"]["messages"] != initial_messages + trusted + history_messages:
                     raise ValueError("agent_live_context_message_order")
                 expected_choice = "none" if e["step"] == 3 or tools_used == 6 else "auto"
+                if str(context_profile).startswith("a12-v2-"):
+                    expected_choice = proposed["tool_choice"]
                 if e["body"]["tool_choice"] != expected_choice:
                     raise ValueError("agent_live_final_choice")
             if (
@@ -165,7 +183,9 @@ def verify_trace(raw):
         candidate = next(e for e in reversed(view.trace) if e["kind"] == "model_decision")["raw_message"][
             "content"
         ]
-        answer, proof = validate_final(candidate, view.citations)
+        answer, proof = validate_final(
+            candidate, view.citations, allow_pdf_boundary=str(context_profile).startswith("a12-v2-")
+        )
         validation = next(e for e in view.trace if e["kind"] == "final_quote_validation")
         if (
             answer != view.final_answer

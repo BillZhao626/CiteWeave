@@ -57,3 +57,40 @@ output); new planner/memory/ledger (unnecessary). No migration required. Opt-in
 adapter/profile and existing owned runtime are the only activation path. Production
 factory, defaults, Prompt, retrieval selection, immutable offsets and OpenAPI stay
 unchanged. Release candidacy requires actual results and separate review.
+
+## Post-pilot repair (2026-10-12)
+
+All eight independent actual tasks failed under paid source 27d97bb. Source aliases
+and the RFC2616 directed read worked, but four next inputs exceeded 32000. Four
+raw final drafts were untruncated; prefaced/fenced JSON or invisible declared quote
+strings prevented acceptance. No actual multi-document visible final exists.
+The eight-task grant is exhausted; unused request/money ceilings authorize no retry.
+
+An explicit a12-v2 profile preserves exact quote text and all identity/scope fields,
+but derives each quote_sha256 from UTF8 quote bytes after validating the raw hash.
+An independent decoder restores the original table and observation byte identity.
+This is narrower than dropping metadata or quoting less evidence. Together with a
+shorter goal-derived prompt, the four exact NOT_SENT requests measure 31985, 24270,
+27161 and 26039 conservative input bytes. The first has only 15 bytes of headroom.
+These are admission replays; no repaired request reached a real Provider.
+
+V2 uses JSON-object response_format, retains strict parsing and exact model text,
+and forces tool_choice none when the complete serialized request plus its existing
+2048-byte allowance reaches 30000. The hard 32000 gate, four decisions and six tools
+remain. New calls despite the forced final boundary are rejected. JSON mode combined
+with native tools and its effect on semantic support remain real-model unverified.
+It adds no auto-repair/retry or invisible draft promotion. Partial answers remain
+limited to observed evidence; sampled excerpts cannot prove whole-source absence.
+
+V2 also accepts a conservative PDF sentence-start boundary when a separately
+observed and cited immediately preceding canonical line, same version/hash/page,
+ends in sentence punctuation. Integer page declarations reject booleans. This does
+not join lines into one quote or establish general linguistic sentence completeness:
+abbreviations, headings and broader prose continuation still need human review.
+
+Alternatives include leaving the V1 schema alone (actual protocol failures persist),
+raising the hard input limit (not authorized), discarding unique quotes/history
+(lossy), and paid continuation (task cap exhausted). No migration; production stays
+disabled. These repairs may be considered for a separate development candidate
+review, but grounded research/quote correctness and V2 Provider compatibility are
+insufficient for production activation or a semantic Release Candidate claim.

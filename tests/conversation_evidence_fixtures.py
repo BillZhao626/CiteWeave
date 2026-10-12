@@ -22,6 +22,48 @@ def require_isolated_database(connection):
     return require_owned_database(connection)
 
 
+def owned_child_environment():
+    """Pass exact parent ownership proof, not just a database-name prefix."""
+    import json
+
+    from citeweave.evaluation.foundation.database_safety import require_owned_configuration
+
+    owner = require_owned_configuration()
+    return {"CW_SYNTHETIC_CHILD_OWNER": json.dumps(dict(name=owner.name, oid=owner.oid, marker=owner.marker))}
+
+
+def bind_owned_test_child():
+    """Test-only adoption; validate UUID, OID and marker before fixture SQL."""
+    import json
+    import os
+    import re
+
+    from sqlalchemy import text
+    from sqlalchemy.engine import make_url
+
+    from citeweave.db import engine
+    from citeweave.evaluation.foundation import database_safety as safety
+    from citeweave.settings import settings
+
+    proof = json.loads(os.environ["CW_SYNTHETIC_CHILD_OWNER"])
+    url = make_url(settings().db_url())
+    assert safety._active is None
+    assert url.host in {"127.0.0.1", "localhost", "::1"} and not url.query
+    assert re.fullmatch(r"cw_conversation_test_[0-9a-f]{32}", proof["name"])
+    assert url.database == proof["name"]
+    assert re.fullmatch(r"citeweave-evaluation-owner:[0-9a-f]{32}", proof["marker"])
+    with engine().connect() as connection:
+        actual = connection.execute(
+            text(
+                "SELECT current_database(), oid, shobj_description(oid, 'pg_database') FROM pg_database WHERE datname=current_database()"
+            )
+        ).one()
+    assert tuple(actual) == (proof["name"], proof["oid"], proof["marker"])
+    safety._active = safety.OwnedDatabase(proof["name"], proof["oid"], proof["marker"], url)
+    with engine().connect() as connection:
+        safety.require_owned_database(connection)
+
+
 class FakeModel:
     def query_tokens(self, question):
         return dict(contract=QUERY_CONTRACT, tokenizers=TOKENIZERS, e5_input=12, bge_query=8)

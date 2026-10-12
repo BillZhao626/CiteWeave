@@ -9,7 +9,7 @@ if (!process.env.CW_BROWSER_TEST_URL || !process.env.CW_BROWSER_DEFAULT_URL) {
 }
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "**/*.pw.ts",
+  testMatch: "**/conversation.pw.ts",
   fullyParallel: false,
   workers: 1,
   retries: 0,

@@ -10,9 +10,11 @@ async function open(page: Page, base = process.env.CW_BROWSER_TEST_URL!) {
   await page.getByRole("button", { name: "进入工作空间" }).click();
   await page.getByRole("checkbox", { name: /Synthetic metadata/ }).check();
   await page.getByRole("button", { name: "开始会话", exact: true }).click();
+  await page.getByText("调整文档 / 会话设置", { exact: true }).click();
   await expect(
     page.getByRole("button", { name: "新会话", exact: true }),
   ).toBeVisible();
+  await page.getByText("调整文档 / 会话设置", { exact: true }).click();
 }
 async function submit(page: Page, question: string) {
   await page.getByLabel("下一条问题或澄清回复").fill(question);

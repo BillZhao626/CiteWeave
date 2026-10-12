@@ -5,33 +5,19 @@ from uuid import uuid4
 
 from alembic import command
 from alembic.config import Config
-from pydantic import SecretStr
-from sqlalchemy import create_engine, text
-from test_conversation_postgres import isolated_pg as isolated_pg
+from sqlalchemy import text
 from test_conversation_postgres import pytestmark as pytestmark
 
 from citeweave.db import engine
-from citeweave.settings import ROOT, settings
+from citeweave.evaluation.foundation.database_safety import owned_database, require_owned_database
+from citeweave.settings import ROOT
 
 
 def test_populated_0012_upgrade_preserves_rows_and_grant_capacity():
-    from sqlalchemy.engine import make_url
-
-    config = settings()
-    original = config.database_url
-    url = make_url(config.db_url())
-    name = "cw_reliability_migration_" + uuid4().hex
-    admin = create_engine(url, isolation_level="AUTOCOMMIT")
-    created = False
-    target = None
-    try:
-        with admin.connect() as db:
-            db.execute(text('CREATE DATABASE "' + name + '"'))
-        created = True
-        engine().dispose()
-        engine.cache_clear()
-        config.database_url = SecretStr(url.set(database=name).render_as_string(hide_password=False))
-        target = create_engine(config.db_url())
+    with owned_database():
+        target = engine()
+        with target.connect() as connection:
+            require_owned_database(connection)
         cfg = Config(str(ROOT / "alembic.ini"))
         cfg.set_main_option("script_location", str(ROOT / "migrations"))
         command.upgrade(cfg, "0012")
@@ -79,13 +65,3 @@ def test_populated_0012_upgrade_preserves_rows_and_grant_capacity():
             assert db.scalar(text("SELECT execution_started_at FROM cw5_runs")) is None
             assert db.scalar(text("SELECT count(*) FROM cw5_run_events")) == 0
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0015"
-    finally:
-        engine().dispose()
-        engine.cache_clear()
-        config.database_url = original
-        if target is not None:
-            target.dispose()
-        if created:
-            with admin.connect() as db:
-                db.execute(text('DROP DATABASE "' + name + '"'))
-        admin.dispose()

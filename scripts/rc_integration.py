@@ -126,6 +126,12 @@ def run(group):
     prepare()
     rows = load(RUN / "integration-inventory.json")["rows"]
     nodes = [r["nodeid"] for r in rows if r["group"] == group]
+    if group == "repair":
+        nodes = [
+            c.attrib["classname"].replace(".", "/") + ".py::" + c.attrib["name"]
+            for c in ET.parse(RUN / "integration-owned.xml").iter("testcase")
+            if c.find("failure") is not None or c.find("error") is not None
+        ]
     if group == "product":
         nodes += [
             r["nodeid"]
@@ -149,8 +155,10 @@ def run(group):
         *sorted({n.split("::", 1)[0] for n in nodes}),
         "--junitxml=" + str(output),
     ]
-    if group == "owned":
-        with (RUN / "integration-owned.log").open("wb") as stream:
+    if group in {"owned", "repair"}:
+        if group == "repair":
+            command = [sys.executable, "-m", "pytest", "-q", *nodes, "--junitxml=" + str(output)]
+        with (RUN / ("integration-" + group + ".log")).open("wb") as stream:
             result = subprocess.run(
                 command, cwd=ROOT, env=os.environ, stdout=stream, stderr=subprocess.STDOUT, timeout=900
             )
@@ -196,6 +204,6 @@ def run(group):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["inventory", "owned", "product"])
+    parser.add_argument("action", choices=["inventory", "owned", "product", "repair"])
     action = parser.parse_args().action
     inventory() if action == "inventory" else run(action)

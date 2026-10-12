@@ -6,7 +6,7 @@ import sys
 import time
 from pathlib import Path
 
-from conversation_evidence_fixtures import FakeModel, Fixture
+from conversation_evidence_fixtures import FakeModel, Fixture, bind_owned_test_child
 from pydantic import SecretStr
 from test_conversation_runtime_postgres import SyntheticAccounting, policy
 
@@ -19,6 +19,7 @@ from citeweave.settings import settings
 
 
 def main():
+    bind_owned_test_child()
     payload, marker, stage = sys.argv[1:]
     with Path(payload).open("rb") as stream:
         sample, fields = pickle.load(stream)

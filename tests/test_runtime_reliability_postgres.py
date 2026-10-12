@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from conversation_evidence_fixtures import FakeModel
+from conversation_evidence_fixtures import FakeModel, owned_child_environment
 from pydantic import SecretStr
 from sqlalchemy import event, func, select
 from sqlalchemy.exc import IntegrityError
@@ -142,6 +142,7 @@ def test_http_sequential_completed_and_restart_duplicate_count(evidence_case, mo
         pickle.dump((sample, {k: v for k, v in vars(fixture).items() if k != "repository"}), stream)
     env = dict(
         os.environ,
+        **owned_child_environment(),
         CW_DATABASE_URL=engine().url.render_as_string(hide_password=False),
         DEEPSEEK_API_KEY="",
         CW_CONVERSATION_RUNTIME_POLICY="",
@@ -508,6 +509,7 @@ def test_real_process_kill_restart_reconcile(evidence_case, tmp_path, stage):
     marker = tmp_path / "crash-boundary"
     env = dict(
         os.environ,
+        **owned_child_environment(),
         CW_DATABASE_URL=engine().url.render_as_string(hide_password=False),
         DEEPSEEK_API_KEY="",
         PYTHONIOENCODING="utf-8",

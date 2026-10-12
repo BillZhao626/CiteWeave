@@ -86,7 +86,7 @@ def group(root, name):
     return int(code)
 
 
-def execute(root, model_python):
+def execute(root, model_python, groups=("owned", "product", "support")):
     from ci_owned_services import finish, start
 
     if root.exists():
@@ -108,7 +108,7 @@ def execute(root, model_python):
     results = []
     try:
         start(root / "services", model_python)
-        for name in ("owned", "product", "support"):
+        for name in groups:
             with (root / (name + ".log")).open("wb") as out:
                 result = subprocess.run(
                     [
@@ -130,7 +130,8 @@ def execute(root, model_python):
             "results",
             dict(
                 groups=results,
-                critical_total=392,
+                critical_total=sum(len(selected_nodes(load(MANIFEST), g)) for g in groups),
+                full_critical_total=392,
                 original_inventory_total=492,
                 historical_not_run=97,
                 historical_noncritical_pass=3,
@@ -141,8 +142,8 @@ def execute(root, model_python):
     finally:
         if (root / "services/before.json").exists():
             finish(root / "services")
-    assert all(r["exit_code"] == 0 for r in results) and len(results) == 3
-    print("LOCAL_CRITICAL_CI PASS 392", flush=True)
+    assert all(r["exit_code"] == 0 for r in results) and len(results) == len(groups)
+    print("LOCAL_CRITICAL_CI PASS", groups, flush=True)
 
 
 if __name__ == "__main__":
@@ -150,10 +151,17 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--model-python", type=Path)
     parser.add_argument("--group", choices=["owned", "product", "support"])
+    parser.add_argument(
+        "--groups",
+        nargs="+",
+        choices=["owned", "product", "support"],
+        default=["owned", "product", "support"],
+    )
     args = parser.parse_args()
     root = args.output.resolve()
     assert root.is_relative_to((ROOT / ".runtime").resolve())
     if args.group:
         raise SystemExit(group(root, args.group))
     assert args.model_python and args.model_python.is_file()
-    execute(root, args.model_python.resolve())
+    assert len(set(args.groups)) == len(args.groups)
+    execute(root, args.model_python.resolve(), tuple(args.groups))

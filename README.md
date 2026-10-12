@@ -61,9 +61,9 @@ Windows 11 / PowerShell 7 / Docker Desktop Linux containers / NVIDIA CUDA 12.6 �
 
 ## 发布与边界
 
-最新正式发布为 **[v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)**；`main` 持续开发发布后的 **Unreleased** 改进，包与 API 元数据仍为 `0.2.0`。
+最新正式发布仍为 **[v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)**；本地分支准备受限预发布候选，公开Tag和正式版本未改变。
 
-本地 V03 RC 工程验收建议采用受限稳定范围，尚未冻结或发布。见[能力边界](docs/V03_RC_CAPABILITY_MATRIX.md)、[验收与真实失败](docs/V03_RC_READINESS_REPORT.md)及[v04 工程路线](docs/V04_ENGINEERING_ROADMAP.md)。自主多文档研究与 V2 保持实验关闭；正式产品范围由 Owner 决定。
+Owner已批准V03 Candidate B受限产品范围；本地候选0.3.0-rc.1（Python 0.3.0rc1），未正式发布。见[批准能力合同](docs/V03_BOUNDED_RC_CONTRACT.md)、[本地RC准备](docs/V03_RC_FINALIZATION.md)、[Release Notes](docs/V03_RC_RELEASE_NOTES.md)和[v04 M0/M1交接](docs/V04_M0_M1_HANDOFF.md)。A1/V2实验默认关闭，Human/Judge科学认证待完成。
 
 本项目为个人独立实现和维护的证据 RAG。仓库不包含或再分发前雇主／团队内部代码、私有语料、专有文档或凭据，来源边界见[说明](docs/PROVENANCE.md)。本地回归、真实单例运行和引用定位不证明通用语义质量或生产容量；完整 Linux/CPU-only 模型部署及生产数据升级恢复尚未验证。
 

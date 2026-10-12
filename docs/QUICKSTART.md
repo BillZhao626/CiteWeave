@@ -1,6 +1,6 @@
 # 本地运行与复现
 
-本页对应 `main` 的当前源码。最新正式发布为 `v0.2.0`；后续改进为 Unreleased，Python、frontend 与 FastAPI/OpenAPI 元数据仍为 `0.2.0`。
+本页对应当前本地候选源码。最新正式发布仍为v0.2.0；Python 0.3.0rc1，frontend/API/UI 0.3.0-rc.1是同一受限预发布身份，未正式发布。见[能力合同](V03_BOUNDED_RC_CONTRACT.md)及[候选Release Notes](V03_RC_RELEASE_NOTES.md)。
 
 ## 安装依赖与离线检查
 

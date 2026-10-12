@@ -1,0 +1,50 @@
+name: Bounded RC critical integration (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  critical:
+    # Trusted preprovisioned Windows/GPU host only. No fork/push trigger, paid key
+    # or old runtime receipts required. The models/runtime paths are documented.
+    runs-on: [self-hosted, Windows, citeweave-models]
+    timeout-minutes: 60
+    env:
+      DEEPSEEK_API_KEY: ""
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      PYTHONIOENCODING: utf8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check preprovisioned runtimes
+        shell: pwsh
+        run: |
+          if (!(Test-Path .runtime/ml/Scripts/python.exe)) { throw 'Explicit local model runtime required' }
+          if (!(Test-Path .runtime/models.json)) { throw 'Licensed local model manifest required' }
+          python -m uv sync --frozen --offline
+          pnpm --dir apps/web install --frozen-lockfile --offline
+          .venv/Scripts/python.exe scripts/prepare_web.py
+          pnpm --dir apps/web build
+      - name: Exact 392 critical nodes and owned resource cleanup
+        shell: pwsh
+        run: .venv/Scripts/python.exe scripts/ci_critical.py --output .runtime/ci/${{ github.run_id }}-${{ github.run_attempt }} --model-python .runtime/ml/Scripts/python.exe
+      - name: Retain allowlisted diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: critical-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            .runtime/ci/**/*.xml
+            .runtime/ci/*/source.json
+            .runtime/ci/*/identity.json
+            .runtime/ci/*/results.json
+            .runtime/ci/*/owned.log
+            .runtime/ci/*/product.log
+            .runtime/ci/*/support.log
+            .runtime/ci/*/services/resource-*.json
+            .runtime/ci/*/services/model-health.json
+          retention-days: 14
+          if-no-files-found: error

@@ -40,3 +40,22 @@ def test_service_ownership_mismatch_never_cleanup(monkeypatch):
     )
     with pytest.raises(ValueError, match="identity_mismatch_preserved"):
         services.check(row)
+
+
+def test_exact_selection_preserves_collection_order(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from critical_selection import pytest_collection_modifyitems
+
+    manifest = json.loads((ROOT / "contracts/release-critical.json").read_bytes())
+    nodes = list(selected_nodes(manifest, "support"))
+    items = [SimpleNamespace(nodeid=n) for n in reversed(nodes)] + [SimpleNamespace(nodeid="not-critical")]
+    original = items[:3]
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(manifest), encoding="utf8")
+    monkeypatch.setenv("CW_CRITICAL_MANIFEST", str(path))
+    monkeypatch.setenv("CW_CRITICAL_GROUP", "support")
+    pytest_collection_modifyitems(
+        SimpleNamespace(hook=SimpleNamespace(pytest_deselected=lambda **kwargs: None)), items
+    )
+    assert items == original

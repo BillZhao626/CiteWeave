@@ -25,6 +25,11 @@ FUTURE_EVALUATION_DOCS = frozenset(
         "docs/V03_RC_CAPABILITY_MATRIX.md",
         "docs/V03_RC_INTEGRATION_AUDIT.md",
         "docs/V03_RC_RELEASE_AUDIT.md",
+        "docs/V03_BOUNDED_RC_CONTRACT.md",
+        "docs/V03_RC_FINALIZATION.md",
+        "docs/V03_RC_RELEASE_NOTES.md",
+        "docs/V04_M0_M1_HANDOFF.md",
+        "docs/adr/0051-local-prerelease-critical-ci-and-performance-baseline.md",
         # Historical E3 records explicitly deny a product release. Their target
         # milestone mentions are not active package/API/UI version identities.
         "docs/EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md",

@@ -26,7 +26,9 @@ def pytest_collection_modifyitems(config, items):
         raise pytest.UsageError("critical_nodes_missing_or_empty")
     deselected = [item for name, item in by.items() if name not in expected]
     config.hook.pytest_deselected(items=deselected)
-    items[:] = [by[name] for name in sorted(expected)]
+    # Module-scoped migration fixtures require their original first-test empty
+    # table assertion. Select without inventing a new execution order.
+    items[:] = [item for name, item in by.items() if name in expected]
 
 
 @pytest.fixture(autouse=True)

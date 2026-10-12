@@ -5,7 +5,6 @@ import hashlib
 import json
 from types import SimpleNamespace
 
-from citeweave.provider_accounting import serialize_request
 from evaluation_e4bc import load
 from evaluation_e5b import Store
 from rc_readiness import OLD, RUN
@@ -13,6 +12,7 @@ from rc_readiness import OLD, RUN
 from citeweave.agent_closure import ClosureTools
 from citeweave.agent_contract import AgentView, ToolResult
 from citeweave.evaluation.foundation.agent_live import verify_trace
+from citeweave.provider_accounting import serialize_request
 
 
 def run():

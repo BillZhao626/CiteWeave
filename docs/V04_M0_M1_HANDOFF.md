@@ -31,6 +31,7 @@ sentence-transformers版本，不自动下载模型。要求Docker、Python3.12�
 
 选择插件保留pytest收集顺序，检查missing/extra/skip均失败。首轮循环导入与第二轮排序错误
 保留原日志；修复反例回归不删除迁移空表断言。超时不会无限重试。
+最终新入口ci-03实际392/392 PASS（342/47/3、0skip），退出清理PASS；原失败ci-01/02保留。
 服务ID/name/owner标签/image digest逐项验证；退出仅销毁本轮新服务及tmpfs数据，原35容器/21卷
 精确恢复，不做全局prune。原始源码哈希/manifest、环境、JUnit、退出码、清理结果保存。
 测试socket限定loopback，Provider key空；不重复派发旧实际Agent任务。
@@ -75,3 +76,21 @@ scope身份逐项等价，保留失败与无收益；触及核心语义/业务�
 M0已交付精确CI入口与本地证据。M1已交付有限实际Baseline及测量方案，尚未交付优化成果。
 下一阶段优先量化Block几何校验/GC、fetch解码与模型排队，随后再评估局部优化；
 连接池/timeout/缓存/batch配置没有在本轮调大。长期容量、Linux模型部署和远程CI仍需独立验证。
+
+## 本轮固定Baseline实际结果
+
+10/10 OK，其中2warmup不进入测量统计；8测量全部保留，不补样。真实CUDA RTX4060 Laptop、
+E5/BGE冻结revision、PG/Qdrant新owned恢复（7796 children）及配置见manifest。并发2的延迟是负载条件，不是优化前后。
+
+| 条件 / 查询 | 两个实际样本（ms） | 原子绑定读取次数合计 / attempt |
+| --- | --- | --- |
+| SERIAL1 / NIST | 2485.0 / 3644.8 | 528 |
+| SERIAL1 / USGS | 3033.1 / 2927.1 | 623 |
+| CONCURRENT2 / NIST | 3802.7 / 3989.1 | 528 |
+| CONCURRENT2 / USGS | 4303.4 / 4452.0 | 623 |
+
+原子数是所有atom-binding调用的读取总数，可含同一原子的重复访问；不等于唯一证据或最终Pack行数。
+串行四样本阶段范围：fetch/JSON/ORM读取合计174–285ms、atom binding174–294ms、Block几何
+Pydantic校验52–93ms、BGE1497–1787ms、branch整体88–1226ms、Pack190–297ms。
+这些阶段互相包含；本轮另有一次branch较慢，不能笼统称Qdrant在所有条件都不重要。
+没有性能改进或原付费根因结论，观测开销未校准。原失败缺失的阶段信息不会由本轮成功补齐。

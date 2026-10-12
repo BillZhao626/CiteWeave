@@ -1,4 +1,51 @@
-# Current task — V03 RC Readiness / V04 Roadmap (2026-10-12)
+# Current task — Bounded RC Finalization / V04 M0-M1 (2026-10-12)
+
+**PRODUCT_SCOPE_APPROVED / LOCAL_RC_PREPARED / ENGINEERING_VERIFIED /
+LIMITED_REAL_MODEL_EVIDENCE / RELEASE_NOT_AUTHORIZED / SCIENCE_PENDING.**
+Owner explicitly accepts Candidate B at338fa40. Formal release remains0.2.0;
+local Python0.3.0rc1 / API/frontend/UI0.3.0-rc.1 equivalent prerelease prepared.
+See [approved capability contract](docs/V03_BOUNDED_RC_CONTRACT.md),
+[finalization](docs/V03_RC_FINALIZATION.md), [state](docs/V03_RC_FINAL_STATE.json),
+[Release Notes](docs/V03_RC_RELEASE_NOTES.md), [M0/M1](docs/V04_M0_M1_HANDOFF.md), ADR0051.
+Local branch codex/v03-rc-readiness-v04-roadmap; no publication/business migration/default activation.
+New paid Provider/Judge0; historical6slots/4attempted/13requests unchanged; Human0/Judgeuncalibrated.
+A1/V2 EXPERIMENTAL_DEFAULT_OFF. Original USGS paid root cause UNDETERMINED.
+
+Exact492 manifest preserves392critical +3historical noncriticalPASS +97NOT_RUN.
+New CI entry creates labelled UUID loopback PG/Qdrant/Redis, ownedUUID/OID/marker DBs,
+unique receipts, local network guard, exact missing/extra/skip checks and source identities.
+Finalci-03 full392PASS (342/47/3), criticalskip0, exitcleanupPASS; original35containers21volumes
+preserved/stopped. ci-01 collectioncycle and ci-02 ordering/ledger-onlycleanup failures retained;
+fixed lazyobserver import, preserved collectionorder and validated only materialized externaltargets.
+Manual trusted Windows/GPU workflow delivered; REMOTE_NOT_VERIFIED. No remote dispatch.
+Final9gates1369offline/492deselected/74frontendPASS; postgate43focusedPASS.
+CurrentRC actualCompose build/up/APIversion/PG/Redis/Qdrant/workerping/downPASS.
+Finalwheel178sourcefiles exact, dependency120otherentries unchanged; schema0015 unchanged;
+old guardedupgrade/backup/recovery evidence hashverified, historical fullDBrecoveryPARTIALLY_VERIFIED.
+
+M1 fixed10 provider-free actualqueries:2warmup/4serial/4concurrent2, all10OK; no successfulreplenishment,
+parameterchange or optimization. serial2485–3645ms/concurrent2 3803–4452ms; noSLO/p95claim.
+Hashverifiedsixsource7796children restored into newownedresources; originalNIST/USGSqueries/scope,
+modelweights/hardware/config/source frozen. ContextVar observationoffdefault; fetch/decode,
+Pydanticgeometry/resolve/atomcounts, checkout/SQL, BM25/RRF/Qdrant/BGE/Pack/Tool, CPU/RAM/GC/modelhealth.
+Original paidcause not inferred from new success. Restore uses actualownedadmin role, not hardcodedoldrole.
+M1services exactcleanup35/21, modelport0; no newRuntime/Core/ledger or schema.
+
+Ignoredroot .runtime/evaluation/e5b/rc-final-20261012/ holds fullrawreceipts/failedpaths and
+review-full-02 + review-lite-02 fiveformats. Lite visibleactualanswer first, sixslots/allactualcontexts/toolTrace,
+Ownerchecklist and same-execution originalmanifest/ZIPhash relation; bulk ancillary diagnostics in Full.
+Original .runtime/evaluation/e5b/rc-20261012/view-03 fiveformats retained immutable; 110explicit hashes
+verified. Humananswerforms PENDING, productapproval does not create Human labels or CoreA4 score.
+Metadata-context match is not cited-span support; developerprovenance regression added, originalanswersunchanged.
+Final Full1.73MB/180hashes, Lite0.76MB/30hashes; deterministic/extraction/4actual portablebrowsers PASS.
+1464allowedUTF8known-secret scan0/110frozenhashesunchanged;30deliveryfocusedPASS.
+Final package/browser/security/hash verification receipts beside these roots are authoritative.
+Next M1singlefactorcandidate comparison under fixedbaseline, actualHumanreview and separately authorized
+formalpublication/default decisions. No old paid balance reuse or automatic experiment restart.
+
+---
+
+# Previous task — V03 RC Readiness / V04 Roadmap (2026-10-12)
 
 **LOCAL_ENGINEERING_COMPLETE / BOUNDED_STABLE_CANDIDATE_RECOMMENDED /
 OWNER_SCOPE_DECISION_PENDING / B1_ALTERNATE_SOURCE_VERIFIED / B2_FAILED /

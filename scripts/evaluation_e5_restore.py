@@ -133,7 +133,7 @@ def run(
                         "--no-owner",
                         "--no-privileges",
                         "--exit-on-error",
-                        "--role=cw_e4bc_test_admin",
+                        "--role=" + owner.url.username,
                     ],
                     stdin=stream,
                     stdout=subprocess.PIPE,

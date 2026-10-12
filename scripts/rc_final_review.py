@@ -122,10 +122,13 @@ def package(name, lite):
             "ci-*/*/*.xml",
             "ci-*/*/result.json",
             "ci-*/*/resource-final.json",
+            "ci-*/*/*.json",
+            "ci-*/*/*/*.json",
             "m1-baseline/*.json",
             "m1-services/resource-*.json",
             "m1-services/model-health.json",
             "build/*.json",
+            "build-final/*.json",
             "smoke-01/*.json",
         ):
             for path in sorted(RUN.glob(pattern)):
@@ -194,5 +197,10 @@ def package(name, lite):
 
 
 if __name__ == "__main__":
-    package("review-full", False)
-    package("review-lite", True)
+    import sys
+
+    suffix = sys.argv[1] if len(sys.argv) > 1 else ""
+    if suffix and suffix != "-02":
+        raise ValueError("bounded_review_revision_required")
+    package("review-full" + suffix, False)
+    package("review-lite" + suffix, True)

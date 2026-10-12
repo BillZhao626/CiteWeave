@@ -1,6 +1,11 @@
 # 工程文档
 
-## 当前本地候选验收
+## 当前Owner批准的本地受限RC
+
+- [Candidate B批准合同](V03_BOUNDED_RC_CONTRACT.md)、[本地候选准备](V03_RC_FINALIZATION.md)、[Release Notes](V03_RC_RELEASE_NOTES.md)
+- [V04 M0/M1交接](V04_M0_M1_HANDOFF.md)、[ADR0051](adr/0051-local-prerelease-critical-ci-and-performance-baseline.md)
+
+历史验收证据：
 
 - [V03 RC验收报告](V03_RC_READINESS_REPORT.md)、[能力矩阵](V03_RC_CAPABILITY_MATRIX.md)
 - [492项集成审计](V03_RC_INTEGRATION_AUDIT.md)、[配置与回退](V03_RC_RELEASE_AUDIT.md)

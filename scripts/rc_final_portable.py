@@ -16,8 +16,17 @@ class Quiet(SimpleHTTPRequestHandler):
 
 
 def run():
+    import sys
+
+    suffix = sys.argv[1] if len(sys.argv) > 1 else ""
+    assert suffix in {"", "-02"}
     results = []
-    for name in ("review-full", "review-full-extracted", "review-lite", "review-lite-extracted"):
+    for name in (
+        "review-full" + suffix,
+        "review-full" + suffix + "-extracted",
+        "review-lite" + suffix,
+        "review-lite" + suffix + "-extracted",
+    ):
         root = RUN / name
         store = Store(RUN / (name + "-browser"))
         server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(root)))
@@ -49,7 +58,7 @@ def run():
             thread.join(timeout=10)
             assert not thread.is_alive()
     Store(RUN).write(
-        "portable-final", dict(results=results, passed=all(r["exit_code"] == 0 for r in results))
+        "portable-final" + suffix, dict(results=results, passed=all(r["exit_code"] == 0 for r in results))
     )
     assert all(r["exit_code"] == 0 for r in results)
     print("FINAL_FULL_LITE_PORTABLE PASS 4", flush=True)

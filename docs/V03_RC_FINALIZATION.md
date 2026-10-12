@@ -43,7 +43,7 @@ process import。第二次342中341通过/1失败：排序导致module fixture�
 恢复原pytest顺序并加选择回归。第二次47产品通过、3support通过，但清理器因synthetic ledger-only
 索引名而安全拒绝；已限定实际materialized目标，并保留所有存在外部集合的完整归属和未知集合拒绝。
 失败被记录为失败；不能以47断言PASS说清理PASS。
-最终新环境复验与原始XML逐节点统计见状态，非关键分母/未运行不冒充本轮通过。
+最终ci-03在新的UUID服务环境实际342+47+3=392全部通过，关键skip0；完整退出清理通过，原35容器/21卷精确恢复。原始XML逐节点统计见状态，非关键分母/未运行不冒充本轮通过。
 
 CI源码/manifest/hash、服务和模型身份、完整日志/JUnit/状态/清理均本地保留。
 远程工作流配置已提供，但未触发或注册runner，**REMOTE_NOT_VERIFIED**。
@@ -57,7 +57,7 @@ CI源码/manifest/hash、服务和模型身份、完整日志/JUnit/状态/清�
 Pydantic span/Block几何/resolve、BM25/RRF、BGE queue/inference、Pack/Tool期限与CPU/RAM/GC。
 GPU/网关资源为实际采样、进程数据与health峰值，不是kernel tracing。
 失败不补样、不调deadline/pool/batch、不声称优化胜出；实际attempt表见最终状态/收据。
-原付费USGS内部阶段缺失，根因仍UNDETERMINED。
+本轮固定10/10 OK；serial1四样本2485–3645ms，并发2四样本3803–4452ms。没有补样或调参。原付费USGS内部阶段缺失，根因仍UNDETERMINED。
 
 测量阶段是包含关系，不能求和；fetch/解码合并阶段不伪称纯JSON解码，checkout包含pre-ping；
 并发时GC为process-wide，有限采样不证明GC因果。观测开销尚未独立校准，不宣称生产p95/SLO。
@@ -68,8 +68,8 @@ M1已准备可复跑数据/模型/硬件/源码/配置合同，后续单因素�
 原`.runtime/evaluation/e5b/rc-20261012/view-03/`五格式完整包保持原始字节。
 本轮根`.runtime/evaluation/e5b/rc-final-20261012/`包含新工程/测量收据及：
 
-- `review-full/`：六槽全部真实input/raw/visible final/context/tool Trace，加本轮完整工程/性能证据。
-- `review-lite/`：实际可见答案优先，所有六槽和原始context/tool Trace不截断；省去体积大的旁路诊断，
+- `review-full-02/`：六槽全部真实input/raw/visible final/context/tool Trace，加本轮完整工程/性能证据。
+- `review-lite-02/`：实际可见答案优先，所有六槽和原始context/tool Trace不截断；省去体积大的旁路诊断，
   加轻量Owner checklist、关键证据和same-execution-relation/原manifest/ZIP哈希。不是用Gold代替回答。
 
 两者各有HTML、完整可读Markdown、JSON、hash manifest和portable ZIP；相同execution身份/原收据
@@ -83,3 +83,11 @@ RFC2119答案的[E1]引用正文没有页数声明；metadata匹配不能自动�
 真正需要后续Owner决定的是正式发布/默认、真实Human/Gold与校准，以及触及核心语义或业务环境
 的重大选择。本轮普通安装、测试、修复、本地提交和自有资源恢复由Codex完成。
 下一步按M0入口维护基线，依据M1数据提出有界单因素优化；不继续A1付费循环。
+
+## 最终取证校验
+
+Full约1.73MB/180哈希，Lite约0.76MB/30哈希；两次构建字节一致、独立解压逐byte一致，
+Full/Lite及两份独立解压各一次实际浏览器（4工作流）链接/下载通过。新旧实际执行身份不变。
+110份原RC显式allowlist哈希不变；1464份允许UTF-8文件未命中已知配置秘密，覆盖限制见安全收据。
+最终30项交付focused回归通过。原106MB五格式包仍保持不变，未发布任何材料。
+最后状态文件增加完成校验信息，包内保留打包时快照，避免把自身ZIP哈希写进自己的manifest。

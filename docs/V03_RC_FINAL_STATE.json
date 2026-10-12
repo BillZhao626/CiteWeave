@@ -1,0 +1,453 @@
+{
+  "revision": "bounded-rc-finalization-v1",
+  "date": "2026-10-12",
+  "baseline": "338fa406a1cd734174bdf5bfcc6e85a990783972",
+  "engineering_source_head": "165cdb3d70b779d165533658eef162715b4b6064",
+  "statuses": [
+    "PRODUCT_SCOPE_APPROVED",
+    "LOCAL_RC_PREPARED",
+    "ENGINEERING_VERIFIED",
+    "REAL_MODEL_VERIFIED_LIMITED_HISTORICAL_PROTOCOL_AND_LOCAL_MODELS",
+    "RELEASE_NOT_AUTHORIZED"
+  ],
+  "product_scope": "Candidate B BOUNDED_STABLE",
+  "local_versions": {
+    "python": "0.3.0rc1",
+    "frontend_api_ui": "0.3.0-rc.1",
+    "last_published": "0.2.0"
+  },
+  "defaults_changed": false,
+  "production_migration": false,
+  "new_provider_calls": 0,
+  "new_judge_calls": 0,
+  "human_answer_labels": 0,
+  "judge_calibration": "NOT_MEASURED",
+  "core_a4": "MISSING",
+  "a1_v2": "EXPERIMENTAL_DEFAULT_OFF",
+  "historical_actual_task_states": {
+    "COMPLETED": 1,
+    "FAILED": 3,
+    "LIMIT": 0,
+    "NOT_RUN": 2,
+    "REFUSED": 0,
+    "SKIPPED": 0,
+    "UNKNOWN": 0
+  },
+  "critical_ci": {
+    "critical_total": 392,
+    "full_critical_total": 392,
+    "groups": [
+      {
+        "exit_code": 0,
+        "group": "owned"
+      },
+      {
+        "exit_code": 0,
+        "group": "product"
+      },
+      {
+        "exit_code": 0,
+        "group": "support"
+      }
+    ],
+    "historical_noncritical_pass": 3,
+    "historical_not_run": 97,
+    "original_inventory_total": 492,
+    "passed": true,
+    "provider_calls": 0
+  },
+  "remote_ci": "REMOTE_NOT_VERIFIED",
+  "gates": {
+    "provider_calls": 0,
+    "results": [
+      {
+        "exit_code": 0,
+        "gate": "backend_lint",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "backend_format",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "backend_type",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "generated_contracts",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "backend_offline",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_lint",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_type",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_tests",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_build",
+        "passed": true
+      }
+    ],
+    "scientific_certification": "NOT_MEASURED"
+  },
+  "offline_pass": 1369,
+  "offline_integration_deselected": 492,
+  "frontend_pass": 74,
+  "post_gate_focused_pass": 43,
+  "m1_baseline": {
+    "rows": [
+      {
+        "atoms": 528,
+        "elapsed_ms": 3503.6466000019573,
+        "id": "warmup-0",
+        "mode": "WARMUP",
+        "returned_pack": true,
+        "status": "OK",
+        "thread_cpu_ms": 593.75
+      },
+      {
+        "atoms": 623,
+        "elapsed_ms": 3003.0373000190593,
+        "id": "warmup-1",
+        "mode": "WARMUP",
+        "returned_pack": true,
+        "status": "OK",
+        "thread_cpu_ms": 703.125
+      },
+      {
+        "atoms": 528,
+        "elapsed_ms": 2484.9976999976207,
+        "id": "serial-0",
+        "mode": "SERIAL1",
+        "returned_pack": true,
+        "status": "OK",
+        "thread_cpu_ms": 656.25
+      },
+      {
+        "atoms": 623,
+        "elapsed_ms": 3033.1135999877006,
+        "id": "serial-1",
+        "mode": "SERIAL1",
+        "returned_pack": true,
+        "status": "OK",
+        "thread_cpu_ms": 812.5
+      },
+      {
+        "atoms": 528,
+        "elapsed_ms": 3644.8280999902636,
+        "id": "serial-2",
+        "mode": "SERIAL1",
+        "returned_pack": true,
+        "status": "OK",
+        "thread_cpu_ms": 531.25
+      },
+      {
+        "atoms": 623,
+        "elapsed_ms": 2927.1469000086654,
+        "id": "serial-3",
+        "mode": "SERIAL1",
+        "returned_pack": true,
+        "status": "OK",
+        "thread_cpu_ms": 718.75
+      },
+      {
+        "atoms": 528,
+        "elapsed_ms": 3802.6707000099123,
+        "id": "concurrent-0-0",
+        "mode": "CONCURRENT2",
+        "returned_pack": true,
+        "status": "OK",
+        "thread_cpu_ms": 500.0
+      },
+      {
+        "atoms": 623,
+        "elapsed_ms": 4303.410100023029,
+        "id": "concurrent-0-1",
+        "mode": "CONCURRENT2",
+        "returned_pack": true,
+        "status": "OK",
+        "thread_cpu_ms": 718.75
+      },
+      {
+        "atoms": 528,
+        "elapsed_ms": 3989.067899994552,
+        "id": "concurrent-1-0",
+        "mode": "CONCURRENT2",
+        "returned_pack": true,
+        "status": "OK",
+        "thread_cpu_ms": 562.5
+      },
+      {
+        "atoms": 623,
+        "elapsed_ms": 4452.02729999437,
+        "id": "concurrent-1-1",
+        "mode": "CONCURRENT2",
+        "returned_pack": true,
+        "status": "OK",
+        "thread_cpu_ms": 734.375
+      }
+    ],
+    "measured_summary": {
+      "SERIAL1": {
+        "attempts": 4,
+        "ok": 4,
+        "min_ms": 2484.9976999976207,
+        "median_ms": 2980.130249998183,
+        "max_ms": 3644.8280999902636
+      },
+      "CONCURRENT2": {
+        "attempts": 4,
+        "ok": 4,
+        "min_ms": 3802.6707000099123,
+        "median_ms": 4146.239000008791,
+        "max_ms": 4452.02729999437
+      }
+    },
+    "serial_stage_sum_ranges": {
+      "tool_total": {
+        "min_ms": 2484.718599996995,
+        "max_ms": 3644.5628000074066
+      },
+      "db_checkout_pre_ping": {
+        "min_ms": 66.75969986827113,
+        "max_ms": 79.43039998644963
+      },
+      "structural_retrieval": {
+        "min_ms": 2223.0381999979727,
+        "max_ms": 3392.404999991413
+      },
+      "query_embedding": {
+        "min_ms": 32.008000009227544,
+        "max_ms": 39.85549998469651
+      },
+      "structural_branches": {
+        "min_ms": 87.96720000100322,
+        "max_ms": 1226.0425999993458
+      },
+      "bm25_query_vector": {
+        "min_ms": 0.06910000229254365,
+        "max_ms": 0.07899999036453664
+      },
+      "rrf": {
+        "min_ms": 0.05289999535307288,
+        "max_ms": 0.09529999806545675
+      },
+      "atom_sql_fetch_json_orm_decode": {
+        "min_ms": 173.5482000221964,
+        "max_ms": 285.2267000125721
+      },
+      "atom_binding_total": {
+        "min_ms": 174.4376000133343,
+        "max_ms": 293.61409999546595
+      },
+      "pydantic_span_validation": {
+        "min_ms": 55.71590014733374,
+        "max_ms": 94.73110007820651
+      },
+      "pydantic_block_geometry_validation": {
+        "min_ms": 52.09219970856793,
+        "max_ms": 92.63239990104921
+      },
+      "immutable_span_resolve": {
+        "min_ms": 47.0541998220142,
+        "max_ms": 77.79929987736978
+      },
+      "structural_bge": {
+        "min_ms": 1496.8075999931898,
+        "max_ms": 1786.9950000022072
+      },
+      "structural_evidence_pack": {
+        "min_ms": 189.95800000266172,
+        "max_ms": 296.8001999834087
+      }
+    },
+    "limits": "Nested/overlapping stage sums, not additive end-to-end; four serial samples only; no performance optimization or SLO. Fixed baseline10/10OK does not refute earlier intermittent failures.",
+    "provider_calls": 0
+  },
+  "performance_optimization": "NOT_ATTEMPTED",
+  "original_paid_usgs_root_cause": "UNDETERMINED",
+  "fixed_baseline_timeout": "NOT_REPRODUCED_IN_THIS_10_ATTEMPT_BASELINE",
+  "schema_head": "0015",
+  "historical_full_db_recovery": "PARTIALLY_VERIFIED",
+  "wheel": {
+    "wheel": "citeweave_rag-0.3.0rc1-py3-none-any.whl",
+    "sha256": "9f83861e5c4a3abb9eba69f454f8a790211670079997d41d2d2319a0ac98c924",
+    "python_version": "0.3.0rc1",
+    "source_files": 178,
+    "source_matches": true,
+    "published": false
+  },
+  "compose_smoke": {
+    "project": "cw-release-b46129a1746c",
+    "checks": [
+      {
+        "name": "isolated real Compose config",
+        "status": "PASS"
+      },
+      {
+        "name": "release image build",
+        "status": "PASS"
+      },
+      {
+        "name": "service startup",
+        "status": "PASS"
+      },
+      {
+        "name": "PostgreSQL readiness",
+        "status": "PASS"
+      },
+      {
+        "name": "Redis readiness",
+        "status": "PASS"
+      },
+      {
+        "name": "Qdrant readiness",
+        "status": "PASS"
+      },
+      {
+        "name": "API durable readiness",
+        "status": "PASS"
+      },
+      {
+        "name": "API version",
+        "status": "PASS"
+      },
+      {
+        "name": "repeat migration and empty durable tables",
+        "status": "PASS"
+      },
+      {
+        "name": "static frontend and module asset",
+        "status": "PASS"
+      },
+      {
+        "name": "PDF.js assets and original fixture",
+        "status": "PASS"
+      },
+      {
+        "name": "empty-queue Celery worker ping",
+        "status": "PASS"
+      },
+      {
+        "name": "bounded clean shutdown",
+        "status": "PASS"
+      }
+    ],
+    "provider_model_judge_calls": 0,
+    "spend_cny": 0,
+    "compose_version": "2.40.3-desktop.1",
+    "status": "PASS"
+  },
+  "ci_resources": {
+    "exact_original_inventory": true,
+    "model_listener": 0,
+    "original_containers": 35,
+    "original_volumes": 21,
+    "owned_container_residual": 0,
+    "passed": true,
+    "temporary_service_data_destroyed": true
+  },
+  "m1_resources": {
+    "exact_original_inventory": true,
+    "model_listener": 0,
+    "original_containers": 35,
+    "original_volumes": 21,
+    "owned_container_residual": 0,
+    "passed": true,
+    "temporary_service_data_destroyed": true
+  },
+  "review": {
+    "original": "rc-20261012/view-03 retained immutable",
+    "full": "rc-final-20261012/review-full-02",
+    "lite": "rc-final-20261012/review-lite-02",
+    "same_actual_executions": true,
+    "verification": "See each verification.json and parent portable-final-02.json after build; avoid circular manifest hashes"
+  },
+  "owner_remaining_decisions": [
+    "Formal release/default activation",
+    "Actual Human answers and Gold/Judge protocol",
+    "Core semantics/production environment changes"
+  ],
+  "final_review_verification": {
+    "full": {
+      "bytes_zip": 1734530,
+      "full_text": true,
+      "hashes_verified": 180,
+      "portable": true,
+      "same_executions": true,
+      "tasks": 6
+    },
+    "lite": {
+      "bytes_zip": 762080,
+      "full_text": true,
+      "hashes_verified": 30,
+      "portable": true,
+      "same_executions": true,
+      "tasks": 6
+    },
+    "portable_workflows": 4,
+    "portable": {
+      "passed": true,
+      "results": [
+        {
+          "exit_code": 0,
+          "name": "review-full-02",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit_code": 0,
+          "name": "review-full-02-extracted",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit_code": 0,
+          "name": "review-lite-02",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit_code": 0,
+          "name": "review-lite-02-extracted",
+          "stderr": "",
+          "stdout": ""
+        }
+      ]
+    },
+    "full_zip_sha256": "23f88bd581df1ef03681107f16cd6b234acf21d6075c3b1c65808a2e8ded8c16",
+    "lite_zip_sha256": "986d0683d0ae7108b2024b5fdf7a8f52569be52d6bfd38284f34ac33d85fd3a1",
+    "artifact_state_snapshot": "Before final completion receipt fields; unchanged actual execution identities, outcomes and values"
+  },
+  "security_final": {
+    "files": 1464,
+    "history": {
+      "changed": [],
+      "files": 110,
+      "limits": "Explicit original receipts/snapshots/package allowlist only"
+    },
+    "hits": [],
+    "limits": "Known current project and generated CI text credentials with JSON/percent forms only; private config/model logs/binaries/unknown secrets excluded",
+    "non_utf8_skipped": 0,
+    "passed": true
+  },
+  "delivery_focused_pass": 30
+}

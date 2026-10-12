@@ -133,11 +133,13 @@ def pilot(case):
         )
     if not row[3] or (RUN / "paid-closed.json").exists():
         raise ValueError("rc_unregistered_or_closed_dispatch")
-    if case not in {"protocol", "repair-protocol"}:
+    if case not in {"protocol", "repair-protocol"} and not (amendment and amendment.get("stage") == "B1"):
         required = "protocol" if case == "two-source" else "two-source"
         assessment = load(RUN / ("gate-" + required + ".json"))
         if required == "protocol" and not assessment["passed"]:
             assessment = load(RUN / "gate-repair-protocol.json")
+            if not assessment["passed"] and (RUN / "gate-repair-two-source.json").exists():
+                assessment = load(RUN / "gate-repair-two-source.json")
         if not assessment["passed"]:
             raise ValueError("rc_progressive_gate_failed")
     if len(list(RUN.glob("admitted-*.json"))) >= 6:

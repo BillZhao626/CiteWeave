@@ -163,14 +163,14 @@ def prepare():
     settings.cache_clear()
 
 
-def run(group, name=None):
+def run(group, name=None, failed_from="owned"):
     prepare()
     rows = load(RUN / "integration-inventory.json")["rows"]
     nodes = [r["nodeid"] for r in rows if r["group"] == group]
     if group == "repair":
         nodes = [
             c.attrib["classname"].replace(".", "/") + ".py::" + c.attrib["name"]
-            for c in ET.parse(RUN / "integration-owned.xml").iter("testcase")
+            for c in ET.parse(RUN / ("integration-" + failed_from + ".xml")).iter("testcase")
             if c.find("failure") is not None or c.find("error") is not None
         ]
     if group == "product":
@@ -180,6 +180,11 @@ def run(group, name=None):
             if r["file"].endswith("test_m1_database.py")
             and "test_empty_database_migration" not in r["nodeid"]
         ]
+    if group == "product-check":
+        nodes = [
+            "tests/test_m3_index_lifecycle.py::test_experimental_index_failure_retry_is_fenced_and_does_not_replace_active",
+            "tests/test_m1_endtoend.py::test_real_pipeline_stream_replay_scope_and_version_provenance[m3-context]",
+        ]
         nodes += [
             r["nodeid"] for r in rows if "test_dispatch_outside_transaction_and_deadline" in r["nodeid"]
         ]
@@ -188,6 +193,7 @@ def run(group, name=None):
         raise ValueError("rc_bounded_output_name")
     output = RUN / ("integration-" + name + ".xml")
     os.environ["CW_BLOB_ROOT"] = str(RUN / ("integration-blobs-" + name))
+    os.environ["CW_A1_FAULT_OUTPUT"] = str(RUN / ("integration-fault-receipts-" + name))
     settings.cache_clear()
     if output.exists():
         raise ValueError("rc_fresh_integration_result_required")
@@ -251,7 +257,8 @@ def run(group, name=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["inventory", "owned", "product", "repair"])
+    parser.add_argument("action", choices=["inventory", "owned", "product", "product-check", "repair"])
     parser.add_argument("--name")
+    parser.add_argument("--failed-from", default="owned", choices=["owned", "owned-final"])
     args = parser.parse_args()
-    inventory() if args.action == "inventory" else run(args.action, args.name)
+    inventory() if args.action == "inventory" else run(args.action, args.name, args.failed_from)

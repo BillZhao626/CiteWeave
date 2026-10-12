@@ -10,6 +10,7 @@ from qdrant_client import QdrantClient
 from qdrant_client import models as qm
 
 from citeweave.context_tokens import ContextTokenizer
+from citeweave.evaluation.foundation.performance_observation import measured
 from citeweave.evidence import digest
 from citeweave.evidence_selection import select_evidence
 from citeweave.http_transport import TLS_CONTEXT
@@ -79,7 +80,8 @@ def branches(snapshot, builds, question, dense, query=qdrant_branch):
     with bounded_stage(8) as deadline, stage("structural_branches", concurrency=4, branch_limit=40):
         try:
             for binding in snapshot.bindings:
-                sparse = BM25Encoder(**builds[binding.version_id]).query_vector(question)
+                with measured("bm25_query_vector", version_id=binding.version_id):
+                    sparse = BM25Encoder(**builds[binding.version_id]).query_vector(question)
                 for branch, vector in (
                     ("dense", dense),
                     ("bm25", qm.SparseVector(indices=sparse.indices, values=sparse.values)),

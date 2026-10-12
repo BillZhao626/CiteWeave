@@ -105,6 +105,10 @@ def run():
 
         def sample():
             process = psutil.Process()
+            model_processes = [
+                psutil.Process(r["pid"]) for r in load(RUN / "m1-services/model-owner.json")["processes"]
+            ]
+            counter = 0
             while not stop.wait(0.5):
                 samples.append(
                     dict(
@@ -113,8 +117,16 @@ def run():
                         process_cpu_times=list(process.cpu_times()),
                         system_memory=psutil.virtual_memory()._asdict(),
                         gc_count=gc.get_count(),
+                        model_processes=[
+                            dict(pid=p.pid, rss=p.memory_info().rss, cpu_times=list(p.cpu_times()))
+                            for p in model_processes
+                        ],
                     )
                 )
+                counter += 1
+                if counter % 4 == 0:
+                    health = httpx.get("http://127.0.0.1:18081/health", trust_env=False, timeout=2).json()
+                    samples[-1]["model_queue_and_gpu_peaks"] = health
 
         def collection(phase, info):
             collections.append(dict(monotonic=time.perf_counter(), phase=phase, **info))

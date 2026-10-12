@@ -208,5 +208,28 @@
     "hashes": 351,
     "portable_browser_workflows": 2,
     "source": "view-01/verification.json; portable-browser-final.json"
+  },
+  "engineering_commit": "f921164",
+  "final_review": {
+    "tasks": 6,
+    "hashes_verified": 359,
+    "deterministic": true,
+    "independent_extraction": true,
+    "portable_browser_workflows": 2,
+    "relative_links_checked_each": 359,
+    "artifact_content_snapshot": "f921164 local engineering tree; final receipts stay ignored",
+    "zip_sha256": "eac212475f7e2b7425a1b721d0c0c7cc58afbe5f3531bdb9675fd66c4a0e0f49",
+    "verification": "view-03/verification.json",
+    "browser_verification": "portable-browser-final-03.json"
+  },
+  "final_secret_audit": {
+    "passed": true,
+    "utf8_files": 3236,
+    "known_values_only": true,
+    "receipt": "postpackage-integrity/known-secret-scan-final.json"
+  },
+  "post_gate_focused_tests": {
+    "passed": 22,
+    "scope": "portable renderer + release metadata + failed stage/deadline observation"
   }
 }

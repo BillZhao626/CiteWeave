@@ -1,0 +1,65 @@
+// Actual React/HTTP/PG/model/index journey; deterministic Provider is explicit.
+const {chromium, expect}=require(process.cwd()+"/apps/web/node_modules/@playwright/test");
+const fs=require('node:fs'), path=require('node:path');
+(async()=>{
+ const c=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+ const browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:1440,height:1000}}), errors=[], requests=[];
+ page.on('pageerror',e=>errors.push(e.name));
+ page.on('request',r=>{
+  const u=new URL(r.url());
+  if(u.pathname.startsWith('/v1/') && !u.pathname.includes('/auth/'))requests.push({method:r.method(),path:u.pathname,query:u.search,body:r.headers()['content-type']?.includes('json')?r.postDataJSON():null});
+ });
+ try{
+  const unauthorized=await page.request.get(c.base+'/v1/knowledge-bases');
+  if(unauthorized.status()!==401)throw new Error('anonymous_read_not_denied');
+  await page.goto(c.base+'/kb/'+c.kb_id+'?ask=single');
+  await page.getByLabel('访问令牌',{exact:true}).fill(c.token);
+  await page.getByRole('button',{name:'进入工作空间'}).click();
+  await page.getByText('添加 / 替换 PDF',{exact:true}).click();
+  const uploaded=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/documents'));
+  await page.getByLabel('上传 PDF 文件',{exact:true}).setInputFiles(c.pdf);
+  const u=await uploaded;if(u.status()!==202)throw new Error('upload_not_202');
+  const admission={status:u.status(),body_receipt:'actual-upload-response.json',observation:'Unmodified actual ASGI response; Chrome evicted PDF POST response body'};
+  await expect(page.getByLabel('输入问题',{exact:true})).toBeEnabled({timeout:120000});
+  await page.getByLabel('输入问题',{exact:true}).fill(c.question);
+  const queried=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/v1/queries');
+  await page.getByRole('button',{name:'发送问题',exact:true}).click();
+  if((await queried).status()!==200)throw new Error('query_http_not_200');
+  await expect(page.getByText('最终答案 / final',{exact:true})).toBeVisible({timeout:65000});
+  await expect.poll(()=>fs.existsSync(path.join(c.output,'actual-query-response.json')),{timeout:5000}).toBe(true);
+  const wire=JSON.parse(fs.readFileSync(path.join(c.output,'actual-query-response.json'),'utf8')).body;
+  const events=wire.split('\n').filter(x=>x.startsWith('data: ')).map(x=>JSON.parse(x.slice(6)));
+  const final=events.findLast(e=>e.type==='final');if(!final)throw new Error('no_accepted_final');
+  const answer=final.answer;
+  await expect(page.locator('.answer-text')).toContainText('30 秒');
+  await page.locator('.citation-card').first().click();
+  await expect(page.locator('.evidence-highlight')).toHaveCount(answer.citations[0].span.boxes.length);
+  await expect(page.getByLabel('原始 PDF 第 1 页')).toBeVisible();
+  await page.screenshot({path:path.join(c.output,'upload-ready-answer-citation.png'),fullPage:true});
+  const headers={Authorization:'Bearer '+c.token};
+  const content=await page.request.get(c.base+answer.citations[0].content_url,{headers});
+  const original=await content.body();
+  if(!original.equals(fs.readFileSync(c.pdf)))throw new Error('original_byte_mismatch');
+  await page.getByRole('link',{name:'运行记录 / Trace ↗',exact:true}).click();
+  await page.getByRole('link',{name:'在 Ask 中查看答案 →',exact:true}).click();
+  await expect(page.locator('.answer-text')).toContainText('30 秒');
+  await page.reload();
+  await expect(page.locator('.answer-text')).toContainText('30 秒');
+  const durable=await(await page.request.get(c.base+'/v1/runs/'+answer.run_id,{headers})).json();
+  if(durable.status!=='COMPLETED')throw new Error('query_not_durably_completed');
+  await page.goto(c.base+'/evaluation-workspace');
+  await expect(page.getByRole('heading',{name:'Evaluation Workspace',exact:true})).toBeVisible();
+  const snapshot=await(await page.request.get(c.base+'/v1/evaluation-workspace',{headers})).json();
+  if(snapshot.real_planned!==6||snapshot.calibration.human_assessments!==0)throw new Error('workspace_denominator_or_human_drift');
+  await page.getByRole('button',{name:/^rc-protocol\s/}).click();
+  await page.getByRole('tab',{name:'Trace / 失败',exact:true}).click();
+  await page.getByRole('tab',{name:'Human Review',exact:true}).click();
+  await expect(page.getByRole('article',{name:'任务详情'})).toContainText('PENDING');
+  await page.screenshot({path:path.join(c.output,'actual-rc-workspace.png'),fullPage:true});
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Evaluation Workspace',exact:true})).toBeVisible();
+  if(errors.length)throw new Error('react_page_error');
+  fs.writeFileSync(path.join(c.output,'browser-result.json'),JSON.stringify({status:'PASS',surface:'Actual React/FastAPI/PG/Qdrant/E5/BGE; synthetic generation only',route_mocks:false,provider_paid_calls:0,anonymous_status:unauthorized.status(),upload:admission,question:c.question,sse_events:events,query:durable,source_sha256:require('node:crypto').createHash('sha256').update(original).digest('hex'),requests,page_errors:errors,workspace:snapshot,agent_segment:'Separately hash-bound actual pilot API/React/PG readbacks; no new admission here'},null,2));
+ }catch(e){await page.screenshot({path:path.join(c.output,'failed-ui.png'),fullPage:true});fs.writeFileSync(path.join(c.output,'failed-browser.json'),JSON.stringify({error:e.message,requests,page_errors:errors},null,2));throw e;}finally{await browser.close();}
+})().catch(e=>{console.error(e.message);process.exitCode=1;});

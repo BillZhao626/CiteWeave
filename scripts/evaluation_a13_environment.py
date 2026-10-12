@@ -136,7 +136,7 @@ def start():
     raise ValueError("a13_model_unavailable")
 
 
-def finish():
+def finish(model_owner=None):
     value = services()
     env = RUN / "environment-01"
     engine = create_engine(
@@ -155,7 +155,7 @@ def finish():
     response = httpx.get(load(env / "qdrant-owned.json")["url"] + "/collections", timeout=5)
     assert response.json()["result"]["collections"] == []
     owned = []
-    for rec in load(RUN / "model-owner.json")["processes"]:
+    for rec in load(model_owner or RUN / "model-owner.json")["processes"]:
         if not psutil.pid_exists(rec["pid"]):
             continue
         p = psutil.Process(rec["pid"])

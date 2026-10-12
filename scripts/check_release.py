@@ -25,6 +25,11 @@ FUTURE_EVALUATION_DOCS = frozenset(
         "docs/V03_RC_CAPABILITY_MATRIX.md",
         "docs/V03_RC_INTEGRATION_AUDIT.md",
         "docs/V03_RC_RELEASE_AUDIT.md",
+        # Historical E3 records explicitly deny a product release. Their target
+        # milestone mentions are not active package/API/UI version identities.
+        "docs/EVALUATION_CORE_V1_FINAL_ACCEPTANCE.md",
+        "docs/EVALUATION_CORE_V1_FREEZE.md",
+        "docs/EVALUATION_CORE_V1_OWNER_FREEZE_DECISION.md",
         "docs/V04_ENGINEERING_ROADMAP.md",
         "docs/adr/0050-bounded-release-candidate-and-agentops-roadmap.md",
     }

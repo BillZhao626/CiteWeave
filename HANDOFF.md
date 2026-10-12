@@ -1,4 +1,46 @@
-# Current task — A1 Capability Closure: Final Protocol & Evidence Budgeting (2026-10-12)
+# Current task — V03 RC Readiness / V04 Roadmap (2026-10-12)
+
+**LOCAL_ENGINEERING_COMPLETE / BOUNDED_STABLE_CANDIDATE_RECOMMENDED /
+OWNER_SCOPE_DECISION_PENDING / B1_ALTERNATE_SOURCE_VERIFIED / B2_FAILED /
+B3_NOT_RUN / SCIENCE_PENDING. No freeze/publication/default activation.**
+See [report](docs/V03_RC_READINESS_REPORT.md), [capabilities](docs/V03_RC_CAPABILITY_MATRIX.md),
+[integration audit](docs/V03_RC_INTEGRATION_AUDIT.md), [release audit](docs/V03_RC_RELEASE_AUDIT.md),
+[state](docs/V03_RC_STATE.json), [roadmap](docs/V04_ENGINEERING_ROADMAP.md), ADR0050.
+Baseline9fd3c51; local codex/v03-rc-readiness-v04-roadmap. Package/API/UI remain0.2.0.
+Owner retains product/version/default/release and formal Human/Gold decisions.
+AGENTS generic source/privacy/ownership/five-format rules already cover this delivery; no new duplicate rule.
+
+Independent6/30/5CNY grant:4attempted,1COMPLETED/3FAILED/2NOT_RUN/allotherstates0.
+13COMPLETED physical requests,15tools14OK1TIMEOUT,13observations onward2unsent.
+41985input3104output,estimate0.08948424CNY/reservation0.65765200CNY/billUNAVAILABLE.
+Paid sources2a4674f/c4b8060/79fa52c. Alternate-source RFC2119 fresh V2 + strict final protocol
+realverified; reserved repair-two-source slot was amended before admission to B1, not B2 success.
+Original RFC3339 quote/format failures immutable. Natural NIST/USGS USGS TIMEOUT, no final.
+HTTP/injection slots NOT_RUN after B2 failure. No paid restart/UNKNOWN reissue or random retry.
+Human0/Judge0/CoreA4MISSING/F1NOT_MEASURED; limited AI nonblind development only.
+
+Final distinct integration395/492PASS,97NOT_RUN; critical392/392PASS. Nine gates and product
+journey details in state/report. Real PG/Redis/Qdrant/E5/BGE/API/React; walkthrough generation
+synthetic, actual Agent readbacks reuse exact paid executions without admission. All failed paths retained.
+Fixed fresh-worker ORM registration, child ownership, receipt collisions, selectors, dynamic smoke
+schema and index cleanup hierarchy. Owned0014 backup/restore/reupgrade verified;0015 destructive
+rollback rejected. Historical full DB recovery PARTIALLY_VERIFIED, no business DB migration.
+
+Original USGS failure internal cause UNDETERMINED. Four first replays4OK; six stage probes5OK1TIMEOUT;
+two SQL/CPU profiles1OK1TIMEOUT. Local failures involve binding/Pack deadline and geometry validation,
+not proven original cause. Cold-first and concurrency2 measurements retained; no tuning/default change.
+TracedRetriever now retains failure observations and rethrows. Old A13 cross32 derivative identity
+limitation disclosed, exact next-NOT_SENT rebuilt provider-free; original receipts untouched.
+
+Ignored root .runtime/evaluation/e5b/rc-20261012, final view-03 same five formats/full actual
+answers+contexts+tools/6blankforms. Exact resource/hash/security/portable verification receipts
+are the authority. Only owned resources stopped; original35containers21volumes preserved/stopped.
+No push/PR/tag/Release. Next Owner scope decision, then separately authorized prospective V04
+milestones; no automatic paid work or production activation.
+
+---
+
+# Previous task — A1 Capability Closure: Final Protocol & Evidence Budgeting (2026-10-12)
 
 **ENGINEERING_EXECUTION_COMPLETE / SIMPLE_REAL_FINAL_PROTOCOL_VERIFIED /
 A13_PRIMARY_FAILED / AUTONOMOUS_NIST_USGS_FINAL_NOT_VERIFIED /
@@ -33,7 +75,7 @@ exact rawwire/evidence/source membership verified;laterSHAcanonical.
 
 Final9gates1356offline/492integrationDESELECTED/74frontend PASS; latest29ownedPG
 (threebatches29each)/12focused/actualattempt05PGAPIUI5/workspace8/portable2PASS.
-Ignoredroot `.runtime/evaluation/e5b/a13-20261012/view-02/` fiveformats30positions/
+Ignoredroot `.runtime/evaluation/e5b/a13-20261012/view-03/` fiveformats30positions/
 333hashes/fullactualoutputs+contexts+traces+blankforms;deterministic/extraction/
 portablePASS. Allfailedpaths retained,includingpre-send,interruptedrestore,stage
 filenamecollision,intermediategate andpackage01 missingPENDING labels.
@@ -114,7 +156,7 @@ exact rows and zero-based locator; owned/mock PASS,real NOT_SENT/NOT_VERIFIED.
 No new tools/runtime/ledger/migration. Final9gates1321offline/486integration
 DESELECTED/74frontend PASS; latest23ownedPG PASS (four batches86PASS/1FAIL preserved),
 actualAgentUI8/finalauthenticatedWorkspace8/twoportablebrowserworkflowsPASS.
-Final ignored `.runtime/evaluation/e5b/a11-20261011/view-02/`: fiveformats35positions
+Final ignored `.runtime/evaluation/e5b/a11-20261011/view-03/`: fiveformats35positions
 (8real+27repeated synthetic),297hashes/fullactualraw and visible outputs/contexts/
 traces/necessary aspects/blankforms; deterministic/extraction/portablePASS.
 Projection03; view01/failed setups/source-controls01-04 retained. UI restart's own
@@ -209,7 +251,7 @@ no calibration. Historical native first-response replays remain provider-free.
 
 Final9gatesPASS:1305offline/474integrationdeselected/74frontend;152focused/59ownedPG,
 actual PG/API/React readback8cases with exact reloadsPASS. Final ignored
-`.runtime/evaluation/e5b/a01-20261011/view-02/` contains synchronized fiveformats,
+`.runtime/evaluation/e5b/a01-20261011/view-03/` contains synchronized fiveformats,
 8Agent+3diagnostic positions/69hashes/full outputs+observations+actual contexts+
 claim proposals/missing labels; deterministic/independentZIP and2portable Chromium
 workflowsPASS. Preserve failed setup/path/browser/finalization attempts and review01.
@@ -320,8 +362,8 @@ Both12-turn and6-Judge sublimits exhausted; no automatic restart or further paid
 authority despite remaining monetary ceiling. No historical UNKNOWN redispatch.
 
 Ignored root `.runtime/evaluation/e5/dev-20261011/`; final owner entry
-`view-02/owner-review.html` (10bound new Owner nonblind blank forms/23links),
-`reference-review-02` (7historical plans/14links), `view-02/workspace.json`117rows
+`view-03/owner-review.html` (10bound new Owner nonblind blank forms/23links),
+`reference-review-03` (7historical plans/14links), `view-03/workspace.json`117rows
 preserves old105 and appends12. Exact Actual Context/Claim/Aspect/Trace/uncalibrated
 raw Judge and plans visible through existing authenticated React/FastAPI Workspace.
 Owner nonblind labels would be Development evidence, not formal independent Human.

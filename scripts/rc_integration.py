@@ -16,7 +16,14 @@ from rc_readiness import RUN
 from sqlalchemy import select
 
 from citeweave.db import migrate, transaction
-from citeweave.domain import DocumentRow, IndexRow, IngestionJobRow, OperationRow, VersionRow
+from citeweave.domain import (
+    DocumentRow,
+    IndexRow,
+    IngestionJobRow,
+    KnowledgeBaseRow,
+    OperationRow,
+    VersionRow,
+)
 from citeweave.evaluation.foundation.database_safety import owned_database, require_owned_database
 from citeweave.settings import ROOT, settings
 
@@ -30,13 +37,19 @@ def cleanup_product(owner, client, before, store):
         for index in db.scalars(select(IndexRow)):
             version = db.get(VersionRow, index.version_id)
             document = db.get(DocumentRow, version.document_id) if version else None
-            if document is None or document.workspace_id != index.workspace_id:
+            kb = db.get(KnowledgeBaseRow, version.kb_id) if version else None
+            if (
+                document is None
+                or document.kb_id != version.kb_id
+                or kb is None
+                or kb.workspace_id != index.workspace_id
+            ):
                 raise ValueError("rc_index_version_ownership_mismatch")
             suffix = f"v{index.version_id.hex}_f{index.fence}"
             allowed = {"cw1_" + suffix}
             if index.job_id:
                 job = db.get(IngestionJobRow, index.job_id)
-                if job.version_id != index.version_id or job.fence < index.fence:
+                if job.document_version_id != index.version_id or job.fence < index.fence:
                     raise ValueError("rc_index_job_ownership_mismatch")
                 allowed.update(f"cw{n}_v{index.version_id.hex}_j{job.id.hex}_f{index.fence}" for n in (2, 3))
             for op in db.scalars(select(OperationRow).where(OperationRow.target == str(index.version_id))):

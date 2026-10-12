@@ -7,6 +7,7 @@ import json
 import re
 import zipfile
 from pathlib import PurePosixPath
+from urllib.parse import quote
 
 from citeweave.evaluation.foundation.contracts import canonical
 
@@ -181,6 +182,16 @@ def build(data, receipts):
             + "".join(sections)
             + "</article>"
         )
+    parts.append("\n## 完整收据与报告索引\n\n")
+    parts.extend(f"- [{name}]({quote(name, safe='/')})\n" for name in sorted(receipts))
+    receipt_links = (
+        "<details><summary>完整收据与报告索引</summary><ul>"
+        + "".join(
+            "<li><a href='" + quote(name, safe="/") + "'>" + html.escape(name) + "</a></li>"
+            for name in sorted(receipts)
+        )
+        + "</ul></details>"
+    )
     data_bytes = canonical(data)
     body = (
         "<!doctype html><html lang='zh'><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
@@ -201,6 +212,7 @@ def build(data, receipts):
         + "</ol><details><summary>完整实验身份、预算与来源许可</summary><pre>"
         + html.escape(json.dumps(data["summary"], ensure_ascii=False, indent=2))
         + "</pre></details>"
+        + receipt_links
         + "".join(cards)
         + "<script type='application/json' id='review-data'>"
         + data_bytes.decode("utf8").replace("<", "\\u003c")

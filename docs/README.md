@@ -1,6 +1,12 @@
 # 工程文档
 
-Current: [A1 capability closure report](EVALUATION_A13_REPORT.md), [state](EVALUATION_A13_STATE.json), [plan](EVALUATION_A13_PLAN.md), [ADR0049](adr/0049-final-phase-and-receipt-working-set.md). Engineering complete; simple real final protocol verified,4COMPLETED/4FAILED and24 requests; autonomous NIST/USGS primary FAILED, A1 closure not allowed. Postpaid parser/whole-span candidates provider-free only, task cap exhausted, defaults off, science pending.
+## 当前本地候选验收
+
+- [V03 RC验收报告](V03_RC_READINESS_REPORT.md)、[能力矩阵](V03_RC_CAPABILITY_MATRIX.md)
+- [492项集成审计](V03_RC_INTEGRATION_AUDIT.md)、[配置与回退](V03_RC_RELEASE_AUDIT.md)
+- [V04工程路线](V04_ENGINEERING_ROADMAP.md)、[ADR0050](adr/0050-bounded-release-candidate-and-agentops-roadmap.md)
+
+Previous: [A1 capability closure report](EVALUATION_A13_REPORT.md), [state](EVALUATION_A13_STATE.json), [plan](EVALUATION_A13_PLAN.md), [ADR0049](adr/0049-final-phase-and-receipt-working-set.md). Engineering complete; simple real final protocol verified,4COMPLETED/4FAILED and24 requests; autonomous NIST/USGS primary FAILED, A1 closure not allowed. Postpaid parser/whole-span candidates provider-free only, task cap exhausted, defaults off, science pending.
 
 Previous: [A1.2 grounded closure report](EVALUATION_A12_REPORT.md), [state](EVALUATION_A12_STATE.json), [preregistration](EVALUATION_A12_PLAN.md), [ADR0048](adr/0048-observed-source-research-and-exact-quote-budget.md). Engineering complete; 8 real FAILED, primary visible multi-document final0; observed source binding/forward clauses verified, V2 real NOT_SENT/NOT_VERIFIED; paid task cap exhausted, defaults off, science pending.
 

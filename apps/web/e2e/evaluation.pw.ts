@@ -29,8 +29,8 @@ test("authenticate → actual E2 → metrics → trace → evidence → review �
   await expect(
     page.getByRole("heading", { name: "Evaluation Workspace", exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("真实 E2 运行状态")).toContainText("68");
-  await expect(page.getByLabel("真实 E2 运行状态")).toContainText("66");
+  await expect(page.getByLabel("真实执行状态")).toContainText("68");
+  await expect(page.getByLabel("真实执行状态")).toContainText("66");
   const detail = page.getByRole("article", { name: "任务详情" });
   await expect(detail).toContainText("physical_citation_validity@2");
   await expect(detail).toContainText("context_support@2");
@@ -74,13 +74,13 @@ test("authenticate → actual E2 → metrics → trace → evidence → review �
     .click();
   await expect(detail).toContainText("NOT_RUN");
   await expect(detail).toContainText("只能进行 Gold 审核");
-  await page.getByLabel("执行状态").selectOption("UNKNOWN");
+  await page.getByLabel("执行状态", { exact: true }).selectOption("UNKNOWN");
   await page
     .getByRole("button", { name: /^e2-normative-must-followup UNKNOWN/ })
     .click();
   await page.getByRole("tab", { name: "Trace / 失败" }).click();
   await expect(detail).toContainText("KNOWN_RESULT_NOT_ACCEPTED");
-  await page.getByLabel("执行状态").selectOption("ALL");
+  await page.getByLabel("执行状态", { exact: true }).selectOption("ALL");
   await page.getByLabel("任务形态").selectOption("AGENT");
   await page.getByLabel("任务搜索").fill("permission");
   await page.getByRole("button", { name: /agent-permission/ }).click();

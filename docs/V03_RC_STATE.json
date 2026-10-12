@@ -1,0 +1,212 @@
+{
+  "revision": "rc-readiness-v1",
+  "date": "2026-10-12",
+  "baseline": "9fd3c519750a9b0faadea5dfd53005058626b795",
+  "branch": "codex/v03-rc-readiness-v04-roadmap",
+  "status": "LOCAL_ENGINEERING_COMPLETE",
+  "recommendation": "CANDIDATE_B_BOUNDED_STABLE",
+  "owner_scope_decision": "PENDING",
+  "frozen": false,
+  "published": false,
+  "package_version": "0.2.0",
+  "paid": {
+    "actual_bill": "UNAVAILABLE",
+    "attempted_tasks": 4,
+    "calibration_f1": "NOT_MEASURED",
+    "estimated_cny": "0.08948424",
+    "human": 0,
+    "input_tokens": 41985,
+    "judge": 0,
+    "output_tokens": 3104,
+    "partial_comparison": "Different questions/sources/prompt revisions; no controlled quality winner",
+    "physical_requests": 13,
+    "planned_slots": 6,
+    "provider_states": {
+      "COMPLETED": 13
+    },
+    "reservation_cny": "0.65765200",
+    "rows": [
+      {
+        "elapsed_ms": 28460.257200000342,
+        "error": "VERBATIM_QUOTE_INVALID",
+        "physical_requests": 4,
+        "status": "FAILED",
+        "task_id": "protocol",
+        "tools": 4,
+        "tools_ok": 4,
+        "visible_final": false
+      },
+      {
+        "elapsed_ms": 13529.525699996157,
+        "error": "tool_timeout",
+        "physical_requests": 1,
+        "status": "FAILED",
+        "task_id": "two-source",
+        "tools": 2,
+        "tools_ok": 1,
+        "visible_final": false
+      },
+      {
+        "physical_requests": 0,
+        "status": "NOT_RUN",
+        "task_id": "http-regression"
+      },
+      {
+        "physical_requests": 0,
+        "status": "NOT_RUN",
+        "task_id": "injection-regression"
+      },
+      {
+        "elapsed_ms": 29142.559900006745,
+        "error": "FORMAT_INVALID",
+        "physical_requests": 4,
+        "status": "FAILED",
+        "task_id": "repair-protocol",
+        "tools": 5,
+        "tools_ok": 5,
+        "visible_final": false
+      },
+      {
+        "elapsed_ms": 26075.59609998134,
+        "error": null,
+        "physical_requests": 4,
+        "status": "COMPLETED",
+        "task_id": "repair-two-source",
+        "tools": 4,
+        "tools_ok": 4,
+        "visible_final": true
+      }
+    ],
+    "states": {
+      "COMPLETED": 1,
+      "FAILED": 3,
+      "LIMIT": 0,
+      "NOT_RUN": 2,
+      "REFUSED": 0,
+      "SKIPPED": 0,
+      "UNKNOWN": 0
+    }
+  },
+  "gates": {
+    "provider_calls": 0,
+    "results": [
+      {
+        "exit_code": 0,
+        "gate": "backend_lint",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "backend_format",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "backend_type",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "generated_contracts",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "backend_offline",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_lint",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_type",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_tests",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "gate": "frontend_build",
+        "passed": true
+      }
+    ],
+    "scientific_certification": "NOT_MEASURED"
+  },
+  "offline_pass": 1359,
+  "integration_deselected": 492,
+  "frontend_pass": 74,
+  "critical_integration": {
+    "total": 492,
+    "statuses": {
+      "NOT_RUN": 97,
+      "PASS": 395
+    },
+    "critical_total": 392,
+    "critical_pass": 392,
+    "categories": {
+      "1": 392,
+      "2": 4,
+      "3": 96
+    }
+  },
+  "walkthrough": {
+    "actual_receipt": "product-journey-08/browser-result.json",
+    "passed": true,
+    "actual_components": [
+      "React",
+      "FastAPI",
+      "PG",
+      "Qdrant",
+      "E5",
+      "BGE"
+    ],
+    "generation": "SYNTHETIC_PROVIDER",
+    "ingestion_dispatch": "OWNED_HARNESS_NOT_CELERY_DELIVERY",
+    "agent_readbacks": "FOUR_ACTUAL_PAID_EXECUTIONS_NO_REDISPATCH"
+  },
+  "usgs": {
+    "original_paid_cause": "UNDETERMINED",
+    "first_replay": "4OK",
+    "stage_probe": "5OK/1TIMEOUT",
+    "sql_cpu_profile": "1OK/1TIMEOUT",
+    "local_failure": "BINDING_PACK_DEADLINE",
+    "performance_parameter_changes": 0
+  },
+  "human": 0,
+  "judge": 0,
+  "core_a4": "MISSING",
+  "calibration_f1": "NOT_MEASURED",
+  "b1": "ALTERNATE_SOURCE_REAL_PROTOCOL_VERIFIED",
+  "b2": "FAILED_NO_FINAL",
+  "b3": "NOT_RUN",
+  "a1": "EXPERIMENTAL_DEFAULT_OFF",
+  "historical_database_recovery": "PARTIALLY_VERIFIED",
+  "business_migration": false,
+  "publication": false,
+  "defaults_changed": false,
+  "review_root": ".runtime/evaluation/e5b/rc-20261012/view-03",
+  "review_verification": "SEE_SAME_ROOT_VERIFICATION_AND_PARENT_PORTABLE_BROWSER_FINAL_RECEIPTS",
+  "resources": {
+    "exact_final_states": true,
+    "historical_database_recovery": "PARTIALLY_VERIFIED",
+    "model_pids_absent": true,
+    "original_containers": 35,
+    "original_volumes": 21,
+    "os_18081_listeners": 0,
+    "owned_collections": 0,
+    "owned_uuid_databases": 0,
+    "passed": true
+  },
+  "review_preflight": {
+    "tasks": 6,
+    "hashes": 351,
+    "portable_browser_workflows": 2,
+    "source": "view-01/verification.json; portable-browser-final.json"
+  }
+}

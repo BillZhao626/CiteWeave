@@ -15,6 +15,8 @@ integration node, run release-critical ownership-safe paths, and record syntheti
 versus real Provider evidence. Use one new bounded6/30/5CNY experiment, existing
 ProviderPhase/campaign budget and exact receipt-derived V2; progressive gates and
 complete denominator remain mandatory. Select Broad/Bounded/No RC from results.
+This is an engineering recommendation. Owner retains product/version scope,
+formal Human/Gold, production-default and release decisions; no premature freeze.
 
 Alternatives: broad release based on test counts is rejected; indefinite freeze
 pending scientific certification would block unrelated engineering without evidence;
@@ -33,3 +35,17 @@ links. Rollback requires a verified pre-upgrade full backup/restore or fix-forwa
 owned tests must verify this refusal and preserved data instead of bypassing it.
 Public API types remain generated. Raw receipts stay ignored; review exports use
 the same five-format identity/hash/relative-link contract.
+
+Actual engineering findings: fresh workers must register Agent/conversation/
+development ORM tables before ProviderPhase FK resolution; tests must retain
+UUID/OID/marker ownership in child processes and use fresh receipt roots. Exact
+index cleanup joins Version→Document→KB→Workspace and Job/Operation before any
+external delete. Release smoke reads actual package/schema identity.
+
+The original paid USGS timeout has no retained internal failure timing. Six new
+local cold/warm/order/concurrency probes reproduced one binding-deadline failure,
+with Qdrant and BGE completed; two instrumented SQL/CPU probes produced one more.
+These do not establish the original failure's cause. Save partial failed retrieval
+observations in finally and rethrow; use an evaluation-only in-memory stage sink.
+No timeout/capacity/default change is justified by these observations. The local
+geometry-validation hotspot and prospective optimization belong to controlled P1.

@@ -63,6 +63,8 @@ Windows 11 / PowerShell 7 / Docker Desktop Linux containers / NVIDIA CUDA 12.6 �
 
 最新正式发布为 **[v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)**；`main` 持续开发发布后的 **Unreleased** 改进，包与 API 元数据仍为 `0.2.0`。
 
+本地 V03 RC 工程验收建议采用受限稳定范围，尚未冻结或发布。见[能力边界](docs/V03_RC_CAPABILITY_MATRIX.md)、[验收与真实失败](docs/V03_RC_READINESS_REPORT.md)及[v04 工程路线](docs/V04_ENGINEERING_ROADMAP.md)。自主多文档研究与 V2 保持实验关闭；正式产品范围由 Owner 决定。
+
 本项目为个人独立实现和维护的证据 RAG。仓库不包含或再分发前雇主／团队内部代码、私有语料、专有文档或凭据，来源边界见[说明](docs/PROVENANCE.md)。本地回归、真实单例运行和引用定位不证明通用语义质量或生产容量；完整 Linux/CPU-only 模型部署及生产数据升级恢复尚未验证。
 
 原创代码采用 [MIT](LICENSE)。模型、依赖和第三方摘录保留各自条款；完整标准 PDF、模型、数据库、索引及本地运行记录不随 Git 发布。参见[语料](docs/CORPUS.md)、[数据声明](docs/DATA_NOTICES.md)、[第三方声明](THIRD_PARTY_NOTICES.md)和[文档地图](docs/README.md)。

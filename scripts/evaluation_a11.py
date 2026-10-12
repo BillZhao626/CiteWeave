@@ -34,9 +34,14 @@ from citeweave.evaluation.foundation.contracts import ArtifactRef, digest
 from citeweave.evaluation.foundation.database_safety import require_owned_database
 from citeweave.evaluation.foundation.e2_budget import CampaignBudget, CampaignGrant
 from citeweave.evaluation.foundation.identity import CertificationBinding, capture_identity, verify_identity
-from citeweave.evaluation.foundation.live_observation import RecordingBranches, RecordingGateway
+from citeweave.evaluation.foundation.live_observation import (
+    LocalStageObservation,
+    RecordingBranches,
+    RecordingGateway,
+)
 from citeweave.settings import ROOT, settings
 from citeweave.structural_retrieval import StructuralRetriever
+from citeweave.trace import current_trace
 
 BY_OLD = {i: (i, c, g, s, a) for i, c, g, s, a in OLD_CASES}
 CASES = (
@@ -134,25 +139,38 @@ class TracedRetriever(StructuralEvidenceRetriever):
                 return result
 
         started = time.perf_counter()
-        with patch("citeweave.conversation_evidence_pg.StructuralRetriever", Observed):
-            material = super().retrieve(workspace, scope, query)
-        self.store.write(
-            "retrieval-" + self.identity + "-" + str(self.count),
-            dict(
-                query=query,
-                scope=scope.model_dump(mode="json"),
-                elapsed_ms=(time.perf_counter() - started) * 1000,
-                components=captured,
-                local_model_observations=self.gateway.observations,
-                branch_observations=self.branches.observations,
-                provider_calls=0,
-                selection_changed=False,
-            ),
-        )
-        self.count += 1
-        self.gateway.observations.clear()
-        self.branches.observations.clear()
-        return material
+        observer = LocalStageObservation() if current_trace.get() is None else None
+        token = current_trace.set(observer) if observer else None
+        error = None
+        try:
+            with patch("citeweave.conversation_evidence_pg.StructuralRetriever", Observed):
+                return super().retrieve(workspace, scope, query)
+        except Exception as exc:
+            error = type(exc).__name__
+            raise
+        finally:
+            if token is not None:
+                current_trace.reset(token)
+            self.store.write(
+                "retrieval-" + self.identity + "-" + str(self.count),
+                dict(
+                    query=query,
+                    scope=scope.model_dump(mode="json"),
+                    elapsed_ms=(time.perf_counter() - started) * 1000,
+                    components=captured,
+                    local_model_observations=list(self.gateway.observations),
+                    branch_observations=list(self.branches.observations),
+                    provider_calls=0,
+                    selection_changed=False,
+                    status="FAILED" if error else "COMPLETED",
+                    error_class=error,
+                    stages=observer.stages if observer else "EXISTING_PRODUCT_TRACE",
+                    calls=observer.calls if observer else "EXISTING_PRODUCT_TRACE",
+                ),
+            )
+            self.count += 1
+            self.gateway.observations.clear()
+            self.branches.observations.clear()
 
 
 def source_controls(dataset, bindings, store, owner, external):

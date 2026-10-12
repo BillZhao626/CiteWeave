@@ -114,7 +114,11 @@ def environment(action):
     import evaluation_a13_environment as env
 
     env.RUN, env.OLD = RUN, OLD
-    env.start() if action == "start" else env.finish()
+    if action == "start":
+        env.start()
+    else:
+        replacement = RUN / "tool-stage-diagnostic/model-owner.json"
+        env.finish(replacement if replacement.exists() else None)
 
 
 def pilot(case):

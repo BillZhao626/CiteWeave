@@ -65,7 +65,7 @@ def package(name, lite):
             3,
             raw["request"]["scope"]["version_ids"][0],
             metadata,
-            raw["citations"][0]["span"]["quote"],
+            next(c["span"]["quote"] for c in raw["citations"] if c["label"] == "E1"),
         )
     ]
     receipts["receipts/citation-metadata-development.json"] = canonical(facts)
@@ -133,6 +133,13 @@ def package(name, lite):
                     v in path.name for v in ("private", "test-admin", "model.stdout", "model.stderr")
                 ):
                     receipts["receipts/new/" + path.relative_to(RUN).as_posix()] = path.read_bytes()
+        gates = ROOT / ".runtime/evaluation/e3/rc-finalization-gates-02"
+        for path in gates.glob("*"):
+            if path.is_file():
+                receipts["receipts/new/final-gates/" + path.name] = path.read_bytes()
+        for path in (RUN / "m1-services").glob("*.json"):
+            if not any(x in path.name for x in ("private", "admin")):
+                receipts["receipts/new/m1-services/" + path.name] = path.read_bytes()
     pending = [key for key in receipts if key.startswith("receipts/docs/") and key.endswith(".md")]
     while pending:
         key = pending.pop()

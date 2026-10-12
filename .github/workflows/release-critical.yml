@@ -19,6 +19,10 @@ jobs:
       PYTHONIOENCODING: utf8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          # Preserve the explicitly preprovisioned, licensed ignored model cache
+          # on this dedicated trusted runner. Tests still create fresh services.
+          clean: false
       - name: Check preprovisioned runtimes
         shell: pwsh
         run: |

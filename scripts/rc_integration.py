@@ -31,10 +31,17 @@ sys.path.insert(0, str(ROOT))  # Same repository import root as `python -m pytes
 
 
 def cleanup_product(owner, client, before, store):
-    rows = []
+    rows, absent = [], []
+    current = snapshot_collections(client)
     with transaction() as db:
         require_owned_database(db.connection())
         for index in db.scalars(select(IndexRow)):
+            # Product tests include synthetic ledger-only index names. There is
+            # no external delete target when that name is absent from Qdrant.
+            # Every actual external collection still needs the complete PG join.
+            if index.name not in current:
+                absent.append(dict(name=index.name, state=index.state, reason="NO_EXTERNAL_COLLECTION"))
+                continue
             version = db.get(VersionRow, index.version_id)
             document = db.get(DocumentRow, version.document_id) if version else None
             kb = db.get(KnowledgeBaseRow, version.kb_id) if version else None
@@ -58,13 +65,19 @@ def cleanup_product(owner, client, before, store):
             if index.name not in allowed or index.name in before:
                 raise ValueError("rc_exact_index_ownership_unproven")
             rows.append(dict(name=index.name, version=str(index.version_id), fence=index.fence))
-    current = snapshot_collections(client)
     exact = {r["name"] for r in rows}
     if set(current) - set(before) - exact:
         raise ValueError("rc_unregistered_external_collection_preserved")
     store.write(
         "cleanup-plan",
-        dict(database=owner.name, oid=owner.oid, marker=owner.marker, rows=rows, current=current),
+        dict(
+            database=owner.name,
+            oid=owner.oid,
+            marker=owner.marker,
+            rows=rows,
+            absent_ledger_rows=absent,
+            current=current,
+        ),
     )
     for name in sorted(set(current) - set(before)):
         client.delete_collection(name)

@@ -59,3 +59,30 @@ def test_exact_selection_preserves_collection_order(monkeypatch, tmp_path):
         SimpleNamespace(hook=SimpleNamespace(pytest_deselected=lambda **kwargs: None)), items
     )
     assert items == original
+
+
+def test_unmaterialized_ledger_index_is_not_external_delete_target(monkeypatch):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    import rc_integration as runner
+
+    @contextmanager
+    def transaction():
+        yield SimpleNamespace(
+            connection=lambda: None,
+            scalars=lambda statement: [SimpleNamespace(name="synthetic-ledger-only", state="PUBLISHED")],
+        )
+
+    monkeypatch.setattr(runner, "transaction", transaction)
+    monkeypatch.setattr(runner, "require_owned_database", lambda connection: None)
+    monkeypatch.setattr(runner, "snapshot_collections", lambda client: {})
+    written = {}
+    runner.cleanup_product(
+        SimpleNamespace(name="owned", oid=1, marker="proof"),
+        None,
+        {},
+        SimpleNamespace(write=lambda name, value: written.update({name: value})),
+    )
+    assert written["cleanup-plan"]["rows"] == []
+    assert written["cleanup-plan"]["absent_ledger_rows"][0]["reason"] == "NO_EXTERNAL_COLLECTION"

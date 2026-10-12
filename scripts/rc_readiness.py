@@ -119,11 +119,25 @@ def environment(action):
 
 def pilot(case):
     row = next(r for r in CASES if r[0] == case)
+    amendment = None
+    if case.startswith("repair-"):
+        amendment = load(RUN / ("amendment-" + case + ".json"))
+        if amendment["task_id"] != case or amendment["replaces_task_id"] not in {"protocol", "two-source"}:
+            raise ValueError("rc_repair_identity_conflict")
+        row = (
+            case,
+            "BOUNDED_PROTOCOL_REPAIR",
+            amendment["goal"],
+            tuple(amendment["sources"]),
+            tuple(amendment["necessary_aspects"]),
+        )
     if not row[3] or (RUN / "paid-closed.json").exists():
         raise ValueError("rc_unregistered_or_closed_dispatch")
-    if case != "protocol":
+    if case not in {"protocol", "repair-protocol"}:
         required = "protocol" if case == "two-source" else "two-source"
         assessment = load(RUN / ("gate-" + required + ".json"))
+        if required == "protocol" and not assessment["passed"]:
+            assessment = load(RUN / "gate-repair-protocol.json")
         if not assessment["passed"]:
             raise ValueError("rc_progressive_gate_failed")
     if len(list(RUN.glob("admitted-*.json"))) >= 6:
@@ -153,6 +167,7 @@ def pilot(case):
             restore=load(store.root / "restore-verified.json"),
             tools=ClosureTools.schemas(),
             defaults="OFF_UNCHANGED",
+            repair_amendment=amendment,
         )
         store.write("configuration", config)
         store.write("bindings", config["bindings"])

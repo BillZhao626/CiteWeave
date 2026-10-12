@@ -21,6 +21,11 @@ def engine():
 
 @contextmanager
 def transaction():
+    # Fresh workers do not import the API or execute migrations. Register every
+    # referenced table before ORM flush resolves ProviderPhase foreign keys.
+    from citeweave import agent_models, conversation_models  # noqa: F401
+    from citeweave.evaluation import dev_campaign_models  # noqa: F401
+
     with Session(engine(), expire_on_commit=False) as session, session.begin():
         yield session
 

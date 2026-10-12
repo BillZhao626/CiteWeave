@@ -1,17 +1,16 @@
 import os
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, inspect, select, text
+from sqlalchemy import inspect, select
 
 from citeweave import catalog, schemas
 from citeweave import ingestion_state as state
 from citeweave.db import migrate, transaction
 from citeweave.domain import ChunkRow, IngestionJobRow, VersionRow
-from citeweave.settings import ROOT, settings
+from citeweave.evaluation.foundation.database_safety import owned_database, require_owned_database
 
 pytestmark = [
     pytest.mark.integration,
@@ -40,35 +39,19 @@ def make_upload():
 
 
 def test_empty_database_migration():
-    name = "cw_migration_test_" + uuid4().hex
-    admin = create_engine(settings().db_url(), isolation_level="AUTOCOMMIT")
-    with admin.connect() as connection:
-        connection.execute(text('CREATE DATABASE "' + name + '"'))
-    target = admin.url.set(database=name)
-    env = dict(os.environ, CW_DATABASE_URL=target.render_as_string(hide_password=False))
-    result = subprocess.run(
-        [
-            str(ROOT / ".venv/Scripts/python.exe"),
-            "-c",
-            "from citeweave.db import migrate; migrate(); migrate()",
-        ],
-        env=env,
-        capture_output=True,
-        timeout=40,
-    )
-    assert result.returncode == 0, "migration failed (credentials intentionally not printed)"
-    check = create_engine(target)
-    assert {
-        "cw1_documents",
-        "cw1_document_versions",
-        "cw1_ingestion_jobs",
-        "cw1_query_runs",
-        "alembic_version",
-    } <= set(inspect(check).get_table_names())
-    check.dispose()
-    with admin.connect() as connection:
-        connection.execute(text('DROP DATABASE "' + name + '"'))  # Exact unique DB created by this test only.
-    admin.dispose()
+    with owned_database():
+        migrate()
+        migrate()
+        with transaction() as db:
+            require_owned_database(db.connection())
+            assert {
+                "cw1_documents",
+                "cw1_document_versions",
+                "cw1_ingestion_jobs",
+                "cw1_query_runs",
+                "cw6_agent_runs",
+                "alembic_version",
+            } <= set(inspect(db.connection()).get_table_names())
 
 
 def test_concurrent_idempotency_and_immutable_versions():

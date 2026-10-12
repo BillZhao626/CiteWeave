@@ -1,5 +1,6 @@
 """Killed by a parent test at durable boundaries; never uses real transport."""
 
+import faulthandler
 import json
 import pickle
 import sys
@@ -19,6 +20,7 @@ from citeweave.settings import settings
 
 
 def main():
+    faulthandler.dump_traceback_later(12)
     bind_owned_test_child()
     payload, marker, stage = sys.argv[1:]
     with Path(payload).open("rb") as stream:

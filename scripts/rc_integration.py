@@ -9,16 +9,56 @@ import sys
 import xml.etree.ElementTree as ET
 
 from evaluation_e4bc import load
-from evaluation_e4bc_pilot import cleanup_indices, load_admin_config, snapshot_collections
+from evaluation_e4bc_pilot import load_admin_config, snapshot_collections
 from evaluation_e5b import Store
 from qdrant_client import QdrantClient
 from rc_readiness import RUN
 from sqlalchemy import select
 
 from citeweave.db import migrate, transaction
-from citeweave.domain import IngestionJobRow
+from citeweave.domain import IndexRow, IngestionJobRow, OperationRow, VersionRow
 from citeweave.evaluation.foundation.database_safety import owned_database, require_owned_database
 from citeweave.settings import ROOT, settings
+
+sys.path.insert(0, str(ROOT))  # Same repository import root as `python -m pytest`.
+
+
+def cleanup_product(owner, client, before, store):
+    rows = []
+    with transaction() as db:
+        require_owned_database(db.connection())
+        for index in db.scalars(select(IndexRow)):
+            version = db.get(VersionRow, index.version_id)
+            if version is None or version.workspace_id != index.workspace_id:
+                raise ValueError("rc_index_version_ownership_mismatch")
+            suffix = f"v{index.version_id.hex}_f{index.fence}"
+            allowed = {"cw1_" + suffix}
+            if index.job_id:
+                job = db.get(IngestionJobRow, index.job_id)
+                if job.version_id != index.version_id or job.fence < index.fence:
+                    raise ValueError("rc_index_job_ownership_mismatch")
+                allowed.update(f"cw{n}_v{index.version_id.hex}_j{job.id.hex}_f{index.fence}" for n in (2, 3))
+            for op in db.scalars(select(OperationRow).where(OperationRow.target == str(index.version_id))):
+                if op.kind == "embedding_index":
+                    allowed.add(f"cw3x_{index.version_id.hex}_{op.id.hex}_a{index.fence}")
+            if index.name not in allowed or index.name in before:
+                raise ValueError("rc_exact_index_ownership_unproven")
+            rows.append(dict(name=index.name, version=str(index.version_id), fence=index.fence))
+    current = snapshot_collections(client)
+    exact = {r["name"] for r in rows}
+    if set(current) - set(before) - exact:
+        raise ValueError("rc_unregistered_external_collection_preserved")
+    store.write(
+        "cleanup-plan",
+        dict(database=owner.name, oid=owner.oid, marker=owner.marker, rows=rows, current=current),
+    )
+    for name in sorted(set(current) - set(before)):
+        client.delete_collection(name)
+    after = snapshot_collections(client)
+    if after != before:
+        raise ValueError("rc_original_collections_changed")
+    store.write("collections-after", after)
+
 
 PRODUCT = {
     "test_api.py",
@@ -122,7 +162,7 @@ def prepare():
     settings.cache_clear()
 
 
-def run(group):
+def run(group, name=None):
     prepare()
     rows = load(RUN / "integration-inventory.json")["rows"]
     nodes = [r["nodeid"] for r in rows if r["group"] == group]
@@ -142,7 +182,12 @@ def run(group):
         nodes += [
             r["nodeid"] for r in rows if "test_dispatch_outside_transaction_and_deadline" in r["nodeid"]
         ]
-    output = RUN / ("integration-" + group + ".xml")
+    name = name or group
+    if not re.fullmatch(r"[a-z0-9-]{1,40}", name):
+        raise ValueError("rc_bounded_output_name")
+    output = RUN / ("integration-" + name + ".xml")
+    os.environ["CW_BLOB_ROOT"] = str(RUN / ("integration-blobs-" + name))
+    settings.cache_clear()
     if output.exists():
         raise ValueError("rc_fresh_integration_result_required")
     command = [
@@ -158,7 +203,7 @@ def run(group):
     if group in {"owned", "repair"}:
         if group == "repair":
             command = [sys.executable, "-m", "pytest", "-q", *nodes, "--junitxml=" + str(output)]
-        with (RUN / ("integration-" + group + ".log")).open("wb") as stream:
+        with (RUN / ("integration-" + name + ".log")).open("wb") as stream:
             result = subprocess.run(
                 command, cwd=ROOT, env=os.environ, stdout=stream, stderr=subprocess.STDOUT, timeout=900
             )
@@ -176,7 +221,7 @@ def run(group):
             migrate()
             os.environ["CW_DATABASE_URL"] = owner.url.render_as_string(hide_password=False)
             Store(RUN).write(
-                "integration-product-owner", dict(name=owner.name, oid=owner.oid, marker=owner.marker)
+                "integration-" + name + "-owner", dict(name=owner.name, oid=owner.oid, marker=owner.marker)
             )
             try:
                 code = pytest.main(["-q", *nodes, "--junitxml=" + str(output)])
@@ -184,7 +229,8 @@ def run(group):
                 with transaction() as db:
                     require_owned_database(db.connection())
                     jobs = [str(j) for j in db.scalars(select(IngestionJobRow.id))]
-                cleanup_indices(owner, jobs, before, client, Store(RUN / "integration-product-cleanup"))
+                Store(RUN / ("integration-" + name + "-cleanup")).write("registered-jobs", jobs)
+                cleanup_product(owner, client, before, Store(RUN / ("integration-" + name + "-cleanup")))
                 os.environ.pop("CW_DATABASE_URL", None)
         client.close()
     suites = list(ET.parse(output).getroot().iter("testsuite"))
@@ -197,7 +243,7 @@ def run(group):
         selected_nodeids=nodes,
         paid_provider_calls=0,
     )
-    Store(RUN).write("integration-" + group, record)
+    Store(RUN).write("integration-" + name, record)
     print("RC_INTEGRATION", group, json.dumps(record | {"selected_nodeids": len(nodes)}), flush=True)
     raise SystemExit(code)
 
@@ -205,5 +251,6 @@ def run(group):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["inventory", "owned", "product", "repair"])
-    action = parser.parse_args().action
-    inventory() if action == "inventory" else run(action)
+    parser.add_argument("--name")
+    args = parser.parse_args()
+    inventory() if args.action == "inventory" else run(args.action, args.name)

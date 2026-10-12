@@ -33,7 +33,7 @@ const path = require("node:path");
       const after = await page.evaluate(async (id) => (await fetch("/v1/agent-runs/" + id)).json(), record.id);
       if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error("archived_read_changed");
       rows.push({ case: record.case, status: after.status, reload_exact: true, raw_trace_events: after.trace.length });
-      if (record.case === "single" || record.case === "direct") await page.screenshot({ path: path.join(c.output, "agent-" + record.case + "-readback.png"), fullPage: true });
+      await page.screenshot({ path: path.join(c.output, "agent-" + record.case + "-readback.png"), fullPage: true });
     }
     if (errors.length || posts.length) throw new Error("readonly_browser_violation");
     fs.writeFileSync(path.join(c.output, "browser-readonly-result.json"), JSON.stringify({ kind: "ARCHIVED_ACTUAL_NATIVE_PG_READBACKS_PROVIDER_FREE_UI", route_mocks: false, provider_calls: 0, agent_admissions: 0, page_errors: errors, rows }, null, 2));

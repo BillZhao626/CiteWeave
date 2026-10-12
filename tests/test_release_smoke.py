@@ -16,6 +16,7 @@ def smoke_fixture(monkeypatch, tmp_path, *, collision=None, startup_failure=Fals
     smoke = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(smoke)
     monkeypatch.setattr(smoke, "ROOT", tmp_path)
+    monkeypatch.setattr(smoke, "release_identity", lambda: ("0015", "0.2.0"))
     monkeypatch.setattr(smoke, "uuid4", lambda: SimpleNamespace(hex="a" * 32))
     web = tmp_path / "apps/web/dist"
     web.mkdir(parents=True)
@@ -62,7 +63,7 @@ def smoke_fixture(monkeypatch, tmp_path, *, collision=None, startup_failure=Fals
 def test_resource_collision_never_tears_down_existing_project(monkeypatch, tmp_path, collision):
     smoke, calls, receipt = smoke_fixture(monkeypatch, tmp_path, collision=collision)
     with pytest.raises(SystemExit):
-        smoke.main()
+        smoke.main([])
     assert not any("build" in args or "up" in args or "down" in args for args in calls)
     assert json.loads(receipt.read_text(encoding="utf-8"))["status"] == "FAIL"
 
@@ -70,7 +71,7 @@ def test_resource_collision_never_tears_down_existing_project(monkeypatch, tmp_p
 def test_partial_startup_failure_cleans_only_owned_project(monkeypatch, tmp_path):
     smoke, calls, receipt = smoke_fixture(monkeypatch, tmp_path, startup_failure=True)
     with pytest.raises(SystemExit):
-        smoke.main()
+        smoke.main([])
     teardown = [args for args in calls if "down" in args]
     assert len(teardown) == 1
     assert teardown[0][teardown[0].index("-p") + 1] == "cw-release-" + "a" * 12
@@ -83,7 +84,7 @@ def test_partial_startup_failure_cleans_only_owned_project(monkeypatch, tmp_path
 def test_remaining_volume_never_records_cleanup_as_pass(monkeypatch, tmp_path):
     smoke, calls, receipt = smoke_fixture(monkeypatch, tmp_path, startup_failure=True, leftover=True)
     with pytest.raises(SystemExit):
-        smoke.main()
+        smoke.main([])
     report = json.loads(receipt.read_text(encoding="utf-8"))
     assert any("down" in args for args in calls)
     assert report["status"] == "FAIL" and "cleanup_failure_class" in report

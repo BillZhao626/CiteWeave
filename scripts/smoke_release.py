@@ -1,5 +1,6 @@
 """Bounded provider-free smoke of existing release wiring with disposable resources."""
 
+import argparse
 import json
 import os
 import re
@@ -7,13 +8,26 @@ import secrets
 import subprocess
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main():
+def release_identity():
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    head = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini"))).get_current_head()
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text("utf8"))["project"]["version"]
+    return head, version
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args(argv)
     if not (ROOT / "apps/web/dist/index.html").is_file():
         raise SystemExit("Build the frontend first; see docs/QUICKSTART.md")
     # Never inherit operator configuration or a live authorization.
@@ -41,8 +55,13 @@ def main():
             raise RuntimeError(f"{label}: exit {result.returncode}")
         return result.stdout.strip()
 
-    receipts = ROOT / ".runtime/release/v0.2"
+    receipts = args.output.resolve() if args.output else ROOT / ".runtime/release/v0.2"
+    if not receipts.resolve().is_relative_to((ROOT / ".runtime").resolve()) or (
+        args.output and receipts.exists()
+    ):
+        raise SystemExit("Fresh ignored release-smoke output required")
     receipts.mkdir(parents=True, exist_ok=True)
+    migration_head, package_version = release_identity()
     report = {"project": project, "checks": checks, "provider_model_judge_calls": 0, "spend_cny": 0}
     with tempfile.TemporaryDirectory(prefix="smoke-", dir=receipts) as folder:
         local = Path(folder)
@@ -196,14 +215,14 @@ networks:
                 "API version",
                 "import json,urllib.request; "
                 "r=json.load(urllib.request.urlopen('http://localhost:8000/openapi.json',timeout=5)); "
-                "assert r['info']['version']=='0.2.0'",
+                f"assert r['info']['version']=={package_version!r}",
             )
             api_check(
                 "repeat migration and empty durable tables",
                 "from citeweave.db import migrate,transaction; "
                 "from sqlalchemy import text; migrate(); "
                 'exec("with transaction() as db:\\n'
-                " assert db.execute(text('SELECT version_num FROM alembic_version')).scalar_one() == '0014'\\n"
+                f" assert db.execute(text('SELECT version_num FROM alembic_version')).scalar_one() == {migration_head!r}\\n"
                 " for name in ('cw5_runs','cw4_provider_phases','cw1_ingestion_jobs','cw1_query_runs','cw1_documents'):\\n"
                 "  assert db.execute(text('SELECT count(*) FROM '+name)).scalar_one()==0\")",
             )

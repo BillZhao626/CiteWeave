@@ -60,6 +60,7 @@ def verify_closure_trace(raw):
                         "selection_budget", sum(len(serialize_request(r)) for r in projection["evidence"])
                     ),
                     prefer_spans=projection.get("selection_revision") == "bounded-span-groups-v2",
+                    preserve_metadata=projection.get("metadata_revision") == "observed-metadata-v2",
                 )
                 if "receipt_hash_revision" not in projection:
                     # Original first-task opaque SHA used insertion order before JSONB.

@@ -27,8 +27,9 @@ backup/upgrade/readback/rollback and actual quality feedback. Numeric performanc
 targets are prospective, not achieved claims. See V04_ENGINEERING_ROADMAP.md.
 
 Migration impact: no new durable schema in this task. Existing0015 is additive;
-business DB remains stopped/unmigrated. Downgrading0015 drops Agent audit data and
-links, so populated Agent deployments require verified full backup/restore rather
-than an unsafe downgrade. Empty owned migration tests can exercise schema reversal.
+business DB remains stopped/unmigrated. Migration0015 explicitly refuses downgrade
+(`agent_receipts_are_durable_use_fix_forward`), preserving Agent audit data and
+links. Rollback requires a verified pre-upgrade full backup/restore or fix-forward;
+owned tests must verify this refusal and preserved data instead of bypassing it.
 Public API types remain generated. Raw receipts stay ignored; review exports use
 the same five-format identity/hash/relative-link contract.

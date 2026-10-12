@@ -151,7 +151,7 @@ class ClosureTools(ResearchV2Tools):
         self.receipts.append(dict(proposal=call, result=result.model_dump(mode="json")))
         return result
 
-    def working_set(self, goal, byte_budget, *, prefer_spans=False):
+    def working_set(self, goal, byte_budget, *, prefer_spans=False, preserve_metadata=False):
         rows, origins = {}, {}
         for receipt in self.receipts:
             result = receipt["result"]
@@ -229,6 +229,15 @@ class ClosureTools(ResearchV2Tools):
                 )
         # Restore actual observed row order within the selected set; never edit quotes.
         included.sort(key=lambda r: int(r["label"][1:]))
+        metadata_fields = {
+            "adversarial_notice",
+            "context_window",
+            "filename",
+            "document_version_id",
+            "source_sha256",
+        }
+        if preserve_metadata:
+            metadata_fields |= {"pages", "document_id", "sequence", "status", "title", "license"}
         result = dict(
             revision="receipt-working-set-v1",
             receipt_hash_revision="canonical-json-v1",
@@ -251,32 +260,9 @@ class ClosureTools(ResearchV2Tools):
                             allow_nan=False,
                         ).encode("utf8")
                     ).hexdigest(),
-                    non_evidence={
-                        k: v
-                        for k, v in r["result"]["data"].items()
-                        if k
-                        in {
-                            "adversarial_notice",
-                            "context_window",
-                            "filename",
-                            "document_version_id",
-                            "source_sha256",
-                        }
-                    },
+                    non_evidence={k: v for k, v in r["result"]["data"].items() if k in metadata_fields},
                     omitted_fields=sorted(
-                        [
-                            k
-                            for k in r["result"]["data"]
-                            if k
-                            not in {
-                                "evidence",
-                                "adversarial_notice",
-                                "context_window",
-                                "filename",
-                                "document_version_id",
-                                "source_sha256",
-                            }
-                        ]
+                        [k for k in r["result"]["data"] if k not in metadata_fields | {"evidence"}]
                     ),
                     omitted_fields_reason="audit metadata retained in raw receipt; not model evidence",
                 )
@@ -290,6 +276,8 @@ class ClosureTools(ResearchV2Tools):
                 selection_budget=byte_budget,
                 selection_rule="actual bounded span receipts as whole groups first; then goal lexical/source round-robin; compact-row cost; exact atoms unchanged",
             )
+        if preserve_metadata:
+            result["metadata_revision"] = "observed-metadata-v2"
         return result
 
     def prepare(self, body, request, step, record, profile, finalize=False):
@@ -299,7 +287,11 @@ class ClosureTools(ResearchV2Tools):
         self.final_phase = finalize or step == 3 or body["tool_choice"] == "none"
         body["messages"][0]["content"] = (ROOT / "prompts/agent-a13-v1.txt").read_text("utf8")
         budget = json.loads(body["messages"][2]["content"].split("\n", 1)[1])
-        budget.update(max_input_bytes_conservative=hard, final_phase=self.final_phase)
+        budget.update(
+            max_input_bytes_conservative=hard,
+            final_phase=self.final_phase,
+            exact_quote_required=affirmative_quote_claim(request.goal),
+        )
         body["messages"][2]["content"] = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_A13\n" + json.dumps(
             budget, separators=(",", ":")
         )
@@ -313,7 +305,9 @@ class ClosureTools(ResearchV2Tools):
         if original_bytes > hard - 4096 or (self.final_phase and len(self.receipts) > 2):
             base = body["messages"][:4]
             for allowance in range(hard - 13000, 1999, -1000):
-                projection = self.working_set(request.goal, allowance, prefer_spans=True)
+                projection = self.working_set(
+                    request.goal, allowance, prefer_spans=True, preserve_metadata=True
+                )
                 body["messages"] = base + [
                     dict(
                         role="user",

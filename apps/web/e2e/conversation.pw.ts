@@ -71,6 +71,7 @@ test("documentary → PDF → durable follow-up → Trace → reload → insuffi
   await expect(page.getByRole("region", { name: "运行时间线" })).toContainText(
     "ACCEPTED",
   );
+  await page.getByText("完整 Trace 字段", { exact: true }).click();
   await expect(
     page.getByText("CURRENT_PACK_PHYSICAL_ONLY", { exact: true }),
   ).toBeVisible();
@@ -88,6 +89,11 @@ test("documentary → PDF → durable follow-up → Trace → reload → insuffi
   expect(requests[1].headers()["idempotency-key"]).not.toBe(
     requests[0].headers()["idempotency-key"],
   );
+  await page
+    .getByRole("navigation", { name: "选择会话轮次" })
+    .getByRole("button")
+    .first()
+    .click();
   await citation.click();
   await expect(page.locator(".evidence-highlight")).toHaveAttribute(
     "data-evidence-id",
@@ -95,8 +101,18 @@ test("documentary → PDF → durable follow-up → Trace → reload → insuffi
   );
   await page.reload();
   await expect(page.getByText("需要澄清", { exact: true })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "选择会话轮次" })
+    .getByRole("button")
+    .first()
+    .click();
   await expect(page.getByText("文档答案", { exact: true })).toBeVisible();
   expect(requests).toHaveLength(2);
+  await page
+    .getByRole("navigation", { name: "选择会话轮次" })
+    .getByRole("button")
+    .last()
+    .click();
   await page
     .getByText("Trace Inspector · 持久记录", { exact: true })
     .last()
@@ -113,6 +129,11 @@ test("documentary → PDF → durable follow-up → Trace → reload → insuffi
   ).toHaveCount(0);
   expect(requests).toHaveLength(3);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole("navigation", { name: "选择会话轮次" })
+    .getByRole("button")
+    .first()
+    .click();
   await citation.click();
   await expect(page.locator(".evidence-highlight")).toHaveCount(1);
   expect(
@@ -137,6 +158,7 @@ test("lost receipt → reload → same-key recovery publishes exactly one accept
   await expect(page.getByText("文档答案", { exact: true })).toHaveCount(0);
   expect(requests).toHaveLength(1);
   await page.reload();
+  await page.getByText("调整文档 / 会话设置", { exact: true }).click();
   await expect(
     page.getByRole("button", { name: "使用同一提交身份恢复" }),
   ).toBeEnabled();
@@ -161,6 +183,7 @@ test("default production runtime remains unavailable without inventing failure",
   await submit(page, "Default must stay unavailable");
   await expect(page.getByRole("alert")).toContainText("运行时不可用");
   await expect(page.locator(".conversation-turn")).toHaveCount(0);
+  await page.getByText("调整文档 / 会话设置", { exact: true }).click();
   await page.getByRole("button", { name: "使用同一提交身份恢复" }).click();
   await expect(page.getByRole("alert")).toContainText("运行时不可用");
   expect(requests).toHaveLength(2);

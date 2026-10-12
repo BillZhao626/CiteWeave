@@ -140,3 +140,30 @@ def test_actual_span_group_preserves_zero_overlap_conditions_together():
     too_small = tools.working_set("unrelated lexical terms", 1, prefer_spans=True)
     assert not too_small["evidence"] and len(too_small["omitted_evidence"]) == 3
     assert expand_working_set(compact_working_set(full), full) == full
+
+
+def test_metadata_pages_survive_final_working_context_with_identity():
+    tools = object.__new__(ClosureTools)
+    metadata = dict(
+        document_version_id="observed-version",
+        source_sha256="a" * 64,
+        pages=17,
+        sequence=1,
+        document_id="observed-document",
+        status="READY",
+        title="original fixture",
+        license="original",
+        filename="original.pdf",
+    )
+    tools.receipts = [
+        dict(
+            proposal={},
+            result=dict(call_id="metadata", tool="get_document_metadata", status="OK", data=metadata),
+        )
+    ]
+    full = tools.working_set("total pages and version", 2000, prefer_spans=True, preserve_metadata=True)
+    assert full["receipts"][0]["non_evidence"] == metadata
+    assert full["receipts"][0]["omitted_fields"] == []
+    assert expand_working_set(compact_working_set(full), full) == full
+    legacy = tools.working_set("total pages and version", 2000, prefer_spans=True)
+    assert "pages" not in legacy["receipts"][0]["non_evidence"]

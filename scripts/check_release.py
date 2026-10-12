@@ -20,6 +20,13 @@ FUTURE_EVALUATION_DOCS = frozenset(
         "docs/V03_BENCHMARK_GOVERNANCE.md",
         "docs/V03_METRICS_AND_ATTRIBUTION.md",
         "docs/V03_EXPERIMENT_CERTIFICATION.md",
+        "docs/V03_RC_EXECUTION_PLAN.md",
+        "docs/V03_RC_READINESS_REPORT.md",
+        "docs/V03_RC_CAPABILITY_MATRIX.md",
+        "docs/V03_RC_INTEGRATION_AUDIT.md",
+        "docs/V03_RC_RELEASE_AUDIT.md",
+        "docs/V04_ENGINEERING_ROADMAP.md",
+        "docs/adr/0050-bounded-release-candidate-and-agentops-roadmap.md",
     }
 )
 

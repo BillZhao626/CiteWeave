@@ -519,13 +519,20 @@ def test_real_process_kill_restart_reconcile(evidence_case, tmp_path, stage):
         cwd=ROOT,
         env=env,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
     )
     try:
         deadline = time.monotonic() + 20
         while not marker.exists() and worker.poll() is None and time.monotonic() < deadline:
             time.sleep(0.05)
-        assert marker.exists(), "child did not reach durable crash boundary"
+        if not marker.exists():
+            from citeweave.log_redaction import redact
+
+            if worker.poll() is None:
+                worker.kill()
+                worker.wait(timeout=10)
+            detail = worker.stderr.read().decode("utf8", "replace")
+            raise AssertionError("child did not reach durable crash boundary: " + redact(detail))
         worker.kill()
         worker.wait(timeout=10)
     finally:

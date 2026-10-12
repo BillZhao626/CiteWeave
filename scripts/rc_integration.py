@@ -16,7 +16,7 @@ from rc_readiness import RUN
 from sqlalchemy import select
 
 from citeweave.db import migrate, transaction
-from citeweave.domain import IndexRow, IngestionJobRow, OperationRow, VersionRow
+from citeweave.domain import DocumentRow, IndexRow, IngestionJobRow, OperationRow, VersionRow
 from citeweave.evaluation.foundation.database_safety import owned_database, require_owned_database
 from citeweave.settings import ROOT, settings
 
@@ -29,7 +29,8 @@ def cleanup_product(owner, client, before, store):
         require_owned_database(db.connection())
         for index in db.scalars(select(IndexRow)):
             version = db.get(VersionRow, index.version_id)
-            if version is None or version.workspace_id != index.workspace_id:
+            document = db.get(DocumentRow, version.document_id) if version else None
+            if document is None or document.workspace_id != index.workspace_id:
                 raise ValueError("rc_index_version_ownership_mismatch")
             suffix = f"v{index.version_id.hex}_f{index.fence}"
             allowed = {"cw1_" + suffix}

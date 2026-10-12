@@ -56,7 +56,9 @@ def create_app(
         migrate()
         yield
 
-    app = FastAPI(title="CiteWeave", version="0.2.0", lifespan=lifespan)
+    from citeweave.release import DISPLAY_VERSION
+
+    app = FastAPI(title="CiteWeave", version=DISPLAY_VERSION, lifespan=lifespan)
     bearer = HTTPBearer(auto_error=False)
 
     def signature(expiry):

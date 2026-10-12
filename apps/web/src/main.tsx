@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { version as candidateVersion } from "../package.json";
 import ReactDOM from "react-dom/client";
 import {
   BrowserRouter,
@@ -77,7 +78,9 @@ function Login() {
           都有迹可循。
         </h1>
         <p>把文档变成可追溯的知识。检索、回答，再回到原文，核对每一个引用。</p>
-        <div className="login-note">个人知识库 · 本地运行 · v0.2.0</div>
+        <div className="login-note">
+          个人知识库 · 本地候选 · v{candidateVersion}
+        </div>
       </div>
       <form
         className="login-card"
@@ -191,7 +194,7 @@ function Layout() {
           <p>
             <span className="online-dot" /> 本地工作空间
           </p>
-          <small>v0.2.0 · Local runtime</small>
+          <small>v{candidateVersion} · Local candidate</small>
           <button
             className="text-button"
             onClick={async () => {
@@ -213,7 +216,7 @@ function Layout() {
             知识与证据 <span className="topbar-divider">/</span> Ask. Trace.
             Verify.
           </span>
-          <span className="chip">LOCAL WORKSPACE · v0.2.0</span>
+          <span className="chip">LOCAL CANDIDATE · v{candidateVersion}</span>
         </header>
         <Outlet />
       </div>

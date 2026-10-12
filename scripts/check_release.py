@@ -37,6 +37,8 @@ FUTURE_EVALUATION_DOCS = frozenset(
 
 
 def check_release_metadata():
+    from citeweave.release import DISPLAY_VERSION, PYTHON_VERSION
+
     versions = {
         "pyproject.toml": tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
             "version"
@@ -53,7 +55,8 @@ def check_release_metadata():
     for name in ("contracts/openapi.json", "apps/web/openapi.json"):
         versions[name] = json.loads((ROOT / name).read_text(encoding="utf-8"))["info"]["version"]
     for name, version in versions.items():
-        if version != "0.2.0":
+        expected = PYTHON_VERSION if name in {"pyproject.toml", "uv.lock"} else DISPLAY_VERSION
+        if version != expected:
             raise SystemExit(f"Release version mismatch: {name}")
     obsolete = re.compile(r"\b(?:v?0[.]3[.]0(?:a\d+|-alpha(?:[.]\d+)?)|v0[.]3[.]0)\b")
     if (ROOT / ".git").exists():
@@ -78,11 +81,12 @@ def check_release_metadata():
         paths += list((ROOT / "scripts").glob("*.py"))
     for path in paths:
         content = path.read_text(encoding="utf-8")
+        content = content.replace(DISPLAY_VERSION, "local-bounded-candidate")
         if path.relative_to(ROOT).as_posix() in FUTURE_EVALUATION_DOCS:
             content = re.sub(r"\bv?0[.]3[.]0\b(?!a\d|-alpha)", "future-evaluation-design", content)
         if obsolete.search(content):
             raise SystemExit(f"Obsolete release identity: {path.relative_to(ROOT)}")
-    print("Release metadata is consistently 0.2.0", flush=True)
+    print("Local bounded RC metadata is consistent; last published release remains 0.2.0", flush=True)
 
 
 def main():

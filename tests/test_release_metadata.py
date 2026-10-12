@@ -7,6 +7,8 @@ from subprocess import CompletedProcess
 
 import pytest
 
+from citeweave.release import DISPLAY_VERSION, PYTHON_VERSION
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -16,14 +18,16 @@ def metadata_fixture(monkeypatch, tmp_path):
     spec.loader.exec_module(check)
     monkeypatch.setattr(check, "ROOT", tmp_path)
     (tmp_path / ".git").mkdir()
-    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.2.0"\n', encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{PYTHON_VERSION}"\n', encoding="utf-8")
     (tmp_path / "uv.lock").write_text(
-        '[[package]]\nname = "citeweave-rag"\nversion = "0.2.0"\n', encoding="utf-8"
+        f'[[package]]\nname = "citeweave-rag"\nversion = "{PYTHON_VERSION}"\n', encoding="utf-8"
     )
     for relative in ("apps/web/package.json", "apps/web/openapi.json", "contracts/openapi.json"):
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"version": "0.2.0", "info": {"version": "0.2.0"}}), encoding="utf-8")
+        path.write_text(
+            json.dumps({"version": DISPLAY_VERSION, "info": {"version": DISPLAY_VERSION}}), encoding="utf-8"
+        )
     (tmp_path / "README.md").write_text("Current release 0.2.0", encoding="utf-8")
     history = tmp_path / "docs/ignored-history.md"
     history.parent.mkdir()
@@ -67,4 +71,11 @@ def test_future_spec_allowance_does_not_allow_alpha_or_active_readme(monkeypatch
         check.subprocess, "run", lambda *a, **k: CompletedProcess(a, 0, b"docs/V03_EVALUATION_SPEC.md\0", b"")
     )
     with pytest.raises(SystemExit, match="Obsolete release identity"):
+        check.check_release_metadata()
+
+
+def test_rc_component_identity_drift_blocks_preparation(monkeypatch, tmp_path):
+    check = metadata_fixture(monkeypatch, tmp_path)
+    (tmp_path / "apps/web/package.json").write_text(json.dumps({"version": "0.2.0"}), encoding="utf8")
+    with pytest.raises(SystemExit, match="Release version mismatch"):
         check.check_release_metadata()

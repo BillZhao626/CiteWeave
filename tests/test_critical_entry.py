@@ -1,0 +1,42 @@
+"""A critical selection can never silently turn missing tests into PASS."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from critical_selection import selected_nodes  # noqa: E402 - local CLI plugin under test
+
+
+def test_fixed_inventory_and_critical_groups():
+    manifest = json.loads((ROOT / "contracts/release-critical.json").read_bytes())
+    groups = [selected_nodes(manifest, g) for g in ("owned", "product", "support")]
+    assert list(map(len, groups)) == [342, 47, 3]
+    assert len(set.union(*groups)) == 392
+    assert manifest["historical_statuses"] == {"PASS": 395, "NOT_RUN": 97}
+
+
+def test_missing_inventory_or_duplicate_node_rejected():
+    manifest = json.loads((ROOT / "contracts/release-critical.json").read_bytes())
+    manifest["rows"][0] = manifest["rows"][1]
+    with pytest.raises(ValueError, match="denominator"):
+        selected_nodes(manifest, "owned")
+
+
+def test_service_ownership_mismatch_never_cleanup(monkeypatch):
+    import ci_owned_services as services
+
+    row = dict(id="exact", name="owned", label="cw.ci.owner", owner="uuid", image="pinned")
+    monkeypatch.setattr(
+        services,
+        "load_inspect",
+        lambda identity: dict(
+            Id=identity, Name="/owned", Config=dict(Labels={"cw.ci.owner": "other"}, Image="pinned")
+        ),
+    )
+    with pytest.raises(ValueError, match="identity_mismatch_preserved"):
+        services.check(row)

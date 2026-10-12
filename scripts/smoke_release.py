@@ -8,7 +8,6 @@ import secrets
 import subprocess
 import tempfile
 import time
-import tomllib
 from pathlib import Path
 from uuid import uuid4
 
@@ -20,7 +19,9 @@ def release_identity():
     from alembic.script import ScriptDirectory
 
     head = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini"))).get_current_head()
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text("utf8"))["project"]["version"]
+    from citeweave.release import DISPLAY_VERSION
+
+    version = DISPLAY_VERSION
     return head, version
 
 

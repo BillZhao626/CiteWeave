@@ -21,6 +21,7 @@ from citeweave.domain import (
     VersionRow,
 )
 from citeweave.embeddings import E5
+from citeweave.evaluation.foundation.performance_observation import measured
 from citeweave.evidence import Block, EvidenceSpan, resolve_span
 from citeweave.query_evidence import StructuralBinding, StructuralSnapshot
 from citeweave.tokenization import TOKENIZERS
@@ -243,24 +244,31 @@ class StructuralRepository:
     def atoms(self, identities):
         if len(identities) > 2000:
             raise ValueError("evidence_read_limit")
-        with self._read() as db:
+        with measured("atom_sql_fetch_json_orm_decode", requested_atoms=len(identities)), self._read() as db:
             rows = list(db.scalars(select(ChunkRow).where(ChunkRow.id.in_([UUID(i) for i in identities]))))
         result = {}
-        for row in rows:
-            b = self.bindings.get(str(row.version_id))
-            span, block = EvidenceSpan.model_validate(row.evidence), Block.model_validate(row.block)
-            if (
-                not b
-                or span.id != row.id
-                or str(span.scope.revision_id) != b.version_id
-                or str(span.scope.workspace_id) != self.snapshot.workspace_id
-                or str(span.scope.kb_id) != self.snapshot.kb_id
-                or span.source_sha256 != b.source_sha256
-                or row.text != span.quote
-            ):
-                raise ValueError("evidence_scope_mismatch")
-            resolve_span(span, block, block.scope)
-            result[str(row.id)] = row
+        with measured("atom_binding_total", actual_atoms=len(rows)):
+            for row in rows:
+                b = self.bindings.get(str(row.version_id))
+                with measured("pydantic_span_validation", boxes=len(row.evidence.get("boxes", []))):
+                    span = EvidenceSpan.model_validate(row.evidence)
+                with measured(
+                    "pydantic_block_geometry_validation", char_boxes=len(row.block.get("char_boxes", []))
+                ):
+                    block = Block.model_validate(row.block)
+                if (
+                    not b
+                    or span.id != row.id
+                    or str(span.scope.revision_id) != b.version_id
+                    or str(span.scope.workspace_id) != self.snapshot.workspace_id
+                    or str(span.scope.kb_id) != self.snapshot.kb_id
+                    or span.source_sha256 != b.source_sha256
+                    or row.text != span.quote
+                ):
+                    raise ValueError("evidence_scope_mismatch")
+                with measured("immutable_span_resolve"):
+                    resolve_span(span, block, block.scope)
+                result[str(row.id)] = row
         if set(result) != set(identities):
             raise ValueError("evidence_membership_missing")
         return result

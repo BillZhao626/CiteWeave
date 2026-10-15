@@ -127,11 +127,19 @@ def validate_records(experiment, receipts, scored):
     return exp, by_id, scores
 
 
-def aggregate(experiment, receipts, scored):
+def aggregate(experiment, receipts, scored, *, task_ids=None):
     exp, by_id, labels = validate_records(experiment, receipts, scored)
+    # Validate original receipt identities before slicing. Never rewrite the
+    # experiment/receipt hashes to manufacture a smaller denominator.
+    if task_ids is not None:
+        task_ids = set(task_ids)
+        if not task_ids or not task_ids <= {p.task_id for p in exp.planned}:
+            raise ValueError("report_slice_unknown_or_empty_tasks")
     arms = {}
     for arm in exp.arms:
-        plan = [p for p in exp.planned if p.arm_id == arm]
+        plan = [p for p in exp.planned if p.arm_id == arm and (task_ids is None or p.task_id in task_ids)]
+        if not plan and task_ids is not None:
+            continue
         if not plan:
             raise ValueError("arm_has_no_planned_execution")
         rows = [by_id[p.execution_id] for p in plan if p.execution_id in by_id]

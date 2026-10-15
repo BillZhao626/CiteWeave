@@ -118,7 +118,7 @@ def page(title, body):
     )
 
 
-def export_review(data, output, summary=None, *, policy_review=None):
+def export_review(data, output, summary=None, *, policy_review=None, review_plan=None):
     data, verified = validate_preparation(data)
     summary = verified if summary is None else summary
     if summary != verified:
@@ -133,6 +133,16 @@ def export_review(data, output, summary=None, *, policy_review=None):
         validate_policy_review(data, policy_review)
     materials = {material_key(m): m for m in data.materials}
     batches = batch_cases(data.cases)
+    if review_plan is not None:
+        from citeweave.evaluation.foundation.corpus_alignment import validate_review_plan
+
+        validate_review_plan(data, review_plan)
+        by_id = {c.task.id: c for c in data.cases}
+        batches = [
+            batch
+            for group in review_plan["priority_groups"]
+            for batch in batch_cases([by_id[k] for k in group["case_ids"]])
+        ]
     instructions = """# Human Gold review 操作
 
 这是离线、开发已曝光的候选审核，所有新任务均 NOT_RUN。候选 Gold 不是模型实际答案。
@@ -261,6 +271,10 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
                 ("AI 检查、风险、来源与曝光身份", identity),
                 ("实际执行与缺失评估", dict(execution=row["execution"], assessments=row["assessments"])),
             ]
+            if review_plan is not None:
+                details = review_plan["case_notes"][case.task.id]
+                row["alignment_review"] = details
+                sections.insert(0, ("本轮定位、原新版本差异与Owner裁决", details))
             md.extend(
                 [
                     "\n## " + title + "\n\n",
@@ -404,6 +418,61 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
         rows=review_rows,
     )
     policy_overview = ""
+    alignment_overview = ""
+    if review_plan is not None:
+        files["review-plan.json"] = canonical(review_plan)
+        files["owner-request-original.txt"] = review_plan["owner_request_source"]["text"].encode("utf8")
+        full.insert(2, "\n## 本轮裁决、审核顺序与独立分母\n\n" + fence(review_plan))
+        review_data["review_plan"] = review_plan
+        decision_cards = ""
+        for decision in review_plan["owner_decisions"]:
+            identity = decision["case_id"]
+            batch_number = next(
+                i for i, batch in enumerate(batches, 1) if any(c.task.id == identity for c in batch)
+            )
+            decision_cards += (
+                "<article><h3>"
+                + html.escape(identity)
+                + "</h3><p><strong>原Gold：</strong>"
+                + html.escape(decision["old_gold"]["reference"])
+                + "</p><p><strong>本轮最终结论：</strong>"
+                + html.escape(decision["new_gold"]["reference"])
+                + "</p><p><a href='batch-"
+                + str(batch_number).zfill(2)
+                + ".html#"
+                + html.escape(identity, quote=True)
+                + "'>查看全部方面、精确证据与版本差异</a></p></article>"
+            )
+        scope_rows = "".join(
+            "<tr><td>"
+            + html.escape(name)
+            + "</td><td>"
+            + str(row["planned_views"])
+            + "</td><td>"
+            + str(row["human_gold_imported"])
+            + "</td><td>NOT_RUN "
+            + str(row["real_executions"])
+            + " 次实际执行</td></tr>"
+            for name, row in review_plan.get("scope_inventory", {}).get("scopes", {}).items()
+        )
+        alignment_overview = (
+            "<section><h2>本轮裁决与优先审核入口</h2><p>先核对两个裁决的差异，再审新增主开发集。"
+            "历史99项无需重新全审；其固定材料仅保留供追溯。两项Owner语义决定已记录，"
+            "不推定外部签名、独立审批或其他Gold批准。</p>"
+            + decision_cards
+            + "<table><tr><th>报告范围</th><th>计划分母</th><th>正式Gold导入</th><th>实际执行</th></tr>"
+            + scope_rows
+            + "</table><ol>"
+            + "".join(
+                "<li>" + html.escape(g["title"]) + " · " + str(len(g["case_ids"])) + "项</li>"
+                for g in review_plan["priority_groups"]
+            )
+            + "</ol><details><summary>完整分母与审核计划</summary><pre>"
+            + html.escape(json.dumps(review_plan, ensure_ascii=False, sort_keys=True, indent=2))
+            + "</pre></details></section><script type='application/json' id='bound-review-plan'>"
+            + canonical(review_plan).decode("utf8").replace("<", "\\u003c")
+            + "</script>"
+        )
     if policy_review is not None:
         from citeweave.evaluation.foundation.policy_review import render_policy_review
 
@@ -432,6 +501,7 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
         "CiteWeave Human Gold 审核总览",
         headline
         + links
+        + alignment_overview
         + policy_overview
         + overview
         + "<section><h2>分批审核</h2><table><tr><th>入口</th><th>审核单元</th><th>Case IDs</th></tr>"
@@ -514,6 +584,27 @@ def verify_review(output):
         from citeweave.evaluation.foundation.policy_review import verify_policy_formats
 
         verify_policy_formats(data, review["policy_review"], output)
+    if "review_plan" in review:
+        from citeweave.evaluation.foundation.corpus_alignment import validate_review_plan
+
+        plan = review["review_plan"]
+        validate_review_plan(data, plan)
+        if json.loads((output / "review-plan.json").read_bytes()) != plan:
+            raise ValueError("review_plan_json_projection_mismatch")
+        if (
+            sha((output / "owner-request-original.txt").read_bytes())
+            != plan["owner_request_source"]["sha256"]
+        ):
+            raise ValueError("review_owner_source_bytes_mismatch")
+        index = (output / "owner-review.html").read_text(encoding="utf8")
+        bound_plan = re.search(
+            r"<script type='application/json' id='bound-review-plan'>(.*?)</script>", index, re.DOTALL
+        )
+        if bound_plan is None or json.loads(bound_plan[1]) != plan or fence(plan) not in md:
+            raise ValueError("review_plan_cross_format_mismatch")
+        for row in review["rows"]:
+            if row["alignment_review"] != plan["case_notes"][row["case"]["task"]["id"]]:
+                raise ValueError("review_plan_case_projection_mismatch")
     for row in review["rows"]:
         case = cases[row["case"]["task"]["id"]]
         if row["case"] != case.model_dump(mode="json") or row["case_sha256"] != digest(case):

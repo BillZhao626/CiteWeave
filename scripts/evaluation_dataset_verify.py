@@ -52,6 +52,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--build", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--review-name", choices=["review", "HUMAN_REVIEW_PACK_VNEXT"], default="review")
     a = p.parse_args()
     output = a.output.resolve()
     if (
@@ -176,9 +177,9 @@ def main():
                 actual_executions=0,
             )
         )
-    package = verify_review(a.build / "review")
+    package = verify_review(a.build / a.review_name)
     extracted = output / "extracted"
-    with zipfile.ZipFile(a.build / "review/owner-review-package.zip") as z:
+    with zipfile.ZipFile(a.build / a.review_name / "owner-review-package.zip") as z:
         for name in z.namelist():
             if not (extracted / name).resolve().is_relative_to(extracted.resolve()):
                 raise ValueError("zip_path_escape")

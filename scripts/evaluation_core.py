@@ -44,6 +44,7 @@ def main():
             "judge-request",
             "gold-workspace-refresh",
             "policy-diagnostic",
+            "scope-report",
         ),
     )
     parser.add_argument("--output", required=True)
@@ -72,6 +73,10 @@ def main():
     parser.add_argument("--policy")
     parser.add_argument("--agent-scenario")
     parser.add_argument("--agent-trace")
+    parser.add_argument("--scope-manifest")
+    parser.add_argument("--experiment")
+    parser.add_argument("--receipts")
+    parser.add_argument("--scores")
     args = parser.parse_args()
     required = {
         "compare": ("baseline", "candidate"),
@@ -85,17 +90,38 @@ def main():
         "judge-request": ("plan", "rubric"),
         "gold-workspace-refresh": ("workspace", "packet", "approval"),
         "policy-diagnostic": ("plan", "review", "preparation", "policy"),
+        "scope-report": ("preparation", "scope_manifest", "experiment", "receipts", "scores"),
     }
     if missing := [name for name in required.get(args.command, ()) if not getattr(args, name)]:
         parser.error("missing required arguments: " + ", ".join("--" + n.replace("_", "-") for n in missing))
     output = Path(args.output).resolve()
-    if output.exists() or not output.is_relative_to((ROOT / ".runtime/evaluation/e3").resolve()):
+    allowed_output = output.is_relative_to((ROOT / ".runtime/evaluation/e3").resolve()) or (
+        args.command == "scope-report"
+        and output.is_relative_to((ROOT / ".runtime/evaluation/recovery-20261015").resolve())
+    )
+    if output.exists() or not allowed_output:
         raise SystemExit("fresh_ignored_e3_output_required")
     if args.command == "run":
         result = run_platform(Path(args.archive), output, settings().workspace_id)
     else:
         store = ArtifactStore(output)
-        if args.command == "calibration-batch":
+        if args.command == "scope-report":
+            from citeweave.evaluation.foundation.contracts import ExecutionReceipt, Experiment
+            from citeweave.evaluation.foundation.corpus_alignment import scoped_reports
+            from citeweave.evaluation.foundation.dataset_preparation import load_preparation
+            from citeweave.evaluation.foundation.reporting import ScoredExecution
+
+            data = load_preparation(args.preparation, purpose="review")
+            result = scoped_reports(
+                data,
+                json.loads(Path(args.scope_manifest).read_bytes()),
+                load(args.experiment, Experiment),
+                tuple(
+                    ExecutionReceipt.model_validate(r) for r in json.loads(Path(args.receipts).read_bytes())
+                ),
+                tuple(ScoredExecution.model_validate(r) for r in json.loads(Path(args.scores).read_bytes())),
+            )
+        elif args.command == "calibration-batch":
             from citeweave.evaluation.foundation.hybrid import CalibrationBatch, calibration_batch
 
             result = calibration_batch(load(args.batch, CalibrationBatch))

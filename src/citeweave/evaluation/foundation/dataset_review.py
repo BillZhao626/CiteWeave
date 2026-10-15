@@ -463,7 +463,7 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
             "历史99项无需重新全审；其固定材料仅保留供追溯。两项Owner语义决定已记录，"
             "不推定外部签名、独立审批或其他Gold批准。</p>"
             + decision_cards
-            + "<table><tr><th>报告范围</th><th>计划分母</th><th>正式Gold导入</th><th>实际执行</th></tr>"
+            + "<table style='table-layout:fixed;overflow-wrap:anywhere'><tr><th>报告范围</th><th>计划分母</th><th>正式Gold导入</th><th>实际执行</th></tr>"
             + scope_rows
             + "</table><ol>"
             + "".join(

@@ -4,7 +4,10 @@ The final ignored root is `.runtime/evaluation/recovery-20261015/corpus-alignmen
 `PRIMARY_DOMAIN_DATASET_VNEXT/dataset.json` is the 33-case primary-only Preparation, with
 admission, Core dataset/Gold, policy and model-input whitelist exports. Root `dataset.json`
 is the 215-view combined archival preparation. `scope-manifest.json` defines report roles.
-`HUMAN_REVIEW_PACK_VNEXT/owner-review.html` is the new Owner entry.
+The final Owner entry is
+`.runtime/evaluation/recovery-20261015/corpus-alignment-20261015/HUMAN_REVIEW_PACK_VNEXT-r3/review/owner-review.html`.
+This final rendering uses the identical v5-r2 dataset and bound review plan. Its renderer
+commit is recorded separately; earlier HTML, including the mobile-overflow failure, is retained.
 
 The review's priority is: two final decision diffs; 33 new primary cases; previously changed
 telecom Gold; key multi-turn/Agent cases; other exposed regressions. The prior 99 NO_CHANGE

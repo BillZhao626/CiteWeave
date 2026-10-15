@@ -1,5 +1,10 @@
 # 工程文档
 
+## 当前评测数据恢复与人工 Gold 准备
+
+- [交付报告与审核操作](EVALUATION_RECOVERY_REPORT.md)、[版本化状态](EVALUATION_RECOVERY_STATE.json)、[执行计划](EVALUATION_RECOVERY_PLAN.md)
+- [ADR0052](adr/0052-exposed-dataset-preparation-and-human-review-import.md)：176任务单元/182审核视图，132复用+50新增；新人审0，独立Test0/容量70，Provider/Judge0。
+
 ## 当前Owner批准的本地受限RC
 
 - [Candidate B批准合同](V03_BOUNDED_RC_CONTRACT.md)、[本地候选准备](V03_RC_FINALIZATION.md)、[Release Notes](V03_RC_RELEASE_NOTES.md)

@@ -1,4 +1,45 @@
-# Current task — Bounded RC Finalization / V04 M0-M1 (2026-10-12)
+# Current task — Evaluation Recovery / Dataset Expansion / Human Gold (2026-10-15)
+
+**ENGINEERING_COMPLETE / AWAITING_HUMAN_GOLD_REVIEW / SCIENCE_PENDING.**
+Local branch `codex/v03-evaluation-dataset-recovery`, baseline `8ed23816d366931642b7f2e3657cdb2f5db33247`.
+Report/operations: [recovery report](docs/EVALUATION_RECOVERY_REPORT.md),
+[state](docs/EVALUATION_RECOVERY_STATE.json), [ADR0052](docs/adr/0052-exposed-dataset-preparation-and-human-review-import.md).
+Engineering commit `52e2859e8313e00f36f9e542cd7db5ba9fdb0272`; final documentation commit in the ignored completion receipt. No push/PR/tag/Release.
+
+Final recovery Dataset v3:176task/family units /182review views,132reused+50new views;
+138semantic /22conversation views in16families /12Agent /10engineering controls.
+230input events include48conversation prefix turns;647evidence occurrences/443unique ranges.
+11fixed official PDFs +10original synthetic source materials;130real-document views/52synthetic views.
+Original96plan=72visible+24absentHoldout capacity; E4nine lineages inventoried without double counting.
+Development38/Regression100/Safety44, with separate Core Safety34/engineering10 exports.
+IndependentTest0, reserved capacity70 without content. All development exposed/related samples.
+Old v3 synthetic12-view Owner approval is retained only for its original version; projected Human0/Judge0.
+172answer/task Gold views and10engineering-contract views await review; actual model executions0.
+
+Open `.runtime/evaluation/recovery-20261015/final-candidate-v3/review/owner-review.html`.
+Same-dataset HTML/full readable Markdown/JSON/hash manifest/portable ZIP,16batches,
+blank editable JSON/CSV, complete fixed source text and exact snippets, no raw PDFs or credentials.
+Source identity/physical text verified; semantic support and authentic Human decisions remain pending.
+Import CLI binds actual attestation bytes/case/dataset versions; repeated imports are idempotent,
+revisions preserve old Gold and conflicting decisions do not become approved. Synthetic controls only.
+Core file exports under `next-core-*-v3/` and `execution-preparation-final.json` prepare next inputs,
+with Gold/seed selectors excluded from model_input; engineering has no model input/provider authority.
+
+Broad backend1386PASS/494deselected(492integration+2protected-label tests),2deprecation warnings;
+post-guard21focused PASS; backend lint/format,11-file mypy,generated contracts and frontend74/lint/type/build PASS.
+417unique PDF ranges across68physical pages +26fixture ranges;59content-order mismatches resolved by
+layout extraction,0unresolved. Deterministic full export/ZIP,original/extracted Chromium182views/
+16batches/91relative links/downloads/external0 verified; final receipts under the ignored task root.
+52tracked source assets match baseline Git text identity(38exact blob bytes;14existing checkout EOL differences),
+9E4packet hashes unchanged. Failed/intermediate attempts retained. No full historical runtime audit claimed.
+Docker inventoryUNAVAILABLE; noDocker mutations/DB or model startup/business migration/provider/Judge/default change.
+Historical DB recoveryPARTIALLY_VERIFIED, RC6slots/4attempted/13requests and all failures/UNKNOWN remain unchanged.
+
+Next: actual Owner case/Gold decisions, independent Test custody/unseen-source/freeze/opening decisions,
+exact baseline/candidate/matrix/READY bindings and fresh finite paid authorization if real calls are requested.
+No old paid ceilings/balances or automatic experiment restart. Release/publication authority remains absent.
+
+# Previous task — Bounded RC Finalization / V04 M0-M1 (2026-10-12)
 
 **PRODUCT_SCOPE_APPROVED / LOCAL_RC_PREPARED / ENGINEERING_VERIFIED /
 LIMITED_REAL_MODEL_EVIDENCE / RELEASE_NOT_AUTHORIZED / SCIENCE_PENDING.**

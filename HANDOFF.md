@@ -1,4 +1,53 @@
-# Current task — Evaluation Recovery / Dataset Expansion / Human Gold (2026-10-15)
+# Current task — Human policy / Cross-domain Gold revision (2026-10-15)
+
+**ENGINEERING_COMPLETE / AWAITING_HUMAN_GOLD_REVIEW / SCIENCE_PENDING.**
+Local branch `codex/v03-evaluation-dataset-recovery`, baseline `dfa5b0b`;
+engineering `fa4a7c25eb18c8ea0381013eadc25ff7f5c4e4e0`. Documentation completion
+commit is in the ignored receipt/local Git history. No push/PR/tag/Release.
+See [policy decisions](docs/EVALUATION_OWNER_POLICY_DECISIONS.md),
+[report](docs/EVALUATION_POLICY_REVISION_REPORT.md),
+[state](docs/EVALUATION_POLICY_REVISION_STATE.json), [ADR0053](docs/adr/0053-versioned-gold-policy-and-phase-aware-diagnostics.md).
+
+Owner approves11 rules only, not individual Gold. All182 views and manifest-derived72
+telecom cases(56protocol+16safety) have case-specific applicability/source audit records.
+New Dataset v4 keeps176families/182views/230inputs,Development38/Regression100/Safety44,
+all questions/prefixes/splits/material bytes.731evidence occurrences/514unique ranges.
+74Gold/62aspect/21evidence/14classification changes;12Agent phase contracts;
+182policy sidecars/1newrubric/2phase RULE metrics.78case records changed,82CONFIRMED_REVISION
+(includes4phase-only),99NO_CHANGE,1NEEDS_HUMAN_REVIEW.31telecom changed/41unchanged.
+Two semantic disputes overlap these counts: conditional_migration and two_source_dependencies,
+about whether recording the checks is inherited.172semantic/task Golds await actual Human
+review;10engineering controls remain code/fixture governed. Human0/Judge0/realexecutions0.
+IndependentTest0/capacity70only. Old synthetic12-view approval stays on its original version.
+
+Open `.runtime/evaluation/recovery-20261015/policy-revision-20261015/final-candidate-v4-r2/review/owner-review.html`.
+Five formats with full182views/complete matrices/old-new diffs/exact source spans/blank
+forms; default changed/disputed filter. Dataset SHA14bb13cc98ae1f4ccf84b7bf04d8eaf46d444ed5b38a52c19b0331c4a607cc87.
+ZIP SHA bc4cea359dd3ffc73a9d93c9669dbf9ae8c2dc8ed009a607b22f79ceedd28c29.
+Core38/100/34/10 NOT_RUN exports and182model-input whitelist checks;Gold/seed selectors
+excluded from model_input,engineering input null,provider authority NONE.
+
+Nine required gates PASS:1429offline/494deselected(492integration+2protected-label readers),
+74frontend,13-file mypy/lint/format/generated contracts/build. Final70focused PASS;
+counts overlap, not additive. Physical488PDF+26fixture ranges/70pages/0unresolved;
+2NIST markers separately checked with glyph geometry and fixed-page visual inspection.
+Original and extracted Chromium each182views/16batches/276local links/external0;
+88files includingZIP byte-identical after canonical reload.49allowlisted original tracked
+hashes +old dataset +81old review members unchanged;3protected paths excluded before read.
+Failed drafts/tests/PDF occurrences and first nondeterministic HTML retained. Extra broad
+format check fails on old M1_API_USAGE.md code fences; configured gate PASS, old doc unchanged.
+
+Reusable policy uses existing Core labels/evidence/AgentTrace, no keyword scorer or second
+platform. Labels are supplied synthetic assessments; no semantic-quality/Judge-accuracy
+claim. Native live Agent not executed;13-message history is not capacity/performance proof.
+Old/new rubric scores not directly comparable. No DB/runtime integration, Docker mutation,
+model startup, paid calls, business migration or runtime/default change. Current Docker not
+reobserved(previous UNAVAILABLE); historical DB recovery remains PARTIALLY_VERIFIED.
+Next: authentic case-bound Human decisions, independent Test custody/freeze, exact current
+candidate/rubric/matrix/READY binding and distinct finite real-execution authority.
+No old balances, automatic restart, protected opening or release/publication authorization.
+
+# Previous task — Evaluation Recovery / Dataset Expansion / Human Gold (2026-10-15)
 
 **ENGINEERING_COMPLETE / AWAITING_HUMAN_GOLD_REVIEW / SCIENCE_PENDING.**
 Local branch `codex/v03-evaluation-dataset-recovery`, baseline `8ed23816d366931642b7f2e3657cdb2f5db33247`.

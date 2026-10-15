@@ -118,7 +118,7 @@ def page(title, body):
     )
 
 
-def export_review(data, output, summary=None):
+def export_review(data, output, summary=None, *, policy_review=None):
     data, verified = validate_preparation(data)
     summary = verified if summary is None else summary
     if summary != verified:
@@ -127,6 +127,10 @@ def export_review(data, output, summary=None):
     if output.exists():
         raise ValueError("review_export_requires_fresh_directory")
     files = {}
+    if policy_review is not None:
+        from citeweave.evaluation.foundation.policy_review import validate_policy_review
+
+        validate_policy_review(data, policy_review)
     materials = {material_key(m): m for m in data.materials}
     batches = batch_cases(data.cases)
     instructions = """# Human Gold review 操作
@@ -265,7 +269,9 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
                 ]
             )
             body = (
-                "<article data-case-id='"
+                "<article id='"
+                + html.escape(case.task.id, quote=True)
+                + "' data-case-id='"
                 + html.escape(case.task.id, quote=True)
                 + "'><h2>"
                 + html.escape(title)
@@ -397,6 +403,14 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
         planned_case_ids=[c.task.id for c in data.cases],
         rows=review_rows,
     )
+    policy_overview = ""
+    if policy_review is not None:
+        from citeweave.evaluation.foundation.policy_review import render_policy_review
+
+        policy_overview, policy_markdown, policy_files = render_policy_review(policy_review, batches)
+        files.update(policy_files)
+        full.append(policy_markdown)
+        review_data["policy_review"] = policy_review
     files["review-data.json"] = canonical(review_data)
     files["OWNER_REVIEW_FULL_TEXT.md"] = "".join(full).encode("utf8")
     headline = (
@@ -418,6 +432,7 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
         "CiteWeave Human Gold 审核总览",
         headline
         + links
+        + policy_overview
         + overview
         + "<section><h2>分批审核</h2><table><tr><th>入口</th><th>审核单元</th><th>Case IDs</th></tr>"
         + "".join(index_rows)
@@ -495,6 +510,10 @@ def verify_review(output):
     if bound_rows != review["rows"]:
         raise ValueError("review_html_json_projection_mismatch")
     cases = {c.task.id: c for c in data.cases}
+    if "policy_review" in review:
+        from citeweave.evaluation.foundation.policy_review import verify_policy_formats
+
+        verify_policy_formats(data, review["policy_review"], output)
     for row in review["rows"]:
         case = cases[row["case"]["task"]["id"]]
         if row["case"] != case.model_dump(mode="json") or row["case_sha256"] != digest(case):

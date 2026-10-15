@@ -43,6 +43,7 @@ def main():
             "calibration-batch",
             "judge-request",
             "gold-workspace-refresh",
+            "policy-diagnostic",
         ),
     )
     parser.add_argument("--output", required=True)
@@ -67,6 +68,10 @@ def main():
     parser.add_argument("--batch")
     parser.add_argument("--rubric")
     parser.add_argument("--prompt-text")
+    parser.add_argument("--preparation")
+    parser.add_argument("--policy")
+    parser.add_argument("--agent-scenario")
+    parser.add_argument("--agent-trace")
     args = parser.parse_args()
     required = {
         "compare": ("baseline", "candidate"),
@@ -79,6 +84,7 @@ def main():
         "calibration-batch": ("batch",),
         "judge-request": ("plan", "rubric"),
         "gold-workspace-refresh": ("workspace", "packet", "approval"),
+        "policy-diagnostic": ("plan", "review", "preparation", "policy"),
     }
     if missing := [name for name in required.get(args.command, ()) if not getattr(args, name)]:
         parser.error("missing required arguments: " + ", ".join("--" + n.replace("_", "-") for n in missing))
@@ -110,7 +116,48 @@ def main():
             )
         else:
             plan = load(args.plan, ReviewPlan)
-            if args.command == "judge-request":
+            if args.command == "policy-diagnostic":
+                from citeweave.evaluation.foundation.agent_evaluator import AgentScenario, AgentTrace
+                from citeweave.evaluation.foundation.dataset_preparation import load_preparation
+                from citeweave.evaluation.foundation.gold_policy import (
+                    GoldPolicy,
+                    agent_policy_scores,
+                    policy_diagnostic,
+                )
+                from citeweave.evaluation.foundation.hybrid import StructuredGrade
+
+                data = load_preparation(args.preparation, purpose="review")
+                case = next(c for c in data.cases if c.task.id == plan.judge_input.task.id)
+                policies = json.loads(Path(args.policy).read_bytes())
+                policies = policies if isinstance(policies, list) else [policies]
+                policy = GoldPolicy.model_validate(
+                    next(p for p in policies if p["case"]["id"] == case.task.id)
+                )
+                if bool(args.agent_scenario) != bool(args.agent_trace):
+                    raise ValueError("policy_agent_scenario_and_trace_required_together")
+                trace_scores = ()
+                if args.agent_trace:
+                    scenario = load(args.agent_scenario, AgentScenario)
+                    if scenario.id != case.task.id or scenario.version != case.version:
+                        raise ValueError("policy_agent_scenario_case_binding_mismatch")
+                    trace = load(args.agent_trace, AgentTrace)
+                    if trace.final_output != plan.judge_input.candidate_output:
+                        raise ValueError("policy_agent_final_output_binding_mismatch")
+                    trace_scores = agent_policy_scores(policy, scenario, trace)
+                ranges = tuple(
+                    r["range_sha256"]
+                    for r in plan.judge_input.authorized_excerpts
+                    if r.get("origin") == "CURRENT_AUTHORIZED_SOURCE" and "range_sha256" in r
+                )
+                result = policy_diagnostic(
+                    case,
+                    policy,
+                    plan,
+                    load(args.review, StructuredGrade),
+                    actual_ranges=ranges,
+                    trace_scores=trace_scores,
+                )
+            elif args.command == "judge-request":
                 from citeweave.evaluation.foundation.contracts import Rubric
                 from citeweave.evaluation.foundation.hybrid import JUDGE_PROMPT_TEXT, blind_judge_request
 

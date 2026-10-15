@@ -23,6 +23,31 @@ def normalized(text):
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
 
 
+def isolated_superscript_match(page, quote, marker):
+    """Match one separately canonicalized marker, never strip body digits globally.
+
+    This auxiliary occurrence check is not semantic support or a citation rewrite.
+    The caller must supply the preceding standalone canonical block as the marker.
+    """
+    if len(marker) != 1 or not marker.isascii() or not marker.isdigit():
+        return None
+    for index, char in enumerate(page.chars):
+        if index == 0 or char["text"] != marker:
+            continue
+        previous = page.chars[index - 1]
+        if not (
+            char["size"] < previous["size"] * 0.8
+            and previous["top"] - char["top"] > 1
+            and previous["top"] < char["bottom"] < previous["bottom"]
+            and abs(char["x0"] - previous["x1"]) < 2
+        ):
+            continue
+        filtered = page.filter(lambda obj: obj is not char)
+        if normalized(quote) in normalized(filtered.extract_text() or ""):
+            return {key: char[key] for key in ("text", "size", "x0", "x1", "top", "bottom")}
+    return None
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--build", type=Path, required=True)
@@ -70,11 +95,23 @@ def main():
             page_text[key] = normalized(readers[span.source_id].pages[span.page_number - 1].extract_text())
         passed = normalized(quote) in page_text[key]
         content_order_matched = passed
+        superscript = None
         if not passed:
             if key not in layout_pages:
                 with pdfplumber.open(path) as pdf:
                     layout_pages[key] = normalized(pdf.pages[span.page_number - 1].extract_text() or "")
             passed = normalized(quote) in layout_pages[key]
+        if not passed:
+            index = next(i for i, b in enumerate(material.blocks) if b.id == block.id)
+            previous = material.blocks[index - 1] if index else None
+            if previous and previous.page == block.page:
+                with pdfplumber.open(path) as pdf:
+                    superscript = isolated_superscript_match(
+                        pdf.pages[span.page_number - 1], quote, previous.text.strip()
+                    )
+                if superscript:
+                    superscript["canonical_marker_block"] = previous.id
+                    passed = True
         rows.append(
             dict(
                 span_sha256=identity,
@@ -82,12 +119,15 @@ def main():
                 page=span.page_number,
                 status="PDF_TEXT_OCCURRENCE_VERIFIED"
                 if content_order_matched
+                else "PDF_ISOLATED_SUPERSCRIPT_OCCURRENCE_VERIFIED"
+                if superscript
                 else "PDF_LAYOUT_TEXT_OCCURRENCE_VERIFIED"
                 if passed
                 else "PDF_TEXT_OCCURRENCE_UNRESOLVED",
                 content_order_match=content_order_matched,
                 layout_fallback_used=not content_order_matched,
                 quote_sha256=span.quote_sha256,
+                isolated_superscript=superscript,
             )
         )
     failures = [r for r in rows if r["status"].endswith("UNRESOLVED")]

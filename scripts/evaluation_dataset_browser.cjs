@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createRequire } = require('node:module');
-const { pathToFileURL } = require('node:url');
+const { pathToFileURL, fileURLToPath } = require('node:url');
 const root = process.cwd();
 const requireWeb = createRequire(path.join(root, 'apps/web/package.json'));
 const { chromium } = requireWeb('@playwright/test');
@@ -25,8 +25,15 @@ fs.mkdirSync(output, { recursive: true });
       await page.goto(pathToFileURL(path.join(review, filename)).href);
       const hrefs = await page.locator('a').evaluateAll(nodes => nodes.map(n => n.getAttribute('href')));
       for (const href of hrefs) {
-        const target = path.resolve(review, href);
+        const link = new URL(href, pathToFileURL(path.join(review, filename)));
+        if (link.protocol !== 'file:') throw Error('nonlocal review link');
+        const target = fileURLToPath(link);
         if (!target.startsWith(review + path.sep) || !fs.existsSync(target)) throw Error('nonportable link: ' + href);
+        if (link.hash) {
+          const text = fs.readFileSync(target, 'utf8');
+          const anchor = decodeURIComponent(link.hash.slice(1));
+          if (!text.includes("id='" + anchor + "'") && !text.includes('id="' + anchor + '"')) throw Error('missing anchor: ' + href);
+        }
         links += 1;
       }
       if (filename.startsWith('batch-')) {
@@ -47,10 +54,21 @@ fs.mkdirSync(output, { recursive: true });
         }
       }
       if (filename === 'owner-review.html') {
-        await page.screenshot({ path: path.join(output, 'index-desktop.png'), fullPage: true });
+        if (data.policy_review) {
+          const bound = JSON.parse(await page.locator('#bound-policy-review').textContent());
+          if (JSON.stringify(bound) !== JSON.stringify(data.policy_review)) throw Error('policy projection mismatch');
+          const expected = data.policy_review.rows.filter(r => r.differences.length || r.semantic_dispute || r.execution_contract_changed).length;
+          if (await page.locator('.impact:visible').count() !== expected) throw Error('changed-only filter mismatch');
+          await page.locator('#impact-filter').selectOption('telecom');
+          if (await page.locator('.impact:visible').count() !== data.policy_review.summary.telecom_views) throw Error('telecom filter mismatch');
+          await page.locator('#impact-filter').selectOption('all');
+          if (await page.locator('.impact:visible').count() !== data.planned_case_ids.length) throw Error('all filter mismatch');
+          await page.locator('#impact-filter').selectOption('changed');
+        }
+        await page.screenshot({ path: path.join(output, 'index-desktop.png'), fullPage: !data.policy_review });
         await page.setViewportSize({ width: 390, height: 844 });
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-        await page.screenshot({ path: path.join(output, 'index-mobile.png'), fullPage: true });
+        await page.screenshot({ path: path.join(output, 'index-mobile.png'), fullPage: !data.policy_review });
         if (overflow) throw Error('mobile index horizontal overflow');
         await page.setViewportSize({ width: 1440, height: 1000 });
       }

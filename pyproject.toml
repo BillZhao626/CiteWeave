@@ -61,6 +61,8 @@ files = [
   "src/citeweave/evaluation/foundation/workspace_review.py",
   "src/citeweave/evaluation/foundation/dataset_preparation.py",
   "src/citeweave/evaluation/foundation/dataset_review.py",
+  "src/citeweave/evaluation/foundation/gold_policy.py",
+  "src/citeweave/evaluation/foundation/policy_review.py",
 ]
 follow_imports = "skip"
 ignore_missing_imports = true

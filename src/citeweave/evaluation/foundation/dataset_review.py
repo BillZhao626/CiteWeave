@@ -443,6 +443,7 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
                 + html.escape(identity, quote=True)
                 + "'>查看全部方面、精确证据与版本差异</a></p></article>"
             )
+        scope_values = review_plan.get("scope_inventory", {}).get("scopes", {})
         scope_rows = "".join(
             "<tr><td>"
             + html.escape(name)
@@ -453,7 +454,9 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
             + "</td><td>NOT_RUN "
             + str(row["real_executions"])
             + " 次实际执行</td></tr>"
-            for name, row in review_plan.get("scope_inventory", {}).get("scopes", {}).items()
+            for name in ("PRIMARY_DOMAIN_QUALITY", "MECHANISM_REGRESSION", "EXPOSED_REGRESSION")
+            if name in scope_values
+            for row in (scope_values[name],)
         )
         alignment_overview = (
             "<section><h2>本轮裁决与优先审核入口</h2><p>先核对两个裁决的差异，再审新增主开发集。"

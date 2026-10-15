@@ -456,6 +456,8 @@ def main():
             if case.history
             else "JOINT_REASONING"
             if new and seed[case.task.id]["dependency"].startswith("CROSS_DOCUMENT")
+            else "MULTI_DOCUMENT_EXTRACTION"
+            if new and len(case.task.source_ids) > 1
             else "FACT_EXTRACTION"
         )
         policies[case.task.id] = case_policy(
@@ -520,6 +522,11 @@ def main():
     for case in combined.cases:
         if case.task.id not in assigned:
             groups[family_target[case.task.family_id]]["case_ids"].append(case.task.id)
+    parsed_sources = load(args.parsed / "sources.json")
+    acquired_sources = load(args.parsed.parent / "acquisition-01/acquisition.json")
+    source_map = {r["source_id"]: r for r in acquired_sources}
+    source_map.update({r["source_id"]: r for r in parsed_sources})
+    parser_failures = load(args.parsed / "parse-failures.json")
     plan = dict(
         revision="corpus-alignment-review-plan-v1",
         dataset_sha256=digest(combined),
@@ -530,6 +537,19 @@ def main():
         priority_groups=groups,
         case_notes=case_notes,
         scope_inventory=inventory,
+        source_acquisition_and_rights=list(source_map.values()),
+        parser_failures=parser_failures,
+        representative_distribution=dict(
+            before=audit_sources(original), after=audit_sources(combined), primary=audit_sources(primary)
+        ),
+        next_execution=dict(
+            status="NOT_AUTHORIZED",
+            human_gold="NEW_PRIMARY_PENDING",
+            model="NOT_FROZEN",
+            ready_index="ABSENT",
+            budget="UNSET",
+            independent_test="UNOPENED_NOT_NEEDED_FOR_EXPOSED_DEVELOPMENT",
+        ),
         source_rights="Only previously admitted or explicitly licensed commentary sources exported; restricted ETSI/ITU PDF text excluded",
         human_status=f"Two actual Owner semantic decisions recorded; {len(primary.cases)} new AI Gold pending; no invented formal import/independent approval",
         provider_calls=0,
@@ -544,12 +564,8 @@ def main():
     write(output / "scope-inventory.json", inventory)
     write(output / "gold-policies.json", list(policies.values()))
     write(output / "primary-evidence-source-checks.json", checks)
-    parsed_sources = load(args.parsed / "sources.json")
-    acquired_sources = load(args.parsed.parent / "acquisition-01/acquisition.json")
-    source_map = {r["source_id"]: r for r in acquired_sources}
-    source_map.update({r["source_id"]: r for r in parsed_sources})
     write(output / "source-catalogue.json", list(source_map.values()))
-    write(output / "parse-failures.json", load(args.parsed / "parse-failures.json"))
+    write(output / "parse-failures.json", parser_failures)
     write(
         output / "source-verification.json",
         [

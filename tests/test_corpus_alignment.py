@@ -245,10 +245,17 @@ def test_owner_all_conditions_separates_old_recording_and_new_ambiguity(owner_ca
 
 def review_plan(data):
     proof = "SYNTHETIC_OWNER_SOURCE_NOT_A_REAL_APPROVAL"
+    synthetic = all(m.source.domain == "synthetic_mechanism" for m in data.materials)
+    scopes = (
+        scope_for(data, "MECHANISM_REGRESSION", "ORIGINAL_SYNTHETIC_MECHANISM")
+        if synthetic
+        else scope_for(data)
+    )
     return dict(
         dataset_sha256=digest(data),
         priority_groups=[dict(title="Primary", case_ids=[c.task.id for c in data.cases])],
         owner_decisions=[],
+        scope_inventory=scope_inventory(data, scopes),
         owner_request_source=dict(
             filename="owner-request-original.txt",
             text=proof,
@@ -265,6 +272,14 @@ def test_review_plan_full_provenance_and_same_receipt_formats(prepared, tmp_path
     plan = review_plan(prepared)
     output = tmp_path / "review"
     export_review(prepared, output, review_plan=plan)
+    from citeweave.evaluation.foundation.contracts import canonical
+
+    reloaded = json.loads(canonical(plan))
+    repeated = tmp_path / "reloaded"
+    export_review(prepared, repeated, review_plan=reloaded)
+    assert {str(p.relative_to(output)): p.read_bytes() for p in output.rglob("*") if p.is_file()} == {
+        str(p.relative_to(repeated)): p.read_bytes() for p in repeated.rglob("*") if p.is_file()
+    }
     assert verify_review(output)["verified"]
     bound = json.loads((output / "review-data.json").read_bytes())
     assert bound["review_plan"] == plan

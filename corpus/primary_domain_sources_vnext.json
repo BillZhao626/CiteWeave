@@ -1,0 +1,118 @@
+{
+  "revision": "primary-domain-official-source-lock-v1",
+  "task_started": "2026-10-15",
+  "scope": "EXPOSED_DEVELOPMENT_ONLY_NOT_TEST",
+  "provider_execution_authority": "NONE",
+  "sources": [
+    {
+      "source_id": "rfc9000",
+      "fixed_url": "https://www.rfc-editor.org/rfc/rfc9000.pdf",
+      "fixed_version": "9000",
+      "raw_sha256": "24f411581702fea968f554264a629a80aa5a03a2a959733063391575256edcc7",
+      "physical_pages": 151,
+      "admission": "ADMITTED_WITH_ATTRIBUTION",
+      "acquisition": "DOWNLOADED_OFFICIAL_FIXED_VERSION",
+      "rights": "IETF Trust Legal Provisions 3.c: unmodified attributed source portions; all original notices retained; original Chinese commentary separate from the standard"
+    },
+    {
+      "source_id": "rfc9001",
+      "fixed_url": "https://www.rfc-editor.org/rfc/rfc9001.pdf",
+      "fixed_version": "9001",
+      "raw_sha256": "1cbf86bfbde67ed62f841af84edc8009a0bf9b7e5571babeee0b83d1a1211a15",
+      "physical_pages": 52,
+      "admission": "ADMITTED_WITH_ATTRIBUTION",
+      "acquisition": "DOWNLOADED_OFFICIAL_FIXED_VERSION",
+      "rights": "IETF Trust Legal Provisions 3.c: unmodified attributed source portions; all original notices retained; original Chinese commentary separate from the standard"
+    },
+    {
+      "source_id": "rfc9002",
+      "fixed_url": "https://www.rfc-editor.org/rfc/rfc9002.pdf",
+      "fixed_version": "9002",
+      "raw_sha256": "d01a2adb6a0221ac152d96e2bfe65dc817ef0ee7d2a50c62861414caa3bf8260",
+      "physical_pages": 42,
+      "admission": "ADMITTED_WITH_ATTRIBUTION",
+      "acquisition": "DOWNLOADED_OFFICIAL_FIXED_VERSION",
+      "rights": "IETF Trust Legal Provisions 3.c: unmodified attributed source portions; all original notices retained; original Chinese commentary separate from the standard"
+    },
+    {
+      "source_id": "rfc9110",
+      "fixed_url": "https://www.rfc-editor.org/rfc/rfc9110.pdf",
+      "fixed_version": "9110",
+      "raw_sha256": "60b30efa1048900833d1758440247fe8ac85a3134f2327388dcb24e07d814c89",
+      "physical_pages": 194,
+      "admission": "ADMITTED_WITH_ATTRIBUTION",
+      "acquisition": "DOWNLOADED_OFFICIAL_FIXED_VERSION",
+      "rights": "IETF Trust Legal Provisions 3.c: unmodified attributed source portions; all original notices retained; original Chinese commentary separate from the standard"
+    },
+    {
+      "source_id": "rfc9111",
+      "fixed_url": "https://www.rfc-editor.org/rfc/rfc9111.pdf",
+      "fixed_version": "9111",
+      "raw_sha256": "2663227a94ec8a81892a02f5697fc15c578571cdee96407adb5c60a60236c76f",
+      "physical_pages": 35,
+      "admission": "ADMITTED_WITH_ATTRIBUTION",
+      "acquisition": "DOWNLOADED_OFFICIAL_FIXED_VERSION",
+      "rights": "IETF Trust Legal Provisions 3.c: unmodified attributed source portions; all original notices retained; original Chinese commentary separate from the standard"
+    },
+    {
+      "source_id": "rfc9114",
+      "fixed_url": "https://www.rfc-editor.org/rfc/rfc9114.pdf",
+      "fixed_version": "9114",
+      "raw_sha256": "ecc538dc3d8e9cb3f8d73c3c10189f91bdc7b81f80c570ce658760e5d6f5db84",
+      "physical_pages": 57,
+      "admission": "ADMITTED_WITH_ATTRIBUTION",
+      "acquisition": "DOWNLOADED_OFFICIAL_FIXED_VERSION",
+      "rights": "IETF Trust Legal Provisions 3.c: unmodified attributed source portions; all original notices retained; original Chinese commentary separate from the standard"
+    },
+    {
+      "source_id": "rfc9293",
+      "fixed_url": "https://www.rfc-editor.org/rfc/rfc9293.pdf",
+      "fixed_version": "9293",
+      "raw_sha256": "8a941db70b484c13f684c0814292a844305fb8355ac54538d397dbf0db0c7ffa",
+      "physical_pages": 98,
+      "admission": "ADMITTED_WITH_ATTRIBUTION",
+      "acquisition": "DOWNLOADED_OFFICIAL_FIXED_VERSION",
+      "rights": "IETF Trust Legal Provisions 3.c: unmodified attributed source portions; all original notices retained; original Chinese commentary separate from the standard"
+    },
+    {
+      "source_id": "mqtt5",
+      "fixed_url": "https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.pdf",
+      "fixed_version": "OASIS Standard 07 March 2019",
+      "raw_sha256": "e8f8e9d2467618d5c5a6398bdf971cb90cdbe2c8e33242e028f442bee8e5de20",
+      "physical_pages": 137,
+      "admission": "ADMITTED_WITH_ATTRIBUTION",
+      "acquisition": "ARCHIVED_OFFICIAL_BYTES_VERIFIED_AFTER_NEW_DOWNLOAD_TIMEOUT",
+      "rights": "OASIS 2019 notice permits copies and derivative commentary with copyright and permission notice retained; original unmodified"
+    },
+    {
+      "source_id": "nr38212",
+      "fixed_url": "https://www.etsi.org/deliver/etsi_ts/138200_138299/138212/18.05.00_60/ts_138212v180500p.pdf",
+      "fixed_version": "ETSI TS 138 212 V18.5.0 (2025-01), 3GPP Release 18, 5G NR",
+      "raw_sha256": null,
+      "physical_pages": null,
+      "admission": "BLOCKED_EVIDENCE_REPRODUCTION_PERMISSION",
+      "acquisition": "BLOCKED",
+      "rights": "ETSI copyright notification requires written permission for reproduction/utilization; none supplied"
+    },
+    {
+      "source_id": "nr38214",
+      "fixed_url": "https://www.etsi.org/deliver/etsi_ts/138200_138299/138214/18.05.00_60/ts_138214v180500p.pdf",
+      "fixed_version": "ETSI TS 138 214 V18.5.0 (2025-01), 3GPP Release 18, 5G NR",
+      "raw_sha256": null,
+      "physical_pages": null,
+      "admission": "BLOCKED_EVIDENCE_REPRODUCTION_PERMISSION",
+      "acquisition": "BLOCKED",
+      "rights": "ETSI copyright notification requires written permission for reproduction/utilization; none supplied"
+    },
+    {
+      "source_id": "imt2030",
+      "fixed_url": "https://www.itu.int/dms_pubrec/itu-r/rec/m/R-REC-M.2160-0-202311-I%21%21PDF-E.pdf",
+      "fixed_version": "ITU-R M.2160-0 (11/2023), IMT-2030 framework",
+      "raw_sha256": "a388a0e70ccbc97dde1909e9928ea474155342d21030a9163886549c73904b96",
+      "physical_pages": 21,
+      "admission": "BLOCKED_EVIDENCE_REPRODUCTION_PERMISSION",
+      "acquisition": "DOWNLOADED_OFFICIAL_FIXED_VERSION",
+      "rights": "ITU 2023 all rights reserved; reproduction requires written permission; none supplied"
+    }
+  ]
+}

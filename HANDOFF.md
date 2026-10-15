@@ -1,4 +1,59 @@
-# Current task — Human policy / Cross-domain Gold revision (2026-10-15)
+# Current task — Final Owner Gold / Representative Technical Corpus (2026-10-15 to 16)
+
+**ENGINEERING_COMPLETE / READY_FOR_HUMAN_REVIEW / PRIMARY_GOLD_PENDING /
+REAL_EXECUTION_NOT_AUTHORIZED / SCIENTIFIC_QUALITY_NOT_CERTIFIED.**
+Local branch codex/v03-evaluation-dataset-recovery, baseline c14bc53;
+data authoring 7a1e3f9b037c84fe5c9843bce6181cffe77854bb, delivery adapter
+3e823bf94eff64230006ffacad8d918cf3d5a271. Final docs commit is recorded in
+Git and ignored completion receipt. No publication. See
+[decisions](docs/FINAL_OWNER_GOLD_DECISION.md), [corpus audit](docs/REPRESENTATIVE_CORPUS_AUDIT.md),
+[scope matrix](docs/EVALUATION_SCOPE_MATRIX.md), [readiness](docs/NEXT_REAL_EVALUATION_READINESS.md),
+[report](docs/PRIMARY_DOMAIN_ALIGNMENT_REPORT.md), [state](docs/PRIMARY_DOMAIN_ALIGNMENT_STATE.json),
+[operations](docs/PRIMARY_DOMAIN_ALIGNMENT_OPERATIONS.md), ADR0054.
+
+The actual current Owner attachment resolves both disputed semantic boundaries:
+conditional_migration denies release because the pump is not stopped, without guessing
+zero-pressure status or requiring old recording-inheritance discussion; two_source_dependencies
+keeps pump/zero/permit/migration obligations, historical Revision 1 recording and explicit
+Revision 2 recording ambiguity. Eleven policies retained. Two actual semantic decisions
+recorded, formal Core APPROVE imports0 (no invented identity/time/check attestation).
+No new 182-view semantic re-audit; 180 cases/policy sidecars unchanged; all original source
+materials, spans, questions, histories and splits preserved. Old v4/85 review hashes verified.
+
+Datasetv5:215views/209families/271inputs; Development71/Regression100/Safety44;
+separate report roles PRIMARY33/MECHANISM52/EXPOSED130; IndependentTest0/capacity70only.
+Primary33 =25semantic/4fixed-prefix/4read-onlyAgent,31answerable/2partial; all33 new Gold Human
+pending, all actual executions0/Judge0. Eight admitted official PDFs766pages;19real material
+bindings14unique raw PDFs plus10synthetic materials. Development real43/71=60.56% vs10/38.
+NR38212/38214 official fixed versions checked but local timeouts/permission blocked;
+M.2160 consultation acquired/reproduction blocked. No NR coding/radio/6G coverage claim.
+MQTT archived official same-version SHA/notice verified after new timeout. No private employer data.
+
+Open .runtime/evaluation/recovery-20261015/corpus-alignment-20261015/final-candidate-v5-r3/HUMAN_REVIEW_PACK_VNEXT/owner-review.html.
+Primary-only dataset/Core/role bindings under sibling PRIMARY_DOMAIN_DATASET_VNEXT.
+Review fiveformats/215views/21batches/109deterministicfiles/106hashmembers, full actual fields
+NOT_RUN/null, exact source pages/alternatives/refusal/old-new diff/blank forms. Priority2/33/27/32/121;
+prior99NO_CHANGE need no repeated full review. Combined SHA508ef4e1e7e19202e5925be52a2e284d477ac4bb2506bbba55399e3f10e2404f;
+primary SHA5a9ac4dc5d98a991df228c98ea1d17883be58ecbbfced861501c95a8afff7dc8;
+ZIPe6eda709ff0e5e7a14562f46c839927316e8d03a47cd6e6e2d5ab79588b436a2.
+
+Required9gates:1452offline/494deselected(includes2protected readers)/74frontend; 14-filemypy,
+lint/format/contracts/build. Final90focused+15scope(overlap). Original/extracted Chromium
+215views/121local links/0external PASS;573unique range checks(547PDF+26fixtures)/129source-page
+bindings/0unresolved. Primary74occurrences/59page ranges; combined805. Six physical page visuals
+checked. Parser ordering/ToUnicode limits and broad page-span granularity disclosed. Failed
+build/type/determinism/fixture/mobile/acquisition/parser attempts retained. File/source verification
+and supplied labels do not measure semantic quality or actual Agent/long-context performance.
+
+No Provider/Judge, Test opening, business writes/migration, model startup, resource mutation,
+runtime/default activation or remote publication. Docker not re-inventoried; historical DB recovery
+PARTIALLY_VERIFIED remains. Next: actual Human review of a chosen primary subset, then exact model,
+tool, corpus/parser/READY/index bindings and a distinct finite grant. Eight-slot proposal only;
+budgets/models UNSET. Independent Test custody is separately needed for blind certification,
+not a prerequisite for authorized exposed Development diagnostics. Stop corpus expansion;
+no old budget reuse, historical UNKNOWN retry or automatic paid restart.
+
+# Previous task — Human policy / Cross-domain Gold revision (2026-10-15)
 
 **ENGINEERING_COMPLETE / AWAITING_HUMAN_GOLD_REVIEW / SCIENCE_PENDING.**
 Local branch `codex/v03-evaluation-dataset-recovery`, baseline `dfa5b0b`;

@@ -562,6 +562,18 @@ def main():
     write(output / "owner-final-decisions.json", decisions)
     write(output / "scope-manifest.json", scopes)
     write(output / "scope-inventory.json", inventory)
+    primary_ids = {c.task.id for c in primary.cases}
+    primary_scopes = validate_scopes(
+        primary,
+        ScopeManifest(
+            dataset_sha256=digest(primary),
+            bindings=tuple(b for b in scopes.bindings if b.case.id in primary_ids),
+        ),
+    )
+    write(output / "PRIMARY_DOMAIN_DATASET_VNEXT/scope-manifest.json", primary_scopes)
+    write(
+        output / "PRIMARY_DOMAIN_DATASET_VNEXT/scope-inventory.json", scope_inventory(primary, primary_scopes)
+    )
     write(output / "gold-policies.json", list(policies.values()))
     write(output / "primary-evidence-source-checks.json", checks)
     write(output / "source-catalogue.json", list(source_map.values()))

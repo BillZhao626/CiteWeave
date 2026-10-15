@@ -4,6 +4,9 @@ The final ignored root is `.runtime/evaluation/recovery-20261015/corpus-alignmen
 `PRIMARY_DOMAIN_DATASET_VNEXT/dataset.json` is the 33-case primary-only Preparation, with
 admission, Core dataset/Gold, policy and model-input whitelist exports. Root `dataset.json`
 is the 215-view combined archival preparation. `scope-manifest.json` defines report roles.
+The primary-only directory also contains its own dataset-bound `scope-manifest.json` and
+`scope-inventory.json`; use these with that directory's 33-task Core export. The combined
+215-view role manifest cannot be substituted for a different dataset identity.
 The final Owner entry is
 `.runtime/evaluation/recovery-20261015/corpus-alignment-20261015/final-candidate-v5-r3/HUMAN_REVIEW_PACK_VNEXT/owner-review.html`.
 Earlier candidates/renderings, including the mobile-overflow failure, are retained. The last

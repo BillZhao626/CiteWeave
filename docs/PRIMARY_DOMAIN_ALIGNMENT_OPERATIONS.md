@@ -1,13 +1,14 @@
 # Primary dataset and Human Review Pack vNext
 
-The final ignored root is `.runtime/evaluation/recovery-20261015/corpus-alignment-20261015/final-candidate-v5-r2/`.
+The final ignored root is `.runtime/evaluation/recovery-20261015/corpus-alignment-20261015/final-candidate-v5-r3/`.
 `PRIMARY_DOMAIN_DATASET_VNEXT/dataset.json` is the 33-case primary-only Preparation, with
 admission, Core dataset/Gold, policy and model-input whitelist exports. Root `dataset.json`
 is the 215-view combined archival preparation. `scope-manifest.json` defines report roles.
 The final Owner entry is
-`.runtime/evaluation/recovery-20261015/corpus-alignment-20261015/HUMAN_REVIEW_PACK_VNEXT-r3/review/owner-review.html`.
-This final rendering uses the identical v5-r2 dataset and bound review plan. Its renderer
-commit is recorded separately; earlier HTML, including the mobile-overflow failure, is retained.
+`.runtime/evaluation/recovery-20261015/corpus-alignment-20261015/final-candidate-v5-r3/HUMAN_REVIEW_PACK_VNEXT/owner-review.html`.
+Earlier candidates/renderings, including the mobile-overflow failure, are retained. The last
+candidate uses Core's existing `fixed_pdf` material class so all 19 real parser/material records
+are counted by the existing validator; the raw PDFs, page spans and technical Gold did not change.
 
 The review's priority is: two final decision diffs; 33 new primary cases; previously changed
 telecom Gold; key multi-turn/Agent cases; other exposed regressions. The prior 99 NO_CHANGE
@@ -33,7 +34,7 @@ Example (replace placeholders with actual files; this does not create a decision
 
 ```powershell
 .venv\Scripts\python.exe scripts/evaluation_dataset_recovery.py import `
-  --dataset .runtime/evaluation/recovery-20261015/corpus-alignment-20261015/final-candidate-v5-r2/dataset.json `
+  --dataset .runtime/evaluation/recovery-20261015/corpus-alignment-20261015/final-candidate-v5-r3/dataset.json `
   --decisions <actual-reviewed-json> --output <fresh-review-event-directory>
 ```
 

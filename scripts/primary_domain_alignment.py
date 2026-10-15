@@ -207,7 +207,7 @@ def build_primary(parsed, commit):
             if row["source_id"].startswith("rfc")
             else row["rights"],
             domain="internet_protocols",
-            structure="fixed_official_pdf_with_tables_formulas_and_cross_pages",
+            structure="fixed_pdf",
             provenance=row["url"],
         )
         materials.append(material(source, row["parser"], row["canonical_sha256"], blocks))

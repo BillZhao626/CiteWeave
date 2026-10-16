@@ -21,7 +21,8 @@ fs.mkdirSync(output, { recursive: true });
   const ids = [];
   let links = 0;
   try {
-    for (const filename of ['owner-review.html', ...fs.readdirSync(review).filter(x => /^batch-\d+\.html$/.test(x)).sort()]) {
+    const concise = data.review_plan?.precision_review?.checklist;
+    for (const filename of ['owner-review.html', ...(concise ? ['human-checklist.html'] : []), ...fs.readdirSync(review).filter(x => /^batch-\d+\.html$/.test(x)).sort()]) {
       await page.goto(pathToFileURL(path.join(review, filename)).href);
       const hrefs = await page.locator('a').evaluateAll(nodes => nodes.map(n => n.getAttribute('href')));
       for (const href of hrefs) {
@@ -52,6 +53,32 @@ fs.mkdirSync(output, { recursive: true });
           if (row.execution.status !== 'NOT_RUN' || row.execution.raw_answer !== null) throw Error('invented execution');
           ids.push(row.case.task.id);
         }
+      }
+      if (filename === 'human-checklist.html') {
+        const cards = page.locator('article');
+        if (await cards.count() !== concise.length) throw Error('concise membership mismatch');
+        for (let i = 0; i < concise.length; i += 1) {
+          const card = cards.nth(i), row = concise[i];
+          if (await card.getAttribute('data-case-id') !== row.case_id) throw Error('concise case mismatch');
+          const visible = await card.innerText();
+          for (const text of [row.question, ...row.required, row.advice, row.dispute]) {
+            if (!visible.includes(text)) throw Error('concise readable field mismatch');
+          }
+          await card.locator('summary').click();
+          const expected = row.evidence.flatMap(g => g.alternatives.flatMap(a => a.map(e => e.quote)));
+          const quotes = card.locator('blockquote');
+          if (await quotes.count() !== expected.length) throw Error('concise evidence count');
+          for (let n = 0; n < expected.length; n += 1) {
+            if (await quotes.nth(n).innerText() !== expected[n]) throw Error('concise exact quote mismatch');
+          }
+          await card.locator('summary').click();
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: path.join(output, 'concise-desktop.png') });
+        await page.setViewportSize({ width: 390, height: 844 });
+        if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('concise mobile overflow');
+        await page.screenshot({ path: path.join(output, 'concise-mobile.png') });
+        await page.setViewportSize({ width: 1440, height: 1000 });
       }
       if (filename === 'owner-review.html') {
         if (data.policy_review) {

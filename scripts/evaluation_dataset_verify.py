@@ -146,6 +146,23 @@ def main():
     )
     core_rows = []
     for purpose in ("development", "regression", "safety", "engineering"):
+        selected = [
+            c
+            for c in data.cases
+            if c.split
+            == {
+                "development": "Development",
+                "regression": "Regression",
+                "safety": "Safety",
+                "engineering": "Safety",
+            }[purpose]
+            and (c.case_kind == "ENGINEERING") == (purpose == "engineering")
+        ]
+        if not selected:
+            core_rows.append(
+                dict(purpose=purpose, tasks=0, status="NOT_APPLICABLE_EMPTY_SPLIT", actual_executions=0)
+            )
+            continue
         core, golds = core_inputs(data, purpose=purpose)
         gold_map = {g.task_id: g for g in golds}
         observations = []

@@ -13,8 +13,10 @@ from citeweave.evaluation.foundation.contracts import ArtifactRef, Contract, dig
 from citeweave.evaluation.foundation.dataset_preparation import core_inputs, validate_preparation
 from citeweave.evaluation.foundation.reporting import aggregate
 
-Scope = Literal["PRIMARY_DOMAIN_QUALITY", "MECHANISM_REGRESSION", "EXPOSED_REGRESSION"]
-SCOPES = ("PRIMARY_DOMAIN_QUALITY", "MECHANISM_REGRESSION", "EXPOSED_REGRESSION")
+Scope = Literal[
+    "PRIMARY_DOMAIN_QUALITY", "SOURCE_VERSION_GOVERNANCE", "MECHANISM_REGRESSION", "EXPOSED_REGRESSION"
+]
+SCOPES = ("PRIMARY_DOMAIN_QUALITY", "SOURCE_VERSION_GOVERNANCE", "MECHANISM_REGRESSION", "EXPOSED_REGRESSION")
 
 
 class ScopeBinding(Contract):
@@ -27,7 +29,9 @@ class ScopeBinding(Contract):
 
 
 class ScopeManifest(Contract):
-    revision: Literal["evaluation-scope-manifest-v1"] = "evaluation-scope-manifest-v1"
+    revision: Literal["evaluation-scope-manifest-v1", "evaluation-scope-manifest-v2"] = (
+        "evaluation-scope-manifest-v1"
+    )
     dataset_sha256: str = Field(pattern="^[0-9a-f]{64}$")
     bindings: tuple[ScopeBinding, ...]
     independent_test_content: Literal[0] = 0
@@ -47,6 +51,11 @@ def validate_scopes(data, manifest):
         raise ValueError("scope_full_unique_membership_required")
     materials = {m.source.id: m for m in data.materials}
     for binding in manifest.bindings:
+        if (
+            binding.scope == "SOURCE_VERSION_GOVERNANCE"
+            and manifest.revision != "evaluation-scope-manifest-v2"
+        ):
+            raise ValueError("governance_requires_scope_manifest_v2")
         case = cases[binding.case.id]
         if binding.case.version != case.version or binding.case.sha256 != digest(case):
             raise ValueError("scope_case_binding_mismatch")
@@ -58,7 +67,9 @@ def validate_scopes(data, manifest):
             raise ValueError("scope_source_provenance_mismatch")
         if synthetic != (binding.scope == "MECHANISM_REGRESSION"):
             raise ValueError("synthetic_cannot_enter_domain_quality")
-        if binding.scope == "PRIMARY_DOMAIN_QUALITY" and (case.reused or case.split != "Development"):
+        if binding.scope in ("PRIMARY_DOMAIN_QUALITY", "SOURCE_VERSION_GOVERNANCE") and (
+            case.reused or case.split != "Development"
+        ):
             raise ValueError("primary_requires_new_exposed_development_candidate")
     return manifest
 

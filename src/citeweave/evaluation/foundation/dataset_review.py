@@ -118,7 +118,7 @@ def page(title, body):
     )
 
 
-def export_review(data, output, summary=None, *, policy_review=None, review_plan=None):
+def export_review(data, output, summary=None, *, policy_review=None, review_plan=None, attachments=None):
     data, verified = validate_preparation(data)
     summary = verified if summary is None else summary
     if summary != verified:
@@ -454,14 +454,24 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
             + "</td><td>NOT_RUN "
             + str(row["real_executions"])
             + " 次实际执行</td></tr>"
-            for name in ("PRIMARY_DOMAIN_QUALITY", "MECHANISM_REGRESSION", "EXPOSED_REGRESSION")
+            for name in (
+                "PRIMARY_DOMAIN_QUALITY",
+                "SOURCE_VERSION_GOVERNANCE",
+                "MECHANISM_REGRESSION",
+                "EXPOSED_REGRESSION",
+            )
             if name in scope_values
             for row in (scope_values[name],)
         )
         alignment_overview = (
-            "<section><h2>本轮裁决与优先审核入口</h2><p>先核对两个裁决的差异，再审新增主开发集。"
-            "历史99项无需重新全审；其固定材料仅保留供追溯。两项Owner语义决定已记录，"
-            "不推定外部签名、独立审批或其他Gold批准。</p>"
+            "<section><h2>本轮裁决与优先审核入口</h2><p>"
+            + html.escape(
+                review_plan.get(
+                    "introduction",
+                    "先核对两个裁决的差异，再审新增主开发集。历史99项无需重新全审；其固定材料仅保留供追溯。两项Owner语义决定已记录，不推定外部签名、独立审批或其他Gold批准。",
+                )
+            )
+            + "</p>"
             + decision_cards
             + "<table style='table-layout:fixed;overflow-wrap:anywhere'><tr><th>报告范围</th><th>计划分母</th><th>正式Gold导入</th><th>实际执行</th></tr>"
             + scope_rows
@@ -513,6 +523,22 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
         + "".join(source_links)
         + "</ul><p>PDF 原文件未重新分发。固定 SHA、版本及官方 URL 在各来源文本中。此包仅用于授权本地审核。</p></section>",
     ).encode("utf8")
+    if review_plan is not None and "precision_review" in review_plan:
+        from citeweave.evaluation.foundation.precision_review import concise_files
+
+        files.update(concise_files(data, review_plan))
+    for name, raw in (attachments or {}).items():
+        relative = Path(name)
+        if (
+            relative.is_absolute()
+            or relative.drive
+            or relative.as_posix() != name
+            or ".." in relative.parts
+            or name in files
+            or not isinstance(raw, bytes)
+        ):
+            raise ValueError("review_attachment_path_or_identity_mismatch")
+        files[name] = raw
     manifest = dict(
         revision="preparation-review-manifest-v1",
         dataset_sha256=digest(data),
@@ -592,6 +618,10 @@ def verify_review(output):
 
         plan = review["review_plan"]
         validate_review_plan(data, plan)
+        if "precision_review" in plan:
+            from citeweave.evaluation.foundation.precision_review import verify_concise
+
+            verify_concise(data, plan, output)
         if json.loads((output / "review-plan.json").read_bytes()) != plan:
             raise ValueError("review_plan_json_projection_mismatch")
         if (

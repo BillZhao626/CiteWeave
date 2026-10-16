@@ -226,9 +226,11 @@ def campaign(
     assert config.interpretation_contract == "relevance-v1" and config.refusal_protocol == "exact-v1"
     assert config.deepseek_api_key.get_secret_value()
     if recovery:
-        config.interpretation_contract = "relevance-v5"
+        config.interpretation_contract = options.get("interpretation_contract", "relevance-v5")
         config.telecom_answer_prompt = (
-            "answer-quality-recovery-v2" if iteration else "answer-telecom-consistency-v1"
+            options.get("answer_prompt", "answer-quality-recovery-v2")
+            if iteration
+            else "answer-telecom-consistency-v1"
         )
     cases = {c.task.id: c for c in data.cases}
     tasks = {r["case_id"]: r for r in inputs}
@@ -252,6 +254,7 @@ def campaign(
         )
     )
     target_arm, primary_arm = ("targeted-v2", "repair-v2") if iteration else ("targeted", "repair")
+    primary_arm = options.get("primary_arm", primary_arm)
     planned = (
         [(target_arm, i) for i in targeted] + [(primary_arm, i) for i in tasks]
         if recovery
@@ -259,6 +262,11 @@ def campaign(
         + [("pool20", i) for i in tasks if i not in SMOKE]
         + [("pool60", i) for i in PAIRED]
     )
+    if options.get("primary_only"):
+        planned = [(primary_arm, i) for i in tasks]
+    reuse_ids = set(options.get("reuse_case_ids", []))
+    if reuse_ids and (not options.get("primary_only") or not reuse_ids <= tasks.keys()):
+        raise ValueError("bounded_single_intent_reuse_plan_required")
     parent_grants, parent_summaries, parent_hashes = [], [], {}
     for name in options.get("prior_executions", []):
         directory = Store(RUN / name).root
@@ -309,6 +317,13 @@ def campaign(
         execution_name=store.root.name,
         parent_authorities=parent_summaries,
         parent_hashes=parent_hashes,
+        interpretation_reuse=dict(
+            source_execution=options.get("reuse_execution"),
+            source_arm=options.get("reuse_arm"),
+            case_ids=sorted(reuse_ids),
+            mode="validated-independent-intent-reuse-v2" if reuse_ids else "FRESH_PROVIDER",
+            not_fresh_interpreter_e2e=bool(reuse_ids),
+        ),
         arm_configuration={
             target_arm: dict(pool=20, paragraph=False),
             primary_arm: dict(pool=60, paragraph=bool(iteration)),
@@ -334,7 +349,7 @@ def campaign(
         agent=dict(
             profile="a13-2048",
             tools="RecoveryClosureTools" if recovery else "ClosureTools",
-            active_prompt="agent-quality-recovery-v2" if recovery and iteration else "agent-a13-v1",
+            active_prompt="agent-quality-recovery-v3" if recovery and iteration else "agent-a13-v1",
             max_decisions=4,
             max_tools=6,
             max_input_utf8_bytes_plus_allowance=32000,
@@ -513,6 +528,31 @@ def campaign(
                         view=raw,
                     )
                 else:
+                    if cid in reuse_ids:
+                        from citeweave.evaluation.foundation.recovery_intent import reuse_single_intent
+
+                        prior_root = RUN / options["reuse_execution"] / options["reuse_arm"] / cid
+                        prior_row = load(prior_root / "logical-result.json")
+                        prior_turn = prior_row["turns"][0]
+                        gen = next(p for p in prior_turn["provider"] if p["purpose"] == "generation")
+                        interpretation = next(
+                            p for p in prior_turn["provider"] if p["purpose"] == "interpretation"
+                        )
+                        reused, reuse_receipt = reuse_single_intent(
+                            prior_row,
+                            load(prior_root / ("request-" + gen["call_id"] + ".json")),
+                            interpretation["text"],
+                            case.task.question,
+                            dict(
+                                kb_id=str(kb),
+                                version_ids=[
+                                    b.document_version_id
+                                    for b in bindings
+                                    if b.source.id in case.task.source_ids
+                                ],
+                            ),
+                        )
+                        group.write("interpretation-reuse", reuse_receipt)
                     if arm == "pool60":
                         old_turn = prior["turns"][-1]
                         generation = next(p for p in old_turn["provider"] if p["purpose"] == "generation")

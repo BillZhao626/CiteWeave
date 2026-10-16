@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     structural_fallback_paragraph_completion: bool = False
     structural_paragraph_budget_order: bool = False
     interpretation_contract: Literal[
-        "relevance-v1", "relevance-v2", "relevance-v3", "relevance-v4", "relevance-v5"
+        "relevance-v1", "relevance-v2", "relevance-v3", "relevance-v4", "relevance-v5", "relevance-v6"
     ] = "relevance-v1"
     refusal_protocol: Literal["exact-v1", "terminal-optional-v2"] = "exact-v1"
     model_token: SecretStr = SecretStr("")
@@ -38,7 +38,10 @@ class Settings(BaseSettings):
     conversation_tokenizer: Path | None = None
     evaluation_workspace_root: Path | None = None
     telecom_answer_prompt: Literal[
-        "answer-telecom-v1", "answer-telecom-consistency-v1", "answer-quality-recovery-v2"
+        "answer-telecom-v1",
+        "answer-telecom-consistency-v1",
+        "answer-quality-recovery-v2",
+        "answer-quality-recovery-v3",
     ] = "answer-telecom-v1"
     release_identity: Literal["citeweave-portfolio-alpha-e0"] | None = None
     lease_seconds: int = Field(default=30, ge=5, le=300)

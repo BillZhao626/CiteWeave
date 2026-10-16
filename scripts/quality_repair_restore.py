@@ -1,5 +1,6 @@
 """Restore only this task's owned snapshot for a bounded second iteration."""
 
+import argparse
 import hashlib
 import subprocess
 from uuid import UUID
@@ -24,8 +25,11 @@ from citeweave.structural_ingestion import load_published
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--iteration", type=int, choices=(2, 3), default=2)
+    number = parser.parse_args().iteration
     assert RUN.name == "quality-repair-20261016"
-    out = RUN / "restore-02"
+    out = RUN / f"restore-{number:02d}"
     out.mkdir()
     env = load(RUN / "environment-01/verified.json")["resources"]
     for r in env:
@@ -41,7 +45,7 @@ def main():
     config.qdrant_url = load(RUN / "environment-01/qdrant-owned.json")["url"]
     config.blob_root = RUN / "run-01/blobs"
     admin = load(RUN / "environment-01/test-admin.json")["CW_TEST_POSTGRES_ADMIN_URL"]
-    dump = RUN / "run-01/database.pgdump"
+    dump = RUN / ("restore-02/database.pgdump" if number == 3 else "run-01/database.pgdump")
     dump_sha = hashlib.sha256(dump.read_bytes()).hexdigest()
     snapshots = load(RUN / "owned-index-snapshot-01/manifest.json")
     assert len(snapshots) == 8 and sum(r["count"] for r in snapshots) == 7546
@@ -147,33 +151,54 @@ def main():
             workspace, kb = UUID(scope["workspace"]), UUID(scope["kb"])
             data = load_preparation(DATA / "PRIMARY_DOMAIN_DATASET_VNEXT/dataset.json")
             inputs = load(DATA / "retrieval-baseline-inputs.json")
-            # Restore readback of the first execution is separate from original
-            # API readback; it never changes historical run states or calls a model.
-            from real_e2e_browser import verify
+            if number == 2:
+                # Restore readback of the first execution is separate from original
+                # API readback; it never changes historical run states or calls a model.
+                from real_e2e_browser import verify
 
-            from citeweave.agent_closure import RecoveryClosureTools
-            from citeweave.agent_service import AgentService
-            from citeweave.evaluation.foundation.e2_budget import CampaignBudget, RecoveryCampaignGrant
+                from citeweave.agent_closure import RecoveryClosureTools
+                from citeweave.agent_service import AgentService
+                from citeweave.evaluation.foundation.e2_budget import CampaignBudget, RecoveryCampaignGrant
 
-            old_grant = RecoveryCampaignGrant.model_validate(load(RUN / "execution-01/grant.json"))
-            old_budget = CampaignBudget(old_grant.journal_directory, old_grant)
-            old_manifest = load(RUN / "execution-01/manifest.json")
-            runtime = AgentService(
-                retriever=None,
-                budget=old_budget,
-                source_identity=dict(manifest=digest(old_manifest), head=old_manifest["head"]),
-                tools_factory=RecoveryClosureTools,
-                context_profile="a13-2048",
-                max_tasks=16,
-            )
-            verify(
-                workspace,
-                kb,
-                load(RUN / "execution-01/task-matrix.json"),
-                Store(out / "first-run-restored-ui"),
-                runtime,
-                arm="repair",
-            )
+                old_grant = RecoveryCampaignGrant.model_validate(load(RUN / "execution-01/grant.json"))
+                old_budget = CampaignBudget(old_grant.journal_directory, old_grant)
+                old_manifest = load(RUN / "execution-01/manifest.json")
+                runtime = AgentService(
+                    retriever=None,
+                    budget=old_budget,
+                    source_identity=dict(manifest=digest(old_manifest), head=old_manifest["head"]),
+                    tools_factory=RecoveryClosureTools,
+                    context_profile="a13-2048",
+                    max_tasks=16,
+                )
+                verify(
+                    workspace,
+                    kb,
+                    load(RUN / "execution-01/task-matrix.json"),
+                    Store(out / "first-run-restored-ui"),
+                    runtime,
+                    arm="repair",
+                )
+            options = dict(execution="execution-02", prior_executions=["execution-01"])
+            if number == 3:
+                eligible = load(RUN / "intent-reuse-preflight.json")["eligible"]
+                fresh_probes = {
+                    "cw-primary-tcp-version-source-identity",
+                    "cw-primary-quic-post-handshake-auth",
+                }
+                reusable = [cid for cid in eligible if cid not in fresh_probes]
+                assert len(eligible) == 22 and len(reusable) == 20
+                options = dict(
+                    execution="execution-03",
+                    prior_executions=["execution-01", "execution-02"],
+                    primary_arm="repair-v3",
+                    primary_only=True,
+                    interpretation_contract="relevance-v6",
+                    answer_prompt="answer-quality-recovery-v3",
+                    reuse_case_ids=reusable,
+                    reuse_execution="execution-02",
+                    reuse_arm="repair-v2",
+                )
             campaign(
                 data,
                 inputs,
@@ -185,7 +210,7 @@ def main():
                 load(RUN / "run-01/gold-mapping.json"),
                 ArtifactRef(id="quality-repair-owned-exact-restore", version="2", sha256=digest(snapshots)),
                 recovery=True,
-                iteration=dict(execution="execution-02", prior_executions=["execution-01"]),
+                iteration=options,
             )
         finally:
             with (out / "database.pgdump").open("xb") as stream:

@@ -72,3 +72,11 @@ identities subtract every prior reservation/request/admission from the same
 deadline. Any unresolved new transport blocks this continuation. Restoration
 does not reopen an old Run or Provider phase. Existing paragraph completion and
 budget ordering are explicit full-arm candidates, with defaults unchanged.
+
+Third iteration: second-round known complete responses exposed literal LF/CR/TAB inside JSON strings and redundant citation-array mismatch. A versioned syntax recovery scanner escapes only those three raw characters inside strings and proves exact decoded identity. It records raw/represented/canonical hashes and every character transformation. Duplicate keys, other controls, invalid structure, nonfinite values, unknown citations, extras and quote guards remain rejected. Ordinary final JSON prefers answer-only; legacy adapters remain strict.
+
+Explicit hypothetical numerical/event premises can be used conditionally with sourced governing rules. Disputed assertions and actual business outcomes still require evidence. Minimal relevance-v6 current extraction keeps the full typed turn_task and removes no failed draft; validator and provenance semantics are unchanged.
+
+The third planned33 uses20 actual validated independent single-turn intents from the second campaign, exactly matching question and restored immutable scope. The raw interpretation and generator intent must agree; history, state, rewriting and unresolved dependencies prohibit reuse. Existing core revalidation runs again before retrieval. Five single turns, four multi-turn closed loops and all four Agents use fresh Interpreter/Agent calls. This mixed mode preserves the original overall authority and cannot be called a fresh33 Interpreter E2E or used for comparable full latency.
+
+Judge60 requests are exhausted after the second round. Bounded plans prevented length failures, but strict rejection exposed wrong metric/unit identities. A later exact per-batch schema/template binds identities without supplying verdicts; provider-free checks only, real stability NOT_VERIFIED. No score is inferred from rejected output. No further Judge dispatch under this authority.

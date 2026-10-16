@@ -1,5 +1,7 @@
 """Bounded review batches; disjoint unit membership preserves the full denominator."""
 
+import copy
+
 from citeweave.evaluation.foundation.contracts import digest
 from citeweave.evaluation.foundation.hybrid import ReviewPlan
 
@@ -63,3 +65,33 @@ def partition_plan(plan, *, max_labels=16):
     ):
         raise ValueError("judge_partition_denominator_mismatch")
     return batches
+
+
+def bind_batch_output(plan, blind):
+    """Constrain metric and unit identities, without supplying verdicts."""
+    result = copy.deepcopy(blind)
+    schema = result["output_schema"]["properties"]["labels"]
+    label = copy.deepcopy(result["output_schema"]["$defs"]["ReviewLabel"])
+    schema.clear()
+    schema.update(type="object", additionalProperties=False, required=list(plan.units), properties={})
+    template = {}
+    for metric, ids in plan.units.items():
+        items = []
+        for item_id in ids:
+            bound = copy.deepcopy(label)
+            bound["properties"]["item_id"] = dict(type="string", const=item_id)
+            items.append(bound)
+        schema["properties"][metric] = dict(
+            type="array", prefixItems=items, minItems=len(ids), maxItems=len(ids)
+        )
+        template[metric] = [
+            dict(item_id=item_id, verdict="<PASS|FAIL|PENDING|UNCERTAIN>", reference="<brief reason>")
+            for item_id in ids
+        ]
+    result["output_template"] = dict(plan_sha256=digest(plan), labels=template)
+    result["output_identity_rule"] = (
+        "Return ONLY these metric keys and EXACT item_id values, in this order. "
+        "Replace placeholders with your actual verdict/reason. Do not add other metrics, "
+        "claim IDs or rubric dimensions. The full output/source remain visible but only this batch is scored."
+    )
+    return result

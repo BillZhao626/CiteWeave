@@ -138,8 +138,13 @@ class ClosureFinal(BaseModel):
     quotes: list[ExactQuote] = Field(default_factory=list, max_length=16)
 
 
-def validate_closure(raw, citations, *, exact_required=False, normalize=False):
+def validate_closure(raw, citations, *, exact_required=False, normalize=False, syntax_recovery=False):
+    syntax_audit = None
     try:
+        if syntax_recovery:
+            from citeweave.agent_json_syntax import recover_string_whitespace
+
+            raw, syntax_audit = recover_string_whitespace(raw)
         json.loads(raw, object_pairs_hook=unique_object)
         final = ClosureFinal.model_validate_json(raw)
     except ValueError:
@@ -198,6 +203,8 @@ def validate_closure(raw, citations, *, exact_required=False, normalize=False):
             citation_transformations=changes,
             normalization="Only exact observed label groups; raw model output retained",
         )
+    if syntax_audit is not None:
+        receipt["syntax_recovery"] = syntax_audit
     return answer, receipt
 
 
@@ -453,7 +460,7 @@ class RecoveryClosureTools(ClosureTools):
     """Explicit recovery candidate; never a default activation or historical regrade."""
 
     recovery_working_set = True
-    prompt_name = "agent-quality-recovery-v2"
+    prompt_name = "agent-quality-recovery-v3"
 
     def working_set(self, goal, byte_budget, *, prefer_spans=False, preserve_metadata=False):
         return super().working_set(
@@ -468,5 +475,9 @@ class RecoveryClosureTools(ClosureTools):
     def final_answer(self, raw):
         selected = tuple(c for c in self.citations.values() if c.label in self.visible_labels)
         return validate_closure(
-            raw, selected, exact_required=affirmative_quote_claim(self.goal), normalize=True
+            raw,
+            selected,
+            exact_required=affirmative_quote_claim(self.goal),
+            normalize=True,
+            syntax_recovery=True,
         )

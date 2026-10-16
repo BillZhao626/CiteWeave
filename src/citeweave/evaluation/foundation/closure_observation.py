@@ -143,6 +143,7 @@ def verify_closure_trace(raw):
             view.citations,
             exact_required=affirmative_quote_claim(view.request.goal),
             normalize=normalization == "observed-citation-presentation-v1",
+            syntax_recovery=validation["proof"].get("syntax_recovery") is not None,
         )
         if (
             answer != view.final_answer

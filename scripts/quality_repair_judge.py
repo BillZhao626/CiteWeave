@@ -12,7 +12,7 @@ from real_retrieval_baseline import DATA
 
 from citeweave.evaluation.foundation.contracts import Rubric, digest
 from citeweave.evaluation.foundation.hybrid import ReviewPlan, blind_judge_request
-from citeweave.evaluation.foundation.judge_partition import partition_plan
+from citeweave.evaluation.foundation.judge_partition import bind_batch_output, partition_plan
 from citeweave.llm import DeepSeekProvider
 from citeweave.settings import ROOT
 
@@ -55,6 +55,7 @@ def judge_campaign(data, rows, store, budget, account, guard):
         for n, batch in enumerate(batches):
             bid = key + "-batch-" + str(n)
             blind = blind_judge_request(batch, rubric, prompt_text=prompt)
+            blind = bind_batch_output(batch, blind)
             blind["source_reference"] = {
                 s: "\n".join(
                     b.id + ": " + b.text

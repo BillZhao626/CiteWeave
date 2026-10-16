@@ -131,6 +131,21 @@ def test_judge_partition_keeps_full_output_and_all_metric_unit_pairs():
     assert all(b.judge_input.candidate_output == plan.judge_input.candidate_output for b in batches)
     assert all(b.judge_input.authorized_excerpts == plan.judge_input.authorized_excerpts for b in batches)
     assert plan.model_dump_json() == before
+    from citeweave.evaluation.foundation.hybrid import StructuredGrade
+    from citeweave.evaluation.foundation.judge_partition import bind_batch_output
+
+    blind = dict(output_schema=StructuredGrade.model_json_schema(), actual_context="unchanged")
+    bound = bind_batch_output(batches[0], blind)
+    schema = bound["output_schema"]["properties"]["labels"]
+    assert schema["additionalProperties"] is False
+    assert set(schema["properties"]) == set(batches[0].units)
+    assert bound["actual_context"] == blind["actual_context"]
+    assert "output_template" not in blind
+    for metric, ids in batches[0].units.items():
+        assert [
+            i["properties"]["item_id"]["const"] for i in schema["properties"][metric]["prefixItems"]
+        ] == list(ids)
+        assert all(x["verdict"].startswith("<") for x in bound["output_template"]["labels"][metric])
 
 
 def test_new_authority_does_not_change_old_grant_expiry(tmp_path):

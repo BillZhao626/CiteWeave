@@ -153,12 +153,19 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         candidate_history=payload.model_dump(mode="json"),
         output_schema=(
             RelevanceTurnDraft
-            if settings().interpretation_contract in {"relevance-v3", "relevance-v4", "relevance-v5"}
+            if settings().interpretation_contract
+            in {"relevance-v3", "relevance-v4", "relevance-v5", "relevance-v6"}
             else RelevanceDraft
         ).model_json_schema(),
     )
     prompt_name = "conversation-interpretation-" + settings().interpretation_contract + ".txt"
-    if settings().interpretation_contract in {"relevance-v2", "relevance-v3", "relevance-v4", "relevance-v5"}:
+    if settings().interpretation_contract in {
+        "relevance-v2",
+        "relevance-v3",
+        "relevance-v4",
+        "relevance-v5",
+        "relevance-v6",
+    }:
         value["identity_namespaces"] = dict(
             active_correction_item_ids=[str(e.item.id) for e in payload.working_state if e.active],
             history_source_pairs=[
@@ -171,10 +178,15 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
             compound_current_task_literal=context.request.question,
             current_values_are_verbatim=True,
         )
-        if settings().interpretation_contract in {"relevance-v3", "relevance-v4", "relevance-v5"}:
+        if settings().interpretation_contract in {
+            "relevance-v3",
+            "relevance-v4",
+            "relevance-v5",
+            "relevance-v6",
+        }:
             value["task_contract"]["current_instruction_field"] = "turn_task"
             value["task_contract"]["contextual_task_facts_keep_legacy_conflict_guard"] = True
-    if settings().interpretation_contract in {"relevance-v4", "relevance-v5"}:
+    if settings().interpretation_contract in {"relevance-v4", "relevance-v5", "relevance-v6"}:
         catalogue = []
         for group in payload.groups:
             for source in group.sources:
@@ -236,7 +248,8 @@ def resolve_response(raw: str, *, context: InterpretationInput, candidates: Cand
         try:
             wire = (
                 RelevanceTurnDraft
-                if settings().interpretation_contract in {"relevance-v3", "relevance-v4", "relevance-v5"}
+                if settings().interpretation_contract
+                in {"relevance-v3", "relevance-v4", "relevance-v5", "relevance-v6"}
                 else RelevanceDraft
             ).model_validate_json(raw)
         except ValidationError as exc:

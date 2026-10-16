@@ -65,6 +65,7 @@ def judge_campaign(data, rows, store, budget, account, guard):
             }
             blind["reference_role"] = "PROVISIONAL Gold source pages; not actual generation evidence."
             store.write("plan-" + bid, batch)
+            store.write("owner-form-" + bid, answer_form(batch))
             store.write("blind-" + bid, blind)
             item["batches"].append(dict(id=bid, status="NOT_RUN", units=batch.units))
         results.append(item)

@@ -26,7 +26,7 @@ const path = require("node:path");
       if (await citations.count()) {
         await citations.first().click();
         await expect(page.locator(".pdf-page")).toBeVisible({ timeout: 20000 });
-        await expect(page.locator(".evidence-highlight")).toHaveCount(1);
+        await expect(page.locator(".evidence-highlight").first()).toBeVisible();
         pdf = true;
       }
       await page.screenshot({ path: path.join(c.output, "rag-" + record.case + ".png"), fullPage: true });

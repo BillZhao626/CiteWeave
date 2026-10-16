@@ -1,4 +1,94 @@
-# Current task — Primary Gold Evidence Precision Closure (2026-10-16)
+# Current task — Real Retrieval Baseline / Native Parser Recovery (2026-10-16)
+
+**ENGINEERING_EXECUTION_COMPLETE / PARTIAL_REAL_RETRIEVAL_BASELINE /
+PROVISIONAL_RETRIEVAL_QUALITY / HUMAN_GOLD_PENDING.**
+The real chain ran; PARTIAL means strict MQTT Gold/index membership remains blocked,
+not failed corpus ingestion. Local branch `codex/v03-evaluation-dataset-recovery`;
+execution base `6dd06de` plus frozen product source-file hashes; parser commit `452b773`. No publication.
+
+[Baseline report](docs/REAL_RETRIEVAL_BASELINE_REPORT.md), [state](docs/REAL_RETRIEVAL_BASELINE_STATE.json),
+[parser](docs/NATIVE_PARSER_RECOVERY_REPORT.md), [corpus/index](docs/REAL_CORPUS_INDEX_MANIFEST.md),
+[mapping](docs/GOLD_TO_PRODUCT_MAPPING_REPORT.md), [loss attribution](docs/EVIDENCE_LOSS_ATTRIBUTION.md),
+[ablation](docs/CONTROLLED_RETRIEVAL_ABLATION_REPORT.md), [next E2E](docs/NEXT_E2E_QUALITY_EVALUATION_READINESS.md),
+[operations](docs/REAL_RETRIEVAL_BASELINE_OPERATIONS.md), ADR0056.
+
+- Fixed Dataset v6 combined/primary/input SHAs remain
+  `305045508759a8fbf81da63179cad668331cca1f1d22883b06cd7f4f18505b8c` /
+  `cca87ec7f44a1eeb4db8bbabce61214a4a0867dc92ef528e14cb38e7d095d71c` /
+  `4aef7319a971d002c5afbf2615d1bf4ca72ac5850a34a943598c13cd02d96056`.
+  All102 protected v6 file hashes and8 original PDF hashes verified unchanged.
+- RFC9000/9001/9002 repaired only for exact PDF/font/CMap identities: six CIDs read
+  EDITOR, twice per final author page;12 changes per PDF, all other glyphs/geometry
+  unchanged. Opt-in `telecom-protocol-pdf-v2` / `glyph-structure-v3-rfc-editor-map-v1`;
+  v1/defaults unchanged.8/8 native parse, deterministic repeats and110 source projections PASS.
+- Actual isolated PG product upload/ingestion + local CUDA E5/BGE + Qdrant:
+  8/8 immutable versions READY/PUBLISHED,1352 referenced parents/7546 retrieval
+  children/31833 evidence spans. Exact count/payload readback passed. No new migration.
+  E5 revision614241f622f53c4eeff9890bdc4f31cfecc418b3;
+  BGE revision953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e, weight/tokenizer hashes frozen.
+- Gold strict index mapping100/110 ranges,30/33 cases,87/96 aspects.10 MQTT ranges
+  include45 numeric left-margin labels excluded by existing product structure policy;
+  all remaining body pieces indexed.2 single +1 Agent affected. Old Gold not changed,
+  no removal of numbers or speculative scores. Human source-boundary/version decision needed.
+- Planned33: single24/24 COMPLETED, governance1/1 COMPLETED, multi4 NOT_RUN,
+  complete Agent4 NOT_RUN. Baseline FAILED/UNKNOWN/executionBLOCKED0; single22
+  scorable plus governance1 separate. Four fixed Agent probes perform12 real read-only
+  tool calls, allOK; model decisions/Agent completions0. Provider0/Judge0/Human0/Test0.
+- Single22: Dense/BM25/RRF/BGE Recall@20=.0758/.4723/.3327/.3327;
+  BGE MRR@20=.6466/nDCG@20=.3689. Branch union45/75 ranges→pool20 21/75→
+  Pack24/75,18/63 aspects, complete support1/22.75 is per-case dedup occurrences
+  (71unique), not the full110. RRF cutoff loses24 range occurrences in14cases.
+- One preregistered single-factor pool20→60 experiment, no other parameter search.
+  Candidate23/24 COMPLETED +1FAILED before BGE at existing2-second binding deadline;
+  no replacement retry. Same21 scorable paired cases: Pack ranges22→37, aspects
+  17/61→31/61, complete support1/21→6/21; no paired coverage regressions.
+  KEEP_FOR_FURTHER_VALIDATION only; default remains20. Failed case and2 mapping exclusions retained.
+- Warm serial baseline product p50/p95=918.96/1280.26ms(n24). Paired21 baseline
+  921.57/1287.96ms vs candidate1490.76/1791.83ms. Actual BGE20→47–60pairs,
+  batched20; stage p50 203.22→638.06ms. Eval outer validation adds median5132.79ms;
+  not HTTP/API latency or pure tracing overhead. Two fixed24-query repeats allPASS,
+  48/48 rankings/BGE scores/Pack identical. Overall102 retrieval attempts101success/1failure;
+  additional fixed tool probes kept separate. i5-13500H/16GB/RTX4060Laptop8GB;
+  observed RAM max97.9%, model CUDA peak1342.07MiB allocated/1376MiB reserved.
+  No cold-load/high-concurrency/production SLO claim.
+- Ignored root `.runtime/evaluation/retrieval-20261016`; actual `run-01`, final
+  `review-02/review.html` beside full Markdown/JSON/hash manifest/portable ZIP.
+  33planned states, all actual inputs/contexts/candidates/model requests/tool observations,
+  missing assessments and failed candidate retained.6files/4hashmembers; original and
+  extracted browser33cases/5relative links/external0 PASS; desktop/mobile inspected.
+  Receipt JSON SHA18b0f6511759b6c641b9d4b47536275734908324541e67ee746698a95db947de.
+  First review/browser failure preserved; quote-escaped question presentation repaired in02.
+- Failures retained: two stale Docker socket startup failures, original three parser failures,
+  pdfminer warnings, threeStaleAttempt +oneOperationalError ingestion heartbeats,
+  partial JSON reader race (two completed probes retained; recovery waited4reads),
+  candidate binding timeout, read-only diagnostic mistakes, verifier's one-batch assumption,
+  missing optional fitz renderer then existing pdfplumber success, first browser question assertion.
+  The OperationalError body/cause was not captured; no invented database diagnosis.
+- Owned DB dump44,935,090bytes preserved before cleanup; no new restore test claimed.
+  Own UUID DB0/collections0/modelPIDsabsent/OS18081listeners0; original35containers21volumes
+  exact stopped states verified. Docker Desktop gracefully stopped after cleanup; engine pipe
+  and Desktop/backend processes absent. Stale socket-only backups preserved outside project,
+  no reset/prune/old-volume deletion. Historical DB recovery remainsPARTIALLY_VERIFIED.
+- Known configured-secret scan181 allowed text/JSON files,3known values,0hits, with explicit
+  limits (not unknown-secret, binary or full-history certification). Raw/corpus/review/credentials
+  stay Git-ignored; only explicit code/docs allowlist is committed locally.
+
+Final9 required gates PASS: backend1482passed/494deselected (includes2 protected readers),
+frontend74passed; lint/format/mypy/contracts/TypeScript/build PASS. Initial19focused and
+latest8focused PASS;2 dependency deprecation warnings retained. Actual owned PG/Qdrant
+validation is separate from offline tests; synthetic fixtures do not establish semantic quality.
+Gate receipts: `.runtime/evaluation/recovery-20261015/retrieval-gates-02/`.
+
+Next minimum: use real review02 and mapping report, obtain actual Human decisions on
+MQTT range boundaries and high-risk normative aspects, then version any correction.
+Validate the pool60 candidate and improve initial recall from frozen original queries;
+no evidence supports silently enabling it.24 actual-Pack generation drafts are NOT_SENT,
+with prompt/formatter hashes. Proposed next8task/20generation+4conditionalJudge/2CNY
+finite matrix is only a draft using an old rate card; exact model/price/time/authority,
+restored owned READY/index readback, Human labels and independent Test custody are required.
+No old paid balance, UNKNOWN retry or autonomous restart is authorized.
+
+# Previous task — Primary Gold Evidence Precision Closure (2026-10-16)
 
 **ENGINEERING_COMPLETE / HUMAN_REVIEW_PENDING / RETRIEVAL_BASELINE_BLOCKED.**
 Baseline31858c4; engineering7886ecc and portable guardd956bbd; local only, no publication.

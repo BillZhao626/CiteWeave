@@ -158,11 +158,15 @@ def execute(root, row, variant, bindings, workspace, kb, config_ref, pool=20):
     return record
 
 
-def main(*, root_override=None, callback=None, prepare_callback=None):
+def main(*, root_override=None, callback=None, prepare_callback=None, authorized_root=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root", type=Path, required=True)
     root = root_override.resolve() if root_override is not None else p.parse_args().root.resolve()
     allowed = ROOT / ".runtime/evaluation" / ("real-e2e-20261016" if callback else "retrieval-20261016")
+    if authorized_root is not None:
+        allowed = Path(authorized_root).resolve()
+        if not callback or not allowed.is_relative_to((ROOT / ".runtime/evaluation").resolve()):
+            raise ValueError("owned_callback_root_required")
     if root.exists() or not root.is_relative_to(allowed.resolve()):
         raise ValueError("fresh_owned_execution_root_required")
     root.mkdir(parents=True)

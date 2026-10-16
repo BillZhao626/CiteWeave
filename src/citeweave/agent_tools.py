@@ -107,6 +107,7 @@ class ReadOnlyTools:
         if key in self.completed:
             return self.completed[key].model_copy(update={"call_id": identity, "status": "REPLAY"})
         started = time.monotonic()
+        remembered_before = dict(self.citations)
         try:
             with bounded_stage(self.timeout):
                 # No provider/model contact before source authorization.
@@ -162,7 +163,33 @@ class ReadOnlyTools:
             )
             self.completed[key] = result
             return result
-        except (CoreConflict, HTTPException):
+        except CoreConflict as exc:
+            self.citations = remembered_before
+            # Internal projection limits are not authorization decisions. The
+            # error code is an application constant, never a provider body.
+            bounds = {
+                "agent_context_token_bound",
+                "agent_context_atom_bound",
+                "agent_context_bytes_or_anchor_bound",
+                "agent_context_serialization_bound",
+            }
+            if str(exc) in bounds:
+                return ToolResult(
+                    call_id=identity,
+                    tool=name,
+                    status="ERROR",
+                    validation="context_budget_rejected",
+                    error_code=str(exc),
+                )
+            return ToolResult(
+                call_id=identity,
+                tool=name,
+                status="DENIED",
+                validation="scope_rejected",
+                error_code="tool_scope_denied",
+            )
+        except HTTPException:
+            self.citations = remembered_before
             return ToolResult(
                 call_id=identity,
                 tool=name,
@@ -171,6 +198,7 @@ class ReadOnlyTools:
                 error_code="tool_scope_denied",
             )
         except TimeoutError:
+            self.citations = remembered_before
             return ToolResult(
                 call_id=identity,
                 tool=name,
@@ -179,6 +207,7 @@ class ReadOnlyTools:
                 error_code="tool_timeout",
             )
         except Exception:
+            self.citations = remembered_before
             return ToolResult(
                 call_id=identity,
                 tool=name,

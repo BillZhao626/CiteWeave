@@ -89,12 +89,19 @@ class ClosureFinal(BaseModel):
     quotes: list[ExactQuote] = Field(default_factory=list, max_length=16)
 
 
-def validate_closure(raw, citations, *, exact_required=False):
+def validate_closure(raw, citations, *, exact_required=False, normalize=False):
     try:
         json.loads(raw, object_pairs_hook=unique_object)
         final = ClosureFinal.model_validate_json(raw)
     except ValueError:
         raise ValueError("FORMAT_INVALID") from None
+    changes = []
+    original_answer = final.answer
+    if normalize:
+        from citeweave.citation_normalization import normalize_observed_citations
+
+        normalized, changes = normalize_observed_citations(final.answer, citations)
+        final = final.model_copy(update={"answer": normalized})
     labels = re.findall(r"\[(E[1-9][0-9]*)\]", final.answer)
     if final.citations is not None and (
         len(final.citations) != len(set(final.citations)) or set(labels) != set(final.citations)
@@ -134,6 +141,13 @@ def validate_closure(raw, citations, *, exact_required=False):
         receipt.update(
             citation_origin="DERIVED_FROM_ACTUAL_INLINE_LABELS; not model-declared array",
             validated_citations=list(dict.fromkeys(labels)),
+        )
+    if normalize:
+        receipt.update(
+            normalization_revision="observed-citation-presentation-v1",
+            original_answer=original_answer,
+            citation_transformations=changes,
+            normalization="Only exact observed label groups; raw model output retained",
         )
     return answer, receipt
 
@@ -343,3 +357,13 @@ class ClosureTools(ResearchV2Tools):
     def final_answer(self, raw):
         selected = tuple(c for c in self.citations.values() if c.label in self.visible_labels)
         return validate_closure(raw, selected, exact_required=affirmative_quote_claim(self.goal))
+
+
+class RecoveryClosureTools(ClosureTools):
+    """Explicit recovery candidate; never a default activation or historical regrade."""
+
+    def final_answer(self, raw):
+        selected = tuple(c for c in self.citations.values() if c.label in self.visible_labels)
+        return validate_closure(
+            raw, selected, exact_required=affirmative_quote_claim(self.goal), normalize=True
+        )

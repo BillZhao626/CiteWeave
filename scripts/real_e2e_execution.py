@@ -21,7 +21,12 @@ from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
 from citeweave.db import transaction
 from citeweave.evaluation.foundation.contracts import ArtifactRef, digest
 from citeweave.evaluation.foundation.database_safety import require_owned_database
-from citeweave.evaluation.foundation.e2_budget import BudgetBlocked, CampaignBudget, CampaignGrant
+from citeweave.evaluation.foundation.e2_budget import (
+    BudgetBlocked,
+    CampaignBudget,
+    CampaignGrant,
+    RecoveryCampaignGrant,
+)
 from citeweave.evaluation.foundation.e2_runtime import ExecutionLimits, ReceiptStore
 from citeweave.evaluation.foundation.live_observation import RecordingGateway
 from citeweave.provider_accounting import DeepSeekAccounting
@@ -193,7 +198,7 @@ def paired_interpretation(baseline, request_body, question):
     )
 
 
-def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref):
+def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref, *, recovery=False):
     from real_e2e_scoring import project_mqtt
     from real_e2e_wire import RecordingTransport
 
@@ -217,12 +222,37 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref)
     assert config.structural_rerank_pool_size == 20
     assert config.interpretation_contract == "relevance-v1" and config.refusal_protocol == "exact-v1"
     assert config.deepseek_api_key.get_secret_value()
+    if recovery:
+        config.interpretation_contract = "relevance-v5"
+        config.telecom_answer_prompt = "answer-telecom-consistency-v1"
     cases = {c.task.id: c for c in data.cases}
     tasks = {r["case_id"]: r for r in inputs}
     assert len(tasks) == 33 and set(SMOKE) <= tasks.keys() and set(PAIRED) <= tasks.keys()
     for cid, row in tasks.items():
         assert cases[cid].task.question == row["model_input"]["question"]
         assert set(cases[cid].task.source_ids) == set(row["model_input"]["scope_source_ids"])
+    targeted = tuple(
+        "cw-primary-" + c
+        for c in (
+            "h3-goaway-retry",
+            "cache-qualified-no-cache",
+            "h3-connect-half-close",
+            "quic-persistent-congestion",
+            "quic-path-validation",
+            "mqtt-qos2-transaction-boundary",
+            "h3-control-stream",
+            "quic-rtt-sample",
+            "cache-auth-stale",
+            "quic-post-handshake-auth",
+        )
+    )
+    planned = (
+        [("targeted", i) for i in targeted] + [("repair", i) for i in tasks]
+        if recovery
+        else [("pool20", i) for i in SMOKE]
+        + [("pool20", i) for i in tasks if i not in SMOKE]
+        + [("pool60", i) for i in PAIRED]
+    )
     frozen = dict(
         revision="real-e2e-quality-pilot-1",
         head=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
@@ -233,17 +263,18 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref)
         rubric_sha256=sha(DATA / "PRIMARY_DOMAIN_DATASET_VNEXT/core-development/rubric.json"),
         human_labels=0,
         independent_test=0,
-        planned=[dict(arm="pool20", **r) for r in inputs] + [dict(arm="pool60", **tasks[i]) for i in PAIRED],
+        planned=[dict(arm=arm, **tasks[cid]) for arm, cid in planned],
+        recovery_candidate=recovery,
         smoke=SMOKE,
         candidate=PAIRED,
-        maximum_logical_cases=41,
-        owner_ceiling=44,
+        maximum_logical_cases=len(planned),
+        owner_ceiling=120 if recovery else 44,
         generation_requests=180,
         judge_requests=30,
         owner_judge_ceiling=44,
         total_cny="50",
         per_logical_generation_requests=8,
-        deadline_hours=8,
+        deadline_hours=24 if recovery else 8,
         no_retries=True,
         defaults=dict(
             pool=20,
@@ -304,14 +335,20 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref)
         context_max_bytes=65536,
     )
     store.write("execution-limits", limits)
+    grant_now = datetime.now(timezone.utc)
     budget = PilotBudget(
         store.root / "budget",
-        CampaignGrant(
+        (RecoveryCampaignGrant if recovery else CampaignGrant)(
+            **(
+                dict(owner_request_sha256=sha(RUN / "owner-request.txt"), issued_at=grant_now)
+                if recovery
+                else {}
+            ),
             id="real-e2e-" + uuid4().hex,
             manifest_sha256=digest(frozen),
             journal_directory=store.root / "budget",
             owned_database=owner.name,
-            expires_at=datetime.now(timezone.utc) + timedelta(hours=8),
+            expires_at=grant_now + timedelta(hours=24 if recovery else 8),
             rag_calls=180,
             judge_calls=30,
             input_tokens=5760000,
@@ -334,11 +371,6 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref)
 
     rows, stop, agent_runtime = [], None, None
     admitted = set()
-    planned = (
-        [("pool20", i) for i in SMOKE]
-        + [("pool20", i) for i in tasks if i not in SMOKE]
-        + [("pool60", i) for i in PAIRED]
-    )
     try:
         for arm, cid in planned:
             budget.active_case = arm + ":" + cid
@@ -365,7 +397,7 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref)
                     group.write("logical-result", row)
                     rows.append(row)
                     continue
-            assert budget.active_case not in admitted and len(admitted) < 41
+            assert budget.active_case not in admitted and len(admitted) < len(planned)
             admitted.add(budget.active_case)
             group.write(
                 "case-admission",
@@ -376,7 +408,7 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref)
                     started_at=datetime.now(timezone.utc).isoformat(),
                 ),
             )
-            config.structural_rerank_pool_size = 20 if arm == "pool20" else 60
+            config.structural_rerank_pool_size = 20 if arm in {"pool20", "targeted"} else 60
             started = time.perf_counter()
             resources_before = psutil.virtual_memory()._asdict()
             turns = None
@@ -384,13 +416,15 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref)
             try:
                 case = cases[cid]
                 if case.case_kind == "AGENT":
+                    from citeweave.agent_closure import RecoveryClosureTools
+
                     runtime = AgentService(
                         retriever=StructuralEvidenceRetriever(model=RecordingGateway()),
                         budget=budget,
                         source_identity=dict(manifest=digest(frozen), head=frozen["head"]),
                         identity_guard=guard,
-                        max_tasks=4,
-                        tools_factory=ClosureTools,
+                        max_tasks=8 if recovery else 4,
+                        tools_factory=RecoveryClosureTools if recovery else ClosureTools,
                         context_profile="a13-2048",
                     )
                     agent_runtime = runtime
@@ -407,7 +441,7 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref)
                             ),
                         )
                     )
-                    view, fresh = runtime.submit(workspace, request, "real-e2e-" + cid)
+                    view, fresh = runtime.submit(workspace, request, arm + "-" + cid)
                     assert fresh
                     runtime.execute(workspace, view.id)
                     view = runtime.read(workspace, view.id)
@@ -523,10 +557,15 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref)
         store.write("task-matrix", rows)
         from real_e2e_scoring import judge_campaign
 
-        judge_campaign(data, bindings, rows, store, budget, account, guard, mapping)
+        if recovery:
+            from quality_repair_judge import judge_campaign as recovery_judge
+
+            recovery_judge(data, rows, store, budget, account, guard)
+        else:
+            judge_campaign(data, bindings, rows, store, budget, account, guard, mapping)
         from real_e2e_browser import verify
 
-        verify(workspace, kb, rows, store, agent_runtime)
+        verify(workspace, kb, rows, store, agent_runtime, arm="repair" if recovery else "pool20")
     finally:
         config.structural_rerank_pool_size = 20
         store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))

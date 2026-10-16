@@ -13,7 +13,7 @@ from citeweave.api import create_app
 from citeweave.settings import ROOT
 
 
-def verify(workspace, kb, rows, store, agent_runtime):
+def verify(workspace, kb, rows, store, agent_runtime, *, arm="pool20"):
     token = secrets.token_urlsafe(36)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -33,7 +33,7 @@ def verify(workspace, kb, rows, store, agent_runtime):
         assert server.started
         rag = []
         for row in rows:
-            if row["arm"] != "pool20" or not row.get("turns"):
+            if row["arm"] != arm or not row.get("turns"):
                 continue
             if len(rag) >= 6 and len(row["turns"]) == 1:
                 continue
@@ -67,7 +67,7 @@ def verify(workspace, kb, rows, store, agent_runtime):
                             final_answer=r["actual_answer"],
                         )
                         for r in rows
-                        if "view" in r
+                        if "view" in r and r["arm"] == arm
                     ],
                 )
             ),

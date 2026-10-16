@@ -241,7 +241,22 @@ class ContextTools(ReadOnlyTools):
                 data=data,
             )
         )
-        if len(serialize_request(dict(role="tool", tool_call_id="context-bound", content=projected))) > 14000:
+        # Account for the actual research wire representation. Audit window IDs
+        # remain in the raw receipt; repeated sources and exact hashes are shared
+        # or derived. The next complete request still has its hard 32000 bound
+        # and ClosureTools' 4096 headroom / whole-span working-set selection.
+        from citeweave.agent_research import DerivedHashReuse
+
+        projected = DerivedHashReuse().project(
+            ToolResult(
+                call_id="context-bound",
+                tool="read_evidence_span",
+                status="OK",
+                validation="schema_and_scope_verified",
+                data=data,
+            )
+        )
+        if len(serialize_request(dict(role="tool", tool_call_id="context-bound", content=projected))) > 28000:
             raise CoreConflict("agent_context_serialization_bound")
         # Scope remains locked by the enclosing read transaction.
         if db.get(VersionRow, version.id).status != "READY":

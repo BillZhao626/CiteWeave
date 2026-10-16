@@ -48,6 +48,26 @@ class BudgetBlocked(ValueError):
     """Safe reason only; request content/credentials never belong in errors."""
 
 
+class RecoveryCampaignGrant(CampaignGrant):
+    """New explicit Owner authority; old grant validators and journals stay frozen."""
+
+    authority_revision: Literal["human-grounded-recovery-20261016"] = "human-grounded-recovery-20261016"
+    owner_request_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    issued_at: AwareDatetime
+    rag_calls: int = Field(gt=0, le=300, strict=True)
+    judge_calls: int = Field(ge=0, le=60, strict=True)
+
+    @model_validator(mode="after")
+    def owner_expiry(self):
+        from datetime import timedelta
+
+        if not self.issued_at < self.expires_at <= self.issued_at + timedelta(hours=24):
+            raise ValueError("recovery_authorization_window_exceeded")
+        if self.max_yuan > 50:
+            raise ValueError("recovery_owner_budget_exceeded")
+        return self
+
+
 class CampaignBudget:
     def __init__(self, root: Path, grant: CampaignGrant):
         self.root, self.grant = root.resolve(), grant

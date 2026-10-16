@@ -6,7 +6,8 @@ const { pathToFileURL, fileURLToPath } = require('node:url');
 const { chromium } = require('../apps/web/node_modules/@playwright/test');
 (async () => {
   const review = path.resolve(process.argv[2]), output = path.resolve(process.argv[3]);
-  const allowed = path.join(process.cwd(), '.runtime/evaluation/real-e2e-20261016') + path.sep;
+  const allowed = path.resolve(process.env.CW_E2E_RUN_ROOT || path.join(process.cwd(), '.runtime/evaluation/real-e2e-20261016')) + path.sep;
+  assert(allowed.startsWith(path.join(process.cwd(), '.runtime/evaluation') + path.sep));
   assert(review.startsWith(allowed) && output.startsWith(allowed) && !fs.existsSync(output));
   fs.mkdirSync(output, { recursive: true });
   const data = JSON.parse(fs.readFileSync(path.join(review,'review.json'),'utf8'));

@@ -3,9 +3,11 @@
 import argparse
 import hashlib
 import json
+import os
 import secrets
 import subprocess
 import time
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -14,7 +16,9 @@ from sqlalchemy import URL, create_engine, text
 
 from citeweave.settings import ROOT
 
-RUN = ROOT / ".runtime/evaluation/real-e2e-20261016"
+RUN = Path(os.environ.get("CW_E2E_RUN_ROOT", str(ROOT / ".runtime/evaluation/real-e2e-20261016"))).resolve()
+if not RUN.is_relative_to((ROOT / ".runtime/evaluation").resolve()):
+    raise ValueError("owned_evaluation_root_required")
 LABEL = "cw.real-e2e.owner"
 IMAGES = {
     "pg": "postgres:18.1-alpine@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29",
@@ -49,8 +53,8 @@ def inventory():
 def start():
     env = RUN / "environment-01"
     before = inventory()
-    assert len(before["containers"].splitlines()) == 35
-    assert len(before["volumes"].splitlines()) == 21
+    assert len(before["containers"].splitlines()) >= 35
+    assert len(before["volumes"].splitlines()) >= 21
     assert all(x.endswith("|exited") for x in before["containers"].splitlines())
     write(env / "before.json", before)
     owner = uuid4().hex

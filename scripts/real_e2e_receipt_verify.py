@@ -17,7 +17,8 @@ def main():
     rows = load(root / "task-matrix.json")
     recovery = RUN / "judge-geometry-02"
     budget = load((recovery if (recovery / "budget-final.json").exists() else root) / "budget-final.json")
-    assert len(rows) == len(manifest["planned"]) == 41
+    assert len(rows) == len(manifest["planned"])
+    assert len(rows) == (43 if manifest.get("recovery_candidate") else 41)
     expected = {(r["arm"], r["case_id"]) for r in manifest["planned"]}
     assert {(r["arm"], r["case_id"]) for r in rows} == expected
     reservations = [r for r in budget["journal"] if r["kind"] == "RESERVED"]

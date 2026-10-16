@@ -232,7 +232,7 @@ def review_plan(data, case, row, rubric, prompt):
         actual = [
             dict(role="ACTUAL_AGENT_OBSERVATION_SENT_ONWARD", message=m)
             for m in last_request["body"]["messages"]
-            if m["role"] in {"tool", "assistant", "system"}
+            if m["role"] in {"tool", "assistant", "system", "user"}
         ]
         actual.append(dict(role="ACTUAL_FINAL_CITATIONS", cited=True, citations=citations))
     ji = JudgeInput(

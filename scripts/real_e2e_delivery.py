@@ -122,6 +122,15 @@ def collect():
     ai = load(RUN / "ai-review.json") if (RUN / "ai-review.json").exists() else {}
     source_ids = {s["raw_sha256"]: s["source_id"] for s in load(RUN / "sources.json")}
     records = []
+    previous = {}
+    owner_decisions = {}
+    if manifest.get("recovery_candidate"):
+        prior_root = ROOT / ".runtime/evaluation/real-e2e-20261016/execution-01"
+        previous = {r["case_id"]: r for r in load(prior_root / "task-matrix.json") if r["arm"] == "pool20"}
+        owner_decisions = {
+            r["original_case"]["task"]["id"]: r
+            for r in load(RUN / "owner-decisions/decisions.json")["receipts"]
+        }
     for planned in manifest["planned"]:
         key = planned["arm"], planned["case_id"]
         row = actual.get(
@@ -194,6 +203,12 @@ def collect():
             strict_pack_coverage=coverage(row, strict),
             derivative_pack_coverage=coverage(row, projected),
         )
+        if manifest.get("recovery_candidate"):
+            record.update(
+                previous_execution=previous[key[1]],
+                owner_decision=owner_decisions.get(key[1]),
+                comparison_status="EXPOSED_DEVELOPMENT_PROVISIONAL / SAME_FROZEN_QUESTION_AND_SOURCE_BYTES / NEW_PRODUCT_UUIDS",
+            )
         records.append(record)
     budget = load((recovery if (recovery / "budget-final.json").exists() else root) / "budget-final.json")
     return dict(
@@ -271,6 +286,12 @@ def export(out):
     for p in files:
         if p.exists():
             shutil.copyfile(p, raw_dir / p.name)
+    if packet["manifest"].get("recovery_candidate"):
+        old = ROOT / ".runtime/evaluation/real-e2e-20261016/review-02/receipts"
+        # Historical review receipts are an already authorized publication
+        # allowlist. Credentials/configuration were never included there.
+        shutil.copytree(old, raw_dir / "historical-pilot")
+        shutil.copytree(RUN / "owner-decisions", raw_dir / "owner-decisions")
     sources = out / "sources"
     sources.mkdir()
     for row in load(RUN / "sources.json"):
@@ -336,6 +357,17 @@ def export(out):
         cards.append(
             f'<article id="{key}"><h2>{html.escape(key)}</h2><p class="status">{html.escape(row["status"])} · HUMAN_PENDING</p><h3>原问题</h3><p class="question">{html.escape(row["input"]["model_input"]["question"])}</p><h3>实际模型最终答案</h3><pre class="answer">{html.escape(answer_text)}</pre><h3>实际引用原文</h3><ul>{citation_html or "<li>无已接受的引用；原始尝试见完整记录。</li>"}</ul><h3>必要方面与开发诊断</h3><pre>{html.escape(brief)}</pre><p>{links}</p><details><summary>完整实际执行、证据、上下文、工具与评分记录</summary><pre class="full-record">{html.escape(full)}</pre></details></article>'
         )
+        if record.get("previous_execution"):
+            old_answer = record["previous_execution"].get("actual_answer")
+            old_text = old_answer.get("text") if isinstance(old_answer, dict) else old_answer
+            old_text = old_text or "[No accepted historical final; exact failed execution in full record.]"
+            cards[-1] = cards[-1].replace(
+                "<h3>实际模型最终答案</h3>",
+                "<h3>冻结历史实际答案</h3><pre>"
+                + html.escape(old_text)
+                + "</pre><h3>新版本实际模型最终答案</h3>",
+            )
+            text.append("### 冻结历史实际答案\n" + old_text + "\n")
         text += [
             f"\n## {key} — {row['status']}\n",
             "### 原问题\n" + row["input"]["model_input"]["question"] + "\n",
@@ -386,9 +418,21 @@ def export(out):
         + "。发布建议NO-GO；主质量完整成功的执行上限20/32=62.5%。</p>"
         + "<p>Judge：10 SCORED / 4 INVALID / 11 BLOCKED / 16 NOT_RUN；14次实际请求中1次UNKNOWN触发停止，未重发。全部Human待审，独立Test 0。</p>"
     )
+    if packet["manifest"].get("recovery_candidate"):
+        full = [r for r in packet["records"] if r["actual"]["arm"] == "repair"]
+        targeted = [r for r in packet["records"] if r["actual"]["arm"] == "targeted"]
+        header = (
+            "<p><strong>冻结历史20/33 Accepted；新完整33题："
+            + html.escape(str(dict(Counter(r["actual"]["status"] for r in full))))
+            + "；独立定向10题："
+            + html.escape(str(dict(Counter(r["actual"]["status"] for r in targeted))))
+            + "。</strong></p>"
+        )
+        header += "<p>Accepted是执行结果，语义质量PROVISIONAL；Human 0、独立Test 0，正式发布NO-GO。五项Owner候选和原Gold分别保留；STOP_SENDING修订题未替代冻结33题。</p>"
+        header += "<p>新Judge按完整单位分母有界切批，未评分批次保留NOT_RUN；历史UNKNOWN不重发。各批实际结果见完整记录。</p>"
     bound = json.dumps(packet, ensure_ascii=False, separators=(",", ":"))
     content = (
-        f'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CiteWeave 真实答案审核</title><style>{style}</style><body><h1>CiteWeave 真实答案审核</h1><p>开发级暂定结果；失败、未运行和缺失评价均保留。</p>{header}<details><summary>全部41位置的执行汇总</summary><pre>{html.escape(json.dumps(summary, ensure_ascii=False, indent=2))}</pre></details><nav><a href="review.md">完整 Markdown</a> · <a href="review.json">结构 JSON</a> · <a href="human-decisions.csv">人工决定表</a> · <a href="HUMAN_REVIEW_README.md">审核步骤</a> · <a href="hashes.json">Hash manifest</a></nav>'
+        f'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CiteWeave 真实答案审核</title><style>{style}</style><body><h1>CiteWeave 真实答案审核</h1><p>开发级暂定结果；失败、未运行和缺失评价均保留。</p>{header}<details><summary>全部{len(packet["records"])}位置的执行汇总</summary><pre>{html.escape(json.dumps(summary, ensure_ascii=False, indent=2))}</pre></details><nav><a href="review.md">完整 Markdown</a> · <a href="review.json">结构 JSON</a> · <a href="human-decisions.csv">人工决定表</a> · <a href="HUMAN_REVIEW_README.md">审核步骤</a> · <a href="hashes.json">Hash manifest</a></nav>'
         + "".join(cards)
         + f'<details id="bound-receipt"><summary>同批完整结构收据</summary><pre>{html.escape(bound)}</pre></details></body></html>'
     )

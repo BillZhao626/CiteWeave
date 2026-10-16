@@ -79,6 +79,7 @@ def project_mqtt(mapping):
         row.update(status="VERIFIED", reason="explicit_nonsemantic_margin_projection_v1")
     for cid, case in derivative["cases"].items():
         old = mapping["cases"][cid]
+        assert all(derivative["ranges"][rid]["status"] == "VERIFIED" for rid in case["range_ids"])
         excluded = {
             (
                 r["exact_product_piece"]["source_id"],
@@ -100,6 +101,8 @@ def project_mqtt(mapping):
             assert all(g["alternatives"])
         case.update(status="VERIFIED", blocked_ranges=[], strict_original_status=old["status"])
     assert len(removed) == 45
+    derivative["revision"] = "real-precision-mapping-mqtt-margin-v1"
+    derivative["status_counts"] = {"VERIFIED": len(derivative["ranges"])}
     return dict(
         revision="mqtt-nonsemantic-margin-score-projection-v1",
         original_mapping_sha256=digest(mapping),

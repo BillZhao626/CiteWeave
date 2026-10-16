@@ -122,6 +122,7 @@ def collect():
     ai = load(RUN / "ai-review.json") if (RUN / "ai-review.json").exists() else {}
     source_ids = {s["raw_sha256"]: s["source_id"] for s in load(RUN / "sources.json")}
     records = []
+    frozen_cases = dict(cases)
     previous = {}
     owner_decisions = {}
     if manifest.get("recovery_candidate"):
@@ -133,6 +134,10 @@ def collect():
         owner_decisions = {
             r["original_case"]["task"]["id"]: r for r in load(decisions_root / "decisions.json")["receipts"]
         }
+        updated = load_preparation(decisions_root / "candidate-dataset.json")
+        for candidate in updated.cases:
+            if candidate.task.id in cases and cases[candidate.task.id].task == candidate.task:
+                cases[candidate.task.id] = candidate
     for planned in manifest["planned"]:
         key = planned["arm"], planned["case_id"]
         row = actual.get(
@@ -208,6 +213,7 @@ def collect():
         if manifest.get("recovery_candidate"):
             record.update(
                 previous_execution=previous[key[1]],
+                frozen_gold=frozen_cases[key[1]].gold.model_dump(mode="json"),
                 owner_decision=owner_decisions.get(key[1]),
                 comparison_status="EXPOSED_DEVELOPMENT_PROVISIONAL / SAME_FROZEN_QUESTION_AND_SOURCE_BYTES / NEW_PRODUCT_UUIDS",
             )

@@ -1,4 +1,136 @@
-# Current task — Real E2E Quality Pilot (2026-10-16)
+# Current task — Human-Grounded Quality Recovery (2026-10-16 to 17)
+
+**GENERALIZED_REPAIR_PARTIAL / DEVELOPMENT_EXECUTION_RECOVERED /
+HUMAN_CERTIFICATION_PENDING / NO-GO_FOR_FORMAL_QUALITY_RELEASE.**
+Local branch `codex/v03-human-grounded-quality-repair`, base `a530c23`.
+Paid source heads in order: `dcc52af`, `c0f39ff`, `203f62a`, `657f7a2`.
+Final delivery source: `80b9398`; report/state handoff commit follows separately.
+Final delivery commits follow those paid heads; no runtime change after the last
+paid execution. No push, merge, tag, release, publication, business migration or
+default activation. All candidate profiles remain opt-in.
+
+## Reports and exact review
+
+[Owner decisions](docs/OWNER_DECISION_IMPLEMENTATION.md),
+[root causes](docs/GENERALIZED_FAILURE_ROOT_CAUSE.md),
+[changes](docs/QUALITY_REPAIR_CHANGELOG.md),
+[all33 comparison](docs/REAL_E2E_REPAIR_COMPARISON.md),
+[answer quality](docs/ANSWER_QUALITY_DELTA.md),
+[Agent](docs/AGENT_RUNTIME_RECOVERY.md),
+[Judge](docs/JUDGE_RELIABILITY_REPORT.md),
+[decision](docs/V030_QUALITY_RECOVERY_DECISION.md),
+[state](docs/QUALITY_RECOVERY_STATE.json), ADR0058.
+
+Ignored private root: `.runtime/evaluation/quality-repair-20261016/`.
+`review-07/` is the final HUMAN_REVIEW_DELTA_PACK: HTML, full readable Markdown,
+structured JSON, hash manifest and portable ZIP, all120 positions from all four
+executions. HTML contains exact actual sent inputs, answers, contexts and traces;
+complete per-record JSON also retains API readbacks and audit geometry. Reference
+Gold/source reading is separately identified, never substituted for model context.
+Original and extracted browser checks both cover120 positions/1632 relative links,
+external0; desktop/mobile screenshots inspected. Independent Markdown/JSON identity,
+3993 member hashes, extraction and deterministic ZIP rebuild are verified by
+`review-07-validation.json`. Failed export/browser attempts03/04/05 remain retained. Verified review-06 is also retained; review-07 changes only Markdown placement of old answers inside their matching task headings.
+104 blank Core forms are prepared post hoc;16 positions remain unprepared
+(13 no accepted final,3 original D3 scope/Gold mismatches). Human answers0,
+formal Human Gold approvals0, Judge calibration pairs0, independent Test0.
+
+## Actual execution and quality
+
+- Frozen original33:20 Accepted/4 FAILED/8 UNKNOWN/1 BLOCKED.
+  First full33:31 legal finals; second fully fresh33:28; third latest full33:31
+  (single22/24,multi4/4,Agent4/4,governance1/1;1 Run UNKNOWN,1 FAILED).
+  Third round reuses20 actual validated independent single-turn interpretations,
+  retaining typed turn_task and repeating Core validation. Other5 singles, all4
+  multi-turn prefixes and all4 Agent loops use fresh model paths. All33 have new
+  retrieval/generation or autonomous tool execution. This is not33 fresh
+  Interpreter calls or a comparable complete E2E latency cohort.
+- Fourth execution:one fresh key-discard citation candidate ACCEPTED, raw already
+  canonical/0 live transformations. Do not replace the third-round UNKNOWN and
+  claim32/33. Full33 on this final citation profile is NOT_RUN. Exact old raw with
+  identical actual Pack has6 provider-free presentation transformations; old
+  state stays UNKNOWN. MQTT expiry's single provider-free repeat passes1457ms;
+  original retrieval timeout stays FAILED and its cause is NOT_DETERMINED.
+- All eight original interpretation UNKNOWN cases have at least one fresh
+  successful recovery. Latest whole-task result7/8, with MQTT failing later
+  retrieval. All original historical states remain frozen.
+- Across20 Agent loops:14 COMPLETED/6 FAILED,74 native decisions,93 tools85 OK/
+  8 ERROR(6 atom/2 token bounds). Latest4/4 COMPLETE is execution, not full semantic
+  correctness. New accepted live Agent finals use0 syntax/citation transforms;
+  narrower transformation mechanisms have deterministic/actual-raw checks.
+- Latest33 nonblind hash-bound AI notes:6 PASS/17 PARTIAL/7 FAIL/3 UNSURE; separate
+  supplemental1 PASS. No formal correctness/support/F1. Owner candidate changes
+  mean old AI2 PASS and new6 PASS are not directly comparable scores. Frozen
+  reference range matching on19 comparable actual Packs(D3 excluded):13/54 to
+  24/54, not semantic completeness. Eight of ten old fixed refusals now give
+  substantive supported subsets; zero-window and simultaneous-open remain.
+  Latest full33 has six fixed refusals. Missing clauses, 0-RTT/qualified-no-cache
+  contradictions and client/peer stream-type confusion remain material P1 gaps.
+- Owner D1/D2/D4/D5 are new same-Task provisional Gold candidates; D3 has a new
+  sender Task NOT_RUN, never substituted into original33. D2 precedence requires
+  Human adjudication; sender Gold never penalizes original receiver wording.
+- Judge60 complete calls:24 SCORED/36 INVALID/77 NOT_RUN batches of137 planned;
+  whole plans1 SCORED/18 PARTIAL/14 NOT_RUN. Max input28392/output1093; no new
+  length failure, but metric/unit identity is unreliable. Later exact identity
+  template is provider-free only, live stability NOT_VERIFIED after cap.
+
+## Authority, source and verification
+
+- Independent50CNY/300 generation-related/60Judge/120logical/24h authority binds
+  the verbatim request hash. Original issued UTC2026-10-16T16:35:07.106629Z;
+  expiry2026-10-17T16:35:07.106629Z unchanged. Final120/120 logical,296/300 gen,
+  60/60Judge;356 Provider COMPLETED, new transport UNKNOWN0. LOGICAL_AND_JUDGE
+  caps exhausted: NO AUTOMATIC PAID RESTART despite4 unused generation calls,
+  money or time. Old balances/UNKNOWN are not reused. Run UNKNOWN from completed
+  rejected content is separately recorded and does not reset Provider safety.
+- Input1897739/output113949; completed estimate1.65509292CNY, conservative
+  reservations12.847150CNY, actual bill UNAVAILABLE. Accepted single-product
+  p50/p95 first7860/9330ms(n23), second7329/8013(n21), third5651/8162(n22).
+  Intent reuse and different accepted cohorts prohibit a full-E2E speedup claim.
+- Versioned profiles include relevance-v5/v6, answer-quality-recovery-v2/v3,
+  working-set-table-v2, optional Agent final presentation/syntax recovery and
+  RAG observed-groups-v1. Exact DeepSeek model, prompts, settings, source hashes,
+  native wire and usage are in each manifest and actual request. Agent4 decisions/
+  6 tools, whole request32000+4096headroom,64atoms/6000quote bytes stay bounded.
+  Scope/version/quote/UNKNOWN/READY guards and API/schema/defaults are unchanged.
+- Final configured9 gates08 PASS:1542 offline/494 deselected(including2 protected
+  readers),74 frontend. Latest focused123 PASS and owned-PG54 PASS. Actual owned
+  PG/API/UI read-only checks cover RAG and Agent. Mock/synthetic controls are not
+  semantic scores; no real production Celery queue journey is claimed.
+  Earlier failed tests, wrong file-name attempts, missing-integration-flag33 skips,
+  Judge preparation failure, browser/export failures and obsolete extra release
+  identity failure remain retained. Corrected required gates pass. Final offline
+  suite retains two dependency deprecation warnings (Starlette/httpx and AnyIO
+  BlockingPortal). The post-gate Markdown placement correction also passes
+  targeted exporter lint/format and the repeated full artifact verification.
+- Historical3734 files, frozen second-execution1628 files and8 original PDFs
+  match exact hashes. Critical code/prompts match paid commits with explicit
+  Windows LF/CRLF variants. One pre-existing Git-ignored nonexecuted portfolio
+  helper is unchanged/hash-bound only, absent from those commits/publication.
+  Initial cached harness predates UI hook; first UI was separately verified on
+  an owned restore. Receipt audit verifies120 positions/282 SSE DONE identities/
+  74 native decisions and parent hash chains, not vendor billing or HTTP EOF.
+- Known configured-secret scan:3671 exported/new-source UTF8 text files,
+  matching0. No protected Test/审计私有 or unrelated old data opened; unknown keys
+  and binary contents are not certified. Review remains private/Git-ignored.
+
+## Resource closure and next work
+
+Owned UUID databases0/Qdrant collections0 were directly verified before stopping.
+Historical37 containers/23 volumes exact final-stopped; new2/2 retained stopped,
+total39/25. Owned model PIDs/listener18081 absent; Docker Desktop/backend process
+identities absent. Desktop status API after stop is UNAVAILABLE, not a running
+health claim. Three restore cleanup receipts plus initial final-zero proof exist.
+Historical business DB recovery remains PARTIALLY_VERIFIED; owned restores do
+not certify unrelated databases. No resource restart is needed for delivery.
+
+Next: real Human review of bound forms/D2/D3, independent Test custody, finite
+retrieval/answer-condition/Judge identity repairs and a newly authorized precise
+full33 validation of the final profile. No new paid execution is authorized by
+this handoff. v0.4 M0/M1 scope/spec preparation may proceed within its existing
+bounded contract; no release/default promotion or broader quality claim.
+
+# Previous task — Real E2E Quality Pilot (2026-10-16)
 
 **REAL_E2E_PILOT_EXECUTED / HUMAN_SCORING_PENDING / SCIENTIFIC_QUALITY_PENDING.**
 **NO-GO_FOR_FORMAL_QUALITY_RELEASE.** Local `codex/v03-evaluation-dataset-recovery`;

@@ -1,37 +1,43 @@
-# Generalized failures and causal evidence
+# Generalized root causes and actual boundaries
 
-Base: `a530c23`; engineering branch `codex/v03-human-grounded-quality-repair`.
-Historical 33-task pilot remains immutable: 20 Accepted, 4 Failed, 8 Unknown,
-1 Blocked. The eight Run UNKNOWNs followed completed Provider observations and
-invalid interpretation drafts; they are distinct from the later unresolved
-Judge transport, which is never resent.
+Base a530c23; original pilot/source/Gold are frozen. Known complete but locally rejected Run UNKNOWN is distinct from Provider transport UNKNOWN. The historical Judge UNKNOWN is never resent.
 
-| Observed failure | Root cause and evidence | General invariant / implementation | Verification boundary |
-| --- | --- | --- | --- |
-| Five signal_conflict UNKNOWNs | Raw interpretation outputs split current compound questions into multiple persistent task facts. The core correctly rejects competing signals. The actual pilot used relevance-v1. | Reuse separate current turn_task and literal history catalogue; relevance-v5 explicitly preserves the full compound instruction, limits persistent signals and avoids redundant current task facts. Existing conflict guards remain. | Compound protocol/material questions, true competing signals and existing role/provenance controls; real verification ongoing. |
-| Two quote_occurrence UNKNOWNs | GOAWAY draft adds a word absent from the question; source governance draft requests a nonexistent third occurrence. Neither is safe to repair by guessing meaning. | Exact literal/occurrence instructions, omit unsupported redundant facts. No fuzzy quote matching or semantic rewriting of rejected drafts. | Existing exact origin/occurrence tests and new compound instruction tests; new actual outputs required. |
-| Correction unavailable UNKNOWN | Draft refers to a correction item when the required active StateItem identity is unavailable. Current instruction and persistent StateItem correction were conflated. | Reuse typed turn instruction and explicit correction namespaces/catalogue. Current task changes need not fabricate state corrections. | Unavailable correction, forged origin, superseded state and scope controls remain rejecting. |
-| Stream-limit prefix Blocked | Raw draft labels a topic shift while inheriting the obsolete direction it is meant to discard. | Distinguish independent restatement from actual inherited dependency; retain rejection of true shift/inheritance conflicts. | Original prefix retained; real closed-loop regression must verify current behavior. |
-| Two Agent tool_scope_denied | Existing read-only replay independently identifies agent_context_serialization_bound. Adapter catches all CoreConflict as scope rejection. Compact table still repeats exact quote hashes/audit material under an unrelated per-observation limit. | Measure the actual derived-hash observation, retain quote/atom/window/token bounds and complete-request headroom. Classify internal bounds as ERROR. Roll back remembered citations on failed reads. | Budget vs authorization negative controls and exact observation reconstruction; tool success alone is not final completion. |
-| Two Agent CITATION_ID_INVALID | Raw final answers use parenthesized E-label groups while declaring actual observed IDs; strict inline parser rejects presentation. | Opt-in normalization of whole, unambiguous label groups within the actually observed and currently visible whitelist. Preserve raw text, replacements and immutable evidence/version identities. | Unknown, malformed, ambiguous, wrong-version and omitted-label controls. Final trace replay checks observed excerpt identity. |
-| Evidence present before RRF but missing in Pack | Previous exact trace attribution establishes RRF pool truncation for several necessary ranges, plus distinct initial-union gaps. | Evaluate existing pool60 candidate without changing defaults or injecting Gold into selection. Whole atoms and existing physical/semantic boundaries remain authoritative. | New actual Pack coverage is diagnostic; coverage is not semantic support. Initial-union gaps are not fixed merely by enlarging the pool. |
-| Ten fixed refusals and RTT contradiction | Several actual Packs support subsets despite whole-question refusal. RTT opening and explanation contradict. | Reuse versioned consistency prompt: preserve supported subsets, state specific gaps, reconcile conclusion/conditions/strength before output. No extra reflection loop or forced guessing. | Actual answer comparison required; test counts and Accepted do not establish correctness. |
-| Judge blocked/length-invalid | Redundant bounding boxes dominate inputs; full metric × claim output exceeds 4096 tokens. Historical first geometry-reduced call reaches output length and remains UNKNOWN. | Reversible geometry projection and disjoint bounded metric/unit batches with full output/context/source references. Preserve missing batches in the denominator and source-reference vs actual-context separation. | Deterministic denominator/immutability tests; new actual scoring stability remains separate from Human calibration. |
-| Gold scope/role problems | Five Owner decisions distinguish question scope, sender/receiver direction and disputed source rules. | Five versioned candidates through existing contracts; no wholesale dataset rebuild or invented Human approval. | See OWNER_DECISION_IMPLEMENTATION; disputed normative precedence remains Human pending. |
+| Failure | Verified cause / general repair | Actual boundary |
+| --- | --- | --- |
+| Five signal conflicts | Raw v1 drafts split compound current questions into competing persistent tasks. v5/v6 keep a full separate turn_task, exact typed catalogue and minimal independent facts. | Existing conflicts, scope, history and StateItem guards remain. First fresh regression recovered all eight old interpretation failures; later fresh failures/variability remain preserved. |
+| Two quote occurrence errors | Added words/nonexistent occurrence indexes are absent from the original literal. | No fuzzy guessing. v6 fresh GOAWAY and Final Size passed; redundant current literals minimized. |
+| Correction identity / shifted inheritance | Current instruction changes were conflated with active StateItem corrections or obsolete context. | Active correction namespace and actual dependency stay required. Fresh third-round four closed-loop multi-turns completed. |
+| Internal Agent bounds called scope denial | Broad CoreConflict catch misclassified actual serialization bounds. Redundant hash/geometry/audit metadata inflated observations. | Explicit ERROR codes, actual-wire accounting, citation rollback, reversible working set and finite recovery; scope denial remains terminal. Latest4/4 Agent complete, but internal budget8 ERRORs across20 loops remain visible. |
+| Equivalent Agent citation groups | Parenthesized observed E lists failed the strict inline parser. | Unique currently visible whitelist conversion only; arrays/unknown/omitted/ambiguous labels stay strict. Failed historical states unchanged. |
+| New inner-JSON raw whitespace | Second-round finals contain literal LF inside JSON strings despite native json_object mode. | Opt-in escape only LF/CR/TAB with exact decoded identity and character/hash audit; no syntax guessing. New live third-round finals needed0 such transforms, so live transformation branch is not claimed exercised. |
+| New RAG parenthesized citations | Third-round key-discard raw answer is supported but uses fullwidth E groups; RAG had no opt-in equivalent converter. | Same strict helper added with pre-dispatch audit-sink requirement and exact Pack whitelist. Six old-raw transformations verified provider-free; fresh probe accepted with0 transforms. Full33 for this final candidate NOT_RUN. |
+| Acquired evidence lost in Agent working set | First persistent-congestion trace acquires formula/definition then omits them from final context, with7393 metadata bytes. | Exact derived hashes/audit references, observed expression/continuation/definition grouping and example context. Conditional255ms calculation improves; general normative coefficient attribution still needs review. |
+| Necessary RAG clauses missing | Actual dense/BM25/RRF/BGE/Pack traces show both truncation and initial-recall gaps. | pool60/paragraph candidates are default-off. Frozen-range matching improves on comparable pairs, not semantic support. FIN/RST, RTT delay/min_rtt, PTO loss and other clauses remain missing. |
+| Refusal / role / contradiction | Some supported subsets became whole refusals; some new answers contradict their own rules or apply peer parameters to the wrong actor. | Versioned prompts support conditional premises and scoped partial answers, but 0-RTT, qualified no-cache and stream-type defects remain real P1 gaps. No generic semantic immunity claim. |
+| Judge geometry/output budget | Old geometry-heavy output reached length limit and UNKNOWN. | New60 calls all complete, max28392 input/1093 output.24 SCORED/36 INVALID; wrong metrics/IDs remain. Later exact batch template is provider-free only after cap. |
+| Gold direction/scope | Five real Owner decisions change candidate boundaries, not formal Human approval. | Four same-Task candidates and one new sender Task. D3 original is not scored against sender Gold; D2 precedence pending. |
 
-The new grant is independent and bound to the new Owner request, using a
-conservative 24-hour issuance window. Old grant validation, journals, reservations,
-UNKNOWNs and safety stops remain unchanged. New unresolved transport still stops
-the campaign. New code never treats a supplied source excerpt as a tool permission.
+## Eight original interpretation UNKNOWNs
 
-Initial verification: 120 focused checks, 16 current quality controls, 29 latest
-closure/quality checks and 43 real owned-PG checks passed. These use original
-synthetic fixtures for deterministic logic; they do not establish semantic quality.
-Configured nine gates passed with 1506 offline tests and 74 frontend tests;
-492 integration tests were deselected, including the protected readers. The extra
-check_release invocation hit a pre-existing obsolete release identity in
-FINAL_OWNER_GOLD_DECISION; that failed receipt is retained.
+| 原UNKNOWN | 原因 | 第一轮 | 第二轮 | 第三轮 |
+| --- | --- | --- | --- | --- |
+| cw-primary-h3-goaway-retry | interpretation_format_quote_occurrence | ACCEPTED | UNKNOWN | ACCEPTED |
+| cw-primary-cache-qualified-no-cache | interpretation_signal_conflict | ACCEPTED | ACCEPTED | ACCEPTED |
+| cw-primary-tcp-version-source-identity | interpretation_format_quote_occurrence | ACCEPTED | ACCEPTED | ACCEPTED |
+| cw-primary-quic-migration-confirmation | interpretation_signal_conflict | ACCEPTED | ACCEPTED | ACCEPTED |
+| cw-primary-quic-stream-order | interpretation_signal_conflict | ACCEPTED | ACCEPTED | ACCEPTED |
+| cw-primary-tcp-effective-mss | interpretation_signal_conflict | ACCEPTED | ACCEPTED | ACCEPTED |
+| cw-primary-cache-must-understand | interpretation_correction_unavailable | ACCEPTED | ACCEPTED | ACCEPTED |
+| cw-primary-mqtt-expiry-separation | interpretation_signal_conflict | ACCEPTED | ACCEPTED | FAILED |
 
-Real campaign status at initial authoring: 8/8 sources READY, fresh grant issued,
-10 targeted + frozen 33 tasks in progress. This document does not yet mark any
-P0 real-E2E exit condition complete.
+All eight have at least one fresh successful recovery. Latest whole-task result is7/8 lawful, with MQTT expiry failing later retrieval before generation. Several third-round single intents are reused and revalidated, not new Interpreter calls. Old UNKNOWNs remain immutable; this is not proof of universal interpreter reliability.
+
+## Verification and remaining risk
+
+Negative and cross-domain controls cover actual origins, competing signals, changed scope/questions, unknown/ambiguous/omitted citations, invalid JSON, exact quote/page identity and finite budget recovery. Own PostgreSQL checks use original synthetic fixtures and mock Provider controls; actual development runs use DeepSeek. No queue delivery code changed and production Celery journey is not certified here.
+
+A third-round MQTT retrieval timed out locally after all E5/BGE calls completed; actual retrieval3851ms/product4018ms versus harness39965ms. A single provider-free profile repeated successfully at1457ms. Existing2-second binding accounting is a possible boundary, not an established unique cause or a reliability fix. No limit was enlarged or old failure rewritten.
+
+3734 historical/preserved files and1628 second-round frozen files hash-match;8 source PDFs match. Critical execution code/prompts match local commits with explicit Windows EOL variants. One pre-existing Git-ignored, nonexecuted portfolio helper in the broad source inventory is hash-bound only, not in those commits or publication. First harness UI caching limitation is separately recorded.
+
+All failures and skips remain. Extra check_release hit a pre-existing obsolete identity in FINAL_OWNER_GOLD_DECISION; two test file-name errors and fixture/schema expectation errors were corrected with failed logs retained. One owned-PG invocation omitted its integration flag and skipped33 tests; corrected runs passed real owned checks. Final configured gates and delivery verification are in HANDOFF; no test count substitutes for Human quality.

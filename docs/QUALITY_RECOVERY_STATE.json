@@ -1,0 +1,184 @@
+{
+  "revision": "v030-quality-recovery-1",
+  "status": "GENERALIZED_REPAIR_PARTIAL",
+  "formal_release": "NO-GO_FOR_FORMAL_QUALITY_RELEASE",
+  "human_certification": "PENDING",
+  "base_head": "a530c23",
+  "branch": "codex/v03-human-grounded-quality-repair",
+  "paid_heads": [
+    "dcc52af",
+    "c0f39ff",
+    "203f62a",
+    "657f7a2"
+  ],
+  "latest_full33": {
+    "execution": "execution-03",
+    "accepted": 31,
+    "single": 22,
+    "multi": 4,
+    "agent": 4,
+    "governance": 1,
+    "failed": 1,
+    "run_unknown": 1,
+    "interpretation_reused": 20,
+    "new_interpreter_single": 5,
+    "new_closed_loop_multi": 4,
+    "new_agent": 4
+  },
+  "last_all_fresh33": {
+    "execution": "execution-02",
+    "accepted": 28
+  },
+  "supplement": {
+    "execution": "execution-04",
+    "planned": 1,
+    "accepted": 1,
+    "new_live_citation_transformations": 0,
+    "prior_raw_provider_free_transformations": 6,
+    "full33_for_final_profile": "NOT_RUN"
+  },
+  "authority": {
+    "logical_tasks": 120,
+    "logical_limit": 120,
+    "generation_calls": 296,
+    "generation_limit": 300,
+    "judge_calls": 60,
+    "judge_limit": 60,
+    "original_expires_at": "2026-10-17T16:35:07.106629Z",
+    "stop_reason": "LOGICAL_AND_JUDGE_OWNER_CAPS_EXHAUSTED_NO_AUTOMATIC_RESTART",
+    "old_authority_reused": false,
+    "new_transport_unknown": 0,
+    "provider_completed": 356
+  },
+  "cost": {
+    "estimate_cny": "1.65509292",
+    "reservation_cny": "12.847150",
+    "bill": "UNAVAILABLE",
+    "input_tokens": 1897739,
+    "output_tokens": 113949
+  },
+  "quality": {
+    "ai_nonblind_provisional": {
+      "PASS": 6,
+      "PARTIAL": 17,
+      "FAIL": 7,
+      "UNSURE": 3
+    },
+    "ai_supplemental_pass": 1,
+    "human_answers": 0,
+    "formal_human_gold_approvals": 0,
+    "independent_test": 0,
+    "formal_task_success": null,
+    "formal_aspect_completeness": null,
+    "formal_cited_support": null,
+    "F1": null,
+    "same_revised_gold_old_all_output_rescoring": "NOT_DONE; old AI2PASS is not directly comparable to latest6PASS",
+    "frozen_reference_range_pairs": {
+      "n": 19,
+      "old": 13,
+      "new": 24,
+      "denominator": 54,
+      "D3_excluded": true,
+      "semantic_metric": false
+    }
+  },
+  "judge": {
+    "calls": 60,
+    "SCORED": 24,
+    "INVALID": 36,
+    "NOT_RUN_batches": 77,
+    "planned_batches": 137,
+    "whole_plans": {
+      "SCORED": 1,
+      "PARTIAL": 18,
+      "NOT_RUN": 14
+    },
+    "human_pairs": 0,
+    "new_identity_template": "PROVIDER_FREE_ONLY_NOT_LIVE_VERIFIED"
+  },
+  "owner_decisions": {
+    "version": 2,
+    "count": 5,
+    "status": "OWNER_CASE_DECISIONS_CONFIRMED_HUMAN_GOLD_APPROVAL_PENDING",
+    "D2": "PRECEDENCE_HUMAN_PENDING",
+    "D3": "NEW_SENDER_TASK_NOT_RUN_ORIGINAL_NOT_PENALIZED_WITH_SENDER_GOLD"
+  },
+  "tests": {
+    "configured_gates": "quality-repair-gates-08_ALL_9_PASS",
+    "prior_gates_06": "ALL_9_PASS",
+    "offline": 1542,
+    "deselected": 494,
+    "protected_readers_deselected": 2,
+    "frontend": 74,
+    "owned_pg_latest": 54,
+    "focused_latest": 123,
+    "synthetic_controls_not_quality_scores": true,
+    "post_gate_exporter_lint_format": "PASS",
+    "offline_dependency_warnings": 2
+  },
+  "resources": {
+    "owned_uuid_databases": 0,
+    "qdrant_collections": 0,
+    "owned_model_pids": 0,
+    "model_listeners": 0,
+    "historical_containers": 37,
+    "historical_volumes": 23,
+    "new_containers": 2,
+    "new_volumes": 2,
+    "total_containers": 39,
+    "total_volumes": 25,
+    "all_containers_stopped": true,
+    "desktop": "STOPPED_OBSERVED_PROCESSES_ABSENT_STATUS_API_UNAVAILABLE_AFTER_STOP",
+    "restore_cleanup_receipts": 3,
+    "initial_run_cleanup": "FINAL_OWNED_DB_AND_INDEX_ZERO_VERIFIED",
+    "historical_business_database_recovery": "PARTIALLY_VERIFIED"
+  },
+  "preservation": {
+    "historical_files": 3734,
+    "phase2_frozen_files": 1628,
+    "fixed_pdfs": 8,
+    "mismatches": 0,
+    "critical_source_committed": true,
+    "source_inventory_limitation": "one pre-existing Git-ignored nonexecuted helper is unchanged/hash-bound only"
+  },
+  "review": {
+    "path": ".runtime/evaluation/quality-repair-20261016/review-07",
+    "positions": 120,
+    "formats": [
+      "HTML",
+      "FULL_MARKDOWN",
+      "JSON",
+      "HASH_MANIFEST",
+      "PORTABLE_ZIP"
+    ],
+    "human_blank_core_forms": 104,
+    "missing_form_positions": 16,
+    "verification": "ORIGINAL_AND_EXTRACTED_BROWSER_FULL_MD_JSON_HASH_AND_DETERMINISTIC_ZIP_PASS",
+    "hash_members": 3993,
+    "browser_relative_links": 1632,
+    "external_requests": 0,
+    "portable_zip_sha256": "8b8ab0c1559bb2a2407e9c4f6f33da08d7218c9e8564325904811fe6689c54d5",
+    "validation_receipt": ".runtime/evaluation/quality-repair-20261016/review-07-validation.json",
+    "configured_secret_text_scan": "3671_FILES_0_MATCHES_KNOWN_VALUES_ONLY",
+    "failed_delivery_attempts_retained": true,
+    "prior_verified_pack_delta": "Only Markdown old-answer placement changed; all records, actual data and HTML byte-identical to review-06"
+  },
+  "unclosed": [
+    "missing RAG clauses and answerable whole refusals",
+    "0-RTT/qualified-no-cache contradiction",
+    "client/peer stream-type role error",
+    "new MQTT retrieval deadline failure; cause not determined",
+    "Judge identity output stability and Human calibration",
+    "full33 on final RAG citation candidate",
+    "formal Human Gold/answers and independent Test custody"
+  ],
+  "publication": {
+    "push": false,
+    "merge": false,
+    "tag": false,
+    "release": false,
+    "production_migration": false,
+    "default_activation": false
+  },
+  "delivery_source_head": "80b9398"
+}

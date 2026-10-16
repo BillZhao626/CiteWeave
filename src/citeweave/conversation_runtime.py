@@ -398,9 +398,33 @@ class ProductionGenerator:
 
     def generate(self, context):
         name = settings().telecom_answer_prompt
+        recover_presentation = settings().conversation_citation_presentation == "observed-groups-v1"
+        if recover_presentation:
+            from citeweave.generation_context import context_diagnostics_active
+
+            # This development adapter must retain its representation proof.
+            # No dispatch or silently normalized production final without it.
+            if not context_diagnostics_active():
+                raise CoreConflict("generation_citation_normalization_audit_required")
         prompt = (ROOT / "prompts" / f"{name}.txt").read_text(encoding="utf-8")
         value, receipt = self.calls.call("generation", generation_messages(context, prompt))
         try:
+            if recover_presentation:
+                import json
+
+                from citeweave.citation_normalization import normalize_observed_citations
+
+                original = value
+                value, changes = normalize_observed_citations(value, context.evidence.citations)
+                record_context_budget(
+                    stage="answer_representation",
+                    revision="observed-citation-presentation-v1",
+                    raw_answer=original,
+                    raw_answer_sha256=hashlib.sha256(original.encode()).hexdigest(),
+                    normalized_answer_sha256=hashlib.sha256(value.encode()).hexdigest(),
+                    transformations_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
+                    accepted=True,
+                )
             selected = validate_citations(value, context.evidence.citations)
         except ValueError as exc:
             # Completed output rejected locally; not a provider transport error.

@@ -1,8 +1,12 @@
 """Restore only this task's owned snapshot for a bounded second iteration."""
 
 import argparse
+import cProfile
 import hashlib
+import json
+import pstats
 import subprocess
+import time
 from uuid import UUID
 
 import httpx
@@ -24,9 +28,108 @@ from citeweave.settings import settings
 from citeweave.structural_ingestion import load_published
 
 
+def provider_free_probes(out, workspace, kb, bindings, inputs):
+    """One exact citation replay and one finite retrieval timing observation."""
+    from citeweave.answering import validate_citations
+    from citeweave.citation_normalization import normalize_observed_citations
+    from citeweave.conversation_contract import Scope
+    from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
+    from citeweave.conversation_models import ConversationRunRow
+    from citeweave.evaluation.foundation.live_observation import RecordingGateway
+    from citeweave.operational_trace import safe_error_code
+
+    config = settings()
+    config.structural_rerank_pool_size = 60
+    config.structural_fallback_paragraph_completion = True
+    config.structural_paragraph_budget_order = True
+    try:
+        for suffix in ("quic-key-discard-recovery", "mqtt-expiry-separation"):
+            cid = "cw-primary-" + suffix
+            row = next(r for r in inputs if r["case_id"] == cid)
+            scope = Scope(
+                kb_id=kb,
+                version_ids=tuple(
+                    UUID(b.document_version_id)
+                    for b in bindings
+                    if b.source.id in row["model_input"]["scope_source_ids"]
+                ),
+            )
+            profile = cProfile.Profile()
+            started = time.perf_counter()
+            result = dict(
+                case_id=cid, provider_calls=0, observation="PROVIDER_FREE_NOT_NEW_PRODUCT_EXECUTION"
+            )
+            try:
+                profile.enable()
+                material = StructuralEvidenceRetriever(model=RecordingGateway()).retrieve(
+                    workspace, scope, row["model_input"]["question"]
+                )
+                profile.disable()
+                result.update(
+                    status="COMPLETED",
+                    pack_sha256=digest(material.pack),
+                    evidence_ids=[s.evidence_id for s in material.pack.spans],
+                )
+                if suffix == "quic-key-discard-recovery":
+                    root = RUN / "execution-03/repair-v3" / cid
+                    original = load(root / "logical-result.json")
+                    turn = original["turns"][0]
+                    generated = next(p for p in turn["provider"] if p["purpose"] == "generation")
+                    wire = load(root / ("request-" + generated["call_id"] + ".json"))
+                    assert json.loads(material.pack.prompt_json) == json.loads(
+                        wire["messages"][1]["content"].split("\n", 1)[1]
+                    )
+                    pack = next(s for s in turn["component_traces"][0]["stages"] if s["stage"] == "pack")
+                    assert pack["evidence_ids"] == result["evidence_ids"]
+                    normalized, changes = normalize_observed_citations(generated["text"], material.citations)
+                    selected = validate_citations(normalized, material.citations)
+                    with transaction() as db:
+                        require_owned_database(db.connection())
+                        assert db.get(ConversationRunRow, UUID(turn["run_id"])).status == "UNKNOWN"
+                    result.update(
+                        replay="EXACT_ACTUAL_PACK_WHITELIST_ONLY; NOT_A_NEW_PROVIDER_RESPONSE",
+                        original_execution_sha256=digest(original),
+                        original_state="UNKNOWN_UNCHANGED",
+                        raw_answer=generated["text"],
+                        normalized_answer=normalized,
+                        transformations=changes,
+                        citations=[c.model_dump(mode="json") for c in selected],
+                    )
+            except Exception as exc:
+                result.update(
+                    status="FAILED", error_class=type(exc).__name__, safe_reason=safe_error_code(exc)
+                )
+            finally:
+                profile.disable()
+                profile.dump_stats(str(out / (suffix + ".pstats")))
+                stats = pstats.Stats(profile).get_stats_profile()
+                result.update(
+                    elapsed_ms=(time.perf_counter() - started) * 1000,
+                    function_timings=sorted(
+                        [
+                            dict(
+                                name=k,
+                                file=v.file_name,
+                                line=v.line_number,
+                                cumulative_seconds=v.cumtime,
+                                total_seconds=v.tottime,
+                            )
+                            for k, v in stats.func_profiles.items()
+                        ],
+                        key=lambda r: r["cumulative_seconds"],
+                        reverse=True,
+                    )[:30],
+                )
+                write(out / (suffix + "-provider-free.json"), result)
+    finally:
+        config.structural_rerank_pool_size = 20
+        config.structural_fallback_paragraph_completion = False
+        config.structural_paragraph_budget_order = False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--iteration", type=int, choices=(2, 3), default=2)
+    parser.add_argument("--iteration", type=int, choices=(2, 3, 4), default=2)
     number = parser.parse_args().iteration
     assert RUN.name == "quality-repair-20261016"
     out = RUN / f"restore-{number:02d}"
@@ -45,7 +148,7 @@ def main():
     config.qdrant_url = load(RUN / "environment-01/qdrant-owned.json")["url"]
     config.blob_root = RUN / "run-01/blobs"
     admin = load(RUN / "environment-01/test-admin.json")["CW_TEST_POSTGRES_ADMIN_URL"]
-    dump = RUN / ("restore-02/database.pgdump" if number == 3 else "run-01/database.pgdump")
+    dump = RUN / (f"restore-{number - 1:02d}/database.pgdump" if number >= 3 else "run-01/database.pgdump")
     dump_sha = hashlib.sha256(dump.read_bytes()).hexdigest()
     snapshots = load(RUN / "owned-index-snapshot-01/manifest.json")
     assert len(snapshots) == 8 and sum(r["count"] for r in snapshots) == 7546
@@ -198,6 +301,18 @@ def main():
                     reuse_case_ids=reusable,
                     reuse_execution="execution-02",
                     reuse_arm="repair-v2",
+                )
+            if number == 4:
+                provider_free_probes(out, workspace, kb, bindings, inputs)
+                options = dict(
+                    execution="execution-04",
+                    prior_executions=["execution-01", "execution-02", "execution-03"],
+                    primary_arm="citation-probe-v1",
+                    primary_only=True,
+                    case_ids=["cw-primary-quic-key-discard-recovery"],
+                    interpretation_contract="relevance-v6",
+                    answer_prompt="answer-quality-recovery-v3",
+                    citation_presentation="observed-groups-v1",
                 )
             campaign(
                 data,

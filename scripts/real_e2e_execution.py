@@ -232,6 +232,7 @@ def campaign(
             if iteration
             else "answer-telecom-consistency-v1"
         )
+        config.conversation_citation_presentation = options.get("citation_presentation", "strict-inline-v1")
     cases = {c.task.id: c for c in data.cases}
     tasks = {r["case_id"]: r for r in inputs}
     assert len(tasks) == 33 and set(SMOKE) <= tasks.keys() and set(PAIRED) <= tasks.keys()
@@ -264,6 +265,15 @@ def campaign(
     )
     if options.get("primary_only"):
         planned = [(primary_arm, i) for i in tasks]
+    if options.get("case_ids"):
+        subset = options["case_ids"]
+        if (
+            not options.get("primary_only")
+            or len(set(subset)) != len(subset)
+            or not set(subset) <= tasks.keys()
+        ):
+            raise ValueError("finite_original_task_subset_required")
+        planned = [(arm, cid) for arm, cid in planned if cid in subset]
     reuse_ids = set(options.get("reuse_case_ids", []))
     if reuse_ids and (not options.get("primary_only") or not reuse_ids <= tasks.keys()):
         raise ValueError("bounded_single_intent_reuse_plan_required")
@@ -345,6 +355,7 @@ def campaign(
             interpretation=config.interpretation_contract,
             refusal=config.refusal_protocol,
             answer_prompt=config.telecom_answer_prompt,
+            citation_presentation=config.conversation_citation_presentation,
         ),
         agent=dict(
             profile="a13-2048",
@@ -669,6 +680,7 @@ def campaign(
         config.structural_rerank_pool_size = 20
         config.structural_fallback_paragraph_completion = False
         config.structural_paragraph_budget_order = False
+        config.conversation_citation_presentation = "strict-inline-v1"
         store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
         store.write(
             "run-summary",

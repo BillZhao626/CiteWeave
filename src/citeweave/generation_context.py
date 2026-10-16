@@ -22,6 +22,10 @@ def record_context_budget(**counts):
         sink.append(counts)
 
 
+def context_diagnostics_active():
+    return _budget_sink.get() is not None
+
+
 def generation_user_content(context):
     intent = dict(
         authority="contextual_intent_not_evidence",

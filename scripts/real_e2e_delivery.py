@@ -127,9 +127,11 @@ def collect():
     if manifest.get("recovery_candidate"):
         prior_root = ROOT / ".runtime/evaluation/real-e2e-20261016/execution-01"
         previous = {r["case_id"]: r for r in load(prior_root / "task-matrix.json") if r["arm"] == "pool20"}
+        decisions_root = RUN / "owner-decisions-v2"
+        if not decisions_root.exists():
+            decisions_root = RUN / "owner-decisions"
         owner_decisions = {
-            r["original_case"]["task"]["id"]: r
-            for r in load(RUN / "owner-decisions/decisions.json")["receipts"]
+            r["original_case"]["task"]["id"]: r for r in load(decisions_root / "decisions.json")["receipts"]
         }
     for planned in manifest["planned"]:
         key = planned["arm"], planned["case_id"]
@@ -292,6 +294,8 @@ def export(out):
         # allowlist. Credentials/configuration were never included there.
         shutil.copytree(old, raw_dir / "historical-pilot")
         shutil.copytree(RUN / "owner-decisions", raw_dir / "owner-decisions")
+        if (RUN / "owner-decisions-v2").exists():
+            shutil.copytree(RUN / "owner-decisions-v2", raw_dir / "owner-decisions-v2")
     sources = out / "sources"
     sources.mkdir()
     for row in load(RUN / "sources.json"):

@@ -22,6 +22,12 @@ def judge_campaign(data, rows, store, budget, account, guard):
     prompt = (ROOT / "prompts/evaluation-judge-predicate-v4.txt").read_text("utf8")
     prompt += "\nScore ONLY the declared batch units. Return compact JSON; each reference <=120 characters. The full output remains visible for contradictions. Source reference is not actual model context. No prose outside JSON."
     cases = {c.task.id: c for c in data.cases}
+    from citeweave.evaluation.foundation.dataset_preparation import load_preparation
+
+    candidates = load_preparation(store.root.parent / "owner-decisions-v2/candidate-dataset.json")
+    for case in candidates.cases:
+        if case.task.id in cases and cases[case.task.id].task == case.task:
+            cases[case.task.id] = case
     results, stop = [], None
     for row in [r for r in rows if r["arm"] == "repair"]:
         key = row["arm"] + "-" + row["case_id"]

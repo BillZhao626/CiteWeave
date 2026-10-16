@@ -27,7 +27,7 @@ def main():
     raw = copy.deepcopy(original)
     raw.update(
         id="cw-owner-five-quality-repair",
-        version="owner-decisions-candidate-1",
+        version="owner-decisions-candidate-2",
         source_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
     )
     raw["cases"] = [c for c in raw["cases"] if c["objective"] in wanted]
@@ -36,12 +36,12 @@ def main():
     for c in raw["cases"]:
         old = next(x for x in original["cases"] if x["task"]["id"] == c["task"]["id"])
         c.update(
-            version="owner-decisions-candidate-1",
+            version="owner-decisions-candidate-2",
             previous_case=dict(id=old["task"]["id"], version=old["version"], sha256=digest(old)),
             revision_reason="Owner D1-D5 policy applied; formal Human Gold approval remains pending",
         )
         c["gold"].update(
-            version="owner-decisions-gold-candidate-1", review_receipt=None, status="PROVISIONAL"
+            version="owner-decisions-gold-candidate-2", review_receipt=None, status="PROVISIONAL"
         )
         notes = []
         if c["objective"] == wanted[0]:
@@ -53,6 +53,9 @@ def main():
                 "RFC9114 §4.1.2；RFC9110 §8.6 HEAD长度条件。",
             ]
         elif c["objective"] == wanted[1]:
+            c["aspects"][0]["description"] = (
+                "首帧须SETTINGS；§6.2.1非SETTINGS首帧规定H3_MISSING_SETTINGS，§7.2.1控制流DATA规定H3_FRAME_UNEXPECTED，均为连接错误。两规则关系待Human裁定，不能只凭旧Gold唯一码否定有原文依据的解释。"
+            )
             notes = [
                 "历史答案整体FAIL保持；RFC9114 §6.2.1 首帧非SETTINGS与§7.2.1控制流DATA规则同时记录，规范优先级/冲突待Human裁定。",
                 "其余second/close/credit遗漏独立评价，不因首帧错误码争议豁免。",
@@ -110,9 +113,9 @@ def main():
             )
         )
     candidate, validation = validate_preparation(raw)
-    write(RUN / "owner-decisions/candidate-dataset.json", candidate.model_dump(mode="json"))
+    write(RUN / "owner-decisions-v2/candidate-dataset.json", candidate.model_dump(mode="json"))
     write(
-        RUN / "owner-decisions/decisions.json",
+        RUN / "owner-decisions-v2/decisions.json",
         dict(
             status="OWNER_CASE_DECISIONS_CONFIRMED / HUMAN_GOLD_APPROVAL_PENDING",
             receipts=receipts,

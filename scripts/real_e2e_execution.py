@@ -195,8 +195,10 @@ def paired_interpretation(baseline, request_body, question):
 
 def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref):
     from real_e2e_scoring import project_mqtt
+    from real_e2e_wire import RecordingTransport
 
     from citeweave.evaluation.foundation import e2_runtime
+    from citeweave.llm import DeepSeekProvider
 
     # Ingestion can precede final harness preparation. No Provider has run yet.
     # Load the frozen dispatch adapter once before grant creation, never mid-run.
@@ -462,6 +464,7 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref)
                             pilot=False,
                             guard=guard,
                             reviewed_interpretation=reused,
+                            provider_factory=lambda: DeepSeekProvider(transport=RecordingTransport(group)),
                         )
                         turns.append(result)
                         if result["accepted"]:

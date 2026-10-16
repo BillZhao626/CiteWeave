@@ -294,6 +294,10 @@ def review_plan(data, case, row, rubric, prompt):
 
 
 def judge_campaign(data, bindings, rows, store, budget, account, guard, mapping):
+    from real_e2e_wire import RecordingTransport
+
+    from citeweave.llm import DeepSeekProvider
+
     rubric = Rubric.model_validate(load(DATA / "PRIMARY_DOMAIN_DATASET_VNEXT/core-development/rubric.json"))
     prompt = (ROOT / "prompts/evaluation-judge-predicate-v4.txt").read_text("utf8")
     cases = {c.task.id: c for c in data.cases}
@@ -365,6 +369,9 @@ def judge_campaign(data, bindings, rows, store, budget, account, guard, mapping)
                                 output_limit=4096,
                                 input_limit=32000,
                                 guard=guard,
+                                provider_factory=lambda **kwargs: DeepSeekProvider(
+                                    transport=RecordingTransport(store), **kwargs
+                                ),
                             )
                         )
                     )

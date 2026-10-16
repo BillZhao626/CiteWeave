@@ -1,5 +1,6 @@
 """Finite grant and geometry controls; these supplied labels prove no answer quality."""
 
+import asyncio
 import hashlib
 import json
 import sys
@@ -7,11 +8,13 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
+import httpx
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from real_e2e_execution import PilotBudget, paired_interpretation
 from real_e2e_scoring import MQTT_SHA, margin_label_valid
+from real_e2e_wire import RecordingTransport
 
 from citeweave.evaluation.foundation.e2_budget import BudgetBlocked, CampaignGrant
 
@@ -106,3 +109,98 @@ def test_pair_reuses_actual_original_intent_and_rejects_different_questions():
     body["messages"][1]["content"] = json.dumps(intent) + "\n[]"
     with pytest.raises(ValueError, match="identical_single_intent"):
         paired_interpretation(baseline, body, "Original question?")
+
+
+def test_raw_transport_retains_exact_response_bytes_without_headers(tmp_path):
+    class Store:
+        root = tmp_path
+
+        def write(self, name, value):
+            (self.root / (name + ".json")).write_text(json.dumps(value))
+
+    payload = b'data: {"id":"synthetic","choices":[]}\n\ndata: [DONE]\n\n'
+
+    class Chunks(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield payload[:17]
+            yield payload[17:]
+
+    async def exercise():
+        transport = RecordingTransport(
+            Store(),
+            httpx.MockTransport(
+                lambda r: httpx.Response(
+                    200,
+                    stream=Chunks(),
+                    headers={"content-type": "text/event-stream", "x-private": "synthetic-secret"},
+                )
+            ),
+        )
+        async with httpx.AsyncClient(transport=transport) as client:
+            async with client.stream(
+                "POST", "https://synthetic.invalid/completions", content=b"request"
+            ) as response:
+                assert await response.aread() == payload
+
+    asyncio.run(exercise())
+    metadata = json.loads(next(tmp_path.glob("response-wire-*.json")).read_bytes())
+    assert metadata["body_complete"] is True
+    assert (tmp_path / metadata["file"]).read_bytes() == payload
+    assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
+    assert "synthetic-secret" not in json.dumps(metadata)
+
+
+def test_raw_observer_preserves_existing_provider_stop_and_usage(tmp_path, monkeypatch):
+    from pydantic import SecretStr
+
+    from citeweave.llm import DeepSeekProvider, completion_payload
+    from citeweave.settings import settings
+
+    class Store:
+        root = tmp_path
+
+        def write(self, name, value):
+            (self.root / (name + ".json")).write_text(json.dumps(value))
+
+    events = [
+        dict(id="synthetic", choices=[dict(delta=dict(content="Actual synthetic text"), finish_reason=None)]),
+        dict(id="synthetic", choices=[dict(delta={}, finish_reason="stop")]),
+        dict(
+            id="synthetic",
+            model="deepseek-flash",
+            choices=[],
+            usage=dict(prompt_tokens=20, completion_tokens=4, total_tokens=24),
+        ),
+    ]
+    payload = ("".join("data: " + json.dumps(e) + "\n\n" for e in events) + "data: [DONE]\n\n").encode()
+
+    class Chunks(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield payload
+
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, stream=Chunks(), headers={"content-type": "text/event-stream"})
+
+    monkeypatch.setattr(settings(), "deepseek_api_key", SecretStr("synthetic-key-never-sent"))
+
+    async def exercise():
+        provider = DeepSeekProvider(
+            transport=RecordingTransport(Store(), httpx.MockTransport(handler)),
+            circuit=type("Circuit", (), {"change": lambda *args: None})(),
+        )
+        provider.max_attempts = 1
+        return [
+            p
+            async for p in provider.stream_request(
+                completion_payload([dict(role="user", content="test")], "deepseek-flash", 32),
+                before_send=lambda: None,
+            )
+        ]
+
+    parts = asyncio.run(exercise())
+    assert "".join(p.get("text", "") for p in parts) == "Actual synthetic text" and len(calls) == 1
+    assert any(p.get("usage", {}).get("completion_tokens") == 4 for p in parts)
+    assert next(tmp_path.glob("response-wire-*.bin")).read_bytes() == payload

@@ -55,6 +55,7 @@ async def judge_one(
     output_limit=8192,
     input_limit=120000,
     guard=None,
+    provider_factory=DeepSeekProvider,
 ):
     body = completion_payload(
         [
@@ -102,7 +103,7 @@ async def judge_one(
         dispatched = True
 
     try:
-        provider = DeepSeekProvider(circuit=MemoryCircuit())
+        provider = provider_factory(circuit=MemoryCircuit())
         provider.max_attempts = 1
         async with asyncio.timeout(90):
             async with aclosing(provider.stream_request(body, before_send=send)) as stream:

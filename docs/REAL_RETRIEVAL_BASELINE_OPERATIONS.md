@@ -45,7 +45,7 @@ Markdown、结构JSON、SHA manifest、portable ZIP。包含全部33个计划状
 生成答案时必须显示 NOT_RUN/null。生成后比较全文JSON身份和解压字节hash，再用
 `scripts/real_retrieval_browser.cjs` 分别核查原目录和解压目录的33题与相对链接。
 
-本轮固定交付入口为 `review-02`，`review-01`及首次浏览器失败保留。构建器是当前
+本轮固定交付入口为 `review-03`，`review-01`及首次浏览器失败保留。构建器是当前
 实验收据的导出脚本，依赖本轮已保存的 actual-verification、MQTT margin diagnosis、
 资源清理和失败日志，不是新建的通用评测平台。先运行 `real_retrieval_next_inputs.py`
 生成24份实际Pack的NOT_SENT消息草案；不得把准备DTO当作已实际执行的Interpretation。

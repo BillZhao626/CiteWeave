@@ -4,7 +4,7 @@
 PROVISIONAL_RETRIEVAL_QUALITY / HUMAN_GOLD_PENDING.**
 The real chain ran; PARTIAL means strict MQTT Gold/index membership remains blocked,
 not failed corpus ingestion. Local branch `codex/v03-evaluation-dataset-recovery`;
-execution base `6dd06de` plus frozen product source-file hashes; parser commit `452b773`. No publication.
+execution base `6dd06de` plus frozen product source-file hashes; parser commit `452b773`; real baseline delivery `8e4df91`. No publication.
 
 [Baseline report](docs/REAL_RETRIEVAL_BASELINE_REPORT.md), [state](docs/REAL_RETRIEVAL_BASELINE_STATE.json),
 [parser](docs/NATIVE_PARSER_RECOVERY_REPORT.md), [corpus/index](docs/REAL_CORPUS_INDEX_MANIFEST.md),
@@ -41,7 +41,7 @@ execution base `6dd06de` plus frozen product source-file hashes; parser commit `
 - One preregistered single-factor pool20→60 experiment, no other parameter search.
   Candidate23/24 COMPLETED +1FAILED before BGE at existing2-second binding deadline;
   no replacement retry. Same21 scorable paired cases: Pack ranges22→37, aspects
-  17/61→31/61, complete support1/21→6/21; no paired coverage regressions.
+  17/61→31/61, complete support1/21→6/21; no paired coverage regressions;4cases have BGE ranking-metric regressions.
   KEEP_FOR_FURTHER_VALIDATION only; default remains20. Failed case and2 mapping exclusions retained.
 - Warm serial baseline product p50/p95=918.96/1280.26ms(n24). Paired21 baseline
   921.57/1287.96ms vs candidate1490.76/1791.83ms. Actual BGE20→47–60pairs,
@@ -52,12 +52,13 @@ execution base `6dd06de` plus frozen product source-file hashes; parser commit `
   observed RAM max97.9%, model CUDA peak1342.07MiB allocated/1376MiB reserved.
   No cold-load/high-concurrency/production SLO claim.
 - Ignored root `.runtime/evaluation/retrieval-20261016`; actual `run-01`, final
-  `review-02/review.html` beside full Markdown/JSON/hash manifest/portable ZIP.
+  `review-03/review.html` beside full Markdown/JSON/hash manifest/portable ZIP.
   33planned states, all actual inputs/contexts/candidates/model requests/tool observations,
   missing assessments and failed candidate retained.6files/4hashmembers; original and
   extracted browser33cases/5relative links/external0 PASS; desktop/mobile inspected.
-  Receipt JSON SHA18b0f6511759b6c641b9d4b47536275734908324541e67ee746698a95db947de.
-  First review/browser failure preserved; quote-escaped question presentation repaired in02.
+  Receipt JSON SHA741802e6a96df559fde3d691ac8cbd55193db645f6e12662e909fadd73bcc8af.
+  First review/browser failure preserved; quote-escaped question presentation repaired in02;
+  final03 separately reports4 BGE ranking regressions. Both previous review attempts retained.
 - Failures retained: two stale Docker socket startup failures, original three parser failures,
   pdfminer warnings, threeStaleAttempt +oneOperationalError ingestion heartbeats,
   partial JSON reader race (two completed probes retained; recovery waited4reads),
@@ -79,7 +80,7 @@ latest8focused PASS;2 dependency deprecation warnings retained. Actual owned PG/
 validation is separate from offline tests; synthetic fixtures do not establish semantic quality.
 Gate receipts: `.runtime/evaluation/recovery-20261015/retrieval-gates-02/`.
 
-Next minimum: use real review02 and mapping report, obtain actual Human decisions on
+Next minimum: use real review03 and mapping report, obtain actual Human decisions on
 MQTT range boundaries and high-risk normative aspects, then version any correction.
 Validate the pool60 candidate and improve initial recall from frozen original queries;
 no evidence supports silently enabling it.24 actual-Pack generation drafts are NOT_SENT,

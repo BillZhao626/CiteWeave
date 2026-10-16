@@ -879,6 +879,15 @@
     "pairs": [
       {
         "aspect_delta": 1,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.2960819109658652,
+          "ndcg@20": 0.2960819109658652,
+          "recall@10": 0.3333333333333333,
+          "recall@20": 0.3333333333333333,
+          "recall@5": 0.3333333333333333
+        },
         "case_id": "cw-primary-h3-goaway-retry",
         "complete_after": false,
         "complete_before": false,
@@ -888,6 +897,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.0,
+          "ndcg@20": 0.0,
+          "recall@10": 0.0,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
         "case_id": "cw-primary-h3-early-response",
         "complete_after": false,
         "complete_before": false,
@@ -897,6 +915,15 @@
       },
       {
         "aspect_delta": 1,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.0,
+          "ndcg@20": 0.13090199016819715,
+          "recall@10": 0.0,
+          "recall@20": 0.3333333333333333,
+          "recall@5": 0.0
+        },
         "case_id": "cw-primary-h3-content-length-exception",
         "complete_after": true,
         "complete_before": false,
@@ -906,6 +933,15 @@
       },
       {
         "aspect_delta": 4,
+        "bge_metric_deltas": {
+          "mrr@10": 1.0,
+          "mrr@20": 1.0,
+          "ndcg@10": 0.6131471927654584,
+          "ndcg@20": 0.6131471927654584,
+          "recall@10": 0.5,
+          "recall@20": 0.5,
+          "recall@5": 0.5
+        },
         "case_id": "cw-primary-h3-control-stream",
         "complete_after": true,
         "complete_before": false,
@@ -915,6 +951,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.3558355139887785,
+          "ndcg@20": 0.3558355139887785,
+          "recall@10": 0.5,
+          "recall@20": 0.5,
+          "recall@5": 0.3333333333333333
+        },
         "case_id": "cw-primary-h3-0rtt-settings",
         "complete_after": false,
         "complete_before": false,
@@ -924,6 +969,15 @@
       },
       {
         "aspect_delta": 1,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.25582095941250843,
+          "ndcg@20": 0.25582095941250843,
+          "recall@10": 0.2857142857142857,
+          "recall@20": 0.2857142857142857,
+          "recall@5": 0.2857142857142857
+        },
         "case_id": "cw-primary-quic-amplification-pto",
         "complete_after": false,
         "complete_before": false,
@@ -933,6 +987,15 @@
       },
       {
         "aspect_delta": 1,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.23463936301137833,
+          "ndcg@20": 0.23463936301137833,
+          "recall@10": 0.33333333333333337,
+          "recall@20": 0.33333333333333337,
+          "recall@5": 0.33333333333333337
+        },
         "case_id": "cw-primary-quic-reset-directions",
         "complete_after": true,
         "complete_before": false,
@@ -942,6 +1005,15 @@
       },
       {
         "aspect_delta": 2,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": -0.1480409554829326,
+          "ndcg@20": -0.021223938650539065,
+          "recall@10": -0.3333333333333333,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
         "case_id": "cw-primary-quic-final-size",
         "complete_after": true,
         "complete_before": false,
@@ -951,6 +1023,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": -0.16666666666666666,
+          "mrr@20": -0.10416666666666666,
+          "ndcg@10": -0.13905617951077562,
+          "ndcg@20": -0.04354948864806776,
+          "recall@10": -0.25,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
         "case_id": "cw-primary-quic-migration-confirmation",
         "complete_after": false,
         "complete_before": false,
@@ -960,6 +1041,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.0,
+          "ndcg@20": 0.0,
+          "recall@10": 0.0,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
         "case_id": "cw-primary-quic-stream-order",
         "complete_after": false,
         "complete_before": false,
@@ -969,6 +1059,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": -0.5,
+          "mrr@20": -0.5,
+          "ndcg@10": -0.22629438553091674,
+          "ndcg@20": -0.22629438553091674,
+          "recall@10": 0.0,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
         "case_id": "cw-primary-quic-latency-guarantee",
         "complete_after": false,
         "complete_before": false,
@@ -978,6 +1077,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": 0.25,
+          "mrr@20": 0.19117647058823528,
+          "ndcg@10": 0.14606834984270645,
+          "ndcg@20": 0.1419501927370406,
+          "recall@10": 0.2,
+          "recall@20": 0.2,
+          "recall@5": 0.2
+        },
         "case_id": "cw-primary-quic-rtt-sample",
         "complete_after": false,
         "complete_before": false,
@@ -987,6 +1095,15 @@
       },
       {
         "aspect_delta": 1,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.13743816645714546,
+          "ndcg@20": 0.13743816645714546,
+          "recall@10": 0.14285714285714285,
+          "recall@20": 0.14285714285714285,
+          "recall@5": 0.14285714285714285
+        },
         "case_id": "cw-primary-quic-pto-calculation",
         "complete_after": false,
         "complete_before": false,
@@ -996,6 +1113,15 @@
       },
       {
         "aspect_delta": 1,
+        "bge_metric_deltas": {
+          "mrr@10": 0.5,
+          "mrr@20": 0.5,
+          "ndcg@10": 0.38685280723454163,
+          "ndcg@20": 0.38685280723454163,
+          "recall@10": 0.5,
+          "recall@20": 0.5,
+          "recall@5": 0.5
+        },
         "case_id": "cw-primary-quic-probe-window",
         "complete_after": false,
         "complete_before": false,
@@ -1005,6 +1131,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": 0.25,
+          "mrr@20": 0.25,
+          "ndcg@10": 0.16812753627111746,
+          "ndcg@20": 0.16812753627111746,
+          "recall@10": 0.25,
+          "recall@20": 0.25,
+          "recall@5": 0.25
+        },
         "case_id": "cw-primary-quic-0rtt-replay-business",
         "complete_after": false,
         "complete_before": false,
@@ -1014,6 +1149,15 @@
       },
       {
         "aspect_delta": 1,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.5307212739772436,
+          "ndcg@20": 0.5307212739772436,
+          "recall@10": 0.6666666666666667,
+          "recall@20": 0.6666666666666667,
+          "recall@5": 0.6666666666666667
+        },
         "case_id": "cw-primary-quic-key-discard-recovery",
         "complete_after": true,
         "complete_before": false,
@@ -1023,6 +1167,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.0,
+          "ndcg@20": 0.0,
+          "recall@10": 0.0,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
         "case_id": "cw-primary-quic-post-handshake-auth",
         "complete_after": true,
         "complete_before": true,
@@ -1032,6 +1185,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": 0.2,
+          "mrr@20": 0.2,
+          "ndcg@10": 0.18154179253735267,
+          "ndcg@20": 0.18154179253735267,
+          "recall@10": 0.3333333333333333,
+          "recall@20": 0.3333333333333333,
+          "recall@5": 0.3333333333333333
+        },
         "case_id": "cw-primary-tcp-simultaneous-open",
         "complete_after": false,
         "complete_before": false,
@@ -1041,6 +1203,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.0,
+          "ndcg@20": 0.0,
+          "recall@10": 0.0,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
         "case_id": "cw-primary-tcp-effective-mss",
         "complete_after": false,
         "complete_before": false,
@@ -1050,6 +1221,15 @@
       },
       {
         "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": 0.0,
+          "ndcg@20": 0.07745351606183926,
+          "recall@10": 0.0,
+          "recall@20": 0.16666666666666674,
+          "recall@5": 0.0
+        },
         "case_id": "cw-primary-cache-auth-stale",
         "complete_after": false,
         "complete_before": false,
@@ -1059,6 +1239,15 @@
       },
       {
         "aspect_delta": 1,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": -0.14126697285982903,
+          "ndcg@20": -0.03268609975879544,
+          "recall@10": -0.3333333333333333,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
         "case_id": "cw-primary-cache-qualified-no-cache",
         "complete_after": false,
         "complete_before": false,
@@ -1068,7 +1257,82 @@
       }
     ],
     "production_default_changed": false,
+    "ranking_regressions": [
+      {
+        "aspect_delta": 2,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": -0.1480409554829326,
+          "ndcg@20": -0.021223938650539065,
+          "recall@10": -0.3333333333333333,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
+        "case_id": "cw-primary-quic-final-size",
+        "complete_after": true,
+        "complete_before": false,
+        "latency_delta_ms": -55.29250000836328,
+        "pack_range_delta": 1,
+        "product_latency_delta_ms": 392.42539999395376
+      },
+      {
+        "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": -0.16666666666666666,
+          "mrr@20": -0.10416666666666666,
+          "ndcg@10": -0.13905617951077562,
+          "ndcg@20": -0.04354948864806776,
+          "recall@10": -0.25,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
+        "case_id": "cw-primary-quic-migration-confirmation",
+        "complete_after": false,
+        "complete_before": false,
+        "latency_delta_ms": 4179.232199996477,
+        "pack_range_delta": 0,
+        "product_latency_delta_ms": 660.1255999994464
+      },
+      {
+        "aspect_delta": 0,
+        "bge_metric_deltas": {
+          "mrr@10": -0.5,
+          "mrr@20": -0.5,
+          "ndcg@10": -0.22629438553091674,
+          "ndcg@20": -0.22629438553091674,
+          "recall@10": 0.0,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
+        "case_id": "cw-primary-quic-latency-guarantee",
+        "complete_after": false,
+        "complete_before": false,
+        "latency_delta_ms": 30.983599994215183,
+        "pack_range_delta": 0,
+        "product_latency_delta_ms": 422.8971999982605
+      },
+      {
+        "aspect_delta": 1,
+        "bge_metric_deltas": {
+          "mrr@10": 0.0,
+          "mrr@20": 0.0,
+          "ndcg@10": -0.14126697285982903,
+          "ndcg@20": -0.03268609975879544,
+          "recall@10": -0.3333333333333333,
+          "recall@20": 0.0,
+          "recall@5": 0.0
+        },
+        "case_id": "cw-primary-cache-qualified-no-cache",
+        "complete_after": false,
+        "complete_before": false,
+        "latency_delta_ms": 413.1931999945664,
+        "pack_range_delta": 1,
+        "product_latency_delta_ms": 412.87089999968885
+      }
+    ],
     "recommendation": "KEEP_FOR_FURTHER_VALIDATION",
+    "regression_definition": "regressions refers only to Pack range/aspect coverage; ranking_regressions is separate",
     "regressions": []
   },
   "actual_generated_answers": 0,
@@ -2457,7 +2721,7 @@
   "production_defaults_changed": false,
   "publication": false,
   "raw_root": ".runtime\\evaluation\\retrieval-20261016\\run-01",
-  "review_root": ".runtime/evaluation/retrieval-20261016/review-02",
+  "review_root": ".runtime/evaluation/retrieval-20261016/review-03",
   "execution_status": "ENGINEERING_EXECUTION_COMPLETE",
   "quality_status": "PROVISIONAL_RETRIEVAL_QUALITY / HUMAN_GOLD_PENDING",
   "mapping_cases": {
@@ -3440,14 +3704,15 @@
     "focused_final": 8,
     "warnings": 2,
     "gate_receipt": ".runtime/evaluation/recovery-20261015/retrieval-gates-02/gates.json",
-    "limits": "Offline tests are engineering controls, not Human quality or integration count; actual owned PG/Qdrant pipeline evaluated separately."
+    "limits": "Offline tests are engineering controls, not Human quality or integration count; actual owned PG/Qdrant pipeline evaluated separately.",
+    "latest_report_lint_format_focused": "PASS after ranking-regression reporting supplement"
   },
   "review": {
     "cases": 33,
     "full_html_markdown_json_identity": true,
     "hash_members": 4,
     "portable_hashes": true,
-    "receipt_sha256": "18b0f6511759b6c641b9d4b47536275734908324541e67ee746698a95db947de",
+    "receipt_sha256": "741802e6a96df559fde3d691ac8cbd55193db645f6e12662e909fadd73bcc8af",
     "relative_links": true,
     "files": 6,
     "original_browser": {
@@ -3466,7 +3731,7 @@
       "external": 0,
       "pass": true
     },
-    "zip_sha256": "7d88155581dd7b478b3863ce28b274658571b3eb71691e0bbdf86e9484e9f174"
+    "zip_sha256": "ab146cf1295f34db8d7cf841602937329437a286c6dbfc6b27b47fefe645eb2b"
   },
   "desktop_stopped": true,
   "known_secret_scan": {
@@ -3475,5 +3740,13 @@
     "hits": [],
     "passed": true,
     "limits": "Exact known configured secret byte sequences only; changed/new nonprivate files plus final review and current run JSON, excluding binary ZIP/PG dump and blobs. Not a generic unknown-secret or historical audit."
+  },
+  "baseline_delivery_commit": "8e4df91",
+  "final_secret_scan": {
+    "files": 31,
+    "known_values": 3,
+    "hits": [],
+    "passed": true,
+    "limits": "Final explicit code/docs allowlist plus review03 text members; known byte values only; complements original 181-file raw-run scan."
   }
 }

@@ -2,7 +2,7 @@
 
 **PROVISIONAL / EXPOSED_DEVELOPMENT / NOT_HUMAN_CERTIFIED；Human Gold 0，Provider/Judge 0。**
 
-本轮原始收据：`.runtime/evaluation/retrieval-20261016/run-01/`；同回执五格式审核包：`../.runtime/evaluation/retrieval-20261016/review-02/review.html`。原始材料和全文回执保持 Git-ignored。
+本轮原始收据：`.runtime/evaluation/retrieval-20261016/run-01/`；同回执五格式审核包：`../.runtime/evaluation/retrieval-20261016/review-03/review.html`。原始材料和全文回执保持 Git-ignored。
 
 基线全部完成后，按实际RRF截断丢失预登记唯一实验：rerank_pool_size 20→60。固定24题原问题、scope、8份原PDF、parser/profile、版本/index、E5/BGE文件、RRF k=60、分支40和Pack预算。只执行这一项；候选仍default-off。配置引用是冻结基线身份，variant=pool60与preregistration明确声明该覆盖项，不能将原trace中的基线配置引用误认作候选仍为20。
 
@@ -30,7 +30,7 @@
 
 同口径延迟见主报告：每个配置24题、相同已预加载模型、非随机顺序。不能把时间漂移全部归因于pool大小；BGE实际pair数和推理时间可用于解释。两个固定基线重复轮用于检验稳定性，未重复搜索参数。
 
-退化案例数：0。未隐藏退化；净收益不是所有案例都受益。
+Pack范围/方面覆盖退化0题；BGE排名指标退化4题。排序退化与覆盖退化分开报告，平均改善不代表每题每项指标改善。
 
 | Case | Pack范围差 | 方面差 | 完整范围前→后 | 评测总耗时差ms |
 | --- | --- | --- | --- | --- |
@@ -55,3 +55,16 @@
 | cw-primary-tcp-effective-mss | 0 | 0 | False→False | -2737.4687 |
 | cw-primary-cache-auth-stale | 0 | 0 | False→False | 4310.5020 |
 | cw-primary-cache-qualified-no-cache | 1 | 1 | False→False | 413.1932 |
+
+## 保留的排序退化
+
+以下为同21题配对中，BGE某项排名指标变差的4题；完整差值保存在最终审核包的bge_metric_deltas/ranking_regressions。
+
+|Case|变差的指标差值|
+|---|---|
+|cw-primary-quic-final-size|ndcg@10 -0.148041, ndcg@20 -0.021224, recall@10 -0.333333|
+|cw-primary-quic-migration-confirmation|mrr@10 -0.166667, mrr@20 -0.104167, ndcg@10 -0.139056, ndcg@20 -0.043549, recall@10 -0.250000|
+|cw-primary-quic-latency-guarantee|mrr@10 -0.500000, mrr@20 -0.500000, ndcg@10 -0.226294, ndcg@20 -0.226294|
+|cw-primary-cache-qualified-no-cache|ndcg@10 -0.141267, ndcg@20 -0.032686, recall@10 -0.333333|
+
+final-size及qualified-no-cache虽有排序指标下降，Pack仍因不同种子的邻近扩展改善；不能只用一个平均指标判断策略。候选仍需独立验证、处理运行时限风险和人工Gold边界，不启用生产默认。

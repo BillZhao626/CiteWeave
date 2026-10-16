@@ -7,7 +7,7 @@
 
 **PROVISIONAL / EXPOSED_DEVELOPMENT / NOT_HUMAN_CERTIFIED；Human Gold 0，Provider/Judge 0。**
 
-本轮原始收据：`.runtime/evaluation/retrieval-20261016/run-01/`；同回执五格式审核包：`../.runtime/evaluation/retrieval-20261016/review-02/review.html`。原始材料和全文回执保持 Git-ignored。
+本轮原始收据：`.runtime/evaluation/retrieval-20261016/run-01/`；同回执五格式审核包：`../.runtime/evaluation/retrieval-20261016/review-03/review.html`。原始材料和全文回执保持 Git-ignored。
 
 执行源 HEAD `6dd06def736c8aa0a8efb3ce423e62b60395cafa` 加当时未提交修复；pre-ingestion-manifest.json 冻结全部产品 Python 文件字节哈希。最终交付提交晚于实际运行，不倒填为执行提交。
 

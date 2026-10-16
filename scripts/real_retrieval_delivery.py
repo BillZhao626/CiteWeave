@@ -167,6 +167,8 @@ def main():
         for s in candidate:
             b = base[s["case_id"]]
             if s["scoring_status"] == b["scoring_status"] == "SCORED_PROVISIONAL":
+                before_rank = next(iter(b["stages"]["bge"]["rankings"].values()))
+                after_rank = next(iter(s["stages"]["bge"]["rankings"].values()))
                 pairs.append(
                     dict(
                         case_id=s["case_id"],
@@ -181,6 +183,18 @@ def main():
                             "retrieval_elapsed_ms"
                         ]
                         - actual_base[s["case_id"]]["trace"]["retrieval_elapsed_ms"],
+                        bge_metric_deltas={
+                            key: after_rank[key] - before_rank[key]
+                            for key in (
+                                "recall@5",
+                                "recall@10",
+                                "recall@20",
+                                "mrr@10",
+                                "mrr@20",
+                                "ndcg@10",
+                                "ndcg@20",
+                            )
+                        },
                     )
                 )
         comparison = dict(
@@ -205,6 +219,10 @@ def main():
                 if s["case_id"] not in {p["case_id"] for p in pairs}
             ],
             regressions=[p for p in pairs if p["pack_range_delta"] < 0 or p["aspect_delta"] < 0],
+            regression_definition="regressions refers only to Pack range/aspect coverage; ranking_regressions is separate",
+            ranking_regressions=[
+                p for p in pairs if any(delta < -1e-12 for delta in p["bge_metric_deltas"].values())
+            ],
             recommendation="KEEP_FOR_FURTHER_VALIDATION"
             if sum(p["aspect_delta"] for p in pairs) > 0
             else "INCONCLUSIVE",

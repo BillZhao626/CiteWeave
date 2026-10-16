@@ -24,7 +24,7 @@ Trace。完整版本/索引身份见本轮 manifest，不能把清理后的历�
 messages、tokenizer 与输入/输出预留。不能从本轮 Gold 生成理想 rewrite，也不能将
 未执行的多轮解释或模型工具选择补成真实历史。
 
-`run-01/next-e2e-inputs.json` 将保存24个单轮的精确原问题、实际Pack和现有
+`run-01/next-e2e-inputs.json` 已保存24个单轮的精确原问题、实际Pack和现有
 `generation_messages` 序列化草案，连同Prompt/Formatter SHA。其 USE_ORIGINAL
 intent只是准备DTO，明确标记 NOT_SENT，不冒充真实Context Interpretation结果。
 原始输入没有参考答案/Gold；Gold仍只在独立评分侧。现有引用接受逻辑仍要求已授权
@@ -78,3 +78,5 @@ IETF 假PASS、NIST归属误判和 schema失败均未被本轮校准消除。需
 完整端到端分母仍为24单轮、4多轮、4Agent和单列1治理。8题建议只是有限 Development
 诊断，不是33题端到端完成，更不是独立质量认证。独立 Test 的保管人、未暴露内容、
 访问日志、冻结版本与独立评审仍需另行建立，不能用这些已暴露开发题替代。
+
+24份消息草案绑定冻结pool20基线的实际Pack；后续若选择pool60，需要明确新配置和独立消息身份。候选4题排序退化、1次绑定超时及MQTT映射边界均应进入下一轮选择依据。

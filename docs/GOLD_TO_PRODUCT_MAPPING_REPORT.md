@@ -12,7 +12,7 @@ qos2-transaction-boundary；2个单轮仍实际执行但不进入严格质量分
 
 **PROVISIONAL / EXPOSED_DEVELOPMENT / NOT_HUMAN_CERTIFIED；Human Gold 0，Provider/Judge 0。**
 
-本轮原始收据：`.runtime/evaluation/retrieval-20261016/run-01/`；同回执五格式审核包：`../.runtime/evaluation/retrieval-20261016/review-02/review.html`。原始材料和全文回执保持 Git-ignored。
+本轮原始收据：`.runtime/evaluation/retrieval-20261016/run-01/`；同回执五格式审核包：`../.runtime/evaluation/retrieval-20261016/review-03/review.html`。原始材料和全文回执保持 Git-ignored。
 
 独立精确范围状态：`{'BLOCKED_INDEX_MEMBERSHIP': 10, 'VERIFIED': 100}`。案例映射：`{'VERIFIED': 30, 'BLOCKED': 3}`；可映射必要方面 87/96。
 

@@ -2,7 +2,7 @@
 
 **PROVISIONAL / EXPOSED_DEVELOPMENT / NOT_HUMAN_CERTIFIED；Human Gold 0，Provider/Judge 0。**
 
-本轮原始收据：`.runtime/evaluation/retrieval-20261016/run-01/`；同回执五格式审核包：`../.runtime/evaluation/retrieval-20261016/review-02/review.html`。原始材料和全文回执保持 Git-ignored。
+本轮原始收据：`.runtime/evaluation/retrieval-20261016/run-01/`；同回执五格式审核包：`../.runtime/evaluation/retrieval-20261016/review-03/review.html`。原始材料和全文回执保持 Git-ignored。
 
 实际产品 catalog.upload → run_ingestion → PostgreSQL READY → 已发布结构化产物 → Qdrant count/payload 完整读回。Worker body 在隔离进程内实际执行，未另启 Celery/Redis；不是离线虚拟绑定。
 

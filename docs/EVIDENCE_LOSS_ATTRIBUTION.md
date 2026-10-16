@@ -28,7 +28,7 @@ BGE保持全池21/75，但改善其内排名；Pack扩展最终24/75、18/63方�
 
 **PROVISIONAL / EXPOSED_DEVELOPMENT / NOT_HUMAN_CERTIFIED；Human Gold 0，Provider/Judge 0。**
 
-本轮原始收据：`.runtime/evaluation/retrieval-20261016/run-01/`；同回执五格式审核包：`../.runtime/evaluation/retrieval-20261016/review-02/review.html`。原始材料和全文回执保持 Git-ignored。
+本轮原始收据：`.runtime/evaluation/retrieval-20261016/run-01/`；同回执五格式审核包：`../.runtime/evaluation/retrieval-20261016/review-03/review.html`。原始材料和全文回执保持 Git-ignored。
 
 数量限定24个单轮任务；一个任务可在多个阶段缺证，分类数量不可直接相加。精确缺失范围和受影响方面由真实候选和Pack投影计算，直接失效阶段具有高物理置信度；语义Gold与更深模型/分块原因仍待人工和独立干预验证。
 

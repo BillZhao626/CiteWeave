@@ -115,3 +115,23 @@ def judge_campaign(data, rows, store, budget, account, guard):
         )
         store.write("judge-logical-" + item["arm"] + "-" + item["case_id"], item)
     store.write("judge-summary", results)
+    # Read the actual durable run before the ingestion owner removes its DB.
+    # This does not submit a task or contact a model/provider.
+    from uuid import UUID
+
+    from real_e2e_browser import verify
+
+    from citeweave.agent_closure import RecoveryClosureTools
+    from citeweave.agent_service import AgentService
+
+    manifest = load(store.root / "manifest.json")
+    binding = manifest["bindings"][0]
+    runtime = AgentService(
+        retriever=None,
+        budget=budget,
+        source_identity=dict(manifest=digest(manifest), head=manifest["head"]),
+        max_tasks=8,
+        tools_factory=RecoveryClosureTools,
+        context_profile="a13-2048",
+    )
+    verify(UUID(binding["workspace_id"]), UUID(binding["kb_id"]), rows, store, runtime, arm="repair")

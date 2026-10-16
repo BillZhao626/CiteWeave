@@ -565,7 +565,8 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
             judge_campaign(data, bindings, rows, store, budget, account, guard, mapping)
         from real_e2e_browser import verify
 
-        verify(workspace, kb, rows, store, agent_runtime, arm="repair" if recovery else "pool20")
+        if not (store.root / "browser-process-rag.json").exists():
+            verify(workspace, kb, rows, store, agent_runtime, arm="repair" if recovery else "pool20")
     finally:
         config.structural_rerank_pool_size = 20
         store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))

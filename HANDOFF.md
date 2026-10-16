@@ -2,7 +2,8 @@
 
 **REAL_E2E_PILOT_EXECUTED / HUMAN_SCORING_PENDING / SCIENTIFIC_QUALITY_PENDING.**
 **NO-GO_FOR_FORMAL_QUALITY_RELEASE.** Local `codex/v03-evaluation-dataset-recovery`;
-base09aa938; engineering5dea85d/9599fc9/94fa5e5/14bf643; paid source05b6278
+base09aa938; engineering5dea85d/9599fc9/94fa5e5/14bf643; paid source05b6278;
+deliveryc1efc05
 with exact source hashes. No release/push/tag/merge/publication or default change.
 
 [Quality](docs/REAL_E2E_QUALITY_REPORT.md), [state](docs/REAL_E2E_QUALITY_STATE.json),
@@ -71,8 +72,10 @@ with exact source hashes. No release/push/tag/merge/publication or default chang
 - Own UUID DB0/Qdrant collections0; model PIDs/18081 listener absent. Historical
   35containers21volumes exact stopped; new2/2 retained stopped(total37/23);
   DockerDesktop stopped. Historical DB recovery stillPARTIALLY_VERIFIED.
-  Final audit rehashes102v6files/8PDFs unchanged;708 explicitly allowlisted
+  Final audit rehashes102v6files/8PDFs unchanged;714 explicitly allowlisted
   changed/export/log files known-configured-secret scan clean, with stated limits.
+  All12 original Judge input blocks independently remeasured above32000 tokens;
+  exact measurements retained, no Provider contacted by that verification.
 - Next: source-first Human decisions and per-answer Core forms, finite
   Interpreter/necessary-evidence/final-Agent repairs, independent unexposed licensed
   Test custody, then distinct precise validation authority. No paid restart,

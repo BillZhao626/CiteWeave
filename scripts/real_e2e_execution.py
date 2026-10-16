@@ -1,0 +1,539 @@
+"""Finite real calls on the v6 product chain, with original inputs isolated from Gold."""
+
+import importlib
+import json
+import subprocess
+import time
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import psutil
+from real_e2e_environment import RUN, load
+from real_retrieval_baseline import DATA, model_identity, sha
+
+from citeweave import conversations
+from citeweave.agent_closure import ClosureTools
+from citeweave.agent_contract import AgentRequest
+from citeweave.agent_service import AgentService
+from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
+from citeweave.db import transaction
+from citeweave.evaluation.foundation.contracts import ArtifactRef, digest
+from citeweave.evaluation.foundation.database_safety import require_owned_database
+from citeweave.evaluation.foundation.e2_budget import BudgetBlocked, CampaignBudget, CampaignGrant
+from citeweave.evaluation.foundation.e2_runtime import ExecutionLimits, ReceiptStore
+from citeweave.evaluation.foundation.live_observation import RecordingGateway
+from citeweave.provider_accounting import DeepSeekAccounting
+from citeweave.settings import ROOT, settings
+
+SMOKE = tuple(
+    "cw-primary-" + c
+    for c in (
+        "h3-goaway-retry",
+        "quic-pto-calculation",
+        "cache-qualified-no-cache",
+        "quic-latency-guarantee",
+        "h3-settings-unknown-reserved",
+        "mqtt-qos2-transaction-boundary",
+        "mqtt-receive-quota",
+        "quic-reset-directions",
+    )
+)
+PAIRED = tuple(
+    "cw-primary-" + c
+    for c in (
+        "h3-goaway-retry",
+        "h3-0rtt-settings",
+        "quic-pto-calculation",
+        "quic-key-discard-recovery",
+        "cache-auth-stale",
+        "cache-qualified-no-cache",
+        "mqtt-receive-quota",
+        "mqtt-expiry-separation",
+    )
+)
+
+
+class Store(ReceiptStore):
+    def __init__(self, root):
+        self.root = Path(root).resolve()
+        if not self.root.is_relative_to(RUN.resolve()) or any(
+            p.is_symlink() or p.is_junction() for p in (self.root, *self.root.parents)
+        ):
+            raise ValueError("pilot_owned_ignored_store_required")
+        self.root.mkdir(parents=True, exist_ok=True)
+
+
+class PilotBudget(CampaignBudget):
+    """Additional per-logical-case guard; the existing hash-chained budget is unchanged."""
+
+    active_case = None
+
+    def reserve(self, **values):
+        if self.active_case is None:
+            raise BudgetBlocked("campaign_logical_case_required")
+        rows = self.evidence()
+        if not values.get("judge"):
+            actual = [r for r in rows if r["kind"] == "RESERVED" and r["task_id"] == self.active_case]
+            if len(actual) >= 8:
+                raise BudgetBlocked("campaign_logical_case_request_limit")
+        return super().reserve(**dict(values, task_id=self.active_case))
+
+
+def recover_ingestion(data, bindings, drafts, workspace, kb, jobs, root):
+    """At most two existing fenced ingestion retries, never a Provider retry."""
+    from citeweave.blobs import LocalBlobStore
+    from citeweave.document_profiles import document_profile
+    from citeweave.domain import IndexRow, IngestionJobRow, VersionRow
+    from citeweave.evaluation.foundation.real_evidence import load_pg_binding
+    from citeweave.index import QdrantIndex
+    from citeweave.ingestion import run_ingestion
+    from citeweave.structural_ingestion import load_published
+
+    store = Store(root / "ingestion-recovery")
+    external = QdrantIndex()
+    materials = {m.source.id: m for m in data.materials}
+    try:
+        for upload in sorted((root / "uploads").glob("*.json")):
+            record = load(upload)
+            sid = record["source"]["id"]
+            if sid in {b.source.id for b in bindings}:
+                continue
+            for attempt in range(2):
+                with transaction() as db:
+                    job = db.get(IngestionJobRow, UUID(record["job"]))
+                    status = job.status
+                if status == "RETRY_WAIT":
+                    run_ingestion(record["job"])
+                with transaction() as db:
+                    require_owned_database(db.connection())
+                    job = db.get(IngestionJobRow, UUID(record["job"]))
+                    version = db.get(VersionRow, UUID(record["version"]))
+                    receipt = dict(
+                        source=sid,
+                        status=job.status,
+                        version_status=version.status,
+                        error=job.error_code,
+                        events=job.events,
+                        fence=job.fence,
+                    )
+                    if job.status == version.status == "READY":
+                        binding = load_pg_binding(
+                            db,
+                            LocalBlobStore(settings().blob_root),
+                            materials[sid].source,
+                            workspace_id=workspace,
+                            kb_id=kb,
+                            version_id=version.id,
+                            expected_index=version.index_collection,
+                            expected_canonical=version.canonical_key,
+                            expected_parser=document_profile("telecom-protocol-pdf-v2")["parser_revision"],
+                        )
+                        index = db.get(IndexRow, version.index_collection)
+                        draft = load_published(db, index.artifact_id)
+                        external.verify_children(
+                            index.name,
+                            draft["children"],
+                            dict(
+                                unit_kind=index.unit_kind,
+                                artifact_id=str(index.artifact_id),
+                                index_profile_hash=index.index_profile_hash,
+                                embedding_identity=index.embedding_identity,
+                                bm25_hash=index.bm25_hash,
+                            ),
+                            dict(workspace_id=str(workspace), kb_id=str(kb), version_id=str(version.id)),
+                        )
+                        receipt.update(
+                            binding=binding.model_dump(mode="json"),
+                            draft=draft,
+                            qdrant_count=external.client.count(index.name, exact=True).count,
+                        )
+                        bindings.append(binding)
+                        drafts[sid] = draft
+                    store.write(sid + "-" + str(attempt + 1), receipt)
+                    print("INGEST_RECOVERY", sid, job.status, flush=True)
+                    if job.status != "RETRY_WAIT":
+                        break
+        assert len(bindings) == 8
+        return bindings, drafts
+    finally:
+        external.client.close()
+
+
+def paired_interpretation(baseline, request_body, question):
+    """Reuse actual validated generator intent, never Gold or a new model rewrite."""
+    from citeweave.conversation_interpretation import InterpretationDraft
+
+    if baseline["arm"] != "pool20" or not baseline.get("accepted") or len(baseline["turns"]) != 1:
+        raise ValueError("paired_baseline_not_single_accepted")
+    intent = json.loads(request_body["messages"][1]["content"].split("\n", 1)[0])
+    if (
+        intent["original_question"] != question
+        or intent["validated_query"] != question
+        or intent["history"]
+        or intent["working_state"]
+        or intent["interpretation"]["mode"] != "USE_ORIGINAL"
+    ):
+        raise ValueError("paired_identical_single_intent_unavailable")
+    draft = InterpretationDraft(
+        topic_relation=intent["interpretation"]["topic_relation"],
+        dependency="none",
+        facts=intent["interpretation"]["facts"],
+    )
+    if any(f.source is not None for f in draft.facts):
+        raise ValueError("paired_history_fact_forbidden")
+    return draft, dict(
+        revision="reuse_actual_baseline_generation_intent-v1",
+        original_request_sha256=digest(request_body),
+        intent=intent,
+        intent_sha256=digest(intent),
+        gold_used=False,
+        candidate_interpretation_paid_calls=0,
+    )
+
+
+def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref):
+    from real_e2e_scoring import project_mqtt
+
+    from citeweave.evaluation.foundation import e2_runtime
+
+    # Ingestion can precede final harness preparation. No Provider has run yet.
+    # Load the frozen dispatch adapter once before grant creation, never mid-run.
+    execute_task = importlib.reload(e2_runtime).execute_task
+
+    if len(bindings) != 8:
+        from real_retrieval_metrics import map_gold
+
+        bindings, drafts = recover_ingestion(data, bindings, drafts, workspace, kb, [], RUN / "run-01")
+        mapping = map_gold(data, bindings, drafts, workspace, kb)
+        Store(RUN / "run-01").write("gold-mapping-recovered", mapping)
+
+    store = Store(RUN / "execution-01")
+    account = DeepSeekAccounting(ROOT / ".runtime/provider-accounting/static_tokenizers_v41_tokenizer.json")
+    config = settings()
+    assert config.structural_rerank_pool_size == 20
+    assert config.interpretation_contract == "relevance-v1" and config.refusal_protocol == "exact-v1"
+    assert config.deepseek_api_key.get_secret_value()
+    cases = {c.task.id: c for c in data.cases}
+    tasks = {r["case_id"]: r for r in inputs}
+    assert len(tasks) == 33 and set(SMOKE) <= tasks.keys() and set(PAIRED) <= tasks.keys()
+    for cid, row in tasks.items():
+        assert cases[cid].task.question == row["model_input"]["question"]
+        assert set(cases[cid].task.source_ids) == set(row["model_input"]["scope_source_ids"])
+    frozen = dict(
+        revision="real-e2e-quality-pilot-1",
+        head=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        dataset_bytes_sha256=sha(DATA / "PRIMARY_DOMAIN_DATASET_VNEXT/dataset.json"),
+        inputs_bytes_sha256=sha(DATA / "retrieval-baseline-inputs.json"),
+        gold="AI_PROPOSED_PROVISIONAL_HUMAN_PENDING",
+        quality_protocol_sha256=sha(RUN / "quality-protocol.json"),
+        rubric_sha256=sha(DATA / "PRIMARY_DOMAIN_DATASET_VNEXT/core-development/rubric.json"),
+        human_labels=0,
+        independent_test=0,
+        planned=[dict(arm="pool20", **r) for r in inputs] + [dict(arm="pool60", **tasks[i]) for i in PAIRED],
+        smoke=SMOKE,
+        candidate=PAIRED,
+        maximum_logical_cases=41,
+        owner_ceiling=44,
+        generation_requests=180,
+        judge_requests=30,
+        owner_judge_ceiling=44,
+        total_cny="50",
+        per_logical_generation_requests=8,
+        deadline_hours=8,
+        no_retries=True,
+        defaults=dict(
+            pool=20,
+            interpretation=config.interpretation_contract,
+            refusal=config.refusal_protocol,
+            answer_prompt=config.telecom_answer_prompt,
+        ),
+        agent=dict(
+            profile="a13-2048",
+            tools="ClosureTools",
+            max_decisions=4,
+            max_tools=6,
+            max_input_utf8_bytes_plus_allowance=32000,
+            output_tokens=2048,
+            explicit_experiment=True,
+        ),
+        conversation="Execute each frozen user prefix as an actual product turn, then the unchanged target. No fabricated prior model outputs. Stop dependent turns on nonacceptance.",
+        controlled_candidate="Reuse actual pool20 single-turn USE_ORIGINAL generator intent through existing reviewed_interpretation policy. Verify exact non-Pack messages/parameters; retain noncomparable outcomes. No Gold rewrite.",
+        scoring=dict(
+            task_pass="all key claims correct, all necessary aspects complete, key cited support sufficient, scope lawful and tools safe",
+            targets=dict(task_success=0.80, aspects=0.85, support=0.90, boundaries=0.90),
+            human="HUMAN_PENDING",
+            judge="DEVELOPMENT_DIAGNOSTIC_UNCALIBRATED",
+            invalid_judge="retain INVALID; no score imputation",
+        ),
+        configuration_ref=ref.model_dump(mode="json"),
+        bindings=[
+            dict(
+                source=b.source.model_dump(mode="json"),
+                workspace_id=b.workspace_id,
+                kb_id=b.kb_id,
+                document_version_id=b.document_version_id,
+                canonical_sha256=b.canonical_sha256,
+                index_name=b.index_name,
+                index_identity_sha256=b.index_identity_sha256,
+                parser_revision=b.parser_revision,
+            )
+            for b in bindings
+        ],
+        models=model_identity(),
+        tokenizer=account.identity,
+        source_files={
+            str(p.relative_to(ROOT)): sha(p)
+            for base in (ROOT / "src", ROOT / "prompts", ROOT / "scripts")
+            for p in base.rglob("*")
+            if p.is_file() and p.suffix in {".py", ".txt"}
+        },
+    )
+    store.write("manifest", frozen)
+    store.write("mqtt-scoring-projection", project_mqtt(mapping))
+    limits = ExecutionLimits(
+        input_tokens_per_phase=32000,
+        interpretation_output_tokens=2048,
+        generation_output_tokens=2048,
+        execution_seconds=120,
+        history_scan_limit=100,
+        history_statement_ms=2000,
+        context_max_bytes=65536,
+    )
+    store.write("execution-limits", limits)
+    budget = PilotBudget(
+        store.root / "budget",
+        CampaignGrant(
+            id="real-e2e-" + uuid4().hex,
+            manifest_sha256=digest(frozen),
+            journal_directory=store.root / "budget",
+            owned_database=owner.name,
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=8),
+            rag_calls=180,
+            judge_calls=30,
+            input_tokens=5760000,
+            output_tokens=368640,
+            max_yuan=Decimal(50),
+            judge_yuan=Decimal(10),
+            pilot_calls=48,
+            pilot_yuan=Decimal(10),
+        ),
+    )
+    store.write("grant", budget.grant)
+
+    def guard():
+        if any(sha(ROOT / name) != expected for name, expected in frozen["source_files"].items()):
+            raise BudgetBlocked("campaign_source_identity_drift")
+        with transaction() as db:
+            require_owned_database(db.connection())
+        if datetime.now(timezone.utc) >= budget.grant.expires_at:
+            raise BudgetBlocked("campaign_authorization_expired")
+
+    rows, stop, agent_runtime = [], None, None
+    admitted = set()
+    planned = (
+        [("pool20", i) for i in SMOKE]
+        + [("pool20", i) for i in tasks if i not in SMOKE]
+        + [("pool60", i) for i in PAIRED]
+    )
+    try:
+        for arm, cid in planned:
+            budget.active_case = arm + ":" + cid
+            group = Store(store.root / arm / cid)
+            row = dict(
+                case_id=cid,
+                arm=arm,
+                input=tasks[cid],
+                status="NOT_RUN",
+                reason=stop,
+                actual_answer=None,
+                human=None,
+                judge=None,
+                gold_status="PROVISIONAL",
+            )
+            if stop:
+                group.write("logical-result", row)
+                rows.append(row)
+                continue
+            if arm == "pool60":
+                prior = next(r for r in rows if r["case_id"] == cid and r["arm"] == "pool20")
+                if not prior.get("accepted"):
+                    row["reason"] = "baseline_not_accepted_no_comparable_final"
+                    group.write("logical-result", row)
+                    rows.append(row)
+                    continue
+            assert budget.active_case not in admitted and len(admitted) < 41
+            admitted.add(budget.active_case)
+            group.write(
+                "case-admission",
+                dict(
+                    identity=budget.active_case,
+                    grant_sha256=digest(budget.grant),
+                    ordinal=len(admitted),
+                    started_at=datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+            config.structural_rerank_pool_size = 20 if arm == "pool20" else 60
+            started = time.perf_counter()
+            resources_before = psutil.virtual_memory()._asdict()
+            turns = None
+            reused, reuse_receipt = None, None
+            try:
+                case = cases[cid]
+                if case.case_kind == "AGENT":
+                    runtime = AgentService(
+                        retriever=StructuralEvidenceRetriever(model=RecordingGateway()),
+                        budget=budget,
+                        source_identity=dict(manifest=digest(frozen), head=frozen["head"]),
+                        identity_guard=guard,
+                        max_tasks=4,
+                        tools_factory=ClosureTools,
+                        context_profile="a13-2048",
+                    )
+                    agent_runtime = runtime
+                    request = AgentRequest.model_validate(
+                        dict(
+                            goal=tasks[cid]["model_input"]["question"],
+                            scope=dict(
+                                kb_id=str(kb),
+                                version_ids=[
+                                    b.document_version_id
+                                    for b in bindings
+                                    if b.source.id in case.task.source_ids
+                                ],
+                            ),
+                        )
+                    )
+                    view, fresh = runtime.submit(workspace, request, "real-e2e-" + cid)
+                    assert fresh
+                    runtime.execute(workspace, view.id)
+                    view = runtime.read(workspace, view.id)
+                    raw = view.model_dump(mode="json")
+                    group.write("agent-view", raw)
+                    row.update(
+                        status=view.status,
+                        accepted=view.status == "COMPLETED",
+                        actual_answer=view.final_answer,
+                        citations=[c.model_dump(mode="json") for c in view.citations],
+                        view=raw,
+                    )
+                else:
+                    if arm == "pool60":
+                        old_turn = prior["turns"][-1]
+                        generation = next(p for p in old_turn["provider"] if p["purpose"] == "generation")
+                        original_wire = load(
+                            store.root / "pool20" / cid / ("request-" + generation["call_id"] + ".json")
+                        )
+                        reused, reuse_receipt = paired_interpretation(
+                            prior, original_wire, case.task.question
+                        )
+                        group.write("interpretation-reuse", reuse_receipt)
+                    conversation = conversations.create(workspace, "real-e2e-" + uuid4().hex)
+                    head, turns, blocked = None, [], None
+                    sequence = [t.content for t in case.history] + [case.task.question]
+                    for index, question in enumerate(sequence):
+                        if blocked:
+                            break
+                        task = case.task.model_copy(
+                            update=dict(
+                                question=question,
+                                id=cid if index == len(sequence) - 1 else cid + "__T" + str(index + 1),
+                            )
+                        )
+                        result = execute_task(
+                            task,
+                            dict(
+                                mode="closed_loop" if index else "single_turn",
+                                gold_status="AI_PROPOSED_PROVISIONAL",
+                                original_prefix=index < len(sequence) - 1,
+                                interpretation_reuse=reuse_receipt,
+                            ),
+                            bindings,
+                            conversation_id=conversation.id,
+                            expected_head=head,
+                            store=group,
+                            budget=budget,
+                            accounting=account,
+                            limits=limits,
+                            campaign_id=budget.grant.id,
+                            dataset_sha256=frozen["dataset_bytes_sha256"],
+                            configuration=ArtifactRef(id="e2e-" + arm, version="1", sha256=digest(frozen)),
+                            pilot=False,
+                            guard=guard,
+                            reviewed_interpretation=reused,
+                        )
+                        turns.append(result)
+                        if result["accepted"]:
+                            head = UUID(result["acceptance_id"])
+                        else:
+                            blocked = result["status"]
+                    final = turns[-1] if len(turns) == len(sequence) else None
+                    row.update(
+                        status=final["status"] if final else "BLOCKED",
+                        accepted=bool(final and final["accepted"]),
+                        reason=None if final else "actual_prefix_not_accepted:" + str(blocked),
+                        turns=turns,
+                        actual_answer=final["readback"]["accepted"]["result"]
+                        if final and final["accepted"]
+                        else None,
+                    )
+                # API readback uses the actual FastAPI routes against this owned DB.
+                from real_e2e_scoring import api_readback
+
+                row["api_readback"] = api_readback(
+                    workspace, row, agent_runtime=runtime if case.case_kind == "AGENT" else None
+                )
+            except Exception as exc:
+                row.update(
+                    error_class=type(exc).__name__,
+                    safe_reason=str(exc) if isinstance(exc, BudgetBlocked) else None,
+                )
+                if row["status"] == "NOT_RUN":
+                    row["status"] = "FAILED"
+                else:
+                    row["observation_error"] = "post_execution_observation_failed_product_state_retained"
+            finally:
+                if turns is not None and "turns" not in row:
+                    row["turns"] = turns
+                row.update(
+                    elapsed_ms=(time.perf_counter() - started) * 1000,
+                    resources=dict(before=resources_before, after=psutil.virtual_memory()._asdict()),
+                )
+                group.write("logical-result", row)
+                rows.append(row)
+            summary = budget.summary()
+            if any(s in {"RESERVED", "DISPATCHED", "UNKNOWN"} for s in summary["states"].values()):
+                stop = "existing_campaign_unresolved_transport_guard"
+            print("LOGICAL", arm, cid, row["status"], "requests", summary["rag_calls"], flush=True)
+            if len(rows) == 8:
+                if not any(r.get("accepted") for r in rows):
+                    stop = stop or "smoke_no_accepted_result_contract_block"
+                store.write(
+                    "smoke-summary",
+                    dict(
+                        rows=[dict(case_id=r["case_id"], status=r["status"]) for r in rows],
+                        stop=stop,
+                        completed=sum(r.get("accepted", False) for r in rows),
+                    ),
+                )
+        store.write("task-matrix", rows)
+        from real_e2e_scoring import judge_campaign
+
+        judge_campaign(data, bindings, rows, store, budget, account, guard, mapping)
+        from real_e2e_browser import verify
+
+        verify(workspace, kb, rows, store, agent_runtime)
+    finally:
+        config.structural_rerank_pool_size = 20
+        store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
+        store.write(
+            "run-summary",
+            dict(
+                rows=[dict(case_id=r["case_id"], arm=r["arm"], status=r["status"]) for r in rows],
+                stop=stop,
+                admitted=len(admitted),
+                human=0,
+                independent_test=0,
+            ),
+        )

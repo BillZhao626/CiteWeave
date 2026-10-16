@@ -11,7 +11,12 @@ from citeweave.log_redaction import redact
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
-    if report.longrepr is not None:
+    if isinstance(report.longrepr, tuple):
+        # Pytest/JUnit requires the (path, line, reason) tuple for skips.
+        report.longrepr = tuple(
+            redact(value) if isinstance(value, str) else value for value in report.longrepr
+        )
+    elif report.longrepr is not None:
         report.longrepr = redact(report.longreprtext)
     report.sections = [(name, redact(value)) for name, value in report.sections]
 

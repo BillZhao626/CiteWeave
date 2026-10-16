@@ -158,12 +158,12 @@ def execute(root, row, variant, bindings, workspace, kb, config_ref, pool=20):
     return record
 
 
-def main():
+def main(*, root_override=None, callback=None, prepare_callback=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root", type=Path, required=True)
-    a = p.parse_args()
-    root = a.root.resolve()
-    if root.exists() or not root.is_relative_to((ROOT / ".runtime/evaluation/retrieval-20261016").resolve()):
+    root = root_override.resolve() if root_override is not None else p.parse_args().root.resolve()
+    allowed = ROOT / ".runtime/evaluation" / ("real-e2e-20261016" if callback else "retrieval-20261016")
+    if root.exists() or not root.is_relative_to(allowed.resolve()):
         raise ValueError("fresh_owned_execution_root_required")
     root.mkdir(parents=True)
     identities = {
@@ -177,7 +177,8 @@ def main():
     data = load_preparation(DATA / "PRIMARY_DOMAIN_DATASET_VNEXT/dataset.json", purpose="development")
     materials = {m.source.id: m for m in data.materials}
     config = settings()
-    assert not config.deepseek_api_key.get_secret_value()
+    if callback is None:
+        assert not config.deepseek_api_key.get_secret_value()
     config.blob_root = root / "blobs"
     config.qdrant_url = load(root.parent / "environment-01/qdrant-owned.json")["url"]
     assert config.structural_rerank_pool_size == 20
@@ -303,6 +304,8 @@ def main():
                         drafts[source.id] = draft
                     write(root / "ingestion" / (source.id + ".json"), receipt)
                     print("INGEST", source.id, job.status, job.error_code, flush=True)
+            if prepare_callback is not None:
+                bindings, drafts = prepare_callback(data, bindings, drafts, workspace, kb.id, jobs, root)
             from real_retrieval_metrics import map_gold, score_execution
 
             mapping = map_gold(data, bindings, drafts, workspace, kb.id)
@@ -322,6 +325,9 @@ def main():
             )
             write(root / "baseline-manifest.json", frozen)
             ref = ArtifactRef(id="precision-v6-real-baseline", version="1", sha256=digest(frozen))
+            if callback is not None:
+                callback(data, inputs, bindings, drafts, workspace, kb.id, owner, mapping, ref)
+                return
             singles = [r for r in inputs if r["execution_class"] == "SINGLE_TURN_RETRIEVAL"]
             smoke = [
                 singles[0],

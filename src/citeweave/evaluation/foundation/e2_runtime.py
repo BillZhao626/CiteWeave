@@ -337,6 +337,7 @@ def execute_task(
     guard,
     provider_factory=DeepSeekProvider,
     model_factory=RecordingGateway,
+    reviewed_interpretation=None,
 ):
     """Run one frozen task exactly once; semantic failure remains in the result."""
     if (store.root / f"admission-{task.id}.json").exists():
@@ -390,13 +391,14 @@ def execute_task(
         history_scan_limit=limits.history_scan_limit,
         history_statement_ms=limits.history_statement_ms,
         context_max_bytes=limits.context_max_bytes,
-        reviewed_interpretation=None,
+        reviewed_interpretation=reviewed_interpretation,
     )
     model, branches, providers, retrieval = model_factory(), RecordingBranches(), [], []
     run = None
 
     def observed_provider():
-        purpose = ("interpretation", "generation")[len(providers)]
+        phases = ("generation",) if reviewed_interpretation is not None else ("interpretation", "generation")
+        purpose = phases[len(providers)]
         provider = ObservingProvider(
             provider_factory(),
             budget=budget,
@@ -436,6 +438,7 @@ def execute_task(
             runtime.execute(workspace, run)
     except Exception as exc:
         error = execution_error_code(exc)
+    runtime_elapsed_ms = (time.perf_counter() - started) * 1000
     read = core.read_run_id(workspace, conversation_id, run.id)
     observed = [p.observation for p in providers if p.observation is not None]
     generations = [
@@ -487,6 +490,7 @@ def execute_task(
         acceptance_id=str(read.accepted.id) if read.accepted else None,
         error_code=error,
         elapsed_ms=(time.perf_counter() - started) * 1000,
+        product_runtime_elapsed_ms=runtime_elapsed_ms,
         readback=read.model_dump(mode="json"),
         provider=observed,
         provider_durable=provider_readback(run.id, budget.grant.owned_database),

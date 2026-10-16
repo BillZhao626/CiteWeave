@@ -1,4 +1,84 @@
-# Current task — Real Retrieval Baseline / Native Parser Recovery (2026-10-16)
+# Current task — Real E2E Quality Pilot (2026-10-16)
+
+**REAL_E2E_PILOT_EXECUTED / HUMAN_SCORING_PENDING / SCIENTIFIC_QUALITY_PENDING.**
+**NO-GO_FOR_FORMAL_QUALITY_RELEASE.** Local `codex/v03-evaluation-dataset-recovery`;
+base09aa938; engineering5dea85d/9599fc9/94fa5e5/14bf643; paid source05b6278
+with exact source hashes. No release/push/tag/merge/publication or default change.
+
+[Quality](docs/REAL_E2E_QUALITY_REPORT.md), [state](docs/REAL_E2E_QUALITY_STATE.json),
+[matrix](docs/END_TO_END_TASK_MATRIX.json), [Judge](docs/JUDGE_CALIBRATION_REPORT.md),
+[attribution](docs/RETRIEVAL_TO_ANSWER_ATTRIBUTION.md), [comparison](docs/CONTROLLED_E2E_COMPARISON.md),
+[cost/performance](docs/E2E_LATENCY_COST_REPORT.md), [release decision](docs/V030_RELEASE_QUALITY_DECISION.md),
+[v0.4 handoff](docs/V040_START_READINESS.md), ADR0057.
+
+- New authority <=44 logical/180 generation-related/44Judge/50CNY/8h/8calls per
+  logical case; frozen narrower33baseline+8candidate and30Judge. First dispatch
+  07:58UTC, original grant expiry15:56:38UTC; old balances/UNKNOWN excluded.
+- Fresh isolated PG/Qdrant plus existing native parser/E5/BGE:8READY/PUBLISHED,
+  7546children/31833spans. Existing fenced retry recovers initial RFC9000
+  gateway-not-ready ingestion. Direct run_ingestion executed; Redis/Celery
+  broker-worker journey NOT_RUN. No business migration.
+- Original v6/input/PDF/Gold unchanged. Provisional scoring-only MQTT45 exact
+  hash/geometry-bound margin labels in10ranges/nine inspected pages:
+  strict100/110ranges30/33cases vs derivative110/11033/33; no inherited Human approval.
+- Baseline33:20ACCEPTED4FAILED8UNKNOWN1BLOCKED. Single24:18Accepted6Unknown;
+  multi4:2Accepted1Unknown1Blocked; Agent4Failed; governance1Unknown. Smoke8
+  is part of these33, not another run. Failed prefix target not dispatched.
+  Main32/93aspects, governance1/3aspects separate; full-success execution upper
+  bound20/32=62.5% already below80%. Ten Accepted finals are fixed insufficiency
+  refusals. AI nonblind baseline:2PASS4PARTIAL17FAIL10UNSURE; Human0/Test0,
+  formal quality and agreement/F1 NOT_MEASURED. Control-stream code, RTT
+  contradiction, Initial-key timing are high-risk provisional errors. STOP_SENDING
+  role and extra MQTT Gold obligation require actual Human decisions.
+- Actual Agent12decisions/15tools13OK2DENIED/0accepted finals. Two citation
+  protocol failures; two generic scope denials reproduce internal
+  agent_context_serialization_bound in separate Provider-free read-only diagnostics.
+  Original states unchanged; successful tools do not prove task completion.
+- Candidate8:5Accepted3NOT_RUN without replacements. Exact non-Pack requests
+  match for5pairs; Pack aspects4/14→8/14 without aspect regression. PTO adds60ms,
+  key timing becomes provisionalPASS, MQTT refusal becomes substantive but
+  frozen zero aspect stillPARTIAL; other2answers still refuse. KEEP/default-off.
+  Retrieval medians1172→2273ms, generation1432→2765ms(n5); full E2E not
+  comparable because candidate reuses actual validated interpretation.
+- Judge41positions:10SCORED4INVALID11BLOCKED16NOT_RUN. Original13actual calls
+  yielded10SCORED3INVALID;12 blocked before dispatch. Independent geometry-elided
+  v2 preserves exact quotes/IDs/versions/offsets/prompt_json and reversibly retains
+  all removed boxes. First v2 call hits4096 output tokens:INVALID plus transport
+  UNKNOWN(llm_output_length); global guard stops all paid work. Same grant/journal/
+  deadline, no reset/resend; remaining11BLOCKED retained. Judge mostly assessed
+  refusals, cannot certify substantive answers; Gold/actual-context conflation
+  and calibration remain Human pending.
+- Total79generation-related+14Judge:92COMPLETED1UNKNOWN, reported306228input/
+  38055output. Completed-state estimate0.78819768CNY; all reported usage including
+  unresolved Judge0.85016192; reservations2.673006; billUNAVAILABLE. Unknown
+  reservation retained; remaining allowance is not automatic restart authority.
+- Accepted baseline single Runtime7980/10766ms p50/p95(n18), retrieval1318/2295ms
+  (n31 including prefixes/candidates); outer eval82982/212810ms(n38) includes
+  binding/export/API checks. RAM machine sample max98.9%,CPU99.8%,rawGPU retained;
+  no concurrency/capacity/production SLO claim. Old919ms was retrieval only.
+- Actual FastAPI/React9RAG+4Agent readbacks PASS with actual citation/PDF glyph view.
+  Final private review `.runtime/evaluation/real-e2e-20261016/review-02/` has
+  HTML/fullMD/JSON/hashes/portableZIP, all41positions, exact accepted/rejected raw
+  finals, full contexts/tools, PDFs/notices, blank Core forms. Previous review01
+  and all failed paths retained;660files/658hash members. Original/extracted
+  41cases/200relative links/external0, byte hashes/full Markdown/structured record
+  identities PASS; desktop/mobile screenshots inspected.
+- Final9gates:1488offlinePASS/494deselected(includes2protected readers),74frontend
+  PASS;20latestfocusedPASS,21ownedPGintegration+2reviewed-policyPGPASS. One
+  intentional skip checks JUnit redaction. Retain earlier mock/request test failures,
+  disabled-integration/JUnit failure, Docker loopback setup failure, diagnostic
+  mistakes and Judge preparation errors; none replaced with synthetic real scores.
+- Own UUID DB0/Qdrant collections0; model PIDs/18081 listener absent. Historical
+  35containers21volumes exact stopped; new2/2 retained stopped(total37/23);
+  DockerDesktop stopped. Historical DB recovery stillPARTIALLY_VERIFIED.
+  Final audit rehashes102v6files/8PDFs unchanged;708 explicitly allowlisted
+  changed/export/log files known-configured-secret scan clean, with stated limits.
+- Next: source-first Human decisions and per-answer Core forms, finite
+  Interpreter/necessary-evidence/final-Agent repairs, independent unexposed licensed
+  Test custody, then distinct precise validation authority. No paid restart,
+  old UNKNOWN retry, broad retrieval research, default promotion or v0.4 implementation.
+
+# Previous task — Real Retrieval Baseline / Native Parser Recovery (2026-10-16)
 
 **ENGINEERING_EXECUTION_COMPLETE / PARTIAL_REAL_RETRIEVAL_BASELINE /
 PROVISIONAL_RETRIEVAL_QUALITY / HUMAN_GOLD_PENDING.**

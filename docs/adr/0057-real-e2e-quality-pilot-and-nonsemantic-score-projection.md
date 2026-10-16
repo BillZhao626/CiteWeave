@@ -54,3 +54,34 @@ tag, merge or publication. All raw data, credentials and local review artifacts
 stay ignored. New labelled loopback services preserve the historical 35
 containers/21 volumes stopped. Review delivery must retain complete denominators,
 actual answers/messages/tools, blank Human forms and five portable formats.
+
+## Actual Judge preparation recovery
+
+Twelve v1 Judge inputs exceeded the existing 32k-token ceiling before reservation
+or send. Citation geometry appeared twice in authorized excerpts. A separate
+`judge-geometry-elision-v2` removes only `boxes` audit coordinates from Judge
+excerpts. Exact quote text, source/version, offsets, hashes and the full actual
+generation `prompt_json` remain. Removed values and paths are retained; restoring
+them must equal the original structure. Original plans/inputs remain immutable;
+the v2 evidence artifact and plan version are distinct. This does not revise Gold,
+Rubric, output segmentation or any product acceptance rule.
+
+The recovery reopens the same validated hash-chained CampaignBudget and grant;
+no money, task, request or deadline resets. It only scores immutable actual
+receipts after owned product execution and database cleanup. Its guard checks
+the frozen original sources/receipts, its own source and the original deadline;
+there is no new business database operation. Only previously unsent BLOCKED
+slots are eligible; already sent INVALID/UNKNOWN slots cannot be reissued.
+
+The first v2 call consumed the 4096-token output allowance, produced INVALID
+structured scoring and the existing transport classifier recorded UNKNOWN
+(`llm_output_length`). The unresolved-outcome guard stopped further paid work.
+Eleven original BLOCKED positions, all previous INVALID attempts and the new
+UNKNOWN reservation remain. No retry or budget recovery was attempted.
+
+Alternatives were raising input/output budgets in place, sending silent truncated
+contexts, or omitting blocked positions. Those would change frozen execution
+semantics or hide missing assessments. The explicit reversible audit projection
+addresses input inflation only; it does not claim to fix Judge output length or
+calibration. Future finite validation requires a new reviewed scoring protocol
+and applicable authority. Migration/default/publication impact remains none.

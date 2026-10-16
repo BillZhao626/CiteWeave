@@ -12,7 +12,7 @@ from citeweave.agent_closure import (
 )
 from citeweave.agent_contract import AgentView, ToolResult
 from citeweave.agent_research import EvidenceReuse
-from citeweave.agent_tools import ReadOnlyTools
+from citeweave.agent_tools import ReadOnlyTools, excerpt
 from citeweave.provider_accounting import serialize_request
 
 
@@ -126,10 +126,20 @@ def verify_closure_trace(raw):
     if view.status in {"COMPLETED", "REFUSED"}:
         validation = next(e for e in view.trace if e["kind"] == "final_quote_validation")
         final_raw = responses[validation["step"]]["choices"][0]["message"]["content"]
+        observed = {
+            r["label"]: r for receipt in receipts for r in receipt["result"]["data"].get("evidence", [])
+        }
+        for c in view.citations:
+            if c.label not in labels or observed.get(c.label) != excerpt(c):
+                raise ValueError("closure_final_observed_identity")
+        normalization = validation["proof"].get("normalization_revision")
+        if normalization not in {None, "observed-citation-presentation-v1"}:
+            raise ValueError("closure_normalization_revision")
         answer, proof = validate_closure(
             final_raw,
             view.citations,
             exact_required=affirmative_quote_claim(view.request.goal),
+            normalize=normalization == "observed-citation-presentation-v1",
         )
         if (
             answer != view.final_answer

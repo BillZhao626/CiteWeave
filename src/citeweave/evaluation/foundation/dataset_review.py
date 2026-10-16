@@ -6,7 +6,7 @@ import html
 import io
 import json
 import zipfile
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from citeweave.evaluation.foundation.contracts import canonical, digest
 from citeweave.evaluation.foundation.dataset_preparation import (
@@ -531,7 +531,7 @@ CSV 是便于筛选的辅助表；审核导入使用带完整身份字段的 JSO
         relative = Path(name)
         if (
             relative.is_absolute()
-            or relative.drive
+            or PureWindowsPath(name).drive
             or relative.as_posix() != name
             or ".." in relative.parts
             or name in files

@@ -195,7 +195,11 @@ def test_raw_observer_preserves_existing_provider_stop_and_usage(tmp_path, monke
         return [
             p
             async for p in provider.stream_request(
-                completion_payload([dict(role="user", content="test")], "deepseek-flash", 32),
+                completion_payload(
+                    [dict(role="system", content="Synthetic test only"), dict(role="user", content="test")],
+                    "deepseek-flash",
+                    32,
+                ),
                 before_send=lambda: None,
             )
         ]

@@ -1,6 +1,6 @@
 # Primary evidence precision operations
 
-The final delivery is under `.runtime/evaluation/recovery-20261015/primary-evidence-precision-20261016/final-candidate-v6-r1/`. Its combined dataset contains 215 views; `PRIMARY_DOMAIN_DATASET_VNEXT/` is the 33-case primary version 2. The compact review is `PRIMARY_DOMAIN_DATASET_VNEXT/HUMAN_REVIEW_PACK_VNEXT/human-checklist.html`. All 33 remain HUMAN_REVIEW_PENDING / PROVISIONAL / NOT_RUN.
+The final delivery is under `.runtime/evaluation/recovery-20261015/precision-20261016/v6-r2/`. Its combined dataset contains 215 views; `PRIMARY_DOMAIN_DATASET_VNEXT/` is the 33-case primary version 2. The compact review is `PRIMARY_DOMAIN_DATASET_VNEXT/HUMAN_REVIEW_PACK_VNEXT/human-checklist.html`. All 33 remain HUMAN_REVIEW_PENDING / PROVISIONAL / NOT_RUN. Earlier attempts and parser receipts remain under the longer `primary-evidence-precision-20261016/` task root; a failed long-path export is retained there.
 
 Run from this project's root with its `.venv` interpreter. The builder verifies frozen combined v5 SHA 508ef4e1e7e19202e5925be52a2e284d477ac4bb2506bbba55399e3f10e2404f and primary v1 SHA 5a9ac4dc5d98a991df228c98ea1d17883be58ecbbfced861501c95a8afff7dc8 before revision. It refuses an existing output directory. Failures and prior attempts must remain present.
 

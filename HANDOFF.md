@@ -1,4 +1,31 @@
-# Current task — Final Owner Gold / Representative Technical Corpus (2026-10-15 to 16)
+# Current task — Primary Gold Evidence Precision Closure (2026-10-16)
+
+**ENGINEERING_COMPLETE / HUMAN_REVIEW_PENDING / RETRIEVAL_BASELINE_BLOCKED.**
+Baseline31858c4; engineering7886ecc and portable guardd956bbd; local only, no publication.
+See [report](docs/PRIMARY_EVIDENCE_PRECISION_REPORT.md), [state](docs/PRIMARY_EVIDENCE_PRECISION_STATE.json),
+[next real gates](docs/PRIMARY_RETRIEVAL_BASELINE_READINESS.md), [operations](docs/PRIMARY_EVIDENCE_PRECISION_OPERATIONS.md), ADR0055.
+Datasetv6 combined215 / primaryv2 33; only33 revised, other182case/policy/material identities preserved.
+All74oldwholepage occurrences retained:69necessary children/5context oroptionalonly.
+New133precise occurrences/110unique,96/96aspects;17necessity revisions/16unchanged.
+Lengths49–899codepoints, median249.5/P90=502. Mainquality32/governance1; execution24single/4conversation/4Agent/1governance.
+PTO85ms/application vs theoretical60ms/Initial-Handshake plus confirmed-state key/recovery discard;
+backoff/privacy and other adjacent out-of-question facts optional. Fixed questions/prefixes/families/splits unchanged;
+onlyPTO future source scope adds already admittedRFC9001. Human0/Provider0/Judge0/realruns0/Test0.
+All110source ranges physically verified; existing native parser rejectsRFC9000/9001/9002,
+46ranges/16casesBLOCKED. Other5PDF64ranges/17cases offlineprojectable only; realDocumentVersion/READY/Chunk/Qdrant allNOT_VERIFIED.
+Finalignored root .runtime/evaluation/recovery-20261015/precision-20261016/v6-r2;
+review PRIMARY_DOMAIN_DATASET_VNEXT/HUMAN_REVIEW_PACK_VNEXT/human-checklist.html.
+Same-receipt49reviewfiles/46hashmembers/102deterministicbuildfiles; original/extracted browsers33/34links/external0PASS.
+Final9gates1474offline/494deselected(including2protectedreaders)/74frontend;114focused;110PDF/Core33PASS.
+CombinedSHA305045508759a8fbf81da63179cad668331cca1f1d22883b06cd7f4f18505b8c;
+primarySHAcca87ec7f44a1eeb4db8bbabce61214a4a0867dc92ef528e14cb38e7d095d71c;
+ZIP669fd19323f264c6c65d6495d4e90697b29586a01fbdbc25835d83db51dfee3d.
+155v5deliveryfiles unchanged; failedauthoring/tests/nativeprojection/long-Windows-path export retained in old long taskroot.
+No service/DB/index/default/runtime/publication changes; Docker not reobserved, DBrecoveryPARTIALLY_VERIFIED retained.
+Next explicit versioned native-parser repair, actualHuman subset review, ownedREADY/index identities and distinct finite realauthority.
+IndependentTest remains unopened and separate; no oldbalance/restart or qualitycertification claim.
+
+# Previous task — Final Owner Gold / Representative Technical Corpus (2026-10-15 to 16)
 
 **ENGINEERING_COMPLETE / READY_FOR_HUMAN_REVIEW / PRIMARY_GOLD_PENDING /
 REAL_EXECUTION_NOT_AUTHORIZED / SCIENTIFIC_QUALITY_NOT_CERTIFIED.**

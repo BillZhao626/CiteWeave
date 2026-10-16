@@ -1,5 +1,7 @@
 # Next real evaluation readiness — 2026-10-15
 
+2026-10-16 update: the 33-case precision closure is delivered as Dataset v6 / primary v2. The whole-33 retrieval baseline is **BLOCKED** by actual native parsing failures in RFC9000/9001/9002. Current inputs, 32+1 metric denominators and remaining gates are in [PRIMARY_RETRIEVAL_BASELINE_READINESS.md](PRIMARY_RETRIEVAL_BASELINE_READINESS.md). The text below records the earlier v5 preparation; it is not an execution grant or a claim that page-range Gold is sufficient.
+
 **ENGINEERING_PREPARATION_COMPLETE / READY_FOR_HUMAN_REVIEW /
 REAL_EXECUTION_NOT_AUTHORIZED / SCIENTIFIC_QUALITY_NOT_CERTIFIED.**
 

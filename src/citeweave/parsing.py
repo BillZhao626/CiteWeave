@@ -96,6 +96,11 @@ def parse_structural_pdf(path: Path, scope: Scope, profile: dict):
         if not 0 < len(pdf.pages) <= profile["limits"]["pages"]:
             raise ValueError("structural_pdf_page_limit")
         page_count = len(pdf.pages)
+        recovery = profile["document_profile"] == "telecom-protocol-pdf-v2"
+        if recovery:
+            from citeweave.pdf_glyph_recovery import recover_editor_font
+
+            recover_editor_font(pdf, source_hash)
         for page_index, page in enumerate(pdf.pages):
             if guard := ingestion_guard.get():
                 guard()
@@ -166,7 +171,9 @@ def parse_structural_pdf(path: Path, scope: Scope, profile: dict):
                                 ),
                             ),
                             char_boxes=boxes,
-                            normalizer_revision="pdfplumber-structural-glyph-v2",
+                            normalizer_revision="pdfplumber-structural-glyph-v3-rfc-editor-map-v1"
+                            if recovery
+                            else "pdfplumber-structural-glyph-v2",
                         )
                     )
                     font_names = [c["fontname"].lower() for c in glyphs]

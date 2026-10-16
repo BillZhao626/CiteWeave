@@ -244,7 +244,7 @@ def create_app(
         document_id: UUID | None = None,
         ingestion_profile: str = Query(
             default="pdf-glyph160-e5small-bm25-rrf60-bgev2-v1",
-            pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v1)$",
+            pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12])$",
         ),
         idempotency_key: str = Header(min_length=1, max_length=128),
         workspace=Depends(principal),

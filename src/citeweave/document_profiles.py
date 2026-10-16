@@ -8,7 +8,7 @@ from citeweave.pipeline import PIPELINE_VERSION, PROFILE
 PARSER_REVISION = "glyph-structure-v2"
 CHILD_POLICY = "structural-child-v1"
 STRUCTURAL_PIPELINE = "pdf-structure-e5-child-v1"
-TARGETS = ("general-text-pdf-v1", "telecom-protocol-pdf-v1")
+TARGETS = ("general-text-pdf-v1", "telecom-protocol-pdf-v1", "telecom-protocol-pdf-v2")
 
 
 def canonical_json(value):
@@ -44,7 +44,9 @@ def document_profile(name=PIPELINE_VERSION):
         **PROFILE,
         "pipeline": STRUCTURAL_PIPELINE,
         "document_profile": name,
-        "parser_revision": PARSER_REVISION,
+        "parser_revision": "glyph-structure-v3-rfc-editor-map-v1"
+        if name == "telecom-protocol-pdf-v2"
+        else PARSER_REVISION,
         "child_policy": CHILD_POLICY,
         "unit_kind": "structural_child",
         "bm25_scope": "index_build",

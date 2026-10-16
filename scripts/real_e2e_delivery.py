@@ -35,6 +35,34 @@ def percentiles(values):
     )
 
 
+def actual_context_view(record):
+    def traces(row):
+        return dict(
+            native_agent_trace=row.get("view", {}).get("trace"),
+            turns=[
+                dict(
+                    task_id=t["task_id"],
+                    provider=t["provider"],
+                    component_traces=t["component_traces"],
+                    context_budget=t["context_budget"],
+                    metadata=t["metadata"],
+                    operational=t["readback"].get("operational"),
+                    reliability_events=t["readback"]["reliability_events"],
+                )
+                for t in row.get("turns", [])
+            ],
+        )
+
+    return dict(
+        actual_sent_requests=record["actual_sent_requests"],
+        actual_judge_requests=record["actual_judge_requests"],
+        actual_traces=traces(record["actual"]),
+        previous_sent_requests=record.get("previous_sent_requests", []),
+        previous_traces=traces(record["previous_execution"]) if record.get("previous_execution") else None,
+        boundary="Exact actual inputs/traces, not summaries or Gold. Complete immutable raw record, API readbacks and audit geometry in the linked per-record JSON and full Markdown/JSON.",
+    )
+
+
 def coverage(row, mapping):
     case = mapping["cases"][row["case_id"]]
     if (row.get("reason") or "").startswith("actual_prefix_not_accepted:"):
@@ -85,6 +113,28 @@ def coverage(row, mapping):
 
 
 def grade_summary(result):
+    if result and "batches" in result:
+        valid = [b for b in result["batches"] if b["status"] == "SCORED"]
+        labels = [
+            (metric, label)
+            for b in valid
+            for metric, cell in b["result"]["assessment"]["metrics"].items()
+            for label in cell["labels"]
+        ]
+        expected = sum(len(ids) for b in result["batches"] for ids in b["units"].values())
+        return dict(
+            status="UNCALIBRATED_BATCH_DIAGNOSTIC",
+            batch_states=dict(Counter(b["status"] for b in result["batches"])),
+            scored_labels=len(labels),
+            planned_labels=expected,
+            missing_labels=expected - len(labels),
+            dimensions={
+                m: dict(Counter(label["verdict"] for metric, label in labels if metric == m))
+                for m, _ in labels
+            },
+            task_success=None,
+            human="HUMAN_PENDING",
+        )
     if not result or result.get("result", {}).get("status") != "SCORED":
         return dict(status=result.get("status", "NOT_RUN") if result else "NOT_RUN", task_success=None)
     assessment = result["result"]["assessment"]
@@ -96,8 +146,8 @@ def grade_summary(result):
     return dict(status="UNCALIBRATED_JUDGE_DIAGNOSTIC", task_success=success, dimensions=dimensions)
 
 
-def collect():
-    root = RUN / "execution-01"
+def collect(root=None):
+    root = root or RUN / "execution-01"
     manifest = load(root / "manifest.json")
     actual = {(r["arm"], r["case_id"]): r for r in load(root / "task-matrix.json")}
     judges = (
@@ -170,6 +220,24 @@ def collect():
                 ]
                 rejected = finals[-1] if finals else None
         record = dict(
+            execution_name=root.name,
+            actual_sent_requests=[
+                dict(
+                    file=str(p.relative_to(root)),
+                    byte_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),
+                    body=load(p),
+                )
+                for p in sorted((root / key[0] / key[1]).glob("request-*.json"))
+                if not p.name.startswith("request-identity-")
+            ],
+            actual_judge_requests=[
+                dict(
+                    file="request-" + b["call_id"] + ".json",
+                    body=load(root / ("request-" + b["call_id"] + ".json")),
+                )
+                for b in (judges.get(key) or {}).get("batches", [])
+                if b.get("call_id") and (root / ("request-" + b["call_id"] + ".json")).exists()
+            ],
             actual=row,
             planned=planned,
             required_aspects=[a.model_dump(mode="json") for a in case.aspects],
@@ -213,8 +281,24 @@ def collect():
         if manifest.get("recovery_candidate"):
             record.update(
                 previous_execution=previous[key[1]],
+                previous_sent_requests=[
+                    dict(
+                        file=str(p.relative_to(prior_root)),
+                        byte_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),
+                        body=load(p),
+                    )
+                    for p in sorted((prior_root / "pool20" / key[1]).glob("request-*.json"))
+                    if not p.name.startswith("request-identity-")
+                ],
                 frozen_gold=frozen_cases[key[1]].gold.model_dump(mode="json"),
                 owner_decision=owner_decisions.get(key[1]),
+                gold_assessment_boundary=(
+                    "ORIGINAL_QUESTION_AND_SENDER_GOLD_MISMATCH; do not penalize original with revised sender-side Gold; Human adjudication required; revised task NOT_RUN"
+                    if owner_decisions.get(key[1])
+                    and owner_decisions[key[1]]["candidate_case"]["task"]
+                    != owner_decisions[key[1]]["original_case"]["task"]
+                    else "PROVISIONAL; same Task identity; explicit Owner candidate Gold where applicable"
+                ),
                 comparison_status="EXPOSED_DEVELOPMENT_PROVISIONAL / SAME_FROZEN_QUESTION_AND_SOURCE_BYTES / NEW_PRODUCT_UUIDS",
             )
         records.append(record)
@@ -234,16 +318,78 @@ def collect():
     )
 
 
+def collect_all():
+    directories = sorted(p for p in RUN.glob("execution-*") if (p / "manifest.json").exists())
+    packets = [collect(p) for p in directories]
+    result = dict(packets[-1])
+    result["records"] = [r for p in packets for r in p["records"]]
+    result["campaigns"] = [
+        dict(
+            execution_name=directory.name,
+            manifest=p["manifest"],
+            budget=p["budget"],
+            grant=load(directory / "grant.json"),
+            manifest_byte_sha256=hashlib.sha256((directory / "manifest.json").read_bytes()).hexdigest(),
+            budget_byte_sha256=hashlib.sha256((directory / "budget-final.json").read_bytes()).hexdigest(),
+        )
+        for directory, p in zip(directories, packets, strict=True)
+    ]
+    result["revision"] = "quality-repair-all-actual-iterations-v1"
+    result["budget"] = dict(
+        rag_calls=sum(p["budget"]["summary"]["rag_calls"] for p in packets),
+        judge_calls=sum(p["budget"]["summary"]["judge_calls"] for p in packets),
+        reserved_yuan=str(
+            sum(__import__("decimal").Decimal(p["budget"]["summary"]["reserved_yuan"]) for p in packets)
+        ),
+        same_original_deadline=True,
+        owner_limits=dict(generation=300, judge=60, logical=120, cny="50"),
+        bill="UNAVAILABLE",
+        separate_journals_preserved=True,
+    )
+    assert len({(r["actual"]["arm"], r["actual"]["case_id"]) for r in result["records"]}) == len(
+        result["records"]
+    )
+    result["judge_projection"] = (
+        "Exact disjoint metric/unit batches with full actual output and distinct source reference; all INVALID and NOT_RUN preserved. New output identity template after sixty actual calls is provider-free, real stability NOT_VERIFIED."
+    )
+    result["execution_modes"] = {
+        directory.name: p["manifest"].get("interpretation_reuse")
+        for directory, p in zip(directories, packets, strict=True)
+    }
+    result["provider_free_diagnostics"] = [
+        dict(path=str(p.relative_to(RUN)), receipt=load(p))
+        for p in sorted(RUN.glob("restore-*/*-provider-free.json"))
+    ]
+    result["diagnostics"] = {
+        name: load(RUN / name)
+        for name in (
+            "repair-comparison-all.json",
+            "pack-coverage-comparison.json",
+            "agent-recovery-statistics.json",
+            "judge-engineering-audit.json",
+            "preservation-verification.json",
+            "fixed-source-verification.json",
+            "source-hash-git-audit.json",
+            "owned-resources-empty.json",
+            "desktop-final-status.json",
+        )
+        if (RUN / name).exists()
+    }
+    if (RUN / "human-preparation-01/preparation.json").exists():
+        result["human_form_preparation"] = load(RUN / "human-preparation-01/preparation.json")
+    return result
+
+
 def export(out):
     if out.exists() or not out.resolve().is_relative_to(RUN.resolve()):
         raise ValueError("fresh_owned_review_required")
-    packet = collect()
+    packet = collect_all()
     out.mkdir(parents=True)
+    (out / "records").mkdir()
     raw_dir = out / "receipts"
     raw_dir.mkdir()
     # Exact request/response bodies and traces; only the explicit execution allowlist.
-    execution = RUN / "execution-01"
-    for pattern in (
+    allowlist = (
         "request-*.json",
         "provider-result-*.json",
         "response-wire-*.json",
@@ -258,50 +404,52 @@ def export(out):
         "judge-result-*.json",
         "blind-*.json",
         "projection-*.json",
-    ):
-        for path in execution.rglob(pattern):
-            target = raw_dir / path.relative_to(execution)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, target)
-        recovery = RUN / "judge-geometry-02"
-        if recovery.exists():
-            for path in recovery.rglob(pattern):
-                target = raw_dir / recovery.name / path.relative_to(recovery)
+    )
+    for number, execution in enumerate(sorted(RUN.glob("execution-*")), 1):
+        if not (execution / "manifest.json").exists():
+            continue
+        prefix = raw_dir / ("e" + str(number))
+        for pattern in allowlist:
+            for path in execution.rglob(pattern):
+                target = prefix / path.relative_to(execution)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(path, target)
-    for name in ("manifest.json", "budget-final.json", "judge-summary.json"):
-        recovery = RUN / "judge-geometry-02"
-        if (recovery / name).exists():
-            target = raw_dir / recovery.name / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(recovery / name, target)
-    files = [
-        RUN / "quality-protocol.json",
-        RUN / "price-verification.json",
-        RUN / "authorization-receipt.json",
-        RUN / "ai-review.json",
-        RUN / "agent-span-internal-diagnostic.json",
-        RUN / "receipt-verification.json",
-        RUN / "latency-cost-summary.json",
-        RUN / "retrieval-answer-attribution.json",
-        RUN / "controlled-pair-summary.json",
-        execution / "manifest.json",
-        execution / "grant.json",
-        execution / "budget-final.json",
-        execution / "task-matrix.json",
-        execution / "run-summary.json",
-    ]
-    for p in files:
-        if p.exists():
-            shutil.copyfile(p, raw_dir / p.name)
-    if packet["manifest"].get("recovery_candidate"):
-        old = ROOT / ".runtime/evaluation/real-e2e-20261016/review-02/receipts"
-        # Historical review receipts are an already authorized publication
-        # allowlist. Credentials/configuration were never included there.
-        shutil.copytree(old, raw_dir / "historical-pilot")
-        shutil.copytree(RUN / "owner-decisions", raw_dir / "owner-decisions")
-        if (RUN / "owner-decisions-v2").exists():
-            shutil.copytree(RUN / "owner-decisions-v2", raw_dir / "owner-decisions-v2")
+        for name in (
+            "manifest.json",
+            "grant.json",
+            "budget-final.json",
+            "task-matrix.json",
+            "run-summary.json",
+            "judge-summary.json",
+            "browser-readonly-result.json",
+        ):
+            path = execution / name
+            if path.exists():
+                prefix.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, prefix / name)
+    for name in (
+        "owner-request.txt",
+        "quality-protocol.json",
+        "price-verification.json",
+        "authorization-receipt.json",
+        "ai-review.json",
+        "receipt-verification.json",
+        "repair-comparison-all.json",
+        "latency-cost-summary.json",
+        "preservation-verification.json",
+    ):
+        path = RUN / name
+        if path.exists():
+            shutil.copyfile(path, raw_dir / name)
+    old = ROOT / ".runtime/evaluation/real-e2e-20261016/review-02/receipts"
+    shutil.copytree(old, raw_dir / "h0")
+    for name in ("owner-decisions", "owner-decisions-v2", "human-preparation-01"):
+        if (RUN / name).exists():
+            shutil.copytree(RUN / name, raw_dir / name)
+    for p in RUN.glob("restore-*/*-provider-free.json"):
+        target = raw_dir / p.parent.name / p.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(p, target)
     sources = out / "sources"
     sources.mkdir()
     for row in load(RUN / "sources.json"):
@@ -311,7 +459,7 @@ def export(out):
         "utf8",
     )
     (out / "HUMAN_REVIEW_README.md").write_text(
-        "# Actual answer review\n\n1. Open review.html; failures appear first. Read the original question, actual accepted or rejected output, and all necessary aspects.\n2. Open the fixed source PDF and exact citation quote/page. Reference Gold is a separate proposed target, never a substitute for actual model context. Inspect full record for the actual sent messages/Pack/tools.\n3. Review correctness, all necessary aspects, normative strength/roles, cited semantic support, refusal boundaries and Agent final completion. Record PASS/PARTIAL/FAIL/UNSURE with reasons.\n4. human-decisions.csv contains all 41 frozen positions and execution hashes. Enter actual reviewer identity/time only if supplied by that person; blank fields are not labels. This task-level table is not itself a Core assessment.\n5. receipts/**/owner-form-*.json are the existing Core per-unit/per-dimension blank forms for prepared actual outputs; fill those forms, preserve output/evidence/segmentation/rubric bindings, and use the existing import_human workflow. Tasks without an accepted output remain execution failures/missing assessments.\n6. Actual Human labels can then be paired with matching Judge assessments using existing paired_calibration/calibration_statistics. Human0 currently; no formal quality or agreement percentage is available.\n",
+        "# Actual answer review\n\n1. Open review.html; failures appear first. Read the original question, actual accepted or rejected output, and all necessary aspects.\n2. Open the fixed source PDF and exact citation quote/page. Reference Gold is a separate proposed target, never a substitute for actual model context. Inspect full record for the actual sent messages/Pack/tools.\n3. Review correctness, all necessary aspects, normative strength/roles, cited semantic support, refusal boundaries and Agent final completion. Record PASS/PARTIAL/FAIL/UNSURE with reasons.\n4. human-decisions.csv contains all planned positions across all executions and execution hashes. Enter actual reviewer identity/time only if supplied by that person; blank fields are not labels. This task-level table is not itself a Core assessment.\n5. receipts/**/owner-form-*.json are the existing Core per-unit/per-dimension blank forms for prepared actual outputs; fill those forms, preserve output/evidence/segmentation/rubric bindings, and use the existing import_human workflow. Tasks without an accepted output remain execution failures/missing assessments.\n6. Actual Human labels can then be paired with matching Judge assessments using existing paired_calibration/calibration_statistics. Human0 currently; no formal quality or agreement percentage is available.\n",
         "utf8",
     )
     (out / "review.json").write_bytes(canonical(packet))
@@ -319,6 +467,10 @@ def export(out):
         "# CiteWeave real E2E answer review\n",
         "PROVISIONAL / HUMAN_PENDING. Exact actual outputs below; reference evidence is explicitly separate from actual model context.\n",
         "[Structured JSON](review.json) · [Human decisions](human-decisions.csv)\n",
+    ]
+    text += [
+        "## 完整共享收据（各轮授权、账本、模式和无Provider复核）\n",
+        fence({k: v for k, v in packet.items() if k != "records"}),
     ]
     cards = []
     templates = []
@@ -344,6 +496,7 @@ def export(out):
         )
         brief = json.dumps(
             dict(
+                gold_assessment_boundary=record.get("gold_assessment_boundary"),
                 necessary_aspects=record["required_aspects"],
                 answerability=record["answerability"],
                 refusal_boundary=record["refusal_boundary"],
@@ -354,7 +507,10 @@ def export(out):
             ensure_ascii=False,
             indent=2,
         )
-        full = json.dumps(record, ensure_ascii=False, indent=2)
+        context_view = actual_context_view(record)
+        record_path = "records/" + key + ".json"
+        (out / record_path).write_bytes(canonical(record))
+        context_text = json.dumps(context_view, ensure_ascii=False, indent=2)
         citation_text = json.dumps(record["actual_citation_reading"], ensure_ascii=False, indent=2)
         citation_html = "".join(
             f'<li><a href="sources/{html.escape(c["source_id"])}.pdf#page={c["pages"][0]}">{html.escape(c["label"])} · PDF {c["pages"]}</a><blockquote>{html.escape(c["quote"])}</blockquote><small>{html.escape(c["version"])} · {html.escape(c["block"])} · {c["offsets"]} · semantic support HUMAN_PENDING</small></li>'
@@ -365,8 +521,9 @@ def export(out):
             for s in row["input"]["model_input"]["scope_source_ids"]
         )
         cards.append(
-            f'<article id="{key}"><h2>{html.escape(key)}</h2><p class="status">{html.escape(row["status"])} · HUMAN_PENDING</p><h3>原问题</h3><p class="question">{html.escape(row["input"]["model_input"]["question"])}</p><h3>实际模型最终答案</h3><pre class="answer">{html.escape(answer_text)}</pre><h3>实际引用原文</h3><ul>{citation_html or "<li>无已接受的引用；原始尝试见完整记录。</li>"}</ul><h3>必要方面与开发诊断</h3><pre>{html.escape(brief)}</pre><p>{links}</p><details><summary>完整实际执行、证据、上下文、工具与评分记录</summary><pre class="full-record">{html.escape(full)}</pre></details></article>'
+            f'<article id="{key}"><h2>{html.escape(key)}</h2><p class="status">{html.escape(row["status"])} · HUMAN_PENDING</p><h3>原问题</h3><p class="question">{html.escape(row["input"]["model_input"]["question"])}</p><h3>实际模型最终答案</h3><pre class="answer">{html.escape(answer_text)}</pre><h3>实际引用原文</h3><ul>{citation_html or "<li>无已接受的引用；原始尝试见完整记录。</li>"}</ul><h3>必要方面与开发诊断</h3><pre>{html.escape(brief)}</pre><p>{links} · <a class="record-link" href="{record_path}">完整不可变JSON原文（含全部读回与审计坐标）</a></p><details><summary>全部实际请求、模型上下文与工具/运行轨迹</summary><pre class="actual-context">{html.escape(context_text)}</pre></details></article>'
         )
+        historical_markdown = []
         if record.get("previous_execution"):
             old_answer = record["previous_execution"].get("actual_answer")
             old_text = old_answer.get("text") if isinstance(old_answer, dict) else old_answer
@@ -377,12 +534,15 @@ def export(out):
                 + html.escape(old_text)
                 + "</pre><h3>新版本实际模型最终答案</h3>",
             )
-            text.append("### 冻结历史实际答案\n" + old_text + "\n")
+            historical_markdown.append("### 冻结历史实际答案\n" + old_text + "\n")
         text += [
             f"\n## {key} — {row['status']}\n",
             "### 原问题\n" + row["input"]["model_input"]["question"] + "\n",
+            *historical_markdown,
             "### 实际最终答案\n" + answer_text + "\n",
             "### 实际引用原文\n" + fence(citation_text),
+            "### 固定来源文件\n"
+            + " · ".join(f"[{s}](sources/{s}.pdf)" for s in row["input"]["model_input"]["scope_source_ids"]),
             "### 必要方面与开发诊断\n" + fence(brief),
             "### 完整记录\n" + fence(record),
         ]
@@ -404,7 +564,7 @@ def export(out):
     markdown = "\n".join(text)
     assert all(fence(record) in markdown for record in packet["records"])
     (out / "review.md").write_text(markdown, "utf8")
-    style = "body{font:16px/1.65 system-ui;max-width:1100px;margin:auto;padding:24px;background:#f4f6fa;color:#142234}article{padding:24px;margin:24px 0;background:white;border:1px solid #d3dce8;border-radius:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf2f8;padding:16px}.status{font-weight:bold;color:#875600}summary{cursor:pointer}a{color:#145ca8}"
+    style = "body{font:16px/1.65 system-ui;max-width:1100px;margin:auto;padding:24px;background:#f4f6fa;color:#142234}article{padding:24px;margin:24px 0;background:white;border:1px solid #d3dce8;border-radius:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf2f8;padding:16px}.status{font-weight:bold;color:#875600}textarea.full-record,textarea.shared-record{box-sizing:border-box;width:100%;height:460px;resize:vertical;overflow:auto;font:13px/1.4 Consolas,monospace;white-space:pre;background:#edf2f8;color:#142234}summary{cursor:pointer}a{color:#145ca8}"
     summary = dict(
         planned=len(packet["records"]),
         statuses=dict(Counter(r["actual"]["status"] for r in packet["records"])),
@@ -429,22 +589,30 @@ def export(out):
         + "<p>Judge：10 SCORED / 4 INVALID / 11 BLOCKED / 16 NOT_RUN；14次实际请求中1次UNKNOWN触发停止，未重发。全部Human待审，独立Test 0。</p>"
     )
     if packet["manifest"].get("recovery_candidate"):
-        full = [r for r in packet["records"] if r["actual"]["arm"] == "repair"]
-        targeted = [r for r in packet["records"] if r["actual"]["arm"] == "targeted"]
+        by_arm = {
+            arm: dict(Counter(r["actual"]["status"] for r in packet["records"] if r["actual"]["arm"] == arm))
+            for arm in sorted({r["actual"]["arm"] for r in packet["records"]})
+        }
         header = (
-            "<p><strong>冻结历史20/33 Accepted；新完整33题："
-            + html.escape(str(dict(Counter(r["actual"]["status"] for r in full))))
-            + "；独立定向10题："
-            + html.escape(str(dict(Counter(r["actual"]["status"] for r in targeted))))
-            + "。</strong></p>"
+            "<p><strong>冻结历史20/33 Accepted。各轮独立实际结果：</strong></p><pre>"
+            + html.escape(json.dumps(by_arm, ensure_ascii=False, indent=2))
+            + "</pre>"
         )
-        header += "<p>Accepted是执行结果，语义质量PROVISIONAL；Human 0、独立Test 0，正式发布NO-GO。五项Owner候选和原Gold分别保留；STOP_SENDING修订题未替代冻结33题。</p>"
-        header += "<p>新Judge按完整单位分母有界切批，未评分批次保留NOT_RUN；历史UNKNOWN不重发。各批实际结果见完整记录。</p>"
-    bound = json.dumps(packet, ensure_ascii=False, separators=(",", ":"))
+        header += "<p>第三轮20个独立单轮解释结果复用并重新Core校验；其余5个单轮、4个多轮和4个Agent使用新模型路径。全33题重新检索/生成或自主工具执行；不得称为全33题新Interpreter调用，不比较完整E2E延迟。</p>"
+        header += "<p>Accepted是执行结果，语义质量PROVISIONAL；Human0、独立Test0，正式发布NO-GO。五项Owner候选和原Gold分别保留；STOP_SENDING修订题未替代冻结33题。</p>"
+        header += "<p>Judge60次实际调用：所有有效、无效、未评分批次保留；后续输出模板仅无Provider验证，稳定性未证明。历史UNKNOWN未重发。</p>"
+    header += "<p>citation-probe-v1是最后1项独立格式修复探针；不得将其替换第三轮的UNKNOWN来拼接33题成功率。该新规范化配置的完整33题回归NOT_RUN。</p>"
+    # Exact actual inputs/traces are embedded; complete records are linked.
+    # Bind shared metadata separately to
+    # avoid duplicating hundreds of MB or eagerly rendering hidden geometry.
+    bound = json.dumps(
+        {k: v for k, v in packet.items() if k != "records"}, ensure_ascii=False, separators=(",", ":")
+    )
+    (out / "shared-receipt.json").write_text(bound, "utf8")
     content = (
         f'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CiteWeave 真实答案审核</title><style>{style}</style><body><h1>CiteWeave 真实答案审核</h1><p>开发级暂定结果；失败、未运行和缺失评价均保留。</p>{header}<details><summary>全部{len(packet["records"])}位置的执行汇总</summary><pre>{html.escape(json.dumps(summary, ensure_ascii=False, indent=2))}</pre></details><nav><a href="review.md">完整 Markdown</a> · <a href="review.json">结构 JSON</a> · <a href="human-decisions.csv">人工决定表</a> · <a href="HUMAN_REVIEW_README.md">审核步骤</a> · <a href="hashes.json">Hash manifest</a></nav>'
         + "".join(cards)
-        + f'<details id="bound-receipt"><summary>同批完整结构收据</summary><pre>{html.escape(bound)}</pre></details></body></html>'
+        + '<p><a href="shared-receipt.json">完整共享收据（授权/账本/模式/全部诊断）</a></p></body></html>'
     )
     (out / "review.html").write_text(content, "utf8")
     members = {
@@ -456,7 +624,9 @@ def export(out):
     with zipfile.ZipFile(out / "portable.zip", "x", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(out.rglob("*")):
             if p.is_file() and p.name != "portable.zip":
-                z.write(p, p.relative_to(out).as_posix())
+                info = zipfile.ZipInfo(p.relative_to(out).as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
+                info.external_attr = 0o100644 << 16
+                z.writestr(info, p.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
     extracted = out.with_name(out.name + "-extracted")
     with zipfile.ZipFile(out / "portable.zip") as z:
         z.extractall(extracted)

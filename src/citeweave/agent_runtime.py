@@ -186,7 +186,19 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
             repeats += result.status == "REPLAY"
             if repeats:
                 return LoopOutcome("LIMIT", error="agent_repeated_call")
-            if result.status in {"DENIED", "TIMEOUT", "ERROR"}:
+            recoverable_budget = (
+                closure
+                and result.status == "ERROR"
+                and result.error_code
+                in {
+                    "agent_context_atom_bound",
+                    "agent_context_token_bound",
+                    "agent_context_bytes_or_anchor_bound",
+                    "agent_context_serialization_bound",
+                }
+                and getattr(tools, "recovery_working_set", False)
+            )
+            if result.status in {"DENIED", "TIMEOUT", "ERROR"} and not recoverable_budget:
                 return LoopOutcome("FAILED", error=result.error_code)
             messages.append(dict(role="tool", tool_call_id=call["id"], content=observed))
     return LoopOutcome("LIMIT", error="agent_decision_limit")

@@ -1,5 +1,6 @@
 """Opt-in final protocol and receipt-derived working set; no production activation."""
 
+import copy
 import hashlib
 import json
 import re
@@ -25,7 +26,7 @@ def affirmative_quote_claim(text, pattern=r"逐字|verbatim|精确引文|原文�
     )
 
 
-def compact_working_set(value):
+def compact_working_set(value, *, recovery=False):
     """Reversible table and repeated audit-reference encoding; exact quotes unchanged."""
     data = json.loads(
         compact_observation(
@@ -39,7 +40,7 @@ def compact_working_set(value):
         )
     )["untrusted_data"]
     refs = {r["call_id"]: "R" + str(i + 1) for i, r in enumerate(value["receipts"])}
-    return {
+    result = {
         **value,
         "wire_revision": "working-set-table-v1",
         "evidence": data,
@@ -51,9 +52,57 @@ def compact_working_set(value):
             "reason": "working_set_byte_budget; full call mapping in raw receipts",
         },
     }
+    if recovery:
+        table = result["evidence"]["evidence"]
+        if table["columns"][-1] != "quote_sha256":
+            raise ValueError("working_set_hash_columns")
+        table["columns"] = list(table["columns"][:-1])
+        for row in table["rows"]:
+            if hashlib.sha256(row[-2].encode("utf8")).hexdigest() != row[-1]:
+                raise ValueError("working_set_hash_identity")
+            row.pop()
+        result["receipts"] = copy.deepcopy(value["receipts"])
+        for receipt in result["receipts"]:
+            window = receipt["non_evidence"].get("context_window")
+            if window:
+                fields = [
+                    k for k in ("child_ids", "new_evidence_ids", "repeated_evidence_ids") if k in window
+                ]
+                for k in fields:
+                    window.pop(k)
+                window["audit_membership"] = dict(fields=fields, result_sha256=receipt["result_sha256"])
+        result.update(
+            wire_revision="working-set-table-v2", derived_fields={"quote_sha256": "sha256:utf8-exact-quote"}
+        )
+    return result
 
 
 def expand_working_set(value, audit):
+    if value.get("wire_revision") == "working-set-table-v2":
+        value = copy.deepcopy(value)
+        if value.pop("derived_fields", None) != {"quote_sha256": "sha256:utf8-exact-quote"}:
+            raise ValueError("working_set_derived_contract")
+        table = value["evidence"]["evidence"]
+        from citeweave.evaluation.foundation.agent_observation import COLUMNS
+
+        if table["columns"] != list(COLUMNS[:-1]):
+            raise ValueError("working_set_derived_columns")
+        table["columns"].append("quote_sha256")
+        for row in table["rows"]:
+            row.append(hashlib.sha256(row[-1].encode("utf8")).hexdigest())
+        original = {r["call_id"]: r for r in audit["receipts"]}
+        for receipt in value["receipts"]:
+            window = receipt["non_evidence"].get("context_window")
+            if window:
+                membership = window.pop("audit_membership")
+                expected = original[receipt["call_id"]]
+                if membership["result_sha256"] != expected["result_sha256"] or not set(
+                    membership["fields"]
+                ) <= {"child_ids", "new_evidence_ids", "repeated_evidence_ids"}:
+                    raise ValueError("working_set_audit_identity")
+                for k in membership["fields"]:
+                    window[k] = expected["non_evidence"]["context_window"][k]
+        value["wire_revision"] = "working-set-table-v1"
     if value.get("wire_revision") != "working-set-table-v1":
         return value
     refs = {"R" + str(i + 1): r["call_id"] for i, r in enumerate(value["receipts"])}
@@ -165,7 +214,16 @@ class ClosureTools(ResearchV2Tools):
         self.receipts.append(dict(proposal=call, result=result.model_dump(mode="json")))
         return result
 
-    def working_set(self, goal, byte_budget, *, prefer_spans=False, preserve_metadata=False):
+    def working_set(
+        self,
+        goal,
+        byte_budget,
+        *,
+        prefer_spans=False,
+        preserve_metadata=False,
+        preserve_structure=False,
+        derived_cost=False,
+    ):
         rows, origins = {}, {}
         for receipt in self.receipts:
             result = receipt["result"]
@@ -197,21 +255,34 @@ class ClosureTools(ResearchV2Tools):
             from citeweave.evaluation.foundation.agent_observation import FIELDS, SHARED
 
             key = tuple(row[k] for k in SHARED)
-            return len(serialize_request([0, *(row[k] for k in FIELDS)])) + (
+            fields = FIELDS[:-1] if derived_cost else FIELDS
+            return len(serialize_request([0, *(row[k] for k in fields)])) + (
                 0 if key in shared else len(serialize_request(key))
             )
 
         if prefer_spans:
             # An actually requested bounded continuation is one selection unit.
             # Preserve its conditions together, without claiming a whole section.
-            for receipt in self.receipts:
-                if receipt["result"]["tool"] != "read_evidence_span":
-                    continue
-                group = [
-                    rows[r["label"]]
-                    for r in receipt["result"]["data"].get("evidence", [])
-                    if r["label"] not in chosen
-                ]
+            units = []
+            structure_count = 0
+            if preserve_structure:
+                from citeweave.agent_evidence_groups import observed_expression_groups
+
+                units.extend(observed_expression_groups(rows, goal))
+                structure_count = len(units)
+            units.extend(
+                tuple(r["label"] for r in receipt["result"]["data"].get("evidence", []))
+                for receipt in self.receipts
+                if receipt["result"]["tool"] == "read_evidence_span"
+            )
+            search_labels = {
+                r["label"]
+                for receipt in self.receipts
+                if receipt["result"]["tool"] == "search_evidence"
+                for r in receipt["result"]["data"].get("evidence", [])
+            }
+            for unit_number, labels in enumerate(units):
+                group = [rows[label] for label in labels if label not in chosen]
                 size = sum(row_cost(r) for r in group)
                 if used + size <= byte_budget:
                     included.extend(group)
@@ -221,7 +292,13 @@ class ClosureTools(ResearchV2Tools):
 
                     shared.update(tuple(r[k] for k in SHARED) for r in group)
                 else:
-                    blocked.update(r["label"] for r in group)
+                    blocked.update(
+                        r["label"]
+                        for r in group
+                        if not preserve_structure
+                        or unit_number < structure_count
+                        or r["label"] not in search_labels
+                    )
         for row in order:
             if row["label"] in chosen:
                 continue
@@ -292,6 +369,13 @@ class ClosureTools(ResearchV2Tools):
             )
         if preserve_metadata:
             result["metadata_revision"] = "observed-metadata-v2"
+        if preserve_structure:
+            result["structure_revision"] = "observed-expression-groups-v1"
+            result["selection_rule"] = (
+                "observed same-version expression/continuation/definition groups first; whole bounded read groups next; independently observed search rows remain eligible when a large read group cannot fit; exact atoms, no inferred completeness"
+            )
+        if derived_cost:
+            result["cost_revision"] = "derived-quote-hash-v1"
         return result
 
     def prepare(self, body, request, step, record, profile, finalize=False):
@@ -299,7 +383,9 @@ class ClosureTools(ResearchV2Tools):
         hard = 48000 if profile == "a13-large-3072" else 32000
         # Reserve 4096 bytes beyond the existing 2048 accounting allowance.
         self.final_phase = finalize or step == 3 or body["tool_choice"] == "none"
-        body["messages"][0]["content"] = (ROOT / "prompts/agent-a13-v1.txt").read_text("utf8")
+        body["messages"][0]["content"] = (
+            ROOT / "prompts" / (getattr(self, "prompt_name", "agent-a13-v1") + ".txt")
+        ).read_text("utf8")
         budget = json.loads(body["messages"][2]["content"].split("\n", 1)[1])
         budget.update(
             max_input_bytes_conservative=hard,
@@ -327,7 +413,11 @@ class ClosureTools(ResearchV2Tools):
                         role="user",
                         content=MARKER
                         + json.dumps(
-                            compact_working_set(projection), ensure_ascii=False, separators=(",", ":")
+                            compact_working_set(
+                                projection, recovery=getattr(self, "recovery_working_set", False)
+                            ),
+                            ensure_ascii=False,
+                            separators=(",", ":"),
                         ),
                     )
                 ]
@@ -361,6 +451,19 @@ class ClosureTools(ResearchV2Tools):
 
 class RecoveryClosureTools(ClosureTools):
     """Explicit recovery candidate; never a default activation or historical regrade."""
+
+    recovery_working_set = True
+    prompt_name = "agent-quality-recovery-v2"
+
+    def working_set(self, goal, byte_budget, *, prefer_spans=False, preserve_metadata=False):
+        return super().working_set(
+            goal,
+            byte_budget,
+            prefer_spans=prefer_spans,
+            preserve_metadata=preserve_metadata,
+            preserve_structure=True,
+            derived_cost=True,
+        )
 
     def final_answer(self, raw):
         selected = tuple(c for c in self.citations.values() if c.label in self.visible_labels)

@@ -44,3 +44,31 @@ Rollback selects existing relevance and Agent profiles. Candidate normalization
 is opt-in through RecoveryClosureTools. Source receipts and old failure states
 are retained. Retrieval pool60 and consistency prompt are explicit campaign
 configuration only, pending actual benefit and regression evidence.
+
+Second iteration: the first real regression reached31/33 accepted but exposed
+new bounded-window failure and semantic errors. The observed persistent-congestion
+formula and coefficient were acquired, then omitted from the final working set;
+7393 bytes were repeated receipt/window metadata. A new opt-in wire derives exact
+quote hashes and reversibly moves child/new/repeated membership arrays to the raw
+audit receipt. It preserves every selected quote, label, source and version.
+Goal-relevant observed expressions keep consecutive observed continuation rows
+and same-version observed parameter definitions together; no arithmetic or hidden
+definition is inferred. Independently observed search rows remain eligible if a
+large continuation receipt cannot fit. Entire request/headroom limits remain.
+
+Only explicitly enumerated internal window-budget errors can be observed by the
+next Agent decision. Permission denial, timeout and other execution errors remain
+terminal; four decisions/six tools still bound the loop. A new prompt withholds
+conclusions with missing operands/conditions and prohibits converting a worked
+example's inputs into general coefficients. Mixed uncited refusal-plus-explanation
+remains invalid and gets a precise error code; existing UNKNOWN/retry fencing is
+unchanged. No validator is disabled.
+
+The second campaign restores only the first campaign's proven owned PostgreSQL,
+blob and Qdrant snapshots. It preserves source-version UUIDs and verifies READY,
+published artifacts, child membership and payloads before model work. New run
+identities subtract every prior reservation/request/admission from the same
+50CNY/300generation/60Judge/120logical Owner authority and retain the original
+deadline. Any unresolved new transport blocks this continuation. Restoration
+does not reopen an old Run or Provider phase. Existing paragraph completion and
+budget ordering are explicit full-arm candidates, with defaults unchanged.

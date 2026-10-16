@@ -153,6 +153,14 @@ class AgentService:
                         response_format="FINAL_PHASE_ONLY_json_object",
                         working_set_headroom=4096,
                     )
+                    name = getattr(tools_factory, "prompt_name", None)
+                    if name:
+                        self.configuration.update(
+                            active_prompt_name=name,
+                            prompt_sha256=hashlib.sha256(
+                                (ROOT / "prompts" / (name + ".txt")).read_bytes()
+                            ).hexdigest(),
+                        )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
         require_owned_database(db.connection())

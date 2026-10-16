@@ -151,3 +151,187 @@ def test_new_authority_does_not_change_old_grant_expiry(tmp_path):
     raw["expires_at"] = issued + timedelta(hours=24, seconds=1)
     with pytest.raises(ValidationError, match="window_exceeded"):
         RecoveryCampaignGrant.model_validate(raw)
+
+
+def test_observed_expression_group_keeps_material_coefficient_and_version():
+    from citeweave.agent_evidence_groups import observed_expression_groups
+
+    rows = {
+        "E" + str(i): dict(
+            document_version_id="material-v1", block_id="page-1-line-" + str(i) + "-part-0", quote=q
+        )
+        for i, q in enumerate(
+            [
+                "",
+                "Allowable load is computed as follows:",
+                "allowable_load = nominal_load /",
+                "    safetyFactor",
+                "safetyFactor = 4",
+            ],
+            0,
+        )
+        if i
+    }
+    rows["E5"] = dict(
+        document_version_id="material-v2", block_id="page-1-line-5-part-0", quote="safetyFactor = 2"
+    )
+    before = json.dumps(rows, sort_keys=True)
+    groups = observed_expression_groups(rows, "Compute allowable_load from nominal_load")
+    assert set(groups[0]) == {"E1", "E2", "E3", "E4"}
+    assert json.dumps(rows, sort_keys=True) == before
+    rows.pop("E4")
+    assert "E4" not in {i for g in observed_expression_groups(rows, "Compute allowable_load") for i in g}
+
+
+def test_expression_definitions_keep_example_context_and_recommendation_strength():
+    from citeweave.agent_evidence_groups import observed_expression_groups
+
+    texts = {
+        1: "allowable_load = nominal_load /",
+        2: "    safetyFactor",
+        10: "Worked example:",
+        11: "nominal_load = 2",
+        12: "safetyFactor = 3",
+        20: "The RECOMMENDED value for safetyFactor is 4, which",
+        21: "permits the stated test conditions.",
+    }
+    rows = {
+        "E" + str(n): dict(document_version_id="material-v1", block_id=f"page-1-line-{n}-part-0", quote=t)
+        for n, t in texts.items()
+    }
+    members = {
+        i for g in observed_expression_groups(rows, "Compute allowable_load from nominal_load") for i in g
+    }
+    assert {"E1", "E2", "E10", "E11", "E12", "E20", "E21"} <= members
+
+
+def test_working_set_v2_restores_exact_hashes_and_audit_membership():
+    from copy import deepcopy
+
+    from citeweave.agent_closure import compact_working_set, expand_working_set
+    from citeweave.agent_tools import excerpt
+
+    c = citation("Original material constraint.")
+    projection = dict(
+        evidence=[excerpt(c)],
+        evidence_origins={"E1": ["actual-call"]},
+        omitted_evidence=[],
+        receipts=[
+            dict(
+                call_id="actual-call",
+                result_sha256="a" * 64,
+                non_evidence=dict(
+                    context_window=dict(
+                        anchor_evidence_id=str(c.evidence_id),
+                        document_version_id=str(c.document_version_id),
+                        child_ids=[str(uuid4()) for _ in range(49)],
+                        new_evidence_ids=[str(c.evidence_id)],
+                        repeated_evidence_ids=[],
+                        completeness="NOT_ASSURED",
+                    )
+                ),
+            )
+        ],
+    )
+    before = deepcopy(projection)
+    wire = compact_working_set(projection, recovery=True)
+    assert "quote_sha256" not in wire["evidence"]["evidence"]["columns"]
+    assert "child_ids" not in wire["receipts"][0]["non_evidence"]["context_window"]
+    assert expand_working_set(wire, projection) == projection == before
+    wire["receipts"][0]["non_evidence"]["context_window"]["audit_membership"]["result_sha256"] = "b" * 64
+    with pytest.raises(ValueError, match="audit_identity"):
+        expand_working_set(wire, projection)
+
+
+def test_mixed_uncited_refusal_remains_rejected_with_precise_error(monkeypatch):
+    from types import SimpleNamespace
+
+    import citeweave.conversation_runtime as module
+
+    monkeypatch.setattr(module, "generation_messages", lambda *a: [])
+    calls = SimpleNamespace(call=lambda *a: ("证据不足，无法回答。\nExtra unsupported claim.", None))
+    context = SimpleNamespace(evidence=SimpleNamespace(citations=(citation(),)))
+    with pytest.raises(CoreConflict, match="generation_citation_invalid"):
+        module.ProductionGenerator(calls).generate(context)
+
+
+@pytest.mark.parametrize(
+    "failure,expected,decisions",
+    [
+        ("agent_context_atom_bound", "COMPLETED", 4),
+        ("tool_scope_denied", "FAILED", 2),
+        ("tool_execution_failed", "FAILED", 2),
+    ],
+)
+def test_budget_observation_can_continue_finitely_but_denial_cannot(failure, expected, decisions):
+    from test_e5b_a0 import call, response
+
+    from citeweave.agent_contract import AgentRequest, ToolResult
+    from citeweave.agent_runtime import run_loop
+    from citeweave.agent_tools import excerpt
+
+    c = citation("The original ceramic specimen fractured.")
+
+    class Tools:
+        recovery_working_set = True
+        citations = {}
+        final_phase = False
+
+        def inventory_message(self):
+            return dict(role="system", content="Synthetic observed inventory")
+
+        def prepare(self, body, request, step, record, profile, finalize=False):
+            self.final_phase = finalize or step == 3
+            if self.final_phase:
+                body["tool_choice"] = "none"
+            return body
+
+        def execute(self, proposal):
+            if proposal["id"] == "search":
+                self.citations[str(c.evidence_id)] = c
+                return ToolResult(
+                    call_id="search",
+                    tool="search_evidence",
+                    status="OK",
+                    validation="synthetic_fixture",
+                    data=dict(evidence=[excerpt(c)]),
+                )
+            return ToolResult(
+                call_id="window",
+                tool="read_evidence_span",
+                status="DENIED" if failure == "tool_scope_denied" else "ERROR",
+                validation="synthetic_fixture",
+                error_code=failure,
+            )
+
+        def final_answer(self, raw):
+            return validate_closure(raw, (c,))
+
+    messages, events = [], []
+    outputs = iter(
+        [
+            response(call(identity="search", name="search_evidence", arguments={"query": "ceramic"})),
+            response(call(identity="window", name="read_evidence_span", arguments={})),
+            response(content="READY_FOR_FINAL"),
+            response(content=json.dumps(dict(answer="材料断裂 [E1]"))),
+        ]
+    )
+
+    def decision(body, step):
+        messages.append(body)
+        return next(outputs)
+
+    result = run_loop(
+        AgentRequest(
+            goal="Research the ceramic specimen",
+            scope=Scope(kb_id=c.span.scope.kb_id, version_ids=(c.document_version_id,)),
+        ),
+        Tools(),
+        decision,
+        events.append,
+        context_profile="a13-2048",
+    )
+    assert result.status == expected and len(messages) == decisions
+    if expected == "COMPLETED":
+        assert any(m["role"] == "tool" and failure in m["content"] for m in messages[2]["messages"])
+        assert len([e for e in events if e["kind"] == "tool_result"]) == 2

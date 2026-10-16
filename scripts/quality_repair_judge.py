@@ -29,7 +29,9 @@ def judge_campaign(data, rows, store, budget, account, guard):
         if case.task.id in cases and cases[case.task.id].task == case.task:
             cases[case.task.id] = case
     results, stop = [], None
-    for row in [r for r in rows if r["arm"] == "repair"]:
+    manifest = load(store.root / "manifest.json")
+    primary_arm = manifest.get("primary_arm", "repair")
+    for row in [r for r in rows if r["arm"] == primary_arm]:
         key = row["arm"] + "-" + row["case_id"]
         item = dict(
             case_id=row["case_id"], arm=row["arm"], status="NOT_RUN", batches=[], human="HUMAN_PENDING"
@@ -86,8 +88,8 @@ def judge_campaign(data, rows, store, budget, account, guard):
                 continue
             b = item["batches"][n]
             bid = b["id"]
-            if stop or budget.summary()["judge_calls"] >= 30:
-                b["reason"] = stop or "frozen_narrower_30_request_cap"
+            if stop or budget.summary()["judge_calls"] >= budget.grant.judge_calls:
+                b["reason"] = stop or "remaining_owner_judge_request_cap"
                 continue
             budget.active_case = item["arm"] + ":" + item["case_id"]
             try:
@@ -141,4 +143,4 @@ def judge_campaign(data, rows, store, budget, account, guard):
         tools_factory=RecoveryClosureTools,
         context_profile="a13-2048",
     )
-    verify(UUID(binding["workspace_id"]), UUID(binding["kb_id"]), rows, store, runtime, arm="repair")
+    verify(UUID(binding["workspace_id"]), UUID(binding["kb_id"]), rows, store, runtime, arm=primary_arm)

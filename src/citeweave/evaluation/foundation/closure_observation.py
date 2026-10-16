@@ -61,6 +61,9 @@ def verify_closure_trace(raw):
                     ),
                     prefer_spans=projection.get("selection_revision") == "bounded-span-groups-v2",
                     preserve_metadata=projection.get("metadata_revision") == "observed-metadata-v2",
+                    preserve_structure=projection.get("structure_revision")
+                    == "observed-expression-groups-v1",
+                    derived_cost=projection.get("cost_revision") == "derived-quote-hash-v1",
                 )
                 if "receipt_hash_revision" not in projection:
                     # Original first-task opaque SHA used insertion order before JSONB.

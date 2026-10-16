@@ -1,6 +1,7 @@
 """Five Owner decisions as versioned candidates, never invented Human approvals."""
 
 import copy
+import hashlib
 import subprocess
 
 from real_e2e_environment import RUN, load, write
@@ -114,6 +115,15 @@ def main():
         )
     candidate, validation = validate_preparation(raw)
     write(RUN / "owner-decisions-v2/candidate-dataset.json", candidate.model_dump(mode="json"))
+    candidate_path = RUN / "owner-decisions-v2/candidate-dataset.json"
+    write(
+        candidate_path.with_suffix(".admission.json"),
+        dict(
+            custody="DEVELOPMENT_EXPOSED",
+            dataset_filename=candidate_path.name,
+            sha256=hashlib.sha256(candidate_path.read_bytes()).hexdigest(),
+        ),
+    )
     write(
         RUN / "owner-decisions-v2/decisions.json",
         dict(

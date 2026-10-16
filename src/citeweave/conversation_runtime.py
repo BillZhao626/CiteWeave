@@ -400,10 +400,16 @@ class ProductionGenerator:
         name = settings().telecom_answer_prompt
         prompt = (ROOT / "prompts" / f"{name}.txt").read_text(encoding="utf-8")
         value, receipt = self.calls.call("generation", generation_messages(context, prompt))
+        try:
+            selected = validate_citations(value, context.evidence.citations)
+        except ValueError as exc:
+            # Completed output rejected locally; not a provider transport error.
+            # Existing UNKNOWN/retry fencing remains authoritative and unchanged.
+            raise CoreConflict("generation_citation_invalid") from exc
         return Answer(
             run_id=context.run_id,
             text=value,
-            citations=validate_citations(value, context.evidence.citations),
+            citations=selected,
             prompt_version=name + ":" + hashlib.sha256(prompt.encode()).hexdigest()[:16],
             usage=receipt.usage.model_dump(exclude_none=True) if receipt.usage else None,
         )

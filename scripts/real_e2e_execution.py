@@ -198,7 +198,9 @@ def paired_interpretation(baseline, request_body, question):
     )
 
 
-def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref, *, recovery=False):
+def campaign(
+    data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref, *, recovery=False, iteration=None
+):
     from real_e2e_scoring import project_mqtt
     from real_e2e_wire import RecordingTransport
 
@@ -216,7 +218,8 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
         mapping = map_gold(data, bindings, drafts, workspace, kb)
         Store(RUN / "run-01").write("gold-mapping-recovered", mapping)
 
-    store = Store(RUN / "execution-01")
+    options = iteration or {}
+    store = Store(RUN / options.get("execution", "execution-01"))
     account = DeepSeekAccounting(ROOT / ".runtime/provider-accounting/static_tokenizers_v41_tokenizer.json")
     config = settings()
     assert config.structural_rerank_pool_size == 20
@@ -224,7 +227,9 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
     assert config.deepseek_api_key.get_secret_value()
     if recovery:
         config.interpretation_contract = "relevance-v5"
-        config.telecom_answer_prompt = "answer-telecom-consistency-v1"
+        config.telecom_answer_prompt = (
+            "answer-quality-recovery-v2" if iteration else "answer-telecom-consistency-v1"
+        )
     cases = {c.task.id: c for c in data.cases}
     tasks = {r["case_id"]: r for r in inputs}
     assert len(tasks) == 33 and set(SMOKE) <= tasks.keys() and set(PAIRED) <= tasks.keys()
@@ -246,13 +251,48 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
             "quic-post-handshake-auth",
         )
     )
+    target_arm, primary_arm = ("targeted-v2", "repair-v2") if iteration else ("targeted", "repair")
     planned = (
-        [("targeted", i) for i in targeted] + [("repair", i) for i in tasks]
+        [(target_arm, i) for i in targeted] + [(primary_arm, i) for i in tasks]
         if recovery
         else [("pool20", i) for i in SMOKE]
         + [("pool20", i) for i in tasks if i not in SMOKE]
         + [("pool60", i) for i in PAIRED]
     )
+    parent_grants, parent_summaries, parent_hashes = [], [], {}
+    for name in options.get("prior_executions", []):
+        directory = Store(RUN / name).root
+        grant = RecoveryCampaignGrant.model_validate(load(directory / "grant.json"))
+        if grant.owner_request_sha256 != sha(RUN / "owner-request.txt"):
+            raise BudgetBlocked("campaign_parent_authority_conflict")
+        previous = PilotBudget(directory / "budget", grant)
+        summary = previous.summary()
+        if any(v in {"RESERVED", "DISPATCHED", "UNKNOWN"} for v in summary["states"].values()):
+            raise BudgetBlocked("campaign_parent_outcome_unresolved")
+        parent_grants.append(grant)
+        parent_summaries.append(
+            dict(summary=summary, admitted=load(directory / "run-summary.json")["admitted"])
+        )
+        for path in (directory / "grant.json", previous.path, directory / "run-summary.json"):
+            parent_hashes[str(path)] = sha(path)
+    if iteration and not parent_grants:
+        raise BudgetBlocked("campaign_parent_authority_required")
+    if sum(p["admitted"] for p in parent_summaries) + len(planned) > 120:
+        raise BudgetBlocked("campaign_logical_limit")
+    remaining_rag = min(180, 300 - sum(p["summary"]["rag_calls"] for p in parent_summaries))
+    remaining_judge = (
+        min(60, 60 - sum(p["summary"]["judge_calls"] for p in parent_summaries)) if iteration else 30
+    )
+    remaining_yuan = Decimal(50) - sum(
+        (Decimal(p["summary"]["reserved_yuan"]) for p in parent_summaries), Decimal(0)
+    )
+    from sqlalchemy import func, select
+
+    from citeweave.agent_models import AgentRunRow
+
+    with transaction() as db:
+        existing_agents = db.scalar(select(func.count()).select_from(AgentRunRow))
+    max_agent_rows = existing_agents + sum(cases[cid].case_kind == "AGENT" for _, cid in planned)
     frozen = dict(
         revision="real-e2e-quality-pilot-1",
         head=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
@@ -265,14 +305,23 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
         independent_test=0,
         planned=[dict(arm=arm, **tasks[cid]) for arm, cid in planned],
         recovery_candidate=recovery,
+        primary_arm=primary_arm if recovery else "pool20",
+        execution_name=store.root.name,
+        parent_authorities=parent_summaries,
+        parent_hashes=parent_hashes,
+        arm_configuration={
+            target_arm: dict(pool=20, paragraph=False),
+            primary_arm: dict(pool=60, paragraph=bool(iteration)),
+        },
         smoke=SMOKE,
         candidate=PAIRED,
         maximum_logical_cases=len(planned),
         owner_ceiling=120 if recovery else 44,
-        generation_requests=180,
-        judge_requests=30,
-        owner_judge_ceiling=44,
+        generation_requests=remaining_rag,
+        judge_requests=remaining_judge,
+        owner_judge_ceiling=60 if recovery else 44,
         total_cny="50",
+        remaining_reserved_cny=str(remaining_yuan),
         per_logical_generation_requests=8,
         deadline_hours=24 if recovery else 8,
         no_retries=True,
@@ -284,7 +333,8 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
         ),
         agent=dict(
             profile="a13-2048",
-            tools="ClosureTools",
+            tools="RecoveryClosureTools" if recovery else "ClosureTools",
+            active_prompt="agent-quality-recovery-v2" if recovery and iteration else "agent-a13-v1",
             max_decisions=4,
             max_tools=6,
             max_input_utf8_bytes_plus_allowance=32000,
@@ -336,11 +386,15 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
     )
     store.write("execution-limits", limits)
     grant_now = datetime.now(timezone.utc)
+    issued_at = min((g.issued_at for g in parent_grants), default=grant_now)
+    expires_at = min(
+        (g.expires_at for g in parent_grants), default=grant_now + timedelta(hours=24 if recovery else 8)
+    )
     budget = PilotBudget(
         store.root / "budget",
         (RecoveryCampaignGrant if recovery else CampaignGrant)(
             **(
-                dict(owner_request_sha256=sha(RUN / "owner-request.txt"), issued_at=grant_now)
+                dict(owner_request_sha256=sha(RUN / "owner-request.txt"), issued_at=issued_at)
                 if recovery
                 else {}
             ),
@@ -348,12 +402,12 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
             manifest_sha256=digest(frozen),
             journal_directory=store.root / "budget",
             owned_database=owner.name,
-            expires_at=grant_now + timedelta(hours=24 if recovery else 8),
-            rag_calls=180,
-            judge_calls=30,
+            expires_at=expires_at,
+            rag_calls=remaining_rag,
+            judge_calls=remaining_judge,
             input_tokens=5760000,
             output_tokens=368640,
-            max_yuan=Decimal(50),
+            max_yuan=remaining_yuan,
             judge_yuan=Decimal(10),
             pilot_calls=48,
             pilot_yuan=Decimal(10),
@@ -362,6 +416,8 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
     store.write("grant", budget.grant)
 
     def guard():
+        if any(sha(Path(name)) != expected for name, expected in parent_hashes.items()):
+            raise BudgetBlocked("campaign_parent_identity_drift")
         if any(sha(ROOT / name) != expected for name, expected in frozen["source_files"].items()):
             raise BudgetBlocked("campaign_source_identity_drift")
         with transaction() as db:
@@ -408,7 +464,9 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
                     started_at=datetime.now(timezone.utc).isoformat(),
                 ),
             )
-            config.structural_rerank_pool_size = 20 if arm in {"pool20", "targeted"} else 60
+            config.structural_rerank_pool_size = 20 if arm in {"pool20", target_arm} else 60
+            config.structural_fallback_paragraph_completion = bool(iteration and arm == primary_arm)
+            config.structural_paragraph_budget_order = bool(iteration and arm == primary_arm)
             started = time.perf_counter()
             resources_before = psutil.virtual_memory()._asdict()
             turns = None
@@ -423,7 +481,7 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
                         budget=budget,
                         source_identity=dict(manifest=digest(frozen), head=frozen["head"]),
                         identity_guard=guard,
-                        max_tasks=8 if recovery else 4,
+                        max_tasks=max_agent_rows if recovery else 4,
                         tools_factory=RecoveryClosureTools if recovery else ClosureTools,
                         context_profile="a13-2048",
                     )
@@ -441,7 +499,7 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
                             ),
                         )
                     )
-                    view, fresh = runtime.submit(workspace, request, arm + "-" + cid)
+                    view, fresh = runtime.submit(workspace, request, store.root.name + "-" + arm + "-" + cid)
                     assert fresh
                     runtime.execute(workspace, view.id)
                     view = runtime.read(workspace, view.id)
@@ -566,9 +624,11 @@ def campaign(data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref,
         from real_e2e_browser import verify
 
         if not (store.root / "browser-process-rag.json").exists():
-            verify(workspace, kb, rows, store, agent_runtime, arm="repair" if recovery else "pool20")
+            verify(workspace, kb, rows, store, agent_runtime, arm=primary_arm if recovery else "pool20")
     finally:
         config.structural_rerank_pool_size = 20
+        config.structural_fallback_paragraph_completion = False
+        config.structural_paragraph_budget_order = False
         store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
         store.write(
             "run-summary",

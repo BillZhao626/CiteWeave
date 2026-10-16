@@ -37,7 +37,9 @@ class Settings(BaseSettings):
     conversation_runtime_policy: Path | None = None
     conversation_tokenizer: Path | None = None
     evaluation_workspace_root: Path | None = None
-    telecom_answer_prompt: Literal["answer-telecom-v1", "answer-telecom-consistency-v1"] = "answer-telecom-v1"
+    telecom_answer_prompt: Literal[
+        "answer-telecom-v1", "answer-telecom-consistency-v1", "answer-quality-recovery-v2"
+    ] = "answer-telecom-v1"
     release_identity: Literal["citeweave-portfolio-alpha-e0"] | None = None
     lease_seconds: int = Field(default=30, ge=5, le=300)
     max_attempts: int = Field(default=3, ge=1, le=5)

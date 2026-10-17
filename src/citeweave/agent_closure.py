@@ -257,7 +257,10 @@ class ClosureTools(ResearchV2Tools):
         chosen, blocked = set(), set()
         shared = set()
 
-        def row_cost(row):
+        read_first = getattr(self, "read_first_working_set", False)
+        read_admitted = False
+
+        def row_cost(row, seen_shared=None):
             if not prefer_spans:
                 return len(serialize_request(row))
             from citeweave.evaluation.foundation.agent_observation import FIELDS, SHARED
@@ -265,33 +268,41 @@ class ClosureTools(ResearchV2Tools):
             key = tuple(row[k] for k in SHARED)
             fields = FIELDS[:-1] if derived_cost else FIELDS
             return len(serialize_request([0, *(row[k] for k in fields)])) + (
-                0 if key in shared else len(serialize_request(key))
+                0 if key in (shared if seen_shared is None else seen_shared) else len(serialize_request(key))
             )
 
         if prefer_spans:
             # An actually requested bounded continuation is one selection unit.
             # Preserve its conditions together, without claiming a whole section.
-            units = []
-            structure_count = 0
+            structure_units = []
             if preserve_structure:
                 from citeweave.agent_evidence_groups import observed_expression_groups
 
-                units.extend(observed_expression_groups(rows, goal))
-                structure_count = len(units)
-            units.extend(
-                tuple(r["label"] for r in receipt["result"]["data"].get("evidence", []))
+                structure_units.extend((True, labels) for labels in observed_expression_groups(rows, goal))
+            read_units = [
+                (False, tuple(r["label"] for r in receipt["result"]["data"].get("evidence", [])))
                 for receipt in self.receipts
                 if receipt["result"]["tool"] == "read_evidence_span"
-            )
+            ]
+            units = read_units + structure_units if read_first else structure_units + read_units
             search_labels = {
                 r["label"]
                 for receipt in self.receipts
                 if receipt["result"]["tool"] == "search_evidence"
                 for r in receipt["result"]["data"].get("evidence", [])
             }
-            for unit_number, labels in enumerate(units):
+            for expression_unit, labels in units:
                 group = [rows[label] for label in labels if label not in chosen]
-                size = sum(row_cost(r) for r in group)
+                if read_first:
+                    from citeweave.evaluation.foundation.agent_observation import SHARED
+
+                    group_shared = set(shared)
+                    size = 0
+                    for row in group:
+                        size += row_cost(row, group_shared)
+                        group_shared.add(tuple(row[k] for k in SHARED))
+                else:
+                    size = sum(row_cost(r) for r in group)
                 if used + size <= byte_budget:
                     included.extend(group)
                     chosen.update(r["label"] for r in group)
@@ -299,13 +310,13 @@ class ClosureTools(ResearchV2Tools):
                     from citeweave.evaluation.foundation.agent_observation import SHARED
 
                     shared.update(tuple(r[k] for k in SHARED) for r in group)
+                    if not expression_unit and group:
+                        read_admitted = True
                 else:
                     blocked.update(
                         r["label"]
                         for r in group
-                        if not preserve_structure
-                        or unit_number < structure_count
-                        or r["label"] not in search_labels
+                        if not preserve_structure or expression_unit or r["label"] not in search_labels
                     )
         for row in order:
             if row["label"] in chosen:
@@ -327,7 +338,8 @@ class ClosureTools(ResearchV2Tools):
                     )
                 )
         # Restore actual observed row order within the selected set; never edit quotes.
-        included.sort(key=lambda r: int(r["label"][1:]))
+        if not (read_first and read_admitted):
+            included.sort(key=lambda r: int(r["label"][1:]))
         metadata_fields = {
             "adversarial_notice",
             "context_window",
@@ -384,6 +396,12 @@ class ClosureTools(ResearchV2Tools):
             )
         if derived_cost:
             result["cost_revision"] = "derived-quote-hash-v1"
+        if read_first:
+            result.update(
+                selection_revision="read-first-ordered-groups-v1",
+                selection_cost_revision="shared-source-once-per-group-v1",
+                selection_rule="whole actual bounded read receipts first, preserving their observed source order; then expression groups and search rows; exact atoms, unchanged byte bound; no completeness guarantee",
+            )
         return result
 
     def prepare(self, body, request, step, record, profile, finalize=False):
@@ -523,4 +541,5 @@ class GuidedBoundedClosureTools(ContinuationOpportunity, CompleteBoundedClosureT
     """Explicit next candidate; native calls and original finite budgets remain."""
 
     prompt_name = "agent-bounded-guidance-v1"
-    tool_revision = "semantic-bounded-guidance-v1"
+    tool_revision = "semantic-bounded-guidance-v2"
+    read_first_working_set = True

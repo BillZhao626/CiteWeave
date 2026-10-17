@@ -27,6 +27,18 @@ member is not visible, suggest one existing bounded forward read of three childr
 The heuristic is structural metadata, not proof of missing semantics or complete
 answerability. It can miss gaps or suggest an unnecessary read.
 
+The first owned replay obtained29 exact source rows, but its derived NOT_SENT
+request still lost the complete governing clauses. This was a physical/budget
+replay success, not a quality success. Existing search expression groups consumed
+the selection allowance before the bounded read, and group costing repeatedly
+charged identical shared source metadata. The revised guided candidate explicitly
+uses `read-first-ordered-groups-v1`: admit whole actual bounded read receipts before
+search expression groups, charge shared source metadata once per group, preserve
+the actual read's row order, then fill with remaining observed material. Quotes,
+labels, offsets and hard request/headroom budgets do not change. Oversized groups
+are still unavailable as complete groups; there is no completeness guarantee.
+Legacy profiles retain their original order and conservative cost behavior.
+
 Offer this opportunity at most once. Native model calls still originate only in
 real model proposals; the application does not fabricate an assistant/tool_call_id
 or execute a hidden tool. Guidance is put in the trusted application budget before

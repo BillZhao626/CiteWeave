@@ -1,4 +1,24 @@
-# Active continuation — causal retrieval diagnostics and bounded-v2 probe (2026-10-18)
+# Active continuation — read-first bounded-v3 candidate (2026-10-18)
+
+Actual develop-05 bounded-v2 CONNECT completed with3 model requests and2 search
+tools; no source read occurred. AI_PROVISIONAL PARTIAL, Human pending. The stop
+was an actual acquisition stop with remaining budget, not a validation retry.
+ADR0064 adds one scoped continuation suggestion from actual observed anchors.
+Provider-free guidance-replay-01 physically read29 rows but lost them in the
+working-set projection; it is not a quality success. Its executed source snapshot
+is retained. The revised opt-in candidate admits whole bounded read groups first,
+preserves their observed order and charges shared source metadata once per group.
+
+Owned guidance-replay-02:29 actual rows retained in a27335-byte NOT_SENT request;
+three of four frozen exact range groups present. This is not a semantic score or
+actual model consumption. Source/journal unchanged; owned UUID database and8
+collections removed. Current focused36PASS plus preceding66PASS; changed lint and
+format PASS. An initial command named a nonexistent test file and ran zero tests;
+the corrected command produced the36PASS. Next freeze and fresh bounded-v3 CONNECT
+under the SAME persistent root grant, unchanged4decisions/6tools/8generation cap.
+No real Human, Gold approval, independent Test or publication has occurred.
+
+# Earlier continuation — causal retrieval diagnostics and bounded-v2 probe (2026-10-18)
 
 Source57c1056 restricted gates02 ALL9PASS:1632 offline/495 deselected (two historical
 PUBLIC label readers)/74 frontend,2 warnings. Original/extracted review-dev-05

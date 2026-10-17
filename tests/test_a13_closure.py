@@ -142,6 +142,45 @@ def test_actual_span_group_preserves_zero_overlap_conditions_together():
     assert expand_working_set(compact_working_set(full), full) == full
 
 
+def test_guided_profile_keeps_bounded_read_before_search_groups_in_actual_read_order(monkeypatch):
+    from citeweave import agent_evidence_groups
+    from citeweave.agent_closure import GuidedBoundedClosureTools, RecoveryClosureTools
+
+    search = [excerpt(citation("background " * 30, label="E" + str(i))) for i in [1, 2]]
+    read = [excerpt(citation("necessary condition " * 15, label="E" + str(i))) for i in [5, 3, 4]]
+    monkeypatch.setattr(
+        agent_evidence_groups, "observed_expression_groups", lambda rows, goal: [("E1", "E2")]
+    )
+    receipts = [
+        dict(
+            proposal={},
+            result=dict(call_id="search", tool="search_evidence", status="OK", data=dict(evidence=search)),
+        ),
+        dict(
+            proposal={},
+            result=dict(
+                call_id="actual-read", tool="read_evidence_span", status="OK", data=dict(evidence=read)
+            ),
+        ),
+    ]
+    old = object.__new__(RecoveryClosureTools)
+    old.receipts = deepcopy(receipts)
+    new = object.__new__(GuidedBoundedClosureTools)
+    new.receipts = deepcopy(receipts)
+    outcome = new.working_set("background", 2200, prefer_spans=True)
+    labels = [r["label"] for r in outcome["evidence"]]
+    assert labels[:3] == ["E5", "E3", "E4"]
+    assert outcome["selection_revision"] == "read-first-ordered-groups-v1"
+    assert outcome["selection_cost_revision"] == "shared-source-once-per-group-v1"
+    assert not {"E3", "E4", "E5"} <= {
+        r["label"] for r in old.working_set("background", 2200, prefer_spans=True)["evidence"]
+    }
+    assert all(r in search + read for r in outcome["evidence"])
+    assert expand_working_set(compact_working_set(outcome, recovery=True), outcome) == outcome
+    too_small = new.working_set("background", 1, prefer_spans=True)
+    assert not too_small["evidence"]
+
+
 def test_metadata_pages_survive_final_working_context_with_identity():
     tools = object.__new__(ClosureTools)
     metadata = dict(

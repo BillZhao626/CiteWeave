@@ -48,3 +48,19 @@ metadata, and cannot be substituted into the authoritative user question. The
 legacy product profile remains default; rollback chooses that profile. New failed
 receipts and charged reservations remain preserved. No quality certification or
 release follows from authored routing controls alone.
+
+At develop-02 presend the official model page changed the served alias from
+DeepSeek-V4.1-Flash to DeepSeek-V4.1-Flash-1017. The strict old parser stopped before
+any reservation or HTTP send. A new release-only price profile accepts exactly
+the newly observed alias with the same peak2 input/8 output CNY per million;
+further alias/rate drift still blocks. Preserve the old parser and failed phase.
+The official recipe remains the pinned old identity; do not call its count exact
+for the updated unpinnable backend. Opt-in generation now reserves at least UTF8
+wire bytes plus2048 and the old tokenizer count plus2048, retaining observed-usage
+overage locks. The reservation risk ceiling becomes100000 per phase; the actual
+65536-byte context/output2048, scope, retrieval limits and default policy remain
+unchanged. This raises conservative budget reservation rather than context size.
+Agent already uses its existing byte reservation. Root grant/journal, cumulative
+caps and expiry remain unchanged. New versus old results are confounded by model
+alias and cannot establish a single-factor lexical repair effect. No additional
+model call, fallback or old UNKNOWN resend is introduced.

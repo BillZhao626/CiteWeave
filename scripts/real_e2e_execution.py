@@ -29,7 +29,7 @@ from citeweave.evaluation.foundation.e2_budget import (
 )
 from citeweave.evaluation.foundation.e2_runtime import ExecutionLimits, ReceiptStore
 from citeweave.evaluation.foundation.live_observation import RecordingGateway
-from citeweave.provider_accounting import DeepSeekAccounting
+from citeweave.provider_accounting import ConservativeTextAccounting, DeepSeekAccounting
 from citeweave.settings import ROOT, settings
 
 SMOKE = tuple(
@@ -240,13 +240,18 @@ def campaign(
     ):
         raise ValueError("fresh_independent_release_execution_required")
     store = Store(RUN / options.get("execution", "execution-01"))
-    account = DeepSeekAccounting(ROOT / ".runtime/provider-accounting/static_tokenizers_v41_tokenizer.json")
+    accounting_type = (
+        ConservativeTextAccounting if options.get("conservative_alias_accounting") else DeepSeekAccounting
+    )
+    account = accounting_type(ROOT / ".runtime/provider-accounting/static_tokenizers_v41_tokenizer.json")
     config = settings()
     assert config.structural_rerank_pool_size == 20
     assert config.interpretation_contract == "relevance-v1" and config.refusal_protocol == "exact-v1"
     assert config.deepseek_api_key.get_secret_value()
     if recovery:
         config.interpretation_contract = options.get("interpretation_contract", "relevance-v5")
+        if release_budget is not None:
+            config.structural_lexical_query = options.get("lexical_query", False)
         config.telecom_answer_prompt = (
             options.get("answer_prompt", "answer-quality-recovery-v2")
             if iteration
@@ -384,8 +389,14 @@ def campaign(
             interpretation=config.interpretation_contract,
             refusal=config.refusal_protocol,
             answer_prompt=config.telecom_answer_prompt,
+            lexical_query=config.structural_lexical_query,
             citation_presentation=config.conversation_citation_presentation,
         ),
+        served_model_alias=options.get("served_alias", "HISTORICAL_MANIFEST_NO_UPDATED_ALIAS_ASSERTION"),
+        input_accounting=account.identity,
+        comparison_boundary="MODEL_ALIAS_CHANGED_NOT_SINGLE_FACTOR_QUERY_COMPARISON"
+        if options.get("conservative_alias_accounting")
+        else "Historical comparison limitations retained",
         agent=dict(
             profile="a13-2048",
             tools="RecoveryClosureTools" if recovery else "ClosureTools",
@@ -431,7 +442,8 @@ def campaign(
     if release_budget is not None:
         frozen.update(
             revision="independent-release-quality-1",
-            dataset_bytes_sha256=digest(data),
+            dataset_bytes_sha256=options.get("dataset_file_sha256", digest(data)),
+            dataset_canonical_sha256=digest(data),
             rubric_sha256=options["rubric_sha256"],
             owner_ceiling=release_budget.grant.logical_tasks,
             owner_judge_ceiling=release_budget.grant.judge_calls,
@@ -444,7 +456,7 @@ def campaign(
     store.write("manifest", frozen)
     store.write("mqtt-scoring-projection", project_mqtt(mapping))
     limits = ExecutionLimits(
-        input_tokens_per_phase=32000,
+        input_tokens_per_phase=options.get("input_reservation_per_phase", 32000),
         interpretation_output_tokens=2048,
         generation_output_tokens=2048,
         execution_seconds=120,
@@ -486,6 +498,8 @@ def campaign(
     def guard():
         if release_budget is not None and psutil.virtual_memory().available < 384 * 2**20:
             raise BudgetBlocked("local_memory_reserve_required")
+        if release_budget is not None and psutil.disk_usage(Path.home().anchor).free < 1024**3:
+            raise BudgetBlocked("local_system_disk_reserve_required")
         if any(sha(Path(name)) != expected for name, expected in parent_hashes.items()):
             raise BudgetBlocked("campaign_parent_identity_drift")
         if any(sha(ROOT / name) != expected for name, expected in frozen["source_files"].items()):
@@ -734,6 +748,7 @@ def campaign(
         config.structural_rerank_pool_size = 20
         config.structural_fallback_paragraph_completion = False
         config.structural_paragraph_budget_order = False
+        config.structural_lexical_query = False
         config.conversation_citation_presentation = "strict-inline-v1"
         store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
         store.write(

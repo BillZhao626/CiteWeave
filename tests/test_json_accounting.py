@@ -11,6 +11,7 @@ from pydantic import SecretStr
 from citeweave.llm import completion_payload
 from citeweave.provider_accounting import (
     ConservativeJsonAccounting,
+    ConservativeTextAccounting,
     DeepSeekAccounting,
     request_hash,
     serialize_request,
@@ -50,6 +51,18 @@ def test_actual_json_wire_hash_and_conservative_risk_are_preserved():
     assert "not_exact" in measured["kind"]
     with pytest.raises(ValueError, match="request_unsupported"):
         counter(DeepSeekAccounting).measure(value)
+
+
+def test_updated_alias_text_risk_is_conservative_and_does_not_enable_json():
+    value = {k: v for k, v in body().items() if k != "response_format"}
+    measured = counter(ConservativeTextAccounting).measure(value)
+    assert measured["request_hash"] == request_hash(value)
+    assert measured["input_tokens"] >= len(serialize_request(value)) + 2048
+    assert measured["input_tokens"] >= measured["text_pair_tokenizer_count"] + 2048
+    assert measured["identity"] != counter(DeepSeekAccounting).measure(value)["identity"]
+    assert "not_exact_updated_alias" in measured["kind"]
+    with pytest.raises(ValueError, match="request_unsupported"):
+        counter(ConservativeTextAccounting).measure(body())
 
 
 @pytest.mark.parametrize("mutation", ["schema", "extra", "messages", "special", "thinking"])

@@ -92,6 +92,28 @@ class DeepSeekAccounting:
         )
 
 
+class ConservativeTextAccounting(DeepSeekAccounting):
+    """Opt-in reservation for an updated unpinnable served alias, not exact usage."""
+
+    identity = "deepseek-text-wire-bytes-plus-2048-v1"
+
+    def measure(self, body):
+        observed = super().measure(body)
+        wire_bytes = len(serialize_request(body))
+        reserved = max(observed["input_tokens"], wire_bytes) + 2048
+        if reserved + body["max_tokens"] > 1_000_000:
+            raise ValueError("provider_context_overflow")
+        return dict(
+            observed,
+            input_tokens=reserved,
+            text_pair_tokenizer_count=observed["input_tokens"],
+            text_pair_accounting_identity=ACCOUNTING_REVISION,
+            actual_request_utf8_bytes=wire_bytes,
+            framing_allowance=2048,
+            kind="conservative_wire_byte_reservation_not_exact_updated_alias_tokenization",
+        )
+
+
 class ConservativeJsonAccounting(DeepSeekAccounting):
     """Explicit native JSON envelope using the existing Agent byte reservation.
 

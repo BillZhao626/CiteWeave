@@ -213,6 +213,29 @@ def test_official_price_parser_rejects_alias_and_rate_drift():
             pilot.price_identity(changed)
 
 
+def test_release_price_profile_accepts_only_observed_1017_alias_and_unchanged_rates():
+    release = importlib.import_module("release_quality_run")
+    rows = [
+        ["模型", "deepseek-flash(1)", "deepseek-v4-pro"],
+        ["模型版本", "DeepSeek-V4.1-Flash-1017", "DeepSeek-V4-Pro-0813"],
+        ["高峰时段", "0.04元", "0.30元"],
+        ["高峰时段", "2元", "9.0元"],
+        ["高峰时段", "8元", "27.0元"],
+    ]
+    raw = (
+        "<table>"
+        + "".join("<tr>" + "".join("<td>" + c + "</td>" for c in r) + "</tr>" for r in rows)
+        + "</table>"
+    ).encode()
+    result = release.current_price_identity(raw)
+    assert result["served_alias"] == "DeepSeek-V4.1-Flash-1017"
+    assert result["raw_sha256"] == release.sha_bytes(raw)
+    assert "MODEL_ALIAS_CHANGED" in result["comparison"]
+    for changed in (raw.replace(b"Flash-1017", b"Flash-1018"), raw.replace("8元".encode(), "9元".encode())):
+        with pytest.raises(ValueError):
+            release.current_price_identity(changed)
+
+
 @pytest.mark.parametrize(
     "key,value",
     [("total_cny", 21), ("judge_calls", 1), ("new_rag_turns", 13), ("input_tokens_per_phase", 12001)],

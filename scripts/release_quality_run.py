@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 import httpx
 import psutil
 from evaluation_development_judge import judge_one
-from evaluation_e4bc_pilot import PRICE_URL, price_identity
+from evaluation_e4bc_pilot import PRICE_URL, Table, price_identity
 from qdrant_client import models as qm
 from real_e2e_environment import RUN, docker, load, write
 from real_e2e_execution import Store, campaign
@@ -60,6 +60,29 @@ TARGETS = tuple(
         "quic-latency-guarantee",
     )
 )
+
+
+def current_price_identity(raw):
+    """Version the newly observed alias; retain historical parser semantics."""
+    parser = Table()
+    parser.feed(raw.decode("utf8"))
+    versions = next((r[1:] for r in parser.rows if r[0] == "模型版本"), None)
+    if versions != ["DeepSeek-V4.1-Flash-1017", "DeepSeek-V4-Pro-0813"]:
+        raise ValueError("release_quality_served_alias_changed")
+    record = price_identity(raw.replace(b"DeepSeek-V4.1-Flash-1017", b"DeepSeek-V4.1-Flash"))
+    record.update(
+        raw_sha256=sha_bytes(raw),
+        served_alias=versions[0],
+        comparison="MODEL_ALIAS_CHANGED_NOT_SINGLE_FACTOR_QUERY_COMPARISON",
+        generation_accounting="conservative_wire_bytes_plus_2048_not_exact_updated_alias_tokenization",
+    )
+    return record
+
+
+def sha_bytes(raw):
+    import hashlib
+
+    return hashlib.sha256(raw).hexdigest()
 
 
 def authority(owner, source):
@@ -290,7 +313,8 @@ def main():
         response = client.get(PRICE_URL)
         response.raise_for_status()
         store.bytes("official-price.html", response.content)
-        store.write("price-verification", price_identity(response.content))
+        verified_price = current_price_identity(response.content)
+        store.write("price-verification", verified_price)
         assert client.get(settings().model_url + "/health").json()["status"] == "ready"
     config = settings()
     config.qdrant_url = load(env_root / "qdrant-owned.json")["url"]
@@ -442,6 +466,9 @@ def main():
                     skip_judge=True,
                     rubric_sha256=digest(rubric),
                     dataset_file_sha256=sha(candidate),
+                    conservative_alias_accounting=True,
+                    served_alias=verified_price["served_alias"],
+                    input_reservation_per_phase=100000,
                 )
                 if args.generation == "targeted":
                     options["case_ids"] = list(TARGETS)

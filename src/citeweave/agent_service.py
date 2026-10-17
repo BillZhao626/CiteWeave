@@ -166,6 +166,8 @@ class AgentService:
                             tools=revision,
                             tool_schema_sha256=fingerprint(tools_factory.schemas()),
                         )
+                    if acquisition := getattr(tools_factory, "acquisition_revision", None):
+                        self.configuration["acquisition_policy"] = acquisition
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
         require_owned_database(db.connection())

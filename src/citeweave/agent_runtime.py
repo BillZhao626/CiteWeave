@@ -96,6 +96,36 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
             if choices[0]["finish_reason"] != "stop" or not text:
                 return LoopOutcome("FAILED", error="agent_empty_answer")
             if closure and not tools.final_phase:
+                try:
+                    feedback = getattr(tools, "acquisition_feedback", lambda *a, **kw: None)(
+                        text,
+                        step=step,
+                        decisions_remaining=max_decisions - step - 1,
+                        tools_remaining=max_tools - tool_count,
+                    )
+                except Exception as exc:
+                    record(
+                        dict(
+                            kind="acquisition_guidance_failed",
+                            step=step,
+                            error_class=type(exc).__name__,
+                            ownership="APPLICATION_METADATA_READ",
+                            visible_answer=None,
+                        )
+                    )
+                    raise
+                if feedback:
+                    record(
+                        dict(
+                            kind="acquisition_deferred",
+                            step=step,
+                            raw_signal=text,
+                            guidance=feedback,
+                            ownership="APPLICATION_METADATA_OPPORTUNITY_NOT_MODEL_TOOL_CALL",
+                            visible_answer=None,
+                        )
+                    )
+                    continue
                 record(dict(kind="acquisition_stop", step=step, raw_signal=text, visible_answer=None))
                 finalize = True
                 continue

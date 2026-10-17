@@ -87,7 +87,12 @@ class PilotBudget(CampaignBudget):
 
 
 def release_agent_tools(options):
-    from citeweave.agent_closure import BoundedClosureTools, CompleteBoundedClosureTools, SemanticClosureTools
+    from citeweave.agent_closure import (
+        BoundedClosureTools,
+        CompleteBoundedClosureTools,
+        GuidedBoundedClosureTools,
+        SemanticClosureTools,
+    )
 
     profile = options.get("agent_profile") or (
         "bounded-v1" if options.get("bounded_agent_reads") else "semantic-v1"
@@ -96,6 +101,7 @@ def release_agent_tools(options):
         "semantic-v1": SemanticClosureTools,
         "bounded-v1": BoundedClosureTools,
         "bounded-v2": CompleteBoundedClosureTools,
+        "bounded-v3": GuidedBoundedClosureTools,
     }
     if profile not in factories:
         raise ValueError("release_agent_profile_invalid")

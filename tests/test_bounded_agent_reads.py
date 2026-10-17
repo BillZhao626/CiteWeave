@@ -4,7 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from citeweave.agent_closure import BoundedClosureTools, CompleteBoundedClosureTools, SemanticClosureTools
+from citeweave.agent_closure import (
+    BoundedClosureTools,
+    CompleteBoundedClosureTools,
+    GuidedBoundedClosureTools,
+    SemanticClosureTools,
+)
 from citeweave.agent_context import bounded_forward_prefix
 from citeweave.agent_service import AgentService, fingerprint
 from citeweave.conversation_contract import CoreConflict
@@ -75,3 +80,25 @@ def test_acquisition_checklist_changes_only_explicit_prompt_not_tools_or_limits(
     assert CompleteBoundedClosureTools.schemas() == BoundedClosureTools.schemas()
     assert CompleteBoundedClosureTools.final_answer is BoundedClosureTools.final_answer
     assert CompleteBoundedClosureTools.prompt_name != BoundedClosureTools.prompt_name
+
+
+def test_guidance_policy_binds_configuration_without_widening_native_limits():
+    budget = SimpleNamespace(grant=SimpleNamespace(model_dump=lambda **kw: {"id": "authored-control"}))
+    runtime = AgentService(
+        retriever=None,
+        budget=budget,
+        source_identity="authored-control",
+        tools_factory=GuidedBoundedClosureTools,
+        context_profile="a13-2048",
+    )
+    assert runtime.configuration["acquisition_policy"] == GuidedBoundedClosureTools.acquisition_revision
+    assert runtime.configuration["max_decisions"] == 4 and runtime.configuration["max_tools"] == 6
+    assert (
+        runtime.configuration["max_input_tokens"] == 32000
+        and runtime.configuration["max_output_tokens"] == 2048
+    )
+    assert GuidedBoundedClosureTools.schemas() == CompleteBoundedClosureTools.schemas()
+    assert GuidedBoundedClosureTools.final_answer is CompleteBoundedClosureTools.final_answer
+    text = (ROOT / "prompts/agent-bounded-guidance-v1.txt").read_text("utf8")
+    extra = text[len((ROOT / "prompts/agent-bounded-closure-v1.txt").read_text("utf8")) :]
+    assert all(value not in extra for value in ["cw-primary", "CONNECT", "FIN", "RST"])

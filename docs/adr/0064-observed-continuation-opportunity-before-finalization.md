@@ -1,0 +1,51 @@
+# ADR0064 — Observed continuation opportunity before finalization
+
+Status: opt-in implementation; actual repaired model consumption not verified.
+
+The actual bounded-v1 and bounded-v2 CONNECT probes completed legally but searched
+twice and stopped acquiring. The bounded forward reader was not invoked. In the
+bounded-v2 trace, the stop signal was produced with tool_choice=auto and remaining
+tools/decisions; the existing A13 protocol then began its final phase. This was not
+a quote-validation retry or an application-enforced input stop. Prompt-only
+checklists did not establish improved acquisition behavior.
+
+There are multiple loss stages. Actual search Packs contain partial clauses, and
+the byte-bounded working-set projection can additionally omit observed continuation
+lines. For the actual CONNECT probe, the published governing clause has47 members;
+the visible anchor ends in an unfinished line while its next published member is
+not in the current model input. Native children have zero overlap: do not attribute
+this failure to overlap handling. Its BGE identity is the actual multilingual
+bge-reranker-v2-m3, not an assumed English-only reranker. The complete actual body,
+raw tool results, omissions and source mapping remain separate evidence.
+
+Add `bounded-v3` / `observed-continuation-opportunity-v1`, default off. Only before
+an acquisition stop, with at least two decisions and one tool slot remaining, inspect
+at most12 actually cited, currently visible anchors whose exact quote ends without
+terminal punctuation. Validate current scope, READY capture, immutable published
+artifact, child membership and the same parser-identified clause. If a following
+member is not visible, suggest one existing bounded forward read of three children.
+The heuristic is structural metadata, not proof of missing semantics or complete
+answerability. It can miss gaps or suggest an unnecessary read.
+
+Offer this opportunity at most once. Native model calls still originate only in
+real model proposals; the application does not fabricate an assistant/tool_call_id
+or execute a hidden tool. Guidance is put in the trusted application budget before
+normal request preparation/projection, so actual byte measurement and source
+visibility remain auditable. The original stop signal stays raw, not user-visible.
+A second stop can finalize normally; the loop remains four model decisions, six
+tools,32000 conservative input bytes,2048 output tokens and the narrower root
+eight-generation-per-task ceiling. Existing final validation is unchanged.
+
+Alternatives rejected: raising loop/input ceilings; repeatedly prompting until a
+desired result; using Gold or case-specific terms; treating a scope/version metadata
+hint as answer evidence; automatic reads masquerading as native model tool calls.
+The broader query/selection mechanism experiments remain exposed Development
+diagnostics, not generalized semantic wins.
+
+Migration impact: no durable schema, production defaults, registry or SourceVersion
+semantics change. A separate prompt/tool policy identity binds the candidate. Old
+probes/prompts/receipts stay immutable. Before fresh paid validation, test finite-loop
+and scope controls plus a provider-free owned source replay that checks the suggested
+anchor, actual read, precise source rows and derived NOT_SENT request budget. Final
+quality still requires actual model consumption, full33x2, real Human and independent
+Test under their existing access boundaries.

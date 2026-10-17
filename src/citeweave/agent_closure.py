@@ -7,6 +7,7 @@ import re
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from citeweave.agent_acquisition import ContinuationOpportunity
 from citeweave.agent_contract import ToolResult
 from citeweave.agent_quotes import ExactQuote, validate_final
 from citeweave.agent_research import ResearchV2Tools
@@ -516,3 +517,10 @@ class CompleteBoundedClosureTools(BoundedClosureTools):
     """Versioned acquisition checklist, same bounded tools and final protocol."""
 
     prompt_name = "agent-bounded-closure-v1"
+
+
+class GuidedBoundedClosureTools(ContinuationOpportunity, CompleteBoundedClosureTools):
+    """Explicit next candidate; native calls and original finite budgets remain."""
+
+    prompt_name = "agent-bounded-guidance-v1"
+    tool_revision = "semantic-bounded-guidance-v1"

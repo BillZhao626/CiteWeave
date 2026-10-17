@@ -290,7 +290,9 @@ def main():
     parser.add_argument("--generation", choices=("none", "targeted", "full33"), default="targeted")
     parser.add_argument("--profile", choices=("semantic-v1", "lexical-v1"), default="semantic-v1")
     parser.add_argument(
-        "--agent-profile", choices=("semantic-v1", "bounded-v1", "bounded-v2"), default="semantic-v1"
+        "--agent-profile",
+        choices=("semantic-v1", "bounded-v1", "bounded-v2", "bounded-v3"),
+        default="semantic-v1",
     )
     parser.add_argument("--case", action="append", choices=TARGETS)
     args = parser.parse_args()

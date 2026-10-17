@@ -165,4 +165,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--metadata-only"]:
+        check_release_metadata()
+    elif sys.argv[1:]:
+        raise SystemExit("Usage: check_release.py [--metadata-only]")
+    else:
+        main()

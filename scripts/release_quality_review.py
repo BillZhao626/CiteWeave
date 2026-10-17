@@ -1,0 +1,743 @@
+"""Receipt adapter for HUMAN_REVIEW_DELTA_PACK; no execution or Human signing."""
+
+import hashlib
+import json
+from pathlib import Path
+
+from real_e2e_delivery import actual_context_view
+from real_e2e_environment import load
+
+from citeweave.evaluation.foundation.contracts import digest
+from citeweave.evaluation.foundation.dataset_preparation import load_preparation
+from citeweave.evaluation.foundation.dataset_review import excerpts
+from citeweave.settings import ROOT
+
+RUN = ROOT / ".runtime/evaluation/release-quality-20261017"
+HISTORY = ROOT / ".runtime/evaluation/quality-repair-20261016"
+CLOSURE = ROOT / ".runtime/evaluation/semantic-closure-20261017/final-01"
+
+
+def byte_sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def answer_text(row):
+    value = row.get("actual_answer")
+    return value.get("text") if isinstance(value, dict) else value
+
+
+def requests(directory):
+    return [
+        dict(file=p.name, byte_sha256=byte_sha(p), body=load(p))
+        for p in sorted(directory.glob("request-*.json"))
+        if not p.name.startswith("request-identity-")
+    ]
+
+
+def raw_generations(row):
+    result = []
+    for turn in row.get("turns", []):
+        for provider in turn.get("provider", []):
+            if provider["purpose"] == "generation":
+                result.append(dict(turn_id=turn.get("task_id"), provider=provider))
+    for event in row.get("view", {}).get("trace", []):
+        if event["kind"] in {"model_response", "model_decision"}:
+            result.append(dict(agent_decision=event))
+    return result
+
+
+def collect_release_records():
+    causal = load(RUN / "causal-baseline.json")
+    causal.pop("full_actual_rows")
+    causal["full_actual_rows_file"] = "historical/causal-baseline.json"
+    causal["full_actual_rows_byte_sha256"] = byte_sha(RUN / "causal-baseline.json")
+    data = load_preparation(RUN / "candidate/dataset.json")
+    cases = {c.task.id: c for c in data.cases}
+    materials = {(m.source.id, m.parser_revision, m.canonical_sha256): m for m in data.materials}
+    evidence = {}
+    for path in sorted((HISTORY / "run-01/ingestion").glob("*.json")):
+        binding = load(path)["binding"]
+        for span in binding["spans"]:
+            # These are actual native immutable spans, not reference Gold spans.
+            evidence[span["id"]] = dict(
+                source_id=binding["source"]["id"],
+                source_title=binding["source"]["id"],
+                document_version=binding["document_version_id"],
+                source_sha256=span["source_sha256"],
+                evidence_id=span["id"],
+                quote=span["quote"],
+                quote_sha256=span["quote_sha256"],
+                block_id=span["block_id"],
+                start_offset=span["start_offset"],
+                end_offset=span["end_offset"],
+                pdf_pages=sorted({b["page_index"] + 1 for b in span["boxes"]}),
+                physical_locator=span["boxes"],
+                semantic_support="NOT_ASSESSED_BY_LOCATOR_CHECK",
+            )
+            if hashlib.sha256(span["quote"].encode()).hexdigest() != span["quote_sha256"]:
+                raise ValueError("review_native_quote_hash_mismatch")
+    historical = {}
+    for name, arm in (("execution-02", "repair-v2"), ("execution-03", "repair-v3")):
+        historical[name] = {
+            row["case_id"]: row for row in load(HISTORY / name / "task-matrix.json") if row["arm"] == arm
+        }
+    ai = {}
+    ai_history = {}
+    for path in sorted(RUN.glob("ai-review-notes-*.json")):
+        for key, value in load(path).items():
+            if key in ai and ai[key] != value and value.get("previous_review_sha256") != digest(ai[key]):
+                raise ValueError("review_ai_revision_needs_explicit_selection")
+            ai_history.setdefault(key, []).append(value)
+            ai[key] = value
+    records = []
+    for directory in sorted(RUN.glob("*-generation")):
+        if not (directory / "manifest.json").exists():
+            continue
+        manifest = load(directory / "manifest.json")
+        actual = {(r["arm"], r["case_id"]): r for r in load(directory / "task-matrix.json")}
+        for planned in manifest["planned"]:
+            arm, cid = planned["arm"], planned["case_id"]
+            row = actual.get(
+                (arm, cid),
+                dict(
+                    arm=arm,
+                    case_id=cid,
+                    input=planned,
+                    status="NOT_RUN",
+                    accepted=False,
+                    actual_answer=None,
+                    reason="NO_FROZEN_ACTUAL_ROW",
+                ),
+            )
+            case = cases[cid]
+            path = directory / arm / cid
+            retrieved = []
+            for turn in row.get("turns", []):
+                for trace in turn.get("component_traces", []):
+                    for stage in trace["stages"]:
+                        ids = stage["evidence_ids"]
+                        retrieved.append(
+                            dict(
+                                task_id=turn["task_id"],
+                                stage=stage["stage"],
+                                actual_observation=stage,
+                                immutable_span_reading=[evidence[i] for i in ids],
+                                role="ACTUALLY_OBSERVED_STAGE_NOT_IMPLIED_GENERATION_CONTEXT",
+                            )
+                        )
+            accepted = row.get("actual_answer")
+            citations = (
+                accepted.get("answer", {}).get("citations", [])
+                if isinstance(accepted, dict)
+                else row.get("citations", [])
+            )
+            citation_reading = []
+            for citation in citations:
+                span = evidence[citation["evidence_id"]]
+                if (
+                    citation["span"]["quote"] != span["quote"]
+                    or citation["document_version_id"] != span["document_version"]
+                ):
+                    raise ValueError("review_actual_citation_binding_mismatch")
+                citation_reading.append(dict(label=citation["label"], **span))
+            record = dict(
+                position_id=directory.name + ":" + arm + ":" + cid,
+                execution_name=directory.name,
+                execution_manifest=manifest,
+                actual=row,
+                planned=planned,
+                task=case.task.model_dump(mode="json"),
+                task_kind=case.case_kind,
+                actual_user_visible_answer=answer_text(row),
+                raw_generation_outputs=raw_generations(row),
+                actual_sent_requests=requests(path),
+                actual_judge_requests=[],
+                retrieval_stages=retrieved,
+                actual_citation_reading=citation_reading,
+                required_aspects=[a.model_dump(mode="json") for a in case.aspects],
+                gold=case.gold.model_dump(mode="json"),
+                gold_groups=[g.model_dump(mode="json") for g in case.groups],
+                reference_evidence=excerpts(case, materials),
+                answerability=case.answerability,
+                refusal_boundary=case.refusal_boundary,
+                owner_boundary="D3 original receiver/sender Gold mismatch: no sender-side scoring"
+                if cid.endswith("quic-reset-directions")
+                else "Versioned Owner candidate where applicable; no formal Human Gold approval",
+                previous_executions={name: cohort[cid] for name, cohort in historical.items()},
+                previous_execution=historical["execution-03"][cid],
+                previous_sent_requests=requests(HISTORY / "execution-03/repair-v3" / cid),
+                previous_sent_requests_by_cohort={
+                    "execution-02": requests(HISTORY / "execution-02/repair-v2" / cid),
+                    "execution-03": requests(HISTORY / "execution-03/repair-v3" / cid),
+                },
+                ai_review=ai.get(arm + ":" + cid),
+                ai_review_history=ai_history.get(arm + ":" + cid, []),
+                human_decision=None,
+                human_status="HUMAN_PENDING",
+                exact_row_sha256=digest(row),
+                answer_utf8_sha256=hashlib.sha256(answer_text(row).encode()).hexdigest()
+                if answer_text(row) is not None
+                else None,
+            )
+            record["actual_context_view"] = actual_context_view(record)
+            review = record["ai_review"]
+            if review and (
+                review["execution_byte_sha256"] != record["exact_row_sha256"]
+                or review["answer_utf8_sha256"] != record["answer_utf8_sha256"]
+                or review.get("human_decision") is not None
+                or (review.get("formal_score") is not None and review.get("formal_score") is not False)
+            ):
+                raise ValueError("review_provisional_binding_mismatch")
+            record["actual_request_capture"] = dict(
+                filesystem_request_count=len(record["actual_sent_requests"]),
+                native_agent_requests=[
+                    event
+                    for event in row.get("view", {}).get("trace", [])
+                    if event["kind"] == "model_request"
+                ],
+                boundary="Agent request and wire_body are retained in native trace; no fabricated sidecar file. Prefix requests are not the unexecuted target's context.",
+            )
+            records.append(record)
+    if len({r["position_id"] for r in records}) != len(records):
+        raise ValueError("review_duplicate_position")
+    return dict(
+        revision="release-quality-human-review-delta-1",
+        records=records,
+        owner_decisions=(ROOT / "docs/OWNER_E2E_DECISIONS_20261017.md").read_text("utf8"),
+        source_request_sha256=byte_sha(RUN / "owner-request.txt"),
+        quality_protocol=load(RUN / "quality-protocol.json"),
+        grant=load(RUN / "grant.json"),
+        causal_baseline=causal,
+        judge_executions={path.parent.name: load(path) for path in sorted(RUN.glob("*/judge-summary.json"))},
+        budget_journal=[
+            json.loads(line)
+            for line in (RUN / "budget/campaign-journal.jsonl").read_text("utf8").splitlines()
+        ],
+        scope_incidents=[load(path) for path in sorted(RUN.glob("scope-incident-*.json"))],
+        formal_human_reviews=0,
+        formal_human_gold=0,
+        independent_test="NOT_RUN",
+        source_role_boundary="Gold reference / retrieved candidates / Pack / actual sent contexts / accepted citations are separate actual fields; no inferred visibility",
+    )
+
+
+def export_release(out):
+    """Render the existing Delta Pack fields; formal Human imports stay external."""
+    import csv
+    import html
+    import re
+    import shutil
+    import zipfile
+    from collections import Counter
+
+    from citeweave.evaluation.foundation.contracts import canonical
+
+    out = Path(out).resolve()
+    if out.exists() or not out.is_relative_to(RUN):
+        raise ValueError("fresh_private_review_directory_required")
+    packet = collect_release_records()
+    out.mkdir()
+    (out / "records").mkdir()
+    (out / "sources").mkdir()
+    (out / "historical").mkdir()
+    shutil.copyfile(RUN / "causal-baseline.json", out / "historical/causal-baseline.json")
+    for directory in sorted(RUN.iterdir()):
+        if not directory.is_dir() or not (directory / "judge-summary.json").exists():
+            continue
+        target = out / "receipts/judge" / directory.name
+        target.mkdir(parents=True)
+        for pattern in (
+            "judge-summary.json",
+            "judge-result-*.json",
+            "plan-*.json",
+            "blind-*.json",
+            "request-*.json",
+            "provider-result-*.json",
+            "response-wire-*.json",
+            "response-wire-*.bin",
+        ):
+            for source in directory.glob(pattern):
+                shutil.copyfile(source, target / source.name)
+    sources = load(HISTORY / "sources.json")
+    (out / "HUMAN_REVIEW_README.md").write_text(
+        "# 审核说明\n\n这是实际 Development 执行的完整审核包，不构成正式人工成绩。"
+        "先读原问题、实际答案和必要方面，再对照实际引用与独立 Gold。"
+        "失败位置没有最终答案时，保留原始失败草稿与原因，不能用 Gold 补齐。\n\n"
+        "HTML 可按类型、运行状态、AI 暂定结论和最早失效阶段筛选。"
+        "大型原始上下文和 Agent 完整工具轨迹可展开，PDF 链接按物理页定位。"
+        "审核选择可导出 CSV/JSON 并重新导入；必须保留身份列。"
+        "reviewer_id 与 reviewed_at 仅由实际审核者填写，页面不生成身份或时间。"
+        "导入后仍为独立草稿，不覆盖原始 AI、Gold 或 Run。\n\n"
+        "正式评分须使用既有 Evaluation Core 的输出、证据、分段与 rubric 绑定和"
+        "import_human 流程；空白或本地选择不算正式提交。受保护独立 Test 未打开。\n",
+        "utf8",
+    )
+    for source in sources:
+        path = ROOT / source["raw_path"]
+        if byte_sha(path) != source["raw_sha256"]:
+            raise ValueError("review_source_bytes_changed")
+        shutil.copyfile(path, out / "sources" / (source["source_id"] + ".pdf"))
+    (out / "sources/NOTICE.md").write_text(
+        "Private local Owner review only. Original official source notices and third-party rights are retained. No public redistribution or publication is authorized by this package.\n",
+        "utf8",
+    )
+    for n, record in enumerate(packet["records"], 1):
+        record["record_file"] = f"records/r{n:04d}.json"
+        source = RUN / record["execution_name"] / record["actual"]["arm"] / record["actual"]["case_id"]
+        for prefix, directory in (
+            ("actual", source),
+            ("previous", HISTORY / "execution-03/repair-v3" / record["actual"]["case_id"]),
+            ("previous2", HISTORY / "execution-02/repair-v2" / record["actual"]["case_id"]),
+        ):
+            target = out / "receipts" / prefix / f"r{n:04d}"
+            target.mkdir(parents=True)
+            for pattern in (
+                "request-*.json",
+                "provider-result-*.json",
+                "response-wire-*.json",
+                "response-wire-*.bin",
+                "logical-result.json",
+                "agent-view.json",
+            ):
+                for path in directory.glob(pattern):
+                    shutil.copyfile(path, target / path.name)
+        for req in record["actual_sent_requests"]:
+            req["portable_file"] = f"receipts/actual/r{n:04d}/" + req["file"]
+        for req in record["previous_sent_requests"]:
+            req["portable_file"] = f"receipts/previous/r{n:04d}/" + req["file"]
+        for cohort, items in record["previous_sent_requests_by_cohort"].items():
+            for req in items:
+                req["portable_file"] = (
+                    f"receipts/{'previous2' if cohort == 'execution-02' else 'previous'}/r{n:04d}/"
+                    + req["file"]
+                )
+    packet["receipt_sha256"] = digest(packet)
+    receipt = packet["receipt_sha256"]
+    (out / "review.json").write_bytes(canonical(packet))
+
+    def mdblock(value):
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=2)
+        ticks = "`" * max(4, max((len(m[0]) + 1 for m in re.finditer(r"`+", text)), default=4))
+        return ticks + "\n" + text + "\n" + ticks + "\n"
+
+    section_index = []
+    (out / "sections").mkdir()
+
+    def detail(title, value, cls=""):
+        text = json.dumps(value, ensure_ascii=False, indent=2)
+        if len(text) > 18000:
+            filename = f"sections/s{len(section_index) + 1:04d}.html"
+            section_index.append(dict(file=filename, title=title, value_sha256=digest(value)))
+            (out / filename).write_text(
+                '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>'
+                + html.escape(title)
+                + "</title><style>body{font:15px/1.6 system-ui;margin:20px;color:#16243a}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>"
+                + html.escape(title)
+                + '</h1><pre id="full-value">'
+                + html.escape(text)
+                + "</pre></html>",
+                "utf8",
+            )
+            return (
+                '<details class="lazy-section '
+                + cls
+                + '"><summary>'
+                + html.escape(title)
+                + '</summary><p><a class="detail-link" href="'
+                + filename
+                + '" target="_blank">独立打开完整可读内容</a></p><iframe title="'
+                + html.escape(title)
+                + '" data-src="'
+                + filename
+                + '" style="width:100%;height:550px;border:1px solid #ccd6e4"></iframe></details>'
+            )
+        return (
+            "<details><summary>"
+            + html.escape(title)
+            + '</summary><pre class="'
+            + cls
+            + '">'
+            + html.escape(text)
+            + "</pre></details>"
+        )
+
+    rows, cards, markdown = (
+        [],
+        [],
+        [
+            "# CiteWeave 完整实际答案审核包\n",
+            "AI_PROVISIONAL / HUMAN_PENDING / RELEASE_NO_GO。每个执行分母独立，未接受草稿不替代用户实际答案。\n",
+            "Receipt SHA256: " + receipt + "\n",
+            "[结构化 JSON](review.json) · [可编辑审核 CSV](human-decisions.csv) · [质量记分卡](quality-scorecard.md)\n",
+        ],
+    )
+    summaries = {}
+    for record in packet["records"]:
+        actual, task = record["actual"], record["task"]
+        arm, cid = actual["arm"], actual["case_id"]
+        ai = record["ai_review"] or dict(
+            verdict="UNSURE",
+            reason="NOT_AVAILABLE: actual output has not yet received an AI provisional assessment",
+        )
+        category = (
+            "AGENT"
+            if "view" in actual
+            else "MULTI_TURN"
+            if len(actual.get("turns", [])) > 1 or actual["input"]["model_input"]["history"]
+            else record["task_kind"]
+        )
+        summary = summaries.setdefault(arm, dict(planned=0, legal=0, runtime=Counter(), ai=Counter()))
+        summary["planned"] += 1
+        summary["legal"] += bool(actual.get("accepted"))
+        summary["runtime"][actual["status"]] += 1
+        summary["ai"][ai["verdict"]] += 1
+        visible = record["actual_user_visible_answer"]
+        display = (
+            visible
+            if visible is not None
+            else "NOT_AVAILABLE：本次目标题没有已接受的最终答案。原始草稿、失败原因和前缀回合均保留在下方。"
+        )
+        aspect_rows, aspect_html = [], []
+        observations = ai.get("aspects", {})
+        for aspect in record["required_aspects"]:
+            observed = observations.get(
+                aspect["aspect_id"],
+                ["UNSURE", "NOT_AVAILABLE: this necessary aspect has no completed assessment"],
+            )
+            aspect_rows.append(dict(aspect=aspect, ai_status=observed[0], reason=observed[1]))
+            aspect_html.append(
+                "<li><strong>"
+                + html.escape(aspect["aspect_id"] + " · " + observed[0])
+                + "</strong><p>"
+                + html.escape(aspect["description"])
+                + "</p><p>"
+                + html.escape(observed[1])
+                + "</p></li>"
+            )
+        citation_html = "".join(
+            '<li><a href="sources/'
+            + html.escape(c["source_id"])
+            + ".pdf#page="
+            + str(c["pdf_pages"][0])
+            + '">'
+            + html.escape(c["label"] + " · " + c["source_id"] + " · PDF " + str(c["pdf_pages"]))
+            + "</a><blockquote>"
+            + html.escape(c["quote"])
+            + "</blockquote><small>"
+            + html.escape(
+                c["document_version"]
+                + " / "
+                + c["evidence_id"]
+                + " / "
+                + c["block_id"]
+                + " "
+                + str([c["start_offset"], c["end_offset"]])
+            )
+            + "</small></li>"
+            for c in record["actual_citation_reading"]
+        )
+        previous = {
+            name: dict(
+                status=row["status"],
+                answer=answer_text(row),
+                actual=row,
+                actual_sent_requests=record["previous_sent_requests_by_cohort"][name],
+            )
+            for name, row in record["previous_executions"].items()
+        }
+        ident = "r" + str(len(cards) + 1)
+        units = [("task", "whole_task", ai["verdict"], ai.get("core_conclusion", ai.get("reason", "UNSURE")))]
+        units += [("aspect", a["aspect"]["aspect_id"], a["ai_status"], a["reason"]) for a in aspect_rows]
+        units += [
+            ("dimension", name, "UNSURE", ai.get(name, "HUMAN_PENDING: no independent semantic assessment"))
+            for name in (
+                "support",
+                "severity",
+                "refusal_correctness",
+                "citation_semantic_support",
+                "conclusion_consistency",
+            )
+        ]
+        controls = []
+        for kind, unit, status, reason in units:
+            key = digest(dict(position=record["position_id"], kind=kind, unit=unit))
+            row = dict(
+                receipt_sha256=receipt,
+                position_id=record["position_id"],
+                case_id=cid,
+                execution_sha256=record["exact_row_sha256"],
+                answer_sha256=record["answer_utf8_sha256"] or "NOT_AVAILABLE",
+                gold_sha256=digest(record["gold"]),
+                item_kind=kind,
+                item_id=unit,
+                ai_status=status,
+                ai_reason=reason,
+                decision="",
+                custom_status="",
+                comment="",
+                reviewer_id="",
+                reviewed_at="",
+            )
+            rows.append(row)
+            controls.append(
+                '<div class="choice" data-key="'
+                + key
+                + '"><label>'
+                + html.escape(kind + " / " + unit + " / AI " + status)
+                + '<select class="decision"><option value="">未提交</option><option value="agree">同意 AI 建议</option><option value="reject">拒绝 AI 建议</option><option value="custom">自定义</option></select></label><select class="custom"><option value="">自定义结论</option>'
+                + "".join("<option>" + x + "</option>" for x in ("PASS", "PARTIAL", "FAIL", "UNSURE"))
+                + '</select><textarea class="comment" aria-label="修订意见" placeholder="说明具体修订或争议"></textarea></div>'
+            )
+        card = (
+            '<article id="'
+            + ident
+            + '" data-kind="'
+            + category
+            + '" data-status="'
+            + html.escape(actual["status"])
+            + '" data-quality="'
+            + html.escape(ai["verdict"])
+            + '" data-stage="'
+            + html.escape(ai.get("earliest_stage", "NOT_ASSESSED"))
+            + '"><h2>'
+            + html.escape(cid)
+            + '</h2><p class="badge">'
+            + html.escape(arm + " · " + actual["status"] + " · AI " + ai["verdict"] + " · HUMAN_PENDING")
+            + '</p><h3>原始问题</h3><p class="question">'
+            + html.escape(task["question"])
+            + '</p><h3>本次用户实际可见答案</h3><pre class="answer">'
+            + html.escape(display)
+            + "</pre><h3>必要方面与 AI_PROVISIONAL 建议</h3><ul>"
+            + "".join(aspect_html)
+            + "</ul>"
+        )
+        card += (
+            '<p class="ai-reason"><strong>AI_PROVISIONAL 核心评价：</strong>'
+            + html.escape(ai.get("core_conclusion", ai.get("reason", "NOT_AVAILABLE")))
+            + "</p><p><strong>最早失效阶段：</strong>"
+            + html.escape(ai.get("earliest_stage", "NOT_ASSESSED"))
+            + "；<strong>严重程度：</strong>"
+            + html.escape(ai.get("severity", "NOT_ASSESSED"))
+            + "</p>"
+        )
+        if actual.get("turns"):
+            card += (
+                '<details class="turn-reading"><summary>逐轮真实问题与实际答案（包括前缀和失败）</summary>'
+            )
+            for n, turn in enumerate(actual["turns"], 1):
+                accepted = turn["readback"].get("accepted")
+                text = accepted["result"]["text"] if accepted else "NOT_AVAILABLE：该回合未接受最终答案。"
+                card += (
+                    "<h4>第"
+                    + str(n)
+                    + "轮 · "
+                    + html.escape(turn["status"])
+                    + '</h4><p class="turn-question">'
+                )
+                card += (
+                    html.escape(turn["readback"]["turn"]["request"]["question"])
+                    + '</p><pre class="turn-answer">'
+                    + html.escape(text)
+                    + "</pre>"
+                )
+            card += "</details>"
+        if "view" in actual:
+            card += '<details class="agent-reading"><summary>Agent 完整链路：决策 → 工具 → 观察 → 最终答案</summary><ol>'
+            for n, event in enumerate(actual["view"]["trace"], 1):
+                card += "<li>" + detail(str(n) + " · " + event["kind"], event) + "</li>"
+            card += "</ol></details>"
+        card += '<details class="answer-comparison"><summary>历史实际答案并列对照（各执行身份独立）</summary>'
+        for name, prior in record["previous_executions"].items():
+            prior_answer = answer_text(prior)
+            card += (
+                "<h4>" + html.escape(name + " · " + prior["status"]) + '</h4><pre class="previous-answer">'
+            )
+            card += (
+                html.escape(
+                    prior_answer if prior_answer is not None else "NOT_AVAILABLE：历史该位置没有已接受答案。"
+                )
+                + "</pre>"
+            )
+        card += "</details>"
+        card += detail(
+            "运行身份、配置、时间与执行状态",
+            dict(
+                position=record["position_id"],
+                manifest=record["execution_manifest"],
+                actual_status=actual["status"],
+                reason=actual.get("reason"),
+                turns=[
+                    dict(
+                        task_id=t["task_id"],
+                        run_id=t["run_id"],
+                        status=t["status"],
+                        question=t["readback"]["turn"]["request"]["question"],
+                        actual_answer=t["readback"].get("accepted"),
+                    )
+                    for t in actual.get("turns", [])
+                ],
+            ),
+        )
+        card += (
+            "<h3>实际最终引用原文</h3><ul>"
+            + (citation_html or "<li>NOT_AVAILABLE：没有已接受的引用，不能以原始失败草稿或 Gold 代替。</li>")
+            + "</ul>"
+        )
+        card += detail(
+            "Gold、必要来源与 Owner 已确认边界（不代表实际模型上下文）",
+            dict(
+                gold=record["gold"],
+                reference=record["reference_evidence"],
+                owner_boundary=record["owner_boundary"],
+                answerability=record["answerability"],
+                refusal_boundary=record["refusal_boundary"],
+            ),
+        )
+        card += detail(
+            "全部原始模型输出 / 多轮实际历史 / Agent 完整决策工具轨迹",
+            dict(raw_generation=record["raw_generation_outputs"], actual=actual),
+            "raw-output",
+        )
+        card += detail("完整实际发送上下文（不是 Gold）", record["actual_context_view"], "actual-context")
+        card += detail("各检索阶段实际候选 / Pack / 原始跨度全文", record["retrieval_stages"])
+        card += detail(
+            "历史真实版本对照：完整全新 Interpreter 第二轮与含20个意图复用的第三轮分别保留", previous
+        )
+        card += detail(
+            "完整 AI 评价、因果归属和被替代的预审记录", dict(current=ai, history=record["ai_review_history"])
+        )
+        card += (
+            '<details class="human"><summary>独立填写审核选择（保存为草稿，不修改 Run / Gold / AI）</summary>'
+            + "".join(controls)
+            + '</details><p><a class="record-link" href="'
+            + record["record_file"]
+            + '">完整单题 JSON</a></p></article>'
+        )
+        cards.append(card)
+        markdown += [
+            "\n## " + record["position_id"] + " — " + actual["status"] + "\n",
+            "### 原始问题\n" + task["question"] + "\n",
+            "### 用户实际最终答案\n" + mdblock(display),
+            "### 必要方面及明确待审项\n" + mdblock(aspect_rows),
+            "### 全部实际模型原始输出\n" + mdblock(record["raw_generation_outputs"]),
+            "### 实际引用原文\n" + mdblock(record["actual_citation_reading"]),
+            "### 实际发送上下文与完整工具轨迹\n" + mdblock(record["actual_context_view"]),
+            "### 独立 Gold、原始来源与边界\n"
+            + mdblock(
+                dict(
+                    gold=record["gold"],
+                    reference=record["reference_evidence"],
+                    boundary=record["owner_boundary"],
+                )
+            ),
+            "### 全部检索阶段候选全文\n" + mdblock(record["retrieval_stages"]),
+            "### 历史实际版本对照\n" + mdblock(previous),
+            "### AI_PROVISIONAL 评价\n" + mdblock(ai),
+            "### 完整本题结构化收据\n" + mdblock(record),
+        ]
+        (out / record["record_file"]).write_bytes(canonical(record))
+    (out / "review.json").write_bytes(canonical(packet))
+    with (out / "human-decisions.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    shared = {k: v for k, v in packet.items() if k != "records"}
+    markdown += ["\n## 完整共享收据与历史因果基线\n", mdblock(shared)]
+    markdown += ["\n## Owner 已确认决议原文\n", packet["owner_decisions"]]
+    (out / "shared-receipt.json").write_bytes(canonical(shared))
+    (out / "section-index.json").write_bytes(canonical(section_index))
+    (out / "review.md").write_text("\n".join(markdown), "utf8")
+    scorecard = (
+        "# 质量记分卡\n\nReceipt: "
+        + receipt
+        + "\n\n完整主质量成功率、方面正确率、语义支持率：HUMAN_PENDING。没有正式 Human 提交，不能把 AI 建议或工程通过计作人工成绩。独立 Test：NOT_RUN。\n\n"
+    )
+    scorecard += mdblock(summaries)
+    scorecard += "\n|指标|分子 / 分母或状态|\n|---|---|\n"
+    scorecard += "|正式完整任务成功率|HUMAN_PENDING；正式提交0|\n"
+    scorecard += (
+        "|必要方面覆盖率|HUMAN_PENDING；正式评价0 / "
+        + str(sum(len(r["required_aspects"]) for r in packet["records"]))
+        + " 个执行方面位置|\n"
+    )
+    scorecard += "|关键结论语义支持率|HUMAN_PENDING；引用字节匹配不等于语义支持|\n"
+    scorecard += "|合理拒答、严重错误、Agent与多轮质量|HUMAN_PENDING；AI 分项见逐题正文|\n"
+    scorecard += "|独立 Test|NOT_RUN；开发区未打开受保护材料|\n"
+    scorecard += "|最终 Gate A|同候选两次完整33题 NOT_RUN；开发子集不能补位|\n"
+    scorecard += "\n## 门槛、真实 Judge 结果及未完成评价\n\n" + mdblock(
+        dict(protocol=packet["quality_protocol"], judge=packet["judge_executions"])
+    )
+    scorecard += "\n运行 Accepted 只说明最终结构被接受；AI_PROVISIONAL 是非盲开发建议。Judge 结构有效率不证明语义准确率，实际 Human 配对0。公开发布、默认启用和独立 Test 访问均未由本包授权。\n"
+    scorecard += (
+        "\n新 Judge 批次评价历史实际输出，不能当作本候选子集的正式质量成绩。历史 PUBLIC 标签读取事件与受限门禁分别保留，不宣称未发生任何历史 Holdout 访问。\n"
+        + mdblock(packet["scope_incidents"])
+    )
+    scorecard += "\n各执行的 planned/运行成功/AI 建议分别计算，不能拼成新的33题结果。最终同冻结候选两次完整33题、正式 Human 和独立 Test 门禁是否完成，以实际收据为准；本包不自动产生 GO。\n"
+    (out / "quality-scorecard.md").write_text(scorecard, "utf8")
+    attribution = (
+        "# 失败归属与修复结果\n\n所有结论均为可复核的开发诊断；UNPROVEN 原因保持不确定。\n\n"
+        + mdblock(packet["causal_baseline"]["clusters"])
+    )
+    attribution += "\n" + "\n".join(
+        "## "
+        + record["position_id"]
+        + "\n"
+        + mdblock(record["ai_review"] or dict(status="NOT_AVAILABLE", reason="No completed assessment"))
+        for record in packet["records"]
+    )
+    (out / "bad-case-attribution.md").write_text(attribution, "utf8")
+    ui_rows = [
+        {**row, "key": digest(dict(position=row["position_id"], kind=row["item_kind"], unit=row["item_id"]))}
+        for row in rows
+    ]
+    embedded = json.dumps(
+        dict(receipt_sha256=receipt, rows=ui_rows), ensure_ascii=False, separators=(",", ":")
+    ).replace("<", "\\u003c")
+    style = "body{font:16px/1.7 system-ui,'Microsoft YaHei',sans-serif;background:#f2f5fa;color:#16243a;max-width:1180px;margin:auto;padding:24px}article{background:white;border:1px solid #ccd6e4;border-radius:12px;padding:24px;margin:24px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf2f8;padding:16px}details{margin:14px 0;border-top:1px solid #ddd;padding-top:12px}summary{cursor:pointer;font-weight:600}blockquote{border-left:4px solid #6193ca;padding-left:16px}select,input,button,textarea{font:inherit;margin:5px;padding:8px;max-width:95%}.choice{border:1px solid #ddd;padding:12px;margin:12px 0}.comment{display:block;width:90%;height:65px}.badge{font-weight:bold;color:#695000}article[data-quality=FAIL]{border-left:6px solid #b83232}article[data-quality=PARTIAL]{border-left:6px solid #b37b00}article[data-quality=PASS]{border-left:6px solid #217b55}.toolbar{position:sticky;top:0;background:#f2f5faf5;padding:10px;z-index:2}.hidden{display:none}a{color:#175d9d}small{overflow-wrap:anywhere}"
+    script = (ROOT / "scripts/review_delta.js").read_text("utf8")
+
+    content = (
+        '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CiteWeave 实际答案审核</title><style>'
+        + style
+        + "</style><h1>CiteWeave 完整实际答案审核</h1><p>AI_PROVISIONAL / HUMAN_PENDING / RELEASE_NO_GO。Gold、实际模型上下文与用户实际答案分别保留。</p><small>Receipt SHA256: "
+        + receipt
+        + "</small><details><summary>已确认 D1–D5 / R1–R5 Owner 决议全文</summary><pre>"
+        + html.escape(packet["owner_decisions"])
+        + "</pre></details><small>"
+        + '</small><nav><a href="review.md">完整 Markdown</a> · <a href="review.json">完整 JSON</a> · <a href="human-decisions.csv">可编辑人工 CSV</a> · <a href="quality-scorecard.md">质量记分卡</a> · <a href="bad-case-attribution.md">因果归属</a> · <a href="manifest.json">Hash manifest</a></nav><div class="toolbar">'
+        + "".join(
+            "<label>" + title + '<select id="' + field + '"><option value="">全部</option></select></label>'
+            for field, title in [
+                ("kind", "任务类型"),
+                ("status", "运行状态"),
+                ("quality", "AI结论"),
+                ("stage", "最早失效阶段"),
+            ]
+        )
+        + '<span id="count"></span></div><p><button id="export">导出审核选择草稿</button><button id="export-csv">导出审核 CSV 草稿</button><label>重新导入 CSV / JSON 草稿<input id="import" type="file" accept=".csv,.json,text/csv,application/json"></label><span id="saved">没有正式 Human 提交</span></p><p>页面选择和导出仅保存独立审核草稿。正式人工评分须经既有 Evaluation Core 导入并保留实际提交来源；不会覆盖 AI、Gold 或 Run。</p>'
+        + "".join(cards)
+        + '<script id="review-data" type="application/json">'
+        + embedded
+        + "</script><script>"
+        + script
+        + "</script></html>"
+    )
+    (out / "review.html").write_text(content, "utf8")
+    members = {p.relative_to(out).as_posix(): byte_sha(p) for p in sorted(out.rglob("*")) if p.is_file()}
+    manifest = dict(
+        revision="human-review-delta-sha256-v2",
+        receipt_sha256=receipt,
+        planned=len(packet["records"]),
+        members=members,
+        excluded_self_and_archive=True,
+        human_formal_imports=0,
+    )
+    (out / "manifest.json").write_bytes(canonical(manifest))
+    with zipfile.ZipFile(out / "portable.zip", "x", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(out.rglob("*")):
+            if path.is_file() and path.name != "portable.zip":
+                info = zipfile.ZipInfo(path.relative_to(out).as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+    (out / "portable.sha256").write_text(byte_sha(out / "portable.zip") + "  portable.zip\n", "ascii")
+    return packet

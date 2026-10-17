@@ -25,13 +25,22 @@ const { chromium } = require('../apps/web/node_modules/@playwright/test');
       const target=fileURLToPath(u);
       assert(target.startsWith(review+path.sep) && fs.existsSync(target));
     }
-    for (const record of data.records) {
-      const r=record.actual, card=page.locator('#'+r.arm+'-'+r.case_id);
+    const releaseDelta=data.revision==='release-quality-human-review-delta-1';
+    for (const [index,record] of data.records.entries()) {
+      const r=record.actual, card=page.locator(releaseDelta?'#r'+(index+1):'#'+r.arm+'-'+r.case_id);
       assert.equal(await card.locator('.question').textContent(),r.input.model_input.question);
       const answer=typeof r.actual_answer==='object' && r.actual_answer ? r.actual_answer.text : r.actual_answer;
       if (answer) assert.equal(await card.locator('.answer').textContent(),answer);
       else if (record.actual_rejected_raw_final) assert.equal(await card.locator('.answer').textContent(),'[REJECTED RAW MODEL FINAL — NOT ACCEPTED]\n'+record.actual_rejected_raw_final);
-      const view=JSON.parse(await card.locator('.actual-context').textContent());
+      let view;
+      if(releaseDelta && await card.locator('.actual-context.lazy-section').count()) {
+        const href=await card.locator('.actual-context .detail-link').getAttribute('href');
+        const contextPage=await browser.newPage();
+        try {
+          await contextPage.goto(pathToFileURL(path.join(review,href)).href,{timeout:120000});
+          view=JSON.parse(await contextPage.locator('#full-value').textContent());
+        } finally {await contextPage.close();}
+      } else view=JSON.parse(await card.locator(releaseDelta?'pre.actual-context':'.actual-context').textContent());
       assert.deepStrictEqual(view.actual_sent_requests,record.actual_sent_requests);
       assert.deepStrictEqual(view.actual_judge_requests,record.actual_judge_requests);
       assert.deepStrictEqual(view.previous_sent_requests,record.previous_sent_requests||[]);
@@ -43,6 +52,42 @@ const { chromium } = require('../apps/web/node_modules/@playwright/test');
     }
     const {records,...metadata}=data;
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(review,'shared-receipt.json'),'utf8')),metadata);
+    if(releaseDelta) {
+      const {parseCSV,validateRows,toCSV}=require('./review_delta.js');
+      const ui=JSON.parse(await page.locator('#review-data').textContent());
+      const originalCSV=fs.readFileSync(path.join(review,'human-decisions.csv'),'utf8');
+      assert.equal(Object.keys(validateRows(ui,parseCSV(originalCSV))).length,ui.rows.length);
+      await page.locator('#status').selectOption('BLOCKED');
+      assert.equal(await page.locator('article:not(.hidden)').count(),data.records.filter(r=>r.actual.status==='BLOCKED').length);
+      await page.locator('#status').selectOption('');
+      await page.locator('.human').first().evaluate(e=>e.open=true);
+      await page.locator('.decision').first().selectOption('agree');
+      await page.locator('.comment').first().fill('AUTOMATED DRAFT CHECK ONLY; no Human submission');
+      await page.locator('.comment').first().dispatchEvent('change');
+      const downloadPromise=page.waitForEvent('download');
+      await page.locator('#export-csv').click();
+      const download=await downloadPromise;
+      const exported=path.join(output,'automated-draft-not-human.csv');
+      await download.saveAs(exported);
+      const draftRows=parseCSV(fs.readFileSync(exported,'utf8'));
+      assert.equal(draftRows[0].decision,'agree');
+      assert(draftRows.every(r=>!r.reviewer_id&&!r.reviewed_at));
+      await page.locator('#import').setInputFiles({name:'blank.csv',mimeType:'text/csv',buffer:Buffer.from(originalCSV)});
+      await page.waitForFunction(()=>document.querySelector('.decision').value==='');
+      await page.locator('#import').setInputFiles(exported);
+      await page.waitForFunction(()=>document.querySelector('.decision').value==='agree');
+      const bad=draftRows.map((r,i)=>i===0?{...r,answer_sha256:'wrong'}:r);
+      await page.locator('#import').setInputFiles({name:'wrong-version.csv',mimeType:'text/csv',buffer:Buffer.from(toCSV(bad))});
+      await page.waitForFunction(()=>document.getElementById('saved').textContent.startsWith('导入拒绝'));
+      assert.equal(await page.locator('.decision').first().inputValue(),'agree');
+      await page.locator('#import').setInputFiles({name:'blank.csv',mimeType:'text/csv',buffer:Buffer.from(originalCSV)});
+      await page.waitForFunction(()=>document.querySelector('.decision').value==='');
+      await page.locator('.human').first().evaluate(e=>e.open=false);
+      const sample=page.locator('.actual-context.lazy-section').first();
+      await sample.evaluate(e=>e.open=true);
+      await page.waitForFunction(()=>document.querySelector('.actual-context iframe').getAttribute('src'));
+      await sample.evaluate(e=>e.open=false);
+    }
     await page.screenshot({path:path.join(output,'desktop.png')});
     await page.setViewportSize({width:430,height:900});
     await page.screenshot({path:path.join(output,'mobile.png')});

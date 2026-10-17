@@ -381,6 +381,10 @@ def collect_all():
 
 
 def export(out):
+    if RUN.name == "release-quality-20261017":
+        from release_quality_review import export_release
+
+        return export_release(out)
     if out.exists() or not out.resolve().is_relative_to(RUN.resolve()):
         raise ValueError("fresh_owned_review_required")
     packet = collect_all()

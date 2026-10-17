@@ -7,6 +7,56 @@ One ReleaseQualityGrant and hash-chained journal cover all candidates/reconnecti
 never use historical grant balances. Conditional publication requires ALL actual
 GO gates and verified Owner GitHub remote, not engineering test counts.
 
+Active checkpoint: committed source `ac8bc3d`; uncommitted ADR0061 candidate
+relevance-v7/lexical query separation (not yet live validated). C0 develop-01 has
+10 planned/9 legal finals/1 BLOCKED after TCP prefix T2 Run UNKNOWN. Its32 Provider
+requests all COMPLETED; target not dispatched after that prefix failure. API/UI
+readback receipt exists. Judge preparation01:30 BLOCKED before reservation.
+Preparation02:30 KNOWN_NOT_SENT reservations, zero HTTP; empty INVALID adapter
+artifacts are not real model responses. New judge-03:30 actual COMPLETE,29 SCORED/
+1 INVALID (opaque key typo),96.7% structure valid. Human pairing0, no accuracy
+certification. Root grant/journal has32gen+60Judge reservations; the30 NOT_SENT
+reservations remain charged. Never reset it. Exact active state/cost/expiry:
+`.runtime/evaluation/release-quality-20261017/active-state.json`.
+
+Candidate v7 keeps original task/scope/state authority; a separate bounded English
+hint affects only opt-in retrieval. Generation explicitly distinguishes actual
+query vocabulary from the authoritative question. Existing typed CLARIFY handles
+instruction-only unresolved turns. Synthetic related157 PASS, contracts/type check
+PASS. First owned-PG batch has26 fixture connection errors: Docker Desktop API is
+unavailable/stopped, not a passing integration run. Recover exact owned services,
+reobserve old stopped inventory and rerun before any new paid candidate validation.
+No provider transport UNKNOWN exists in this new grant. Own initial restore and
+Judge DB cleanup receipts passed; model/PG/Qdrant service owner receipts are in
+environment-01. No historical resource deletion/reset. Full fixed33 still NOT_RUN.
+All10 actual C0 positions have hash-bound AI_PROVISIONAL notes; no Human labels.
+Review adapter now reuses `real_e2e_delivery.export` for the release-quality root.
+`review-dev-04` is an intermediate10-position actual Development package, not the
+final fixed33 package. HTML defers large full readable sections to local frames;
+full Markdown/JSON, editable/reimportable CSV, historical rows, original PDFs,
+Judge raw failures, scorecard/attribution, manifest and portable ZIP are retained.
+Original/extracted identity and browser checks are in progress; do not claim final
+delivery before their receipts. No actual reviewer identity/time is synthesized.
+
+Docker was recovered by Owner. Old39 containers/25 volumes remain preserved and
+stopped; only the exact two owned containers were restarted. Random loopback ports
+changed, so `environment-resume-01` records new connections without overwriting
+`environment-01`. Local model restart has its own owner receipt. No deletion of
+the inaccessible Docker IPC endpoint was performed: automatic approval rejected
+that proposed action. Resource resume and PG rerun receipts must finish before
+new paid work; use the existing root grant/journal with no reset.
+
+New scope incident: invoking `check_release.py` without arguments accidentally
+started unrestricted offline pytest; the process tree was terminated around40%
+observed progress. The two existing PUBLIC historical label readers may have run;
+dots-only output cannot exclude it. No labels appeared in observed output, and this
+attempt is not used for repair/scoring or restricted gate evidence. Independent
+protected Test remains unopened. `scope-incident-01.json` preserves the incident;
+`--metadata-only` now provides an explicit no-test release identity check. The
+separate restricted9-gate02 passed1599 offline/495 deselected (including the two
+readers)/74 frontend with two dependency warnings. Subsequent exporter changes
+still require targeted verification and source lint/format checks.
+
 Inherited worktree is committed at `bdc673e`; working branch is
 `codex/v03-evidence-release-quality`. New private root is
 `.runtime/evaluation/release-quality-20261017/`: exact Owner request,

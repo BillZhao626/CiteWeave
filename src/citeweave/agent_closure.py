@@ -231,6 +231,7 @@ class ClosureTools(ResearchV2Tools):
         preserve_metadata=False,
         preserve_structure=False,
         derived_cost=False,
+        read_groups_only=False,
     ):
         rows, origins = {}, {}
         for receipt in self.receipts:
@@ -284,7 +285,13 @@ class ClosureTools(ResearchV2Tools):
                 for receipt in self.receipts
                 if receipt["result"]["tool"] == "read_evidence_span"
             ]
-            units = read_units + structure_units if read_first else structure_units + read_units
+            units = (
+                read_units
+                if read_first and read_groups_only
+                else read_units + structure_units
+                if read_first
+                else structure_units + read_units
+            )
             search_labels = {
                 r["label"]
                 for receipt in self.receipts
@@ -319,6 +326,8 @@ class ClosureTools(ResearchV2Tools):
                         if not preserve_structure or expression_unit or r["label"] not in search_labels
                     )
         for row in order:
+            if read_first and read_groups_only and read_admitted:
+                break
             if row["label"] in chosen:
                 continue
             size = row_cost(row)
@@ -402,6 +411,8 @@ class ClosureTools(ResearchV2Tools):
                 selection_cost_revision="shared-source-once-per-group-v1",
                 selection_rule="whole actual bounded read receipts first, preserving their observed source order; then expression groups and search rows; exact atoms, unchanged byte bound; no completeness guarantee",
             )
+            if read_groups_only:
+                result["selection_fallback"] = "whole-read-groups-if-admitted-v1"
         return result
 
     def prepare(self, body, request, step, record, profile, finalize=False):
@@ -430,24 +441,31 @@ class ClosureTools(ResearchV2Tools):
         projection = None
         if original_bytes > hard - 4096 or (self.final_phase and len(self.receipts) > 2):
             base = body["messages"][:4]
+            fitted = False
             for allowance in range(hard - 13000, 1999, -1000):
-                projection = self.working_set(
-                    request.goal, allowance, prefer_spans=True, preserve_metadata=True
-                )
-                body["messages"] = base + [
-                    dict(
-                        role="user",
-                        content=MARKER
-                        + json.dumps(
-                            compact_working_set(
-                                projection, recovery=getattr(self, "recovery_working_set", False)
+                alternatives = (False, True) if getattr(self, "read_first_working_set", False) else (False,)
+                for reads_only in alternatives:
+                    options = dict(prefer_spans=True, preserve_metadata=True)
+                    if reads_only:
+                        options["read_groups_only"] = True
+                    projection = self.working_set(request.goal, allowance, **options)
+                    body["messages"] = base + [
+                        dict(
+                            role="user",
+                            content=MARKER
+                            + json.dumps(
+                                compact_working_set(
+                                    projection, recovery=getattr(self, "recovery_working_set", False)
+                                ),
+                                ensure_ascii=False,
+                                separators=(",", ":"),
                             ),
-                            ensure_ascii=False,
-                            separators=(",", ":"),
-                        ),
-                    )
-                ]
-                if len(serialize_request(body)) + 2048 <= hard - 4096:
+                        )
+                    ]
+                    if len(serialize_request(body)) + 2048 <= hard - 4096:
+                        fitted = True
+                        break
+                if fitted:
                     break
             else:
                 raise ValueError("agent_working_set_budget")
@@ -481,7 +499,9 @@ class RecoveryClosureTools(ClosureTools):
     recovery_working_set = True
     prompt_name = "agent-quality-recovery-v3"
 
-    def working_set(self, goal, byte_budget, *, prefer_spans=False, preserve_metadata=False):
+    def working_set(
+        self, goal, byte_budget, *, prefer_spans=False, preserve_metadata=False, read_groups_only=False
+    ):
         return super().working_set(
             goal,
             byte_budget,
@@ -489,6 +509,7 @@ class RecoveryClosureTools(ClosureTools):
             preserve_metadata=preserve_metadata,
             preserve_structure=True,
             derived_cost=True,
+            read_groups_only=read_groups_only,
         )
 
     def final_answer(self, raw):
@@ -540,6 +561,6 @@ class CompleteBoundedClosureTools(BoundedClosureTools):
 class GuidedBoundedClosureTools(ContinuationOpportunity, CompleteBoundedClosureTools):
     """Explicit next candidate; native calls and original finite budgets remain."""
 
-    prompt_name = "agent-bounded-guidance-v1"
-    tool_revision = "semantic-bounded-guidance-v2"
+    prompt_name = "agent-bounded-guidance-v2"
+    tool_revision = "semantic-bounded-guidance-v3"
     read_first_working_set = True

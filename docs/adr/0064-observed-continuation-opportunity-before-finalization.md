@@ -1,6 +1,6 @@
 # ADR0064 — Observed continuation opportunity before finalization
 
-Status: opt-in implementation; actual repaired model consumption not verified.
+Status: opt-in implementation; actual complete repaired final not verified.
 
 The actual bounded-v1 and bounded-v2 CONNECT probes completed legally but searched
 twice and stopped acquiring. The bounded forward reader was not invoked. In the
@@ -38,6 +38,28 @@ the actual read's row order, then fill with remaining observed material. Quotes,
 labels, offsets and hard request/headroom budgets do not change. Oversized groups
 are still unavailable as complete groups; there is no completeness guarantee.
 Legacy profiles retain their original order and conservative cost behavior.
+
+The next real bounded-v3 probe (develop-06, source0d4c57e) did read: four decisions,
+six successful tools, including three reads. The first read contained48 rows with
+the governing conditions. Nevertheless the final projected context retained only11
+background rows and the answer withheld all four requested conclusions. The10155-byte
+system prompt and increasing receipt metadata reduced the evidence selection allowance
+below the whole read group's cost. Merely prioritizing a group does not ensure it fits.
+Keep this actual regression, not an inferred success from the smaller29-row replay.
+
+Version `agent-bounded-guidance-v2` consolidates the repeated prompt policies while
+retaining untrusted-source, scope, conditional-premise, action/direction, finite-loop,
+current-visibility, JSON, citation and exact-quote rules. No hard budget increases.
+For the guided profile only, if full selected material exceeds the measured wire
+bound, try `whole-read-groups-if-admitted-v1` at that allowance before reducing the
+allowance: retain whole actual read groups and omit optional search fill. If no read
+group fits, the existing partial selection remains available. This can omit useful
+search evidence and still has no completeness guarantee. Selection and fallback
+are explicit receipt fields and replayable. The independent closure verifier now
+dispatches the actual read-first/fallback revisions; the original run is unchanged.
+Replaying the actual48-row read with compact prompt alone still lost41 rows; retain
+that failed attempt. With the measured fallback, all48 rows fit27762 conservative
+bytes in a NOT_SENT request. Actual new model consumption remains required.
 
 Offer this opportunity at most once. Native model calls still originate only in
 real model proposals; the application does not fabricate an assistant/tool_call_id

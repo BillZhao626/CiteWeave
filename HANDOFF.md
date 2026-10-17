@@ -1,4 +1,25 @@
-# Active continuation — read-first bounded-v3 candidate (2026-10-18)
+# Active continuation — measured whole-read fallback (2026-10-18)
+
+Develop-06 source0d4c57e: fresh CONNECT4model requests/6toolsOK (3search3read),
+COMPLETED but AI_PROVISIONAL FAIL: all four requested conclusions withheld.
+The actual first read48rows includes governing conditions, but final projection
+retains only11 background rows.10155-byte prompt plus increasing receipts reduces
+selection below the whole group's cost. Original source bytes are snapshotted at
+source-snapshots/develop-06. Owned UUID DB/8collections cleanupPASS. No transport
+UNKNOWN or resend. ai-review-notes-13.json binds exact actual row/answer.
+
+Guided candidate now uses compact agent-bounded-guidance-v2, unchanged strict rules
+and budgets. If selected search fill prevents the actual wire bound from fitting,
+try whole-read-groups-if-admitted-v1 before shrinking the allowance. Legacy defaults
+unchanged. The closure verifier now replays actual read-first/fallback revisions;
+original develop-06 full wire/observations/answer replay PASS. Compact-only replay03
+still lost41/48rows and is retained as FAILED. Replay04 keeps48/48 actual read rows
+at27762 conservative bytes, NOT_SENT.36 focused PASS, changed lint/format PASS.
+Next freeze and fresh develop-07 bounded-v3 CONNECT under the same root authority;
+actual repaired final not yet verified. Continue other engineering after outcome;
+Human0/independentTest0/full33x2pending/RELEASE_NO_GO.
+
+# Earlier continuation — read-first bounded-v3 candidate (2026-10-18)
 
 Actual develop-05 bounded-v2 CONNECT completed with3 model requests and2 search
 tools; no source read occurred. AI_PROVISIONAL PARTIAL, Human pending. The stop

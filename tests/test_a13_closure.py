@@ -177,6 +177,11 @@ def test_guided_profile_keeps_bounded_read_before_search_groups_in_actual_read_o
     }
     assert all(r in search + read for r in outcome["evidence"])
     assert expand_working_set(compact_working_set(outcome, recovery=True), outcome) == outcome
+    fallback = new.working_set("background", 10000, prefer_spans=True, read_groups_only=True)
+    assert fallback["evidence"] == read
+    assert fallback["selection_fallback"] == "whole-read-groups-if-admitted-v1"
+    assert expand_working_set(compact_working_set(fallback, recovery=True), fallback) == fallback
+    assert old.working_set("background", 10000, prefer_spans=True)["evidence"] != read
     too_small = new.working_set("background", 1, prefer_spans=True)
     assert not too_small["evidence"]
 

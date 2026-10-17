@@ -224,14 +224,23 @@ def judge_reliability(data, rubric, store, budget, count):
                     output_limit=4096,
                     input_limit=160000,
                     guard=guard,
-                    provider_factory=lambda **kw: DeepSeekProvider(transport=RecordingTransport(store), **kw),
+                    provider_factory=lambda **kw: DeepSeekProvider(
+                        transport=RecordingTransport(store), request_profile="native-json-object-v1", **kw
+                    ),
                     adapter_factory=SlotJudgeProviderAdapter,
                     judge_identity_id="deepseek-slot-semantic-development",
                     judge_identity_version="1",
                     json_mode=True,
                 )
             )
-            item.update(status=result["result"]["status"], result=result)
+            item.update(
+                status=result["result"]["status"]
+                if result["transport"] == "COMPLETED"
+                else result["transport"],
+                result=result,
+            )
+            if result["transport"] == "KNOWN_NOT_SENT":
+                stop = "known_not_sent_requires_local_diagnosis_no_retry"
         except Exception as exc:
             item.update(status="BLOCKED", error_class=type(exc).__name__, safe_reason=safe_error_code(exc))
         if any(s in {"RESERVED", "DISPATCHED", "UNKNOWN"} for s in budget.summary()["states"].values()):

@@ -44,6 +44,13 @@ def validate_request(body):
         raise ValueError("provider_accounting_messages_unsupported")
 
 
+def validate_json_request(body):
+    """Opt-in text pair with exactly the native JSON object extension."""
+    if body.get("response_format") != {"type": "json_object"}:
+        raise ValueError("provider_json_accounting_format_unsupported")
+    validate_request({k: v for k, v in body.items() if k != "response_format"})
+
+
 class DeepSeekAccounting:
     identity = ACCOUNTING_REVISION
 
@@ -97,8 +104,7 @@ class ConservativeJsonAccounting(DeepSeekAccounting):
     identity = "deepseek-json-object-wire-bytes-plus-2048-v1"
 
     def measure(self, body):
-        if body.get("response_format") != {"type": "json_object"}:
-            raise ValueError("provider_json_accounting_format_unsupported")
+        validate_json_request(body)
         text_pair = {k: v for k, v in body.items() if k != "response_format"}
         observed = super().measure(text_pair)
         wire_bytes = len(serialize_request(body))

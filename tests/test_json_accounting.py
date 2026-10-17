@@ -1,8 +1,12 @@
 """Native JSON is an explicit conservative profile, never a silent recipe change."""
 
+import asyncio
+import json
 from types import SimpleNamespace
 
+import httpx
 import pytest
+from pydantic import SecretStr
 
 from citeweave.llm import completion_payload
 from citeweave.provider_accounting import (
@@ -63,3 +67,43 @@ def test_unsupported_json_extensions_and_reserved_literals_still_fail_closed(mut
         value["thinking"] = {"type": "enabled"}
     with pytest.raises(ValueError):
         counter(ConservativeJsonAccounting).measure(value)
+
+
+def test_native_json_actual_transport_requires_explicit_profile_and_exact_one_send(monkeypatch):
+    from test_provider_reliability import CircuitStub
+
+    from citeweave import llm
+    from citeweave.settings import Settings
+
+    config = Settings(_env_file=None, deepseek_api_key=SecretStr("authored-local-test"))
+    monkeypatch.setattr(llm, "settings", lambda: config)
+    value = body()
+    raw = '{"slots":{}}'
+    sent, wire = [], []
+
+    def handle(request):
+        wire.append(request.content)
+        event = dict(
+            model="deepseek-flash",
+            choices=[dict(delta=dict(content=raw), finish_reason="stop")],
+            usage=dict(prompt_tokens=10, completion_tokens=3),
+        )
+        return httpx.Response(200, content=("data: " + json.dumps(event) + "\n\ndata: [DONE]\n\n").encode())
+
+    async def collect(provider):
+        provider.max_attempts = 1
+        return [part async for part in provider.stream_request(value, before_send=lambda: sent.append(True))]
+
+    default = llm.DeepSeekProvider(httpx.MockTransport(handle), CircuitStub())
+    with pytest.raises(ValueError, match="request_unsupported"):
+        asyncio.run(collect(default))
+    assert sent == wire == []
+    native = llm.DeepSeekProvider(
+        httpx.MockTransport(handle), CircuitStub(), request_profile="native-json-object-v1"
+    )
+    observed = asyncio.run(collect(native))
+    assert len(sent) == len(wire) == len(native.attempts) == 1
+    assert wire[0] == serialize_request(value)
+    assert json.loads(wire[0])["response_format"] == {"type": "json_object"}
+    assert "".join(part.get("text", "") for part in observed) == raw
+    assert native.attempts[0]["status"] == "COMPLETED"

@@ -58,3 +58,13 @@ Each new isolated restoration binds the same unchanged root grant/journal to its
 actual owned database in the execution receipt. Marker/OID verification remains
 mandatory; the original grant database reference is not rewritten on reconnection.
 No historical grant is widened. Dispatch also checks local available memory.
+
+The next preparation found the transport's separate legacy validator: all30
+reservations ended KNOWN_NOT_SENT, zero HTTP dispatch. Empty-body INVALID adapter
+artifacts are retained but are not30 actual invalid model responses. Their
+reservations remain charged against the new cap. An explicit native-json-object
+transport profile now shares the same strict envelope validator with accounting;
+the default transport still rejects it. A complete MockTransport check proves
+exact request bytes, one send, SSE completion and no default-profile activation.
+New cohorts stop after a KNOWN_NOT_SENT local failure pending diagnosis. Native
+JSON is not a schema guarantee; actual valid/invalid results still need measuring.

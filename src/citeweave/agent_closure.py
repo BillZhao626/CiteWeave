@@ -487,3 +487,26 @@ class SemanticClosureTools(RecoveryClosureTools):
     """Opt-in semantic prompt; identical acquisition, visibility and final validators."""
 
     prompt_name = "agent-semantic-closure-v1"
+
+
+class BoundedClosureTools(SemanticClosureTools):
+    """Opt-in truthful prefix reads; identical final/quote/scope validators."""
+
+    bounded_forward_reads = True
+    tool_revision = "semantic-bounded-forward-prefix-v1"
+
+    @staticmethod
+    def schemas():
+        from citeweave.agent_research import research_schemas
+
+        schemas = research_schemas()
+        for schema in schemas:
+            if schema["function"]["name"] == "read_evidence_span":
+                schema["function"]["description"] += (
+                    " Version bounded-forward-prefix-v1: forward reads return a whole-child prefix "
+                    "that fits the unchanged 64-atom/6000-quote-byte/2048-E5-token/page bounds. "
+                    "requested_forward_children and returned_forward_children are separate; "
+                    "window_limited or page_filtered means incomplete. Continue only from actually "
+                    "observed anchors if counters permit. No source quote is clipped."
+                )
+        return schemas

@@ -66,6 +66,34 @@ def context_schemas():
     return tool_schemas(CONTEXT_REGISTRY)
 
 
+def bounded_forward_prefix(candidates, children):
+    """Whole published children under conservative existing read budgets.
+
+    This opt-in policy returns an explicit prefix, never a clipped atom or a
+    claim of whole-section completeness. The caller retains the requested size.
+    """
+    chosen, seen, tokens, quote_bytes = [], set(), 0, 0
+    reason = None
+    for child in candidates:
+        value = children[str(child.id)]
+        proposed = seen | set(value["span_ids"])
+        next_tokens = tokens + child.token_counts["e5_input"]
+        next_bytes = quote_bytes + len(child.retrieval_text.encode("utf8"))
+        if len(proposed) > 64:
+            reason = "agent_context_atom_bound"
+        elif next_tokens > 2048:
+            reason = "agent_context_token_bound"
+        elif next_bytes > 6000:
+            reason = "agent_context_bytes_or_anchor_bound"
+        if reason:
+            break
+        chosen.append(child)
+        seen, tokens, quote_bytes = proposed, next_tokens, next_bytes
+    if not chosen:
+        raise CoreConflict(reason or "agent_context_anchor_bound")
+    return chosen, reason
+
+
 def budget_message(step, tools_used, max_decisions=4, max_tools=6, *, profile=True):
     message = dict(
         role="system",
@@ -182,6 +210,10 @@ class ContextTools(ReadOnlyTools):
         ):
             raise CoreConflict("agent_context_order_unproven")
         children = repo.children([str(c.id) for c in candidates])
+        requested_forward, boundary_reason = forward, None
+        if forward and getattr(self, "bounded_forward_reads", False):
+            candidates, boundary_reason = bounded_forward_prefix(candidates, children)
+            forward = len(candidates) - 1
         if forward and sum(c.token_counts["e5_input"] for c in candidates) > 2048:
             raise CoreConflict("agent_context_token_bound")
         physical = [
@@ -230,8 +262,18 @@ class ContextTools(ReadOnlyTools):
                 completeness="NOT_ASSURED; do not infer missing conditions",
             ),
         )
-        if forward:
+        if requested_forward:
             data["context_window"].update(forward_children=forward, max_children=49, max_e5_tokens=2048)
+        if requested_forward and getattr(self, "bounded_forward_reads", False):
+            data["context_window"].update(
+                revision="bounded-forward-prefix-v1",
+                requested_forward_children=requested_forward,
+                returned_forward_children=forward,
+                window_limited=forward < requested_forward,
+                boundary_reason=boundary_reason
+                or ("published_source_end" if forward < requested_forward else None),
+                quote_budget_measurement="sum_original_child_utf8_bytes_conservative_overlap_count",
+            )
         projected = compact_observation(
             ToolResult(
                 call_id="context-bound",

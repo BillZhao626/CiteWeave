@@ -453,6 +453,10 @@ def campaign(
             actual_owned_database=owner.name,
         )
         frozen["agent"]["active_prompt"] = options.get("agent_prompt", "agent-semantic-closure-v1")
+        frozen["agent"]["tools"] = (
+            "BoundedClosureTools" if options.get("bounded_agent_reads") else "SemanticClosureTools"
+        )
+        frozen["agent"]["bounded_forward_reads"] = bool(options.get("bounded_agent_reads"))
     store.write("manifest", frozen)
     store.write("mqtt-scoring-projection", project_mqtt(mapping))
     limits = ExecutionLimits(
@@ -564,9 +568,13 @@ def campaign(
 
                     tools_factory = RecoveryClosureTools if recovery else ClosureTools
                     if release_budget is not None:
-                        from citeweave.agent_closure import SemanticClosureTools
+                        from citeweave.agent_closure import BoundedClosureTools, SemanticClosureTools
 
-                        tools_factory = SemanticClosureTools
+                        tools_factory = (
+                            BoundedClosureTools
+                            if options.get("bounded_agent_reads")
+                            else SemanticClosureTools
+                        )
 
                     runtime = AgentService(
                         retriever=StructuralEvidenceRetriever(model=RecordingGateway()),

@@ -161,6 +161,11 @@ class AgentService:
                                 (ROOT / "prompts" / (name + ".txt")).read_bytes()
                             ).hexdigest(),
                         )
+                    if revision := getattr(tools_factory, "tool_revision", None):
+                        self.configuration.update(
+                            tools=revision,
+                            tool_schema_sha256=fingerprint(tools_factory.schemas()),
+                        )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
         require_owned_database(db.connection())

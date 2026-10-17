@@ -289,7 +289,11 @@ def main():
     parser.add_argument("--judge-count", type=int, choices=(0, 30), default=0)
     parser.add_argument("--generation", choices=("none", "targeted", "full33"), default="targeted")
     parser.add_argument("--profile", choices=("semantic-v1", "lexical-v1"), default="semantic-v1")
+    parser.add_argument("--agent-profile", choices=("semantic-v1", "bounded-v1"), default="semantic-v1")
+    parser.add_argument("--case", action="append", choices=TARGETS)
     args = parser.parse_args()
+    if args.case and (args.generation != "targeted" or len(set(args.case)) != len(args.case)):
+        raise ValueError("unique_targeted_case_subset_required")
     if RUN.name != "release-quality-20261017" or not args.phase.replace("-", "").isalnum():
         raise ValueError("explicit_release_quality_root_required")
     out = RUN / args.phase
@@ -469,9 +473,10 @@ def main():
                     conservative_alias_accounting=True,
                     served_alias=verified_price["served_alias"],
                     input_reservation_per_phase=100000,
+                    bounded_agent_reads=args.agent_profile == "bounded-v1",
                 )
                 if args.generation == "targeted":
-                    options["case_ids"] = list(TARGETS)
+                    options["case_ids"] = args.case or list(TARGETS)
                 campaign(
                     data,
                     load(DATA / "retrieval-baseline-inputs.json"),

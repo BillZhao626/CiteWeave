@@ -1,5 +1,53 @@
 # Current task — Evidence-based quality recovery and conditional release (2026-10-17)
 
+Bounded forward-read candidate (ADR0062): actual owned source replay passed old
+atom-bound ERROR versus new56 exact evidence rows, requested12/returned7, explicit
+incomplete boundary, FIN clauses acquired, outside-version DENIED. Actual final
+consumption still unverified. Related68 authored controls and19 owned Agent PG
+tests passed; first authored-test constructor error is retained. No budgets or
+default tools were widened. Next exact one-case fresh CONNECT Agent probe selects
+`--agent-profile bounded-v1` under the same root grant, then broader validation.
+
+Latest checkpoint source `1f5926d` after `df35a63` review adapter and `9985480`
+lexical routing. C1 develop-03 completed10 planned/9 legal/1 Run UNKNOWN in local
+retrieval;30 new generation-related Provider requests all COMPLETED. No transport
+UNKNOWN; root cumulative62gen+60Judge reservations,92actual COMPLETE and30 retained
+KNOWN_NOT_SENT, reserved11.585876 CNY. Actual bill unavailable. C1 alias is now
+DeepSeek-V4.1-Flash-1017: develop-02 stopped before any request/reservation because
+the old strict official alias parser detected drift. Current price profile binds
+the updated official alias and unchanged peak2/8 CNY rates; generation uses opt-in
+UTF8-byte+2048 conservative risk reservation, not an exact updated-alias tokenizer
+claim. Historical parser and model counts remain unchanged. C0/C1 comparisons are
+confounded by provider alias; no single-factor lexical effectiveness claim.
+
+Owner recovered Docker. Exact historical39containers25volumes preserved stopped;
+only own2 containers resumed. Random loopback ports changed and are separately
+recorded in `environment-resume-01`; own model owner restart receipt is separate.
+The fresh PG rerun passed26 tests; first26 fixture errors retained. C1 UUID DB and
+eight collection cleanup passed. Services currently running for a finite provider-
+free retrieval ablation. Use `resource-resume-01.json` to select current connection
+receipts, and both model owner receipts for eventual exact process shutdown.
+
+`review-dev-04` is verified intermediate C0 evidence:10 actual positions/91 review
+units/932 hash members/237 relative links. Full MD/JSON/CSV plus scorecard, causal
+report, manifest and ZIP; original/extracted programmatic and actual browser checks
+PASS, external0. Receipt0951c3650345979732617d9edb2dd62bfb3bec797d29689c03699810fe94e508.
+Do not substitute this10-position package for final fixed33 validation. C1 all10
+hash-bound AI notes are in ai-review-notes-06..09 with explicit supersession;
+Human0/Test0. No final frozen33 result. C1 no-cache includes implementation Note;
+zero-window reaches target but misses timing; stream and simultaneous-open remain
+incomplete; CONNECT misses FIN after an oversized read error; latency guarantee
+fails local retrieval after completed Interpreter. Exact reasons/context remain.
+
+Next: provider-free actual query-only ablation on stream-limit/zero-window/
+simultaneous-open/qualified-no-cache, using actual C1 query/hint, original+hint and
+the same local corpus/model/pool60. No Gold in queries, no Provider/Judge, no budget
+reset. Capture stage coverage/performance and keep failed observations. Then causal
+bounded repairs, fresh development and final two33 only after candidate readiness.
+Do not stop merely because a report/phase or review export is done.
+
+## Preserved initial checkpoint and authorization
+
 ACTIVE / RELEASE_NO_GO. New Owner request grants independent 200 CNY / 1200
 generation / 200 Judge / 500 logical tasks / at most seven days after first paid
 dispatch. Preserve the existing narrower eight-generation-request task ceiling.

@@ -176,16 +176,47 @@ def start():
     raise ValueError("pilot_model_not_ready")
 
 
+def owned_model_targets(receipts, process=psutil.Process):
+    """Validate all current identities before termination; never kill a reused PID."""
+    targets, observations = {}, []
+    for current, receipt in receipts:
+        for row in receipt["processes"]:
+            try:
+                p = process(row["pid"])
+                matches = (
+                    abs(p.create_time() - row["create_time"]) < 0.001
+                    and hashlib.sha256(" ".join(p.cmdline()).encode()).hexdigest() == row["command_sha256"]
+                )
+            except psutil.NoSuchProcess:
+                observations.append(dict(pid=row["pid"], status="ABSENT", current=current))
+                continue
+            if not matches:
+                if current:
+                    raise ValueError("current_owned_model_identity_mismatch")
+                observations.append(
+                    dict(pid=row["pid"], status="RETIRED_PID_REUSED_UNTOUCHED", current=False)
+                )
+                continue
+            targets[(row["pid"], row["create_time"])] = p
+            observations.append(dict(pid=row["pid"], status="OWNED_IDENTITY_MATCH", current=current))
+    return list(reversed(targets.values())), observations
+
+
 def finish():
     env = RUN / "environment-01"
-    for row in load(RUN / "model-owner.json")["processes"]:
-        if not psutil.pid_exists(row["pid"]):
-            continue
-        p = psutil.Process(row["pid"])
-        assert abs(p.create_time() - row["create_time"]) < 0.001
-        assert hashlib.sha256(" ".join(p.cmdline()).encode()).hexdigest() == row["command_sha256"]
-        p.terminate()
-        p.wait(20)
+    receipts = [(True, load(RUN / "model-owner.json"))]
+    if (RUN / "resource-resume-01.json").exists():
+        resume = load(RUN / "resource-resume-01.json")
+        if resume["active_environment"] != "environment-resume-01":
+            raise ValueError("owned_environment_identity_conflict")
+        receipts = [(False, receipts[0][1]), (True, load(RUN / "model-owner-resume-01.json"))]
+    targets, model_observations = owned_model_targets(receipts)
+    for p in targets:
+        try:
+            p.terminate()
+            p.wait(20)
+        except psutil.NoSuchProcess:
+            pass  # The already validated owned process exited during shutdown.
     for row in reversed(load(env / "verified.json")["resources"]):
         actual = json.loads(docker("inspect", row["id"]))[0]
         assert actual["Config"]["Labels"][LABEL] == row["owner"] and actual["Config"]["Image"] == row["image"]
@@ -199,7 +230,13 @@ def finish():
     ]
     write(
         RUN / "resource-final.json",
-        dict(historical_exact=True, new_owned_retained_stopped=True, after=after, model_listener_absent=True),
+        dict(
+            historical_exact=True,
+            new_owned_retained_stopped=True,
+            after=after,
+            model_listener_absent=True,
+            model_owner_observations=model_observations,
+        ),
     )
 
 

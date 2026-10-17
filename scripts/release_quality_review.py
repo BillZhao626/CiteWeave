@@ -7,9 +7,10 @@ from pathlib import Path
 from real_e2e_delivery import actual_context_view
 from real_e2e_environment import load
 
-from citeweave.evaluation.foundation.contracts import digest
+from citeweave.evaluation.foundation.contracts import ArtifactRef, Rubric, digest
 from citeweave.evaluation.foundation.dataset_preparation import load_preparation
 from citeweave.evaluation.foundation.dataset_review import excerpts
+from citeweave.evaluation.foundation.development_human import blank_development_submission, development_plan
 from citeweave.settings import ROOT
 
 RUN = ROOT / ".runtime/evaluation/release-quality-20261017"
@@ -24,6 +25,10 @@ def byte_sha(path):
 def answer_text(row):
     value = row.get("actual_answer")
     return value.get("text") if isinstance(value, dict) else value
+
+
+def planned_class(record):
+    return record["planned"]["execution_class"]
 
 
 def requests(directory):
@@ -52,6 +57,7 @@ def collect_release_records():
     causal["full_actual_rows_file"] = "historical/causal-baseline.json"
     causal["full_actual_rows_byte_sha256"] = byte_sha(RUN / "causal-baseline.json")
     data = load_preparation(RUN / "candidate/dataset.json")
+    rubric = Rubric.model_validate(load(CLOSURE / "rubric.json"))
     cases = {c.task.id: c for c in data.cases}
     materials = {(m.source.id, m.parser_revision, m.canonical_sha256): m for m in data.materials}
     evidence = {}
@@ -180,6 +186,7 @@ def collect_release_records():
                 else None,
             )
             record["actual_context_view"] = actual_context_view(record)
+            record["human_core_plan"] = development_plan(record, rubric).model_dump(mode="json")
             review = record["ai_review"]
             if review and (
                 review["execution_byte_sha256"] != record["exact_row_sha256"]
@@ -204,10 +211,33 @@ def collect_release_records():
         revision="release-quality-human-review-delta-1",
         records=records,
         owner_decisions=(ROOT / "docs/OWNER_E2E_DECISIONS_20261017.md").read_text("utf8"),
+        rubric=rubric.model_dump(mode="json"),
         source_request_sha256=byte_sha(RUN / "owner-request.txt"),
         quality_protocol=load(RUN / "quality-protocol.json"),
         grant=load(RUN / "grant.json"),
         causal_baseline=causal,
+        historical_manifests={
+            name: dict(
+                file="historical/" + name + "-manifest.json",
+                byte_sha256=byte_sha(HISTORY / name / "manifest.json"),
+                actual=load(HISTORY / name / "manifest.json"),
+            )
+            for name in ("execution-02", "execution-03")
+        },
+        preflight_attempts=[
+            dict(
+                id="develop-02",
+                status="BLOCKED_BEFORE_RESERVATION_HTTP_OR_RUN",
+                reason="Official served alias changed; original strict parser rejected before dispatch.",
+                actual_command="NOT_AVAILABLE: no command receipt was written before this preflight",
+                actual_run="NOT_AVAILABLE: no Run created",
+                provider_requests=0,
+                price_file="receipts/preflight/develop-02/official-price.html",
+                price_byte_sha256=byte_sha(RUN / "develop-02/official-price.html"),
+            )
+        ]
+        if (RUN / "develop-02/official-price.html").exists()
+        else [],
         judge_executions={path.parent.name: load(path) for path in sorted(RUN.glob("*/judge-summary.json"))},
         budget_journal=[
             json.loads(line)
@@ -241,6 +271,16 @@ def export_release(out):
     (out / "sources").mkdir()
     (out / "historical").mkdir()
     shutil.copyfile(RUN / "causal-baseline.json", out / "historical/causal-baseline.json")
+    for historical in packet["historical_manifests"].values():
+        (out / historical["file"]).write_bytes(
+            (
+                HISTORY / Path(historical["file"]).name.replace("-manifest.json", "") / "manifest.json"
+            ).read_bytes()
+        )
+    for preflight in packet["preflight_attempts"]:
+        target = out / preflight["price_file"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(RUN / preflight["id"] / "official-price.html", target)
     for directory in sorted(RUN.iterdir()):
         if not directory.is_dir() or not (directory / "judge-summary.json").exists():
             continue
@@ -268,8 +308,10 @@ def export_release(out):
         "审核选择可导出 CSV/JSON 并重新导入；必须保留身份列。"
         "reviewer_id 与 reviewed_at 仅由实际审核者填写，页面不生成身份或时间。"
         "导入后仍为独立草稿，不覆盖原始 AI、Gold 或 Run。\n\n"
-        "正式评分须使用既有 Evaluation Core 的输出、证据、分段与 rubric 绑定和"
-        "import_human 流程；空白或本地选择不算正式提交。受保护独立 Test 未打开。\n",
+        "每题附 human_core_plan 与 human-forms/ 空白正式声明。可编辑同一 CSV 的 Core 评分、"
+        "关键结论角色和 Gold 候选确认。正式导入命令为 scripts/import_development_human.py，"
+        "需要真实提交声明与真实 Owner 身份证明；页面草稿没有正式提交权。"
+        "本包 AI 建议可见，明确为非盲 Development 审核，不计为独立 Test 或盲校准。\n",
         "utf8",
     )
     for source in sources:
@@ -313,6 +355,10 @@ def export_release(out):
                 )
     packet["receipt_sha256"] = digest(packet)
     receipt = packet["receipt_sha256"]
+    (out / "human-forms").mkdir()
+    owner_policy = ArtifactRef(
+        id="owner-release-quality-request", version="20261017", sha256=packet["source_request_sha256"]
+    )
     (out / "review.json").write_bytes(canonical(packet))
 
     def mdblock(value):
@@ -372,6 +418,8 @@ def export_release(out):
         ],
     )
     summaries = {}
+    markdown_file = (out / "review.md").open("w", encoding="utf8")
+    markdown_file.write("\n".join(markdown))
     for record in packet["records"]:
         actual, task = record["actual"], record["task"]
         arm, cid = actual["arm"], actual["case_id"]
@@ -380,7 +428,9 @@ def export_release(out):
             reason="NOT_AVAILABLE: actual output has not yet received an AI provisional assessment",
         )
         category = (
-            "AGENT"
+            "SOURCE_VERSION_GOVERNANCE"
+            if planned_class(record) == "SOURCE_VERSION_GOVERNANCE"
+            else "AGENT"
             if "view" in actual
             else "MULTI_TURN"
             if len(actual.get("turns", [])) > 1 or actual["input"]["model_input"]["history"]
@@ -458,6 +508,33 @@ def export_release(out):
                 "conclusion_consistency",
             )
         ]
+        plan = record["human_core_plan"]
+        for metric, ids in plan["units"].items():
+            for unit in ids:
+                content = (
+                    plan["judge_input"]["planned_claims"].get(unit)
+                    or plan["judge_input"]["planned_aspects"].get(unit)
+                    or task["question"]
+                )
+                units.append(("core:" + metric, unit, "UNSURE", "HUMAN_PENDING：独立检查此单元 / " + content))
+        units += [
+            (
+                "claim_role",
+                unit,
+                "UNSURE",
+                "请按实际答案说明角色：CRITICAL 核心结论 / ANCILLARY 附带结论 / STRUCTURAL 标题等非事实结构。原文："
+                + text,
+            )
+            for unit, text in plan["judge_input"]["planned_claims"].items()
+        ]
+        units.append(
+            (
+                "gold_candidate",
+                "current_version",
+                "UNSURE",
+                "确认当前 Gold 候选及 Owner 边界是否适用于本题；不改写 Gold，不自动签署 Gold 治理审批。",
+            )
+        )
         controls = []
         for kind, unit, status, reason in units:
             key = digest(dict(position=record["position_id"], kind=kind, unit=unit))
@@ -485,8 +562,20 @@ def export_release(out):
                 + '"><label>'
                 + html.escape(kind + " / " + unit + " / AI " + status)
                 + '<select class="decision"><option value="">未提交</option><option value="agree">同意 AI 建议</option><option value="reject">拒绝 AI 建议</option><option value="custom">自定义</option></select></label><select class="custom"><option value="">自定义结论</option>'
-                + "".join("<option>" + x + "</option>" for x in ("PASS", "PARTIAL", "FAIL", "UNSURE"))
-                + '</select><textarea class="comment" aria-label="修订意见" placeholder="说明具体修订或争议"></textarea></div>'
+                + "".join(
+                    "<option>" + x + "</option>"
+                    for x in (
+                        ("CRITICAL", "ANCILLARY", "STRUCTURAL", "UNSURE")
+                        if kind == "claim_role"
+                        else ("APPROVE", "REVISE", "UNSURE")
+                        if kind == "gold_candidate"
+                        else ("PASS", "PARTIAL", "FAIL", "UNSURE")
+                    )
+                )
+                + '</select><textarea class="comment" aria-label="修订意见" placeholder="说明具体修订或争议"></textarea></div>'.replace(
+                    "</select><textarea",
+                    '</select><p class="unit-text">' + html.escape(reason) + "</p><textarea",
+                )
             )
         card = (
             '<article id="'
@@ -579,6 +668,27 @@ def export_release(out):
             ),
         )
         card += (
+            '<details class="gold-reading"><summary>Gold 候选理想内容与原文对照（不是本次实际答案）</summary><pre>'
+            + html.escape(record["gold"]["reference"])
+            + "</pre><ul>"
+        )
+        for e in record["reference_evidence"]:
+            locator = e["locator"]
+            card += (
+                '<li><a href="sources/'
+                + html.escape(e["source"]["id"])
+                + ".pdf#page="
+                + str(locator["page_number"])
+                + '">'
+                + html.escape(e["source"]["id"] + " · PDF " + str(locator["page_number"]))
+                + "</a><blockquote>"
+                + html.escape(e["quote"])
+                + "</blockquote><small>Gold 原文定位 / FILE_ONLY；"
+                + html.escape(str(locator))
+                + "</small></li>"
+            )
+        card += "</ul></details>"
+        card += (
             "<h3>实际最终引用原文</h3><ul>"
             + (citation_html or "<li>NOT_AVAILABLE：没有已接受的引用，不能以原始失败草稿或 Gold 代替。</li>")
             + "</ul>"
@@ -613,28 +723,50 @@ def export_release(out):
             + record["record_file"]
             + '">完整单题 JSON</a></p></article>'
         )
-        cards.append(card)
-        markdown += [
-            "\n## " + record["position_id"] + " — " + actual["status"] + "\n",
-            "### 原始问题\n" + task["question"] + "\n",
-            "### 用户实际最终答案\n" + mdblock(display),
-            "### 必要方面及明确待审项\n" + mdblock(aspect_rows),
-            "### 全部实际模型原始输出\n" + mdblock(record["raw_generation_outputs"]),
-            "### 实际引用原文\n" + mdblock(record["actual_citation_reading"]),
-            "### 实际发送上下文与完整工具轨迹\n" + mdblock(record["actual_context_view"]),
-            "### 独立 Gold、原始来源与边界\n"
-            + mdblock(
-                dict(
-                    gold=record["gold"],
-                    reference=record["reference_evidence"],
-                    boundary=record["owner_boundary"],
+        from citeweave.evaluation.foundation.hybrid import ReviewPlan
+
+        form_name = "human-forms/" + ident + ".json"
+        (out / form_name).write_bytes(
+            canonical(
+                blank_development_submission(
+                    ReviewPlan.model_validate(plan),
+                    receipt_sha256=receipt,
+                    position_id=record["position_id"],
+                    owner_policy=owner_policy,
                 )
-            ),
-            "### 全部检索阶段候选全文\n" + mdblock(record["retrieval_stages"]),
-            "### 历史实际版本对照\n" + mdblock(previous),
-            "### AI_PROVISIONAL 评价\n" + mdblock(ai),
-            "### 完整本题结构化收据\n" + mdblock(record),
-        ]
+            )
+        )
+        card = card.replace(
+            "</article>",
+            '<p><a href="' + form_name + '">空白正式提交声明（仅真实审核者填写）</a></p></article>',
+        )
+        cards.append(card)
+        markdown_file.write(
+            "\n".join(
+                [
+                    "\n## " + record["position_id"] + " — " + actual["status"] + "\n",
+                    "### 原始问题\n" + task["question"] + "\n",
+                    "### 用户实际最终答案\n" + mdblock(display),
+                    "### 必要方面及明确待审项\n" + mdblock(aspect_rows),
+                    "### 全部实际模型原始输出\n" + mdblock(record["raw_generation_outputs"]),
+                    "### 实际引用原文\n" + mdblock(record["actual_citation_reading"]),
+                    "### 实际发送上下文与完整工具轨迹\n" + mdblock(record["actual_context_view"]),
+                    "### 独立 Gold、原始来源与边界\n"
+                    + mdblock(
+                        dict(
+                            gold=record["gold"],
+                            reference=record["reference_evidence"],
+                            boundary=record["owner_boundary"],
+                        )
+                    ),
+                    "### 全部检索阶段候选全文\n" + mdblock(record["retrieval_stages"]),
+                    "### 历史实际版本对照\n" + mdblock(previous),
+                    "### AI_PROVISIONAL 评价\n" + mdblock(ai),
+                    "### 实际答案与上下文绑定的 Evaluation Core 人工评分计划\n" + mdblock(plan),
+                    "### 完整本题结构化收据\n" + mdblock(record),
+                ]
+            )
+        )
         (out / record["record_file"]).write_bytes(canonical(record))
     (out / "review.json").write_bytes(canonical(packet))
     with (out / "human-decisions.csv").open("w", encoding="utf-8-sig", newline="") as f:
@@ -642,11 +774,19 @@ def export_release(out):
         writer.writeheader()
         writer.writerows(rows)
     shared = {k: v for k, v in packet.items() if k != "records"}
-    markdown += ["\n## 完整共享收据与历史因果基线\n", mdblock(shared)]
-    markdown += ["\n## Owner 已确认决议原文\n", packet["owner_decisions"]]
+    markdown_file.write(
+        "\n".join(
+            [
+                "\n## 完整共享收据与历史因果基线\n",
+                mdblock(shared),
+                "\n## Owner 已确认决议原文\n",
+                packet["owner_decisions"],
+            ]
+        )
+    )
+    markdown_file.close()
     (out / "shared-receipt.json").write_bytes(canonical(shared))
     (out / "section-index.json").write_bytes(canonical(section_index))
-    (out / "review.md").write_text("\n".join(markdown), "utf8")
     scorecard = (
         "# 质量记分卡\n\nReceipt: "
         + receipt
@@ -694,6 +834,7 @@ def export_release(out):
         dict(receipt_sha256=receipt, rows=ui_rows), ensure_ascii=False, separators=(",", ":")
     ).replace("<", "\\u003c")
     style = "body{font:16px/1.7 system-ui,'Microsoft YaHei',sans-serif;background:#f2f5fa;color:#16243a;max-width:1180px;margin:auto;padding:24px}article{background:white;border:1px solid #ccd6e4;border-radius:12px;padding:24px;margin:24px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf2f8;padding:16px}details{margin:14px 0;border-top:1px solid #ddd;padding-top:12px}summary{cursor:pointer;font-weight:600}blockquote{border-left:4px solid #6193ca;padding-left:16px}select,input,button,textarea{font:inherit;margin:5px;padding:8px;max-width:95%}.choice{border:1px solid #ddd;padding:12px;margin:12px 0}.comment{display:block;width:90%;height:65px}.badge{font-weight:bold;color:#695000}article[data-quality=FAIL]{border-left:6px solid #b83232}article[data-quality=PARTIAL]{border-left:6px solid #b37b00}article[data-quality=PASS]{border-left:6px solid #217b55}.toolbar{position:sticky;top:0;background:#f2f5faf5;padding:10px;z-index:2}.hidden{display:none}a{color:#175d9d}small{overflow-wrap:anywhere}"
+    style += ".toolbar select{max-width:220px}.unit-text{white-space:pre-wrap;overflow-wrap:anywhere}.gold-reading{border-left:4px solid #b37b00;padding-left:12px}"
     script = (ROOT / "scripts/review_delta.js").read_text("utf8")
 
     content = (

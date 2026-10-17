@@ -47,8 +47,10 @@
       if (!original || identity.some(k => row[k] !== original[k])) throw Error('审核包、答案或 Gold 身份不匹配');
       if (Object.hasOwn(next, original.key)) throw Error('重复评分单元');
       if (editable.some(k => row[k] !== undefined && typeof row[k] !== 'string')) throw Error('审核字段类型无效');
+      const statuses = row.item_kind === 'claim_role' ? ['', 'CRITICAL', 'ANCILLARY', 'STRUCTURAL', 'UNSURE'] :
+        row.item_kind === 'gold_candidate' ? ['', 'APPROVE', 'REVISE', 'UNSURE'] : ['', 'PASS', 'PARTIAL', 'FAIL', 'UNSURE'];
       if (!['', 'agree', 'reject', 'custom'].includes(row.decision || '') ||
-          !['', 'PASS', 'PARTIAL', 'FAIL', 'UNSURE'].includes(row.custom_status || '') ||
+          !statuses.includes(row.custom_status || '') ||
           (row.decision === 'custom' && !row.custom_status)) throw Error('审核选择无效');
       next[original.key] = Object.fromEntries(editable.map(k => [k, row[k] || '']));
     }

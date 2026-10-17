@@ -9,7 +9,8 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
-from citeweave.evaluation.foundation.contracts import digest
+from citeweave.evaluation.foundation.contracts import Rubric, digest
+from citeweave.evaluation.foundation.development_human import development_plan
 
 
 def sha(path):
@@ -95,6 +96,12 @@ def verify(directory):
         sha(directory / packet["causal_baseline"]["full_actual_rows_file"])
         == packet["causal_baseline"]["full_actual_rows_byte_sha256"]
     )
+    for historical in packet.get("historical_manifests", {}).values():
+        assert sha(directory / historical["file"]) == historical["byte_sha256"]
+        assert json.loads((directory / historical["file"]).read_bytes()) == historical["actual"]
+    for preflight in packet.get("preflight_attempts", []):
+        assert sha(directory / preflight["price_file"]) == preflight["price_byte_sha256"]
+        assert preflight["provider_requests"] == 0 and preflight["actual_run"].startswith("NOT_AVAILABLE")
     for section in json.loads((directory / "section-index.json").read_bytes()):
         payload = FullValue()
         payload.feed((directory / section["file"]).read_text("utf8"))
@@ -122,6 +129,16 @@ def verify(directory):
         units.add(unit)
         assert all(not row[k] for k in ("decision", "custom_status", "comment", "reviewer_id", "reviewed_at"))
     for record, article in zip(records, parser.positions, strict=True):
+        if "human_core_plan" in record:
+            assert (
+                development_plan(record, Rubric.model_validate(packet["rubric"])).model_dump(mode="json")
+                == record["human_core_plan"]
+            )
+            assert {
+                ("core:" + metric, unit)
+                for metric, ids in record["human_core_plan"]["units"].items()
+                for unit in ids
+            } <= {(kind, unit) for position, kind, unit in units if position == record["position_id"]}
         assert article["data-status"] == record["actual"]["status"]
         assert record["human_status"] == "HUMAN_PENDING" and record["human_decision"] is None
         assert digest(record["actual"]) == record["exact_row_sha256"]

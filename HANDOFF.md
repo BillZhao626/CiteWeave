@@ -1,3 +1,55 @@
+# Active checkpoint — bound readable Development review (2026-10-17)
+
+ADR0063 adds an explicit nonblind Development Human submission adapter over the
+existing Evaluation Core binder. Old blind Human import, Gold approval and Test
+custody contracts are unchanged. Real submissions require actual reviewer/time,
+Owner identity attestation and exact receipt/plan/answer/context/Gold/rubric units.
+HTML/CSV choices remain drafts. Missing answers, aspects, roles and assessments stay
+visible; failed runs remain in task denominators. Cohorts and governance are separate.
+No actual Human submission or independent Test access has occurred.
+
+`review-dev-05` now contains21 actual development positions (C0/C1/bounded probe),
+1394 editable review units,1393 hash members and582 portable links. Full HTML/MD/JSON,
+blank actual-submission forms, CSV, scorecard, attribution, manifest and ZIP share
+receipt731e68aee2a74d7d31b6e2ea3204fc997062ad2877350d486ac601ca8636f570.
+ZIP2d27b120412216a3e05398a1f9213363723beb500367255621978ad8440cfa34.
+Original/extracted programmatic AND actual browser checks PASS, external0. This is
+an intermediate exposed Development pack, not final two full33 or Human quality.
+Later exporter edits additionally bind historical manifests and preflight alias
+failure; those edits are not claimed present in review-dev-05.
+
+Related Core/CSV/shutdown62 tests and JS5 passed, configured mypy14 passed. First
+full restricted gate8/9:1623 passed/9 failed/495 deselected/74 frontend. All9 failures
+were historical CampaignGrant tests using wall-clock now+1h after its fixed expiry.
+Only the test clock was frozen inside that test module; production expiry unchanged.
+17 old/new authority controls passed. Full restricted rerun02 is active; inspect its
+actual receipt before claiming all9 gates. Both historical PUBLIC label readers stay
+deselected. Two dependency warnings remain. No actual PG tests added by file-only
+review contracts; bounded Agent PG19 and lexical PG26 earlier real receipts retained.
+
+Root budget audit06:21 admitted tasks;65generation+60Judge reservations;95COMPLETED,
+30KNOWN_NOT_SENT retained; reserved11.774156CNY; completed estimate0.82295216CNY,
+billUNAVAILABLE. No new paid calls since develop-04. One persistent grant/journal,
+no reset. Own2 services/model remain running; historical39containers25volumes stopped.
+Shutdown helper now selects the current resumed model receipt, prevalidates all PID/
+creation-time/command identities and leaves retired reused PIDs untouched. No service
+has been stopped by this change; synthetic shutdown tests only.
+
+Mechanism01 original6 COMPLETE/new12 FAILED due ambiguous_branch_rank. Mechanism02
+18 FAILED due authored adapter dict/model mismatch after actual retrieval; full
+candidates retained, source/journal unchanged, cleanupPASS. These are failed
+experimental observations, not product final failures or semantic wins. Helper03
+converts exact candidate dictionaries to typed rows (126-row actual roundtrip PASS)
+and retains separately checked query-scoped branches plus unchanged Core downstream
+checks. Run this finite Provider0 replay after code stabilizes, not a paid rerun.
+
+Next continue actual generic retrieval/Agent repair and final frozen candidate two
+fresh33, current-alias Judge structure30, owned API/UI/citations/performance and
+complete same-receipt review. bounded-v2 prompt has NOT_YET_REAL_RUN; bounded-v1
+CONNECT probe did not exercise read tool and remains AI PARTIAL. Facet authored
+stimuli are nonblind Development mechanism inputs, not actual Interpreter outputs.
+Do not activate them or call range overlap semantic support. Human0/Test0/RELEASE_NO_GO.
+
 # Current task — Evidence-based quality recovery and conditional release (2026-10-17)
 
 Bounded forward-read candidate (ADR0062): actual owned source replay passed old

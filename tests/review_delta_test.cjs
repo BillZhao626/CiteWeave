@@ -41,3 +41,12 @@ test('malformed CSV never becomes an incomplete review', () => {
   assert.throws(() => parseCSV('a,a\n1,2'));
   assert.throws(() => parseCSV(toCSV([original]).replace('"receipt","position"', '"receipt"bad,"position"')));
 });
+
+test('claim roles and Gold choices retain distinct meanings instead of becoming PASS', () => {
+  for (const [kind,status] of [['claim_role','CRITICAL'], ['gold_candidate','APPROVE']]) {
+    const row={...original,item_kind:kind,decision:'custom',custom_status:status};
+    const result=validateRows({rows:[{...original,item_kind:kind}]},parseCSV(toCSV([row])));
+    assert.equal(result['key-1'].custom_status,status);
+    assert.throws(()=>validateRows({rows:[{...original,item_kind:kind}]},[{...row,custom_status:'PASS'}]));
+  }
+});

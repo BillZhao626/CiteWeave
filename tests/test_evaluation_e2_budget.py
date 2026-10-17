@@ -6,6 +6,23 @@ import pytest
 from citeweave.evaluation.foundation.e2_budget import BudgetBlocked, CampaignBudget, CampaignGrant
 
 
+@pytest.fixture(autouse=True)
+def historical_authorization_clock(monkeypatch):
+    """Keep this historical grant test deterministic without widening its expiry."""
+    import sys
+
+    import citeweave.evaluation.foundation.e2_budget as module
+
+    class HistoricalClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            value = cls(2026, 10, 16, 12, tzinfo=timezone.utc)
+            return value.astimezone(tz) if tz else value.replace(tzinfo=None)
+
+    monkeypatch.setattr(module, "datetime", HistoricalClock)
+    monkeypatch.setattr(sys.modules[__name__], "datetime", HistoricalClock)
+
+
 def budget(tmp_path, **changes):
     values = dict(
         id="test",

@@ -1,0 +1,109 @@
+{
+  "revision": "v030-semantic-quality-closure-1",
+  "decision_date": "2026-10-17",
+  "phase_name": "CiteWeave v0.3.0 — Semantic Quality Closure & Final E2E Validation",
+  "engineering_status": "ENGINEERING_CLOSURE_FROZEN_WITH_AUTHORITY_BLOCK",
+  "release_recommendation": "NO-GO",
+  "status_axes": [
+    "OWNER_CASE_DECISIONS_CONFIRMED",
+    "DEVELOPMENT_QUALITY_EVALUATED",
+    "HUMAN_GOLD_APPROVAL_PENDING",
+    "INDEPENDENT_TEST_NOT_RUN",
+    "RELEASE_NOT_AUTHORIZED"
+  ],
+  "development_evaluation_scope": "Existing actual outputs; independent POST_HOC_RESCORING. New candidate real semantic effectiveness NOT_VERIFIED.",
+  "branch": "codex/v03-semantic-quality-closure",
+  "base_head": "992ef181ff416cfa8bec9483c596b7f19b2dd455",
+  "decision_version": "owner-ten-decisions-3",
+  "owner_case_decisions": 10,
+  "candidate_cases": 8,
+  "owner_decisions": {
+    "R1": "FAIL_Runtime_ACCEPTED",
+    "R2": "PARTIAL",
+    "R3": "FIRST_ASPECT_PASS_UNDER_DUAL_RULE_BOUNDARY_NOT_WHOLE_TASK",
+    "R4": "MAIN_CONDITIONAL_PASS_SUPPLEMENTAL_SEVERITY_PENDING",
+    "R5": "LATEST_DEVELOPMENT_PASS_ORIGINAL_FAILED_IMMUTABLE",
+    "D3": "GOLD_QUESTION_MISMATCH_NEW_SENDER_NOT_RUN"
+  },
+  "formal_human_gold_approvals": 0,
+  "formal_human_answer_imports": 0,
+  "independent_test": "NOT_RUN",
+  "new_provider_calls": 0,
+  "new_judge_calls": 0,
+  "new_paid_cost_cny": "0",
+  "old_authority_reused": false,
+  "final_fixed33_execution": "NOT_RUN",
+  "blocker": "NEW_INDEPENDENT_EXPLICIT_PAID_AUTHORITY_REQUIRED",
+  "historical_execution": {
+    "original_legal_terminal": 20,
+    "full_repair_rounds": [
+      31,
+      28,
+      31
+    ],
+    "latest_reused_interpreter_intents": 20,
+    "supplemental_probe_in_full33": false,
+    "composite_score_created": false
+  },
+  "judge": {
+    "exact_historical_replays": 60,
+    "SCORED": 24,
+    "INVALID": 36,
+    "new_template_live": "NOT_SENT",
+    "human_pairs": 0,
+    "F1": null
+  },
+  "tests": {
+    "restricted_gates": "ALL_9_PASS",
+    "backend_offline_pass": 1559,
+    "deselected": 494,
+    "protected_deselected": 2,
+    "frontend_pass": 74,
+    "skipped": 0,
+    "dependency_warnings": 2,
+    "owned_services": "NOT_RUN_NO_SCHEMA_CHANGE",
+    "generic_release_entry": "FAIL_PREEXISTING_HISTORICAL_MILESTONE_TITLE",
+    "earlier_overbroad_offline_pass": 1561,
+    "earlier_overbroad_deselected": 492
+  },
+  "historical_public_holdout_access_incident": {
+    "historical_public_exposed_holdout_readers_executed": 2,
+    "run": "gates-02/backend_offline.log",
+    "label_output": false,
+    "used_for_repair_or_scoring": false,
+    "independent_test_opened": false,
+    "corrected_run": ".runtime\\evaluation\\recovery-20261015\\semantic-closure-gates-20261017"
+  },
+  "history_preservation": {
+    "changed": [],
+    "files": 7575,
+    "passed": true
+  },
+  "private_receipt": ".runtime\\evaluation\\semantic-closure-20261017\\final-01",
+  "artifact_audit": ".runtime\\evaluation\\semantic-closure-20261017\\final-audit.json",
+  "zip_sha256": "1460f7c70754971efdcfa9f9b99ff0d4a9cf4154a2f20a236e547ac5bfbe02a1",
+  "fixed_candidate_sha256": "e2448e1ae95efc6f87126adf9a20edfd7445f7d0ad1b1565597a30ce4a424615",
+  "rubric_sha256": "38015177b29585df4305ce2aadca184d7cf1800f43b3e5eb7a35c8fd3e2e4cab",
+  "source_identity_policy": "BASE_COMMIT_PLUS_EXACT_WORKTREE_BYTE_HASHES_NOT_A_CLEAN_COMMIT_CLAIM",
+  "remaining": [
+    "New fixed33 real E2E",
+    "New Judge template real reliability",
+    "Formal Human Gold/answer review",
+    "Human paired calibration",
+    "MQTT Expiry timeout root cause",
+    "D3 original mismatch and sender execution",
+    "D1/D5 cited support and R4 supplemental misleading severity"
+  ],
+  "resources": {
+    "commands_mutating_docker_or_old_resources": false,
+    "current_inventory": "NOT_REOBSERVED",
+    "historical_db_recovery": "PARTIALLY_VERIFIED"
+  },
+  "migration": false,
+  "default_activation": false,
+  "push": false,
+  "merge": false,
+  "tag": false,
+  "release": false,
+  "v04_boundary": "Separate M0/M1 preparation only; no inherited quality certification, paid budget or publication authority"
+}

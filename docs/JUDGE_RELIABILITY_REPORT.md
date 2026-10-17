@@ -1,5 +1,12 @@
 # Judge reliability after bounded recovery
 
+Current offline closure is recorded in [Semantic Quality Closure](SEMANTIC_QUALITY_CLOSURE.md).
+The stricter candidate binds the exact plan hash and bounded metric/unit arrays,
+and rejects duplicate JSON keys/nonfinite values. Historical results remain
+24 SCORED / 36 INVALID; replay is not a new live stability or accuracy result.
+R3 resolves the D2 scoring boundary described as pending at the end of this
+historical report. Formal Gold approval and paired Human calibration remain pending.
+
 Status: `ENGINEERING_PARTIAL / UNCALIBRATED / HUMAN_PENDING`.
 The historical pilot's unresolved Judge request remains UNKNOWN, with its old
 reservation and stop intact. It was not resent or reclassified.

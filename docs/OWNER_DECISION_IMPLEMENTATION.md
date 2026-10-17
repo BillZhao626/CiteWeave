@@ -1,5 +1,23 @@
 # Owner decisions applied to versioned candidates
 
+## Current superseding decision scope — 2026-10-17
+
+[Owner D1–D5/R1–R5](OWNER_E2E_DECISIONS_20261017.md) supersede the pending
+D2 precedence question below: no unique precedence is required where the fixed
+source does not specify one. Accurate statements of both rules can pass the first
+aspect; other aspects remain independent. Version3 contains eight candidate
+cases for ten decisions, including the distinct unrun D3 sender task. Version2
+artifacts and this section's historical factual claims remain preserved.
+
+R1 is task FAIL with retained correct rule credit, R2 is PARTIAL, R4's main
+conditional calculation can PASS with supplemental attribution/severity separate,
+and R5's latest Agent answer is development semantic PASS. These are explicit
+Owner case decisions, not formal Human Gold or answer-score imports. See
+[closure report](SEMANTIC_QUALITY_CLOSURE.md) for exact Run/Gold/evaluation bindings,
+new diffs, actual output records and the remaining fixed33 authorization block.
+
+## Historical version2 implementation
+
 Owner supplied D1–D5 on 2026-10-16. Status:
 `OWNER_CASE_DECISIONS_CONFIRMED / HUMAN_GOLD_APPROVAL_PENDING`.
 There are no invented reviewer identities, approval timestamps or Human scores.

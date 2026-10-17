@@ -481,3 +481,9 @@ class RecoveryClosureTools(ClosureTools):
             normalize=True,
             syntax_recovery=True,
         )
+
+
+class SemanticClosureTools(RecoveryClosureTools):
+    """Opt-in semantic prompt; identical acquisition, visibility and final validators."""
+
+    prompt_name = "agent-semantic-closure-v1"

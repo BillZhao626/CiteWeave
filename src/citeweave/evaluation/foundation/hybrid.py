@@ -1,5 +1,6 @@
 """Bound review imports, neutral Judge outputs and calibration; no paid transport."""
 
+import json
 from collections import defaultdict
 from typing import Literal
 
@@ -318,14 +319,14 @@ class JudgeProviderAdapter:
             reason = "judge_output_limit"
         else:
             try:
-                grade = StructuredGrade.model_validate_json(raw)
+                grade = StructuredGrade.model_validate_json(strict_review_json(raw))
                 assessment = bind_assessment(
                     plan, grade, method="JUDGE", reviewer_reference=artifact_ref(self.identity)
                 )
                 status, reason = "SCORED", None
             except (ValidationError, ValueError):
                 try:
-                    abstention = JudgeAbstention.model_validate_json(raw)
+                    abstention = JudgeAbstention.model_validate_json(strict_review_json(raw))
                     if abstention.plan_sha256 == digest(plan):
                         status, reason = abstention.status, "judge_abstained_no_quality_score"
                 except (ValidationError, ValueError):
@@ -341,6 +342,20 @@ class JudgeProviderAdapter:
             reason=reason,
             accounting=accounting,
         )
+
+
+def strict_review_json(raw):
+    """Reject duplicate object keys and nonfinite values before Schema binding."""
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate_review_json_key")
+            result[key] = value
+        return result
+
+    return json.dumps(json.loads(raw, object_pairs_hook=unique), allow_nan=False)
 
 
 class CalibrationProtocol(Contract):

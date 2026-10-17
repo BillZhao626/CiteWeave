@@ -1,4 +1,40 @@
-# Current task — Human-Grounded Quality Recovery (2026-10-16 to 17)
+# Current task — Semantic Quality Closure & Final E2E Validation (2026-10-17)
+
+ENGINEERING_CLOSURE_FROZEN_WITH_AUTHORITY_BLOCK / NO-GO.
+Branch `codex/v03-semantic-quality-closure`, base `992ef18`; exact worktree source
+hashes are bound to the final candidate, not claimed as a clean committed source.
+See [Owner decisions](docs/OWNER_E2E_DECISIONS_20261017.md),
+[closure report](docs/SEMANTIC_QUALITY_CLOSURE.md),
+[state](docs/SEMANTIC_QUALITY_CLOSURE_STATE.json), [ADR0059](docs/adr/0059-semantic-closure-without-retroactive-certification.md).
+
+Ten D/R decisions map to eight provisional candidates. R3 resolves D2's scoring
+boundary; D3 sender remains NOT_RUN outside original33. R1 latest semanticFAIL
+retains RuntimeACCEPTED; R2PARTIAL; R4 mainPASS/separate attribution severity pending;
+R5 latest developmentPASS and originalFAILED coexist. No formal Human import.
+Opt-in general prompts/explicit-observation diagnostics preserve default settings
+and existing scope/citation validators. Real semantic effectiveness remains unverified.
+Historical Judge exact replay24SCORED/36INVALID; new template NOT_SENT, calibration0.
+Final fixed33 NOT_RUN pending new independent paid authority; new Provider/Judge0.
+No unused historical balance, expiry or budget grants restart authority.
+
+Private final receipt: `.runtime/evaluation/semantic-closure-20261017/final-01/`.
+Ten decision bindings/full latest actual rows and answers/fixed source spans/Gold
+Rubric diff/fixed33 plan/byte manifest; 7575 historical files unchanged.
+Final restricted9 gates PASS:1559 offline/494 deselected(including2 protected-label
+readers),74 frontend; 2 dependency warnings. No owned-service tests were rerun.
+Earlier gate mistakenly ran2 historical PUBLIC exposed Holdout-label readers in a
+subprocess, with no labels emitted or used for repair/scoring; the access is recorded.
+Do not claim no historical Holdout access. Independent Test remains unopened/NOT_RUN.
+The generic release guard still FAILS on a pre-existing historical milestone title.
+Failed/superseded attempts remain preserved. No Docker/resource mutation commands;
+current resource inventory NOT_REOBSERVED, historicalDB recovery PARTIALLY_VERIFIED.
+
+OWNER_CASE_DECISIONS_CONFIRMED / DEVELOPMENT_QUALITY_EVALUATED (existing-output
+post-hoc scope only) / HUMAN_GOLD_APPROVAL_PENDING / INDEPENDENT_TEST_NOT_RUN /
+RELEASE_NOT_AUTHORIZED. Freeze this stage with NO-GO. V04 M0/M1 preparation can
+proceed in a separate scope, with no inherited paid/default/release authority.
+
+# Previous task — Human-Grounded Quality Recovery (2026-10-16 to 17)
 
 **GENERALIZED_REPAIR_PARTIAL / DEVELOPMENT_EXECUTION_RECOVERED /
 HUMAN_CERTIFICATION_PENDING / NO-GO_FOR_FORMAL_QUALITY_RELEASE.**

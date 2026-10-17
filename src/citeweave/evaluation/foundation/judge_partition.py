@@ -70,6 +70,7 @@ def partition_plan(plan, *, max_labels=16):
 def bind_batch_output(plan, blind):
     """Constrain metric and unit identities, without supplying verdicts."""
     result = copy.deepcopy(blind)
+    result["output_schema"]["properties"]["plan_sha256"]["const"] = digest(plan)
     schema = result["output_schema"]["properties"]["labels"]
     label = copy.deepcopy(result["output_schema"]["$defs"]["ReviewLabel"])
     schema.clear()
@@ -82,7 +83,7 @@ def bind_batch_output(plan, blind):
             bound["properties"]["item_id"] = dict(type="string", const=item_id)
             items.append(bound)
         schema["properties"][metric] = dict(
-            type="array", prefixItems=items, minItems=len(ids), maxItems=len(ids)
+            type="array", prefixItems=items, items=False, minItems=len(ids), maxItems=len(ids)
         )
         template[metric] = [
             dict(item_id=item_id, verdict="<PASS|FAIL|PENDING|UNCERTAIN>", reference="<brief reason>")

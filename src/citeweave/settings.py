@@ -42,6 +42,7 @@ class Settings(BaseSettings):
         "answer-telecom-consistency-v1",
         "answer-quality-recovery-v2",
         "answer-quality-recovery-v3",
+        "answer-semantic-closure-v1",
     ] = "answer-telecom-v1"
     conversation_citation_presentation: Literal["strict-inline-v1", "observed-groups-v1"] = "strict-inline-v1"
     release_identity: Literal["citeweave-portfolio-alpha-e0"] | None = None

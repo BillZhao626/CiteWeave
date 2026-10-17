@@ -1,0 +1,409 @@
+"""Bounded opt-in development using exact owned snapshots and one new grant.
+
+This is not final release acceptance. No protected Test, Human import or publish.
+Existing actual Interpreter, retrieval, Agent, accounting and API adapters run.
+"""
+
+import argparse
+import asyncio
+import json
+import shutil
+import subprocess
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from uuid import UUID, uuid4
+
+import httpx
+import psutil
+from evaluation_development_judge import judge_one
+from evaluation_e4bc_pilot import PRICE_URL, price_identity
+from qdrant_client import models as qm
+from real_e2e_environment import RUN, docker, load, write
+from real_e2e_execution import Store, campaign
+from real_e2e_judge_geometry import geometry_projection
+from real_e2e_scoring import review_plan
+from real_e2e_wire import RecordingTransport
+from real_retrieval_baseline import DATA, sha
+
+from citeweave.blobs import LocalBlobStore
+from citeweave.db import transaction
+from citeweave.domain import IndexRow, IngestionJobRow, VersionRow
+from citeweave.evaluation.foundation.contracts import ArtifactRef, Rubric, digest
+from citeweave.evaluation.foundation.database_safety import owned_database, require_owned_database
+from citeweave.evaluation.foundation.dataset_preparation import load_preparation
+from citeweave.evaluation.foundation.hybrid import ReviewPlan
+from citeweave.evaluation.foundation.judge_partition import partition_plan
+from citeweave.evaluation.foundation.judge_slots import SlotJudgeProviderAdapter, slot_judge_request
+from citeweave.evaluation.foundation.real_evidence import ProductEvidenceBinding, verify_pg_binding
+from citeweave.evaluation.foundation.release_authority import ReleaseQualityBudget, ReleaseQualityGrant
+from citeweave.index import QdrantIndex
+from citeweave.llm import DeepSeekProvider
+from citeweave.provider_accounting import DeepSeekAccounting
+from citeweave.settings import ROOT, settings
+from citeweave.structural_ingestion import load_published
+
+HISTORY = ROOT / ".runtime/evaluation/quality-repair-20261016"
+CLOSURE = ROOT / ".runtime/evaluation/semantic-closure-20261017/final-01"
+TARGETS = tuple(
+    "cw-primary-" + c
+    for c in (
+        "quic-post-handshake-auth",
+        "h3-0rtt-settings",
+        "cache-qualified-no-cache",
+        "tcp-zero-window",
+        "tcp-simultaneous-open",
+        "quic-stream-limit",
+        "h3-connect-half-close",
+        "quic-persistent-congestion",
+        "mqtt-qos2-transaction-boundary",
+        "quic-latency-guarantee",
+    )
+)
+
+
+def authority(owner, source):
+    path = RUN / "grant.json"
+    if path.exists():
+        grant = ReleaseQualityGrant.model_validate(load(path))
+        if grant.owner_request_sha256 != sha(RUN / "owner-request.txt"):
+            raise ValueError("new_owner_authority_identity_conflict")
+    else:
+        now = datetime.now(timezone.utc)
+        grant = ReleaseQualityGrant(
+            id="release-quality-" + uuid4().hex,
+            manifest_sha256=digest(source),
+            journal_directory=RUN / "budget",
+            owned_database=owner.name,
+            owner_request_sha256=sha(RUN / "owner-request.txt"),
+            issued_at=now,
+            expires_at=now + timedelta(days=7),
+            rag_calls=1200,
+            judge_calls=200,
+            logical_tasks=500,
+            requests_per_task=8,
+            input_tokens=40_000_000,
+            output_tokens=4_000_000,
+            max_yuan=Decimal(200),
+            judge_yuan=Decimal(20),
+            pilot_calls=48,
+            pilot_yuan=Decimal(10),
+        )
+        write(path, grant.model_dump(mode="json"))
+    return ReleaseQualityBudget(RUN / "budget", grant)
+
+
+def judge_reliability(data, rubric, store, budget, count):
+    prompt = (ROOT / "prompts/evaluation-judge-slots-v1.txt").read_text("utf8")
+    rows = load(HISTORY / "execution-03/task-matrix.json")
+    cases = {c.task.id: c for c in data.cases}
+    selected = [r for r in rows if r.get("accepted") and not r["case_id"].endswith("quic-reset-directions")]
+    assert len(selected) == 30
+    account = DeepSeekAccounting(ROOT / ".runtime/provider-accounting/static_tokenizers_v41_tokenizer.json")
+    source = {
+        str(p.relative_to(ROOT)): sha(p)
+        for base in ("src", "scripts", "prompts")
+        for p in (ROOT / base).rglob("*")
+        if p.is_file() and p.suffix in {".py", ".txt"}
+    }
+    planned = []
+    for row in selected[:count]:
+        plan = review_plan(data, cases[row["case_id"]], row, rubric, prompt)
+        raw = plan.model_dump(mode="json")
+        actual, removed = geometry_projection(list(plan.judge_input.authorized_excerpts))
+        raw["judge_input"]["authorized_excerpts"] = actual
+        raw["judge_input"]["evidence"].update(version="geometry-elided-1", sha256=digest(actual))
+        raw["judge_input"]["prompt"].update(id="slot-semantic-judge", version="1")
+        plan = ReviewPlan.model_validate(raw)
+        batch = partition_plan(plan)[0]
+        blind = slot_judge_request(batch, rubric, prompt_text=prompt)
+        # Bound reference pages only. Never substitute these for actual context.
+        blind["source_reference"] = {
+            s: "\n".join(
+                b.id + ": " + b.text
+                for m in data.materials
+                if m.source.id == s
+                for b in m.blocks
+                if b.page in {e.page_number for e in plan.gold_packet.evidence if e.source_id == s}
+            )
+            for s in cases[row["case_id"]].task.source_ids
+        }
+        tid = "slots-" + row["case_id"]
+        store.write("plan-" + tid, batch)
+        store.write("blind-" + tid, blind)
+        store.write(
+            "reference-" + tid,
+            dict(original_row=row, geometry_removed=removed, whole_plan=plan.model_dump(mode="json")),
+        )
+        planned.append(
+            dict(
+                id=tid,
+                case_id=row["case_id"],
+                status="NOT_RUN",
+                plan_sha256=digest(batch),
+                source_ids=cases[row["case_id"]].task.source_ids,
+            )
+        )
+    store.write(
+        "judge-manifest",
+        dict(
+            planned=planned,
+            source_files=source,
+            protocol="slots-v1",
+            historical_outputs=True,
+            calibration_pairs=0,
+        ),
+    )
+
+    def guard():
+        if any(sha(ROOT / name) != value for name, value in source.items()):
+            raise ValueError("judge_source_identity_drift")
+        with transaction() as db:
+            require_owned_database(db.connection())
+        if psutil.virtual_memory().available < 384 * 2**20:
+            raise ValueError("local_memory_reserve_required")
+
+    stop = None
+    for item in planned:
+        if stop:
+            item["reason"] = stop
+            continue
+        tid = item["id"]
+        try:
+            result = asyncio.run(
+                judge_one(
+                    ReviewPlan.model_validate(load(store.root / ("plan-" + tid + ".json"))),
+                    load(store.root / ("blind-" + tid + ".json")),
+                    budget,
+                    account,
+                    store,
+                    tid,
+                    prompt=prompt,
+                    output_limit=4096,
+                    input_limit=32000,
+                    guard=guard,
+                    provider_factory=lambda **kw: DeepSeekProvider(transport=RecordingTransport(store), **kw),
+                    adapter_factory=SlotJudgeProviderAdapter,
+                    judge_identity_id="deepseek-slot-semantic-development",
+                    judge_identity_version="1",
+                    json_mode=True,
+                )
+            )
+            item.update(status=result["result"]["status"], result=result)
+        except Exception as exc:
+            item.update(status="BLOCKED", error_class=type(exc).__name__)
+        if any(s in {"RESERVED", "DISPATCHED", "UNKNOWN"} for s in budget.summary()["states"].values()):
+            stop = "unresolved_transport_no_redispatch"
+        store.write("outcome-" + tid, item)
+        print("SLOT_JUDGE", item["case_id"], item["status"], flush=True)
+    store.write(
+        "judge-summary",
+        dict(
+            planned=planned,
+            scored=sum(r["status"] == "SCORED" for r in planned),
+            denominator=len(planned),
+            stop=stop,
+            calibration_pairs=0,
+            semantic_certification="NOT_CERTIFIED",
+        ),
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--phase", required=True)
+    parser.add_argument("--judge-count", type=int, choices=(0, 30), default=0)
+    parser.add_argument("--generation", choices=("none", "targeted", "full33"), default="targeted")
+    args = parser.parse_args()
+    if RUN.name != "release-quality-20261017" or not args.phase.replace("-", "").isalnum():
+        raise ValueError("explicit_release_quality_root_required")
+    out = RUN / args.phase
+    out.mkdir()
+    store = Store(out)
+    env = load(RUN / "environment-01/verified.json")["resources"]
+    for row in env:
+        actual = json.loads(docker("inspect", row["id"]))[0]
+        if (
+            actual["Config"]["Labels"].get(row["label"]) != row["owner"]
+            or actual["Config"]["Image"] != row["image"]
+        ):
+            raise ValueError("owned_container_identity_conflict")
+    with httpx.Client(trust_env=False, timeout=30) as client:
+        response = client.get(PRICE_URL)
+        response.raise_for_status()
+        store.bytes("official-price.html", response.content)
+        store.write("price-verification", price_identity(response.content))
+        assert client.get(settings().model_url + "/health").json()["status"] == "ready"
+    config = settings()
+    config.qdrant_url = load(RUN / "environment-01/qdrant-owned.json")["url"]
+    config.blob_root = HISTORY / "run-01/blobs"
+    admin = load(RUN / "environment-01/test-admin.json")["CW_TEST_POSTGRES_ADMIN_URL"]
+    dump = HISTORY / "restore-04/database.pgdump"
+    snapshots = load(HISTORY / "owned-index-snapshot-01/manifest.json")
+    assert len(snapshots) == 8 and sum(r["count"] for r in snapshots) == 7546
+    bindings = [
+        ProductEvidenceBinding.model_validate(load(p)["binding"])
+        for p in sorted((HISTORY / "run-01/ingestion").glob("*.json"))
+    ]
+    external = QdrantIndex()
+    assert external.client.get_collections().collections == []
+    restored, budget = [], None
+    with owned_database(admin) as owner:
+        store.write("owner", dict(name=owner.name, oid=owner.oid, marker=owner.marker))
+        try:
+            with dump.open("rb") as stream:
+                result = subprocess.run(
+                    [
+                        "docker",
+                        "exec",
+                        "-i",
+                        env[0]["id"],
+                        "pg_restore",
+                        "-U",
+                        "postgres",
+                        "-d",
+                        owner.name,
+                        "--no-owner",
+                        "--no-privileges",
+                        "--exit-on-error",
+                        "--single-transaction",
+                        "--role=" + owner.url.username,
+                    ],
+                    stdin=stream,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    timeout=180,
+                )
+            store.write(
+                "pg-restore",
+                dict(returncode=result.returncode, dump_sha256=sha(dump), target_owner=owner.marker),
+            )
+            if result.returncode:
+                raise ValueError("owned_snapshot_restore_failed")
+            drafts = {}
+            for binding in bindings:
+                with transaction() as db:
+                    require_owned_database(db.connection())
+                    verify_pg_binding(db, LocalBlobStore(config.blob_root), binding)
+                    index = db.get(IndexRow, binding.index_name)
+                    job, version = db.get(IngestionJobRow, index.job_id), db.get(VersionRow, index.version_id)
+                    assert job.status == version.status == "READY"
+                    draft = load_published(db, index.artifact_id)
+                    fields = dict(
+                        unit_kind=index.unit_kind,
+                        artifact_id=str(index.artifact_id),
+                        index_profile_hash=index.index_profile_hash,
+                        embedding_identity=index.embedding_identity,
+                        bm25_hash=index.bm25_hash,
+                    )
+                saved = next(r for r in snapshots if r["source"] == binding.source.id)
+                path = HISTORY / "owned-index-snapshot-01" / (binding.source.id + "-points.json")
+                assert sha(path) == saved["sha256"]
+                points = load(path)
+                assert points["index_name"] == binding.index_name and len(points["points"]) == saved["count"]
+                external.create(binding.index_name)
+                restored.append(binding.index_name)
+                for start in range(0, len(points["points"]), 128):
+                    external.client.upsert(
+                        binding.index_name,
+                        [
+                            qm.PointStruct(id=r["id"], vector=r["vector"], payload=r["payload"])
+                            for r in points["points"][start : start + 128]
+                        ],
+                        wait=True,
+                    )
+                external.verify_children(
+                    binding.index_name,
+                    draft["children"],
+                    fields,
+                    dict(
+                        workspace_id=binding.workspace_id,
+                        kb_id=binding.kb_id,
+                        version_id=binding.document_version_id,
+                    ),
+                )
+                drafts[binding.source.id] = draft
+                print("OWNED_READY_RESTORE", binding.source.id, saved["count"], flush=True)
+            store.write(
+                "restore-verified",
+                dict(ready=8, children=7546, exact_original_version_ids=True, provider_calls=0),
+            )
+            candidate = RUN / "candidate/dataset.json"
+            if not candidate.exists():
+                candidate.parent.mkdir()
+                shutil.copyfile(CLOSURE / "final-fixed33-dataset.json", candidate)
+                write(
+                    candidate.with_suffix(".admission.json"),
+                    dict(
+                        custody="DEVELOPMENT_EXPOSED",
+                        dataset_filename=candidate.name,
+                        sha256=sha(candidate),
+                        source=str(CLOSURE / "final-fixed33-dataset.json"),
+                        source_sha256=sha(CLOSURE / "final-fixed33-dataset.json"),
+                        independent_test=False,
+                    ),
+                )
+            data = load_preparation(candidate)
+            rubric = Rubric.model_validate(load(CLOSURE / "rubric.json"))
+            source = dict(
+                head=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+                request_sha256=sha(RUN / "owner-request.txt"),
+                dataset_sha256=digest(data),
+                rubric_sha256=digest(rubric),
+            )
+            budget = authority(owner, source)
+            if args.generation != "none":
+                scope = load(HISTORY / "run-01/scope.json")
+                options = dict(
+                    execution=args.phase + "-generation",
+                    primary_only=True,
+                    primary_arm=args.phase,
+                    interpretation_contract="relevance-v6",
+                    answer_prompt="answer-semantic-closure-v1",
+                    citation_presentation="observed-groups-v1",
+                    skip_judge=True,
+                    rubric_sha256=digest(rubric),
+                )
+                if args.generation == "targeted":
+                    options["case_ids"] = list(TARGETS)
+                campaign(
+                    data,
+                    load(DATA / "retrieval-baseline-inputs.json"),
+                    bindings,
+                    drafts,
+                    UUID(scope["workspace"]),
+                    UUID(scope["kb"]),
+                    owner,
+                    load(HISTORY / "run-01/gold-mapping.json"),
+                    ArtifactRef(id="release-quality-owned-exact-restore", version="1", sha256=digest(source)),
+                    recovery=True,
+                    iteration=options,
+                    release_budget=budget,
+                )
+            if args.judge_count:
+                judge_reliability(data, rubric, store, budget, args.judge_count)
+        finally:
+            if budget:
+                store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
+            with (out / "database.pgdump").open("xb") as stream:
+                subprocess.run(
+                    ["docker", "exec", env[0]["id"], "pg_dump", "-U", "postgres", "-Fc", owner.name],
+                    stdout=stream,
+                    stderr=subprocess.PIPE,
+                    check=True,
+                    timeout=180,
+                )
+            with transaction() as db:
+                require_owned_database(db.connection())
+                for name in restored:
+                    index = db.get(IndexRow, name)
+                    assert index is not None and str(index.workspace_id) == bindings[0].workspace_id
+                    if external.client.collection_exists(name):
+                        external.client.delete_collection(name)
+            assert external.client.get_collections().collections == []
+            store.write("index-cleanup", dict(removed=restored, restored_original_empty=True))
+    external.client.close()
+    store.write("database-cleanup", dict(owned_database_removed=True, historical_snapshot_unchanged=True))
+
+
+if __name__ == "__main__":
+    main()

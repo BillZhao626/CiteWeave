@@ -56,6 +56,10 @@ async def judge_one(
     input_limit=120000,
     guard=None,
     provider_factory=DeepSeekProvider,
+    adapter_factory=JudgeProviderAdapter,
+    judge_identity_id="deepseek-development-exploratory",
+    judge_identity_version="1",
+    json_mode=False,
 ):
     body = completion_payload(
         [
@@ -65,6 +69,8 @@ async def judge_one(
         "deepseek-flash",
         output_limit,
     )
+    if json_mode:
+        body["response_format"] = {"type": "json_object"}
     measured = accounting.measure(body)
     if measured["input_tokens"] > input_limit or len(serialize_request(body)) > 1200000:
         raise ValueError("exploratory_judge_input_limit")
@@ -147,15 +153,15 @@ async def judge_one(
             call, status, response_sha256=receipt["response_sha256"], usage=usage, error_code=code
         )
     identity = JudgeIdentity(
-        id="deepseek-development-exploratory",
-        version="1",
+        id=judge_identity_id,
+        version=judge_identity_version,
         provider="deepseek",
         model="deepseek-flash",
         prompt=plan.judge_input.prompt,
         rubric=plan.judge_input.rubric,
         origin="IMPORTED_AUTHORIZED_RESULT",
     )
-    result = JudgeProviderAdapter(identity).grade(
+    result = adapter_factory(identity).grade(
         plan, raw, accounting=ArtifactRef(id="judge-accounting-" + call, version="1", sha256=digest(receipt))
     )
     store.write("judge-result-" + tid, result)

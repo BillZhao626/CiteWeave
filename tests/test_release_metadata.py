@@ -79,3 +79,27 @@ def test_rc_component_identity_drift_blocks_preparation(monkeypatch, tmp_path):
     (tmp_path / "apps/web/package.json").write_text(json.dumps({"version": "0.2.0"}), encoding="utf8")
     with pytest.raises(SystemExit, match="Release version mismatch"):
         check.check_release_metadata()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "docs/FINAL_OWNER_GOLD_DECISION.md",
+        "docs/V030_QUALITY_RECOVERY_DECISION.md",
+        "docs/V030_RELEASE_QUALITY_DECISION.md",
+        "scripts/real_e2e_reports.py",
+    ],
+)
+def test_exact_historical_title_does_not_exempt_other_active_claims(monkeypatch, tmp_path, name):
+    check = metadata_fixture(monkeypatch, tmp_path)
+    path = tmp_path / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    title = check.HISTORICAL_MILESTONE_LINES[name][0]
+    path.write_text(title + "\n", encoding="utf8")
+    monkeypatch.setattr(
+        check.subprocess, "run", lambda *a, **k: CompletedProcess(a, 0, (name + "\0").encode(), b"")
+    )
+    check.check_release_metadata()
+    path.write_text(title + "\nActive release v0.3.0\n", encoding="utf8")
+    with pytest.raises(SystemExit, match="Obsolete release identity"):
+        check.check_release_metadata()

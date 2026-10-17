@@ -158,6 +158,7 @@ class CampaignBudget:
         with self._locked():
             rows = self._rows()
             states = self._states(rows)
+            self.check_reservation(rows, task_id=task_id, judge=judge)
             if call_id in states:
                 raise BudgetBlocked("campaign_duplicate_call")
             if any(v in {"RESERVED", "DISPATCHED", "UNKNOWN"} for v in states.values()):
@@ -205,6 +206,9 @@ class CampaignBudget:
                 judge=judge,
                 reserved_yuan=str(price),
             )
+
+    def check_reservation(self, rows, *, task_id, judge):
+        """Optional narrower admission checks, inside the same durable lock."""
 
     def transition(self, call_id, state, *, response_sha256=None, usage=None, error_code=None):
         allowed = {

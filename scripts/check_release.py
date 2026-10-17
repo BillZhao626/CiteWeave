@@ -42,6 +42,18 @@ FUTURE_EVALUATION_DOCS = frozenset(
     }
 )
 
+# Exact historical milestone titles only. Other version claims in these files
+# still pass through the active-identity guard; history is never rewritten.
+MILESTONE_VERSION = "v" + "0.3.0"
+HISTORICAL_MILESTONE_LINES = {
+    "docs/FINAL_OWNER_GOLD_DECISION.md": (
+        f"“CiteWeave {MILESTONE_VERSION} — Final Gold Decision & Representative Technical Corpus Alignment”.",
+    ),
+    "docs/V030_QUALITY_RECOVERY_DECISION.md": (f"# {MILESTONE_VERSION} quality recovery decision",),
+    "docs/V030_RELEASE_QUALITY_DECISION.md": (f"# {MILESTONE_VERSION} release quality decision",),
+    "scripts/real_e2e_reports.py": (f'        "{MILESTONE_VERSION} release quality decision",',),
+}
+
 
 def check_release_metadata():
     from citeweave.release import DISPLAY_VERSION, PYTHON_VERSION
@@ -89,6 +101,10 @@ def check_release_metadata():
     for path in paths:
         content = path.read_text(encoding="utf-8")
         content = content.replace(DISPLAY_VERSION, "local-bounded-candidate")
+        historical = HISTORICAL_MILESTONE_LINES.get(path.relative_to(ROOT).as_posix(), ())
+        content = "\n".join(
+            "historical-milestone-title" if line in historical else line for line in content.splitlines()
+        )
         if path.relative_to(ROOT).as_posix() in FUTURE_EVALUATION_DOCS:
             content = re.sub(r"\bv?0[.]3[.]0\b(?!a\d|-alpha)", "future-evaluation-design", content)
         if obsolete.search(content):

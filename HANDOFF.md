@@ -1,4 +1,39 @@
-# Current task — Semantic Quality Closure & Final E2E Validation (2026-10-17)
+# Current task — Evidence-based quality recovery and conditional release (2026-10-17)
+
+ACTIVE / RELEASE_NO_GO. New Owner request grants independent 200 CNY / 1200
+generation / 200 Judge / 500 logical tasks / at most seven days after first paid
+dispatch. Preserve the existing narrower eight-generation-request task ceiling.
+One ReleaseQualityGrant and hash-chained journal cover all candidates/reconnections;
+never use historical grant balances. Conditional publication requires ALL actual
+GO gates and verified Owner GitHub remote, not engineering test counts.
+
+Inherited worktree is committed at `bdc673e`; working branch is
+`codex/v03-evidence-release-quality`. New private root is
+`.runtime/evaluation/release-quality-20261017/`: exact Owner request,
+worktree-before hashes/patch, actual four-cohort causal baseline and gate protocol.
+Historical33=20 legal finals, repair cohorts31/28/31; latest reuses20 intents.
+Current semantic candidate has no new complete fresh33 result. Human0/Test0.
+
+Owner follow-up requires complete actual evidence delivery without a prescribed
+reviewer count or H1/H2/T1 organization. Continue independent engineering and real
+Development runs. Reuse HUMAN_REVIEW_DELTA_PACK; all planned/failed/raw states,
+exact questions/answers/history/contexts/evidence/Gold/traces must be readable in
+HTML/full MD/JSON/editable decisions CSV, scorecard/attribution, manifest and ZIP,
+with original/extracted browser checks. Decisions are separate actual submissions;
+no automatic Human signature or protected-Test content disclosure.
+
+ADR0060 introduces opt-in application-owned Judge slots plus separate authority.
+Native JSON mode is explicit for the new Judge only. Current focused checks78 PASS;
+baseline restricted9 gates PASS. Historical release-title false positives receive
+exact-line allowances only; active version drift remains a hard failure. No new
+business schema/default activation/publication. At pre-dispatch preparation,
+39 historical containers/25 volumes were observed stopped. Fresh UUID-owned PG/
+Qdrant and local GPU model are started under this root; model ready. Cleanup must
+verify root owner receipts, preserve historical resources, dump new owned evidence,
+remove only proven owned DB/collections and stop owned services. Do not stop merely
+because a phase/report is done. Human/Test cannot be inferred from review materials.
+
+# Previous task — Semantic Quality Closure & Final E2E Validation (2026-10-17)
 
 ENGINEERING_CLOSURE_FROZEN_WITH_AUTHORITY_BLOCK / NO-GO.
 Branch `codex/v03-semantic-quality-closure`, base `992ef18`; exact worktree source

@@ -199,7 +199,19 @@ def paired_interpretation(baseline, request_body, question):
 
 
 def campaign(
-    data, inputs, bindings, drafts, workspace, kb, owner, mapping, ref, *, recovery=False, iteration=None
+    data,
+    inputs,
+    bindings,
+    drafts,
+    workspace,
+    kb,
+    owner,
+    mapping,
+    ref,
+    *,
+    recovery=False,
+    iteration=None,
+    release_budget=None,
 ):
     from real_e2e_scoring import project_mqtt
     from real_e2e_wire import RecordingTransport
@@ -219,6 +231,14 @@ def campaign(
         Store(RUN / "run-01").write("gold-mapping-recovered", mapping)
 
     options = iteration or {}
+    if release_budget is not None and (
+        not recovery
+        or not options.get("primary_only")
+        or not options.get("skip_judge")
+        or options.get("prior_executions")
+        or options.get("reuse_case_ids")
+    ):
+        raise ValueError("fresh_independent_release_execution_required")
     store = Store(RUN / options.get("execution", "execution-01"))
     account = DeepSeekAccounting(ROOT / ".runtime/provider-accounting/static_tokenizers_v41_tokenizer.json")
     config = settings()
@@ -293,7 +313,7 @@ def campaign(
         )
         for path in (directory / "grant.json", previous.path, directory / "run-summary.json"):
             parent_hashes[str(path)] = sha(path)
-    if iteration and not parent_grants:
+    if iteration and not parent_grants and release_budget is None:
         raise BudgetBlocked("campaign_parent_authority_required")
     if sum(p["admitted"] for p in parent_summaries) + len(planned) > 120:
         raise BudgetBlocked("campaign_logical_limit")
@@ -304,6 +324,14 @@ def campaign(
     remaining_yuan = Decimal(50) - sum(
         (Decimal(p["summary"]["reserved_yuan"]) for p in parent_summaries), Decimal(0)
     )
+    if release_budget is not None:
+        prior = release_budget.summary()
+        admitted_tasks = sum(r["kind"] == "TASK_ADMITTED" for r in release_budget.evidence())
+        if admitted_tasks + len(planned) > release_budget.grant.logical_tasks:
+            raise BudgetBlocked("release_quality_logical_limit")
+        remaining_rag = release_budget.grant.rag_calls - prior["rag_calls"]
+        remaining_judge = release_budget.grant.judge_calls - prior["judge_calls"]
+        remaining_yuan = release_budget.grant.max_yuan - Decimal(prior["reserved_yuan"])
     from sqlalchemy import func, select
 
     from citeweave.agent_models import AgentRunRow
@@ -399,6 +427,19 @@ def campaign(
             if p.is_file() and p.suffix in {".py", ".txt"}
         },
     )
+    if release_budget is not None:
+        frozen.update(
+            revision="independent-release-quality-1",
+            dataset_bytes_sha256=digest(data),
+            rubric_sha256=options["rubric_sha256"],
+            owner_ceiling=release_budget.grant.logical_tasks,
+            owner_judge_ceiling=release_budget.grant.judge_calls,
+            total_cny=str(release_budget.grant.max_yuan),
+            deadline_hours=168,
+            authority_root=release_budget.grant.model_dump(mode="json"),
+            actual_owned_database=owner.name,
+        )
+        frozen["agent"]["active_prompt"] = options.get("agent_prompt", "agent-semantic-closure-v1")
     store.write("manifest", frozen)
     store.write("mqtt-scoring-projection", project_mqtt(mapping))
     limits = ExecutionLimits(
@@ -416,7 +457,7 @@ def campaign(
     expires_at = min(
         (g.expires_at for g in parent_grants), default=grant_now + timedelta(hours=24 if recovery else 8)
     )
-    budget = PilotBudget(
+    budget = release_budget or PilotBudget(
         store.root / "budget",
         (RecoveryCampaignGrant if recovery else CampaignGrant)(
             **(
@@ -481,6 +522,8 @@ def campaign(
                     continue
             assert budget.active_case not in admitted and len(admitted) < len(planned)
             admitted.add(budget.active_case)
+            if release_budget is not None:
+                budget.admit_task(budget.active_case, manifest_sha256=digest(frozen))
             group.write(
                 "case-admission",
                 dict(
@@ -502,13 +545,19 @@ def campaign(
                 if case.case_kind == "AGENT":
                     from citeweave.agent_closure import RecoveryClosureTools
 
+                    tools_factory = RecoveryClosureTools if recovery else ClosureTools
+                    if release_budget is not None:
+                        from citeweave.agent_closure import SemanticClosureTools
+
+                        tools_factory = SemanticClosureTools
+
                     runtime = AgentService(
                         retriever=StructuralEvidenceRetriever(model=RecordingGateway()),
                         budget=budget,
                         source_identity=dict(manifest=digest(frozen), head=frozen["head"]),
                         identity_guard=guard,
                         max_tasks=max_agent_rows if recovery else 4,
-                        tools_factory=RecoveryClosureTools if recovery else ClosureTools,
+                        tools_factory=tools_factory,
                         context_profile="a13-2048",
                     )
                     agent_runtime = runtime
@@ -666,7 +715,9 @@ def campaign(
         store.write("task-matrix", rows)
         from real_e2e_scoring import judge_campaign
 
-        if recovery:
+        if options.get("skip_judge"):
+            store.write("judge-not-run", dict(reason="separate_frozen_judge_protocol", planned_calls=0))
+        elif recovery:
             from quality_repair_judge import judge_campaign as recovery_judge
 
             recovery_judge(data, rows, store, budget, account, guard)

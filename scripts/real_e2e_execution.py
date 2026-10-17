@@ -326,6 +326,7 @@ def campaign(
     )
     if release_budget is not None:
         prior = release_budget.summary()
+        release_budget.active_owned_database = owner.name
         admitted_tasks = sum(r["kind"] == "TASK_ADMITTED" for r in release_budget.evidence())
         if admitted_tasks + len(planned) > release_budget.grant.logical_tasks:
             raise BudgetBlocked("release_quality_logical_limit")
@@ -483,6 +484,8 @@ def campaign(
     store.write("grant", budget.grant)
 
     def guard():
+        if release_budget is not None and psutil.virtual_memory().available < 384 * 2**20:
+            raise BudgetBlocked("local_memory_reserve_required")
         if any(sha(Path(name)) != expected for name, expected in parent_hashes.items()):
             raise BudgetBlocked("campaign_parent_identity_drift")
         if any(sha(ROOT / name) != expected for name, expected in frozen["source_files"].items()):

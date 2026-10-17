@@ -349,7 +349,7 @@ def execute_task(
     resolver = EvidenceResolver(selected, workspace_id=workspace, kb_id=kb)
     limits = ExecutionLimits.model_validate(limits)
     with transaction() as db:
-        require_isolated_database(db, budget.grant.owned_database)
+        require_isolated_database(db, getattr(budget, "active_owned_database", budget.grant.owned_database))
         from citeweave.blobs import LocalBlobStore
 
         for binding in selected:
@@ -493,7 +493,9 @@ def execute_task(
         product_runtime_elapsed_ms=runtime_elapsed_ms,
         readback=read.model_dump(mode="json"),
         provider=observed,
-        provider_durable=provider_readback(run.id, budget.grant.owned_database),
+        provider_durable=provider_readback(
+            run.id, getattr(budget, "active_owned_database", budget.grant.owned_database)
+        ),
         component_traces=traces,
         observation_errors=observation_errors,
         local_model_calls=model.observations,
@@ -512,7 +514,7 @@ def execution_identity(campaign_id, budget, dataset_sha256, configuration, bindi
         dataset_sha256=dataset_sha256,
         configuration_sha256=configuration.sha256,
         bindings_sha256=digest([b.model_dump(mode="json") for b in bindings]),
-        owned_database=budget.grant.owned_database,
+        owned_database=getattr(budget, "active_owned_database", budget.grant.owned_database),
     )
 
 

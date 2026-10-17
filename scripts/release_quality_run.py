@@ -37,8 +37,9 @@ from citeweave.evaluation.foundation.judge_slots import SlotJudgeProviderAdapter
 from citeweave.evaluation.foundation.real_evidence import ProductEvidenceBinding, verify_pg_binding
 from citeweave.evaluation.foundation.release_authority import ReleaseQualityBudget, ReleaseQualityGrant
 from citeweave.index import QdrantIndex
-from citeweave.llm import DeepSeekProvider
-from citeweave.provider_accounting import DeepSeekAccounting
+from citeweave.llm import DeepSeekProvider, completion_payload
+from citeweave.operational_trace import safe_error_code
+from citeweave.provider_accounting import ConservativeJsonAccounting
 from citeweave.settings import ROOT, settings
 from citeweave.structural_ingestion import load_published
 
@@ -98,7 +99,9 @@ def judge_reliability(data, rubric, store, budget, count):
     cases = {c.task.id: c for c in data.cases}
     selected = [r for r in rows if r.get("accepted") and not r["case_id"].endswith("quic-reset-directions")]
     assert len(selected) == 30
-    account = DeepSeekAccounting(ROOT / ".runtime/provider-accounting/static_tokenizers_v41_tokenizer.json")
+    account = ConservativeJsonAccounting(
+        ROOT / ".runtime/provider-accounting/static_tokenizers_v41_tokenizer.json"
+    )
     source = {
         str(p.relative_to(ROOT)): sha(p)
         for base in ("src", "scripts", "prompts")
@@ -153,10 +156,50 @@ def judge_reliability(data, rubric, store, budget, count):
             calibration_pairs=0,
         ),
     )
+    preflights = []
+    for item in planned:
+        tid = item["id"]
+        blind = load(store.root / ("blind-" + tid + ".json"))
+        body = completion_payload(
+            [
+                dict(role="system", content=prompt),
+                dict(role="user", content=json.dumps(blind, ensure_ascii=False, separators=(",", ":"))),
+            ],
+            "deepseek-flash",
+            4096,
+        )
+        body["response_format"] = {"type": "json_object"}
+        try:
+            measured = account.measure(body)
+            if measured["input_tokens"] > 160000:
+                raise ValueError("slot_judge_input_reservation_limit")
+            preflights.append(dict(id=tid, passed=True, measurement=measured))
+        except ValueError as exc:
+            preflights.append(dict(id=tid, passed=False, reason=safe_error_code(exc)))
+    store.write("judge-preflight", preflights)
+    if not all(p["passed"] for p in preflights):
+        store.write(
+            "judge-summary",
+            dict(
+                planned=planned,
+                scored=0,
+                denominator=len(planned),
+                stop="presend_preflight_failed_zero_dispatch",
+                calibration_pairs=0,
+            ),
+        )
+        return
+    bound_files = {
+        p.name: sha(p)
+        for p in store.root.glob("*.json")
+        if p.name.startswith(("plan-", "blind-", "reference-"))
+    }
 
     def guard():
         if any(sha(ROOT / name) != value for name, value in source.items()):
             raise ValueError("judge_source_identity_drift")
+        if any(sha(store.root / name) != value for name, value in bound_files.items()):
+            raise ValueError("judge_frozen_input_drift")
         with transaction() as db:
             require_owned_database(db.connection())
         if psutil.virtual_memory().available < 384 * 2**20:
@@ -179,7 +222,7 @@ def judge_reliability(data, rubric, store, budget, count):
                     tid,
                     prompt=prompt,
                     output_limit=4096,
-                    input_limit=32000,
+                    input_limit=160000,
                     guard=guard,
                     provider_factory=lambda **kw: DeepSeekProvider(transport=RecordingTransport(store), **kw),
                     adapter_factory=SlotJudgeProviderAdapter,
@@ -190,7 +233,7 @@ def judge_reliability(data, rubric, store, budget, count):
             )
             item.update(status=result["result"]["status"], result=result)
         except Exception as exc:
-            item.update(status="BLOCKED", error_class=type(exc).__name__)
+            item.update(status="BLOCKED", error_class=type(exc).__name__, safe_reason=safe_error_code(exc))
         if any(s in {"RESERVED", "DISPATCHED", "UNKNOWN"} for s in budget.summary()["states"].values()):
             stop = "unresolved_transport_no_redispatch"
         store.write("outcome-" + tid, item)
@@ -237,6 +280,23 @@ def main():
     config.qdrant_url = load(RUN / "environment-01/qdrant-owned.json")["url"]
     config.blob_root = HISTORY / "run-01/blobs"
     admin = load(RUN / "environment-01/test-admin.json")["CW_TEST_POSTGRES_ADMIN_URL"]
+    if args.generation == "none":
+        data = load_preparation(RUN / "candidate/dataset.json")
+        rubric = Rubric.model_validate(load(CLOSURE / "rubric.json"))
+        with owned_database(admin) as owner:
+            store.write("owner", dict(name=owner.name, oid=owner.oid, marker=owner.marker))
+            store.write(
+                "business-restore-not-run",
+                dict(reason="read_only_historical_output_scoring", new_owned_empty_database=True),
+            )
+            budget = authority(owner, dict(request_sha256=sha(RUN / "owner-request.txt")))
+            try:
+                if args.judge_count:
+                    judge_reliability(data, rubric, store, budget, args.judge_count)
+            finally:
+                store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
+        store.write("database-cleanup", dict(owned_database_removed=True, collections_created=0))
+        return
     dump = HISTORY / "restore-04/database.pgdump"
     snapshots = load(HISTORY / "owned-index-snapshot-01/manifest.json")
     assert len(snapshots) == 8 and sum(r["count"] for r in snapshots) == 7546

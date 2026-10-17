@@ -41,3 +41,20 @@ Migration impact: no business schema, Alembic migration, index rebuild or defaul
 activation. New ignored receipts and an opt-in adapter only. Existing history and
 API/OpenAPI remain unchanged. Rollback selects the previous adapter; new failed
 receipts, admissions and charged reservations must remain preserved.
+
+The first new 30-plan preparation made zero Judge sends: the legacy restricted
+text-pair accountant correctly rejected the native JSON parameter. Those BLOCKED
+positions remain. An explicit JSON accountant now reserves serialized UTF-8 bytes
+plus 2048 (the existing Agent approach), preserving the actual JSON request hash,
+special-token rejection and observed-usage overage lock. It never relabels this
+bound as official exact JSON tokenization. The original accountant still rejects
+response-format extensions. Preflight of all30 fixed bodies found conservative
+reservations23444–117111 input units; output4096 is unchanged. The opt-in Judge
+input reservation cap160000 reflects the accounting method, not added model
+context or increased output to mask identity errors. See
+[JSON mode](https://api-docs.deepseek.com/guides/json_mode/).
+
+Each new isolated restoration binds the same unchanged root grant/journal to its
+actual owned database in the execution receipt. Marker/OID verification remains
+mandatory; the original grant database reference is not rewritten on reconnection.
+No historical grant is widened. Dispatch also checks local available memory.

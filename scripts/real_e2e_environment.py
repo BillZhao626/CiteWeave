@@ -164,7 +164,11 @@ def start():
             result = httpx.get("http://127.0.0.1:18081/health", timeout=2).json()
             if result["status"] == "ready":
                 write(RUN / "model-health.json", result)
-                print("FRESH_PILOT_SERVICES_READY; HISTORICAL_35_STOPPED", flush=True)
+                print(
+                    "FRESH_PILOT_SERVICES_READY; HISTORICAL_STOPPED",
+                    len(before["containers"].splitlines()),
+                    flush=True,
+                )
                 return
         except (httpx.HTTPError, ValueError):
             pass

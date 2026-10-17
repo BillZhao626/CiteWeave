@@ -289,7 +289,9 @@ def main():
     parser.add_argument("--judge-count", type=int, choices=(0, 30), default=0)
     parser.add_argument("--generation", choices=("none", "targeted", "full33"), default="targeted")
     parser.add_argument("--profile", choices=("semantic-v1", "lexical-v1"), default="semantic-v1")
-    parser.add_argument("--agent-profile", choices=("semantic-v1", "bounded-v1"), default="semantic-v1")
+    parser.add_argument(
+        "--agent-profile", choices=("semantic-v1", "bounded-v1", "bounded-v2"), default="semantic-v1"
+    )
     parser.add_argument("--case", action="append", choices=TARGETS)
     args = parser.parse_args()
     if args.case and (args.generation != "targeted" or len(set(args.case)) != len(args.case)):
@@ -474,6 +476,7 @@ def main():
                     served_alias=verified_price["served_alias"],
                     input_reservation_per_phase=100000,
                     bounded_agent_reads=args.agent_profile == "bounded-v1",
+                    agent_profile=args.agent_profile,
                 )
                 if args.generation == "targeted":
                     options["case_ids"] = args.case or list(TARGETS)

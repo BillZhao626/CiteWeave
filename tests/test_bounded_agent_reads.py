@@ -4,10 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from citeweave.agent_closure import BoundedClosureTools, SemanticClosureTools
+from citeweave.agent_closure import BoundedClosureTools, CompleteBoundedClosureTools, SemanticClosureTools
 from citeweave.agent_context import bounded_forward_prefix
 from citeweave.agent_service import AgentService, fingerprint
 from citeweave.conversation_contract import CoreConflict
+from citeweave.settings import ROOT
 
 
 def rows(count=6, *, atoms=20, tokens=100, text="original exact line"):
@@ -64,3 +65,13 @@ def test_new_tool_schema_is_opt_in_and_configuration_binds_actual_wire_schema():
     assert runtime.configuration["tools"] == BoundedClosureTools.tool_revision
     assert runtime.configuration["max_input_tokens"] == 32000
     assert runtime.configuration["max_decisions"] == 4 and runtime.configuration["max_tools"] == 6
+
+
+def test_acquisition_checklist_changes_only_explicit_prompt_not_tools_or_limits():
+    old = (ROOT / "prompts/agent-semantic-closure-v1.txt").read_text("utf8")
+    new = (ROOT / "prompts/agent-bounded-closure-v1.txt").read_text("utf8")
+    assert new.startswith(old) and "every component actually requested" in new
+    assert "cw-primary" not in new and "FIN" not in new[len(old) :]
+    assert CompleteBoundedClosureTools.schemas() == BoundedClosureTools.schemas()
+    assert CompleteBoundedClosureTools.final_answer is BoundedClosureTools.final_answer
+    assert CompleteBoundedClosureTools.prompt_name != BoundedClosureTools.prompt_name

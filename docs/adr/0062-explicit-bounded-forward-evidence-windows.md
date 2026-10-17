@@ -54,3 +54,13 @@ retains the historical factory. Earlier release manifests named RecoveryClosureT
 while actually choosing its SemanticClosureTools subclass; acquisition and final
 validators were identical and the active semantic prompt was correctly recorded.
 New manifests name the actual factory, without rewriting earlier receipts.
+
+Fresh develop-04 one-case Agent probe used three completed Provider requests,
+two search tools and no read tool, then stopped acquisition early. Runtime was
+COMPLETED but FIN/RST mapping remained absent; the new bounded read was NOT_EXERCISED
+and final quality is AI_PROVISIONAL PARTIAL/HUMAN_PENDING. This does not validate
+the tool's actual final consumption. A separate bounded-v2 factory adds a versioned
+question-component acquisition checklist to the existing prompt, with the identical
+tool schemas/validators/decision and request budgets. It directs feasible focused
+acquisition before early stopping and keeps unavailable private operational facts
+as legitimate gaps. No final repair effect is claimed before a fresh real run.

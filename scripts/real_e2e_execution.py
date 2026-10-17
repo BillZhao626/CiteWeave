@@ -86,6 +86,22 @@ class PilotBudget(CampaignBudget):
         return super().reserve(**dict(values, task_id=self.active_case))
 
 
+def release_agent_tools(options):
+    from citeweave.agent_closure import BoundedClosureTools, CompleteBoundedClosureTools, SemanticClosureTools
+
+    profile = options.get("agent_profile") or (
+        "bounded-v1" if options.get("bounded_agent_reads") else "semantic-v1"
+    )
+    factories = {
+        "semantic-v1": SemanticClosureTools,
+        "bounded-v1": BoundedClosureTools,
+        "bounded-v2": CompleteBoundedClosureTools,
+    }
+    if profile not in factories:
+        raise ValueError("release_agent_profile_invalid")
+    return factories[profile]
+
+
 def recover_ingestion(data, bindings, drafts, workspace, kb, jobs, root):
     """At most two existing fenced ingestion retries, never a Provider retry."""
     from citeweave.blobs import LocalBlobStore
@@ -452,11 +468,12 @@ def campaign(
             authority_root=release_budget.grant.model_dump(mode="json"),
             actual_owned_database=owner.name,
         )
-        frozen["agent"]["active_prompt"] = options.get("agent_prompt", "agent-semantic-closure-v1")
-        frozen["agent"]["tools"] = (
-            "BoundedClosureTools" if options.get("bounded_agent_reads") else "SemanticClosureTools"
+        factory = release_agent_tools(options)
+        frozen["agent"].update(
+            active_prompt=factory.prompt_name,
+            tools=factory.__name__,
+            bounded_forward_reads=bool(getattr(factory, "bounded_forward_reads", False)),
         )
-        frozen["agent"]["bounded_forward_reads"] = bool(options.get("bounded_agent_reads"))
     store.write("manifest", frozen)
     store.write("mqtt-scoring-projection", project_mqtt(mapping))
     limits = ExecutionLimits(
@@ -568,13 +585,7 @@ def campaign(
 
                     tools_factory = RecoveryClosureTools if recovery else ClosureTools
                     if release_budget is not None:
-                        from citeweave.agent_closure import BoundedClosureTools, SemanticClosureTools
-
-                        tools_factory = (
-                            BoundedClosureTools
-                            if options.get("bounded_agent_reads")
-                            else SemanticClosureTools
-                        )
+                        tools_factory = release_agent_tools(options)
 
                     runtime = AgentService(
                         retriever=StructuralEvidenceRetriever(model=RecordingGateway()),

@@ -510,3 +510,9 @@ class BoundedClosureTools(SemanticClosureTools):
                     "observed anchors if counters permit. No source quote is clipped."
                 )
         return schemas
+
+
+class CompleteBoundedClosureTools(BoundedClosureTools):
+    """Versioned acquisition checklist, same bounded tools and final protocol."""
+
+    prompt_name = "agent-bounded-closure-v1"

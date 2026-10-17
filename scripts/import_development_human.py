@@ -2,6 +2,8 @@
 
 import argparse
 import csv
+import hashlib
+import io
 import json
 from pathlib import Path
 
@@ -83,7 +85,11 @@ def cohort_metrics(records, imported):
 
 
 def read_csv(path):
-    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+    return parse_csv(Path(path).read_bytes())
+
+
+def parse_csv(raw):
+    with io.StringIO(raw.decode("utf-8-sig"), newline="") as stream:
         reader = csv.DictReader(stream)
         if not reader.fieldnames or len(set(reader.fieldnames)) != len(reader.fieldnames):
             raise ValueError("unique_csv_header_required")
@@ -185,7 +191,10 @@ def main():
     args = parser.parse_args()
     result = verify(args.review)
     packet = load(args.review / "review.json")
-    owner = load(args.owner_attestation)
+    if digest({k: v for k, v in packet.items() if k != "receipt_sha256"}) != result["receipt_sha256"]:
+        raise ValueError("review_changed_after_verification")
+    owner_bytes = args.owner_attestation.read_bytes()
+    owner = json.loads(owner_bytes)
     # This is an externally supplied declaration, not an authentication substitute.
     if (
         owner.get("method") != "HUMAN_OWNER"
@@ -197,11 +206,17 @@ def main():
     owner_policy = ArtifactRef(
         id="owner-release-quality-request", version="20261017", sha256=packet["source_request_sha256"]
     )
-    raw = load(args.submissions)
+    submission_bytes = args.submissions.read_bytes()
+    raw = json.loads(submission_bytes)
     forms = raw if isinstance(raw, list) else [raw]
-    edited = (
-        validate_csv(read_csv(args.review / "human-decisions.csv"), read_csv(args.csv)) if args.csv else None
-    )
+    csv_bytes = args.csv.read_bytes() if args.csv else None
+    original_csv = (args.review / "human-decisions.csv").read_bytes()
+    if (
+        hashlib.sha256(original_csv).hexdigest()
+        != load(args.review / "manifest.json")["members"]["human-decisions.csv"]
+    ):
+        raise ValueError("review_csv_changed_after_verification")
+    edited = validate_csv(parse_csv(original_csv), parse_csv(csv_bytes)) if csv_bytes is not None else None
     records = {r["position_id"]: r for r in packet["records"]}
     imported = {}
     submissions = []
@@ -250,12 +265,17 @@ def main():
         gold_governance="SEPARATE_ACTUAL_GOLD_APPROVAL_REQUIRED",
         release="NO_AUTOMATIC_GO",
         provenance=dict(
-            submissions_byte_sha256=sha(args.submissions),
-            csv_byte_sha256=sha(args.csv) if args.csv else None,
+            submissions_byte_sha256=hashlib.sha256(submission_bytes).hexdigest(),
+            csv_byte_sha256=hashlib.sha256(csv_bytes).hexdigest() if csv_bytes is not None else None,
+            owner_attestation_byte_sha256=hashlib.sha256(owner_bytes).hexdigest(),
             owner_attestation=attestation.model_dump(mode="json"),
         ),
     )
     output.mkdir(parents=True)
+    (output / "raw-submissions.json").write_bytes(submission_bytes)
+    (output / "raw-owner-attestation.json").write_bytes(owner_bytes)
+    if csv_bytes is not None:
+        (output / "raw-human-decisions.csv").write_bytes(csv_bytes)
     (output / "submissions.json").write_bytes(canonical(submissions))
     (output / "owner-attestation.json").write_bytes(canonical(owner))
     (output / "quality-results.json").write_bytes(canonical(report))

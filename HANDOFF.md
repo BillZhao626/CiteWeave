@@ -1,3 +1,48 @@
+# Active continuation — causal retrieval diagnostics and bounded-v2 probe (2026-10-18)
+
+Source57c1056 restricted gates02 ALL9PASS:1632 offline/495 deselected (two historical
+PUBLIC label readers)/74 frontend,2 warnings. Original/extracted review-dev-05
+programmatic/browser21positions1394units1393hashmembers582links external0 PASS.
+Subsequent source edits retain exact raw Human submission/CSV/Owner bytes and guard
+against changed packets between verification/import;22 focused passed. No real
+Human submission, Gold approval or independent Test content was created/opened.
+
+Release-only retrieval stage/SQL-SHA observation is now opt-in at the existing E2E
+seam. It preserves actual exceptions and distinguishes known bounded reasons from
+unknown class-only failures; no parameters or provider bodies. C1 latency's actual
+Core deadline was still69 seconds in the future at failure, so its generic
+`deadline_elapsed` does NOT prove Core deadline exhaustion. Exact old substage is
+NOT_DETERMINED. Do not widen timeouts to hide it.39 observer/budget controls passed.
+
+After the historical grant date expired, mock Agent/transport fixtures use an
+explicit authored mock-only relative-window ReleaseQualityGrant; actual old grants
+and production cutoff validators unchanged. Owned Agent PG current02:19PASS,
+mock Provider only; current01:19SKIPPED because integration switch was omitted,
+retained. These are engineering controls, not real model answer quality.
+
+Facet-mechanism03:18 actual local retrieval calls COMPLETE, Provider0, source/journal
+unchanged, UUID DB and8collections cleaned. Native Pack groups: zero-window all3
+with facets; simultaneous-open support only; stream none; qualified-no-cache regresses
+from bare+qualified to bare; latency controller versus flow tradeoff;0RTT only
+incompatible. Facet quota did not establish a general repair; keep OFF.
+
+Saved-candidate facet rerank03:6 cases x60 actual BGE pairs, own empty migrated UUID
+DB/cleanupPASS, Provider0/rootjournal unchanged. This is not a product Pack/final.
+Top4 groups: cache bare+implementation;0RTT incompatible; latency controller (RRF)/
+none(round-robin); stream none; simultaneous states(round-robin); zero all3.
+Do not call these semantic wins. Setup attempts01(no owned PG) and02(no existing
+schema migration) failed before model HTTP and remain retained with safe failure
+receipts. All authored queries were nonblind Development stimuli, not Interpreter
+outputs. Need stage-aware general repair, not universal concatenation/quota.
+
+Next fresh paid one-case CONNECT bounded-v2 probe under SAME rootgrant, same
+4decisions/6tools/8generation-per-task cap; no new budget. Freeze source before
+probe. Afterward inspect exact actions/observations/final and causal gaps. Keep
+all final33x2/actualHuman/current-aliasJudge30/independentTest/full portable final
+review gates pending. Root audit06 still65gen+60Judge reservations/95COMPLETED/
+30KNOWN_NOT_SENT/21tasks/reserved11.774156CNY/estimate0.82295216/billUNAVAILABLE.
+Own2 services/model stay running; final cleanup selects resumed owner identities.
+
 # Active checkpoint — bound readable Development review (2026-10-17)
 
 ADR0063 adds an explicit nonblind Development Human submission adapter over the

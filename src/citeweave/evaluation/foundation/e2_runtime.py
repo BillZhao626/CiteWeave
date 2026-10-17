@@ -11,7 +11,7 @@ import os
 import re
 import threading
 import time
-from contextlib import aclosing, contextmanager
+from contextlib import aclosing, contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID, uuid4, uuid5
@@ -24,12 +24,13 @@ from citeweave.conversation_contract import Admission, DurableDTO, Scope
 from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
 from citeweave.conversation_runtime import PhasePlan, ProductionRuntime, RuntimePolicy
 from citeweave.costs import maximum_cost
-from citeweave.db import transaction
+from citeweave.db import engine, transaction
 from citeweave.domain import ProviderEventRow, ProviderPhaseRow
 from citeweave.evaluation.foundation.component_observation import observe_components
 from citeweave.evaluation.foundation.contracts import canonical, digest
 from citeweave.evaluation.foundation.e2_budget import BudgetBlocked
 from citeweave.evaluation.foundation.live_observation import RecordingBranches, RecordingGateway
+from citeweave.evaluation.foundation.performance_observation import observe as observe_performance
 from citeweave.evaluation.foundation.real_evidence import EvidenceResolver, verify_pg_binding
 from citeweave.generation_context import observe_context_budget
 from citeweave.llm import DeepSeekProvider, ProviderError
@@ -212,7 +213,7 @@ class ObservingProvider:
 
 
 @contextmanager
-def observe_retrieval(sink):
+def observe_retrieval(sink, *, performance=False):
     """Capture genuine retriever instances without implementing another path.
 
     The factory symbol is patched only during synchronous single-run execution;
@@ -234,18 +235,41 @@ def observe_retrieval(sink):
         def delegated(*a, **kw):
             started = time.perf_counter()
             completed = False
+            observer = None
+            exception = None
             try:
-                result = retrieve(*a, **kw)
-                completed = True
-                return result
-            finally:
-                sink.append(
-                    dict(
-                        retriever=retriever,
-                        elapsed_ms=(time.perf_counter() - started) * 1000,
-                        completed=completed,
-                    )
+                with observe_performance(engine()) if performance else nullcontext() as observer:
+                    result = retrieve(*a, **kw)
+                    completed = True
+                    return result
+            except Exception as exc:
+                reason = str(exc)
+                exception = dict(
+                    error_class=type(exc).__name__,
+                    bounded_reason=reason
+                    if reason
+                    in {
+                        "stage_deadline_exhausted",
+                        "qdrant_stage_timeout",
+                        "branch_cancelled",
+                        "reranker_stage_timeout",
+                    }
+                    else "NOT_AVAILABLE_CLASS_ONLY",
                 )
+                raise
+            finally:
+                observation = dict(
+                    retriever=retriever,
+                    elapsed_ms=(time.perf_counter() - started) * 1000,
+                    completed=completed,
+                )
+                if performance:
+                    observation["performance"] = dict(
+                        stages=observer.stages if observer else [],
+                        calls=observer.calls if observer else [],
+                        exception=exception,
+                    )
+                sink.append(observation)
 
         retriever.retrieve = delegated
         return retriever
@@ -338,6 +362,7 @@ def execute_task(
     provider_factory=DeepSeekProvider,
     model_factory=RecordingGateway,
     reviewed_interpretation=None,
+    capture_retrieval_performance=False,
 ):
     """Run one frozen task exactly once; semantic failure remains in the result."""
     if (store.root / f"admission-{task.id}.json").exists():
@@ -434,7 +459,10 @@ def execute_task(
     started, error = time.perf_counter(), None
     context_budget = []
     try:
-        with observe_retrieval(retrieval), observe_context_budget(context_budget):
+        with (
+            observe_retrieval(retrieval, performance=capture_retrieval_performance),
+            observe_context_budget(context_budget),
+        ):
             runtime.execute(workspace, run)
     except Exception as exc:
         error = execution_error_code(exc)
@@ -503,6 +531,8 @@ def execute_task(
         semantic_scoring="PROVISIONAL_PENDING_HUMAN_REVIEW",
         context_budget=context_budget,
     )
+    if capture_retrieval_performance:
+        record["retrieval_performance"] = [o["performance"] for o in retrieval]
     store.write(f"execution-{task.id}", record)
     return record
 

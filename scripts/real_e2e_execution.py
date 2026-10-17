@@ -465,6 +465,7 @@ def campaign(
             owner_judge_ceiling=release_budget.grant.judge_calls,
             total_cny=str(release_budget.grant.max_yuan),
             deadline_hours=168,
+            retrieval_performance_observation="local-stages-and-sql-sha-v1",
             authority_root=release_budget.grant.model_dump(mode="json"),
             actual_owned_database=owner.name,
         )
@@ -692,6 +693,7 @@ def campaign(
                             pilot=False,
                             guard=guard,
                             reviewed_interpretation=reused,
+                            capture_retrieval_performance=release_budget is not None,
                             provider_factory=lambda: DeepSeekProvider(transport=RecordingTransport(group)),
                         )
                         turns.append(result)

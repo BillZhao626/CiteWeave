@@ -10,19 +10,20 @@ from pathlib import Path
 
 import httpx
 import pytest
+from synthetic_grants import synthetic_campaign_grant
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from real_e2e_execution import PilotBudget, paired_interpretation
 from real_e2e_scoring import MQTT_SHA, margin_label_valid
 from real_e2e_wire import RecordingTransport
 
-from citeweave.evaluation.foundation.e2_budget import BudgetBlocked, CampaignGrant
+from citeweave.evaluation.foundation.e2_budget import BudgetBlocked
 
 
 def budget(tmp_path):
     return PilotBudget(
         tmp_path,
-        CampaignGrant(
+        synthetic_campaign_grant(
             id="test-only",
             manifest_sha256="a" * 64,
             journal_directory=tmp_path,

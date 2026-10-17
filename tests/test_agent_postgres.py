@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from synthetic_grants import synthetic_campaign_grant
 from test_conversation_postgres import isolated_pg as isolated_pg
 from test_conversation_postgres import metadata
 from test_conversation_postgres import pytestmark as pytestmark
@@ -24,13 +25,13 @@ from citeweave.api import create_app
 from citeweave.db import transaction
 from citeweave.domain import ProviderPhaseRow
 from citeweave.evaluation.foundation.database_safety import require_owned_configuration
-from citeweave.evaluation.foundation.e2_budget import CampaignBudget, CampaignGrant
+from citeweave.evaluation.foundation.e2_budget import CampaignBudget
 
 
 def service(tmp_path, responses, *, expired=False):
     workspace, scope = metadata()
     owner = require_owned_configuration()
-    grant = CampaignGrant(
+    grant = synthetic_campaign_grant(
         id="synthetic-a0-" + uuid4().hex,
         manifest_sha256="a" * 64,
         journal_directory=tmp_path / "budget",

@@ -9,9 +9,10 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from pydantic import SecretStr
+from synthetic_grants import synthetic_campaign_grant
 
 from citeweave.evaluation.foundation import e2_runtime as runtime
-from citeweave.evaluation.foundation.e2_budget import BudgetBlocked, CampaignBudget, CampaignGrant
+from citeweave.evaluation.foundation.e2_budget import BudgetBlocked, CampaignBudget
 from citeweave.llm import DeepSeekProvider, ProviderError, completion_payload
 from citeweave.provider_accounting import request_hash, serialize_request
 from citeweave.settings import settings
@@ -27,7 +28,7 @@ class SyntheticAccounting:
 def setup(tmp_path, monkeypatch, handler, *, database="cw_conversation_test_" + "a" * 32):
     monkeypatch.setattr(runtime, "ROOT", tmp_path)
     monkeypatch.setattr(settings(), "deepseek_api_key", SecretStr("synthetic-key-never-sent"))
-    grant = CampaignGrant(
+    grant = synthetic_campaign_grant(
         journal_directory=tmp_path / "journal",
         owned_database=database,
         id="synthetic-transport-only",
@@ -180,6 +181,49 @@ def test_retrieval_observation_returns_identical_product_object_and_result(monke
                 pass
     assert adapter.StructuralRetriever is Original
     assert sink[0]["retriever"] is value and sink[0]["completed"]
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_opt_in_retrieval_performance_retains_exact_failure_and_restores_context(monkeypatch, failed):
+    from sqlalchemy import create_engine
+
+    from citeweave import conversation_evidence_pg as adapter
+    from citeweave.trace import current_trace, stage
+
+    target = create_engine("sqlite://")
+    monkeypatch.setattr(runtime, "engine", lambda: target)
+    result = object()
+
+    class Original:
+        def retrieve(self, *args):
+            with stage("authored_retrieval_stage"):
+                with target.connect() as connection:
+                    assert connection.exec_driver_sql("SELECT 1").scalar() == 1
+                if failed:
+                    raise TimeoutError("stage_deadline_exhausted")
+                return result
+
+    monkeypatch.setattr(adapter, "StructuralRetriever", Original)
+    sink = []
+    try:
+        with runtime.observe_retrieval(sink, performance=True):
+            value = adapter.StructuralRetriever()
+            if failed:
+                with pytest.raises(TimeoutError, match="stage_deadline_exhausted"):
+                    value.retrieve("q", [])
+            else:
+                assert value.retrieve("q", []) is result
+        perf = sink[0]["performance"]
+        assert any(s["name"] == "authored_retrieval_stage" for s in perf["stages"])
+        assert any(c["parameters"] == "NOT_CAPTURED" for c in perf["calls"])
+        assert sink[0]["completed"] is not failed
+        assert current_trace.get() is None and adapter.StructuralRetriever is Original
+        if failed:
+            assert perf["exception"]["bounded_reason"] == "stage_deadline_exhausted"
+        else:
+            assert perf["exception"] is None
+    finally:
+        target.dispose()
 
 
 @pytest.mark.parametrize(

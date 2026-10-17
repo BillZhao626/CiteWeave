@@ -23,19 +23,39 @@ class StructuralEvidenceRetriever:
         self.model = model
         self.branch_query = branch_query
 
-    def retrieve(self, workspace, scope, query):
+    def retrieve(self, workspace, scope, query, *, lexical_hint=None):
         from citeweave.conversations import _scope
 
         # Preserve the existing query admission length/token contracts.
         body = QueryCreate(kb_id=scope.kb_id, question=query, profile="telecom-structural-v1")
         tokens = self.model.query_tokens(query)
+        actual_query, plan = query, None
+        from citeweave.settings import settings
+
+        if settings().structural_lexical_query and lexical_hint:
+            from citeweave.retrieval_planning import LexicalQueryPlan
+
+            plan = LexicalQueryPlan(original_query=query, lexical_hint=lexical_hint)
+            actual_query = plan.lexical_hint
+            # Original admission is still checked above. No token clipping or
+            # silent enlargement of either query contract is permitted.
+            tokens = self.model.query_tokens(actual_query)
         with transaction() as db:
             _scope(db, workspace, scope, current=True)
             snapshot = capture(db, workspace, body, list(scope.version_ids), tokens)
         retriever = StructuralRetriever(snapshot, model=self.model, branch_query=self.branch_query)
-        chunks, _ = retriever.retrieve(query, [str(v) for v in scope.version_ids])
+        chunks, _ = retriever.retrieve(actual_query, [str(v) for v in scope.version_ids])
         if retriever.pack is None:
             raise CoreConflict("structural_evidence_pack_required")
+        if plan is not None:
+            retriever.pack = retriever.pack.model_copy(
+                update=dict(
+                    decisions=[
+                        *retriever.pack.decisions,
+                        dict(reason="lexical_query_plan_v1", plan=plan.model_dump(mode="json")),
+                    ]
+                )
+            )
         return CurrentEvidence(
             snapshot=snapshot,
             pack=retriever.pack,

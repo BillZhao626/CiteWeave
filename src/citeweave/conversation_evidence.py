@@ -31,6 +31,7 @@ from citeweave.conversation_interpretation import (
     InterpretationDraft,
     InterpretationInput,
     InterpretationResult,
+    LexicalInterpretationResult,
     interpret,
 )
 from citeweave.query_evidence import EvidencePack, StructuralSnapshot
@@ -62,7 +63,9 @@ class GenerationContext(DurableDTO):
 
 
 class DocumentaryRetriever(Protocol):
-    def retrieve(self, workspace: UUID, scope: Scope, query: str) -> CurrentEvidence: ...
+    def retrieve(
+        self, workspace: UUID, scope: Scope, query: str, *, lexical_hint: str | None = None
+    ) -> CurrentEvidence: ...
 
 
 class AnswerGenerator(Protocol):
@@ -154,6 +157,8 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
 
 
 def assemble(workspace, run_id, context, decision, evidence, *, max_input_bytes):
+    from citeweave.retrieval_planning import actual_retrieval_query
+
     if decision.mode == "CLARIFY" or not decision.selected_query:
         raise CoreConflict("documentary_query_required")
     validate_evidence(workspace, context.request.scope, evidence)
@@ -161,7 +166,7 @@ def assemble(workspace, run_id, context, decision, evidence, *, max_input_bytes)
     assembled = GenerationContext(
         run_id=run_id,
         original_question=context.request.question,
-        retrieval_query=decision.selected_query,
+        retrieval_query=actual_retrieval_query(decision, evidence.pack),
         interpretation=decision,
         history=history,
         working_state=state,
@@ -243,7 +248,12 @@ def produce(
             raise CoreConflict("conversation_context_overflow")
         return decision.control_result, decision
     with operational_stage("retrieval"):
-        evidence = retriever.retrieve(workspace, context.request.scope, decision.selected_query)
+        if isinstance(decision, LexicalInterpretationResult):
+            evidence = retriever.retrieve(
+                workspace, context.request.scope, decision.selected_query, lexical_hint=decision.lexical_hint
+            )
+        else:
+            evidence = retriever.retrieve(workspace, context.request.scope, decision.selected_query)
     with operational_stage("validation"):
         # Detach mutable adapter objects before exposing a copy to generation.
         evidence = CurrentEvidence.model_validate(evidence.model_dump(mode="json"))

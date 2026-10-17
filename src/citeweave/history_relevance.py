@@ -35,7 +35,11 @@ from citeweave.conversation_history import (
     Rejection,
     select_history,
 )
-from citeweave.conversation_interpretation import InterpretationInput, selected_sources
+from citeweave.conversation_interpretation import (
+    InterpretationInput,
+    LexicalInterpretationDraft,
+    selected_sources,
+)
 from citeweave.interpretation_format import FormatDraft, FormatFact, decode_format
 from citeweave.interpretation_response import record_interpretation_failure
 from citeweave.settings import ROOT, settings
@@ -71,6 +75,21 @@ class RelevanceDraft(FormatDraft):
 
 class RelevanceTurnDraft(RelevanceDraft):
     turn_task: FormatFact
+
+
+class RelevanceLexicalDraft(RelevanceTurnDraft):
+    lexical_hint: str = Field(max_length=120, pattern=r"^[\x20-\x7e]*$")
+
+
+def response_type():
+    contract = settings().interpretation_contract
+    if contract == "relevance-v7":
+        return RelevanceLexicalDraft
+    return (
+        RelevanceTurnDraft
+        if contract in {"relevance-v3", "relevance-v4", "relevance-v5", "relevance-v6"}
+        else RelevanceDraft
+    )
 
 
 class CandidateHistory(DurableDTO):
@@ -151,12 +170,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         scope=context.request.scope.model_dump(mode="json"),
         required=[r.model_dump(mode="json") for r in context.required],
         candidate_history=payload.model_dump(mode="json"),
-        output_schema=(
-            RelevanceTurnDraft
-            if settings().interpretation_contract
-            in {"relevance-v3", "relevance-v4", "relevance-v5", "relevance-v6"}
-            else RelevanceDraft
-        ).model_json_schema(),
+        output_schema=response_type().model_json_schema(),
     )
     prompt_name = "conversation-interpretation-" + settings().interpretation_contract + ".txt"
     if settings().interpretation_contract in {
@@ -165,6 +179,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v4",
         "relevance-v5",
         "relevance-v6",
+        "relevance-v7",
     }:
         value["identity_namespaces"] = dict(
             active_correction_item_ids=[str(e.item.id) for e in payload.working_state if e.active],
@@ -183,10 +198,11 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
             "relevance-v4",
             "relevance-v5",
             "relevance-v6",
+            "relevance-v7",
         }:
             value["task_contract"]["current_instruction_field"] = "turn_task"
             value["task_contract"]["contextual_task_facts_keep_legacy_conflict_guard"] = True
-    if settings().interpretation_contract in {"relevance-v4", "relevance-v5", "relevance-v6"}:
+    if settings().interpretation_contract in {"relevance-v4", "relevance-v5", "relevance-v6", "relevance-v7"}:
         catalogue = []
         for group in payload.groups:
             for source in group.sources:
@@ -246,12 +262,7 @@ def resolve_response(raw: str, *, context: InterpretationInput, candidates: Cand
     try:
         candidates.validate_for(context)
         try:
-            wire = (
-                RelevanceTurnDraft
-                if settings().interpretation_contract
-                in {"relevance-v3", "relevance-v4", "relevance-v5", "relevance-v6"}
-                else RelevanceDraft
-            ).model_validate_json(raw)
+            wire = response_type().model_validate_json(raw)
         except ValidationError as exc:
             raise CoreConflict("interpretation_format_schema") from exc
         chosen = set(wire.relevant_sources)
@@ -296,10 +307,17 @@ def resolve_response(raw: str, *, context: InterpretationInput, candidates: Cand
         # Strip only the declared relevance field; the existing converter and
         # semantic validator still reject unsupported facts/rewrites/corrections.
         draft = decode_format(
-            wire.model_dump_json(exclude={"relevant_sources"}),
+            wire.model_dump_json(exclude={"relevant_sources", "lexical_hint"}),
             final_context,
             turn_tasks=isinstance(wire, RelevanceTurnDraft),
         )
+        if isinstance(wire, RelevanceLexicalDraft):
+            draft = LexicalInterpretationDraft.model_validate(
+                dict(
+                    draft.model_dump(mode="json"),
+                    lexical_hint=wire.lexical_hint,
+                )
+            )
         selected_sources(final_context)
         return final_context, draft, wire
     except ValueError as exc:

@@ -102,6 +102,61 @@ def accept(evidence_case, prepared, *, result=None, delta=None):
     )
 
 
+def test_lexical_query_is_bound_at_real_pg_acceptance_without_rewriting_user_intent(
+    evidence_case, monkeypatch
+):
+    from citeweave.conversation_interpretation import LexicalInterpretationDraft, TextSpan
+    from citeweave.settings import settings
+
+    monkeypatch.setattr(settings(), "structural_lexical_query", True)
+    sample, fixture = evidence_case
+    workspace, conversation_id, body = sample
+    run, context, _, _ = prepare(evidence_case)
+    planned = LexicalInterpretationDraft(
+        topic_relation="shift",
+        dependency="none",
+        turn_task=IntentFact(
+            kind="task", value=body.question, span=TextSpan(start=0, end=len(body.question))
+        ),
+        lexical_hint="receiver acknowledgement rule",
+    )
+    result, decision = produce(
+        workspace,
+        run.id,
+        context,
+        draft=planned,
+        retriever=StructuralEvidenceRetriever(model=FakeModel(), branch_query=fixture.branch),
+        generator=FakeGenerator(),
+        max_input_bytes=131072,
+    )
+    assert decision.selected_query == body.question
+    assert result.trace.selected_query == planned.lexical_hint
+    assert result.answer.citations == [fixture.citation]
+    altered = result.model_copy(deep=True)
+    entry = next(d for d in altered.evidence_pack.decisions if d.get("reason") == "lexical_query_plan_v1")
+    entry["plan"]["original_query"] = "another intent"
+    with pytest.raises(CoreConflict):
+        core.accept(
+            *finish_args(sample, run),
+            altered,
+            StateSnapshot(source_turn_id=run.turn_id, previous_snapshot_id=run.expected_head),
+            delta=decision.delta,
+            interpretation=(context, planned),
+        )
+    accepted = core.accept(
+        *finish_args(sample, run),
+        result,
+        StateSnapshot(source_turn_id=run.turn_id, previous_snapshot_id=run.expected_head),
+        delta=decision.delta,
+        interpretation=(context, planned),
+    )
+    engine().dispose()
+    truth = core.read_run(workspace, conversation_id, "answer")
+    assert truth.run.status == "ACCEPTED" and truth.accepted == accepted
+    assert truth.accepted.result.trace.selected_query == planned.lexical_hint
+    assert truth.accepted.result.answer.citations == [fixture.citation]
+
+
 def test_documentary_real_rag_atomic_readback_and_lost_receipt(evidence_case):
     sample, fixture = evidence_case
     prepared = prepare(evidence_case)

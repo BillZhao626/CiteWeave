@@ -24,8 +24,15 @@ class Settings(BaseSettings):
     structural_fallback_line_continuation: bool = False
     structural_fallback_paragraph_completion: bool = False
     structural_paragraph_budget_order: bool = False
+    structural_lexical_query: bool = False
     interpretation_contract: Literal[
-        "relevance-v1", "relevance-v2", "relevance-v3", "relevance-v4", "relevance-v5", "relevance-v6"
+        "relevance-v1",
+        "relevance-v2",
+        "relevance-v3",
+        "relevance-v4",
+        "relevance-v5",
+        "relevance-v6",
+        "relevance-v7",
     ] = "relevance-v1"
     refusal_protocol: Literal["exact-v1", "terminal-optional-v2"] = "exact-v1"
     model_token: SecretStr = SecretStr("")

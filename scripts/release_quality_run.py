@@ -265,13 +265,20 @@ def main():
     parser.add_argument("--phase", required=True)
     parser.add_argument("--judge-count", type=int, choices=(0, 30), default=0)
     parser.add_argument("--generation", choices=("none", "targeted", "full33"), default="targeted")
+    parser.add_argument("--profile", choices=("semantic-v1", "lexical-v1"), default="semantic-v1")
     args = parser.parse_args()
     if RUN.name != "release-quality-20261017" or not args.phase.replace("-", "").isalnum():
         raise ValueError("explicit_release_quality_root_required")
     out = RUN / args.phase
     out.mkdir()
     store = Store(out)
-    env = load(RUN / "environment-01/verified.json")["resources"]
+    env_root = RUN / "environment-01"
+    if (RUN / "resource-resume-01.json").exists():
+        resume = load(RUN / "resource-resume-01.json")
+        if resume["active_environment"] != "environment-resume-01":
+            raise ValueError("owned_environment_identity_conflict")
+        env_root = RUN / resume["active_environment"]
+    env = load(env_root / "verified.json")["resources"]
     for row in env:
         actual = json.loads(docker("inspect", row["id"]))[0]
         if (
@@ -286,9 +293,9 @@ def main():
         store.write("price-verification", price_identity(response.content))
         assert client.get(settings().model_url + "/health").json()["status"] == "ready"
     config = settings()
-    config.qdrant_url = load(RUN / "environment-01/qdrant-owned.json")["url"]
+    config.qdrant_url = load(env_root / "qdrant-owned.json")["url"]
     config.blob_root = HISTORY / "run-01/blobs"
-    admin = load(RUN / "environment-01/test-admin.json")["CW_TEST_POSTGRES_ADMIN_URL"]
+    admin = load(env_root / "test-admin.json")["CW_TEST_POSTGRES_ADMIN_URL"]
     if args.generation == "none":
         data = load_preparation(RUN / "candidate/dataset.json")
         rubric = Rubric.model_validate(load(CLOSURE / "rubric.json"))
@@ -426,11 +433,15 @@ def main():
                     execution=args.phase + "-generation",
                     primary_only=True,
                     primary_arm=args.phase,
-                    interpretation_contract="relevance-v6",
+                    interpretation_contract="relevance-v7"
+                    if args.profile == "lexical-v1"
+                    else "relevance-v6",
+                    lexical_query=args.profile == "lexical-v1",
                     answer_prompt="answer-semantic-closure-v1",
                     citation_presentation="observed-groups-v1",
                     skip_judge=True,
                     rubric_sha256=digest(rubric),
+                    dataset_file_sha256=sha(candidate),
                 )
                 if args.generation == "targeted":
                     options["case_ids"] = list(TARGETS)

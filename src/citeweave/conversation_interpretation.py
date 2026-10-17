@@ -104,6 +104,11 @@ class InterpretationTurnDraft(InterpretationDraft):
     turn_task: IntentFact
 
 
+class LexicalInterpretationDraft(InterpretationTurnDraft):
+    # Advisory search vocabulary, never an intent fact or permission decision.
+    lexical_hint: str = Field(max_length=120, pattern=r"^[\x20-\x7e]*$")
+
+
 class InterpretationInput(DurableDTO):
     conversation_id: UUID
     turn_id: UUID
@@ -136,6 +141,11 @@ class InterpretationResult(DurableDTO):
 
 class InterpretationTurnResult(InterpretationResult):
     turn_task: IntentFact
+
+
+class LexicalInterpretationResult(InterpretationTurnResult):
+    lexical_revision: Literal["retrieval-lexical-hint-v1"] = "retrieval-lexical-hint-v1"
+    lexical_hint: str = Field(max_length=120, pattern=r"^[\x20-\x7e]*$")
 
 
 class Interpreter(Protocol):
@@ -215,7 +225,11 @@ def interpret(
         draft = interpreter.interpret(context)
     # Validate even injected objects; model_copy is not a validation boundary.
     draft_type = (
-        InterpretationTurnDraft if isinstance(draft, InterpretationTurnDraft) else InterpretationDraft
+        LexicalInterpretationDraft
+        if isinstance(draft, LexicalInterpretationDraft)
+        else InterpretationTurnDraft
+        if isinstance(draft, InterpretationTurnDraft)
+        else InterpretationDraft
     )
     draft = draft_type.model_validate(draft.model_dump(mode="json"))
     if isinstance(draft, InterpretationTurnDraft):
@@ -469,9 +483,14 @@ def interpret(
     )
     all_used = used | {r.target for r in relations}
     result_type = (
-        InterpretationTurnResult if isinstance(draft, InterpretationTurnDraft) else InterpretationResult
+        LexicalInterpretationResult
+        if isinstance(draft, LexicalInterpretationDraft)
+        else InterpretationTurnResult
+        if isinstance(draft, InterpretationTurnDraft)
+        else InterpretationResult
     )
     return result_type(
+        **({"lexical_hint": draft.lexical_hint} if isinstance(draft, LexicalInterpretationDraft) else {}),
         **({"turn_task": draft.turn_task} if isinstance(draft, InterpretationTurnDraft) else {}),
         mode=mode,
         input_mode=input_mode,

@@ -27,6 +27,8 @@ def context_diagnostics_active():
 
 
 def generation_user_content(context):
+    from citeweave.conversation_interpretation import LexicalInterpretationResult
+
     intent = dict(
         authority="contextual_intent_not_evidence",
         original_question=context.original_question,
@@ -39,6 +41,13 @@ def generation_user_content(context):
         history=[h.model_dump(mode="json") for h in context.history],
         working_state=[s.model_dump(mode="json") for s in context.working_state],
     )
+    if (
+        isinstance(context.interpretation, LexicalInterpretationResult)
+        and context.retrieval_query != context.interpretation.selected_query
+    ):
+        intent["validated_query"] = context.interpretation.selected_query
+        intent["actual_retrieval_query"] = context.retrieval_query
+        intent["retrieval_query_role"] = "advisory_search_vocabulary_not_user_intent_or_evidence"
     return (
         json.dumps(intent, ensure_ascii=False, separators=(",", ":"))
         + "\n"

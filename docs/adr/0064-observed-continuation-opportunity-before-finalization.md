@@ -83,3 +83,14 @@ and scope controls plus a provider-free owned source replay that checks the sugg
 anchor, actual read, precise source rows and derived NOT_SENT request budget. Final
 quality still requires actual model consumption, full33x2, real Human and independent
 Test under their existing access boundaries.
+
+Actual compact-prompt probe develop-07 (source54c5afb):3requests/2searchesOK,
+91actual visible evidence rows, AI_PROVISIONAL PARTIAL. Frames and mapping improved;
+FIN half-close conditions and RST mapping remain incomplete. No read occurred, so
+whole-read fallback was not exercised. The raw stop cites the unfinished FIN line
+after its first12 distinct citations. Version1 capped all citations before checking
+eligibility, allowing complete/background citations to consume the anchor budget.
+Version2 filters actual visible nonterminal cited anchors first, then caps those at12;
+the actual database lookup limit, single opportunity and finite loop are unchanged.
+Controls cover long complete/unknown prefixes and the unchanged12 eligible-anchor
+cap. This is a general selection-bound correction, not a Gold/case-term rule.

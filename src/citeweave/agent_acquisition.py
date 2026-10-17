@@ -13,7 +13,7 @@ from citeweave.schemas import QueryCreate
 from citeweave.structural_repository import StructuralRepository, capture
 from citeweave.trace import bounded_stage
 
-REVISION = "observed-continuation-opportunity-v1"
+REVISION = "observed-continuation-opportunity-v2"
 
 
 def continuation_hint(workspace, scope, candidates, visible_ids):
@@ -101,14 +101,14 @@ class ContinuationOpportunity:
         if decisions_remaining < 2 or tools_remaining < 1 or getattr(self, "guidance_offered", False):
             return None
         by_label = {c.label: c for c in self.citations.values() if c.label in self.visible_labels}
-        labels = list(dict.fromkeys(re.findall(r"\[(E[1-9][0-9]*)\]", raw)))[:12]
+        labels = dict.fromkeys(re.findall(r"\[(E[1-9][0-9]*)\]", raw))
         candidates = [
             by_label[label]
             for label in labels
             if label in by_label
             and by_label[label].span.quote.rstrip()
             and by_label[label].span.quote.rstrip()[-1] not in ".!?;。！？；"
-        ]
+        ][:12]
         hint = continuation_hint(
             self.workspace, self.scope, candidates, {str(c.evidence_id) for c in by_label.values()}
         )

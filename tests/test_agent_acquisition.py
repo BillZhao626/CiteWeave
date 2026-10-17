@@ -87,6 +87,37 @@ def test_final_slot_and_exhausted_tool_budget_never_add_an_iteration(monkeypatch
     )
 
 
+def test_finished_or_unknown_prefix_citations_do_not_consume_anchor_read_bound(monkeypatch):
+    tools = Tools()
+    for i in range(2, 15):
+        c = citation("Already complete sentence.", label=f"E{i}")
+        tools.citations[f"finished-{i}"] = c
+        tools.visible_labels.add(c.label)
+    seen = []
+
+    def metadata(workspace, scope, candidates, visible):
+        seen.append(candidates)
+        return hint(tools) if candidates else None
+
+    monkeypatch.setattr(module, "continuation_hint", metadata)
+    raw = " ".join(f"[E{i}]" for i in range(2, 15)) + " [E999] incomplete [E1]"
+    assert tools.acquisition_feedback(raw, step=1, decisions_remaining=2, tools_remaining=4)
+    assert seen == [[tools.c]]
+
+
+def test_only_twelve_eligible_anchors_reach_published_metadata(monkeypatch):
+    tools = Tools()
+    for i in range(2, 17):
+        c = citation("Unfinished condition", label=f"E{i}")
+        tools.citations[f"unfinished-{i}"] = c
+        tools.visible_labels.add(c.label)
+    seen = []
+    monkeypatch.setattr(module, "continuation_hint", lambda w, s, cs, ids: seen.append(cs))
+    raw = " ".join(f"[E{i}]" for i in range(1, 17))
+    assert tools.acquisition_feedback(raw, step=1, decisions_remaining=2, tools_remaining=4) is None
+    assert len(seen[0]) == 12
+
+
 def test_cross_version_metadata_denied_before_database_contact():
     c = citation()
     with pytest.raises(CoreConflict, match="agent_version_denied"):

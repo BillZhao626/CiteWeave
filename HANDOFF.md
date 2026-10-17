@@ -1,4 +1,25 @@
-# Active continuation — measured whole-read fallback (2026-10-18)
+# Active continuation — eligible continuation anchors (2026-10-18)
+
+Develop-07 source54c5afb:3 actual requests/2searchesOK/0reads, COMPLETED;
+AI_PROVISIONAL PARTIAL (frames/mappingPASS, FIN/RSTPARTIAL), not full success.
+Compact prompt permits91 actual visible rows; no Gold substitution. Whole-read
+fallback remains unexercised by this model. Raw stop cites unfinished FIN E81 after
+the first12 distinct citations; version1 capped before eligibility screening and
+missed it. Version2 screens visible nonterminal cited anchors first, caps12 actual
+metadata candidates, keeps one opportunity/4decisions/6tools/8taskrequests.
+21 focused PASS, lint/format PASS. Exact C7 source snapshot and full trace replay
+PASS; UUID DB/8collections cleanupPASS. ai-review-notes-14 binds real output.
+
+Provider-free outline-screen-03: six actual questions and final-target C1 queries,
+published verified heading metadata, local E5/BGE, no Gold. Own migrated empty PG
+removed, Provider0, source/rootjournal unchanged. Useful zero-window/SYN-SENT/cache
+headings appear, but stream concurrency and0RTTHTTP settings are not universally
+ranked correctly; no default activation or quality claim. Attempts01(query embedding
+contract wrongly used for document batch) and02(missing saved branch-query field)
+failed and remain retained. Next fresh bounded-v3 develop-08 after source freeze;
+all final33x2/Human/Test/publication gates remain pending.
+
+# Earlier continuation — measured whole-read fallback (2026-10-18)
 
 Develop-06 source0d4c57e: fresh CONNECT4model requests/6toolsOK (3search3read),
 COMPLETED but AI_PROVISIONAL FAIL: all four requested conclusions withheld.

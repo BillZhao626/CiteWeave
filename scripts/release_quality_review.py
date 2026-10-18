@@ -94,7 +94,13 @@ def raw_model_outputs(row):
     return result
 
 
-def collect_release_records():
+def collect_release_records(*, execution_names=None):
+    selected = None if execution_names is None else tuple(execution_names)
+    if selected is not None and (not selected or len(set(selected)) != len(selected)):
+        raise ValueError("explicit_unique_execution_delta_required")
+    available = {p.name for p in RUN.glob("*-generation") if (p / "manifest.json").exists()}
+    if selected is not None and not set(selected) <= available:
+        raise ValueError("execution_delta_manifest_missing")
     causal = load(RUN / "causal-baseline.json")
     causal.pop("full_actual_rows")
     causal["full_actual_rows_file"] = "historical/causal-baseline.json"
@@ -175,6 +181,8 @@ def collect_release_records():
             judge_batches.append((jp.parent, load(jp), load(summary_path)))
     records = []
     for directory in sorted(RUN.glob("*-generation")):
+        if selected is not None and directory.name not in selected:
+            continue
         if not (directory / "manifest.json").exists():
             continue
         manifest = load(directory / "manifest.json")
@@ -353,6 +361,13 @@ def collect_release_records():
     return dict(
         revision="release-quality-human-review-delta-2",
         records=records,
+        review_scope=dict(
+            kind="ALL_CAPTURED_EXECUTIONS" if selected is None else "EXPLICIT_COMPLETE_EXECUTION_DELTA",
+            selected_executions=sorted({r["execution_name"] for r in records}),
+            planned_positions=len(records),
+            excluded_execution_names=sorted(available - set(selected)) if selected is not None else [],
+            boundary="All planned states in each selected manifest are included, independent of acceptance/quality. A delta does not replace or rescore the separately verified full33 pair review.",
+        ),
         owner_decisions=(ROOT / "docs/OWNER_E2E_DECISIONS_20261017.md").read_text("utf8"),
         rubric=rubric.model_dump(mode="json"),
         source_request_sha256=byte_sha(RUN / "owner-request.txt"),
@@ -427,6 +442,14 @@ def collect_release_records():
                 "judge-current-final02-01-process-terminal.json",
                 "resource-review-final-01.json",
                 "budget-audit-13.json",
+                "budget-audit-14.json",
+                "develop-11-invocation.json",
+                "develop-11-process-terminal.json",
+                "develop-11-actual-audit.json",
+                "develop-11/database-cleanup.json",
+                "develop-11/index-cleanup.json",
+                "develop-11-generation/rag-browser-result.json",
+                "resource-review-final-02.json",
                 "final-validation-01/database-cleanup.json",
                 "final-validation-02/database-cleanup.json",
                 "final-validation-02/index-cleanup.json",
@@ -459,7 +482,7 @@ def collect_release_records():
     )
 
 
-def export_release(out):
+def export_release(out, *, execution_names=None):
     """Render the existing Delta Pack fields; formal Human imports stay external."""
     import csv
     import html
@@ -473,7 +496,7 @@ def export_release(out):
     out = Path(out).resolve()
     if out.exists() or not out.is_relative_to(RUN):
         raise ValueError("fresh_private_review_directory_required")
-    packet = collect_release_records()
+    packet = collect_release_records(execution_names=execution_names)
     out.mkdir()
     (out / LOCATORS).write_bytes(canonical(packet["native_locator_catalog"]))
     (out / "records").mkdir()
@@ -630,6 +653,7 @@ def export_release(out):
         [
             "# CiteWeave 完整实际答案审核包\n",
             "AI_PROVISIONAL / HUMAN_PENDING / RELEASE_NO_GO。每个执行分母独立，未接受草稿不替代用户实际答案。\n",
+            "审核范围：" + json.dumps(packet["review_scope"], ensure_ascii=False) + "\n",
             "Receipt SHA256: " + receipt + "\n",
             "[结构化 JSON](review.json) · [可编辑审核 CSV](human-decisions.csv) · [质量记分卡](quality-scorecard.md)\n",
         ],
@@ -1061,6 +1085,7 @@ def export_release(out):
         + receipt
         + "\n\n完整主质量成功率、方面正确率、语义支持率：HUMAN_PENDING。没有正式 Human 提交，不能把 AI 建议或工程通过计作人工成绩。独立 Test：NOT_RUN。\n\n"
     )
+    scorecard += "\n审核范围与缺失说明：\n" + mdblock(packet["review_scope"])
     scorecard += mdblock(summaries)
     scorecard += "\n|指标|分子 / 分母或状态|\n|---|---|\n"
     scorecard += "|正式完整任务成功率|HUMAN_PENDING；正式提交0|\n"
@@ -1133,7 +1158,9 @@ def export_release(out):
         + style
         + "</style><h1>CiteWeave 完整实际答案审核</h1><p>AI_PROVISIONAL / HUMAN_PENDING / RELEASE_NO_GO。Gold、实际模型上下文与用户实际答案分别保留。</p><small>Receipt SHA256: "
         + receipt
-        + "</small><details><summary>已确认 D1–D5 / R1–R5 Owner 决议全文</summary><pre>"
+        + "</small><p>本包范围："
+        + html.escape(packet["review_scope"]["kind"])
+        + "；已选执行全部计划位置均展示，包括失败；增量包不替代既有完整33题审核。</p><details><summary>已确认 D1–D5 / R1–R5 Owner 决议全文</summary><pre>"
         + html.escape(packet["owner_decisions"])
         + "</pre></details><small>"
         + '</small><nav><a href="review.md">完整 Markdown</a> · <a href="review.json">完整 JSON</a> · <a href="human-decisions.csv">可编辑人工 CSV</a> · <a href="quality-scorecard.md">质量记分卡</a> · <a href="bad-case-attribution.md">因果归属</a> · <a href="native-locators.json">完整共享坐标</a> · <a href="manifest.json">Hash manifest</a></nav><div class="toolbar">'

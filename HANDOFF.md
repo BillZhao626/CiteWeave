@@ -1,4 +1,54 @@
-# Active continuation — opt-in conjunct grouping and v10, local matrix complete (2026-10-18)
+# Active continuation — v3 fresh3 executed and complete delta delivered (2026-10-19)
+
+00:10 productpaidHEADa6f7eb28705017e9fcc43ae471b806a841f14fb0 (c38dd68+newprompt
+LFnormalization), exact424guardedsourcesunchanged. develop11 genuinelyfresh3
+originalsingles controlstream/RTT/keydiscard:3ACCEPTED,6ProviderCOMPLETE,noresend,
+AI1PASS2PARTIAL,Human0/Test0. Keydiscard fulltiming+recoverystatePASS supported
+actual9001+9002; RTTcap/minRTT correct butlargestnewcorestillmissing/PARTIAL;
+controlSETTINGS/second/closecorrect butDATAindependentrule+flowcreditSHOULDmissing.
+Newv10actualwire3/3formatpassed,noredundantlexical_hint,notgeneralformatclosure.
+Bothprompt/groupingchanged, freshE2Enotsinglefactor. Actualaudit3/54citations,
+0rawdisplaydifferences/0missingobserver. ReadonlyactualPG/API/browser3PASS.
+ownUUIDDB/eightindexes removed, historicaldumpSHAunchanged. Sourceguardterminal0.
+
+Samegrant cumulative106logical284gen90Judge/344COMPLETE30KNOWN_NOT_SENT/39pilot;
+reservation31.003412CNY/invoiceUNAVAILABLE; budgetaudit14. No newJudge. Original
+finalpair28/33then32/33/GateAFAIL unchanged; no substitution by3/3sample.
+reportdocs/V030_NAVIGATION_V3_FRESH_SMOKE_REPORT.md; all3AIboundnotes22 immutable.
+
+Complete existingDeltaPack review-dev08-delta VERIFIED,3planned/213editableunits/
+1008hashmembers/97relativeLinks/original+extractedprogram+actualbrowserPASS,
+external0; desktop/mobileAIinspectedNOTHuman. Receipt
+bf44ae9d3ae42ea74681801910782795ad2f01253da2a68933d376c990496af4, ZIP
+798716086bd4553a40c1b5d596538497b68af8b2ee4cac8b15103856674c2ebf.
+Proof review-dev08-delivery-verification01. New optional execution_names filter
+exportsallplannedstatesperselectedmanifest,notacceptancefilter; ADR0072/37focused
+reviewcontractsPASS. Separateverified103positionreview07 unchanged. BrowserQA
+first08attemptfailed assumedBLOCKEDoptioninallpacks; fixedchooseactualpresent
+state, rerunsPASS/logretained. No oldartifactrewritten.
+
+Gates15 frozenprepaidall9PASS1725offline495deselected(2protected)/74frontend/2warn.
+Gates16 postdeliveryall9PASS1728offline495deselected/74frontend/2warn. Current
+ownUUIDDB0/collections0/model18081absent/root2stopped/historical39unchanged/
+all41stopped27volumesretained/DesktopLEFT_RUNNING: resource-review-final02.
+No livepaid/localretrievalexportprocess required. Currentrootgrant activeexpires
+Oct24, no oldbalanceorgrantreuse. Ownedenv05/modelowner05 lastusednowSTOPPED;
+restartneedsfreshimmutableenv/modelreceipts,verifyactualports/exactPID/create/cmd.
+
+Next boundedgeneralrepair: actual6-unitcountoftenuses<6realanchors/headroom;
+RTTfullconditionunitrank10lostcountlimit. Private futureunique-anchor selector
+proposal evidence_selection_unique_anchors.py.proposed.txt allows<=12complete
+derivedunits/<=6actualrowanchors ONLYexplicitseed-onlyprofile; keeps64seedatoms/
+3200chars1024proxy/96finalatoms6400chars2048proxy. Defaultselect_evidence unchanged.
+22syntheticcontrolsPASS (oldselectiontests+newcap/anchor/byte/token/forgery tests).
+Firstproposaledgetestexpectedsame rejectionreasonwhenbothcapsmet; corrected
+expectation preservestruebound, failedattemptretained. NOT INSTALLED, noactual
+retrieval/generation; no improvementclaim. Needexplicitv4profile/docs/contracts/
+actualpairedretrieval then newfrozenpaidE2E. Advisoryroutefalseexclusion/literal
+table/metadata/Agentfailurepaths remainseparatecauses. Human/Test unavailable
+notengineeringblocker; nopublication/defaultactivation/businessmigration.
+
+# Earlier continuation — opt-in conjunct grouping and v10, local matrix complete (2026-10-18)
 
 23:48 latest local HEAD2954613 plus uncommitted opt-in source/docs/tests. Review07
 delivery remains VERIFIED and immutable, Human0/Test0/RELEASE_NO_GO. New ADR0070

@@ -1,3 +1,44 @@
+# Active continuation — review09 and bounded original-query diagnostic complete (2026-10-19)
+
+00:52 latestcommit3f64d58 deliversv4actual4review. ProductpaidHEAD5948082/source424
+unchanged. Review09receipt dcf6f17428752f174da87ac860f1330a3738b949848bba33bdeb92b5fae6b6dc
+ZIP35d8c4dbee29355ccad97f11c38254befb6d9b5ba923cef2e7ef2352cb43c017;
+all4planned274units1116hashes103links/original+extractedprogram/browserPASS,
+AIvisualNOTHuman; priorfull07and08ZIPunchanged. Gates18all9PASS1738offline495
+excluded(incl2protected)/74frontend/2dependencywarnings; reviewrepro-onlysource
+change. Reportdocs/V030_NAVIGATION_V4_FRESH_SMOKE_REPORT.md. No newpaidrequests.
+
+Additional original-scope-recall-diagnostic06 completed4/4 existingglobalDense/
+BM25only usingunchangedactualdevelop12targetquestions+authorizedsnapshots; all8
+READY7546childrenverified, Provider0/BGENOT_RUN/PackNOT_BUILT/GeneratorNOT_SENT.
+Privateattempt05UUIDserializationerror afterfirstactualrecall,partialJSONretained,
+firstexportNOT_AVAILABLE andother3NOT_RUNexplicit; correctednewattempt06done0FAIL.
+Sourcebytesunchanged/rootjournalexactunchanged. Afterterminal exposedreference
+counts(globalraw/globalRRF20/savednavraw/actualPack):control2/0/4/4 of4;RTT3/0/3/3
+of4;key2/1/2/2 of2;zero0/0/4/4 of4. No addedcompleteGoldrange, notsemanticscores;
+controlOwnerDATAextra andzeroGenerationomissionremain despite4/4referencecounts.
+NewRTTglobalcandidatesincludecapcomment/pseudocode butnotcompleteMUSTnormative
+clause. Do NOT installblindglobaloriginalquestionfallback. Differentqueries/pools
+notfixedbudgetablation. Next BETTERcausalcontrol: SAMEactualEnglishfocusedqueries
+node-memberfiltered vsallauthorizedsnapshotbindings, unchanged40branch/20pool/
+60totalBGE/6actualanchors/byteatomtokenbounds, truthfullydistinctobservations.
+RTTQ2actual askscap afterconfirmedhandshake butaliasN10=4.6ExplicitCorrectionfor
+DelayedAcknowledgments,not5.3. No Gold-createdqueries. Needbroaderfairallocation
+controls before newprofile/freezerun. OriginalglobalfallbackNOTIMPLEMENTED.
+Reportdocs/V030_ORIGINAL_SCOPE_RECALL_DIAGNOSTIC.md; sourceassessment06+terminal.
+
+CURRENT STOPPED: resource-review-final04 ownUUIDDB0collections0/modelowner07
+matchedstopped/18081absent/root2stopped/historical39exactunchanged/all41stopped/
+27volumesretained/DesktopLEFT_RUNNING. Environment-resume07/modelowner07 lastused,
+not06. Nextstartupmustfreshreceipt08andverifyports/modelidentities. Rootsamegrant
+110logical294generation90Judge354COMPLETE30KNOWN_NOT_SENT39pilot/reserved31.611830
+CNYinvoiceUNAVAILABLE. active-statecheckpoint11rewrittencurrentonly;oldfullstate
+archivedactive-state-before-checkpoint11. Human0/TestNOT_RUN/noentryOwnerconfirmed,
+no reask/noengineeringblocker. Originalfullpair28then32of33/GateAFAILunchanged.
+No proddefaults/businessschema/publication; goalactive. For futureprivatecontrols
+load8ProductEvidenceBindings fromactualmanifest insteadofhugeingestionJSON ifhash-
+boundidentitymatches; retainrealPG/READY/index/payload/sourceverification unchanged.
+
 # Active continuation — v4 fresh4 complete and review09 verified (2026-10-19)
 
 PaidHEAD5948082b82221037511e74b13b4341c908a7e52a; develop12 terminalexit0,

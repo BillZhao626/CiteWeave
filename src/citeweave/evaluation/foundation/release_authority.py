@@ -34,7 +34,19 @@ class ReleaseQualityBudget(CampaignBudget):
 
     @staticmethod
     def _states(rows):
-        return CampaignBudget._states([r for r in rows if r["kind"] != "TASK_ADMITTED"])
+        return CampaignBudget._states(
+            [r for r in rows if r["kind"] not in {"TASK_ADMITTED", "FINAL_COHORT_ADMITTED"}]
+        )
+
+    def register_final_cohort(self, cohort):
+        from citeweave.evaluation.foundation.release_validation import register_final_cohort
+
+        return register_final_cohort(self, cohort)
+
+    def reserve_final_agent(self, *, cohort_id, **values):
+        from citeweave.evaluation.foundation.release_validation import reserve_final_agent
+
+        return reserve_final_agent(self, cohort_id=cohort_id, **values)
 
     def reserve(self, **values):
         if not values.get("judge") and self.active_case is not None:

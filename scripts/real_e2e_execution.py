@@ -323,6 +323,16 @@ def campaign(
         ):
             raise ValueError("finite_original_task_subset_required")
         planned = [(arm, cid) for arm, cid in planned if cid in subset]
+    if options.get("final_validation") and (
+        release_budget is None
+        or not options.get("primary_only")
+        or options.get("case_ids")
+        or options.get("prior_executions")
+        or options.get("reuse_case_ids")
+        or len(planned) != 33
+        or {cid for _, cid in planned} != set(tasks)
+    ):
+        raise ValueError("final_validation_requires_complete_fresh_development33")
     reuse_ids = set(options.get("reuse_case_ids", []))
     if reuse_ids and (not options.get("primary_only") or not reuse_ids <= tasks.keys()):
         raise ValueError("bounded_single_intent_reuse_plan_required")
@@ -485,7 +495,6 @@ def campaign(
             tools=factory.__name__,
             bounded_forward_reads=bool(getattr(factory, "bounded_forward_reads", False)),
         )
-    store.write("manifest", frozen)
     store.write("mqtt-scoring-projection", project_mqtt(mapping))
     limits = ExecutionLimits(
         input_tokens_per_phase=options.get("input_reservation_per_phase", 32000),
@@ -497,6 +506,38 @@ def campaign(
         context_max_bytes=65536,
     )
     store.write("execution-limits", limits)
+    final_cohort_id = None
+    if options.get("final_validation"):
+        from citeweave.evaluation.foundation.release_validation import (
+            FinalCohortTask,
+            FinalValidationCohort,
+            final_candidate_identity,
+        )
+
+        frozen["execution_limits"] = limits.model_dump(mode="json")
+        candidate = final_candidate_identity(frozen)
+        final_cohort_id = primary_arm
+        frozen["validation_lane"] = dict(
+            kind="FINAL_VALIDATION",
+            cohort_id=final_cohort_id,
+            candidate_sha256=digest(candidate),
+            same_root_grant=True,
+            fresh_interpretation=True,
+        )
+        cohort = FinalValidationCohort(
+            cohort_id=final_cohort_id,
+            candidate_sha256=digest(candidate),
+            execution_manifest_sha256=digest(frozen),
+            tasks=tuple(
+                FinalCohortTask(task_id=arm + ":" + cid, execution_class=tasks[cid]["execution_class"])
+                for arm, cid in planned
+            ),
+        )
+        store.write("final-cohort-plan", cohort)
+        store.write("final-candidate-identity", candidate)
+    store.write("manifest", frozen)
+    if final_cohort_id is not None:
+        release_budget.register_final_cohort(cohort)
     grant_now = datetime.now(timezone.utc)
     issued_at = min((g.issued_at for g in parent_grants), default=grant_now)
     expires_at = min(
@@ -606,6 +647,7 @@ def campaign(
                         max_tasks=max_agent_rows if recovery else 4,
                         tools_factory=tools_factory,
                         context_profile="a13-2048",
+                        final_validation_cohort=final_cohort_id,
                     )
                     agent_runtime = runtime
                     request = AgentRequest.model_validate(

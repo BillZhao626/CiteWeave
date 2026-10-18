@@ -92,11 +92,18 @@ class AgentService:
         identity_guard=None,
         tools_factory=None,
         context_profile=False,
+        final_validation_cohort=None,
     ):
         self.retriever, self.budget = retriever, budget
         self.provider = provider or DeepSeekFunctions()
         self.source_identity, self.max_tasks = source_identity, max_tasks
         self.identity_guard = identity_guard or (lambda: None)
+        self.final_validation_cohort = final_validation_cohort
+        if final_validation_cohort is not None:
+            from citeweave.evaluation.foundation.release_authority import ReleaseQualityBudget
+
+            if not isinstance(budget, ReleaseQualityBudget):
+                raise ValueError("final_agent_release_authority_required")
         from citeweave.agent_context import context_revision
 
         self.prompt_revision = context_revision(context_profile)
@@ -121,6 +128,8 @@ class AgentService:
             price_revision=RATE_CARD,
             campaign=fingerprint(budget.grant.model_dump(mode="json")),
         )
+        if final_validation_cohort is not None:
+            self.configuration["final_validation_cohort"] = final_validation_cohort
         if context_profile:
             from citeweave.agent_context import REVISION, context_schemas
 
@@ -422,14 +431,17 @@ class AgentService:
         def before_send():
             nonlocal reserved, dispatched
             self.identity_guard()
-            self.budget.reserve(
+            reservation = dict(
                 call_id=call_id,
                 task_id=str(identity),
                 request_sha256=h,
                 input_tokens=inputs,
                 output_tokens=self.output_tokens,
-                pilot=True,
             )
+            if self.final_validation_cohort is None:
+                self.budget.reserve(**reservation, pilot=True)
+            else:
+                self.budget.reserve_final_agent(cohort_id=self.final_validation_cohort, **reservation)
             reserved = True
             with transaction() as db:
                 self._row(db, workspace, identity, active=True, owner=owner)

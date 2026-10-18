@@ -1,4 +1,31 @@
-# Active continuation — actual navigation09 failures and unit candidate (2026-10-18)
+# Active continuation — freeze full fresh validation candidate (2026-10-18)
+
+Develop10 at e3dd754 terminal exit0: all6 actual tasks ACCEPTED,19new generation
+Provider COMPLETE; source419bytehashes unchanged, ownedUUID DB/eight-index cleanup
+PASS and actual readonly PGbrowser6PASS. AIreview17 is5PARTIAL1FAIL, not a quality
+pass: stream IDs wrongly0/2 rather than2/6; cache implementation caveat omitted;
+other necessary-aspect gaps retained. Full original outputs remain immutable.
+Root37logical/113generation+60Judge reservations,143COMPLETE30KNOWN_NOT_SENT,
+39pilot, reserved14.826070CNY/estimate1.07342444CNY/invoiceUNAVAILABLE. Same grant.
+
+ADR0068 implements the genuine full33 FINAL_VALIDATION lane in the same journal,
+no pilot reset/new allowance. Only admitted four Agent tasks with exact manifest
+can use it; all cumulative limits/expiry/eight-per-task/UNKNOWN stops remain.
+59 focused authority/Agent tests PASS. Gates10:1691offline/495deselected,74frontend,
+eight checks PASS and one formatting FAIL, fixed; gates11 fresh confirmation in
+progress. Current-output Judge30 binds actual final rows/model requests, retains
+all source states and first-partition limitations; no historical substitution.
+
+Next: commit exact source, snapshot it and execute two wholly fresh fixed33 using
+navigation-v2/bounded-v3 under same candidate identity; no guarded code edits
+between runs, no old intent reuse. Known semantic failures are not hidden or
+treated as accepted quality. Then current actual-output Judge, full portable
+review, all necessary aspects/actual histories/Agent traces, and D3 invalid
+sender-Gold scoring exclusion in the versioned review adapter. Human0/Test0,
+RELEASE_NO_GO. No publication/business migration/default activation. Owned root
+services remain live and needed; final exact owned cleanup/stop still required.
+
+# Earlier continuation — actual navigation09 failures and unit candidate (2026-10-18)
 
 Develop09 source452980e actually executed6exposed Development tasks:4ACCEPTED,
 1UNKNOWN(cache Interpreter extra field),1BLOCKED(stream T2extra field/targetnotrun).

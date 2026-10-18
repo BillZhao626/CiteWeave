@@ -11,6 +11,7 @@ import shutil
 import subprocess
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import httpx
@@ -39,7 +40,7 @@ from citeweave.evaluation.foundation.release_authority import ReleaseQualityBudg
 from citeweave.index import QdrantIndex
 from citeweave.llm import DeepSeekProvider, completion_payload
 from citeweave.operational_trace import safe_error_code
-from citeweave.provider_accounting import ConservativeJsonAccounting
+from citeweave.provider_accounting import ConservativeJsonAccounting, request_hash
 from citeweave.settings import ROOT, settings
 from citeweave.structural_ingestion import load_published
 
@@ -116,12 +117,43 @@ def authority(owner, source):
     return ReleaseQualityBudget(RUN / "budget", grant)
 
 
-def judge_reliability(data, rubric, store, budget, count):
+def judge_reliability(data, rubric, store, budget, count, *, output_source=None):
     prompt = (ROOT / "prompts/evaluation-judge-slots-v1.txt").read_text("utf8")
-    rows = load(HISTORY / "execution-03/task-matrix.json")
+    source_binding = dict(
+        kind="HISTORICAL_ACTUAL_OUTPUT", matrix=str(HISTORY / "execution-03/task-matrix.json")
+    )
+    bound_outputs = {}
+    if output_source is not None:
+        output_source = output_source.resolve()
+        if not output_source.is_relative_to(RUN.resolve()) or output_source.name != "task-matrix.json":
+            raise ValueError("judge_final_output_source_required")
+        manifest_path = output_source.parent / "manifest.json"
+        manifest = load(manifest_path)
+        if manifest.get("validation_lane", {}).get("kind") != "FINAL_VALIDATION":
+            raise ValueError("judge_output_not_final_validation")
+        if manifest["dataset_canonical_sha256"] != digest(data) or manifest["rubric_sha256"] != digest(
+            rubric
+        ):
+            raise ValueError("judge_final_scoring_identity_mismatch")
+        bound_outputs = {str(p): sha(p) for p in (output_source, manifest_path)}
+        source_binding = dict(
+            kind="CURRENT_FROZEN_FINAL_ACTUAL_OUTPUT",
+            matrix=str(output_source),
+            matrix_sha256=sha(output_source),
+            manifest_sha256=sha(manifest_path),
+            validation_lane=manifest["validation_lane"],
+        )
+    rows = load(output_source or HISTORY / "execution-03/task-matrix.json")
     cases = {c.task.id: c for c in data.cases}
-    selected = [r for r in rows if r.get("accepted") and not r["case_id"].endswith("quic-reset-directions")]
-    assert len(selected) == 30
+    if output_source is None:
+        selected = [
+            r for r in rows if r.get("accepted") and not r["case_id"].endswith("quic-reset-directions")
+        ]
+        assert len(selected) == 30
+    else:
+        from citeweave.evaluation.foundation.release_validation import select_final_judge_rows
+
+        selected = select_final_judge_rows(rows, manifest, count)
     account = ConservativeJsonAccounting(
         ROOT / ".runtime/provider-accounting/static_tokenizers_v41_tokenizer.json"
     )
@@ -135,12 +167,58 @@ def judge_reliability(data, rubric, store, budget, count):
     for row in selected[:count]:
         plan = review_plan(data, cases[row["case_id"]], row, rubric, prompt)
         raw = plan.model_dump(mode="json")
-        actual, removed = geometry_projection(list(plan.judge_input.authorized_excerpts))
+        if output_source is not None and "view" not in row:
+            actual_context = list(plan.judge_input.authorized_excerpts)
+            for turn in row.get("turns", []):
+                if turn["task_id"] != row["case_id"]:
+                    continue  # Prior model context is not automatically final-model context.
+                for provider in turn.get("provider", []):
+                    if provider["purpose"] != "generation" or provider["status"] != "COMPLETED":
+                        continue
+                    request_path = (
+                        output_source.parent
+                        / row["arm"]
+                        / row["case_id"]
+                        / ("request-" + provider["call_id"] + ".json")
+                    )
+                    body = load(request_path)
+                    if request_hash(body) != provider["request_sha256"]:
+                        raise ValueError("judge_actual_generator_request_identity")
+                    bound_outputs[str(request_path)] = sha(request_path)
+                    actual_context.append(
+                        dict(
+                            role="ACTUAL_GENERATOR_REQUEST",
+                            task_id=turn["task_id"],
+                            request_sha256=provider["request_sha256"],
+                            request=body,
+                        )
+                    )
+            actual_context.append(
+                dict(
+                    role="ACTUAL_EXECUTED_TURNS_NOT_IMPLIED_CURRENT_MODEL_CONTEXT",
+                    turns=[
+                        dict(
+                            task_id=t["task_id"],
+                            status=t["status"],
+                            question=t["readback"]["turn"]["request"]["question"],
+                            actual_accepted_text=(t["readback"].get("accepted") or {})
+                            .get("result", {})
+                            .get("text"),
+                        )
+                        for t in row.get("turns", [])
+                    ],
+                )
+            )
+            raw["judge_input"]["authorized_excerpts"] = actual_context
+        else:
+            actual_context = list(plan.judge_input.authorized_excerpts)
+        actual, removed = geometry_projection(actual_context)
         raw["judge_input"]["authorized_excerpts"] = actual
         raw["judge_input"]["evidence"].update(version="geometry-elided-1", sha256=digest(actual))
         raw["judge_input"]["prompt"].update(id="slot-semantic-judge", version="1")
         plan = ReviewPlan.model_validate(raw)
-        batch = partition_plan(plan)[0]
+        partitions = partition_plan(plan)
+        batch = partitions[0]
         blind = slot_judge_request(batch, rubric, prompt_text=prompt)
         # Bound reference pages only. Never substitute these for actual context.
         blind["source_reference"] = {
@@ -167,6 +245,9 @@ def judge_reliability(data, rubric, store, budget, count):
                 status="NOT_RUN",
                 plan_sha256=digest(batch),
                 source_ids=cases[row["case_id"]].task.source_ids,
+                actual_output_row_sha256=digest(row),
+                partition_count=len(partitions),
+                scope="FIRST_PARTITION_STRUCTURAL_RELIABILITY_NOT_WHOLE_TASK_CERTIFICATION",
             )
         )
     store.write(
@@ -175,7 +256,20 @@ def judge_reliability(data, rubric, store, budget, count):
             planned=planned,
             source_files=source,
             protocol="slots-v1",
-            historical_outputs=True,
+            historical_outputs=output_source is None,
+            source_output_binding=source_binding,
+            source_statuses=[
+                dict(case_id=r["case_id"], status=r["status"], accepted=r.get("accepted", False))
+                for r in rows
+            ],
+            excluded_scoring_boundaries=[
+                dict(
+                    case_id=r["case_id"],
+                    reason="D3_GOLD_QUESTION_DIRECTION_MISMATCH_NO_SENDER_GOLD_ON_ORIGINAL",
+                )
+                for r in rows
+                if r["case_id"].endswith("quic-reset-directions")
+            ],
             calibration_pairs=0,
         ),
     )
@@ -219,6 +313,8 @@ def judge_reliability(data, rubric, store, budget, count):
     }
 
     def guard():
+        if any(sha(Path(name)) != value for name, value in bound_outputs.items()):
+            raise ValueError("judge_actual_output_identity_drift")
         if any(sha(ROOT / name) != value for name, value in source.items()):
             raise ValueError("judge_source_identity_drift")
         if any(sha(store.root / name) != value for name, value in bound_files.items()):
@@ -279,6 +375,7 @@ def judge_reliability(data, rubric, store, budget, count):
             stop=stop,
             calibration_pairs=0,
             semantic_certification="NOT_CERTIFIED",
+            source_output_binding=source_binding,
         ),
     )
 
@@ -299,9 +396,15 @@ def main():
         default="semantic-v1",
     )
     parser.add_argument("--case", action="append", choices=TARGETS)
+    parser.add_argument("--final-validation", action="store_true")
+    parser.add_argument("--judge-source", type=Path)
     args = parser.parse_args()
     if args.case and (args.generation != "targeted" or len(set(args.case)) != len(args.case)):
         raise ValueError("unique_targeted_case_subset_required")
+    if args.final_validation and (args.generation != "full33" or args.case):
+        raise ValueError("final_validation_requires_fresh_full33")
+    if args.judge_source and (args.generation != "none" or not args.judge_count):
+        raise ValueError("explicit_frozen_output_judge_only_phase_required")
     if RUN.name != "release-quality-20261017" or not args.phase.replace("-", "").isalnum():
         raise ValueError("explicit_release_quality_root_required")
     out = RUN / args.phase
@@ -344,7 +447,9 @@ def main():
             budget = authority(owner, dict(request_sha256=sha(RUN / "owner-request.txt")))
             try:
                 if args.judge_count:
-                    judge_reliability(data, rubric, store, budget, args.judge_count)
+                    judge_reliability(
+                        data, rubric, store, budget, args.judge_count, output_source=args.judge_source
+                    )
             finally:
                 store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
         store.write("database-cleanup", dict(owned_database_removed=True, collections_created=0))
@@ -489,6 +594,7 @@ def main():
                     input_reservation_per_phase=100000,
                     bounded_agent_reads=args.agent_profile == "bounded-v1",
                     agent_profile=args.agent_profile,
+                    final_validation=args.final_validation,
                 )
                 if args.generation == "targeted":
                     options["case_ids"] = args.case or list(TARGETS)

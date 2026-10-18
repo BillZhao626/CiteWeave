@@ -36,7 +36,7 @@ TRANSIENT = {
 }
 
 
-def qdrant_branch(binding, snapshot, branch, query, cancelled):
+def qdrant_branch(binding, snapshot, branch, query, cancelled, *, member_ids=None):
     if cancelled.is_set():
         raise TimeoutError("branch_cancelled")
     timeout = network_timeout(8)
@@ -47,6 +47,10 @@ def qdrant_branch(binding, snapshot, branch, query, cancelled):
         artifact_id=binding.artifact_id,
         unit_kind="structural_child",
     )
+    if member_ids is not None and (
+        not member_ids or len(member_ids) > 512 or len(set(member_ids)) != len(member_ids)
+    ):
+        raise ValueError("navigation_branch_membership_bound")
     client = QdrantClient(
         url=settings().qdrant_url,
         timeout=timeout,
@@ -61,6 +65,7 @@ def qdrant_branch(binding, snapshot, branch, query, cancelled):
             query=query,
             query_filter=qm.Filter(
                 must=[qm.FieldCondition(key=k, match=qm.MatchValue(value=v)) for k, v in scope.items()]
+                + ([qm.HasIdCondition(has_id=list(member_ids))] if member_ids is not None else [])
             ),
             limit=40,
             with_payload=True,

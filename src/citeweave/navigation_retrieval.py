@@ -1,0 +1,270 @@
+"""Opt-in published-node recall, independently ranked routes and unchanged Pack limits."""
+
+import math
+import threading
+import time
+from typing import Any
+from uuid import UUID
+
+from qdrant_client import models as qm
+from sqlalchemy import select
+
+from citeweave.context_tokens import ContextTokenizer
+from citeweave.db import transaction
+from citeweave.domain import ChildSpanRow, RetrievalChildRow, StructureNodeRow
+from citeweave.evaluation.foundation.contracts import digest as structured_digest
+from citeweave.evidence import digest
+from citeweave.evidence_selection import select_evidence
+from citeweave.index import child_payload
+from citeweave.model_client import ModelGateway
+from citeweave.navigation_contract import NavigationCandidate, NavigationSelection
+from citeweave.query_evidence import StructuralSnapshot
+from citeweave.retrieval import BM25Encoder, fuse_rrf
+from citeweave.settings import settings
+from citeweave.structural_contract import QUERY_CONTRACT
+from citeweave.structural_repository import StructuralRepository
+from citeweave.structural_retrieval import qdrant_branch
+from citeweave.trace import bounded_stage, stage
+
+
+def interleave(rankings):
+    result = []
+    for rank in range(max(map(len, rankings), default=0)):
+        for ranking in rankings:
+            if rank < len(ranking) and ranking[rank] not in result:
+                result.append(ranking[rank])
+    return result
+
+
+def node_members(snapshot, selection):
+    """Revalidate locator identity; original clauses may own partitioned children."""
+    catalogue = selection.catalogue
+    if (
+        catalogue.workspace_id != UUID(snapshot.workspace_id)
+        or catalogue.scope.kb_id != UUID(snapshot.kb_id)
+        or catalogue.bindings != tuple(snapshot.bindings)
+    ):
+        raise ValueError("navigation_snapshot_conflict")
+    offered = {n.alias: n for n in catalogue.nodes}
+    members = {}
+    with transaction() as db:
+        for route in selection.routes:
+            if route.alias in members:
+                continue
+            locator = offered[route.alias]
+            binding = snapshot.bindings[locator.source_index]
+            node = db.get(StructureNodeRow, locator.node_id)
+            if (
+                not node
+                or str(node.artifact_id) != binding.artifact_id
+                or node.kind != locator.kind
+                or node.number != locator.number
+                or node.title != locator.title
+                or node.confidence != "VERIFIED_RULE"
+                or structured_digest(node.content_ids) != locator.content_ids_sha256
+            ):
+                raise ValueError("navigation_node_identity_mismatch")
+            rows = list(
+                db.scalars(
+                    select(RetrievalChildRow.id)
+                    .join(ChildSpanRow, ChildSpanRow.child_id == RetrievalChildRow.id)
+                    .where(
+                        RetrievalChildRow.artifact_id == node.artifact_id,
+                        RetrievalChildRow.version_id == UUID(binding.version_id),
+                        ChildSpanRow.version_id == UUID(binding.version_id),
+                        ChildSpanRow.evidence_id.in_([UUID(i) for i in node.content_ids]),
+                    )
+                    .distinct()
+                    .order_by(RetrievalChildRow.id)
+                    .limit(513)
+                )
+            )
+            # Never silently search only a source prefix. Unsupported oversized
+            # routes fail before model/vector work; caller can offer a finer node.
+            if len(rows) > 512:
+                raise ValueError("navigation_node_membership_limit")
+            if not rows:
+                raise ValueError("navigation_node_no_indexed_members")
+            members[route.alias] = (binding, tuple(str(i) for i in rows))
+    return members
+
+
+class NavigationRetriever:
+    def __init__(self, snapshot, *, selection, model=None, branch_query=qdrant_branch):
+        self.snapshot = StructuralSnapshot.model_validate(snapshot)
+        self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
+        self.model = model or ModelGateway()
+        self.branch_query = branch_query
+        self.repository = StructuralRepository(self.snapshot)
+        self.pack = None
+        self.candidates = []
+        self.route_observations = []
+        self.selection_order = []
+
+    def retrieve(self, question, version_ids):
+        if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:
+            raise ValueError("query_snapshot_versions_mismatch")
+        if not self.selection.routes:
+            raise ValueError("navigation_routes_required")
+        with bounded_stage(25), stage("navigation_retrieval", revision="published-node-queries-v1"):
+            started = time.monotonic()
+            builds = self.repository.builds()
+            membership = node_members(self.snapshot, self.selection)
+            binding_spent = time.monotonic() - started
+            all_hits: list[tuple[Any, Any]] = []
+            pools: list[list[str]] = []
+            for ordinal, route in enumerate(self.selection.routes, 1):
+                binding, allowed = membership[route.alias]
+                tokens = self.model.query_tokens(route.query)
+                with bounded_stage(5):
+                    dense = self.model.embed([route.query], query=True, contract=QUERY_CONTRACT)[0]
+                sparse = BM25Encoder(**builds[binding.version_id]).query_vector(route.query)
+                observation = dict(
+                    route_id=f"Q{ordinal}",
+                    alias=route.alias,
+                    query=route.query,
+                    index=binding.index_name,
+                    allowed_ids=list(allowed),
+                    query_tokens=tokens,
+                    branches=[],
+                    rrf_pool=[],
+                    bge=None,
+                )
+                self.route_observations.append(observation)
+                orders = []
+                with bounded_stage(8):
+                    for branch, vector in (
+                        ("dense", dense),
+                        ("bm25", qm.SparseVector(indices=sparse.indices, values=sparse.values)),
+                    ):
+                        hits = (
+                            self.branch_query(
+                                binding, self.snapshot, branch, vector, threading.Event(), member_ids=allowed
+                            )
+                            if branch != "bm25" or sparse.indices
+                            else []
+                        )
+                        if len(hits) > 40 or len({str(h.id) for h in hits}) != len(hits):
+                            raise ValueError("navigation_branch_bound")
+                        if any(str(h.id) not in allowed or not math.isfinite(h.score) for h in hits):
+                            raise ValueError("navigation_branch_scope")
+                        orders.append([str(h.id) for h in hits])
+                        all_hits.extend((binding, h) for h in hits)
+                        observation["branches"].append(
+                            dict(
+                                branch=branch,
+                                query_vector=vector.model_dump(mode="json")
+                                if isinstance(vector, qm.SparseVector)
+                                else vector,
+                                hits=[
+                                    dict(id=str(h.id), rank=i, score=h.score, payload=h.payload)
+                                    for i, h in enumerate(hits, 1)
+                                ],
+                            )
+                        )
+                observation["rrf_pool"] = [i for i, _ in fuse_rrf(orders)][:20]
+                pools.append(observation["rrf_pool"])
+            started = time.monotonic()
+            children = self.repository.children({str(h.id) for _, h in all_hits})
+            for binding, hit in all_hits:
+                c = children[str(hit.id)]
+                expected = child_payload(
+                    dict(
+                        id=str(hit.id),
+                        artifact_id=str(c["row"].artifact_id),
+                        version_id=str(c["row"].version_id),
+                        span_ids=c["span_ids"],
+                        membership_hash=c["row"].membership_hash,
+                        text_hash=c["row"].text_hash,
+                        parent_node_id=str(c["row"].parent_node_id),
+                    ),
+                    dict(
+                        unit_kind=binding.unit_kind,
+                        artifact_id=binding.artifact_id,
+                        index_profile_hash=binding.index_profile_hash,
+                        embedding_identity=binding.embedding_identity,
+                        bm25_hash=binding.bm25_hash,
+                    ),
+                    dict(
+                        workspace_id=self.snapshot.workspace_id,
+                        kb_id=self.snapshot.kb_id,
+                        version_id=binding.version_id,
+                    ),
+                )
+                if hit.payload != expected:
+                    raise ValueError("navigation_hit_identity_mismatch")
+            pool = list(dict.fromkeys(i for ids in pools for i in ids))
+            atoms = self.repository.atoms({e for i in pool for e in children[i]["span_ids"]})
+            for i in pool:
+                text = "\n".join(atoms[e].text for e in children[i]["span_ids"])
+                if text != children[i]["row"].retrieval_text or digest(text) != children[i]["row"].text_hash:
+                    raise ValueError("child_text_membership_mismatch")
+            binding_spent += time.monotonic() - started
+            rankings: list[list[str]] = []
+            with bounded_stage(10), stage("navigation_bge", pair_limit=60):
+                for obs, ids in zip(self.route_observations, pools, strict=True):
+                    if not ids:
+                        rankings.append([])
+                        continue
+                    response = self.model.structural_rerank(
+                        obs["query"], [children[i]["row"].retrieval_text for i in ids]
+                    )
+                    if (
+                        response["body_tokens"] != [children[i]["row"].token_counts["bge"] for i in ids]
+                        or response["bge_query"] != obs["query_tokens"]["bge_query"]
+                        or response["e5_input"] != obs["query_tokens"]["e5_input"]
+                        or len(response["scores"]) != len(ids)
+                        or any(not math.isfinite(s) for s in response["scores"])
+                    ):
+                        raise ValueError("reranker_token_accounting")
+                    obs["bge"] = response
+                    scores = dict(zip(ids, response["scores"], strict=True))
+                    rankings.append(sorted(ids, key=lambda i: (-scores[i], i)))
+                    obs["bge_order"] = rankings[-1]
+            from types import SimpleNamespace
+
+            self.selection_order = interleave(rankings)
+            candidates = {
+                i: SimpleNamespace(
+                    document_id=children[i]["binding"].document_id,
+                    selection_reason="not_selected",
+                    seed_rank=None,
+                )
+                for i in pool
+            }
+            with bounded_stage(2 - binding_spent):
+                chunks, self.pack = select_evidence(
+                    self.selection_order,
+                    candidates,
+                    {i: children[i] for i in pool},
+                    self.repository,
+                    ContextTokenizer(self.model),
+                    seed_atoms=atoms,
+                    fallback_line_continuation=settings().structural_fallback_line_continuation,
+                    fallback_paragraph_completion=settings().structural_fallback_paragraph_completion,
+                    paragraph_budget_order=settings().structural_paragraph_budget_order,
+                )
+            self.candidates = [
+                NavigationCandidate(
+                    candidate_id=i,
+                    document_id=children[i]["binding"].document_id,
+                    version_id=str(children[i]["row"].version_id),
+                    artifact_id=str(children[i]["row"].artifact_id),
+                    parent_id=str(children[i]["row"].parent_node_id),
+                    evidence_ids=children[i]["span_ids"],
+                    selection_reason=candidates[i].selection_reason
+                    if i in candidates
+                    else "outside_route_pool",
+                    seed_rank=candidates[i].seed_rank if i in candidates else None,
+                )
+                for i in children
+            ]
+            self.pack.decisions.append(
+                dict(
+                    reason="published_node_queries_v1",
+                    selection=self.selection.model_dump(mode="json"),
+                    selection_order=self.selection_order,
+                    ranking="Per-query BGE, rank round robin; raw scores are not compared across queries",
+                )
+            )
+            return chunks, self.candidates

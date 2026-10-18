@@ -39,11 +39,15 @@ class RecordingBranches:
         self.observations = []
         self.lock = threading.Lock()
 
-    def __call__(self, binding, snapshot, branch, query, cancelled):
+    def __call__(self, binding, snapshot, branch, query, cancelled, *, member_ids=None):
         started = time.perf_counter()
         row = dict(index=binding.index_name, branch=branch, status="FAILED")
         try:
-            hits = qdrant_branch(binding, snapshot, branch, query, cancelled)
+            if member_ids is None:
+                hits = qdrant_branch(binding, snapshot, branch, query, cancelled)
+            else:
+                row["member_ids"] = list(member_ids)
+                hits = qdrant_branch(binding, snapshot, branch, query, cancelled, member_ids=member_ids)
             row.update(
                 status="COMPLETED",
                 hits=[

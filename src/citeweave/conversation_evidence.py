@@ -64,7 +64,13 @@ class GenerationContext(DurableDTO):
 
 class DocumentaryRetriever(Protocol):
     def retrieve(
-        self, workspace: UUID, scope: Scope, query: str, *, lexical_hint: str | None = None
+        self,
+        workspace: UUID,
+        scope: Scope,
+        query: str,
+        *,
+        lexical_hint: str | None = None,
+        navigation=None,
     ) -> CurrentEvidence: ...
 
 
@@ -248,12 +254,25 @@ def produce(
             raise CoreConflict("conversation_context_overflow")
         return decision.control_result, decision
     with operational_stage("retrieval"):
-        if isinstance(decision, LexicalInterpretationResult):
+        query = decision.selected_query
+        if query is None:
+            raise CoreConflict("documentary_query_required")
+        from citeweave.conversation_interpretation import NavigationInterpretationResult
+
+        if isinstance(decision, NavigationInterpretationResult):
             evidence = retriever.retrieve(
-                workspace, context.request.scope, decision.selected_query, lexical_hint=decision.lexical_hint
+                workspace,
+                context.request.scope,
+                query,
+                lexical_hint=decision.lexical_hint,
+                navigation=decision.navigation,
+            )
+        elif isinstance(decision, LexicalInterpretationResult):
+            evidence = retriever.retrieve(
+                workspace, context.request.scope, query, lexical_hint=decision.lexical_hint
             )
         else:
-            evidence = retriever.retrieve(workspace, context.request.scope, decision.selected_query)
+            evidence = retriever.retrieve(workspace, context.request.scope, query)
     with operational_stage("validation"):
         # Detach mutable adapter objects before exposing a copy to generation.
         evidence = CurrentEvidence.model_validate(evidence.model_dump(mode="json"))

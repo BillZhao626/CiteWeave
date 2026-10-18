@@ -227,9 +227,10 @@ def observe_retrieval(sink, *, performance=False):
     if not _retrieval_lock.acquire(blocking=False):
         raise ValueError("e2_concurrent_runtime_observation_forbidden")
     original = adapter.StructuralRetriever
+    original_navigation = adapter.NavigationRetriever
 
-    def factory(*args, **kwargs):
-        retriever = original(*args, **kwargs)
+    def factory(*args, constructor=original, **kwargs):
+        retriever = constructor(*args, **kwargs)
         retrieve = retriever.retrieve
 
         def delegated(*a, **kw):
@@ -275,7 +276,14 @@ def observe_retrieval(sink, *, performance=False):
         return retriever
 
     try:
-        with patch.object(adapter, "StructuralRetriever", factory):
+
+        def navigation_factory(*args, **kwargs):
+            return factory(*args, constructor=original_navigation, **kwargs)
+
+        with (
+            patch.object(adapter, "StructuralRetriever", factory),
+            patch.object(adapter, "NavigationRetriever", navigation_factory),
+        ):
             yield
     finally:
         _retrieval_lock.release()
@@ -486,11 +494,19 @@ def execute_task(
             if generations:
                 generation_wire = store.root / f"request-{generations[0]['call_id']}.json"
                 messages = json.loads(generation_wire.read_bytes())["messages"]
-            component = observe_components(
-                retriever.snapshot,
-                retriever.candidates,
-                retriever.pack,
-                resolver,
+            from citeweave.evaluation.foundation.navigation_observation import observe_navigation
+            from citeweave.navigation_retrieval import NavigationRetriever
+
+            observer_call = (
+                observe_navigation if isinstance(retriever, NavigationRetriever) else observe_components
+            )
+            observer_args = (
+                (retriever, resolver)
+                if isinstance(retriever, NavigationRetriever)
+                else (retriever.snapshot, retriever.candidates, retriever.pack, resolver)
+            )
+            component = observer_call(
+                *observer_args,
                 configuration=configuration,
                 trace_ref=task.id,
                 generation_messages=messages,
@@ -533,6 +549,19 @@ def execute_task(
     )
     if capture_retrieval_performance:
         record["retrieval_performance"] = [o["performance"] for o in retrieval]
+    navigation_traces = [
+        dict(
+            selection=o["retriever"].selection.model_dump(mode="json"),
+            actual_routes=o["retriever"].route_observations,
+            selection_order=o["retriever"].selection_order,
+            candidates=[c.model_dump(mode="json") for c in o["retriever"].candidates],
+            completed=o["completed"],
+        )
+        for o in retrieval
+        if hasattr(o["retriever"], "route_observations")
+    ]
+    if navigation_traces:
+        record["navigation_traces"] = navigation_traces
     store.write(f"execution-{task.id}", record)
     return record
 

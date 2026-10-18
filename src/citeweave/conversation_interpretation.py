@@ -35,6 +35,7 @@ from citeweave.conversation_history import (
     reduce_state,
     within,
 )
+from citeweave.navigation_contract import NavigationSelection
 
 FactKind = Literal["topic", "task", "entity", "constraint", "document", "version", "time", "negation"]
 
@@ -109,6 +110,10 @@ class LexicalInterpretationDraft(InterpretationTurnDraft):
     lexical_hint: str = Field(max_length=120, pattern=r"^[\x20-\x7e]*$")
 
 
+class NavigationInterpretationDraft(LexicalInterpretationDraft):
+    navigation: NavigationSelection
+
+
 class InterpretationInput(DurableDTO):
     conversation_id: UUID
     turn_id: UUID
@@ -146,6 +151,10 @@ class InterpretationTurnResult(InterpretationResult):
 class LexicalInterpretationResult(InterpretationTurnResult):
     lexical_revision: Literal["retrieval-lexical-hint-v1"] = "retrieval-lexical-hint-v1"
     lexical_hint: str = Field(max_length=120, pattern=r"^[\x20-\x7e]*$")
+
+
+class NavigationInterpretationResult(LexicalInterpretationResult):
+    navigation: NavigationSelection
 
 
 class Interpreter(Protocol):
@@ -225,13 +234,20 @@ def interpret(
         draft = interpreter.interpret(context)
     # Validate even injected objects; model_copy is not a validation boundary.
     draft_type = (
-        LexicalInterpretationDraft
+        NavigationInterpretationDraft
+        if isinstance(draft, NavigationInterpretationDraft)
+        else LexicalInterpretationDraft
         if isinstance(draft, LexicalInterpretationDraft)
         else InterpretationTurnDraft
         if isinstance(draft, InterpretationTurnDraft)
         else InterpretationDraft
     )
     draft = draft_type.model_validate(draft.model_dump(mode="json"))
+    if (
+        isinstance(draft, NavigationInterpretationDraft)
+        and draft.navigation.catalogue.scope != context.request.scope
+    ):
+        raise CoreConflict("navigation_interpretation_scope")
     if isinstance(draft, InterpretationTurnDraft):
         task = draft.turn_task
         if task.kind != "task" or task.source is not None or task.state_item_id is not None:
@@ -483,13 +499,16 @@ def interpret(
     )
     all_used = used | {r.target for r in relations}
     result_type = (
-        LexicalInterpretationResult
+        NavigationInterpretationResult
+        if isinstance(draft, NavigationInterpretationDraft)
+        else LexicalInterpretationResult
         if isinstance(draft, LexicalInterpretationDraft)
         else InterpretationTurnResult
         if isinstance(draft, InterpretationTurnDraft)
         else InterpretationResult
     )
     return result_type(
+        **({"navigation": draft.navigation} if isinstance(draft, NavigationInterpretationDraft) else {}),
         **({"lexical_hint": draft.lexical_hint} if isinstance(draft, LexicalInterpretationDraft) else {}),
         **({"turn_task": draft.turn_task} if isinstance(draft, InterpretationTurnDraft) else {}),
         mode=mode,

@@ -38,10 +38,12 @@ from citeweave.conversation_history import (
 from citeweave.conversation_interpretation import (
     InterpretationInput,
     LexicalInterpretationDraft,
+    NavigationInterpretationDraft,
     selected_sources,
 )
 from citeweave.interpretation_format import FormatDraft, FormatFact, decode_format
 from citeweave.interpretation_response import record_interpretation_failure
+from citeweave.navigation_contract import NavigationRoute, NavigationSelection
 from citeweave.settings import ROOT, settings
 
 
@@ -81,8 +83,14 @@ class RelevanceLexicalDraft(RelevanceTurnDraft):
     lexical_hint: str = Field(max_length=120, pattern=r"^[\x20-\x7e]*$")
 
 
+class RelevanceNavigationDraft(RelevanceLexicalDraft):
+    navigation_queries: tuple[NavigationRoute, ...] = Field(max_length=3)
+
+
 def response_type():
     contract = settings().interpretation_contract
+    if contract == "relevance-v8":
+        return RelevanceNavigationDraft
     if contract == "relevance-v7":
         return RelevanceLexicalDraft
     return (
@@ -162,7 +170,7 @@ class CandidateHistory(DurableDTO):
         return payload
 
 
-def candidate_messages(context: InterpretationInput, candidates: CandidateHistory):
+def candidate_messages(context: InterpretationInput, candidates: CandidateHistory, *, navigation=None):
     payload = candidates.validate_for(context)
     value = dict(
         authority=payload.authority,
@@ -180,6 +188,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v5",
         "relevance-v6",
         "relevance-v7",
+        "relevance-v8",
     }:
         value["identity_namespaces"] = dict(
             active_correction_item_ids=[str(e.item.id) for e in payload.working_state if e.active],
@@ -199,10 +208,17 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
             "relevance-v5",
             "relevance-v6",
             "relevance-v7",
+            "relevance-v8",
         }:
             value["task_contract"]["current_instruction_field"] = "turn_task"
             value["task_contract"]["contextual_task_facts_keep_legacy_conflict_guard"] = True
-    if settings().interpretation_contract in {"relevance-v4", "relevance-v5", "relevance-v6", "relevance-v7"}:
+    if settings().interpretation_contract in {
+        "relevance-v4",
+        "relevance-v5",
+        "relevance-v6",
+        "relevance-v7",
+        "relevance-v8",
+    }:
         catalogue = []
         for group in payload.groups:
             for source in group.sources:
@@ -249,6 +265,13 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
                 ]
             }
         ]
+    if settings().interpretation_contract == "relevance-v8":
+        if navigation is None or navigation.scope != context.request.scope:
+            raise CoreConflict("navigation_catalogue_required")
+        value["published_outline"] = navigation.model_payload()
+        value["output_schema"]["$defs"]["NavigationRoute"]["properties"]["alias"]["enum"] = [
+            n.alias for n in navigation.nodes
+        ]
     return [
         {
             "role": "system",
@@ -258,7 +281,9 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
     ]
 
 
-def resolve_response(raw: str, *, context: InterpretationInput, candidates: CandidateHistory, run_id: UUID):
+def resolve_response(
+    raw: str, *, context: InterpretationInput, candidates: CandidateHistory, run_id: UUID, navigation=None
+):
     try:
         candidates.validate_for(context)
         try:
@@ -307,7 +332,7 @@ def resolve_response(raw: str, *, context: InterpretationInput, candidates: Cand
         # Strip only the declared relevance field; the existing converter and
         # semantic validator still reject unsupported facts/rewrites/corrections.
         draft = decode_format(
-            wire.model_dump_json(exclude={"relevant_sources", "lexical_hint"}),
+            wire.model_dump_json(exclude={"relevant_sources", "lexical_hint", "navigation_queries"}),
             final_context,
             turn_tasks=isinstance(wire, RelevanceTurnDraft),
         )
@@ -317,6 +342,13 @@ def resolve_response(raw: str, *, context: InterpretationInput, candidates: Cand
                     draft.model_dump(mode="json"),
                     lexical_hint=wire.lexical_hint,
                 )
+            )
+        if isinstance(wire, RelevanceNavigationDraft):
+            if navigation is None or navigation.scope != context.request.scope:
+                raise CoreConflict("navigation_catalogue_required")
+            selection = NavigationSelection(catalogue=navigation, routes=wire.navigation_queries)
+            draft = NavigationInterpretationDraft.model_validate(
+                dict(draft.model_dump(mode="json"), navigation=selection)
             )
         selected_sources(final_context)
         return final_context, draft, wire

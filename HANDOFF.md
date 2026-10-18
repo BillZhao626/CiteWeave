@@ -1,4 +1,30 @@
-# Active continuation — actual bounded read consumed and portable review06 (2026-10-18)
+# Active continuation — generic published-outline candidate (2026-10-18)
+
+Navigation-mechanism07:6/6 actual local counterfactual Packs, Provider0, no model
+routing/generation, semantic quality NOT_MEASURED. Actual scopes/index payloads,
+queries/BGE results/Packs retained; ownUUID DB/eight-index cleanupPASS and unchanged
+source/journal verified. Attempts04loggingAPI/05and06QdrantcontextmanagerFAILED
+retained. Section3.5's79/79spans ARE indexed through partitions; do not claim
+missing text/page fallback. Recovered settings rules/stream formula/TCP MUST text,
+but TCP no-ACK transition/data delivery incomplete. No universal quality claim.
+
+ADR0066 adds opt-in relevance-v8/navigation-v1 over current authorized published
+outline,<=3 scoped routes,512 members/node,40 per branch,20 BGE/query,60 total,
+query-local ranks then round robin, unchanged Pack/citation limits. No hardcoded
+cases/Gold/source sections in runtime. Exact raw route observations saved; separate
+navigation component trace, defaults off.79 focused PASS/new4modules scopedmypyPASS.
+Gates05andfinal06:all9PASS1662offline/495deselected/74frontend/2warnings. Final
+source has79focusedPASS and4newmodules scopedmypyPASS. Additional broad mypy still
+fails200 historical errors vs203 on exact82b5b16baseline; newerrors0. Do not claim
+entire-repository type cleanliness. See RELEASE_QUALITY_NAVIGATION_RECOVERY.md.
+
+Next freeze source after gates06, actual fresh six-case navigation-v1 generation
+under SAME grant. Rootpaidcounts still79gen+60Judge/109COMPLETE30KNOWN_NOT_SENT,
+25logical/39pilot reservations; no paid calls in these diagnostics. Formal33x2,
+final-current Judge30, real Human0 and isolated Test0 remain pending/RELEASE_NO_GO.
+No publication/business migration/default activation. Owned services still needed.
+
+# Earlier continuation — actual bounded read consumed and portable review06 (2026-10-18)
 
 Develop-08 source3c5e0d1:4 real model requests,3toolsOK (2search1read), COMPLETED.
 All56 actual read rows retained in step2/final, conservative bytes25959/25998

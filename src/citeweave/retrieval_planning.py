@@ -18,6 +18,19 @@ class LexicalQueryPlan(DurableDTO):
 
 
 def actual_retrieval_query(decision, pack):
+    from citeweave.conversation_interpretation import NavigationInterpretationResult
+    from citeweave.navigation_contract import NavigationSelection
+
+    routes = [d for d in pack.decisions if d.get("reason") == "published_node_queries_v1"]
+    if isinstance(decision, NavigationInterpretationResult) and decision.navigation.routes:
+        if (
+            len(routes) != 1
+            or NavigationSelection.model_validate(routes[0]["selection"]) != decision.navigation
+        ):
+            raise CoreConflict("navigation_query_plan_identity")
+        return decision.selected_query
+    if routes:
+        raise CoreConflict("navigation_query_plan_identity")
     entries = [d for d in pack.decisions if d.get("reason") == "lexical_query_plan_v1"]
     if not entries:
         return decision.selected_query

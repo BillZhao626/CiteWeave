@@ -288,7 +288,9 @@ def main():
     parser.add_argument("--phase", required=True)
     parser.add_argument("--judge-count", type=int, choices=(0, 30), default=0)
     parser.add_argument("--generation", choices=("none", "targeted", "full33"), default="targeted")
-    parser.add_argument("--profile", choices=("semantic-v1", "lexical-v1"), default="semantic-v1")
+    parser.add_argument(
+        "--profile", choices=("semantic-v1", "lexical-v1", "navigation-v1"), default="semantic-v1"
+    )
     parser.add_argument(
         "--agent-profile",
         choices=("semantic-v1", "bounded-v1", "bounded-v2", "bounded-v3"),
@@ -465,10 +467,13 @@ def main():
                     execution=args.phase + "-generation",
                     primary_only=True,
                     primary_arm=args.phase,
-                    interpretation_contract="relevance-v7"
+                    interpretation_contract="relevance-v8"
+                    if args.profile == "navigation-v1"
+                    else "relevance-v7"
                     if args.profile == "lexical-v1"
                     else "relevance-v6",
-                    lexical_query=args.profile == "lexical-v1",
+                    lexical_query=args.profile in {"lexical-v1", "navigation-v1"},
+                    navigation_query=args.profile == "navigation-v1",
                     answer_prompt="answer-semantic-closure-v1",
                     citation_presentation="observed-groups-v1",
                     skip_judge=True,

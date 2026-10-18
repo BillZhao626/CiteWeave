@@ -346,10 +346,15 @@ class ProductionRuntime:
         with bounded_stage((run.deadline - datetime.now(timezone.utc)).total_seconds()):
             if draft is None:
                 candidates = CandidateHistory(query=query, history=history)
-                messages = candidate_messages(context, candidates)
+                navigation = None
+                if settings().interpretation_contract == "relevance-v8":
+                    from citeweave.navigation_catalogue import load_navigation_catalogue
+
+                    navigation = load_navigation_catalogue(workspace, request.scope)
+                messages = candidate_messages(context, candidates, navigation=navigation)
                 raw, _ = calls.call("interpretation", messages)
                 context, draft, wire = resolve_response(
-                    raw, context=context, candidates=candidates, run_id=run.id
+                    raw, context=context, candidates=candidates, run_id=run.id, navigation=navigation
                 )
             with operational_stage("interpretation"):
                 try:

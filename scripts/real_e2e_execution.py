@@ -274,6 +274,7 @@ def campaign(
         config.interpretation_contract = options.get("interpretation_contract", "relevance-v5")
         if release_budget is not None:
             config.structural_lexical_query = options.get("lexical_query", False)
+            config.structural_navigation_query = options.get("navigation_query", False)
         config.telecom_answer_prompt = (
             options.get("answer_prompt", "answer-quality-recovery-v2")
             if iteration
@@ -776,6 +777,7 @@ def campaign(
         config.structural_fallback_paragraph_completion = False
         config.structural_paragraph_budget_order = False
         config.structural_lexical_query = False
+        config.structural_navigation_query = False
         config.conversation_citation_presentation = "strict-inline-v1"
         store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
         store.write(

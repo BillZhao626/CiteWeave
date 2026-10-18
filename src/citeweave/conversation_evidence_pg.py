@@ -7,6 +7,7 @@ from citeweave.conversation_contract import CoreConflict
 from citeweave.conversation_evidence import CurrentEvidence, assemble, make_result
 from citeweave.db import transaction
 from citeweave.domain import VersionRow
+from citeweave.navigation_retrieval import NavigationRetriever
 from citeweave.schemas import QueryCreate
 from citeweave.structural_repository import StructuralRepository, capture
 from citeweave.structural_retrieval import StructuralRetriever, qdrant_branch
@@ -23,7 +24,7 @@ class StructuralEvidenceRetriever:
         self.model = model
         self.branch_query = branch_query
 
-    def retrieve(self, workspace, scope, query, *, lexical_hint=None):
+    def retrieve(self, workspace, scope, query, *, lexical_hint=None, navigation=None):
         from citeweave.conversations import _scope
 
         # Preserve the existing query admission length/token contracts.
@@ -32,7 +33,11 @@ class StructuralEvidenceRetriever:
         actual_query, plan = query, None
         from citeweave.settings import settings
 
-        if settings().structural_lexical_query and lexical_hint:
+        if (
+            settings().structural_lexical_query
+            and lexical_hint
+            and not (navigation is not None and navigation.routes)
+        ):
             from citeweave.retrieval_planning import LexicalQueryPlan
 
             plan = LexicalQueryPlan(original_query=query, lexical_hint=lexical_hint)
@@ -40,10 +45,26 @@ class StructuralEvidenceRetriever:
             # Original admission is still checked above. No token clipping or
             # silent enlargement of either query contract is permitted.
             tokens = self.model.query_tokens(actual_query)
+        if navigation is not None and navigation.routes:
+            tokens = self.model.query_tokens(query)
         with transaction() as db:
             _scope(db, workspace, scope, current=True)
             snapshot = capture(db, workspace, body, list(scope.version_ids), tokens)
-        retriever = StructuralRetriever(snapshot, model=self.model, branch_query=self.branch_query)
+        retriever: StructuralRetriever | NavigationRetriever
+        if navigation is not None and navigation.routes:
+            if not settings().structural_navigation_query:
+                raise CoreConflict("navigation_retrieval_not_enabled")
+            if navigation.catalogue.scope != scope or str(navigation.catalogue.workspace_id) != str(
+                workspace
+            ):
+                raise CoreConflict("navigation_retrieval_scope")
+            retriever = NavigationRetriever(
+                snapshot, selection=navigation, model=self.model, branch_query=self.branch_query
+            )
+            plan = None
+            actual_query = query
+        else:
+            retriever = StructuralRetriever(snapshot, model=self.model, branch_query=self.branch_query)
         chunks, _ = retriever.retrieve(actual_query, [str(v) for v in scope.version_ids])
         if retriever.pack is None:
             raise CoreConflict("structural_evidence_pack_required")

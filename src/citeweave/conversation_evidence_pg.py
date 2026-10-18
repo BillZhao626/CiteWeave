@@ -59,7 +59,11 @@ class StructuralEvidenceRetriever:
             ):
                 raise CoreConflict("navigation_retrieval_scope")
             retriever = NavigationRetriever(
-                snapshot, selection=navigation, model=self.model, branch_query=self.branch_query
+                snapshot,
+                selection=navigation,
+                model=self.model,
+                branch_query=self.branch_query,
+                unit_profile=settings().structural_navigation_units,
             )
             plan = None
             actual_query = query

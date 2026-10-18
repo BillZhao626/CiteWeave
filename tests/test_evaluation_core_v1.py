@@ -492,7 +492,15 @@ def snapshot(workspace):
     )
 
 
-def test_projection_auth_scope_raw_file_and_path_protection(tmp_path):
+def test_projection_auth_scope_raw_file_and_path_protection(tmp_path, monkeypatch):
+    from citeweave.settings import settings
+
+    # This file-only scope test owns its SPA fixture. A Vite build replaces dist;
+    # mounting product dist here made protection assertions depend on build timing.
+    web_root = tmp_path / "synthetic-web"
+    (web_root / "assets").mkdir(parents=True)
+    (web_root / "index.html").write_text("<!doctype html><p>Original synthetic SPA</p>", encoding="utf8")
+    monkeypatch.setattr(settings(), "web_root", web_root)
     workspace = uuid4()
     path = tmp_path / "workspace.json"
     value = snapshot(workspace)
@@ -511,6 +519,7 @@ def test_projection_auth_scope_raw_file_and_path_protection(tmp_path):
     raw = client.get("/.runtime/evaluation/e2/session-20261010/freeze-v2/manifest.json", headers=headers)
     # Existing SPA fallback returns HTML/200 for unknown paths; it never serves archive bytes.
     assert raw.headers["content-type"].startswith("text/html")
+    assert "Original synthetic SPA" in raw.text
     assert "158157d2c98d14c46f9ab4a67bbfbda7e2f24f323b1900f4c39fdc865ca68b45" not in raw.text
     with pytest.raises(ValueError, match="scope_mismatch"):
         read_snapshot(tmp_path, uuid4())

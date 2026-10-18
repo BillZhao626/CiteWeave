@@ -347,7 +347,7 @@ class ProductionRuntime:
             if draft is None:
                 candidates = CandidateHistory(query=query, history=history)
                 navigation = None
-                if settings().interpretation_contract == "relevance-v8":
+                if settings().interpretation_contract in {"relevance-v8", "relevance-v9"}:
                     from citeweave.navigation_catalogue import load_navigation_catalogue
 
                     navigation = load_navigation_catalogue(workspace, request.scope)

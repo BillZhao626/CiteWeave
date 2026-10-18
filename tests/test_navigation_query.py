@@ -44,9 +44,9 @@ def catalogue(fixture):
     )
 
 
-@pytest.fixture
-def setup(monkeypatch):
-    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v8")
+@pytest.fixture(params=["relevance-v8", "relevance-v9"])
+def setup(monkeypatch, request):
+    monkeypatch.setattr(settings(), "interpretation_contract", request.param)
     scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
     fixture = Fixture(uuid4(), scope)
     context, candidates = candidate_context(scope, question="Explain the source rule and its conditions.")
@@ -265,3 +265,48 @@ def test_actual_scoped_fixture_pack_has_distinct_truthful_route_trace(monkeypatc
     retriever.route_observations[0]["rrf_pool"] = []
     with pytest.raises(ValueError, match="navigation_observation_pool"):
         observe_navigation(retriever, resolver, configuration=config, trace_ref="tampered")
+
+
+def test_derived_unit_path_retains_exact_pack_and_separate_raw_child_stage(monkeypatch):
+    from test_evaluation_e1a_components import observed
+
+    import citeweave.navigation_retrieval as module
+    from citeweave.evaluation.foundation.navigation_observation import observe_navigation
+
+    fixture, legacy, resolver, config, _ = observed()
+    outline = catalogue(fixture)
+    selection = NavigationSelection(
+        catalogue=outline, routes=(NavigationRoute(alias="N1", query="damaged message"),)
+    )
+    monkeypatch.setattr(module, "StructuralRepository", lambda snapshot: fixture.repository)
+    monkeypatch.setattr(
+        module,
+        "node_members",
+        lambda snapshot, selection: {"N1": (fixture.binding, (str(fixture.child_id),))},
+    )
+
+    def branch(*args, member_ids=None):
+        assert member_ids == (str(fixture.child_id),)
+        return fixture.branch(*args)
+
+    retriever = NavigationRetriever(
+        fixture.snapshot, selection=selection, model=FakeModel(), branch_query=branch, unit_profile=True
+    )
+    _, candidates = retriever.retrieve("damaged message", [str(fixture.version)])
+    assert retriever.pack.prompt_json == legacy.pack.prompt_json
+    assert retriever.pack.seed_child_ids == [str(fixture.child_id)]
+    assert len(candidates) == 2 and candidates[0].candidate_id == str(fixture.child_id)
+    assert candidates[1].candidate_id.startswith("unit-")
+    assert candidates[1].anchor_child_id == str(fixture.child_id)
+    assert retriever.route_observations[0]["actual_rerank_query"] == "damaged message\ndamaged message"
+    trace = observe_navigation(
+        retriever, resolver, configuration=config, trace_ref="real-fixture-units", successful_retrieval=True
+    )
+    assert trace.revision == "evaluation-navigation-components-v2"
+    stages = {s.stage: s for s in trace.stages}
+    assert stages["Q1:pool"].candidates[0].candidate_id == str(fixture.child_id)
+    assert stages["Q1:units"].candidates[0].candidate_id == candidates[1].candidate_id
+    assert stages["pack"].evidence_ids == tuple(fixture.ids)
+    retriever.route_observations[0]["unit_pool"][0]["text"] = "substituted Gold text"
+    with pytest.raises(ValueError, match="navigation_observation_unit_identity"):
+        observe_navigation(retriever, resolver, configuration=config, trace_ref="tampered-unit")

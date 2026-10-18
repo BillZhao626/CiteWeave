@@ -7,6 +7,7 @@ from citeweave.evaluation.foundation.component_observation import (
     ComponentStage,
     observe_components,
 )
+from citeweave.evaluation.foundation.contracts import digest
 from citeweave.navigation_retrieval import interleave
 from citeweave.retrieval import fuse_rrf
 
@@ -90,12 +91,42 @@ def observe_navigation(retriever, resolver, **kwargs):
             raise ValueError("navigation_observation_pool")
         append(qid + ":pool", ids[:20], dict(fused), cutoff=20)
         edges.append((qid + ":rrf", qid + ":pool", "FILTER"))
+        rank_pool = ids[:20]
+        if retriever.unit_profile:
+            units = obs["unit_pool"]
+            rank_pool = [u["unit_id"] for u in units]
+            if len(rank_pool) > 20 or len(set(rank_pool)) != len(rank_pool):
+                raise ValueError("navigation_observation_unit_bound")
+            for unit in units:
+                anchor = unit["anchor_child_id"]
+                member = rows.get(unit["unit_id"])
+                if (
+                    anchor not in ids[:20]
+                    or member is None
+                    or member.get("anchor_child_id") != anchor
+                    or member["parent_id"] != unit["parent_id"]
+                    or member["evidence_ids"] != unit["evidence_ids"]
+                    or not set(unit["evidence_ids"]).intersection(rows[anchor]["evidence_ids"])
+                    or unit["unit_id"]
+                    != "unit-" + digest(dict(parent=unit["parent_id"], evidence=unit["evidence_ids"]))
+                    or unit["text"] != "\n".join(resolver.by_span[e][1].quote for e in unit["evidence_ids"])
+                    or any(
+                        unit["physical_pages_by_evidence"][e]
+                        != sorted({b.page_index for b in resolver.by_span[e][1].boxes})
+                        for e in unit["evidence_ids"]
+                    )
+                ):
+                    raise ValueError("navigation_observation_unit_identity")
+            append(qid + ":units", rank_pool, cutoff=20)
+            edges.append((qid + ":pool", qid + ":units", "EXPANSION"))
         response = obs["bge"]
-        if ids[:20]:
-            if not response or len(response["scores"]) != len(ids[:20]):
+        if rank_pool:
+            if not response or len(response["scores"]) != len(rank_pool):
                 raise ValueError("navigation_observation_bge_missing")
-            scores = dict(zip(ids[:20], response["scores"], strict=True))
-            ranked = sorted(ids[:20], key=lambda i: (-scores[i], i))
+            if retriever.unit_profile and response["body_tokens"] != obs["unit_body_tokens"]:
+                raise ValueError("navigation_observation_unit_token_accounting")
+            scores = dict(zip(rank_pool, response["scores"], strict=True))
+            ranked = sorted(rank_pool, key=lambda i: (-scores[i], i))
             if obs["bge_order"] != ranked or any(not math.isfinite(s) for s in scores.values()):
                 raise ValueError("navigation_observation_bge_order")
         else:
@@ -104,7 +135,10 @@ def observe_navigation(retriever, resolver, **kwargs):
         rankings.append(ranked)
         append(qid + ":bge", ranked, scores, cutoff=20)
         edges.extend(
-            ((qid + ":pool", qid + ":bge", "FILTER"), (qid + ":bge", "route_interleave", "RANK_INTERLEAVE"))
+            (
+                (qid + (":units" if retriever.unit_profile else ":pool"), qid + ":bge", "FILTER"),
+                (qid + ":bge", "route_interleave", "RANK_INTERLEAVE"),
+            )
         )
     if retriever.selection_order != interleave(rankings):
         raise ValueError("navigation_observation_interleave")
@@ -112,5 +146,11 @@ def observe_navigation(retriever, resolver, **kwargs):
     stages.extend(s for s in base.stages if s.stage in {"pack", "generation_context"})
     edges.extend((("route_interleave", "pack", "EXPANSION"), ("pack", "generation_context", "FILTER")))
     return base.model_copy(
-        update=dict(revision="evaluation-navigation-components-v1", stages=tuple(stages), edges=tuple(edges))
+        update=dict(
+            revision="evaluation-navigation-components-v2"
+            if retriever.unit_profile
+            else "evaluation-navigation-components-v1",
+            stages=tuple(stages),
+            edges=tuple(edges),
+        )
     )

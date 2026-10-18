@@ -1,4 +1,43 @@
-# Active continuation — generic published-outline candidate (2026-10-18)
+# Active continuation — actual navigation09 failures and unit candidate (2026-10-18)
+
+Develop09 source452980e actually executed6exposed Development tasks:4ACCEPTED,
+1UNKNOWN(cache Interpreter extra field),1BLOCKED(stream T2extra field/targetnotrun).
+15newProviderCOMPLETE, no transportUNKNOWN/resend. Every actual prefix/raw wire/
+route/Pack/context kept; AIreview16bound6rows:3FAIL2PARTIAL1UNSURE, Human0/Test0.
+0RTT H3_SETTINGS_ERROR reachedactualBGE butnotPack; latency extra clause's object
+missing; simultaneous state/data unanswered; zero-window requested core supported
+but Goldprobe-detail applicability HUMAN_PENDING. OwnUUID DB/eightindexes cleanup
+PASS, actualreadonlyPG UI6PASS/Agent0, source416actualbytehashes unchanged.
+Root94gen+60Judge reservations/124COMPLETE30KNOWN_NOT_SENT/31logical/39pilot,
+reserved13.626412CNY/estimate0.98356100CNY/invoiceUNAVAILABLE. Same grant/expiry.
+
+Rejected whole-child paragraph expansion retained with32tests and actual NOT_SENT
+replay03; it lost important evidence. Early replay01defaultDB circuit setup timeout
+and02importerror retained;03freshownedemptyPGremoved. Physical-unit replays01–03
+retain actual C9query/candidate inputs, localBGE results and derived NOT_SENT Packs,
+no Gold runtime/noProvider. Variant03 recovers settings-error/delayed-handshake-data
+but not all aspects, no semantic quality pass. Each ownemptyPG removed.
+
+ADR0067 navigation-v2/relevance-v9 candidate derives whole original
+Span units, keeps raw child/derived identities separate, reranks original+route,
+at most6wholeunits under unchanged3200seedchars/1024proxy and6400final/2048proxy;
+legacy4single/defaults unchanged. Exact anchor/origin/page binding and distinct
+componenttracev2; no Parent-prefix expansion in unit mode. Prompt still rejects
+extra fields, never strips actual failed output.114focusedPASS/4modules scopedmypy
+PASS; final restricted gates09all9PASS1683offline/495deselected/74frontend/2warnings.
+Gates08 retained1FAIL: SPA test depended on dist while another build overlapped;
+standalone PASS, now owns synthetic staticfixture. No paid run10 yet. Next
+commit/freeze and execute run_develop_10.py ONCE with navigation-v2,
+six fresh cases. Same persistent budget; do not reuse old invocation09/old grants.
+
+Final33x2/current-outputJudge30/full finalportable review/actualHuman/isolatedTest
+remain unfinished. Implement genuineFINAL_VALIDATIONAgent budget lane before final
+Agent cohorts; preservepilot48 and8/task. D3original received/sent mismatch remains
+GOLD_QUESTION_MISMATCH; do not score original with senderGold or replace original33.
+Source/Gold/scoring boundary must remain visible in final reviews. Own services
+remain needed; no default activation/businessmigration/publication/RELEASE_NO_GO.
+
+# Earlier continuation — generic published-outline candidate (2026-10-18)
 
 Navigation-mechanism07:6/6 actual local counterfactual Packs, Provider0, no model
 routing/generation, semantic quality NOT_MEASURED. Actual scopes/index payloads,

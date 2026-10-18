@@ -90,6 +90,7 @@ def select_evidence(
     fallback_line_continuation=False,
     fallback_paragraph_completion=False,
     paragraph_budget_order=False,
+    seed_limit=None,
 ):
     snapshot = repository.snapshot
     # Reuse this run's already verified seed atoms. Read expansion atoms only
@@ -153,6 +154,11 @@ def select_evidence(
         )
 
     max_seeds = 6 if snapshot.evidence_mode == "compare" else 4
+    if seed_limit is not None:
+        if type(seed_limit) is not int or not 1 <= seed_limit <= 6:
+            raise ValueError("explicit_seed_limit")
+        max_seeds = seed_limit
+        decisions.append(dict(reason="explicit_seed_limit_v1", limit=max_seeds))
     for identity, why in seed_order(ordered, candidates, snapshot):
         candidate, child = candidates[identity], children[identity]
         if len(seeds) == max_seeds:

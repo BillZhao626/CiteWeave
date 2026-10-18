@@ -43,3 +43,30 @@ generation for six exposed Development cases under the same persistent grant.
 The fixed33 two-run release protocol, current-output Judge, full portable final
 review, actual Human and isolated independent Test remain unfinished. No task
 success, formal Human PASS, Test score, default activation or release is implied.
+
+Develop09 executed on452980e:4ACCEPTED/1UNKNOWN/1BLOCKED,15new completed requests,
+including complete actual multi-turn prefixes. Root cumulative94gen+60Judge
+reservations,124COMPLETED/30KNOWN_NOT_SENT,31logical tasks,39pilot reservations.
+Reserved13.626412CNY; timestamp/cache estimate0.98356100CNY, invoiceUNAVAILABLE.
+Own UUID DB/eight collections removed and actual source416file hashes unchanged;
+actual PG read-only browser6cases passed, Agent0cases in this subset.
+
+AI_PROVISIONAL review16 is3FAIL/2PARTIAL/1UNSURE, not formal Human scoring.
+0-RTT error clauses reached candidates but not Pack. Latency explains the needed
+mechanisms and withheld guarantee but an additional cited clause lacks its object.
+Zero-window gives the requested timing/keep-open/resource boundary; a Gold probe
+detail's necessity remains Human pending. Simultaneous-open state/data missing.
+Stream prefix and cache Interpreter outputs have undeclared fields, rejected
+unchanged. Source snapshots, raw wire bodies and all failure paths remain intact.
+
+ADR0067 records the next explicit navigation-v2 unit policy and the rejected
+whole-child paragraph expansion. Physical-unit replays01–03 are NOT_SENT;
+none proves real model consumption or generalized semantic improvement.
+
+Navigation-v2 final checks:114focusedPASS,4new/changed modules scopedmypyPASS,
+restricted gates09all9PASS1683offline/495deselected/74frontend/2warnings. Gates08
+retains1FAIL: a scope-protection SPA test depended on mutable product dist while
+a separate Vite build overlapped. Standalone replay passed; the test now owns a
+synthetic static fixture and keeps the same raw-file protection assertions.
+Physical-unit replay03 exact417source files were recovered only after their
+bound SHA256 matched; no unmatched reconstructed source is presented as actual.

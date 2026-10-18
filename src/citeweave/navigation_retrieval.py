@@ -90,7 +90,7 @@ def node_members(snapshot, selection):
 
 
 class NavigationRetriever:
-    def __init__(self, snapshot, *, selection, model=None, branch_query=qdrant_branch):
+    def __init__(self, snapshot, *, selection, model=None, branch_query=qdrant_branch, unit_profile=False):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
         self.model = model or ModelGateway()
@@ -100,6 +100,7 @@ class NavigationRetriever:
         self.candidates = []
         self.route_observations = []
         self.selection_order = []
+        self.unit_profile = unit_profile
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:
@@ -193,6 +194,11 @@ class NavigationRetriever:
                 )
                 if hit.payload != expected:
                     raise ValueError("navigation_hit_identity_mismatch")
+            if self.unit_profile:
+                from citeweave.navigation_unit_retrieval import retrieve_units
+
+                binding_spent += time.monotonic() - started
+                return retrieve_units(self, question, children, binding_spent)
             pool = list(dict.fromkeys(i for ids in pools for i in ids))
             atoms = self.repository.atoms({e for i in pool for e in children[i]["span_ids"]})
             for i in pool:

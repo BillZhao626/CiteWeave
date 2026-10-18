@@ -89,7 +89,7 @@ class RelevanceNavigationDraft(RelevanceLexicalDraft):
 
 def response_type():
     contract = settings().interpretation_contract
-    if contract == "relevance-v8":
+    if contract in {"relevance-v8", "relevance-v9"}:
         return RelevanceNavigationDraft
     if contract == "relevance-v7":
         return RelevanceLexicalDraft
@@ -189,6 +189,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v6",
         "relevance-v7",
         "relevance-v8",
+        "relevance-v9",
     }:
         value["identity_namespaces"] = dict(
             active_correction_item_ids=[str(e.item.id) for e in payload.working_state if e.active],
@@ -209,6 +210,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
             "relevance-v6",
             "relevance-v7",
             "relevance-v8",
+            "relevance-v9",
         }:
             value["task_contract"]["current_instruction_field"] = "turn_task"
             value["task_contract"]["contextual_task_facts_keep_legacy_conflict_guard"] = True
@@ -218,6 +220,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v6",
         "relevance-v7",
         "relevance-v8",
+        "relevance-v9",
     }:
         catalogue = []
         for group in payload.groups:
@@ -265,7 +268,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
                 ]
             }
         ]
-    if settings().interpretation_contract == "relevance-v8":
+    if settings().interpretation_contract in {"relevance-v8", "relevance-v9"}:
         if navigation is None or navigation.scope != context.request.scope:
             raise CoreConflict("navigation_catalogue_required")
         value["published_outline"] = navigation.model_payload()

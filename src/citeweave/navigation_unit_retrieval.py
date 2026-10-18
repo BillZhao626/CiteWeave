@@ -1,0 +1,155 @@
+"""Explicit navigation-v2 selection: real recall -> derived units -> local BGE -> Pack."""
+
+import math
+import time
+from types import SimpleNamespace
+
+from citeweave.context_tokens import ContextTokenizer
+from citeweave.evidence import digest
+from citeweave.evidence_selection import select_evidence
+from citeweave.model_client import GatewayError
+from citeweave.navigation_contract import NavigationCandidate, NavigationUnitCandidate
+from citeweave.navigation_retrieval import interleave
+from citeweave.navigation_units import bind_unit_pack, route_units, unit_children
+from citeweave.trace import bounded_stage, stage
+
+
+def composed_rerank_query(model, original, focused):
+    proposed = original + "\n" + focused
+    if len(proposed) <= 512:
+        try:
+            return proposed, model.query_tokens(proposed), "original_plus_route_v1"
+        except GatewayError as exc:
+            if exc.code != "model_http_422":
+                raise
+            # Record rejection, do not claim a particular token-limit cause from
+            # an opaque HTTP code. The original already passed query admission.
+            reason = "composed_query_http422_original_admitted_fallback"
+    else:
+        reason = "composed_query_character_bound_original_admitted_fallback"
+    return original, model.query_tokens(original), reason
+
+
+def retrieve_units(retriever, question, children, binding_spent):
+    repository, model = retriever.repository, retriever.model
+    started = time.monotonic()
+    parents = {str(c["parent"].id): c["parent"] for c in children.values()}
+    ids = {e for p in parents.values() for e in p.content_ids}
+    # Same immutable bounded atom validator; no evaluation dataset or Gold read.
+    atoms = repository.atoms(ids)
+    for child in children.values():
+        text = "\n".join(atoms[e].text for e in child["span_ids"])
+        if text != child["row"].retrieval_text or digest(text) != child["row"].text_hash:
+            raise ValueError("child_text_membership_mismatch")
+    proposals = []
+    for observation in retriever.route_observations:
+        units, rejected = route_units(observation["rrf_pool"], children, atoms)
+        proposals.append(units)
+        observation.update(unit_derivation="navigation-physical-units-v1", unit_rejections=rejected)
+    binding_spent += time.monotonic() - started
+    rankings, all_units = [], {}
+    with bounded_stage(10), stage("navigation_unit_bge", pair_limit=60):
+        for observation, units in zip(retriever.route_observations, proposals, strict=True):
+            counts = ContextTokenizer(model).count([u["text"] for u in units])
+            eligible = []
+            eligible_counts = []
+            for unit, count in zip(units, counts, strict=True):
+                if count["bge"] <= 318:
+                    eligible.append(unit)
+                    eligible_counts.append(count["bge"])
+                else:
+                    observation["unit_rejections"].append(
+                        dict(
+                            unit_id=unit["unit_id"],
+                            anchor_child_id=unit["anchor_child_id"],
+                            evidence_ids=unit["evidence_ids"],
+                            reason="whole_unit_token_bound",
+                            measured_context_tokens=count["bge"],
+                        )
+                    )
+            actual_query, tokens, reason = composed_rerank_query(model, question, observation["query"])
+            observation.update(
+                unit_pool=eligible,
+                unit_body_tokens=eligible_counts,
+                actual_rerank_query=actual_query,
+                rerank_query_tokens=tokens,
+                rerank_query_plan=reason,
+            )
+            response = (
+                model.structural_rerank(actual_query, [u["text"] for u in eligible]) if eligible else None
+            )
+            if response and (
+                len(response["scores"]) != len(eligible)
+                or response["body_tokens"] != eligible_counts
+                or response["bge_query"] != tokens["bge_query"]
+                or response["e5_input"] != tokens["e5_input"]
+                or any(not math.isfinite(s) for s in response["scores"])
+            ):
+                raise ValueError("navigation_unit_reranker_accounting")
+            values = (
+                dict(zip([u["unit_id"] for u in eligible], response["scores"], strict=True))
+                if response
+                else {}
+            )
+            ranked = sorted(values, key=lambda i: (-values[i], i))
+            observation.update(bge=response, bge_order=ranked)
+            rankings.append(ranked)
+            all_units.update({u["unit_id"]: u for u in eligible})
+    units = list(all_units.values())
+    derived = unit_children(units, children)
+    retriever.selection_order = interleave(rankings)
+    candidates = {
+        i: SimpleNamespace(
+            document_id=derived[i]["binding"].document_id, selection_reason="not_selected", seed_rank=None
+        )
+        for i in derived
+    }
+    material = {e: atoms[e] for u in units for e in u["evidence_ids"]}
+    with bounded_stage(2 - binding_spent), stage("navigation_unit_pack", seed_limit=6):
+        chunks, retriever.pack = select_evidence(
+            retriever.selection_order,
+            candidates,
+            derived,
+            repository,
+            ContextTokenizer(model),
+            parent_expansion=False,
+            seed_atoms=material,
+            seed_limit=6,
+        )
+        bind_unit_pack(retriever.pack, units, children)
+    retriever.candidates = [
+        NavigationCandidate(
+            candidate_id=i,
+            document_id=c["binding"].document_id,
+            version_id=str(c["row"].version_id),
+            artifact_id=str(c["row"].artifact_id),
+            parent_id=str(c["row"].parent_node_id),
+            evidence_ids=c["span_ids"],
+            selection_reason="raw_retrieved_child_not_unit_rank",
+            seed_rank=None,
+        )
+        for i, c in children.items()
+    ]
+    retriever.candidates.extend(
+        NavigationUnitCandidate(
+            candidate_id=i,
+            anchor_child_id=all_units[i]["anchor_child_id"],
+            document_id=derived[i]["binding"].document_id,
+            version_id=str(derived[i]["row"].version_id),
+            artifact_id=str(derived[i]["row"].artifact_id),
+            parent_id=str(derived[i]["row"].parent_node_id),
+            evidence_ids=all_units[i]["evidence_ids"],
+            selection_reason=candidates[i].selection_reason,
+            seed_rank=candidates[i].seed_rank,
+        )
+        for i in derived
+    )
+    retriever.pack.decisions.append(
+        dict(
+            reason="published_node_queries_v1",
+            selection=retriever.selection.model_dump(mode="json"),
+            selection_order=retriever.selection_order,
+            ranking="navigation-physical-units-v1; per-query BGE original+route; rank round robin; <=6whole units under unchanged byte/token budgets",
+        )
+    )
+    return chunks, retriever.candidates

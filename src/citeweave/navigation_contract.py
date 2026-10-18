@@ -102,3 +102,8 @@ class NavigationCandidate(DurableDTO):
     evidence_ids: tuple[str, ...]
     selection_reason: str
     seed_rank: int | None = Field(default=None, ge=1)
+
+
+class NavigationUnitCandidate(NavigationCandidate):
+    unit_revision: Literal["navigation-physical-units-v1"] = "navigation-physical-units-v1"
+    anchor_child_id: str

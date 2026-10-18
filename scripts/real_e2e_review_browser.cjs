@@ -10,7 +10,10 @@ const { chromium } = require('../apps/web/node_modules/@playwright/test');
   assert(allowed.startsWith(path.join(process.cwd(), '.runtime/evaluation') + path.sep));
   assert(review.startsWith(allowed) && output.startsWith(allowed) && !fs.existsSync(output));
   fs.mkdirSync(output, { recursive: true });
-  const data = JSON.parse(fs.readFileSync(path.join(review,'review.json'),'utf8'));
+  const sharedPath=path.join(review,'shared-receipt.json'), recordsPath=path.join(review,'records');
+  const data=fs.existsSync(sharedPath)&&fs.existsSync(recordsPath)
+    ? {...JSON.parse(fs.readFileSync(sharedPath,'utf8')),records:fs.readdirSync(recordsPath).filter(n=>/^r\d{4}\.json$/.test(n)).sort().map(n=>JSON.parse(fs.readFileSync(path.join(recordsPath,n),'utf8')))}
+    : JSON.parse(fs.readFileSync(path.join(review,'review.json'),'utf8'));
   const browser = await chromium.launch({ headless:true });
   const page = await browser.newPage({ viewport:{width:1440,height:1000} });
   let external=0;
@@ -25,7 +28,7 @@ const { chromium } = require('../apps/web/node_modules/@playwright/test');
       const target=fileURLToPath(u);
       assert(target.startsWith(review+path.sep) && fs.existsSync(target));
     }
-    const releaseDelta=data.revision==='release-quality-human-review-delta-1';
+    const releaseDelta=['release-quality-human-review-delta-1','release-quality-human-review-delta-2'].includes(data.revision);
     for (const [index,record] of data.records.entries()) {
       const r=record.actual, card=page.locator(releaseDelta?'#r'+(index+1):'#'+r.arm+'-'+r.case_id);
       assert.equal(await card.locator('.question').textContent(),r.input.model_input.question);

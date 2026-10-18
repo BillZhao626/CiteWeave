@@ -6,6 +6,7 @@ from pathlib import Path
 
 from real_e2e_delivery import actual_context_view
 from real_e2e_environment import load
+from review_receipt_projection import LOCATORS, agent_visible_rows, share_locator
 
 from citeweave.evaluation.foundation.contracts import ArtifactRef, Rubric, digest
 from citeweave.evaluation.foundation.dataset_preparation import load_preparation
@@ -19,7 +20,11 @@ CLOSURE = ROOT / ".runtime/evaluation/semantic-closure-20261017/final-01"
 
 
 def byte_sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    result = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            result.update(block)
+    return result.hexdigest()
 
 
 def answer_text(row):
@@ -61,6 +66,7 @@ def collect_release_records():
     cases = {c.task.id: c for c in data.cases}
     materials = {(m.source.id, m.parser_revision, m.canonical_sha256): m for m in data.materials}
     evidence = {}
+    locator_catalogue = {}
     for path in sorted((HISTORY / "run-01/ingestion").glob("*.json")):
         binding = load(path)["binding"]
         for span in binding["spans"]:
@@ -82,6 +88,30 @@ def collect_release_records():
             )
             if hashlib.sha256(span["quote"].encode()).hexdigest() != span["quote_sha256"]:
                 raise ValueError("review_native_quote_hash_mismatch")
+
+    def native_reading(identity):
+        span = evidence[identity]
+        if "physical_locator" in span:
+            span = share_locator(span, locator_catalogue)
+            evidence[identity] = span
+        return span
+
+    def actual_agent_reading(view):
+        reading = agent_visible_rows(view)
+        for step in reading["steps"]:
+            actual_rows = step["evidence"]
+            step["evidence"] = []
+            for row in actual_rows:
+                source = native_reading(row["evidence_id"])
+                if (
+                    row["quote"] != source["quote"]
+                    or row["document_version_id"] != source["document_version"]
+                    or row["source_sha256"] != source["source_sha256"]
+                ):
+                    raise ValueError("review_agent_source_reading_identity")
+                step["evidence"].append(dict(label=row["label"], **source, actual_model_evidence_row=row))
+        return reading
+
     historical = {}
     for name, arm in (("execution-02", "repair-v2"), ("execution-03", "repair-v3")):
         historical[name] = {
@@ -127,7 +157,7 @@ def collect_release_records():
                                 task_id=turn["task_id"],
                                 stage=stage["stage"],
                                 actual_observation=stage,
-                                immutable_span_reading=[evidence[i] for i in ids],
+                                immutable_span_reading=[native_reading(i) for i in ids],
                                 role="ACTUALLY_OBSERVED_STAGE_NOT_IMPLIED_GENERATION_CONTEXT",
                             )
                         )
@@ -139,7 +169,7 @@ def collect_release_records():
             )
             citation_reading = []
             for citation in citations:
-                span = evidence[citation["evidence_id"]]
+                span = native_reading(citation["evidence_id"])
                 if (
                     citation["span"]["quote"] != span["quote"]
                     or citation["document_version_id"] != span["document_version"]
@@ -157,6 +187,10 @@ def collect_release_records():
                 actual_user_visible_answer=answer_text(row),
                 raw_generation_outputs=raw_generations(row),
                 actual_sent_requests=requests(path),
+                actual_agent_context_reading=actual_agent_reading(row.get("view"))
+                if planned["execution_class"] == "AGENT_TOOL_TASK"
+                else None,
+                native_locator_catalog_file=LOCATORS,
                 actual_judge_requests=[],
                 retrieval_stages=retrieved,
                 actual_citation_reading=citation_reading,
@@ -208,7 +242,7 @@ def collect_release_records():
     if len({r["position_id"] for r in records}) != len(records):
         raise ValueError("review_duplicate_position")
     return dict(
-        revision="release-quality-human-review-delta-1",
+        revision="release-quality-human-review-delta-2",
         records=records,
         owner_decisions=(ROOT / "docs/OWNER_E2E_DECISIONS_20261017.md").read_text("utf8"),
         rubric=rubric.model_dump(mode="json"),
@@ -248,6 +282,8 @@ def collect_release_records():
         formal_human_gold=0,
         independent_test="NOT_RUN",
         source_role_boundary="Gold reference / retrieved candidates / Pack / actual sent contexts / accepted citations are separate actual fields; no inferred visibility",
+        native_locator_catalog=locator_catalogue,
+        native_locator_storage="Complete glyph coordinates stored once by canonical SHA256; quote, version, pages, block and offsets remain per occurrence. Full catalogue is inline in JSON/shared Markdown and in portable native-locators.json. Actual model inputs/outputs and raw traces are unchanged.",
     )
 
 
@@ -267,6 +303,7 @@ def export_release(out):
         raise ValueError("fresh_private_review_directory_required")
     packet = collect_release_records()
     out.mkdir()
+    (out / LOCATORS).write_bytes(canonical(packet["native_locator_catalog"]))
     (out / "records").mkdir()
     (out / "sources").mkdir()
     (out / "historical").mkdir()
@@ -709,6 +746,12 @@ def export_release(out):
             "raw-output",
         )
         card += detail("完整实际发送上下文（不是 Gold）", record["actual_context_view"], "actual-context")
+        if record["actual_agent_context_reading"] is not None:
+            card += detail(
+                "Agent 每次模型调用真正可见的证据原文（按实际请求解码）",
+                record["actual_agent_context_reading"],
+            )
+        card += '<p><a href="native-locators.json">完整共享字形坐标（按原文定位引用 SHA256 查找）</a></p>'
         card += detail("各检索阶段实际候选 / Pack / 原始跨度全文", record["retrieval_stages"])
         card += detail(
             "历史真实版本对照：完整全新 Interpreter 第二轮与含20个意图复用的第三轮分别保留", previous
@@ -759,6 +802,8 @@ def export_release(out):
                             boundary=record["owner_boundary"],
                         )
                     ),
+                    "### Agent 每次实际发送的可见证据原文\n"
+                    + mdblock(record["actual_agent_context_reading"]),
                     "### 全部检索阶段候选全文\n" + mdblock(record["retrieval_stages"]),
                     "### 历史实际版本对照\n" + mdblock(previous),
                     "### AI_PROVISIONAL 评价\n" + mdblock(ai),
@@ -845,7 +890,7 @@ def export_release(out):
         + "</small><details><summary>已确认 D1–D5 / R1–R5 Owner 决议全文</summary><pre>"
         + html.escape(packet["owner_decisions"])
         + "</pre></details><small>"
-        + '</small><nav><a href="review.md">完整 Markdown</a> · <a href="review.json">完整 JSON</a> · <a href="human-decisions.csv">可编辑人工 CSV</a> · <a href="quality-scorecard.md">质量记分卡</a> · <a href="bad-case-attribution.md">因果归属</a> · <a href="manifest.json">Hash manifest</a></nav><div class="toolbar">'
+        + '</small><nav><a href="review.md">完整 Markdown</a> · <a href="review.json">完整 JSON</a> · <a href="human-decisions.csv">可编辑人工 CSV</a> · <a href="quality-scorecard.md">质量记分卡</a> · <a href="bad-case-attribution.md">因果归属</a> · <a href="native-locators.json">完整共享坐标</a> · <a href="manifest.json">Hash manifest</a></nav><div class="toolbar">'
         + "".join(
             "<label>" + title + '<select id="' + field + '"><option value="">全部</option></select></label>'
             for field, title in [
@@ -866,7 +911,7 @@ def export_release(out):
     (out / "review.html").write_text(content, "utf8")
     members = {p.relative_to(out).as_posix(): byte_sha(p) for p in sorted(out.rglob("*")) if p.is_file()}
     manifest = dict(
-        revision="human-review-delta-sha256-v2",
+        revision="human-review-delta-sha256-v3",
         receipt_sha256=receipt,
         planned=len(packet["records"]),
         members=members,
@@ -879,6 +924,8 @@ def export_release(out):
             if path.is_file() and path.name != "portable.zip":
                 info = zipfile.ZipInfo(path.relative_to(out).as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
                 info.external_attr = 0o100644 << 16
-                archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                with path.open("rb") as source, archive.open(info, "w", force_zip64=True) as target:
+                    shutil.copyfileobj(source, target, length=1024 * 1024)
     (out / "portable.sha256").write_text(byte_sha(out / "portable.zip") + "  portable.zip\n", "ascii")
     return packet

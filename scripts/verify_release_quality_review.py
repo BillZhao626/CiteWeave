@@ -9,24 +9,55 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
+from review_receipt_projection import LOCATORS, agent_visible_rows, verify_locator_reading
+
 from citeweave.evaluation.foundation.contracts import Rubric, digest
 from citeweave.evaluation.foundation.development_human import development_plan
 
 
 def sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    result = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            result.update(block)
+    return result.hexdigest()
 
 
-def markdown_json(markdown, heading, start=0):
-    offset = markdown.index(heading, start) + len(heading)
-    offset = markdown.index("\n", offset) + 1
-    while markdown[offset] == "\n":
-        offset += 1
-    end = markdown.index("\n", offset)
-    fence = markdown[offset:end]
-    assert len(fence) >= 4 and set(fence) == {"`"}
-    close = markdown.index("\n" + fence + "\n", end)
-    return json.loads(markdown[end + 1 : close])
+def markdown_receipts(path):
+    """Read complete JSON receipts one at a time; the Markdown itself stays full."""
+    position = None
+    other_fence = None
+    with path.open(encoding="utf8") as stream:
+        for line in stream:
+            marker = line.rstrip("\r\n")
+            if other_fence is not None:
+                if marker == other_fence:
+                    other_fence = None
+                continue
+            if len(marker) >= 4 and set(marker) == {"`"}:
+                other_fence = marker
+                continue
+            if line.startswith("## ") and " — " in line:
+                position = line[3:].split(" — ", 1)[0]
+            heading = line.rstrip("\r\n")
+            if heading not in {"### 完整本题结构化收据", "## 完整共享收据与历史因果基线"}:
+                continue
+            fence = next(stream).rstrip("\r\n")
+            while not fence:
+                fence = next(stream).rstrip("\r\n")
+            assert len(fence) >= 4 and set(fence) == {"`"}
+            parts = []
+            for content in stream:
+                if content.rstrip("\r\n") == fence:
+                    break
+                parts.append(content)
+            else:
+                raise ValueError("review_markdown_receipt_not_closed")
+            yield (
+                "shared" if heading.startswith("## 完整共享") else "record",
+                position,
+                json.loads("".join(parts)),
+            )
 
 
 class Links(HTMLParser):
@@ -79,6 +110,11 @@ def verify(directory):
         assert target.is_relative_to(directory) and target.is_file() and not target.is_symlink()
         assert sha(target) == expected, name
     records = packet["records"]
+    locators = packet.get("native_locator_catalog")
+    if locators is not None:
+        assert packet["revision"] == "release-quality-human-review-delta-2"
+        assert json.loads((directory / LOCATORS).read_bytes()) == locators
+        assert all(digest(boxes) == key for key, boxes in locators.items())
     assert len(records) == manifest["planned"]
     identities = {r["position_id"] for r in records}
     assert len(identities) == len(records)
@@ -88,10 +124,18 @@ def verify(directory):
         for p in r["execution_manifest"]["planned"]
     }
     assert identities == expected
-    markdown = (directory / "review.md").read_text("utf8")
     shared = {k: v for k, v in packet.items() if k != "records"}
     assert json.loads((directory / "shared-receipt.json").read_bytes()) == shared
-    assert markdown_json(markdown, "## 完整共享收据与历史因果基线") == shared
+    by_position = {r["position_id"]: r for r in records}
+    markdown_positions, shared_count = set(), 0
+    for kind, position, payload in markdown_receipts(directory / "review.md"):
+        if kind == "shared":
+            assert payload == shared
+            shared_count += 1
+        else:
+            assert position not in markdown_positions and payload == by_position[position]
+            markdown_positions.add(position)
+    assert shared_count == 1 and markdown_positions == identities
     assert (
         sha(directory / packet["causal_baseline"]["full_actual_rows_file"])
         == packet["causal_baseline"]["full_actual_rows_byte_sha256"]
@@ -116,7 +160,6 @@ def verify(directory):
         assert target.is_relative_to(directory) and target.is_file(), link
     with (directory / "human-decisions.csv").open(encoding="utf-8-sig", newline="") as stream:
         rows = list(csv.DictReader(stream))
-    by_position = {r["position_id"]: r for r in records}
     units = set()
     for row in rows:
         record = by_position[row["position_id"]]
@@ -147,8 +190,6 @@ def verify(directory):
             hashlib.sha256(answer.encode()).hexdigest() if answer is not None else None
         )
         assert json.loads((directory / record["record_file"]).read_bytes()) == record
-        offset = markdown.index("## " + record["position_id"] + " — ")
-        assert markdown_json(markdown, "### 完整本题结构化收据", offset) == record
         assert (record["position_id"], "task", "whole_task") in units
         for aspect in record["required_aspects"]:
             assert (record["position_id"], "aspect", aspect["aspect_id"]) in units
@@ -159,6 +200,24 @@ def verify(directory):
         for citation in record["actual_citation_reading"]:
             assert hashlib.sha256(citation["quote"].encode()).hexdigest() == citation["quote_sha256"]
             assert (directory / "sources" / (citation["source_id"] + ".pdf")).is_file()
+        if locators is not None:
+            assert record["native_locator_catalog_file"] == LOCATORS
+            readings = list(record["actual_citation_reading"])
+            for stage in record["retrieval_stages"]:
+                readings.extend(stage["immutable_span_reading"])
+            agent = record["actual_agent_context_reading"]
+            if agent is not None:
+                expected_agent = agent_visible_rows(record["actual"].get("view"))
+                reduced = {**agent, "steps": []}
+                for step in agent["steps"]:
+                    reduced["steps"].append(
+                        {**step, "evidence": [e["actual_model_evidence_row"] for e in step["evidence"]]}
+                    )
+                    readings.extend(step["evidence"])
+                assert reduced == expected_agent
+            for span in readings:
+                verify_locator_reading(span, locators)
+                assert (directory / "sources" / (span["source_id"] + ".pdf")).is_file()
     return dict(
         receipt_sha256=receipt,
         positions=len(records),

@@ -1,4 +1,36 @@
-# Active continuation — eligible continuation anchors (2026-10-18)
+# Active continuation — actual bounded read consumed and portable review06 (2026-10-18)
+
+Develop-08 source3c5e0d1:4 real model requests,3toolsOK (2search1read), COMPLETED.
+All56 actual read rows retained in step2/final, conservative bytes25959/25998
+under32000-4096. All four requested conclusions have actual context support;
+AI_PROVISIONAL PARTIAL still flags FIN citationE75 missing the object inE76 and
+dual-source-use boundary. No formal Human score. No acquisition_deferred event:
+do not attribute this read to the eligibility filter alone. Whole-read fallback
+was actually exercised. Complete trace replay PASS; original source snapshot
+preserved; owned UUID DB/8collections cleanupPASS. ai-review-notes-15 binds actual
+output. Root cumulative79gen+60Judge reservations,109COMPLETED/30KNOWN_NOT_SENT,
+25logical tasks, reserved12.644270CNY, billUNAVAILABLE; no reset/new authority.
+
+ADR0065 factors only native glyph geometry into a complete same-receipt catalogue
+and adds exact actual per-decision Agent evidence reading. Actual inputs/outputs,
+Gold and raw traces stay separate. Streaming hash/ZIP/Markdown verification and
+split-file browser loading preserve full combined artifacts without whole-file
+memory assumptions. Review-dev-06:25positions1665units1494hashmembers765links,
+external0, original/extracted programmatic AND actual browser PASS. Receipt
+25ea06764156f94d50150645fe1ed20681f456c4cab38e137d4893d510fd081a; ZIP
+795dad8164c3e5a60a30d1f447712ef4654ca89cee53574850e05677d86e0b8e. Human0/Test0.
+It is an intermediate Development packet, not final33x2 or release acceptance.
+
+Restricted gates03 retained8/9:1647offlinePASS/1FAIL/495deselected/74frontendPASS.
+The old-grant-expiry test mistakenly passed new mock grant fields into CampaignGrant;
+correct its authored DTO field set, preserving every production expiry rule.
+9focused authority controls PASS. Restricted gates04 is active (handle32515);
+wait actual result before claiming final gates. Source review27focusedPASS.
+Own2services/model remain for ongoing engineering; no publication/default change.
+Continue general RAG repair and final frozen two fresh33, current-alias Judge30,
+actual Human and protected independent Test handoff. No reviewer-count blocker.
+
+# Earlier continuation — eligible continuation anchors (2026-10-18)
 
 Develop-07 source54c5afb:3 actual requests/2searchesOK/0reads, COMPLETED;
 AI_PROVISIONAL PARTIAL (frames/mappingPASS, FIN/RSTPARTIAL), not full success.

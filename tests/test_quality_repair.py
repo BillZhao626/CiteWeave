@@ -156,7 +156,13 @@ def test_new_authority_does_not_change_old_grant_expiry(tmp_path):
 
     from citeweave.evaluation.foundation.e2_budget import CampaignGrant, RecoveryCampaignGrant
 
-    raw = budget(tmp_path).grant.model_dump(mode="json")
+    # The shared mock runtime now uses ReleaseQualityGrant. Compare the actual
+    # legacy DTO fields, without accidentally testing rejection of new fields.
+    raw = {
+        k: v
+        for k, v in budget(tmp_path).grant.model_dump(mode="json").items()
+        if k in CampaignGrant.model_fields
+    }
     issued = datetime(2026, 10, 18, tzinfo=timezone.utc)
     raw["expires_at"] = issued + timedelta(hours=24)
     with pytest.raises(ValidationError, match="owner_expiry"):

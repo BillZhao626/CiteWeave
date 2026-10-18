@@ -87,8 +87,16 @@ class RelevanceNavigationDraft(RelevanceLexicalDraft):
     navigation_queries: tuple[NavigationRoute, ...] = Field(max_length=3)
 
 
+class RelevanceRouteOnlyDraft(RelevanceTurnDraft):
+    # v10 emits only the vocabulary actually used by published-node retrieval.
+    # There is no redundant lexical_hint field to truncate or silently ignore.
+    navigation_queries: tuple[NavigationRoute, ...] = Field(max_length=3)
+
+
 def response_type():
     contract = settings().interpretation_contract
+    if contract == "relevance-v10":
+        return RelevanceRouteOnlyDraft
     if contract in {"relevance-v8", "relevance-v9"}:
         return RelevanceNavigationDraft
     if contract == "relevance-v7":
@@ -190,6 +198,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v7",
         "relevance-v8",
         "relevance-v9",
+        "relevance-v10",
     }:
         value["identity_namespaces"] = dict(
             active_correction_item_ids=[str(e.item.id) for e in payload.working_state if e.active],
@@ -211,6 +220,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
             "relevance-v7",
             "relevance-v8",
             "relevance-v9",
+            "relevance-v10",
         }:
             value["task_contract"]["current_instruction_field"] = "turn_task"
             value["task_contract"]["contextual_task_facts_keep_legacy_conflict_guard"] = True
@@ -221,6 +231,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v7",
         "relevance-v8",
         "relevance-v9",
+        "relevance-v10",
     }:
         catalogue = []
         for group in payload.groups:
@@ -268,7 +279,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
                 ]
             }
         ]
-    if settings().interpretation_contract in {"relevance-v8", "relevance-v9"}:
+    if settings().interpretation_contract in {"relevance-v8", "relevance-v9", "relevance-v10"}:
         if navigation is None or navigation.scope != context.request.scope:
             raise CoreConflict("navigation_catalogue_required")
         value["published_outline"] = navigation.model_payload()
@@ -346,12 +357,16 @@ def resolve_response(
                     lexical_hint=wire.lexical_hint,
                 )
             )
-        if isinstance(wire, RelevanceNavigationDraft):
+        if isinstance(wire, (RelevanceNavigationDraft, RelevanceRouteOnlyDraft)):
             if navigation is None or navigation.scope != context.request.scope:
                 raise CoreConflict("navigation_catalogue_required")
             selection = NavigationSelection(catalogue=navigation, routes=wire.navigation_queries)
             draft = NavigationInterpretationDraft.model_validate(
-                dict(draft.model_dump(mode="json"), navigation=selection)
+                dict(
+                    draft.model_dump(mode="json"),
+                    lexical_hint=wire.lexical_hint if isinstance(wire, RelevanceNavigationDraft) else "",
+                    navigation=selection,
+                )
             )
         selected_sources(final_context)
         return final_context, draft, wire

@@ -6,6 +6,7 @@ from citeweave.evaluation.foundation.contracts import digest
 from citeweave.fallback_paragraph import connected
 
 REVISION = "navigation-physical-units-v1"
+CONJUNCT_REVISION = "navigation-conjunct-units-v1"
 
 
 def physical_units(parent, row, atoms):
@@ -81,7 +82,7 @@ def physical_units(parent, row, atoms):
     return joined
 
 
-def route_units(ordered, children, atoms):
+def route_units(ordered, children, atoms, *, conjunct_lists=False):
     """Expand only paragraphs intersecting actual recalled children, at most20.
 
     A derived unit has its own identity and an actual published child anchor.
@@ -89,6 +90,8 @@ def route_units(ordered, children, atoms):
     Reject trailing fragments/oversized groups instead of presenting a partial
     physical group as the complete unit. No question/Gold text enters grouping.
     """
+    if type(conjunct_lists) is not bool:
+        raise ValueError("explicit_conjunct_list_profile")
     parents: dict[str, list[list[str]]] = {}
     offered: list[dict] = []
     seen: set[str] = set()
@@ -98,9 +101,15 @@ def route_units(ordered, children, atoms):
         parent_id = str(child["parent"].id)
         if parent_id not in parents:
             parents[parent_id] = physical_units(child["parent"], child["row"], atoms)
+            if conjunct_lists and parents[parent_id]:
+                from citeweave.navigation_rule_groups import conjunct_groups
+
+                parents[parent_id] = conjunct_groups(child["parent"], parents[parent_id], atoms)
         for group in parents[parent_id]:
             if not set(group).intersection(child["span_ids"]):
                 continue
+            # Unchanged memberships retain their IDs, including stable BGE tie
+            # breaks. A joined membership naturally receives a different ID.
             unit_id = "unit-" + digest(dict(parent=parent_id, evidence=group))
             if unit_id in seen:
                 continue
@@ -142,6 +151,8 @@ def route_units(ordered, children, atoms):
                     role="DERIVED_PHYSICAL_GROUP_NOT_RETRIEVED_CHILD_OR_SEMANTIC_PROOF",
                 )
             )
+            if conjunct_lists:
+                offered[-1]["unit_revision"] = CONJUNCT_REVISION
     return offered, decisions
 
 
@@ -153,6 +164,9 @@ def bind_unit_pack(pack, units, children):
     """Bind public/durable anchors back to real children, retaining all unit choices."""
     by_id = {u["unit_id"]: u for u in units}
     selected = list(pack.seed_child_ids)
+    revisions = {by_id[i].get("unit_revision", REVISION) for i in selected}
+    if len(revisions) > 1 or not revisions <= {REVISION, CONJUNCT_REVISION}:
+        raise ValueError("navigation_unit_revision_conflict")
     for span in pack.spans:
         unit = by_id[span.seed_child_id]
         anchor = unit["anchor_child_id"]
@@ -167,7 +181,7 @@ def bind_unit_pack(pack, units, children):
     pack.seed_child_ids = list(dict.fromkeys(by_id[i]["anchor_child_id"] for i in selected))
     pack.decisions.append(
         dict(
-            reason=REVISION,
+            reason=next(iter(revisions), REVISION),
             selected_unit_ids=selected,
             units=[by_id[i] for i in selected],
             boundary="Unit Evidence IDs/text are derived selection input; anchors are actual published children",

@@ -1,4 +1,48 @@
-# Active continuation — full review delivery VERIFIED, bounded repair next (2026-10-18)
+# Active continuation — opt-in conjunct grouping and v10, local matrix complete (2026-10-18)
+
+23:48 latest local HEAD2954613 plus uncommitted opt-in source/docs/tests. Review07
+delivery remains VERIFIED and immutable, Human0/Test0/RELEASE_NO_GO. New ADR0070
+conjunct_lists flag defaultsFalse and requiresunitprofile; grouping preserves
+unchanged unitIDs/tie-breaks, exactSpanIDs/order/quotes, actualchildanchors and all
+old6units/64seed3200chars1024proxy/96final6400chars2048proxy bounds. Newcandidate
+NavigationUnitCandidate/Packtrace names navigation-conjunct-units-v1. No defaults
+or schema migration. ADR0071 relevance-v10 removes redundant lexical_hint from
+closedmodelwire, retainsoriginalquestionfallback/strictprovenance; oldv9schema
+unchanged and stillrejects128charhint. navigation-v3 profile bindsv10+conjunct.
+99focusedcontracttestsPASS, including22rulecontrols/oldnavigation/history. Gates14
+runninghandle73576; source TARGETS additionsafterlint need finalcheck/newgates
+before paid freeze. New target allowlist adds originalrtt/key-discard/controlstream
+only, no newquestion/data. No paid requests since review07.
+
+Private actual conjunct control02 singleRTT: baseline23spans6anchors1800chars;
+candidate26spans5anchors2029chars549seedtokens3190serialized1286tokens. Full5atom
+intro/list stillabsent,but directlargest-not-newSHOULDNOT +ACKdelaylesser/capconjunct
+enteredPack,localAIsource-support noteonly, GeneratorNOT_SENT/Human0. control01
+failedlocalhelper stringUUIDcapture mismatch; DB/index cleanupverified, olderror
+retained. Correctproductioncall alreadyusesUUIDs; no weakening scopechecks.
+
+Broad control03 completed32actualnavturnpairs/64retrievals:63COMPLETE1FAILED
+(candidateTCPsimultaneous-openPacktokencheckTimeout,causalrootNOT_DETERMINED).
+31completepairs:30sameSpanmembership,1RTTchanged. Post-executiononly27targetpairs
+reference42/93→44/93,necessarygroupaspects37/78→38/78,notsemanticcoverage. Gold
+notreaduntilretrievalterminal. all8READY/7546Qdrantchildpayloadverified. OwnedUUID
+DB/eightindexes removed aftercapture, sourcefreezeunchanged receiptcomparison.
+NoProvider, no oldfailure rewrite. Reportdocs/V030_CONJUNCT_RETRIEVAL_CONTROL_REPORT.md.
+
+Reconnection23:30 foundmodelreceipt04PIDabsent/Dockerengineunavailable, cause
+NOT_DETERMINED; restartedDesktopHidden then exactroot2/model, historical39stopped.
+CURRENT environment-resume05/model-owner-resume05/resource-resume07. Prior03
+startupfailedwrongexpectedE5name, matchedmodel/root2stopped;04correctpinnedidentity
+workedbutlaterabsent. Current05fullypinnedmultilingualE5/BGEready, noPDrequests.
+RootservicesLIVEandneededfornextfinitevalidation, ownUUIDDB0/index0aftercontrol03.
+Do not use oldports/environment. Firstrootgrant remains103logical278gen90Judge,
+338COMPLETE30KNOWN_NOT_SENT, expiryOct24; noresets/oldgrantreuse. Pilot39/48 only
+Agentpilot; narrower8generation/logical retained. New boundedfresh3singlecandidate
+probe can assessv10format+conjunct without consumingmoreAgentpilot, but only after
+sourcecommit/snapshot/currentgates. No newcandidatepaidprobe launchedyet. Do not
+claim grouping answeredanything: allcurrentcontrolsGeneratorNOT_SENT.
+
+# Earlier continuation — full review delivery VERIFIED, bounded repair next (2026-10-18)
 
 19:01 review-dev-07 fully VERIFIED; all8requiredfiles/103positions/6670units/
 5587hashmembers/2886relativeLinks, original+extracted programs AND browsers PASS,

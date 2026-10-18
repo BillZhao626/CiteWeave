@@ -276,6 +276,7 @@ def campaign(
             config.structural_lexical_query = options.get("lexical_query", False)
             config.structural_navigation_query = options.get("navigation_query", False)
             config.structural_navigation_units = options.get("navigation_units", False)
+            config.structural_navigation_conjunct_lists = options.get("navigation_conjunct_lists", False)
         config.telecom_answer_prompt = (
             options.get("answer_prompt", "answer-quality-recovery-v2")
             if iteration
@@ -426,6 +427,7 @@ def campaign(
             lexical_query=config.structural_lexical_query,
             navigation_query=config.structural_navigation_query,
             navigation_units=config.structural_navigation_units,
+            navigation_conjunct_lists=config.structural_navigation_conjunct_lists,
             citation_presentation=config.conversation_citation_presentation,
         ),
         served_model_alias=options.get("served_alias", "HISTORICAL_MANIFEST_NO_UPDATED_ALIAS_ASSERTION"),
@@ -824,6 +826,7 @@ def campaign(
         config.structural_lexical_query = False
         config.structural_navigation_query = False
         config.structural_navigation_units = False
+        config.structural_navigation_conjunct_lists = False
         config.conversation_citation_presentation = "strict-inline-v1"
         store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
         store.write(

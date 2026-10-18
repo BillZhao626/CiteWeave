@@ -43,9 +43,19 @@ def retrieve_units(retriever, question, children, binding_spent):
             raise ValueError("child_text_membership_mismatch")
     proposals = []
     for observation in retriever.route_observations:
-        units, rejected = route_units(observation["rrf_pool"], children, atoms)
+        units, rejected = route_units(
+            observation["rrf_pool"],
+            children,
+            atoms,
+            conjunct_lists=getattr(retriever, "conjunct_lists", False),
+        )
         proposals.append(units)
         observation.update(unit_derivation="navigation-physical-units-v1", unit_rejections=rejected)
+        if getattr(retriever, "conjunct_lists", False):
+            observation.update(
+                unit_derivation="navigation-conjunct-units-v1",
+                conjunct_list_profile="physical-conjunct-list-v1",
+            )
     binding_spent += time.monotonic() - started
     rankings, all_units = [], {}
     with bounded_stage(10), stage("navigation_unit_bge", pair_limit=60):
@@ -133,6 +143,7 @@ def retrieve_units(retriever, question, children, binding_spent):
     retriever.candidates.extend(
         NavigationUnitCandidate(
             candidate_id=i,
+            unit_revision=all_units[i].get("unit_revision", "navigation-physical-units-v1"),
             anchor_child_id=all_units[i]["anchor_child_id"],
             document_id=derived[i]["binding"].document_id,
             version_id=str(derived[i]["row"].version_id),
@@ -149,7 +160,12 @@ def retrieve_units(retriever, question, children, binding_spent):
             reason="published_node_queries_v1",
             selection=retriever.selection.model_dump(mode="json"),
             selection_order=retriever.selection_order,
-            ranking="navigation-physical-units-v1; per-query BGE original+route; rank round robin; <=6whole units under unchanged byte/token budgets",
+            ranking=(
+                "navigation-conjunct-units-v1"
+                if getattr(retriever, "conjunct_lists", False)
+                else "navigation-physical-units-v1"
+            )
+            + "; per-query BGE original+route; rank round robin; <=6whole units under unchanged byte/token budgets",
         )
     )
     return chunks, retriever.candidates

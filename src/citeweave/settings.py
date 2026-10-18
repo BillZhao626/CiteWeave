@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     structural_lexical_query: bool = False
     structural_navigation_query: bool = False
     structural_navigation_units: bool = False
+    structural_navigation_conjunct_lists: bool = False
     interpretation_contract: Literal[
         "relevance-v1",
         "relevance-v2",
@@ -37,6 +38,7 @@ class Settings(BaseSettings):
         "relevance-v7",
         "relevance-v8",
         "relevance-v9",
+        "relevance-v10",
     ] = "relevance-v1"
     refusal_protocol: Literal["exact-v1", "terminal-optional-v2"] = "exact-v1"
     model_token: SecretStr = SecretStr("")

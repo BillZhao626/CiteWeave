@@ -90,7 +90,16 @@ def node_members(snapshot, selection):
 
 
 class NavigationRetriever:
-    def __init__(self, snapshot, *, selection, model=None, branch_query=qdrant_branch, unit_profile=False):
+    def __init__(
+        self,
+        snapshot,
+        *,
+        selection,
+        model=None,
+        branch_query=qdrant_branch,
+        unit_profile=False,
+        conjunct_lists=False,
+    ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
         self.model = model or ModelGateway()
@@ -101,6 +110,9 @@ class NavigationRetriever:
         self.route_observations = []
         self.selection_order = []
         self.unit_profile = unit_profile
+        if type(conjunct_lists) is not bool or (conjunct_lists and not unit_profile):
+            raise ValueError("conjunct_lists_require_explicit_unit_profile")
+        self.conjunct_lists = conjunct_lists
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:

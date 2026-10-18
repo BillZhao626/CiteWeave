@@ -59,6 +59,9 @@ TARGETS = tuple(
         "quic-persistent-congestion",
         "mqtt-qos2-transaction-boundary",
         "quic-latency-guarantee",
+        "quic-rtt-sample",
+        "quic-key-discard-recovery",
+        "h3-control-stream",
     )
 )
 
@@ -387,7 +390,7 @@ def main():
     parser.add_argument("--generation", choices=("none", "targeted", "full33"), default="targeted")
     parser.add_argument(
         "--profile",
-        choices=("semantic-v1", "lexical-v1", "navigation-v1", "navigation-v2"),
+        choices=("semantic-v1", "lexical-v1", "navigation-v1", "navigation-v2", "navigation-v3"),
         default="semantic-v1",
     )
     parser.add_argument(
@@ -574,16 +577,20 @@ def main():
                     execution=args.phase + "-generation",
                     primary_only=True,
                     primary_arm=args.phase,
-                    interpretation_contract="relevance-v9"
+                    interpretation_contract="relevance-v10"
+                    if args.profile == "navigation-v3"
+                    else "relevance-v9"
                     if args.profile == "navigation-v2"
                     else "relevance-v8"
                     if args.profile == "navigation-v1"
                     else "relevance-v7"
                     if args.profile == "lexical-v1"
                     else "relevance-v6",
-                    lexical_query=args.profile in {"lexical-v1", "navigation-v1", "navigation-v2"},
-                    navigation_query=args.profile in {"navigation-v1", "navigation-v2"},
-                    navigation_units=args.profile == "navigation-v2",
+                    lexical_query=args.profile
+                    in {"lexical-v1", "navigation-v1", "navigation-v2", "navigation-v3"},
+                    navigation_query=args.profile in {"navigation-v1", "navigation-v2", "navigation-v3"},
+                    navigation_units=args.profile in {"navigation-v2", "navigation-v3"},
+                    navigation_conjunct_lists=args.profile == "navigation-v3",
                     answer_prompt="answer-semantic-closure-v1",
                     citation_presentation="observed-groups-v1",
                     skip_judge=True,

@@ -310,3 +310,54 @@ def test_derived_unit_path_retains_exact_pack_and_separate_raw_child_stage(monke
     retriever.route_observations[0]["unit_pool"][0]["text"] = "substituted Gold text"
     with pytest.raises(ValueError, match="navigation_observation_unit_identity"):
         observe_navigation(retriever, resolver, configuration=config, trace_ref="tampered-unit")
+
+
+def test_unique_anchor_mode_binds_actual_children_and_trace_without_default_activation(monkeypatch):
+    from test_evaluation_e1a_components import observed
+
+    import citeweave.navigation_retrieval as module
+    from citeweave.evaluation.foundation.navigation_observation import observe_navigation
+
+    fixture, _, resolver, config, _ = observed()
+    selection = NavigationSelection(
+        catalogue=catalogue(fixture), routes=(NavigationRoute(alias="N1", query="source conditions"),)
+    )
+    monkeypatch.setattr(module, "StructuralRepository", lambda snapshot: fixture.repository)
+    monkeypatch.setattr(
+        module,
+        "node_members",
+        lambda snapshot, selection: {"N1": (fixture.binding, (str(fixture.child_id),))},
+    )
+
+    def branch(*args, member_ids=None):
+        assert member_ids == (str(fixture.child_id),)
+        return fixture.branch(*args)
+
+    retriever = NavigationRetriever(
+        fixture.snapshot,
+        selection=selection,
+        model=FakeModel(),
+        branch_query=branch,
+        unit_profile=True,
+        unique_anchor_units=True,
+    )
+    retriever.retrieve("source conditions", [str(fixture.version)])
+    assert retriever.pack.seed_child_ids == [str(fixture.child_id)]
+    assert all(s.seed_child_id == str(fixture.child_id) for s in retriever.pack.spans)
+    declared = next(d for d in retriever.pack.decisions if d["reason"] == "explicit_unique_anchor_limit_v1")
+    assert declared["anchor_limit"] == 6 and declared["derived_unit_limit"] == 12
+    assert next(
+        d for d in retriever.pack.decisions if d["reason"] == "navigation_unique_anchor_selection_v1"
+    )["actual_anchor_ids"] == [str(fixture.child_id)]
+    observe_navigation(
+        retriever,
+        resolver,
+        configuration=config,
+        trace_ref="synthetic-unique-anchors",
+        successful_retrieval=True,
+    )
+    assert Settings.model_fields["structural_navigation_unique_anchor_units"].default is False
+    with pytest.raises(ValueError, match="explicit_unit_profile"):
+        NavigationRetriever(
+            fixture.snapshot, selection=selection, model=FakeModel(), unique_anchor_units=True
+        )

@@ -107,6 +107,10 @@ def retrieve_units(retriever, question, children, binding_spent):
             all_units.update({u["unit_id"]: u for u in eligible})
     units = list(all_units.values())
     derived = unit_children(units, children)
+    unique_anchors = getattr(retriever, "unique_anchor_units", False)
+    if unique_anchors:
+        for identity, child in derived.items():
+            child["selection_anchor_id"] = all_units[identity]["anchor_child_id"]
     retriever.selection_order = interleave(rankings)
     candidates = {
         i: SimpleNamespace(
@@ -115,7 +119,10 @@ def retrieve_units(retriever, question, children, binding_spent):
         for i in derived
     }
     material = {e: atoms[e] for u in units for e in u["evidence_ids"]}
-    with bounded_stage(2 - binding_spent), stage("navigation_unit_pack", seed_limit=6):
+    with (
+        bounded_stage(2 - binding_spent),
+        stage("navigation_unit_pack", seed_limit=12 if unique_anchors else 6),
+    ):
         chunks, retriever.pack = select_evidence(
             retriever.selection_order,
             candidates,
@@ -124,9 +131,22 @@ def retrieve_units(retriever, question, children, binding_spent):
             ContextTokenizer(model),
             parent_expansion=False,
             seed_atoms=material,
-            seed_limit=6,
+            seed_limit=12 if unique_anchors else 6,
+            seed_anchor_limit=6 if unique_anchors else None,
         )
         bind_unit_pack(retriever.pack, units, children)
+        if unique_anchors:
+            if len(retriever.pack.seed_child_ids) > 6:
+                raise ValueError("navigation_actual_anchor_limit")
+            retriever.pack.decisions.append(
+                dict(
+                    reason="navigation_unique_anchor_selection_v1",
+                    actual_anchor_limit=6,
+                    derived_unit_limit=12,
+                    actual_anchor_ids=list(retriever.pack.seed_child_ids),
+                    boundary="More complete units may share existing actual published children; unchanged seed/final atom, byte and token budgets",
+                )
+            )
     retriever.candidates = [
         NavigationCandidate(
             candidate_id=i,
@@ -165,7 +185,11 @@ def retrieve_units(retriever, question, children, binding_spent):
                 if getattr(retriever, "conjunct_lists", False)
                 else "navigation-physical-units-v1"
             )
-            + "; per-query BGE original+route; rank round robin; <=6whole units under unchanged byte/token budgets",
+            + (
+                "; per-query BGE original+route; rank round robin; <=12whole units over <=6actual anchors under unchanged byte/token budgets"
+                if unique_anchors
+                else "; per-query BGE original+route; rank round robin; <=6whole units under unchanged byte/token budgets"
+            ),
         )
     )
     return chunks, retriever.candidates

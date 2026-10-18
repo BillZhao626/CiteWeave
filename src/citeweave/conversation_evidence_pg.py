@@ -65,6 +65,7 @@ class StructuralEvidenceRetriever:
                 branch_query=self.branch_query,
                 unit_profile=settings().structural_navigation_units,
                 conjunct_lists=settings().structural_navigation_conjunct_lists,
+                unique_anchor_units=settings().structural_navigation_unique_anchor_units,
             )
             plan = None
             actual_query = query

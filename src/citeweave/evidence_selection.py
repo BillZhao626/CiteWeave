@@ -91,6 +91,7 @@ def select_evidence(
     fallback_paragraph_completion=False,
     paragraph_budget_order=False,
     seed_limit=None,
+    seed_anchor_limit=None,
 ):
     snapshot = repository.snapshot
     # Reuse this run's already verified seed atoms. Read expansion atoms only
@@ -153,9 +154,35 @@ def select_evidence(
             counts[1]["bge"] if seed else 0,
         )
 
+    selected_anchors = set()
+    if seed_anchor_limit is not None:
+        if (
+            type(seed_anchor_limit) is not int
+            or not 1 <= seed_anchor_limit <= 6
+            or parent_expansion
+            or seed_limit is None
+        ):
+            raise ValueError("explicit_derived_unit_anchor_profile")
+        for child in children.values():
+            anchor = child.get("selection_anchor_id")
+            if not isinstance(anchor, str) or not anchor or anchor != str(child["row"].id):
+                raise ValueError("derived_unit_actual_row_anchor_identity")
+        decisions.append(
+            dict(
+                reason="explicit_unique_anchor_limit_v1",
+                anchor_limit=seed_anchor_limit,
+                derived_unit_limit=seed_limit,
+                seed_atom_limit=64,
+                seed_character_limit=3200,
+                seed_token_proxy_limit=1024,
+                final_atom_limit=96,
+                serialized_character_limit=6400,
+                final_token_proxy_limit=2048,
+            )
+        )
     max_seeds = 6 if snapshot.evidence_mode == "compare" else 4
     if seed_limit is not None:
-        if type(seed_limit) is not int or not 1 <= seed_limit <= 6:
+        if type(seed_limit) is not int or not 1 <= seed_limit <= (12 if seed_anchor_limit is not None else 6):
             raise ValueError("explicit_seed_limit")
         max_seeds = seed_limit
         decisions.append(dict(reason="explicit_seed_limit_v1", limit=max_seeds))
@@ -163,6 +190,14 @@ def select_evidence(
         candidate, child = candidates[identity], children[identity]
         if len(seeds) == max_seeds:
             candidate.selection_reason = "seed_count_limit"
+            continue
+        anchor = child["selection_anchor_id"] if seed_anchor_limit is not None else identity
+        if (
+            seed_anchor_limit is not None
+            and anchor not in selected_anchors
+            and len(selected_anchors) == seed_anchor_limit
+        ):
+            candidate.selection_reason = "unique_anchor_count_limit"
             continue
         try:
             proposal, lineage = merge_atoms(selected, child["span_ids"], atoms)
@@ -195,6 +230,7 @@ def select_evidence(
             continue
         selected, origins, seed_tokens = proposal, proposed_origins, tokens
         seeds.append(identity)
+        selected_anchors.add(anchor)
         candidate.seed_rank = len(seeds)
         candidate.selection_reason = why
         decisions.extend(lineage)

@@ -390,7 +390,14 @@ def main():
     parser.add_argument("--generation", choices=("none", "targeted", "full33"), default="targeted")
     parser.add_argument(
         "--profile",
-        choices=("semantic-v1", "lexical-v1", "navigation-v1", "navigation-v2", "navigation-v3"),
+        choices=(
+            "semantic-v1",
+            "lexical-v1",
+            "navigation-v1",
+            "navigation-v2",
+            "navigation-v3",
+            "navigation-v4",
+        ),
         default="semantic-v1",
     )
     parser.add_argument(
@@ -578,7 +585,7 @@ def main():
                     primary_only=True,
                     primary_arm=args.phase,
                     interpretation_contract="relevance-v10"
-                    if args.profile == "navigation-v3"
+                    if args.profile in {"navigation-v3", "navigation-v4"}
                     else "relevance-v9"
                     if args.profile == "navigation-v2"
                     else "relevance-v8"
@@ -587,10 +594,12 @@ def main():
                     if args.profile == "lexical-v1"
                     else "relevance-v6",
                     lexical_query=args.profile
-                    in {"lexical-v1", "navigation-v1", "navigation-v2", "navigation-v3"},
-                    navigation_query=args.profile in {"navigation-v1", "navigation-v2", "navigation-v3"},
-                    navigation_units=args.profile in {"navigation-v2", "navigation-v3"},
-                    navigation_conjunct_lists=args.profile == "navigation-v3",
+                    in {"lexical-v1", "navigation-v1", "navigation-v2", "navigation-v3", "navigation-v4"},
+                    navigation_query=args.profile
+                    in {"navigation-v1", "navigation-v2", "navigation-v3", "navigation-v4"},
+                    navigation_units=args.profile in {"navigation-v2", "navigation-v3", "navigation-v4"},
+                    navigation_conjunct_lists=args.profile in {"navigation-v3", "navigation-v4"},
+                    navigation_unique_anchor_units=args.profile == "navigation-v4",
                     answer_prompt="answer-semantic-closure-v1",
                     citation_presentation="observed-groups-v1",
                     skip_judge=True,

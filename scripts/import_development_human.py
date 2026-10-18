@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from real_e2e_environment import load
+from review_canonical_stream import load_review_packet
 from verify_release_quality_review import sha, verify
 
 from citeweave.evaluation.foundation.contracts import ArtifactRef, canonical, digest
@@ -30,11 +31,13 @@ def cohort_metrics(records, imported):
     for name, rows in groups.items():
         main = [r for r in rows if r["planned"]["execution_class"] != "SOURCE_VERSION_GOVERNANCE"]
         human = [imported[r["position_id"]] for r in main if r["position_id"] in imported]
-        complete = len(human) == len(main) and bool(main)
+        submitted_complete = len(human) == len(main) and bool(main)
+        complete = submitted_complete and all(h["task_pass"] is not None for h in human)
+        unscorable = sum(h.get("unscorable_aspect_count", 0) for h in human)
         aspect_denominator = sum(len(r["required_aspects"]) for r in main)
         support_denominator = sum(h["critical_support_denominator"] for h in human)
         support_pass = sum(h["critical_support_pass"] for h in human)
-        roles_complete = complete and all(not h["claim_roles_incomplete"] for h in human)
+        roles_complete = submitted_complete and all(not h["claim_roles_incomplete"] for h in human)
         severity_complete = complete and all(h["severe_errors"] is not None for h in human)
         by_type = {}
         for kind in {r["task_kind"] for r in main}:
@@ -43,7 +46,9 @@ def cohort_metrics(records, imported):
                 planned=len(subset),
                 submitted=sum(r["position_id"] in imported for r in subset),
                 observed_complete_pass=sum(
-                    imported[r["position_id"]]["task_pass"] for r in subset if r["position_id"] in imported
+                    imported[r["position_id"]]["task_pass"] is True
+                    for r in subset
+                    if r["position_id"] in imported
                 ),
             )
         result[name] = dict(
@@ -55,12 +60,14 @@ def cohort_metrics(records, imported):
             fixed33_scope=len(main) == 32 and len(rows) == 33,
             main_task_denominator=len(main),
             submitted_main=len(human),
-            observed_task_pass=sum(h["task_pass"] for h in human),
-            task_success_rate=sum(h["task_pass"] for h in human) / len(main) if complete else None,
+            observed_task_pass=sum(h["task_pass"] is True for h in human),
+            task_success_rate=sum(h["task_pass"] is True for h in human) / len(main) if complete else None,
             aspect_denominator=aspect_denominator,
+            unscorable_required_aspects=unscorable,
+            unresolved_submitted_tasks=sum(h["task_pass"] is None for h in human),
             observed_aspect_pass=sum(h["aspect_pass"] for h in human),
             aspect_coverage=sum(h["aspect_pass"] for h in human) / aspect_denominator
-            if complete and aspect_denominator
+            if submitted_complete and not unscorable and aspect_denominator
             else None,
             critical_support_rate=support_pass / support_denominator
             if roles_complete and support_denominator
@@ -190,7 +197,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     result = verify(args.review)
-    packet = load(args.review / "review.json")
+    packet = load_review_packet(args.review)
     if digest({k: v for k, v in packet.items() if k != "receipt_sha256"}) != result["receipt_sha256"]:
         raise ValueError("review_changed_after_verification")
     owner_bytes = args.owner_attestation.read_bytes()
@@ -242,6 +249,7 @@ def main():
             receipt_sha256=packet["receipt_sha256"],
             position_id=position,
             owner_policy=owner_policy,
+            scoring_scope=record.get("owner_scoring_scope"),
         )
         submissions.append(human.model_dump(mode="json"))
     if not submissions:

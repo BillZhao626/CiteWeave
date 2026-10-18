@@ -1,4 +1,192 @@
-# Active continuation — freeze full fresh validation candidate (2026-10-18)
+# Active continuation — full review delivery VERIFIED, bounded repair next (2026-10-18)
+
+19:01 review-dev-07 fully VERIFIED; all8requiredfiles/103positions/6670units/
+5587hashmembers/2886relativeLinks, original+extracted programs AND browsers PASS,
+external0. Five final/D3/UNKNOWN/Agent samples eachpackage PASS, desktop/mobile
+screenshots AI-inspected (NOT Human grading). Full system Edge nativePDF physical
+page96 bothpackages PASS, screenshots actual96/137. Earlier headless-shell PDF
+downloads and fullChromium spawnUNKNOWN retained; use final Edge receipt03.
+Delivery proof: review-dev-07-delivery-verification-01.json. Receipt
+915a8ea23757de7b43be801cda51fa706b7b6a8b03ad6835f8180712b04c9d9c; ZIP
+6206b5692c61f676ed7a1d022826ac59f8d67e33c99efe3872f15531e1eae71d.
+open_in_codex review.html#r71 returnedQUEUED; do not claim UI actually displayed.
+
+No live paid/QA process needed. Human0/TestNOT_RUN, bothfresh33 runtime28/33 and
+32/33 unchanged, GateAFAIL/RELEASE_NO_GO. Gates13all9PASS1703offline495deselected
+(2protected)74frontend/2warnings;34focusedreviewcontracts (33+1regression) PASS.
+Rootowner services/model remain stopped, Desktopleftopen. Exact current env02
+ports54521/54522 may change on restart; inspect exact root-owned IDs before use.
+New model startup requires new immutable receipt, never overwrite resume02.
+
+Next authorized work: implement bounded general v3 repair, starting with the
+causally witnessed conjunct-list proposal, then actual provider-free owned
+retrieval checks before any separately frozen new paid candidate. Keep defaults
+off, originalquestion/Gold/spans/oldruns immutable, samepersistentbudget and8/task.
+Private rule-group proposal7controls+actual READYparent5atoms269chars replay PASS;
+token/BGE/generation NOT_RUN, no semantic quality improvement yet. General
+advisory-route fallback/unique-anchor budgets/literal metadata/Interpreter optional
+format handling require explicit versioning, bounded controls and real E2E.
+Do not ask reviewer count or unavailable isolatedTest entry again. Do not create
+formal Human decisions or reuse old grants/balances. No publication/default or
+business schema changes. Old review proposal scripts are superseded; current
+committable source implements plan-version scope hashes with unchanged Core
+segmentation, not the early failing prototype.
+
+# Earlier continuation — full actual review exported, portable PASS, browser QA running (2026-10-18)
+
+18:46 full review-dev-07 is exported:103positions (37 development+66 final pair),
+receipt915a8ea23757de7b43be801cda51fa706b7b6a8b03ad6835f8180712b04c9d9c.
+Required HTML/fullMD/fullJSON/editableCSV/scorecard/attribution/manifest/ZIP present.
+programmatic original+extracted PASS (review-dev-07-portability-02.json):6670units,
+5587hashmembers/2886relativeLinks; ZIP SHA6206b5692c61f676ed7a1d022826ac59f8d67e33c99efe3872f15531e1eae71d.
+FullJSON668MiB/MD1830MiB/HTML16MiB; whole JSON/hash streams exact canonical bytes,
+not a truncated export. Original/extracted browser QA still required. Currently
+original handle59861, command real_e2e_review_browser.cjs, output directory
+review-dev-07-browser-original-01. Browser reader now loads every complete record
+one at a time to bound V8 memory. Run extracted afterwards, then inspect screenshots
+and supplemental final/D3/UNKNOWN/Agent/PDF jumps; only then mark delivery verified.
+
+Portable attempt01 failed in checker: reproduction loop shadowed main receipt
+string; artifact bytes unaffected. Old checker saved as
+review-dev-07-verifier-attempt-01.py.txt matching exported old checker hash; failed
+log retained. Checker fixed; attempt02 passes original/extracted. New synthetic
+complete-pack regression PASS (two initial synthetic-fixture errors retained).
+Actual current checks use repaired checker source; do not rewrite review07 to
+pretend it was exported with that later checker. Source/hash evidence stays explicit.
+
+Review changes ADR0069 applied AFTER paid runs/Judge: D3 original3/scorable2/
+unscorable1, Owner scope in plan version hash, Core segmentation unchanged.
+Gold/question/context/output unchanged, no whole-task automatic PASS. Original
+private review proposal scripts/txt are SUPERSEDED; DO NOT rerun them over current
+source (their early segmentation design failed real Core binding tests).
+33focusedreviewcontractsPASS +1newverifierregressionPASS. Gates13all9PASS:
+1703offline/495deselected(2protected)/74frontend/2dependencywarnings.
+
+Current Judge terminal0:29SCORED1INVALID of30current second outputs, firstpartition
+only/Humanpairs0/semanticsuncertified. Exact root cleanup/stop PASS:
+resource-review-final01, ownedUUIDDB0/collections0/18081listenerabsent/root2stopped;
+historical39unchanged/all41stopped/all27volumesretained/DesktopLEFT_RUNNING.
+Rootbudgetaudit13:103logical278gen90Judge338COMPLETE30KNOWN_NOT_SENT/39pilot;
+reservation30.667344CNY/invoiceUNAVAILABLE. budget-tail-integrity01 verifies1179
+hashchainrows/onegrant/max6generation perlogical. No live paid process.
+
+New causal witness rtt-list-witness01 proves actual first condition endingand
+and introducer endingcolon rejected by physical_unit_unfinished_boundary, while
+secondconditioneligible/selected. Private navigation_rule_groups.py.proposed.txt
++testproposal are NOT installed/activated. Seven synthetic controls PASS. Actual
+native READY parent replay rule-group-actual-replay01 preserves all original IDs/
+order, groups10→8 and joins fullintro+bothconditions as5atoms269chars. No Gold
+read/Provider/tokenmeasurement/BGE/generation; not an E2E improvement claim.
+Next after complete review delivery: bounded general repair v3 (conjunct grouping,
+advisory route fallback, unique anchors/literal units/format reliability) with
+defaults off and real provider-free retrieval controls before a new frozen paid
+candidate under SAME grant. No reviewer-count or unavailable-Test-entry blocker.
+No Human/Test fabrication, no publication/defaultactivation/businessmigration.
+
+# Earlier continuation — same frozen full33 pair executed, current Judge running (2026-10-18)
+
+18:00 second full33 terminal0, source420 unchanged at HEAD3d6e092; candidate
+03cf35fe986b5deb5564f1ae4efa637530a9c6d7ced2721373a0b351e1440372 matches first.
+Second32legal/33:28ACCEPTED4AgentCOMPLETED1UNKNOWN(key-discard lexical_hint128>120),
+Agent4/4 Multi4/4 Gov1/1. First28/33 remains unchanged; combined GateA FAIL,
+do not merge best aspects. Second AI7PASS20PARTIAL4FAIL2UNSURE/Human0/Test0.
+Actual pair-results01 + audits retain all66 planned states. First interrupted/
+resumed no-redispatch and one unavailable observer remain explicit. Second
+492citations/0raw-displaydifferences/0missingobserver; final Agent visibility
+first64/second82citations all match actual final requests, not semantic proof.
+Second QoS2 main R5/newApplicationMessage correct, but PUBCOMP-only reuse omits
+visible errorPUBREC branch: AI PARTIAL, first opposite-object FAIL retained.
+
+Current Judge30 uses only actual second frozen outputs; private wrapper
+run_current_final_judge.py handle41011 phasejudge-current-final02-01. Same root
+grant/journal, no historical fill; FIRST_PARTITION structure only/Humanpairs0.
+DO NOT change guarded src/scripts/prompts while this Judge source guard is live.
+Second ownUUID/eightindexes cleanup PASS, own root2 + current model receipt
+model-owner-resume02 remain live for Judge. Exact root cleanup/stop still owed.
+
+Review proposals (not applied) under ignored root: prepare_owner_scope_changes.py,
+prepare_review_export_changes.py and *.py.proposed.txt. D3 original3/scorable2/
+unscorable1 prototype PASS, no Gold/question/output/context edits or Human score.
+After Judge terminal apply review-only scope + scope-safe Human importer,
+current-row Judge association, honest pair scorecard and streaming canonical
+JSON/hash (same bytes) to avoid giant export copies. Tests proposals included.
+Then generate full103-position review (37 development+66 full pair), verify
+original/extracted full formats/hashes/relative links and actual browser QA.
+No reviewer-count/Test-entry blocker; Owner confirmed no authorized isolated
+Test entry exists. Real Human/Test remain pending; RELEASE_NO_GO. Continue
+bounded general repair from actual frozen failures after delivering full review.
+
+# Earlier continuation — interrupted final01 resumed, source frozen (2026-10-18)
+
+UPDATE17:05: final01resume92950 terminal0, all33rows retained:28legal (25ACCEPTED/
+3AgentCOMPLETED),4UNKNOWN/1AgentFAILED. Agent3/4,multi3/4,gov1/1,GateAFAIL.
+Actualreadonly browserRAG10/Agent4PASS. All33AI notes18/19 bound:8PASS16PARTIAL
+7FAIL2UNSURE/Human0. QoS2AgentactualCOMPLETED butAIsemanticFAIL: actualE50–E51
+endat'as'; model inventsPUBCOMP后的samePacketID后续PUBLISH为重复/无效，fixedPDF96/133
+actuallysaysnewApplicationMessage. Correctbusiness-not-commitmainanswerseparate;
+do NOT reusehistoricalR5PASS. Actualfinalvisible52rowsnevercontainedcorrectobject.
+
+Exact owned cleanup terminalPASS: final01-recovery/database.pgdump retained,
+ownUUIDDBremoved/8indexesremoved, historicalsnapshotSHAunchanged, root2/model live.
+Rootaudit12:70logical/194gen+60Judge/224COMPLETE30KNOWN_NOT_SENT/39pilot,
+reserved20.048310CNY/invoiceUNAVAILABLE. Newfinal01generation81calls, noresend.
+Secondfreshfull33 nowRUNNING handle74109, phasefinal-validation02, sameHEAD3d6e092
+source420; wrapperusesexplicitfinal_main_connection_adapter.py to route actual
+ownedportsfromenvironment-resume02. Originalrunner/sourceunchanged; adapterSHA
+recorded separately, nosecretcontentexport. Awaitactualcandidatefingerprintmatch.
+Both source snapshots retained; HANDOFFonlyuncommitteddocedit allowed, noheadcommit
+or guardedsourceeditsuntilsecondterminal. All previous start/stop/exitlimits retained.
+
+HEAD3d6e092; final01 original source420files exactsnapshot. Candidate SHA
+03cf35fe986b5deb5564f1ae4efa637530a9c6d7ced2721373a0b351e1440372.
+Gates11all9PASS1691offline/495deselected/74frontend/2warnings. First fresh
+fixed33 cohort actually dispatched under the same root journal. Original command
+handle70156 disappeared across reconnect; Docker Desktop/model also stopped when
+reobserved at16:40. Cause NOT_DETERMINED/original exit code NOT_AVAILABLE, no fake
+terminal0.21logical receipts existed; task22 replay-business Provider calls both
+COMPLETE and its PG Run ACCEPTED, but execution observer receipt missing. Root at
+interruption166gen+60Judge/196COMPLETE30KNOWN_NOT_SENT/reserved18.320056CNY;
+no unresolved Provider. All old statuses/failures/bytes retained, no paid restart.
+
+Docker Desktop restarted, exact root2 owner/image matched containers started;
+ports changed54521/54522. New private environment-resume02. Historical39containers
+still stopped; retained original UUID DB OID/marker verified and8indexes retained.
+Model restarted with model-owner-resume02 exactPID/create/cmdSHA. Existing receipts
+not overwritten. resource-resume04Provider0 confirms modelready. Original root
+environment-resume01 files and receipts kept unchanged; do not use old portfiles.
+
+Private resume_final01.py, SHA in final01-resume-invocation, copies ONLY original
+campaign loop and skips22existing logical positions. It reads task22 PG acceptance
+without sends and writes separate recovered execution: raw generation equals
+visible817chars; Provider textSHA verified. In-memory components/branch/performance
+observations NOT_AVAILABLE, never reconstructed as actual. Remaining11 previously
+undispatched positions execute once with original full manifest/cohort/source.
+Current live resume handle92950; check process/files before relying on handle.
+Source guarded src/scripts/prompts must remain unchanged until both full cohorts
+terminal. Current27positions observed, not a final score. Three lexical-hint
+overlength errors121/140/147 chars; zero-window target history provenance failure;
+persistent-congestion Agent tool_scope_denied on generated0000-styleEvidenceID.
+Keep UNKNOWN product vs COMPLETE Provider distinction; never retry old runs.
+
+Private assess_final01.py contains bound per-case AI_PROVISIONAL notes assembled
+from actual answers/Packs/traces; ai-review-notes18 NOT_YET_WRITTEN. Complete all33
+and check exact aspect membership. Two-source Agent boundary remainsHumanpending.
+D3 original receiver/sender Gold mismatch retained; actual answer also swaps
+received/sent in heading/body, independently report. No formalHuman/Test.
+
+After resume terminal: close_final01_owned.py (prepared/notrun) verifies exact
+UUID/OID/marker +8ownedIndexRowworkspace, dumps DB into final01-recovery, removes
+ONLY own UUIDDB/8collections; leaves root services/model for secondfresh33. It
+requires terminal0and33matrix, never invoke while runner live. Original process
+terminal absent: second wrapper must accept truthful resume-terminal+cleanup,
+not fabricate original exit0. Second main needs connection routing from new
+environment-resume02 via explicit private adapter; frozen product/source unchanged.
+Then complete full actual review/Judge bindings/D3 review scoring fix/portable
+checks, realHuman and isolatedTest remain pending. Owner explicitly confirmed
+there is no authorized Test entry/report; do not ask again or block Development.
+No publication/defaultactivation/businessmigration. RELEASE_NO_GO.
+
+# Earlier continuation — freeze full fresh validation candidate (2026-10-18)
 
 Develop10 at e3dd754 terminal exit0: all6 actual tasks ACCEPTED,19new generation
 Provider COMPLETE; source419bytehashes unchanged, ownedUUID DB/eight-index cleanup

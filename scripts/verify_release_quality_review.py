@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
+from review_canonical_stream import load_review_packet, stream_digest
 from review_receipt_projection import LOCATORS, agent_visible_rows, verify_locator_reading
 
 from citeweave.evaluation.foundation.contracts import Rubric, digest
@@ -95,10 +96,10 @@ class FullValue(HTMLParser):
 
 def verify(directory):
     directory = directory.resolve()
-    packet = json.loads((directory / "review.json").read_bytes())
+    packet = load_review_packet(directory)
     manifest = json.loads((directory / "manifest.json").read_bytes())
     receipt = packet["receipt_sha256"]
-    assert receipt == digest({k: v for k, v in packet.items() if k != "receipt_sha256"})
+    assert receipt == stream_digest({k: v for k, v in packet.items() if k != "receipt_sha256"})
     assert receipt == manifest["receipt_sha256"]
     assert packet["formal_human_reviews"] == packet["formal_human_gold"] == 0
     assert packet["independent_test"] == "NOT_RUN"
@@ -109,7 +110,13 @@ def verify(directory):
         target = (directory / name).resolve()
         assert target.is_relative_to(directory) and target.is_file() and not target.is_symlink()
         assert sha(target) == expected, name
+    for record in packet["records"]:
+        if "owner_decisions_ref" in record:
+            assert sha(directory / "owner-decisions.md") == record["owner_decisions_ref"]["sha256"]
     records = packet["records"]
+    for item in packet.get("reproducibility_receipts", []):
+        assert sha(directory / item["file"]) == item["byte_sha256"]
+        assert json.loads((directory / item["file"]).read_bytes()) == item["actual"]
     locators = packet.get("native_locator_catalog")
     if locators is not None:
         assert packet["revision"] == "release-quality-human-review-delta-2"
@@ -172,6 +179,23 @@ def verify(directory):
         units.add(unit)
         assert all(not row[k] for k in ("decision", "custom_status", "comment", "reviewer_id", "reviewed_at"))
     for record, article in zip(records, parser.positions, strict=True):
+        if record.get("paired_final_execution"):
+            pair = record["paired_final_execution"]
+            other = by_position[pair["position_id"]]
+            assert other["actual"]["case_id"] == record["actual"]["case_id"]
+            assert other["exact_row_sha256"] == pair["actual_row_sha256"]
+            assert other["actual_user_visible_answer"] == pair["actual_answer"]
+            assert other["actual"]["status"] == pair["actual_status"]
+            assert (
+                other["execution_manifest"]["validation_lane"]["candidate_sha256"]
+                == record["execution_manifest"]["validation_lane"]["candidate_sha256"]
+            )
+        for judge in record.get("actual_judge_requests", []):
+            assert judge["actual_result"]["actual_output_row_sha256"] == record["exact_row_sha256"]
+            request = judge["request"]
+            if "byte_sha256" in request:
+                assert sha(directory / request["file"]) == request["byte_sha256"]
+                assert json.loads((directory / request["file"]).read_bytes()) == request["body"]
         if "human_core_plan" in record:
             assert (
                 development_plan(record, Rubric.model_validate(packet["rubric"])).model_dump(mode="json")
@@ -185,6 +209,36 @@ def verify(directory):
         assert article["data-status"] == record["actual"]["status"]
         assert record["human_status"] == "HUMAN_PENDING" and record["human_decision"] is None
         assert digest(record["actual"]) == record["exact_row_sha256"]
+        if "raw_model_outputs" in record:
+            actual = record["actual"]
+            providers = {
+                (t["task_id"], p["call_id"]): (t, p)
+                for t in actual.get("turns", [])
+                for p in t.get("provider", [])
+            }
+            raw_events = [
+                e
+                for e in actual.get("view", {}).get("trace", [])
+                if e["kind"] in {"model_response", "model_decision"}
+            ]
+            assert len(record["raw_model_outputs"]) == len(providers) + len(raw_events)
+            for raw in record["raw_model_outputs"]:
+                if "actual_event" in raw:
+                    assert raw["actual_event"] in raw_events
+                    continue
+                turn, provider = providers[(raw["task_id"], raw["call_id"])]
+                assert (
+                    raw["provider_status"] == provider["status"] and raw["product_status"] == turn["status"]
+                )
+                assert raw["purpose"] == provider["purpose"]
+                expected_text = (
+                    "".join(p.get("text", "") for p in provider["stream_parts"])
+                    if "stream_parts" in provider
+                    else None
+                )
+                assert raw["actual_raw_text"] == expected_text
+                if expected_text is not None and provider.get("response_sha256"):
+                    assert hashlib.sha256(expected_text.encode()).hexdigest() == provider["response_sha256"]
         answer = record["actual_user_visible_answer"]
         assert record["answer_utf8_sha256"] == (
             hashlib.sha256(answer.encode()).hexdigest() if answer is not None else None

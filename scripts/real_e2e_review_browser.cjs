@@ -11,8 +11,11 @@ const { chromium } = require('../apps/web/node_modules/@playwright/test');
   assert(review.startsWith(allowed) && output.startsWith(allowed) && !fs.existsSync(output));
   fs.mkdirSync(output, { recursive: true });
   const sharedPath=path.join(review,'shared-receipt.json'), recordsPath=path.join(review,'records');
-  const data=fs.existsSync(sharedPath)&&fs.existsSync(recordsPath)
-    ? {...JSON.parse(fs.readFileSync(sharedPath,'utf8')),records:fs.readdirSync(recordsPath).filter(n=>/^r\d{4}\.json$/.test(n)).sort().map(n=>JSON.parse(fs.readFileSync(path.join(recordsPath,n),'utf8')))}
+  const recordFiles=fs.existsSync(sharedPath)&&fs.existsSync(recordsPath)
+    ? fs.readdirSync(recordsPath).filter(n=>/^r\d{4}\.json$/.test(n)).sort().map(n=>path.join(recordsPath,n))
+    : null;
+  const data=recordFiles
+    ? {...JSON.parse(fs.readFileSync(sharedPath,'utf8')),records:recordFiles.map(recordFile=>({recordFile}))}
     : JSON.parse(fs.readFileSync(path.join(review,'review.json'),'utf8'));
   const browser = await chromium.launch({ headless:true });
   const page = await browser.newPage({ viewport:{width:1440,height:1000} });
@@ -29,7 +32,11 @@ const { chromium } = require('../apps/web/node_modules/@playwright/test');
       assert(target.startsWith(review+path.sep) && fs.existsSync(target));
     }
     const releaseDelta=['release-quality-human-review-delta-1','release-quality-human-review-delta-2'].includes(data.revision);
-    for (const [index,record] of data.records.entries()) {
+    // Read every complete record, one at a time. Large reviews must not require
+    // keeping all raw traces in V8 merely to verify each actual browser card.
+    for (const [index,slot] of data.records.entries()) {
+      const record=recordFiles ? JSON.parse(fs.readFileSync(slot.recordFile,'utf8')) : slot;
+      if(recordFiles) slot.actual={status:record.actual.status};
       const r=record.actual, card=page.locator(releaseDelta?'#r'+(index+1):'#'+r.arm+'-'+r.case_id);
       assert.equal(await card.locator('.question').textContent(),r.input.model_input.question);
       const answer=typeof r.actual_answer==='object' && r.actual_answer ? r.actual_answer.text : r.actual_answer;

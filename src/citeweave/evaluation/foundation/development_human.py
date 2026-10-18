@@ -10,6 +10,13 @@ from citeweave.evaluation.foundation.e2_scoring import artifact_ref, task_ref
 from citeweave.evaluation.foundation.gold_workflow import HumanReviewer
 from citeweave.evaluation.foundation.hybrid import ReviewPlan, StructuredGrade, bind_assessment
 from citeweave.evaluation.foundation.judge_preparation import JudgeInput
+from citeweave.evaluation.foundation.owner_scoring_scope import (
+    scope_plan_version,
+    scoped_aspects,
+    scoped_segmentation,
+    scoped_task_outcome,
+    validate_scope_plan,
+)
 
 INSTRUCTIONS = "Review actual Development output and actual sent evidence separately from proposed Gold. AI suggestions are visible; this is not independent or blind review. Every critical claim needs a cited reason. No signature, identity or decision is inferred."
 
@@ -37,7 +44,7 @@ def development_plan(record, rubric):
     if not actual.get("turns") and text is not None:
         claims = {f"L{i}": t for i, t in enumerate(text.splitlines(), 1) if t.strip()}
     # Preserve all nonempty lines; reviewer identifies critical/ancillary/structural roles.
-    aspects = {a["aspect_id"]: a["description"] for a in record["required_aspects"]}
+    aspects, scoring_scope = scoped_aspects(record)
     context = []
     for req in record["actual_sent_requests"]:
         context.append(dict(role="ACTUAL_SENT_REQUEST", byte_sha256=req["byte_sha256"], request=req["body"]))
@@ -59,8 +66,10 @@ def development_plan(record, rubric):
         ),
         segmentation=ArtifactRef(
             id=record["position_id"] + ":line-units",
-            version="1",
-            sha256=digest(dict(claims=claims, aspects=aspects)),
+            version="owner-scope-v2" if scoring_scope else "1",
+            sha256=scoped_segmentation(claims, aspects, scoring_scope)
+            if scoring_scope
+            else digest(dict(claims=claims, aspects=aspects)),
         ),
         question=task.question,
         candidate_output=text or "",
@@ -99,7 +108,7 @@ def development_plan(record, rubric):
         )
     return ReviewPlan(
         id=record["position_id"],
-        version="development-line-review-1",
+        version=scope_plan_version(scoring_scope) if scoring_scope else "development-line-review-1",
         judge_input=ji,
         execution=ArtifactRef(
             id=record["position_id"] + ":actual-execution", version="1", sha256=record["exact_row_sha256"]
@@ -142,9 +151,12 @@ class DevelopmentHumanSubmission(Contract):
         return self
 
 
-def bind_development_human(plan, submission, *, receipt_sha256, position_id, owner_policy):
+def bind_development_human(
+    plan, submission, *, receipt_sha256, position_id, owner_policy, scoring_scope=None
+):
     """Caller supplies a real Owner attestation; this function never creates one."""
     plan = ReviewPlan.model_validate(plan.model_dump(mode="json"))
+    validate_scope_plan(plan, scoring_scope)
     submission = DevelopmentHumanSubmission.model_validate(submission.model_dump(mode="json"))
     if plan.origin != "REAL_DEVELOPMENT" or submission.reviewer.id == plan.author_id:
         raise ValueError("actual_development_human_required")
@@ -192,8 +204,23 @@ def bind_development_human(plan, submission, *, receipt_sha256, position_id, own
 
 def development_result(plan, submission=None, **bindings):
     """No submitted declaration means no quality numerator, regardless of AI or runtime."""
+    scope = validate_scope_plan(plan, bindings.get("scoring_scope"))
+    scope_counts = (
+        dict(
+            original_aspect_denominator=len(scope.original_aspect_ids),
+            unscorable_required_aspects=dict(scope.excluded_aspects),
+            unscorable_aspect_count=len(scope.excluded_aspects),
+        )
+        if scope
+        else dict(
+            original_aspect_denominator=len(plan.units["aspect_completeness"]),
+            unscorable_required_aspects={},
+            unscorable_aspect_count=0,
+        )
+    )
     if submission is None:
         return dict(
+            **scope_counts,
             status="HUMAN_PENDING",
             task_pass=None,
             aspect_pass=None,
@@ -242,7 +269,10 @@ def development_result(plan, submission=None, **bindings):
         complete = False
     if "conversation_success" in labels:
         complete = complete and all(v == "PASS" for v in labels["conversation_success"].values())
+    if scope:
+        complete = scoped_task_outcome(plan, submission, labels, critical)
     return dict(
+        **scope_counts,
         status="ACTUAL_NONBLIND_HUMAN_DECLARATION_GOLD_GOVERNANCE_SEPARATE",
         submission_sha256=digest(submission),
         assessment=assessment.model_dump(mode="json"),

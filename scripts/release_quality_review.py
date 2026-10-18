@@ -6,12 +6,14 @@ from pathlib import Path
 
 from real_e2e_delivery import actual_context_view
 from real_e2e_environment import load
+from review_canonical_stream import stream_digest, write_canonical
 from review_receipt_projection import LOCATORS, agent_visible_rows, share_locator
 
 from citeweave.evaluation.foundation.contracts import ArtifactRef, Rubric, digest
 from citeweave.evaluation.foundation.dataset_preparation import load_preparation
 from citeweave.evaluation.foundation.dataset_review import excerpts
 from citeweave.evaluation.foundation.development_human import blank_development_submission, development_plan
+from citeweave.evaluation.foundation.owner_scoring_scope import OwnerScoringScope
 from citeweave.settings import ROOT
 
 RUN = ROOT / ".runtime/evaluation/release-quality-20261017"
@@ -53,6 +55,42 @@ def raw_generations(row):
     for event in row.get("view", {}).get("trace", []):
         if event["kind"] in {"model_response", "model_decision"}:
             result.append(dict(agent_decision=event))
+    return result
+
+
+def raw_model_outputs(row):
+    """Readable exact stream concatenation, including failed Interpreter outputs."""
+    result = []
+    for turn in row.get("turns", []):
+        for provider in turn.get("provider", []):
+            parts = provider.get("stream_parts")
+            text = "".join(p.get("text", "") for p in parts) if parts is not None else None
+            if (
+                text is not None
+                and provider.get("response_sha256")
+                and hashlib.sha256(text.encode()).hexdigest() != provider["response_sha256"]
+            ):
+                raise ValueError("review_actual_raw_model_text_identity")
+            result.append(
+                dict(
+                    task_id=turn["task_id"],
+                    call_id=provider["call_id"],
+                    purpose=provider["purpose"],
+                    provider_status=provider["status"],
+                    product_status=turn["status"],
+                    error_code=turn.get("error_code"),
+                    actual_raw_text=text,
+                    response_sha256=provider.get("response_sha256"),
+                    request_sha256=provider.get("request_sha256"),
+                    availability="AVAILABLE"
+                    if text is not None
+                    else "NOT_AVAILABLE_NO_CAPTURED_STREAM_PARTS",
+                    boundary="Exact captured stream text; not an accepted answer unless the actual Run accepted it",
+                )
+            )
+    for event in row.get("view", {}).get("trace", []):
+        if event["kind"] in {"model_response", "model_decision"}:
+            result.append(dict(purpose="AGENT_NATIVE_MODEL_OUTPUT", actual_event=event))
     return result
 
 
@@ -125,6 +163,16 @@ def collect_release_records():
                 raise ValueError("review_ai_revision_needs_explicit_selection")
             ai_history.setdefault(key, []).append(value)
             ai[key] = value
+    owner_ref = ArtifactRef(
+        id="owner-e2e-decisions-transcription",
+        version="20261017",
+        sha256=byte_sha(ROOT / "docs/OWNER_E2E_DECISIONS_20261017.md"),
+    )
+    judge_batches = []
+    for jp in sorted(RUN.glob("*/judge-manifest.json")):
+        summary_path = jp.parent / "judge-summary.json"
+        if summary_path.exists():
+            judge_batches.append((jp.parent, load(jp), load(summary_path)))
     records = []
     for directory in sorted(RUN.glob("*-generation")):
         if not (directory / "manifest.json").exists():
@@ -186,6 +234,7 @@ def collect_release_records():
                 task_kind=case.case_kind,
                 actual_user_visible_answer=answer_text(row),
                 raw_generation_outputs=raw_generations(row),
+                raw_model_outputs=raw_model_outputs(row),
                 actual_sent_requests=requests(path),
                 actual_agent_context_reading=actual_agent_reading(row.get("view"))
                 if planned["execution_class"] == "AGENT_TOOL_TASK"
@@ -219,6 +268,46 @@ def collect_release_records():
                 if answer_text(row) is not None
                 else None,
             )
+            record["owner_decisions_ref"] = owner_ref.model_dump(mode="json")
+            if cid.endswith("quic-reset-directions"):
+                scope = OwnerScoringScope(
+                    decision_id="D3",
+                    authority=owner_ref,
+                    question_sha256=digest(record["task"]["question"]),
+                    gold_sha256=digest(record["gold"]),
+                    original_aspect_ids=tuple(a["aspect_id"] for a in record["required_aspects"]),
+                    excluded_aspects=dict(
+                        accounting="D3 confirmed GOLD_QUESTION_MISMATCH: original asks received STOP_SENDING; candidate Gold says after sending. This sender unit is unscorable; original third question remains visible and unresolved."
+                    ),
+                )
+                record["owner_scoring_scope"] = scope.model_dump(mode="json")
+            for jd, jm, js in judge_batches:
+                if jm.get("source_output_binding", {}).get("kind") != "CURRENT_FROZEN_FINAL_ACTUAL_OUTPUT":
+                    continue
+                for item in js["planned"]:
+                    if (
+                        item.get("actual_output_row_sha256") == record["exact_row_sha256"]
+                        and item["case_id"] == cid
+                    ):
+                        call = item.get("result", {}).get("call_id")
+                        request_path = jd / ("request-" + call + ".json") if call else None
+                        record["actual_judge_requests"].append(
+                            dict(
+                                batch=jd.name,
+                                source_binding=jm["source_output_binding"],
+                                actual_result=item,
+                                request=dict(
+                                    file="receipts/judge/" + jd.name + "/" + request_path.name,
+                                    byte_sha256=byte_sha(request_path),
+                                    body=load(request_path),
+                                )
+                                if request_path and request_path.exists()
+                                else dict(
+                                    status="NOT_AVAILABLE", reason="No actual sent Judge request captured"
+                                ),
+                                semantic_certification="NOT_CERTIFIED_FIRST_PARTITION_HUMAN_PAIRS_0",
+                            )
+                        )
             record["actual_context_view"] = actual_context_view(record)
             record["human_core_plan"] = development_plan(record, rubric).model_dump(mode="json")
             review = record["ai_review"]
@@ -241,12 +330,48 @@ def collect_release_records():
             records.append(record)
     if len({r["position_id"] for r in records}) != len(records):
         raise ValueError("review_duplicate_position")
+    for record in records:
+        if record["actual"]["arm"] not in {"final-validation-01", "final-validation-02"}:
+            continue
+        others = [
+            r
+            for r in records
+            if r["actual"]["case_id"] == record["actual"]["case_id"]
+            and r["actual"]["arm"] in {"final-validation-01", "final-validation-02"}
+            and r is not record
+        ]
+        if len(others) != 1:
+            raise ValueError("review_complete_final_pair_required")
+        other = others[0]
+        record["paired_final_execution"] = dict(
+            position_id=other["position_id"],
+            actual_status=other["actual"]["status"],
+            actual_answer=other["actual_user_visible_answer"],
+            actual_row_sha256=other["exact_row_sha256"],
+            boundary="Same frozen candidate, different actual execution. Do not merge aspects or imply identical model context.",
+        )
     return dict(
         revision="release-quality-human-review-delta-2",
         records=records,
         owner_decisions=(ROOT / "docs/OWNER_E2E_DECISIONS_20261017.md").read_text("utf8"),
         rubric=rubric.model_dump(mode="json"),
         source_request_sha256=byte_sha(RUN / "owner-request.txt"),
+        exporter_identity=dict(
+            scope="REVIEW_ONLY_POST_EXECUTION_NOT_THE_FROZEN_PRODUCT_CANDIDATE",
+            source_files={
+                name: byte_sha(ROOT / name)
+                for name in (
+                    "scripts/release_quality_review.py",
+                    "scripts/verify_release_quality_review.py",
+                    "scripts/review_canonical_stream.py",
+                    "scripts/review_receipt_projection.py",
+                    "scripts/review_delta.js",
+                    "scripts/import_development_human.py",
+                    "src/citeweave/evaluation/foundation/development_human.py",
+                    "src/citeweave/evaluation/foundation/owner_scoring_scope.py",
+                )
+            },
+        ),
         quality_protocol=load(RUN / "quality-protocol.json"),
         grant=load(RUN / "grant.json"),
         causal_baseline=causal,
@@ -282,6 +407,53 @@ def collect_release_records():
         formal_human_gold=0,
         independent_test="NOT_RUN",
         source_role_boundary="Gold reference / retrieved candidates / Pack / actual sent contexts / accepted citations are separate actual fields; no inferred visibility",
+        reproducibility_receipts=[
+            dict(
+                source=name,
+                file="receipts/reproducibility/" + name.replace("/", "__"),
+                byte_sha256=byte_sha(RUN / name),
+                actual=load(RUN / name),
+            )
+            for name in (
+                "final-validation-pair-results-01.json",
+                "final-validation-pair-identity-02.json",
+                "final-validation-01-actual-audit.json",
+                "final-validation-02-actual-audit.json",
+                "final-validation-01-agent-visibility-audit.json",
+                "final-validation-02-agent-visibility-audit.json",
+                "final-validation-02-interpreter-failure-replay.json",
+                "final-validation-01-resume-terminal.json",
+                "final-validation-02-process-terminal.json",
+                "judge-current-final02-01-process-terminal.json",
+                "resource-review-final-01.json",
+                "budget-audit-13.json",
+                "final-validation-01/database-cleanup.json",
+                "final-validation-02/database-cleanup.json",
+                "final-validation-02/index-cleanup.json",
+                "final-validation-02-generation/rag-browser-result.json",
+                "final-validation-02-generation/browser-readonly-result.json",
+            )
+            if (RUN / name).exists()
+        ],
+        final_cohort_execution={
+            phase: dict(
+                audit=load(RUN / (phase + "-actual-audit.json"))
+                if (RUN / (phase + "-actual-audit.json")).exists()
+                else dict(status="NOT_AVAILABLE", reason="Actual audit receipt missing"),
+                terminal=load(RUN / (phase + "-process-terminal.json"))
+                if (RUN / (phase + "-process-terminal.json")).exists()
+                else load(RUN / (phase + "-resume-terminal.json"))
+                if (RUN / (phase + "-resume-terminal.json")).exists()
+                else dict(status="NOT_AVAILABLE", reason="Original command terminal unavailable"),
+            )
+            for phase in ("final-validation-01", "final-validation-02")
+            if (RUN / (phase + "-generation/manifest.json")).exists()
+        },
+        final_pair_identity=load(RUN / "final-validation-pair-identity-02.json")
+        if (RUN / "final-validation-pair-identity-02.json").exists()
+        else load(RUN / "final-validation-pair-identity-01.json")
+        if (RUN / "final-validation-pair-identity-01.json").exists()
+        else dict(status="NOT_AVAILABLE", reason="No pair identity receipt"),
         native_locator_catalog=locator_catalogue,
         native_locator_storage="Complete glyph coordinates stored once by canonical SHA256; quote, version, pages, block and offsets remain per occurrence. Full catalogue is inline in JSON/shared Markdown and in portable native-locators.json. Actual model inputs/outputs and raw traces are unchanged.",
     )
@@ -307,6 +479,11 @@ def export_release(out):
     (out / "records").mkdir()
     (out / "sources").mkdir()
     (out / "historical").mkdir()
+    for receipt in packet["reproducibility_receipts"]:
+        target = out / receipt["file"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # Preserve original bytes; canonical identity is not byte identity.
+        shutil.copyfile(RUN / receipt["source"], target)
     shutil.copyfile(RUN / "causal-baseline.json", out / "historical/causal-baseline.json")
     for historical in packet["historical_manifests"].values():
         (out / historical["file"]).write_bytes(
@@ -332,9 +509,11 @@ def export_release(out):
             "provider-result-*.json",
             "response-wire-*.json",
             "response-wire-*.bin",
+            "reference-*.json",
         ):
             for source in directory.glob(pattern):
                 shutil.copyfile(source, target / source.name)
+    shutil.copyfile(ROOT / "docs/OWNER_E2E_DECISIONS_20261017.md", out / "owner-decisions.md")
     sources = load(HISTORY / "sources.json")
     (out / "HUMAN_REVIEW_README.md").write_text(
         "# 审核说明\n\n这是实际 Development 执行的完整审核包，不构成正式人工成绩。"
@@ -377,6 +556,7 @@ def export_release(out):
                 "response-wire-*.bin",
                 "logical-result.json",
                 "agent-view.json",
+                "execution-*.json",
             ):
                 for path in directory.glob(pattern):
                     shutil.copyfile(path, target / path.name)
@@ -390,13 +570,13 @@ def export_release(out):
                     f"receipts/{'previous2' if cohort == 'execution-02' else 'previous'}/r{n:04d}/"
                     + req["file"]
                 )
-    packet["receipt_sha256"] = digest(packet)
+    packet["receipt_sha256"] = stream_digest(packet)
     receipt = packet["receipt_sha256"]
     (out / "human-forms").mkdir()
     owner_policy = ArtifactRef(
         id="owner-release-quality-request", version="20261017", sha256=packet["source_request_sha256"]
     )
-    (out / "review.json").write_bytes(canonical(packet))
+    write_canonical(out / "review.json", packet)
 
     def mdblock(value):
         text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=2)
@@ -455,6 +635,7 @@ def export_release(out):
         ],
     )
     summaries = {}
+    article_ids = {r["position_id"]: "r" + str(n) for n, r in enumerate(packet["records"], 1)}
     markdown_file = (out / "review.md").open("w", encoding="utf8")
     markdown_file.write("\n".join(markdown))
     for record in packet["records"]:
@@ -473,7 +654,15 @@ def export_release(out):
             if len(actual.get("turns", [])) > 1 or actual["input"]["model_input"]["history"]
             else record["task_kind"]
         )
-        summary = summaries.setdefault(arm, dict(planned=0, legal=0, runtime=Counter(), ai=Counter()))
+        summary = summaries.setdefault(
+            arm, dict(planned=0, legal=0, runtime=Counter(), ai=Counter(), by_execution_class={})
+        )
+        cls_summary = summary["by_execution_class"].setdefault(
+            planned_class(record), dict(planned=0, legal=0, statuses=Counter())
+        )
+        cls_summary["planned"] += 1
+        cls_summary["legal"] += bool(actual.get("accepted"))
+        cls_summary["statuses"][actual["status"]] += 1
         summary["planned"] += 1
         summary["legal"] += bool(actual.get("accepted"))
         summary["runtime"][actual["status"]] += 1
@@ -491,9 +680,19 @@ def export_release(out):
                 aspect["aspect_id"],
                 ["UNSURE", "NOT_AVAILABLE: this necessary aspect has no completed assessment"],
             )
+            excluded = (
+                record.get("owner_scoring_scope", {}).get("excluded_aspects", {}).get(aspect["aspect_id"])
+            )
+            if excluded:
+                observed = [
+                    "UNSCORABLE_GOLD_QUESTION_MISMATCH",
+                    excluded + " Actual AI assessment retained separately: " + observed[1],
+                ]
             aspect_rows.append(dict(aspect=aspect, ai_status=observed[0], reason=observed[1]))
             aspect_html.append(
-                "<li><strong>"
+                '<li class="aspect-result" data-aspect-status="'
+                + html.escape(observed[0])
+                + '"><strong>'
                 + html.escape(aspect["aspect_id"] + " · " + observed[0])
                 + "</strong><p>"
                 + html.escape(aspect["description"])
@@ -685,6 +884,21 @@ def export_release(out):
                 + "</pre>"
             )
         card += "</details>"
+        if record.get("paired_final_execution"):
+            pair = record["paired_final_execution"]
+            card += (
+                '<details class="paired-final"><summary>同一冻结候选另一遍的实际答案对照</summary><p><a href="review.html#'
+                + article_ids[pair["position_id"]]
+                + '">'
+                + html.escape(pair["position_id"] + " · " + pair["actual_status"])
+                + "</a></p><pre>"
+                + html.escape(
+                    pair["actual_answer"]
+                    if pair["actual_answer"] is not None
+                    else "NOT_AVAILABLE：该遍没有已接受的最终答案"
+                )
+                + "</pre><p>两个执行的实际模型上下文分别保留，不能拼接最佳方面计作一次成功。</p></details>"
+            )
         card += detail(
             "运行身份、配置、时间与执行状态",
             dict(
@@ -736,16 +950,26 @@ def export_release(out):
                 gold=record["gold"],
                 reference=record["reference_evidence"],
                 owner_boundary=record["owner_boundary"],
+                owner_scoring_scope=record.get("owner_scoring_scope"),
                 answerability=record["answerability"],
                 refusal_boundary=record["refusal_boundary"],
             ),
         )
         card += detail(
             "全部原始模型输出 / 多轮实际历史 / Agent 完整决策工具轨迹",
-            dict(raw_generation=record["raw_generation_outputs"], actual=actual),
+            dict(
+                raw_models=record["raw_model_outputs"],
+                raw_generation=record["raw_generation_outputs"],
+                actual=actual,
+            ),
             "raw-output",
         )
         card += detail("完整实际发送上下文（不是 Gold）", record["actual_context_view"], "actual-context")
+        card += detail(
+            "本次实际输出绑定的 Judge 请求和结果（非正式人工成绩）",
+            record["actual_judge_requests"]
+            or dict(status="NOT_AVAILABLE", reason="No current-output Judge assessment for this actual row"),
+        )
         if record["actual_agent_context_reading"] is not None:
             card += detail(
                 "Agent 每次模型调用真正可见的证据原文（按实际请求解码）",
@@ -791,7 +1015,7 @@ def export_release(out):
                     "### 原始问题\n" + task["question"] + "\n",
                     "### 用户实际最终答案\n" + mdblock(display),
                     "### 必要方面及明确待审项\n" + mdblock(aspect_rows),
-                    "### 全部实际模型原始输出\n" + mdblock(record["raw_generation_outputs"]),
+                    "### 全部实际模型原始输出（含失败 Interpreter）\n" + mdblock(record["raw_model_outputs"]),
                     "### 实际引用原文\n" + mdblock(record["actual_citation_reading"]),
                     "### 实际发送上下文与完整工具轨迹\n" + mdblock(record["actual_context_view"]),
                     "### 独立 Gold、原始来源与边界\n"
@@ -813,7 +1037,7 @@ def export_release(out):
             )
         )
         (out / record["record_file"]).write_bytes(canonical(record))
-    (out / "review.json").write_bytes(canonical(packet))
+    write_canonical(out / "review.json", packet)
     with (out / "human-decisions.csv").open("w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -848,13 +1072,34 @@ def export_release(out):
     scorecard += "|关键结论语义支持率|HUMAN_PENDING；引用字节匹配不等于语义支持|\n"
     scorecard += "|合理拒答、严重错误、Agent与多轮质量|HUMAN_PENDING；AI 分项见逐题正文|\n"
     scorecard += "|独立 Test|NOT_RUN；开发区未打开受保护材料|\n"
-    scorecard += "|最终 Gate A|同候选两次完整33题 NOT_RUN；开发子集不能补位|\n"
+    final_runs = {k: v for k, v in summaries.items() if k.startswith("final-validation-")}
+    scorecard += (
+        "|最终 Gate A|两次真实33题分别保留；"
+        + "; ".join(k + "=" + str(v["legal"]) + "/" + str(v["planned"]) for k, v in final_runs.items())
+        + "；逐类门槛见下方，不能拼接成功|\n"
+    )
+    scorecard += "\n## 最终冻结候选的实际两遍运行与身份\n\n" + mdblock(
+        dict(pair=packet["final_pair_identity"], cohorts=packet["final_cohort_execution"])
+    )
     scorecard += "\n## 门槛、真实 Judge 结果及未完成评价\n\n" + mdblock(
         dict(protocol=packet["quality_protocol"], judge=packet["judge_executions"])
     )
+    scorecard += "\n|Judge 批次|结构有效 / 计划|状态|\n|---|---|---|\n"
+    for name, batch in packet["judge_executions"].items():
+        scorecard += (
+            "|"
+            + name
+            + "|"
+            + str(batch["scored"])
+            + "/"
+            + str(batch["denominator"])
+            + "|"
+            + str(dict(Counter(x["status"] for x in batch["planned"])))
+            + "；首分区，Human 配对0，语义未认证|\n"
+        )
     scorecard += "\n运行 Accepted 只说明最终结构被接受；AI_PROVISIONAL 是非盲开发建议。Judge 结构有效率不证明语义准确率，实际 Human 配对0。公开发布、默认启用和独立 Test 访问均未由本包授权。\n"
     scorecard += (
-        "\n新 Judge 批次评价历史实际输出，不能当作本候选子集的正式质量成绩。历史 PUBLIC 标签读取事件与受限门禁分别保留，不宣称未发生任何历史 Holdout 访问。\n"
+        "\n各 Judge 批次的历史/当前输出来源单独绑定；当前输出仅评价首个分区的结构可靠性，不构成整题认证。历史 PUBLIC 标签读取事件与受限门禁分别保留，不宣称未发生任何历史 Holdout 访问。\n"
         + mdblock(packet["scope_incidents"])
     )
     scorecard += "\n各执行的 planned/运行成功/AI 建议分别计算，不能拼成新的33题结果。最终同冻结候选两次完整33题、正式 Human 和独立 Test 门禁是否完成，以实际收据为准；本包不自动产生 GO。\n"
@@ -879,6 +1124,7 @@ def export_release(out):
         dict(receipt_sha256=receipt, rows=ui_rows), ensure_ascii=False, separators=(",", ":")
     ).replace("<", "\\u003c")
     style = "body{font:16px/1.7 system-ui,'Microsoft YaHei',sans-serif;background:#f2f5fa;color:#16243a;max-width:1180px;margin:auto;padding:24px}article{background:white;border:1px solid #ccd6e4;border-radius:12px;padding:24px;margin:24px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf2f8;padding:16px}details{margin:14px 0;border-top:1px solid #ddd;padding-top:12px}summary{cursor:pointer;font-weight:600}blockquote{border-left:4px solid #6193ca;padding-left:16px}select,input,button,textarea{font:inherit;margin:5px;padding:8px;max-width:95%}.choice{border:1px solid #ddd;padding:12px;margin:12px 0}.comment{display:block;width:90%;height:65px}.badge{font-weight:bold;color:#695000}article[data-quality=FAIL]{border-left:6px solid #b83232}article[data-quality=PARTIAL]{border-left:6px solid #b37b00}article[data-quality=PASS]{border-left:6px solid #217b55}.toolbar{position:sticky;top:0;background:#f2f5faf5;padding:10px;z-index:2}.hidden{display:none}a{color:#175d9d}small{overflow-wrap:anywhere}"
+    style += '[data-aspect-status="PASS"]{border-left:4px solid #217b55;padding-left:10px}[data-aspect-status="FAIL"]{border-left:4px solid #b83232;padding-left:10px}[data-aspect-status="PARTIAL"]{border-left:4px solid #b37b00;padding-left:10px}'
     style += ".toolbar select{max-width:220px}.unit-text{white-space:pre-wrap;overflow-wrap:anywhere}.gold-reading{border-left:4px solid #b37b00;padding-left:12px}"
     script = (ROOT / "scripts/review_delta.js").read_text("utf8")
 

@@ -1,4 +1,83 @@
-# Active continuation — v3 fresh3 executed and complete delta delivered (2026-10-19)
+# Active continuation — v4 fresh4 complete and review09 verified (2026-10-19)
+
+PaidHEAD5948082b82221037511e74b13b4341c908a7e52a; develop12 terminalexit0,
+424guardedsourcesunchanged. Fresh3single+1actual3turnmulti,10newProviderCOMPLETE,
+4ACCEPTED/noresend. AI1PASS3PARTIAL/Human0. KeydiscardPASS; controlcreditSHOULD
+restored butindependentDATA rulemissing; RTTcompleteconditionsnowseen/SHOULDNOT
+maincorrectbutlaterabsolutephrasing+ACKcapmissing; zerowindowopen/resource/timing
+correctbutmechanicsE2–E6seenandnotanswered(generationomission). Notes23/audit4/
+47citations0rawdisplaydifference0missingobserver, actualPG/API/UI4PDF+3turnsPASS.
+No cross-runmergeofRTTsuccess; notfull33. Original28/33then32/33GateAFAILunchanged.
+
+review-dev09-delta VERIFIED all4planned274editableunits1116hashmembers103links,
+original/extractedprograms+browsersPASS/external0/desktopmobileAIviewedNOTHuman.
+receipt dcf6f17428752f174da87ac860f1330a3738b949848bba33bdeb92b5fae6b6dc
+ZIP35d8c4dbee29355ccad97f11c38254befb6d9b5ba923cef2e7ef2352cb43c017.
+Proof review-dev09-delivery-verification01; priorfullreview07(103)+08(3)ZIPbytes
+unchanged. All8formats/fullactualcontexts/history/candidates/Goldseparate/blank
+Humanforms. Newreproallowlistaddsactual12audit/terminal/UI/cleanup/budget15.
+Reportdocs/V030_NAVIGATION_V4_FRESH_SMOKE_REPORT.md; nofakeHuman/testcertification.
+
+Samegrant110logical294generation90Judge/354COMPLETE30KNOWN_NOT_SENT/39pilot,
+reserved31.611830CNY/invoiceUNAVAILABLE; budgetaudit15. No newJudge. Active-state
+checkpoint10 updated, priorbytecopyretained. Resource-review-final03: ownUUIDDB0,
+collections0/currentmodelowner06stopped/18081listenerabsent/root2stopped/all41
+stopped27volumesretained/historical39exactunchanged/DesktopLEFT_RUNNING. Do not
+useoldenv06 blindly; nextcontrolsneednewimmutableport/modelreceipts. Human0/Test
+NOT_RUN/noauthorizedentryOwnerconfirmed; do not reask. RELEASE_NO_GO, defaults
+off/no businessschema/no publication. Next boundedgeneralrepair: originalquestion
+recall acrossauthorizedsnapshot alongsideadvisorynodes withunchanged60BGEpair
+allocation, separatelytruthfulglobaltrace/scopeverification. NOTIMPLEMENTEDYET.
+Literalmetadata/fragmentboundaries andAgentplanning/context also unresolved.
+
+# Active continuation — v4 local35pair control complete, fresh4 running (2026-10-19)
+
+00:31 paidHEAD5948082b82221037511e74b13b4341c908a7e52a; develop12 wrapperhandle27595
+RUNNING, fresh3singles(control/RTT/keydiscard)+1zero-windowmulti, profilev4 binds
+v10+conjunct+uniqueanchors. Guardedsrc/scripts/prompts MUST NOT EDIT orchangeHEAD
+untilterminal. Source424snapshotunder source-snapshots/develop12. Actual source
+inputquestions/Gold/scope unchanged, no oldintent/requestreuse; samejournal8/task.
+Owned8READYrestores observed; no complete logical row yet at00:30. DO NOT restart
+because observerexpires; inspectsamehandle/process/files. No automaticoldresend.
+
+Sourcev4implements explicit<=12wholederivedunits/<=6actualrowanchors withold
+64seedatoms3200chars1024proxy/96finalatoms6400chars2048proxy unchanged. Default
+selectorexisting4/6units unchanged. SettingsFalse/profilev4only; actualrowIDforgery
+rejected, seed-onlymode required, bindunitPack finalactualanchors<=6. ADR0073;
+80focusedtestsPASS. Gates17all9PASS1738offline495deselected(2protected)/74frontend/
+2dependencywarnings. No businessschema/default/publication. Sourcecommit5948082.
+
+Actual unique-anchor-retrieval-control04 completed35pairs70retrievals0FAILED,
+sameconjunctgrouping/routes/models/limits; onlyunit/anchoraccountingvaries. Inputs
+32actualoldfinal02navturns +3develop11navturns separatelylabelled. 32pairsadded,
+none removedbaselineSpanIDs;3same. Afterterminal+UUIDDB/indexcleanup, explicit
+posthocreferencecheck excludesprefixesandD3directionmismatch (actualD3runsretained):
+oldcohort27targetpairs41/93→48/93ranges,35/78→41/78necessarygroupreferenceaspects;
+develop11three7/10→9/10,7/9→8/9. Notsemantictaskscores; no crosscohortmerge.
+Actual recentlyobserved RTTnewPack includesdirectSHOULDNOTlargest-not-new plus
+ACKdelaycap/minRTT; full5atomintro/liststillnotselected,validalternativewitness.
+Zero-windowactualPack nowMUSTkeepopen+resourceboundary+probing+timing complete.
+ControlflowcreditSHOULDnowincluded,butindependentDATAprohibitionstillmissing.
+Keydiscardcore retained. Some unrelatedfragmentsstillselected; broadroute/literal
+metadata/Agentcauses remainunfixed. AI sourceassessment04 only/GeneratorNOT_SENT.
+reportdocs/V030_UNIQUE_ANCHOR_CONTROL_REPORT.md. Do not claimgenerationimprovement
+beforedevelop12actualoutputs areassessed.
+
+CURRENT liveownedresources: environment-resume06/model-owner-resume06/resource-
+resume08 exactroot2+localE5/BGE. Historical39stopped. Localcontrol04UUIDDB/eight
+indexescleanupPASS; develop12 nowcreatesitsownUUIDDB/eightindexes, DO NOT delete
+orstopwhilepaidrunnerlive. Connectionadapter navigation_v4_connection_adapter01
+mapssecretfilesresume01→resume06 only; codeSHA recorded independently. Oldenv05/
+modelreceipt05stopped, oldportsmustnotreuseblindly. Latest known rootbudgetbefore
+develop12=106logical284gen90Judge344COMPLETE30KNOWN_NOT_SENT/reserved31.003412CNY,
+39pilot; actualafterrunbudgetreceiptwilladvance, no resets. Userauthorityexpires
+Oct24. No newJudge in currentprobe. Afterterminal verify/sourceguard/UI/owned
+cleanup, all4actualAIreviews, independentreview09-delta same5formats/ZIP/checks;
+review07(103)+review08(3) remainverified/immutable. Human0/TestNOT_RUN/noendpoint
+blocker/RELEASE_NO_GO. Nextunfixedcause isadvisoryroutes excludingauthorized
+globalorigquestionmatches andliteralmetadata/fragmentboundaries; donotcasepatch.
+
+# Earlier continuation — v3 fresh3 executed and complete delta delivered (2026-10-19)
 
 00:10 productpaidHEADa6f7eb28705017e9fcc43ae471b806a841f14fb0 (c38dd68+newprompt
 LFnormalization), exact424guardedsourcesunchanged. develop11 genuinelyfresh3

@@ -1,3 +1,77 @@
+# Active continuation — v5 controlled retrieval incomplete; batching proposal verified (2026-10-19)
+
+ControlmanifestbaseHEADf87beab; NEWexperimental opt-in navigation-v5 adds SAMEactualEnglish
+query's node+same-version Dense/BM25recall, independentRRF thennode-firstinterleave
+<=20children/query, <=20units/query/60BGEpairs; old6anchors12units/bytes/atoms/tokens
+and25/8/10/2s deadlinesunchanged. DefaultsFalse; oldprofilesunchanged. ADR0074.
+Separateversion_branches/sourceversion/scopeinterleave/eval-components-v3 verify
+samevectors/version/membership, nevercallbroadhitsnodefiltered. Foreignversion,
+forgedtrace/vector/rank/canonicalanchor, invalidbounds allfailclosed. Source424
+hashesunchangedthroughcontrol10/11; no paidcalls/newJudge/newformalHuman/Test.
+
+Actual focused-scope-control07:36realnavturns (32final02+4develop12),101fixedactual
+Englishquerypairs/202armsALLCOMPLETE. OnlychildIDfilter varies/samevectors/source
+version/index/scopes; alloldhitsetsreproduced95/101orderssame/6tiesorderdiffcause
+NOT_DETERMINED. Post-terminalGoldreference: old27targets62/93raw->81/93sameversion;
+broaderRRF20=72/93; derivedblend81/93butoneoldRTTcaprangeLOST. Recent4derived13/14
+->14/14. NOTsemanticquality/Pack/generation. Prefix+D3directionsmismatch explicit
+excludedcounts, ALLactualpositionsretained. No runtimeGold/queryrewrites.
+
+ActualwholePackcontrol08 all72FAILED (36baselineobserverwrongall8bindings;
+21v5sameobserver/12whole-parentatomlimit/3timeout). MissingrawPackNOT_AVAILABLE,
+no inventedrecovery. Correctedprofileonlyreadscompleteparentsforadmittedpool,
+still2000-atomguard. Control09 base36complete,v5=18complete18observerFAIL:
+sameparent/spanunitfoundthroughdifferentrealrouteanchors, olddictlastoverwrote
+selectionanchor. BlendnowfirsteligibleREALcanonicalanchor, eachroute'sactual
+anchorretained/separatecanonicalfield; verifyequalmembership+intersections.
+Oldprofilesunchanged. ALLraw09Packsretained; no oldRunedited.
+
+Control10 base36COMPLETE/v5=28COMPLETE8TIMEOUT; control11 SAMEsource lower-memory
+currentPGphysicalbindinghydration+pureprofiling base36/v5=31complete5TIMEOUT.
+Both72plannedstatesretained, cannotmergeorclaim8->5cleanmemorycausal. Control10
+recent4 ranges13/14->12/14/aspects11/12->10/12: controlgainsDATAindependentrulebut
+losescreditSHOULD; RTTgainscapbutlosesminRTTlocaltext; keydiscard/zero retained.
+Control11 recentcontrol/zeroTIMEOUT, NOTfilledfrom10. Oldcohortmatched24/27pairs:
+43/82->49/82ranges37/68->38/68aspects; missing2,5,16explicit. Theseareexactreference
+counts NOTformalquality. GeneratorNOT_SENT/v5 NOT_READY_FOR_PAID/FULL33.
+
+Control11profile: baselinemedianremainingbinding1.844s vsblend1.063s; selection
+461.5/485ms, NOTendtoendlatency. FailedGOAWAYbinding1.656s leaves344ms then8token
+probes deadline; fivefailentriesremaining94..578ms. Geometry+tokenization cost,
+notonlyRAM. Deepermeasuredstageobserverexists; doNOTraise2s/otherbounds tohide.
+Reportdocs/V030_NODE_VERSION_BLEND_CONTROL_REPORT.md includesALL36positionstates
+for10+11/denoms/failures; rawquotenotesignorednode-version-blend-control-readable-
+source-notes01.md. AllexactsourcePDF/privaterawstayGitignored; no publication.
+
+NEXT private seed_count_batching_proposal01.py NOTINSTALLED. Explicitseed-only
+completeatoms; planninguseszero placeholders ONLYinternalbranch exploration,
+ABORTSbeforeanyPack; collects<=128strings/512KiB thenactualpinnedcounts batched;
+normalgreedyselector rerunswithONLYverifiedexact-textcounts; unforeseen rejection
+pathsgetrealcounts/failurespropagate, no context/token/deadline widening. 24authored
+pairs/48completedPackoutputs PASS plusfailurecontrol; firststatussaid48controls,
+actual24rows retained/hashboundcountcorrection02. ActualfixedlocalBGETokenizer9
+pairsPASS exactfullPack/candidatestate; HTTPcount64->14(total9pairs), NOTlatency
+orsemantic/Provider proof. DirectHTTPbypassesproductCircuit, so no latencyclaim.
+See seed-count-batching-real-tokenizer01 fullactualrequest/responses. Installonly
+explicitreviewedcandidate/tests thenwholeactualretrievalcontrols; noautomaticpaid.
+
+Gates21 ALL9PASS1754offline495excluded(incl2protected)/74frontend/2warnings;78focused
+navigation/selectioncovered. Earlier77testpasses preextra canonicaltamper remain.
+Testfailures01wrongimport/02missingNSsnapshot/06authorfixturemissingrowID retained,
+no assertionsremoved. Latestsourcequalityguardmuststayhonestwactualtimeouts.
+Samegrant110logical294generation90Judge354COMPLETE30KNOWN_NOT_SENT39pilot/reserved
+31.611830CNYinvoiceUNAVAILABLE/rootjournalexactunchanged. No budget/grantreset.
+
+CURRENTSTOPPED resource-review-final05: ownedUUIDDB0collections0/modelowner08
+exactmatchedstopped/18081absent/root2stopped/all41stopped27volumesretained/historical
+39unchanged/DesktopLEFT_RUNNING. Env-resume08 lastused (NOT07). Nextstartfresh
+immutableenv09/modelowner09/actualports/health/PID-create-cmdproof. Review07(103),
+08(3),09(4) unchangedverifiedactualanswers; latest09receipt dcf6f174/ZIP35d8c4db.
+PaidproductHEAD5948082 remainslastfresh4:4ACCEPTED/AI1PASS3PARTIAL,Human0. Original
+fullpair3d6e092/03cf35fe28then32of33GateAFAIL unchanged. Human0/TestNOT_RUN/noentry
+Ownerconfirmed/NO reask/noengineeringblocker. RELEASE_NO_GO/no defaults/schema/
+publication. Active-statecheckpoint12/oldstatearchived; GOALACTIVE notcomplete.
+
 # Active continuation — review09 and bounded original-query diagnostic complete (2026-10-19)
 
 00:52 latestcommit3f64d58 deliversv4actual4review. ProductpaidHEAD5948082/source424

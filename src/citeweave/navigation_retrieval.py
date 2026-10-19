@@ -100,6 +100,7 @@ class NavigationRetriever:
         unit_profile=False,
         conjunct_lists=False,
         unique_anchor_units=False,
+        version_blend=False,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -117,6 +118,9 @@ class NavigationRetriever:
         if type(unique_anchor_units) is not bool or (unique_anchor_units and not unit_profile):
             raise ValueError("unique_anchor_units_require_explicit_unit_profile")
         self.unique_anchor_units = unique_anchor_units
+        if type(version_blend) is not bool or (version_blend and not unit_profile):
+            raise ValueError("version_blend_requires_explicit_unit_profile")
+        self.version_blend = version_blend
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:
@@ -149,6 +153,13 @@ class NavigationRetriever:
                 )
                 self.route_observations.append(observation)
                 orders = []
+                version_orders = []
+                if self.version_blend:
+                    observation.update(
+                        recall_scope_profile="node_same_version_blend_v1",
+                        source_version_id=binding.version_id,
+                        version_branches=[],
+                    )
                 with bounded_stage(8):
                     for branch, vector in (
                         ("dense", dense),
@@ -179,12 +190,55 @@ class NavigationRetriever:
                                 ],
                             )
                         )
-                observation["rrf_pool"] = [i for i, _ in fuse_rrf(orders)][:20]
+                        if self.version_blend:
+                            broad = (
+                                self.branch_query(
+                                    binding,
+                                    self.snapshot,
+                                    branch,
+                                    vector,
+                                    threading.Event(),
+                                    member_ids=None,
+                                )
+                                if branch != "bm25" or sparse.indices
+                                else []
+                            )
+                            if len(broad) > 40 or len({str(h.id) for h in broad}) != len(broad):
+                                raise ValueError("navigation_version_branch_bound")
+                            if any(not math.isfinite(h.score) for h in broad):
+                                raise ValueError("navigation_version_branch_score")
+                            version_orders.append([str(h.id) for h in broad])
+                            all_hits.extend((binding, h) for h in broad)
+                            observation["version_branches"].append(
+                                dict(
+                                    branch=branch,
+                                    query_vector=vector.model_dump(mode="json")
+                                    if isinstance(vector, qm.SparseVector)
+                                    else vector,
+                                    hits=[
+                                        dict(id=str(h.id), rank=i, score=h.score, payload=h.payload)
+                                        for i, h in enumerate(broad, 1)
+                                    ],
+                                )
+                            )
+                ordered = [i for i, _ in fuse_rrf(orders)]
+                if self.version_blend:
+                    broad_order = [i for i, _ in fuse_rrf(version_orders)]
+                    combined = interleave([ordered, broad_order])
+                    observation.update(
+                        node_rrf_order=ordered,
+                        version_rrf_order=broad_order,
+                        scope_interleave_order=combined,
+                    )
+                    ordered = combined
+                observation["rrf_pool"] = ordered[:20]
                 pools.append(observation["rrf_pool"])
             started = time.monotonic()
             children = self.repository.children({str(h.id) for _, h in all_hits})
             for binding, hit in all_hits:
                 c = children[str(hit.id)]
+                if str(c["row"].version_id) != binding.version_id:
+                    raise ValueError("navigation_hit_version_mismatch")
                 expected = child_payload(
                     dict(
                         id=str(hit.id),

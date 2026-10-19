@@ -33,11 +33,22 @@ def composed_rerank_query(model, original, focused):
 def retrieve_units(retriever, question, children, binding_spent):
     repository, model = retriever.repository, retriever.model
     started = time.monotonic()
-    parents = {str(c["parent"].id): c["parent"] for c in children.values()}
+    material_children = children
+    if getattr(retriever, "version_blend", False):
+        pooled = {i for observation in retriever.route_observations for i in observation["rrf_pool"]}
+        if len(pooled) > 60 or not pooled <= children.keys():
+            raise ValueError("navigation_material_pool_bound")
+        # Raw hits remain auditable, but only the admitted RRF pool can supply
+        # derived model input. Do not expand every out-of-pool hit's full parent.
+        for child in children.values():
+            if digest(child["row"].retrieval_text) != child["row"].text_hash:
+                raise ValueError("child_text_hash_mismatch")
+        material_children = {i: children[i] for i in pooled}
+    parents = {str(c["parent"].id): c["parent"] for c in material_children.values()}
     ids = {e for p in parents.values() for e in p.content_ids}
     # Same immutable bounded atom validator; no evaluation dataset or Gold read.
     atoms = repository.atoms(ids)
-    for child in children.values():
+    for child in material_children.values():
         text = "\n".join(atoms[e].text for e in child["span_ids"])
         if text != child["row"].retrieval_text or digest(text) != child["row"].text_hash:
             raise ValueError("child_text_membership_mismatch")
@@ -104,7 +115,21 @@ def retrieve_units(retriever, question, children, binding_spent):
             ranked = sorted(values, key=lambda i: (-values[i], i))
             observation.update(bge=response, bge_order=ranked)
             rankings.append(ranked)
-            all_units.update({u["unit_id"]: u for u in eligible})
+            if getattr(retriever, "version_blend", False):
+                for unit in eligible:
+                    # The unit ID commits to immutable parent+span membership,
+                    # not a route-specific discovery anchor. Keep first actual
+                    # route/recall occurrence as its single selection anchor.
+                    canonical = all_units.setdefault(unit["unit_id"], unit)
+                    if (
+                        canonical["parent_id"] != unit["parent_id"]
+                        or canonical["evidence_ids"] != unit["evidence_ids"]
+                        or canonical["text"] != unit["text"]
+                    ):
+                        raise ValueError("navigation_unit_identity_conflict")
+                    unit["canonical_anchor_child_id"] = canonical["anchor_child_id"]
+            else:
+                all_units.update({u["unit_id"]: u for u in eligible})
     units = list(all_units.values())
     derived = unit_children(units, children)
     unique_anchors = getattr(retriever, "unique_anchor_units", False)
@@ -135,6 +160,17 @@ def retrieve_units(retriever, question, children, binding_spent):
             seed_anchor_limit=6 if unique_anchors else None,
         )
         bind_unit_pack(retriever.pack, units, children)
+        if getattr(retriever, "version_blend", False):
+            retriever.pack.decisions.append(
+                dict(
+                    reason="navigation_node_version_blend_v1",
+                    child_pool_limit_per_query=20,
+                    unit_pair_limit_total=60,
+                    geometry_material="Complete parents of RRF-pool children only; unchanged2000-atom repository read bound; raw outside-pool hits are not model context",
+                    scope="Each actual query searches its selected node and that same authorized immutable source version; other source versions are not added",
+                    ranking="Independent node/version RRF orders, node-first rank interleave with duplicate IDs removed; original+focused BGE unchanged",
+                )
+            )
         if unique_anchors:
             if len(retriever.pack.seed_child_ids) > 6:
                 raise ValueError("navigation_actual_anchor_limit")

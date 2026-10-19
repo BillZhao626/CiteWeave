@@ -62,6 +62,11 @@ def observe_navigation(retriever, resolver, **kwargs):
 
     if len(retriever.route_observations) != len(retriever.selection.routes):
         raise ValueError("navigation_observation_route_count")
+    canonical_anchors = {}
+    if getattr(retriever, "version_blend", False):
+        for obs in retriever.route_observations:
+            for unit in obs.get("unit_pool", []):
+                canonical_anchors.setdefault(unit["unit_id"], unit["anchor_child_id"])
     for n, (obs, route) in enumerate(
         zip(retriever.route_observations, retriever.selection.routes, strict=True), 1
     ):
@@ -87,10 +92,62 @@ def observe_navigation(retriever, resolver, **kwargs):
         fused = fuse_rrf(orders)
         ids = [i for i, _ in fused]
         append(qid + ":rrf", ids, dict(fused))
+        blended = getattr(retriever, "version_blend", False)
+        if blended:
+            locator = next(n for n in retriever.selection.catalogue.nodes if n.alias == route.alias)
+            binding = retriever.snapshot.bindings[locator.source_index]
+            if (
+                obs.get("recall_scope_profile") != "node_same_version_blend_v1"
+                or obs.get("source_version_id") != binding.version_id
+                or obs["index"] != binding.index_name
+                or obs.get("node_rrf_order") != ids
+            ):
+                raise ValueError("navigation_observation_version_scope")
+            version_branches = obs.get("version_branches", [])
+            if [b["branch"] for b in version_branches] != ["dense", "bm25"]:
+                raise ValueError("navigation_observation_version_branch_count")
+            version_orders = []
+            for branch, original in zip(version_branches, obs["branches"], strict=True):
+                hits = branch["hits"]
+                if (
+                    branch["query_vector"] != original["query_vector"]
+                    or len(hits) > 40
+                    or len({h["id"] for h in hits}) != len(hits)
+                    or [h["rank"] for h in hits] != list(range(1, len(hits) + 1))
+                    or any(
+                        rows.get(h["id"], {}).get("version_id") != binding.version_id
+                        or not math.isfinite(h["score"])
+                        for h in hits
+                    )
+                ):
+                    raise ValueError("navigation_observation_version_branch_identity")
+                version_ids = [h["id"] for h in hits]
+                version_orders.append(version_ids)
+                name = qid + ":version_" + branch["branch"]
+                append(name, version_ids, {h["id"]: h["score"] for h in hits}, cutoff=40)
+                edges.append((name, qid + ":version_rrf", "BRANCH_MERGE"))
+            version_fused = fuse_rrf(version_orders)
+            version_ids = [i for i, _ in version_fused]
+            combined = interleave([ids, version_ids])
+            if obs.get("version_rrf_order") != version_ids or obs.get("scope_interleave_order") != combined:
+                raise ValueError("navigation_observation_scope_interleave")
+            append(qid + ":version_rrf", version_ids, dict(version_fused))
+            append(qid + ":scope_interleave", combined)
+            edges.extend(
+                (
+                    (qid + ":rrf", qid + ":scope_interleave", "RANK_INTERLEAVE"),
+                    (qid + ":version_rrf", qid + ":scope_interleave", "RANK_INTERLEAVE"),
+                    (qid + ":scope_interleave", qid + ":pool", "FILTER"),
+                )
+            )
+            ids = combined
+        elif "version_branches" in obs or "recall_scope_profile" in obs:
+            raise ValueError("navigation_observation_unexpected_version_scope")
         if obs["rrf_pool"] != ids[:20]:
             raise ValueError("navigation_observation_pool")
-        append(qid + ":pool", ids[:20], dict(fused), cutoff=20)
-        edges.append((qid + ":rrf", qid + ":pool", "FILTER"))
+        append(qid + ":pool", ids[:20], None if blended else dict(fused), cutoff=20)
+        if not blended:
+            edges.append((qid + ":rrf", qid + ":pool", "FILTER"))
         rank_pool = ids[:20]
         if retriever.unit_profile:
             units = obs["unit_pool"]
@@ -100,10 +157,13 @@ def observe_navigation(retriever, resolver, **kwargs):
             for unit in units:
                 anchor = unit["anchor_child_id"]
                 member = rows.get(unit["unit_id"])
+                selection_anchor = canonical_anchors.get(unit["unit_id"], anchor)
                 if (
                     anchor not in ids[:20]
                     or member is None
-                    or member.get("anchor_child_id") != anchor
+                    or member.get("anchor_child_id") != selection_anchor
+                    or (blended and unit.get("canonical_anchor_child_id") != selection_anchor)
+                    or not set(unit["evidence_ids"]).intersection(rows[selection_anchor]["evidence_ids"])
                     or member["parent_id"] != unit["parent_id"]
                     or member["evidence_ids"] != unit["evidence_ids"]
                     or not set(unit["evidence_ids"]).intersection(rows[anchor]["evidence_ids"])
@@ -147,7 +207,9 @@ def observe_navigation(retriever, resolver, **kwargs):
     edges.extend((("route_interleave", "pack", "EXPANSION"), ("pack", "generation_context", "FILTER")))
     return base.model_copy(
         update=dict(
-            revision="evaluation-navigation-components-v2"
+            revision="evaluation-navigation-components-v3"
+            if getattr(retriever, "version_blend", False)
+            else "evaluation-navigation-components-v2"
             if retriever.unit_profile
             else "evaluation-navigation-components-v1",
             stages=tuple(stages),

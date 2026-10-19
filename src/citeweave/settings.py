@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     structural_navigation_conjunct_lists: bool = False
     structural_navigation_unique_anchor_units: bool = False
     structural_navigation_version_blend: bool = False
+    structural_navigation_batch_seed_counts: bool = False
     interpretation_contract: Literal[
         "relevance-v1",
         "relevance-v2",

@@ -1,3 +1,73 @@
+# Active continuation — v6 batch count applied, actual35/36; geometry still incomplete (2026-10-19)
+
+BaseHEAD239169b44c251a714ea74aefdacead8e4b3fa0f7; newuncommittedsource adds
+seed_token_batching.py/select_seed_batched +explicitbatch_seed_counts setting
+False/CLI navigation-v6 (v5+batch). Existingprofiles/defaults unchanged. ADR0075.
+Seed-onlycompleteatoms/<=60candidateunits; optimisticprivateplannerCOPIEScandidate
+stateandABORTSatfinalcountbeforeEvidencePack, <=128texts/512KiB. Verifiedpinned
+ContextTokenizerprefetch, exact-textboundedLRUcache, unforeseenrealrejectionpaths
+countnormally, failurespropagate. No seed/final bytes/atoms/tokens/deadlines raised.
+116focusedcontrolsPASS; fullgates22ALL9PASS1792offline495excluded(incl2protected)/
+74frontend2warnings. Initialbroadprofileinsertcausedpre-dispatchsyntaxerrorline617,
+formatterrejectedandstraystringremoved; receiptretained/noexecution.
+
+Actual seed-batch-retrieval-control12:36realnavturnpairs/72arms, originalEnglish
+queries/scopes/pinnedmodels, oddv5first/evenv6first. Baselinev5=36COMPLETE; batchv6
+=35COMPLETE1FAILEDposition1(governance): binding2.156s>2sbeforeselectorentered.
+Do NOTcallcold/cache/RAMprovenroot; deepercauseNOT_DETERMINED, separatehashbound
+wordingclarification01 preservesearlyCOLDreceipt. All35completepairs425sourcebytes
+unchanged/exactselectorinputhashes/fullPack/candidate-stateMAPSequal. Actual
+matchedselectorcount() invocations403->35/p50calls11->1; p50selection437->141ms;
+NOTactualHTTPcounts (ContextTokenizerbatches20/128KiB andGatewaymayretry), NOTE2E
+latency/winner. Priorauthored9actualTokenizerHTTP64->14separate(notmerged). Earlier
+v5fail5/8cannotreplacecurrentbaseline36vsbatch35. NewGenerationNOT_RUN/Judge0.
+
+Control12originalhandle14032expired; actualprocessnone/comparison+cleanupterminal
+independentlyverified, ORIGINALOSexitNOT_AVAILABLE(nofabricated0/noresend).
+seed-batch-control12-terminal/candidate-state-verification01 holdproofs. All72
+states/rawBGEinputs/Packs/failedpartialroute/manifest kept. Goldonlyafterterminal:
+oldtargets26/27matched57/90ranges45/75aspectsbotharms; govpos1missing. recent4
+12/14ranges10/12aspectsboth unchanged. Preserveneeded-aspecttradeoffs (controlDATA
+vscredit,RTTcapvsminRTTlocal). NotsemanticHuman/qualityPASS; V6NOT_READY_FOR_PAID/
+FULL33. Reportdocs/V030_SEED_TOKEN_BATCHING_CONTROL_REPORT.md hasall36statetable.
+
+Extra actualAgent causal audit only/read-only: final01persistent-congestionfailed
+proposed6440f6b7-0000... notamong52actualwire-visibleanchors, proposedversionIN
+requestedScope. OriginalDENIED/tool_scope_deniedretained, no unauthorizedcontent
+returned; exacthistoricalPGsubcauseNOT_AVAILABLE normalizedreceipt. Fullactual52
+rows/proposal/requestSHA inagent-unobserved-anchor-causal-audit01. Futureobserved-
+anchorargumentpreflightMUSTrevalidatecurrentauthorization, neverdowngradeactual
+DENIED, inventIDs/widenScope/adddecisions/tools. RepairNOTINSTALLED/realAgentNOTRUN.
+
+CURRENTSTOPPED afterresource-recheck recovery: finishinginitialcleanup06found
+DockerDesktopandmodelowner09PIDsabsent/APIunavailablecauseNOT_DETERMINED. Full
+completedcontrol12+UUID/indexcleanupalreadywritten. Desktoprestoredhidden, engine
+inventoryold39exact/all27retained; ownedroot2bothexited. Onlyexactownedroot2then
+brieflystartedforCURRENTreadonlyPGUUID0/Qdrantcollections0checks, stoppedagain;
+NOmodel/Provider/evaluationrerun. resource-review-final06 authoritative: all41
+containersSTOPPED/all27volumesretained/historical39unchanged/18081absent/modelowner09
+absent/DesktopLEFT_RUNNING. environment-cleanup-recheck10 hascurrentports(private
+secrets); lastMLenv09/modelowner09 nowABSENT/STOPPED. NextstartupfreshMLenv10+
+modelowner10/actualportPID-create-cmdproof, doNOTreuseoldportsblindly. Cleanupfirst
+failureandengine-recoverydiagnosesretained. HistoricalDBrecoveryPARTIALLY_VERIFIED.
+
+Samepersistentgrant110logical294generation90Judge354COMPLETE30KNOWN_NOT_SENT39pilot/
+reserved31.611830CNYinvoiceUNAVAILABLE/rootjournalunchanged. PaidHEAD5948082 still
+lastfresh4=4ACCEPTEDAI1PASS3PARTIAL. Originalfullpair3d6e092/03cf35fe28then32of33
+GateAFAIL unchanged. Human0/TestNOT_RUN/noentryOwnerconfirmed/no reask/blocker.
+Prioractualanswerreviews07(103)+08(3)+09(4)verifiedunchanged; latestreceipt dcf6f174
+ZIP35d8c4db. NO newOwnerHTML thisdiagnosticstage, existingactualanswerpack remains.
+No businessschema/defaultactivation/publication. GoalACTIVE/releaseNO_GO.
+
+NEXT boundedgeneralrepair: profileexactread/JSON/Pydantic/resolveSpan groupingcost
+usingexistingperformance_observation. Possibletwo-phase geometry: completeparent
+metadataasUNTRUSTEDgroupingproposalonly, fullyvalidateexactselectedunitspans/block
+geometrybeforeBGE/Pack; preserve2000membership+allScope/offset/quoteguards/physical
+unitidentities andtesttamper. NOTIMPLEMENTED, no metadata-as-Evidence shortcut.
+NeedrealPG/source/candidatecontrolproof, thennewrealDevelopmentgeneration only
+whenruntime+coveragegapsareaddressed, notblindpaidfull33. Otherliteralmetadata and
+Agentquality remainunresolved. Checkpoint13 currentstate/oldstatearchived.
+
 # Active continuation — v5 controlled retrieval incomplete; batching proposal verified (2026-10-19)
 
 ControlmanifestbaseHEADf87beab; NEWexperimental opt-in navigation-v5 adds SAMEactualEnglish

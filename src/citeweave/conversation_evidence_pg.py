@@ -67,6 +67,7 @@ class StructuralEvidenceRetriever:
                 conjunct_lists=settings().structural_navigation_conjunct_lists,
                 unique_anchor_units=settings().structural_navigation_unique_anchor_units,
                 version_blend=settings().structural_navigation_version_blend,
+                batch_seed_counts=settings().structural_navigation_batch_seed_counts,
             )
             plan = None
             actual_query = query

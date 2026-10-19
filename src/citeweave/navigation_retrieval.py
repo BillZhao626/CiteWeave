@@ -101,6 +101,7 @@ class NavigationRetriever:
         conjunct_lists=False,
         unique_anchor_units=False,
         version_blend=False,
+        batch_seed_counts=False,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -121,6 +122,9 @@ class NavigationRetriever:
         if type(version_blend) is not bool or (version_blend and not unit_profile):
             raise ValueError("version_blend_requires_explicit_unit_profile")
         self.version_blend = version_blend
+        if type(batch_seed_counts) is not bool or (batch_seed_counts and not unit_profile):
+            raise ValueError("batch_seed_counts_require_explicit_unit_profile")
+        self.batch_seed_counts = batch_seed_counts
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:

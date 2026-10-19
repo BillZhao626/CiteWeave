@@ -144,11 +144,16 @@ def retrieve_units(retriever, question, children, binding_spent):
         for i in derived
     }
     material = {e: atoms[e] for u in units for e in u["evidence_ids"]}
+    selector = select_evidence
+    if getattr(retriever, "batch_seed_counts", False):
+        from citeweave.seed_token_batching import select_seed_batched
+
+        selector = select_seed_batched
     with (
         bounded_stage(2 - binding_spent),
         stage("navigation_unit_pack", seed_limit=12 if unique_anchors else 6),
     ):
-        chunks, retriever.pack = select_evidence(
+        chunks, retriever.pack = selector(
             retriever.selection_order,
             candidates,
             derived,

@@ -1,3 +1,56 @@
+# Active continuation — v7 complete atom JSON validation; runtime still incomplete (2026-10-19)
+
+BaseHEAD1fe95e2535d59ac182ed803bb86da8a8557d1dc7; v7 defaultOFF = v6 +
+direct COMPLETE Span/Block JSON Pydantic parsing, all Parent atoms still validated
+through SAME shared Scope/source/quote/offset/charGeometry/resolveSpan guards.
+Only duplicate Python mapping conversion deferred; NOT two-phase source validation,
+no metadata-as-Evidence/cacheAcrossRequests. Original2s/2000atoms/allbudget bounds
+unchanged. ADR0076; reportdocs/V030_COMPLETE_ATOM_JSON_CONTROL_REPORT.md.
+
+Actual control13 fixed36priornavturns/72arms/alternatingorder: v6=35COMPLETE1FAIL
+pos1(governance), v7=35COMPLETE1FAILpos28(Cache). NO reliability win; nevercombine
+into36/36. 36completeParentrowID/contenthashpairs equal;34matchedcompletepairs
+actualBGEinputs/selectorinput/fullPack/candidatestatemaps exact. Atomread+full
+validation median710.5->453ms on36/arm, NOT E2E/answerquality. Source426unchanged.
+Firstbaselinebinding1.999s leaves1ms thenprecounttimeout; v7pos28atomread2.109s/
+binding2.391s timeoutbeforeselector. DeeperSQL/parser/GC/cache/RAMcauseNOT_DETERMINED.
+Allrawsuccess/failpartialroutes retained; original actual OSexit0 captured in
+direct-json-control13-process-exit, terminal-verification independent of exitcode.
+Generator/InterpreterNOT_SENT/Judge0. No full33 atv7 / NOT_READY_FOR_PAID_QUALITY.
+
+Actual separate ownedPG citation16: sixV7actualpacks pos1/2/5/16/33/36 ->228paired
+citation_for outputs exact(fullrawquote/version/offset/geometry/URL), no fakeRun,
+noHTTP/UIorGeneration claim. 107focusedPASS; finalgates23all9PASS1833offline495
+excluded(incl2protected)/74frontend2existingwarnings. Firstprofile13 failedexport
+Event serialization/all12states audited, actualexecutedprivatecodeSHAunavailable
+afterprivatefileedited; correctedprofile14 kept. Prototype15sixfullrowhashes equal
+but baseline-first + asymmetric per-atom instrumentation timingsNOTcleanablation;
+originalreceipts retained plus timing-limits01. Actual13 botharms no perf.observe.
+
+CURRENT resources STOPPED: resource-review-final07, ownUUIDDB0collections0,
+modelowner10 stopped/18081absent; all41containersstopped27volumesretained/historical39
+exactunchanged/DesktopLEFT_RUNNING. LastMLenv10 isSTOPPED; nextstartupfreshenv11+
+modelowner11/actualportPIDcreate-commandproof, doNOTblindlyreuseports/PIDs.
+No externalDesktop disappearance thisattempt; old incidentretained below.
+
+Samegrant110logical294generation90Judge354COMPLETE30KNOWN_NOT_SENT39pilot/
+reserved31.611830CNYinvoiceUNAVAILABLE; budget-audit16 exactchain+bytes unchanged.
+PaidHEAD5948082 stilllastfresh4=4ACCEPTEDAI1PASS3PARTIAL. Originalfullpair3d6e092/
+03cf35fe28then32of33GateAFAIL unchanged. FormalHuman0/TestNOT_RUN/noauthorizedentry
+Ownerconfirmed/doNOTreaskorfixedreviewerblocker. Review07/08/09 portableZIPs all
+bytehashesunchanged; latest09receipt dcf6f174/ZIP35d8c4db. No newOwnerHTML thisstage.
+
+NEXT continue necessary-aspect selection/planning/generation and Agentrepair,
+plus bounded failure28 timing diagnosis if useful; SQL optimization alone cannot
+claim qualityreadiness. OldRTTcontrol12 pos34 localmin_rttunitrank13 presentbut
+unique_anchor_count_limit rejected (two actualintersectingpoolchildren/neitherin
+selected6); doNOTraiseanchor/bytes/tokens/deadlines. Nodecoverage/anchorplanning
+ideas NOTIMPLEMENTED, mustprovewholematrixtradeoffs. H3controlindependentcredit
+rule +DATA stillbothrequired; zerowindowmechanicsseenbutgenerationomitted remain.
+Agentactual52wireanchors audit old inventedUUIDoutsidevisible/versioninscope:
+oldDENIEDretained/PGsubcauseNOT_AVAILABLE; repairNOTINSTALLED, preserveauthorization.
+No businessschema/defaultactivation/publication. GOALACTIVE/releaseNO_GO.
+
 # Active continuation — v6 batch count applied, actual35/36; geometry still incomplete (2026-10-19)
 
 BaseHEAD239169b44c251a714ea74aefdacead8e4b3fa0f7; newuncommittedsource adds

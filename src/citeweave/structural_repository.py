@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import Text, cast, select
 from sqlalchemy.orm import load_only
 
 from citeweave.db import transaction
@@ -241,21 +241,52 @@ class StructuralRepository:
                 raise ValueError("child_scope_mismatch")
         return result
 
-    def atoms(self, identities):
+    def atoms(self, identities, *, direct_json=False):
+        if type(direct_json) is not bool:
+            raise ValueError("explicit_atom_json_profile")
         if len(identities) > 2000:
             raise ValueError("evidence_read_limit")
-        with measured("atom_sql_fetch_json_orm_decode", requested_atoms=len(identities)), self._read() as db:
-            rows = list(db.scalars(select(ChunkRow).where(ChunkRow.id.in_([UUID(i) for i in identities]))))
+        with (
+            measured(
+                "atom_sql_fetch_json_orm_decode", requested_atoms=len(identities), direct_json=direct_json
+            ),
+            self._read() as db,
+        ):
+            if direct_json:
+                from citeweave.structural_atom_json import JsonAtom
+
+                # Cast only these columns. Do not change the connection's JSON
+                # decoder or introduce a cross-request cache/session identity.
+                values = db.execute(
+                    select(
+                        ChunkRow.id,
+                        ChunkRow.version_id,
+                        ChunkRow.text,
+                        cast(ChunkRow.block, Text),
+                        cast(ChunkRow.evidence, Text),
+                    ).where(ChunkRow.id.in_([UUID(i) for i in identities]))
+                )
+                rows = [JsonAtom(*row) for row in values]
+            else:
+                rows = list(
+                    db.scalars(select(ChunkRow).where(ChunkRow.id.in_([UUID(i) for i in identities])))
+                )
         result = {}
         with measured("atom_binding_total", actual_atoms=len(rows)):
             for row in rows:
                 b = self.bindings.get(str(row.version_id))
-                with measured("pydantic_span_validation", boxes=len(row.evidence.get("boxes", []))):
-                    span = EvidenceSpan.model_validate(row.evidence)
-                with measured(
-                    "pydantic_block_geometry_validation", char_boxes=len(row.block.get("char_boxes", []))
-                ):
-                    block = Block.model_validate(row.block)
+                if direct_json:
+                    with measured("pydantic_span_validation", direct_json=True):
+                        span = EvidenceSpan.model_validate_json(row.evidence_json)
+                    with measured("pydantic_block_geometry_validation", direct_json=True):
+                        block = Block.model_validate_json(row.block_json)
+                else:
+                    with measured("pydantic_span_validation", boxes=len(row.evidence.get("boxes", []))):
+                        span = EvidenceSpan.model_validate(row.evidence)
+                    with measured(
+                        "pydantic_block_geometry_validation", char_boxes=len(row.block.get("char_boxes", []))
+                    ):
+                        block = Block.model_validate(row.block)
                 if (
                     not b
                     or span.id != row.id

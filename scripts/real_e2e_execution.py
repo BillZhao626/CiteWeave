@@ -284,6 +284,7 @@ def campaign(
             config.structural_navigation_batch_seed_counts = options.get(
                 "navigation_batch_seed_counts", False
             )
+            config.structural_navigation_direct_atom_json = options.get("navigation_direct_atom_json", False)
         config.telecom_answer_prompt = (
             options.get("answer_prompt", "answer-quality-recovery-v2")
             if iteration
@@ -438,6 +439,7 @@ def campaign(
             navigation_unique_anchor_units=config.structural_navigation_unique_anchor_units,
             navigation_version_blend=config.structural_navigation_version_blend,
             navigation_batch_seed_counts=config.structural_navigation_batch_seed_counts,
+            navigation_direct_atom_json=config.structural_navigation_direct_atom_json,
             citation_presentation=config.conversation_citation_presentation,
         ),
         served_model_alias=options.get("served_alias", "HISTORICAL_MANIFEST_NO_UPDATED_ALIAS_ASSERTION"),
@@ -840,6 +842,7 @@ def campaign(
         config.structural_navigation_unique_anchor_units = False
         config.structural_navigation_version_blend = False
         config.structural_navigation_batch_seed_counts = False
+        config.structural_navigation_direct_atom_json = False
         config.conversation_citation_presentation = "strict-inline-v1"
         store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
         store.write(

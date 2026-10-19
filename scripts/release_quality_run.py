@@ -399,6 +399,7 @@ def main():
             "navigation-v4",
             "navigation-v5",
             "navigation-v6",
+            "navigation-v7",
         ),
         default="semantic-v1",
     )
@@ -587,7 +588,8 @@ def main():
                     primary_only=True,
                     primary_arm=args.phase,
                     interpretation_contract="relevance-v10"
-                    if args.profile in {"navigation-v3", "navigation-v4", "navigation-v5", "navigation-v6"}
+                    if args.profile
+                    in {"navigation-v3", "navigation-v4", "navigation-v5", "navigation-v6", "navigation-v7"}
                     else "relevance-v9"
                     if args.profile == "navigation-v2"
                     else "relevance-v8"
@@ -604,6 +606,7 @@ def main():
                         "navigation-v4",
                         "navigation-v5",
                         "navigation-v6",
+                        "navigation-v7",
                     },
                     navigation_query=args.profile
                     in {
@@ -613,15 +616,25 @@ def main():
                         "navigation-v4",
                         "navigation-v5",
                         "navigation-v6",
+                        "navigation-v7",
                     },
                     navigation_units=args.profile
-                    in {"navigation-v2", "navigation-v3", "navigation-v4", "navigation-v5", "navigation-v6"},
+                    in {
+                        "navigation-v2",
+                        "navigation-v3",
+                        "navigation-v4",
+                        "navigation-v5",
+                        "navigation-v6",
+                        "navigation-v7",
+                    },
                     navigation_conjunct_lists=args.profile
-                    in {"navigation-v3", "navigation-v4", "navigation-v5", "navigation-v6"},
+                    in {"navigation-v3", "navigation-v4", "navigation-v5", "navigation-v6", "navigation-v7"},
                     navigation_unique_anchor_units=args.profile
-                    in {"navigation-v4", "navigation-v5", "navigation-v6"},
-                    navigation_version_blend=args.profile in {"navigation-v5", "navigation-v6"},
-                    navigation_batch_seed_counts=args.profile == "navigation-v6",
+                    in {"navigation-v4", "navigation-v5", "navigation-v6", "navigation-v7"},
+                    navigation_version_blend=args.profile
+                    in {"navigation-v5", "navigation-v6", "navigation-v7"},
+                    navigation_batch_seed_counts=args.profile in {"navigation-v6", "navigation-v7"},
+                    navigation_direct_atom_json=args.profile == "navigation-v7",
                     answer_prompt="answer-semantic-closure-v1",
                     citation_presentation="observed-groups-v1",
                     skip_judge=True,

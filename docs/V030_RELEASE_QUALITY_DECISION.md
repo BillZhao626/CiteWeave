@@ -1,5 +1,13 @@
 # v0.3.0 release quality decision
 
+2026-10-19 当前续进：发布仍为 NO_GO。最新实验性 v7 保持默认关闭；真实
+36 位置对照两臂各完成 35/36，34 对完整包及候选状态一致，运行可靠性仍未
+闭合。本轮没有新生成答案，原两遍 33 题 Gate A FAIL、Human=0 / HUMAN_PENDING、
+独立 Test=NOT_RUN 保留。没有授权的 Test 入口不阻断 Development。
+详见 [完整 JSON 绑定对照](V030_COMPLETE_ATOM_JSON_CONTROL_REPORT.md) 与当前 HANDOFF。
+
+## 历史 Pilot 判定（原文保留）
+
 建议：NO-GO_FOR_FORMAL_QUALITY_RELEASE。已有真实调用与答案证据，但缺少新版实际Human评分、充分校准Judge和独立Test，不能证明预冻结80%完整任务、85%方面、90%支持/边界目标。
 
 基线实际状态 `{"UNKNOWN": 8, "ACCEPTED": 20, "FAILED": 4, "BLOCKED": 1}`。具体错误与缺失逐题保留，不能剔除难例后计算成功率。正式Release/Tag/Push/Merge均未授权、未执行。

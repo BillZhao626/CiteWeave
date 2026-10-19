@@ -47,7 +47,11 @@ def retrieve_units(retriever, question, children, binding_spent):
     parents = {str(c["parent"].id): c["parent"] for c in material_children.values()}
     ids = {e for p in parents.values() for e in p.content_ids}
     # Same immutable bounded atom validator; no evaluation dataset or Gold read.
-    atoms = repository.atoms(ids)
+    if getattr(retriever, "direct_atom_json", False):
+        with stage("navigation_atom_json_read", complete_parent_validation=True):
+            atoms = repository.atoms(ids, direct_json=True)
+    else:
+        atoms = repository.atoms(ids)
     for child in material_children.values():
         text = "\n".join(atoms[e].text for e in child["span_ids"])
         if text != child["row"].retrieval_text or digest(text) != child["row"].text_hash:

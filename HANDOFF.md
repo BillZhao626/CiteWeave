@@ -1,4 +1,36 @@
-# CURRENT — paired prompt rejected; full78 review draft verified; finish answer baseline (2026-10-19)
+# CURRENT — complete answer baseline delivered; next full33 v7 answer control (2026-10-19)
+
+Checkpoint17 supersedes older progress counts below. Goal ACTIVE / RELEASE_NO_GO;
+same objective/grant/gates/autonomy/Test boundary. Baseline BEFORE new paid work is
+now DELIVERED: review-dev-11-answer-baseline, all78 actual positions and544 visible
+lines AI_PROVISIONAL_NONBLIND audited; all4 explicit AI revisions oldSHA/history
+verified, cache-qualified prose correction notes26 applied, old actualRuns unchanged.
+Receipt1545ed136cbba0fa946178dd47b7839a2bd137e7d84ec991924bc171e40e80a3;
+ZIPb6c5dae284acf797945e6ea1ea1eb4fa08b197f886ec4458035aff3a43b9b2f0.
+Original/extracted programPASS78positions/5008units/4510hashmembers/2214links.
+Both actualbrowser78PASS +544actualtexts/1341ownboundquotes, CSVdraft/export/import/
+wrongidentityreject +bulk18firstcase draft/noHumanidentities; external0; desktop/mobile
+AIvisual viewed. Independent own-turn verifier exit0 all544 bindings and old07/08/09/
+10r2ZIPbytes unchanged. Program originalhandle expired, durable completePASSreceipt
+verified, originalOSexitNOT_AVAILABLE/no rerun; bothbrowser originalexit0 observed.
+Full8formats +compact actual answer-quality-baseline.md/json. FormalHuman0/allformal
+quality HUMAN_PENDING; TestNOT_RUN/noauthorizedentry/no reask. KEYline proxies per
+cohort65/120,80/151,16/20,14/16,5/9SUPPORTED; uncitedKEY22/32/2/1/1 staydenominators.
+Not calibrated atomic critical-support metric, do not infer formal90% gate. Task and
+aspect AI grades unchanged/separate from completed supportshadow. Fullseverity HUMAN_PENDING.
+
+Next: current v7 has only four real answers, full33NOT_RUN; execute ONE freshInterpreter
+full33 control using existing runner navigation-v7 +Agent bounded-v3, source/limits
+unchanged, exact scopedmetadata corpus91c5... required; not certify finaltwo-pass or
+individual mechanism benefits. Then repair actual earliest failing modules and compare
+final answers; NO more low-benefit retrieval/performance mechanism exploration.
+No newpaid yet at checkpoint17:118logical312gen90Judge372COMPLETE30KNOWN_NOT_SENT39pilot/
+reserved32.729678CNYinvoiceUNAVAILABLE. Resource-final08 lastverifiedDB0/index0/model0,
+all41stopped27retainedhistorical39exact/DesktopLEFT_RUNNING/env12retired. Freshenv13
+and actual identity/emptyPG+index/model proof BEFORE any dispatch; reobserve current
+state, never reuse staleports. Same active grant only, no old authority reuse.
+
+## Historical checkpoint16b (superseded progress counts, retained)
 
 Goal ACTIVE / RELEASE_NO_GO. Same objective/grant/gates/Test boundary/autonomy.
 Owner requires actual answer-level Development baseline before further mechanisms.

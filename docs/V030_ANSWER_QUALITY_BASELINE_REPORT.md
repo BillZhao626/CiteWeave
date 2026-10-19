@@ -1,4 +1,28 @@
-# v0.3.0 实际答案级 Development Quality Baseline（进行中）
+# v0.3.0 实际答案级 Development Quality Baseline
+
+## checkpoint17：完整非盲 AI 基线已交付并通过核验
+
+2026-10-19。同一 Goal、授权和 GO 门槛不变。下文 checkpoint16b 的143行快照及417行进度属于历史，均未覆盖。
+
+最新私有基线 `answer-quality-baseline-complete-ai-01/quality-scorecard.md/json` 覆盖78个实际位置、544个实际非空行，全部完成本行、本轮实际引用原文的 AI_PROVISIONAL_NONBLIND 影子核对。四项显式语义校准修订均验证 previous audit SHA，保留旧意见与修订理由；另以 notes26 修正 no-cache 首遍已披露实现差异的历史比较文案。实际答案、Run、Gold和历史文件均不改写。
+
+|实际批次|KEY行支持 / 部分 / 缺引 / 不支持|KEY代理分母|
+|---|---|---|
+|final-validation-01|65 / 29 / 22 / 4|120|
+|final-validation-02|80 / 34 / 32 / 5|151|
+|develop-12|16 / 2 / 2 / 0|20|
+|develop-13-baseline|14 / 0 / 1 / 1|16|
+|develop-13-candidate|5 / 3 / 1 / 0|9|
+
+这些是现有 Core 复合行的 AI 诊断分母，包含所有无引用 KEY，不能冒充已校准的原子 critical claim 指标或正式90%发布门槛。结构、拒答、题给前提与建议也全部保留，逐项说明角色；不把缺引直接判为事实错误。不同版本不汇总成单一候选成绩。任务/必要方面旧 AI 标签与后续引用支持影子结论分别保存，不把旧 AI PASS 当作全部 Claim Support 认证。
+
+逐题基线已分列 Runtime、Relevance、Completeness、Correctness、Citation Hit、Claim Support、拒答、严重度待审、最早失败阶段、Ownership、修复建议、真实成本/缺失、Agent工具过程摘要、多轮实际轮次及33题两遍答案稳定性。正式 Human仍0，所有正式质量指标 HUMAN_PENDING，独立Test NOT_RUN。
+
+既有 HUMAN_REVIEW_DELTA_PACK 新包 `review-dev-11-answer-baseline` 已通过原包/解压包程序化核验：78位置、5008评分单元、4510哈希成员、2214链接。两份实际浏览器均逐题检查78位置、544实际输出行、1341处本轮绑定原文，外部请求0；CSV草稿导出/重导/错误版本拒绝以及本题批量草稿通过，桌面与移动截图已实际查看。完整包含 HTML、可读MD、结构化JSON、可编辑CSV、质量记分卡、失败归属、hash manifest、portable ZIP。AI支持/角色/方面建议填入既有1314个评分单元，身份/人工选择/审核者/时间保持空白；本题批量同意只保存独立草稿，不产生正式人工提交。
+
+Receipt `1545ed136cbba0fa946178dd47b7839a2bd137e7d84ec991924bc171e40e80a3`；ZIP SHA256 `b6c5dae284acf797945e6ea1ea1eb4fa08b197f886ec4458035aff3a43b9b2f0`。独立 own-turn verifier 再次逐条回查 actual turn citation 的版本、原文、Evidence/Span/offset/PDF页并验证所有544项AI绑定；历史review07/08/09及review10 r2 ZIP字节未变。程序校验原工具句柄后续不可得，但完整成功收据已实际存在并核对，不伪造原OS退出码，也不重跑覆盖解压目录；附加verifier及两份浏览器原退出0已观测。
+
+下一步仍以答案质量决定优先级：当前v7控制版本只运行过四题，先补一遍全新Interpreter真实33题答案基线（不是已通过的最终二遍认证），保持已确认Agent bounded-v3与限制，按明确的已见遗漏/条件错误/执行失败责任修复；不再扩建检索或性能机制路线。最终稳定单一候选仍须必要两遍全新Interpreter真实33题及其余全部真实GO门槛。
 
 2026-10-19。Goal ACTIVE，RELEASE_NO_GO。总体目标、同一累计授权、发布门槛、历史 Run 与独立 Test 边界不变。
 

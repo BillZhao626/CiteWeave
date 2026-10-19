@@ -43,6 +43,7 @@ class Settings(BaseSettings):
         "relevance-v8",
         "relevance-v9",
         "relevance-v10",
+        "relevance-v11",
     ] = "relevance-v1"
     refusal_protocol: Literal["exact-v1", "terminal-optional-v2"] = "exact-v1"
     model_token: SecretStr = SecretStr("")
@@ -60,6 +61,7 @@ class Settings(BaseSettings):
         "answer-quality-recovery-v2",
         "answer-quality-recovery-v3",
         "answer-semantic-closure-v1",
+        "answer-semantic-closure-v2",
     ] = "answer-telecom-v1"
     conversation_citation_presentation: Literal["strict-inline-v1", "observed-groups-v1"] = "strict-inline-v1"
     release_identity: Literal["citeweave-portfolio-alpha-e0"] | None = None

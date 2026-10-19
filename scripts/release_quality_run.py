@@ -12,6 +12,7 @@ import subprocess
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import httpx
@@ -29,7 +30,8 @@ from real_retrieval_baseline import DATA, sha
 from citeweave.blobs import LocalBlobStore
 from citeweave.db import transaction
 from citeweave.domain import IndexRow, IngestionJobRow, VersionRow
-from citeweave.evaluation.foundation.contracts import ArtifactRef, Rubric, digest
+from citeweave.evaluation.foundation.binding_catalog import OwnedBindingCatalog
+from citeweave.evaluation.foundation.contracts import ArtifactRef, Rubric, Source, digest
 from citeweave.evaluation.foundation.database_safety import owned_database, require_owned_database
 from citeweave.evaluation.foundation.dataset_preparation import load_preparation
 from citeweave.evaluation.foundation.hybrid import ReviewPlan
@@ -400,6 +402,7 @@ def main():
             "navigation-v5",
             "navigation-v6",
             "navigation-v7",
+            "navigation-v8",
         ),
         default="semantic-v1",
     )
@@ -411,6 +414,8 @@ def main():
     parser.add_argument("--case", action="append", choices=TARGETS)
     parser.add_argument("--final-validation", action="store_true")
     parser.add_argument("--judge-source", type=Path)
+    parser.add_argument("--binding-metadata", type=Path)
+    parser.add_argument("--binding-corpus-sha256")
     args = parser.parse_args()
     if args.case and (args.generation != "targeted" or len(set(args.case)) != len(args.case)):
         raise ValueError("unique_targeted_case_subset_required")
@@ -418,6 +423,12 @@ def main():
         raise ValueError("final_validation_requires_fresh_full33")
     if args.judge_source and (args.generation != "none" or not args.judge_count):
         raise ValueError("explicit_frozen_output_judge_only_phase_required")
+    if args.binding_metadata and (
+        args.generation == "none" or not args.binding_metadata.resolve().is_relative_to(RUN.resolve())
+    ):
+        raise ValueError("owned_release_root_binding_metadata_required")
+    if bool(args.binding_metadata) != bool(args.binding_corpus_sha256):
+        raise ValueError("binding_metadata_and_exact_corpus_identity_required_together")
     if RUN.name != "release-quality-20261017" or not args.phase.replace("-", "").isalnum():
         raise ValueError("explicit_release_quality_root_required")
     out = RUN / args.phase
@@ -470,10 +481,14 @@ def main():
     dump = HISTORY / "restore-04/database.pgdump"
     snapshots = load(HISTORY / "owned-index-snapshot-01/manifest.json")
     assert len(snapshots) == 8 and sum(r["count"] for r in snapshots) == 7546
-    bindings = [
-        ProductEvidenceBinding.model_validate(load(p)["binding"])
-        for p in sorted((HISTORY / "run-01/ingestion").glob("*.json"))
-    ]
+    bindings = (
+        None
+        if args.binding_metadata
+        else [
+            ProductEvidenceBinding.model_validate(load(p)["binding"])
+            for p in sorted((HISTORY / "run-01/ingestion").glob("*.json"))
+        ]
+    )
     external = QdrantIndex()
     assert external.client.get_collections().collections == []
     restored, budget = [], None
@@ -509,11 +524,31 @@ def main():
             )
             if result.returncode:
                 raise ValueError("owned_snapshot_restore_failed")
+            if args.binding_metadata:
+                metadata = [
+                    SimpleNamespace(**{**row, "source": Source.model_validate(row["source"])})
+                    for row in load(args.binding_metadata)["bindings"]
+                ]
+                if len(metadata) != 8 or {m.source.id for m in metadata} != {
+                    item["source"] for item in snapshots
+                }:
+                    raise ValueError("exact_original_eight_source_metadata_required")
+                bindings = OwnedBindingCatalog.capture(metadata, LocalBlobStore(config.blob_root))
+                bindings.require_identity(args.binding_corpus_sha256)
+                store.write(
+                    "binding-catalog",
+                    dict(
+                        **bindings.receipt(),
+                        metadata_input_sha256=sha(args.binding_metadata),
+                        metadata_is_evidence=False,
+                    ),
+                )
             drafts = {}
             for binding in bindings:
                 with transaction() as db:
                     require_owned_database(db.connection())
-                    verify_pg_binding(db, LocalBlobStore(config.blob_root), binding)
+                    if not isinstance(bindings, OwnedBindingCatalog):
+                        verify_pg_binding(db, LocalBlobStore(config.blob_root), binding)
                     index = db.get(IndexRow, binding.index_name)
                     job, version = db.get(IngestionJobRow, index.job_id), db.get(VersionRow, index.version_id)
                     assert job.status == version.status == "READY"
@@ -587,9 +622,18 @@ def main():
                     execution=args.phase + "-generation",
                     primary_only=True,
                     primary_arm=args.phase,
-                    interpretation_contract="relevance-v10"
+                    interpretation_contract="relevance-v11"
+                    if args.profile == "navigation-v8"
+                    else "relevance-v10"
                     if args.profile
-                    in {"navigation-v3", "navigation-v4", "navigation-v5", "navigation-v6", "navigation-v7"}
+                    in {
+                        "navigation-v3",
+                        "navigation-v4",
+                        "navigation-v5",
+                        "navigation-v6",
+                        "navigation-v7",
+                        "navigation-v8",
+                    }
                     else "relevance-v9"
                     if args.profile == "navigation-v2"
                     else "relevance-v8"
@@ -607,6 +651,7 @@ def main():
                         "navigation-v5",
                         "navigation-v6",
                         "navigation-v7",
+                        "navigation-v8",
                     },
                     navigation_query=args.profile
                     in {
@@ -617,6 +662,7 @@ def main():
                         "navigation-v5",
                         "navigation-v6",
                         "navigation-v7",
+                        "navigation-v8",
                     },
                     navigation_units=args.profile
                     in {
@@ -626,16 +672,27 @@ def main():
                         "navigation-v5",
                         "navigation-v6",
                         "navigation-v7",
+                        "navigation-v8",
                     },
                     navigation_conjunct_lists=args.profile
-                    in {"navigation-v3", "navigation-v4", "navigation-v5", "navigation-v6", "navigation-v7"},
+                    in {
+                        "navigation-v3",
+                        "navigation-v4",
+                        "navigation-v5",
+                        "navigation-v6",
+                        "navigation-v7",
+                        "navigation-v8",
+                    },
                     navigation_unique_anchor_units=args.profile
-                    in {"navigation-v4", "navigation-v5", "navigation-v6", "navigation-v7"},
+                    in {"navigation-v4", "navigation-v5", "navigation-v6", "navigation-v7", "navigation-v8"},
                     navigation_version_blend=args.profile
-                    in {"navigation-v5", "navigation-v6", "navigation-v7"},
-                    navigation_batch_seed_counts=args.profile in {"navigation-v6", "navigation-v7"},
-                    navigation_direct_atom_json=args.profile == "navigation-v7",
-                    answer_prompt="answer-semantic-closure-v1",
+                    in {"navigation-v5", "navigation-v6", "navigation-v7", "navigation-v8"},
+                    navigation_batch_seed_counts=args.profile
+                    in {"navigation-v6", "navigation-v7", "navigation-v8"},
+                    navigation_direct_atom_json=args.profile in {"navigation-v7", "navigation-v8"},
+                    answer_prompt="answer-semantic-closure-v2"
+                    if args.profile == "navigation-v8"
+                    else "answer-semantic-closure-v1",
                     citation_presentation="observed-groups-v1",
                     skip_judge=True,
                     rubric_sha256=digest(rubric),

@@ -14,8 +14,12 @@ from citeweave.history_relevance import candidate_messages, resolve_response
 from citeweave.settings import settings
 
 
+@pytest.fixture(autouse=True, params=["relevance-v10", "relevance-v11"])
+def route_contract(monkeypatch, request):
+    monkeypatch.setattr(settings(), "interpretation_contract", request.param)
+
+
 def route_only(monkeypatch):
-    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v10")
     scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
     fixture = Fixture(uuid4(), scope)
     context, candidates = candidate_context(scope, question="Explain both conditions in this source.")

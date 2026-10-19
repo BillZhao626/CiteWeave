@@ -1,3 +1,70 @@
+# Active continuation — native binding identity proved; paired fresh prompt E2E next (2026-10-19)
+
+CurrentbaseHEAD7196bb0; new source429 ready tocommit, defaults unchanged.
+OwnedBindingCatalog optional --binding-metadata +REQUIRED --binding-corpus-sha256:
+complete currentPG capture each8 source/immutableblobs/allgeometry, exactOLDnative
+canonical byteSHA overall91c5a1bc70c6c6270c9a0bb4abea9b2aeba168b6241cb5ac9f662c753fd5bb83
+and all8 oldindividualbindings equal. Metadata refs explicitly lackblocks/spans;
+select reloads FULLcurrentPG taskscopes +fullhash; originalEvidenceResolver and
+verify_pg_binding unchanged. No bodycache/no metadata-as-evidence/no identity
+meaning change. Nativeboundediterencoder avoids giant fullcorpusdump, allowedmodels
+only/unsupportedserializersfail. Legacy eager remains default. ADR0078.
+
+Control15 native8capture proof PASS(165.6s,aftercaptureRSS336MiB,notcleanperfclaim),
+then ownedindexfence injection correctly DB-rejected published_index_binding_immutable:
+ORIGINALexit1 retained, postfaultscopeJSON missingNOT_AVAILABLE despite4scope
+stdoutcomplete. Neverdisableguards. Failureaudit currentUUIDDB0/source429 unchanged.
+Control16 independentfreshPG from actualcapture15receipt:4taskFULLscopes original
+Resolver+verify_pg_binding PASS, tamperedexpectedindex/body refsreject; noDBrowwrites;
+exact0exit/currentUUIDDBremoved/source429unchanged/peakWS1813MiB. No E2E/qualityclaim.
+Finalgates25ALL9PASS1854offline495excluded(incl2protected)/74frontend2warnings;
+focused54latest/catalog12/v10-v11wireguard controls. No newpaidyet.
+
+Rejected BGE14 fixedactualbody probe COMPLETE36positions/101querypairs202BGEcalls,
+72arms underunchanged10sBGE;101bodypairs same/101baseline scoresreproduce/singles2
+unchanged. Multi-route focused-only worsens quota-onlyold27 refs59/93->54/93,
+aspects47/78->44/78;recent4unchanged12/14,10/12. Quota/rankprobesNOTPacks orsemantic
+scores. NO installation; original+routeBGE preserved. No newnodequota/anchorgraph.
+DocV030_SEMANTIC_ROUTE_AND_PROMPT_RECOVERY_REPORT/ADR0077 includesnegativeevidence.
+
+Candidate navigation-v8 =v7same retrieval/budgets +relevance-v11(promptonly/sameclosed
+v10wire/noextra fields) +answer-semantic-closure-v2(orderedparts/mechanics/conditions,
+alloldrefusal/citation/role/normativestrength/source rules retained). TwoPromptBUNDLE,
+no singlefactor claim. NewPromptEFFECTIVENESS NOT_VERIFIED, NOpaidyet. Defaultsunchanged.
+
+CURRENT env11/modelowner11/18081/root2 RUNNING/historical39STOPPED/Desktoprunning;
+resource identity+ports proof environment-resume11-current-proof-before-paid01.
+Source16nativeDBalreadyremoved; Qdrantcurrentlyempty. Do NOTrestart models/blindports.
+Samegrant110logical294generation90Judge354COMPLETE30KNOWN_NOT_SENT39pilot/
+reserved31.611830CNYinvoiceUNAVAILABLE; rootjournalnotchangedbylocalcontrols.
+LastactualpaidHEAD5948082 develop12fourAI1PASS3PARTIAL; alloldreview07/08/09 retained.
+
+NEXT committhisreviewable code(gates25+actual15/16proof), then TWO finite actual
+fresh4caseE2E phases SAMEFROZENHEAD/source429: develop-13-baseline nav-v7 and
+ develop-13-candidate nav-v8. Useprivatepaired_prompt_connection_adapter_13.py
+(mapsoldenvresume01 ONLYconnections toactual11; currentlabels/images/ports verified)
+plus existing release_quality_run CLI. Args --generation targeted --judge-count0,
+--binding-metadata .runtime/evaluation/release-quality-20261017/develop-12-generation/manifest.json
+--binding-corpus-sha256 91c5a1bc70c6c6270c9a0bb4abea9b2aeba168b6241cb5ac9f662c753fd5bb83
+--case cw-primary-h3-control-stream --case cw-primary-quic-rtt-sample
+--case cw-primary-quic-key-discard-recovery --case cw-primary-tcp-zero-window.
+AllfreshInterpreter/Retrieval/Generation+actualhistory; no intentreuse; noSourceChange
+while eitherarm live. NOnewgrant/oldgrantreuse, rootpersistingauthorityexistingOwner.
+Estimated10Providercalls/arm ONLYifactualprefixclarificationssame, doNOTassumeoutcome;
+narrow8generation/task remains. Exactcurrentprice/model/Source8READY/index7546,
+currentPG/API/UI/citations/sourceguard/hash receipts; preserveanytransportUNKNOWN
+noresend and allplannednotrun/fail states. Captureoriginalactualprocesshandlesexits.
+
+After BOTH terminal: actualperaspectAI_PROVISIONAL audit with exactrawanswers,
+contexts/citations/trace/OwnerGold scopes; no mergecrossrun successes; complete
+new8positions review-dev10delta existingmechanism inclallfailures/multi3turns and
+fullHTML/MD/JSON/editableCSV/manifests/portableZIP, original+extractedprogram/browser.
+Then currentownedUUIDDB/index0/model11exactstop/root2stop/all41stopped27retained/
+historical39unchanged/DesktopLEFT_RUNNING; notbeforeexecutioncomplete. Updatebudget
+actualcumulative! Human0/TestNOT_RUN/no authorizedentry/no reask or personnelblocker.
+Full33 atv7/v8 NOT_RUN, original3d6e092/03cf35fe28then32of33GateAFAIL retained.
+Neednecessaryaspect+Agentrepair/fullfresh33pair later. GoalACTIVE/releaseNO_GO.
+
 # Active continuation — v7 complete atom JSON validation; runtime still incomplete (2026-10-19)
 
 BaseHEAD1fe95e2535d59ac182ed803bb86da8a8557d1dc7; v7 defaultOFF = v6 +

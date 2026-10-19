@@ -26,6 +26,7 @@ from citeweave.conversation_runtime import PhasePlan, ProductionRuntime, Runtime
 from citeweave.costs import maximum_cost
 from citeweave.db import engine, transaction
 from citeweave.domain import ProviderEventRow, ProviderPhaseRow
+from citeweave.evaluation.foundation.binding_catalog import OwnedBindingCatalog, task_bindings
 from citeweave.evaluation.foundation.component_observation import observe_components
 from citeweave.evaluation.foundation.contracts import canonical, digest
 from citeweave.evaluation.foundation.e2_budget import BudgetBlocked
@@ -375,7 +376,7 @@ def execute_task(
     """Run one frozen task exactly once; semantic failure remains in the result."""
     if (store.root / f"admission-{task.id}.json").exists():
         raise ValueError("e2_existing_admission_readback_only")
-    selected = tuple(b for b in bindings if b.source.id in task.source_ids)
+    selected = task_bindings(bindings, task.source_ids)
     if {b.source.id for b in selected} != set(task.source_ids) or not selected:
         raise ValueError("e2_task_source_binding_missing")
     workspace, kb = UUID(selected[0].workspace_id), UUID(selected[0].kb_id)
@@ -572,7 +573,9 @@ def execution_identity(campaign_id, budget, dataset_sha256, configuration, bindi
         manifest_sha256=budget.grant.manifest_sha256,
         dataset_sha256=dataset_sha256,
         configuration_sha256=configuration.sha256,
-        bindings_sha256=digest([b.model_dump(mode="json") for b in bindings]),
+        bindings_sha256=bindings.identity_sha256
+        if isinstance(bindings, OwnedBindingCatalog)
+        else digest([b.model_dump(mode="json") for b in bindings]),
         owned_database=getattr(budget, "active_owned_database", budget.grant.owned_database),
     )
 
@@ -595,7 +598,7 @@ def validate_existing_execution(
     with transaction() as db:
         require_isolated_database(db, expected["owned_database"])
     read = core.read_run_id(workspace, UUID(record["conversation_id"]), UUID(record["run_id"]))
-    selected = [b for b in bindings if b.source.id in task.source_ids]
+    selected = task_bindings(bindings, task.source_ids)
     expected_scope = Scope(
         kb_id=UUID(selected[0].kb_id), version_ids=tuple(UUID(b.document_version_id) for b in selected)
     )

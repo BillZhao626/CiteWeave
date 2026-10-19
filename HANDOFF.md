@@ -1,4 +1,59 @@
-# CURRENT — complete answer baseline delivered; next full33 v7 answer control (2026-10-19)
+# CURRENT — full33 v7 control 30/33; correct Agent cost baseline; finish actual quality audits (2026-10-20)
+
+Checkpoint18 overrides resource/count/next-action entries below. Goal ACTIVE / NO_GO,
+same grant/objective/gates/Test boundary; no reviewer-count/Test-entry reask.
+Actual fresh full33 develop-14-control COMPLETE on paidHEAD9d38758, source429 unchanged,
+navigation-v7 +Agentbounded-v3, allfreshInterpreter/nointent reuse, originalexit0.
+Runtime26ACCEPTED4COMPLETED1UNKNOWN2BLOCKED=30/33; Agent4/4,Multi2/4,Gov1/1,
+single23/24. FAIL runtime gate, no second pass as final certification. Full raw inputs/
+Packs/Inter/outputs/Agentwire/PG dumps and cleanup retained. New79 calls allCOMPLETE,
+64RAG sidecars+15 actualnativeAgent requests/responses; no transportUNKNOWN/noresend.
+Samegrant151logical391generation90Judge451COMPLETE30KNOWN_NOT_SENT39pilot;
+reserved37.887342CNYinvoiceUNAVAILABLE. Independent budget-audit18 chain/request/result/
+usage correlation all79 PASS; current productestimate0.42111000CNY, publiccaptured
+peak-rate actual-token upper1.093100CNY; not invoice, reservations not spending.
+
+Mandatory cost-report CORRECTION IN PROGRESS before any newpaid: sealed review11
+correctly preserves all actual answers/states/Gold/544lineaudit, but report builder
+read only RAG sidecars for call/usage/peak count and omitted27 nativeAgent calls
+across8positions, showing Agent0 incorrectly. Root budget/product estimates unchanged.
+Never overwrite oldpack. Corrected compact snapshot answer-quality-baseline-complete-ai-02
+now verifies all root actual calls +native hashes/usage; full33 historical actualcalls
+81 and84 (not68 and70). Explicit old/new cost ledger in cost-report-correction.json;
+all78 actual row/answer SHA and all544 audits asserted unchanged. New FULL SAME-RECEIPT
+review-dev-11-answer-baseline-r2 EXPORT RUNNING handle25409; must original/extracted
+program +both78browser +own-turn/native-cost verification before delivery. Existing
+verifier only proves format identities, not cost method correctness; keep this erratum.
+Helper actual_answer_costs_02.py independently verified111positions across6cohorts,
+sidecar/native/root actual request/result SHA and usage. Initial audit18 assertion
+wrongly expected79 sidecars, actual64+15native; failure retained, ledger not mutated.
+
+Current control14 AI notes27/28/29 =14/33 audited (5PASS4PARTIAL3FAIL2UNSURE),19pending;
+all formalHuman0/HUMAN_PENDING, TestNOT_RUN. Key actuals: GOAWAY full needed rules
+seen AND cited yet never-applied exception misapplied; streamlimit T3 USE_ORIGINAL,
+nohistorysources, roles reversed(client transport parameters vs initiated streams),
+byte-credit fragment misused +self-contradictory arithmetic; both AI coreFAIL.
+Gov/R1 normal SETTINGS ordering/migration now actualrequired evidence present/pass;
+do not attribute independent mechanism effect. H3control still DATA+credit gaps,
+earlyresponse incomplete-response rule absent actual41Pack, pusheligibility absent38Pack.
+D3 thirdaccounting originalreceived vsGoldsent UNSCORABLE retained. H3Agent actual
+step1TCP29/H341 (realTCPRST norms), finalsteps56H3only; content4PASS/researchUNSURE.
+FinalsizeUNKNOWN rawextra navigation_queries_note; exact offline extra_forbidden.
+TCP T2 originconflict→targetBLOCKED; cache T1 generation_citation_invalid with actual
+single-bracket ranges[E1–E11]/[E12–E18]→targetBLOCKED; no raw replaced as final.
+
+Resources CURRENT resource-post-control14-01: environment14/modelowner14 READY/root2
+RUNNING, ownUUIDDB0/index0 afteractual cleanup/readback, historical39EXACTSTOPPED,
+41containers27volumesretained/DesktopRUNNING. Failedenv13 initialDockerinventory
+before any start retained. Docker disappeared; exactruntime socket backups03/04/05
+restored engine29.1.3, NOcontainer/volume delete/reset or credentialread. Newbackups
+run.stale-cw-20261019-03/-04 and Local/docker-secrets-engine.stale-cw-20261019-02.
+Initial PSUTC guard failed before mutations, source+failure retained/corrected.
+Do NOTuse oldallSTOPPED/env12/13ports. No paidongoing now. Finish cost revision+19
+actual task audits/complete review, THEN minimum evidence-backed generation/interpreter
+repairs +sameconditions final-answer comparison; NOmore low-benefit retrieval/perf routes.
+
+## Historical checkpoint17 (baseline delivery before cost erratum, retained)
 
 Checkpoint17 supersedes older progress counts below. Goal ACTIVE / RELEASE_NO_GO;
 same objective/grant/gates/autonomy/Test boundary. Baseline BEFORE new paid work is

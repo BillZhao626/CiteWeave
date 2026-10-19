@@ -1,5 +1,19 @@
 # v0.3.0 实际答案级 Development Quality Baseline
 
+## checkpoint18：当前v7完整33题失败；Agent费用报告更正进行中
+
+2026-10-20。`develop-14-control` 已在 HEAD `9d38758` 完成全新Interpreter真实33题，源码429文件未变、原进程退出0。navigation-v7及原bounded-v3 Agent，未扩大限制、未调用Judge。结果26 ACCEPTED、4 COMPLETED、1 UNKNOWN、2 BLOCKED，即30/33；Agent4/4、多轮2/4、治理1/1、单轮23/24。未达到原运行门槛，不启动第二遍充作最终认证。
+
+新79次真实请求全部COMPLETED：64个RAG sidecar与15次原生Agent Trace。累计151逻辑、391生成、90Judge、451COMPLETED、30KNOWN_NOT_SENT、pilot39，预留37.887342 CNY。`budget-audit-18.json` 独立核验同一链、所有79请求/结果SHA及usage；本批产品估算0.42111000 CNY、按本批官方快照峰值费率及真实token计算的上界1.093100 CNY，均不是真实发票。
+
+**费用报告更正**：交叉核验发现review11的报告builder仅统计sidecar，漏掉历史8个Agent位置的27次原生调用，错误显示Agent调用数/usage/峰值上界为0。原始答案、运行状态、Gold、544行AI预审与总授权账本均未变。更正不能覆盖旧包：新快照 `answer-quality-baseline-complete-ai-02` 对比保留旧成本对象，按原生wire请求/响应SHA、durable phase、同一账本usage逐一校验，历史两遍实际调用正确为81和84。`review-dev-11-answer-baseline-r2` 正在复用原Delta Pack完整封装，交付前仍需原包/解压包/两份浏览器与独立native成本验证；此前格式检查PASS不证明费用方法正确。更正完成前不派发新的付费验证。
+
+新33题目前14个实际任务AI预审已保存（notes27–29：5 PASS、4 PARTIAL、3 FAIL、2 UNSURE），19个待继续核对，不能外推整批成绩。已确认GOAWAY必要规则进入模型且真正引用，仍错误否认已满足的never-applied例外；流限额题把传输参数发出方与流发起方混同，且与自身公式/枚举矛盾，均为实际答案FAIL。另一方面，治理Obsoletes、0-RTT正常设置顺序及迁移条件本次真实供证/答案改善，不能单独归因某个机制。缺证、已见误用和执行失败分别归责，不用中间指标晋级。
+
+当前资源 `resource-post-control14-01.json`：env14/modelowner14就绪、两个受管根服务运行，实际清理及只读复核UUID数据库0/索引集合0，历史39精确停止、41容器/27卷保留，Desktop运行。env13在初始Docker清单读取即失败，未启动服务/付费。恢复仅备份已验证的零字节运行时socket目录；无容器卷删除/重置，无凭据读取；失败与备份保留。后续须按当前身份复核，不能用旧allSTOPPED状态。
+
+正式Human0、Human指标HUMAN_PENDING；独立Test NOT_RUN，不再请求同一人员/入口安排。Goal持续ACTIVE、RELEASE_NO_GO。先完成费用修订、其余19题预审和完整材料，再做有实际因果依据的最小生成/Interpreter修复及同条件真实答案对照。
+
 ## checkpoint17：完整非盲 AI 基线已交付并通过核验
 
 2026-10-19。同一 Goal、授权和 GO 门槛不变。下文 checkpoint16b 的143行快照及417行进度属于历史，均未覆盖。

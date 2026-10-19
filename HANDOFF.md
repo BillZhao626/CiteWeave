@@ -1,3 +1,82 @@
+# CURRENT — paired prompt rejected; full78 review draft verified; finish answer baseline (2026-10-19)
+
+Goal ACTIVE / RELEASE_NO_GO. Same objective/grant/gates/Test boundary/autonomy.
+Owner requires actual answer-level Development baseline before further mechanisms.
+Do not reask reviewer count or independent Test entry; owner confirmed none available.
+
+Actual paid HEAD8b9035d/source429 identical and unchanged across develop13 pair.
+Old nav-v7:4ACCEPTED/11calls/AI1PASS2PARTIAL1FAIL. New nav-v8 bundle:
+2ACCEPTED1UNKNOWN1BLOCKED/7calls/AI2PARTIAL2FAIL; REJECTED/no default activation.
+H3 actual4navigation_queries exceedsclosedwire3; TCP T2 history-origin conflict
+UNKNOWN then targetNOT_SENT/BLOCKED. RTT main SHOULDNOT fixed/min_rttmissing;
+keydiscard main2/2correct plus unwarranted However ambiguity. DualPromptbundle only;
+local service recovery/cache state and unpinnable remote backend limit causal/perf
+claims. Old originalexitNOT_AVAILABLE/expiredhandle/noresend; neworiginalexit0.
+Actual normal API model ID deepseek-flash, officialprice aliasmappingV4.1-Flash1017;
+remote backend revision NOT_PINNABLE, do not claim exact remote weights proved.
+Readable all4 actual answers/aspects/states/runs/cost comparison in private
+paired-prompt13-actual-answer-comparison-01.md and answer-cost-comparison-01.md/json.
+
+Samegrant118logical312generation90Judge372COMPLETE30KNOWN_NOT_SENT39pilot/
+reserved32.729678CNYinvoiceUNAVAILABLE/budget-audit17; no paid now pending baseline.
+Resource-final08 ownUUIDDB0collections0model18081absent; all41containersstopped27
+volumesretained/historical39exact/DesktopLEFT_RUNNING; env12/model12 retired.
+Nextfreshidentity/metadata proof before dispatch; no oldports/env11RUNNING assumption.
+Docker runtime socketdirs backedup reversibly afterobservedlocal crashes, no
+credentialsread/no containersvolumesreset. Failures/backups retained.
+
+DELIVERED engineering-verified evidence DRAFT full78 positions (full33x2+dev12four+
+pair8), folder review-dev-10-answer-baseline-draft-r2. Same datareceipt
+1bf208c6398eae5cd67bcdb8dca968b0c10171b5c8a9f606246bf3872e610a87
+ZIP40a4eb27a8e4b76ec24c963aa5d05b76ea3c9a867a2b78a667a72a38393a1538.
+All8 requiredformats +compactanswer-levelMD/JSON. Original+extracted programPASS
+78positions/5008editableCoreunits/4480hashmembers/2214links. BrowserBOTH78allcases,
+external0, CSVdraft export/reimport/versionreject, desktop1440/mobile430 AIvisualPASS.
+Additional independent own-turn binding audit78/544lines/143AIaudited/1341bound
+labelrefs PASS; prior review07/08/09 ZIPbytes unchanged. Proof delivery-verification-r2-01.
+No Human submission. Initial draft FAILEDprogram at bare#r1 URLpath empty, retained;
+r2 uses review.html#rN, actualdata/MD/JSON/CSV bytes same. Do NOToverwrite any pack.
+
+IMPORTANT this sealed draft snapshot143 reviewed/401pending of544, NOT latest AI
+work. Current audit batches01..12 =417 unique visible-line candidates reviewed,
+127remaining ALL in final-validation-01. Dev12/pair8/final02 all visiblelines audited.
+Actual inventory answer-baseline-actual-inventory-02.json has78 actual positions,
+true own-turn citation bindings (never reuse another turn's same E-label), immutable
+answer/rowSHA and prior nonblind notes. Helpers claim_shadow_authoring.py,
+assess_claim_shadow_batch_XX.py and first assess_prompt13_claim_shadow.py; appends
+AI audit files, never fakeHuman. Continue actual cited fullnecessary quote audit.
+Uncited KEY MISSING_CITATION remains denominator; no Gold/otherline/uncitedPack
+lending. Existing Core compound-line proxy explicitly NOT calibrated atomic critical
+claim gate metric; structure/refusal/userpremise/recommendation kept with reasons.
+No fullClaimSupport percentage yet. FormalHuman0/allHumanmetricsHUMAN_PENDING.
+
+Two correction ledgers MUST APPLY EXPLICITLY in final baseline, preserve old:
+- ai-preaudit-corrections-pending-01.json: final02 cache-qualified prose wrongly
+says same first-run implementation gap. ActualfirstT1-L15 DOES disclose notwidely
+implemented, firstimplementationPASS/taskPARTIAL due update-vs-revalidation summary;
+secondmissesimplementation. Counts unchanged; versioned AI-note correction needed.
+- claim-shadow-ai-revisions-01.json: dev12 keydiscardT1-L6 originallyoverconservative
+PARTIAL. Same actual compoundline DOES bindE5/E6/E7 including packets completion;
+replace withSUPPORTED for LINEproxy, preserve originalaudit via previousSHA. Do not
+pretend atomic clause attribution calibrated. Final merge must verify revision hash.
+New actualsemantic findings: necessary->sufficient/inverse-conditions, source example
+turned into only-if permission, missing flow-control qualifier, received/sent roles,
+MUST vsSHOULD, genuinely unbound necessary antecedents. Keep against correct
+actual source, not old summary alone. Existing AI notes not authority over actual.
+
+NEXT finish remaining127 first-run line audits, then separate Relevance/Completeness/
+Correctness/CitationHit/ClaimSupport/serious/refusal/Agent/multi/stability/cost report,
+apply explicit AI revisions and deliver complete updated same-receipt review using
+existing exporter (no new platform). Current full draft has complete raw actual
+inputs/answers/modelcontexts/evidence/traces/Gold/allstates but AI assessments still
+partial; do not call mandatory full baseline complete yet. Then choose generalized
+ownership repairs using final answers; no low-benefit retrieval/perf exploration.
+Original full33 28then32/33GateAFAIL; v7/v8 full33NOT_RUN. v7 onlyexperimentalcontrol,
+not quality-certifiedChampion. Human/Test gatespending; D1-D5/R1-R5 preserved/D3
+accountingUNSCORABLE. Historical PUBLIC label reader incident retained. No publish.
+
+--- Previous pre-pair preparation retained below ---
+
 # Active continuation — native binding identity proved; paired fresh prompt E2E next (2026-10-19)
 
 CurrentbaseHEAD7196bb0; new source429 ready tocommit, defaults unchanged.

@@ -1,0 +1,62 @@
+# v0.3.0 实际答案级 Development Quality Baseline（进行中）
+
+2026-10-19。Goal ACTIVE，RELEASE_NO_GO。总体目标、同一累计授权、发布门槛、历史 Run 与独立 Test 边界不变。
+
+## 冻结四题对照已完成
+
+实际源码 HEAD `8b9035d58c4c3fd122c199e334049edd8ad3628a`，429 个源码与 Prompt 文件两臂均相同且收尾未变。旧臂 navigation-v7，新臂 navigation-v8（relevance-v11 + answer-semantic-closure-v2 双 Prompt 组合）；检索、模型权重、来源身份与限制保持一致。服务恢复使缓存/进程状态不同，Provider 后端版本不可固定；不宣称耗时胜出或单 Prompt 因果效果。
+
+|题目|旧臂实际状态 / AI建议|新臂实际状态 / AI建议|真实差异|
+|---|---|---|---|
+|HTTP/3 控制流|ACCEPTED / PARTIAL|UNKNOWN / FAIL|新 Interpreter 输出4路，冻结闭合 wire 最多3路，结构校验拒绝；无检索或最终答案。旧臂两首帧规则完整但额度建议缺失。|
+|QUIC RTT|ACCEPTED / FAIL|ACCEPTED / PARTIAL|新臂给出最大包未新确认时 SHOULD NOT 更新的正确主结论，封顶完整；min_rtt 本地观测定义仍缺。|
+|Initial 密钥与恢复状态|ACCEPTED / PASS|ACCEPTED / PARTIAL|新臂两个必要方面仍完整，但把原文明确 However 限定关系另说成“未确立优先次序”，新增附加不确定性。|
+|TCP 零窗口三轮|ACCEPTED / PARTIAL|BLOCKED / FAIL|新臂T1澄清，T2 Interpreter历史起源冲突UNKNOWN，T3未发送；旧臂已见探测机制仍漏答。|
+
+新组合不晋级，保持默认关闭。Runtime 从4/4降到2/4，不能用 RTT 局部改善或候选较少调用的成本来抵消。旧臂11次、新臂7次真实生成相关调用；无新 Judge，无重发。所有实际失败、澄清、局部拒答与未执行目标均保留。新臂原进程退出0；旧臂句柄过期，原退出码 NOT_AVAILABLE，持久化实际终态/PG/UI/清理收据齐全，不编造退出码。
+
+## 尽早交付的质量基线
+
+复用现有 HUMAN_REVIEW_DELTA_PACK、真实两遍33题、develop-12与本次配对，合计78个实际位置，未新建评测平台。完整任务和必要方面的非盲 AI 开发预审已齐，实际答案、Gold、Owner决议和AI建议分别保留。
+
+|批次|合法终态|FAILED|UNKNOWN|BLOCKED|AI PASS / PARTIAL / FAIL / UNSURE|
+|---|---|---|---|---|---|
+|final-validation-01|28/33|1|4|0|8 / 16 / 7 / 2|
+|final-validation-02|32/33|0|1|0|7 / 20 / 4 / 2|
+|develop-12|4/4|0|0|0|1 / 3 / 0 / 0|
+|develop-13-baseline|4/4|0|0|0|1 / 2 / 1 / 0|
+|develop-13-candidate|2/4|0|1|1|0 / 2 / 2 / 0|
+
+每遍原始96方面位置、主质量32题/治理1题分别保留。D3每遍1个问题/Gold方向不一致方面不可评分，不虚构Human通过，不按无效sender Gold惩罚原问题。第一遍完整33题有中断恢复/续跑限制；两遍原Gate A FAIL不变。v7/v8均未完成新完整33题，不合并不同运行的最佳答案。
+
+私有可读草案：`.runtime/evaluation/release-quality-20261017/answer-quality-baseline-draft-02/quality-scorecard.md`，与紧凑JSON同目录。逐题列原问题、实际答案全文、逐方面状态/原因、完整实际绑定原文、失败归属、两遍稳定性、严重程度待审及修复方向。完整78位置审核包正在以 `review-dev-10-answer-baseline-draft` 封装，交付前必须原包/解压包程序化与浏览器检查；未验证前不称交付验收完成。
+
+## Claim–Evidence Shadow 评价边界
+
+沿用现有 Core 的544个非空实际可见行，包含所有真实前缀，不是只取Accepted目标答案。每条引用按其实际轮次绑定，防止不同轮次相同E编号互相借证。保留完整引用span、不可变版本、物理PDF页、原文与偏移。语义支持只核该主张真正绑定的必要原文；Gold、别行引用及未引用Pack内容不补证。
+
+当前先封装的审核草案快照为143行已审 / 544行候选，其余401行明确AI_NOT_ASSESSED；此后增量审核独立保存，不能偷偷改已封装快照。后续审核继续进行，Owner不需要替Codex手填缺项。完整关键结论支持率尚未测得，不能从已评子集、Citation Hit或逐行代理分数推导发布成绩。
+
+无引用关键断言标为MISSING_CITATION且保留分母。结构标题、题给参数和限定上下文的拒答也保留并说明分类；含事实结论的标题不自动免除引用。逐行代理是非盲AI诊断，不能等价于已校准的原子主张指标，更不能替代正式Human结果。范围记号与跨分组引用若实际绑定不清，保守标PARTIAL/UNSURE，不悄悄扩展。
+
+优先失败簇：未召回/未进Pack的必要规则；已见但遗漏/曲解/条件丢失；Interpreter/Agent/校验/状态恢复失败。分别审计最早失效阶段、因果证据、责任模块和通用修复。停止无明确答案质量收益的机制路线扩展。Node/Version Blend、Seed Batching、Complete Atom JSON保持默认关闭；仅组件耗时或参考命中不能晋级；focused-only Route BGE已由受控负结果拒绝且未安装。
+
+## 授权、资源及尚未完成的真实门槛
+
+同一累计授权：200 CNY / 1200生成 / 200 Judge / 500逻辑任务 / 首次付费起7天，每逻辑任务最多8次生成。最新实际累计118逻辑、312生成、90Judge、372COMPLETED、30KNOWN_NOT_SENT、pilot39，预留32.729678 CNY；真实账单UNAVAILABLE，预留不是账单。未新建授权或复用旧授权。
+
+Docker Desktop先因不可访问的本地运行时socket启动失败。仅对运行时socket目录保留备份后恢复，未读凭据、未重置/删除容器卷。候选在相同模型权重与语料身份下完成。当前受管UUID数据库0、Qdrant集合0、模型监听0；41容器停止、27卷保留、历史39身份状态一致，Desktop保持运行。详见私有 `resource-review-final-08.json`。
+
+Formal Human=0，完整任务成功率、必要方面覆盖、关键结论支持与正式严重错误数仍HUMAN_PENDING。独立Test NOT_RUN，无已确认授权入口，不再重复询问人员安排或把它当研发阻断。历史PUBLIC标签读取事件继续保留，不声称从无历史Holdout访问。没有发布、推送、PR、Tag、业务迁移或默认激活。
+
+下一步：完成当前实际答案逐Claim影子审核与完整审核包验证，补齐独立的Relevance/Completeness/Correctness/Citation Quality/拒答/Agent/多轮/稳定性维度；之后只针对已证实责任模块修复并按最终答案质量晋级。稳定通用修复后才冻结单一新候选并执行必要两遍全新Interpreter真实33题。Goal持续ACTIVE，不因普通失败或本阶段收尾暂停。
+
+## 实际审核草案交付与后续增量（checkpoint16b）
+
+`review-dev-10-answer-baseline-draft-r2` 已通过原包/解压包完整程序化检查（78位置、5008可编辑Core单元、4480文件哈希、2214链接），两份实际浏览器均逐题通过78位置、导出/重新导入/错误版本拒绝、外部请求0，桌面/移动AI视觉可读。独立附加验证将544行逐条绑定回各自真实轮次引用，共核1341标签引用，防止同E编号跨轮借证；旧review07/08/09 ZIP字节再次确认未变。
+
+数据Receipt `1bf208c6398eae5cd67bcdb8dca968b0c10171b5c8a9f606246bf3872e610a87`，ZIP SHA256 `40a4eb27a8e4b76ec24c963aa5d05b76ea3c9a867a2b78a667a72a38393a1538`。初始包在新增页内目录`#r1`被旧程序校验器按空路径当成目录时失败，完整保留；r2只改显式`review.html#rN`链接，数据/Markdown/JSON/CSV字节未变，修复过程与差异另有哈希记录。
+
+该交付是完整实际材料的**草案快照**，AI核对固定143/544；后续增量当前417/544，剩余127均为第一遍33题，不会回写该快照。尚不能宣称完整Claim Support基线完成。当前API仅直接报告模型别名`deepseek-flash`；官方快照别名映射与远端backend直接身份不同，后者不可固定。
+
+新增明确修正留痕：第二遍no-cache比较文案称“与首遍相同遗漏实现差异”不实，首遍实际已明确未广泛实现，其PARTIAL来自更新字段/成功再验证摘要条件混并。首遍与第二遍评分数字无需改变，历史比较文案须在下一版预审按previousSHA修订。另一个原有复合行引用分组的过度保守判断也以独立AI修订记录保留前后版本；不以行代理冒充校准原子主张门槛。

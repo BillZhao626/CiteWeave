@@ -1,3 +1,45 @@
+# CURRENT — opt-in reference-v12 tested; real pair21 preparation (2026-10-20)
+
+Checkpoint27 overrides26 for candidate preparation. Existing Goal/grant/GO unchanged.
+Product3be20cd adds relevance-v12 ONLYnewreference/independent-restatement system
+Prompt; exactv10wireSchema/userpayload/outline/domainvalidators retained. CLIexplicit
+--interpretation-contract v10/v12 restricted to navigation-v7/defaultmappingv10.
+Globaldefaultv1/strict-v1 unchanged. Explicitcurrentpersistence preserved, genuine
+missing/competing referents stillCLARIFY, invalidnamedconceptwire stillrejected.
+ADR0085/reportV030_REFERENCE_CONTRACT_CONTROL_REPORT. Focus135 then newpersistence
+case/11boundarymodulePASS; gates31all9PASS1905backend495excluded(2protectedreaders)
+74frontend2existingwarnings. Actual18oldcontexts+rawreplies/candidatehistory+full
+outlineDigest exact; v10/v12validationidentical, maxnewwire39541/inputreserve41589
+within65536/100000. NOnewmodel/Run/E2Ebenefit fromreplay; oldbadreplystilloriginFAIL.
+
+LatestSEALED budgetaudit24 remains195logical482gen90Judge542COMPLETE30KNS48pilot/
+43.730400CNYreserved/notinvoice. Atthispreparationcheckpoint no newv12paidcalls;
+CURRENT LIVE AUTHORITY is ignored active-state.json +phase terminal/child receipts
++the one rootjournal. RecheckbeforeANYdispatch; don't resend solelyfrom this static
+preparation note. Agentpilot48/48 exhausted/no targetedAgent/final33 relabel.
+Human0/HUMAN_PENDING/TestNOT_RUN/no reask/GoalACTIVE/NO_GO.
+
+Read-onlypre-reference21 resource proof FAILED DockerAPI unavailable with safecode
+pilot_owned_docker_operation_failed. CheckedDesktop/modelprocesses0/listener18081
+absent, causeNOT_DETERMINED. No inferenceofcontainer/volumeloss, no paid/modelcall
+orresourcemutation. Lastknownenv15 proof is nowSTALE. Need existingauthorizedhidden
+Desktoprecovery +freshenv16 exactownedroot2/currentports/modelowner/health/emptyPG/
+index andhistorical39stopped41containers27volumesproof, afterALLbudgetsubcaps/time/
+diskcheck. Neverprune/reset/socket/credentials/oldRAGFlow. Preserveall oldreceipts.
+
+NextpreregisterONE3multi realpairedcomparison: TCPzeroWindow/quicstreamlimit/cache
+mustunderstand; samehead/navv7/freshallhistory/semanticanswer-v1/groups-v1/strict-v1/
+corpus91c5SHA/nativeJSONoff/output2048/originalbounds; ONLYInterpreterv10vs12.
+Max6logical36gen/perlogical6<=8/0pilot/0Judge; eachrestore/admissioncheckALLcaps.
+Requireactualcompletefinaltask/aspectgain with no previouslycorrectaspect/core/
+claim-support/runtime regression; moreCLARIFY/oldrawreplay alone insufficient.
+Retainallfailed/plannedNOT_RUN/fullhistory/rawanswers/costs; no bestsplicing. Atmost
+one newprep retrybeforepaid withdistinctphaseidentity/sameconditions; noProviderretry.
+Don't run full33unstable. ExistingclaimPrompt19+batchplan20 routes CLOSED; don't
+reopenplanningvariants. Lean159ZIPfa698943 unchanged/29.017944MB; Human0/TestNOT_RUN.
+
+# Historical checkpoint26 — generation routes closed / lean159
+
 # CURRENT — planning20 rejected; lean159 delivered; next Interpreter contract gap (2026-10-20)
 
 Checkpoint26 overrides25 for budget/next/delivery. Fixed-context batchClaimPlan20

@@ -126,9 +126,9 @@ class InterpretationInput(DurableDTO):
 
 def clarification_recovery_enabled(profile):
     """Explicit development profile; legacy interpretation semantics stay available."""
-    if profile not in ("strict-v1", "provenance-and-payload-v2"):
+    if profile not in ("strict-v1", "provenance-and-payload-v2", "validated-provenance-v3"):
         raise CoreConflict("clarification_profile_invalid")
-    return profile == "provenance-and-payload-v2"
+    return profile != "strict-v1"
 
 
 class InterpretationResult(DurableDTO):

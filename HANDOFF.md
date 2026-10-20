@@ -1,3 +1,56 @@
+# CURRENT — Clarify18 real comparison rejected; lean145 delivered; v3 local repair only (2026-10-20)
+
+Checkpoint24 supersedes23 for paid/resource/next states. Same Goal ACTIVE / NO_GO,
+same grant and GO gates. Frozen06bdc0d/source430 Clarify18 three full multi-turn
+pairs completed both OSexit0/sourceunchanged. Baseline3A/candidate2A1UNKNOWN;
+cache candidate origin_conflict is product Interpreter failure, all28 Provider
+calls COMPLETE/no retry. First Interpreter requests exact across all3 pairs;
+actual replies/history/Packs vary. AI baseline1PASS2PARTIAL, candidate2PARTIAL1FAIL;
+aspects7P1Part/8 ->5P1Part2FAIL/8. All66 actual lines audited against own full
+bound excerpts: baseline KEY17=9S5Part3Missing, candidate15=8S3Part4Missing.
+Citation Hit identity passes, not semantic support. CandidateTCP misses actual
+model E2/E3 one-octet/retransmission mechanism; QUIC prefix misapplies peer type0
+role, final correct math does not erase prefix error. V2 REJECTED/strict-v1 remains.
+
+Audit22:181logical465generation90Judge525COMPLETE30KNOWN_NOT_SENT48pilot;
+reserved42.975660CNY/notinvoice. Both arms14 calls, estimates0.10414752/0.10025768,
+peakactualtokenupper0.178408/0.172762; earlier abort is not efficiency. No further
+paid since audit22. Agentpilot48/48 exhausted: no targetedAgent or final33 relabel.
+Post18 exactenv15/root2/model15RUNNING/ownDB0/index0/historical39stopped,
+41containers27volumes retained. No ongoing paid; do not use staleenv14 ports.
+
+Lean05 DELIVERED145plannedpositions/346selectedactualcalls/121members,
+28671517bytes SHA02073c25fe37e1a4e14887f02ddee2224a12b543b2e6fd02d85b392852adb5ce.
+Prior131 data unchanged; adds4 actualRange17r2+6 actualClarify18+4 prepNOT_RUN,
+27 actualturns/94 newAI lines/50newblankHuman (565total). All memberCRC/SHA,
+all10 actual record identities/quotes/history/Gold/rawoutputs, offline145 list+
+15views PASS, configured-secret scan PASS within limits. PDF/geometry/PG/wire/
+full middle observations LOCAL_NOT_INCLUDED/hashbound; actual sent inputs and
+bound necessary quotes included. No full extraction. Predelivery wrong-final-
+question heading corrected, rawRuns unchanged; initial ZIP proven byte-exact
+recoverable from final+188352byte delta/metadata then exactPSdeleted, observed
+Dgain28672000 separately. Main cleanup15dirs/48641files/31.142764544GB unchanged;
+timestamperratum r2 report distinguishes original dated D73.018GB vs later free.
+
+New optin validated-provenance-v3 (ADR0084) defers only unexplained selected-source
+use to the existing pure domain decision's actual correction targets. No raw
+rewrite/fact invention or source/head/scope/literal/state/reducer/navigation
+bypass. v2 and strict historical semantics retained; defaultstrict-v1. Exact
+failed cache raw/history/candidate/catalogue digest: oldprofiles originFAIL,
+v3 validated CLARIFY; STILL NO DOCUMENTARY FINAL ANSWER/NOT_NEW_E2E. No paid
+followup of this known clarification-only outcome scheduled. Focus172PASS;
+gates30 all9PASS1885offline495excluded(2protected)74frontend2existingwarnings.
+No schema/default/publication changes. Human0/HUMAN_PENDING/TestNOT_RUN/no reask.
+
+Next minimum quality repair: Interpreter unnecessarily marks current literal
+protocol terms unresolved and chooses unused history on a fully restated current
+question; separately seen-evidence generation omission/role/own-claim binding,
+and missing Pack premises. Use fixed negative and protective positives, keep
+falsifiable plan/caps before paid; no new retrieval admission variants or review
+platform expansion. Do not run full33 of unstable candidates. Final GO unmet.
+
+# Historical checkpoint23 — Range17r2 / v2 preparation
+
 # CURRENT — Range17r2 complete/no promotion; clarification-v2 opt-in repaired/replayed; next bounded real comparison (2026-10-20)
 
 Checkpoint23 overrides22 for paid counts/next/source. GoalACTIVE/NO_GO, samegrant.

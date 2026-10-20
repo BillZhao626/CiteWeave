@@ -431,7 +431,7 @@ def main():
     )
     parser.add_argument(
         "--clarification-profile",
-        choices=("strict-v1", "provenance-and-payload-v2"),
+        choices=("strict-v1", "provenance-and-payload-v2", "validated-provenance-v3"),
         default="strict-v1",
     )
     parser.add_argument(

@@ -16,6 +16,7 @@ from citeweave.history_relevance import resolve_response
 from citeweave.settings import settings
 
 PROFILE = "provenance-and-payload-v2"
+VALIDATED = "validated-provenance-v3"
 
 
 def pending_context(monkeypatch, *, kind="ambiguity"):
@@ -89,6 +90,72 @@ def test_no_declared_ambiguity_does_not_relax_source_usage_guard(monkeypatch):
     context, candidates, old = pending_context(monkeypatch)
     with pytest.raises(CoreConflict, match="relevance_origin_conflict"):
         resolve(context, candidates, response(context, old.ref, ambiguities=[]), PROFILE)
+
+
+@pytest.mark.parametrize("reference", [False, True])
+def test_domain_validates_pending_or_reference_ambiguity_before_provenance_use(monkeypatch, reference):
+    context, candidates, old = pending_context(monkeypatch)
+    references = [dict(mention=dict(quote="intent", occurrence=0), candidates=[])] if reference else []
+    raw = response(context, old.ref, ambiguities=[], references=references)
+    unchanged = old.acceptance.model_dump_json()
+    with pytest.raises(CoreConflict, match="relevance_origin_conflict"):
+        resolve(context, candidates, raw, PROFILE)
+    final, draft, parsed = resolve(context, candidates, raw, VALIDATED)
+    decision = interpret(final, draft=draft)
+    assert parsed.relevant_sources == (old.ref,)
+    assert not parsed.ambiguities and not parsed.facts and not parsed.corrections
+    assert decision.mode == "CLARIFY" and decision.selected_query is None
+    assert not decision.facts and decision.delta.signals.task is None
+    assert decision.sources == (old.ref,)
+    assert decision.delta.relations[0].kind == "correction"
+    assert decision.delta.relations[0].target == old.ref
+    assert old.acceptance.model_dump_json() == unchanged
+
+
+def test_validated_profile_cannot_use_unretired_entity_as_automatic_correction(monkeypatch):
+    context, candidates, old = pending_context(monkeypatch, kind="entity")
+    with pytest.raises(CoreConflict, match="relevance_origin_conflict"):
+        resolve(context, candidates, response(context, old.ref), VALIDATED)
+
+
+def test_validated_profile_still_rejects_unavailable_choice_before_domain(monkeypatch):
+    context, candidates, old = pending_context(monkeypatch)
+    invented = old.ref.model_copy(update={"acceptance_id": uuid4()})
+    with pytest.raises(CoreConflict, match="relevance_source_unavailable"):
+        resolve(context, candidates, response(context, invented, ambiguities=[]), VALIDATED)
+
+
+def test_validated_profile_does_not_hide_invalid_correction(monkeypatch):
+    context, candidates, old = pending_context(monkeypatch)
+    raw = response(
+        context,
+        old.ref,
+        ambiguities=[],
+        corrections=[dict(item_id=str(uuid4()), mention=dict(quote="intent", occurrence=0))],
+    )
+    with pytest.raises(CoreConflict, match="correction_unavailable"):
+        resolve(context, candidates, raw, VALIDATED)
+
+
+def test_validated_profile_does_not_invent_a_current_literal(monkeypatch):
+    context, candidates, old = pending_context(monkeypatch)
+    raw = response(
+        context,
+        old.ref,
+        ambiguities=[],
+        facts=[dict(kind="entity", value="Invented literal", origin=dict(type="current", occurrence=0))],
+    )
+    with pytest.raises(CoreConflict, match="format_quote_occurrence"):
+        resolve(context, candidates, raw, VALIDATED)
+
+
+def test_validated_profile_keeps_candidate_scope_and_head_guards(monkeypatch):
+    context, candidates, old = pending_context(monkeypatch)
+    tampered = context.model_copy(
+        update={"request": context.request.model_copy(update={"expected_head": uuid4()})}
+    )
+    with pytest.raises(CoreConflict, match="^head_conflict$"):
+        resolve(tampered, candidates, response(context, old.ref, ambiguities=[]), VALIDATED)
 
 
 def test_recovery_does_not_authorize_unavailable_source(monkeypatch):

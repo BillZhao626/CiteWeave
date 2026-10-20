@@ -40,6 +40,7 @@ from citeweave.conversation_interpretation import (
     LexicalInterpretationDraft,
     NavigationInterpretationDraft,
     clarification_recovery_enabled,
+    interpret,
     selected_sources,
 )
 from citeweave.interpretation_format import FormatDraft, FormatFact, decode_format
@@ -344,14 +345,16 @@ def resolve_response(
             raise CoreConflict("interpretation_turn_task_origin")
         items = {e.item.id: e for e in candidates.history.state_projection}
         correction_sources = {items[c.item_id].introduced_by for c in wire.corrections if c.item_id in items}
-        if recover_clarification and wire.ambiguities:
+        if recover_clarification and wire.ambiguities and clarification_profile != "validated-provenance-v3":
             # The authoritative CLARIFY branch retires every active old ambiguity
             # and validates a correction relation to each actual source. Count
             # that existing provenance use; it grants no factual inheritance.
             correction_sources.update(
                 e.introduced_by for e in items.values() if e.active and e.item.kind == "ambiguity"
             )
-        if not origins <= chosen or not chosen <= origins | correction_sources:
+        validate_corrections = clarification_profile == "validated-provenance-v3"
+        unexplained_choices = chosen - origins - correction_sources
+        if not origins <= chosen or (unexplained_choices and not validate_corrections):
             raise CoreConflict("interpretation_relevance_origin_conflict")
         h = candidates.history
         resolved = h.model_copy(
@@ -392,6 +395,16 @@ def resolve_response(
                 )
             )
         selected_sources(final_context)
+        if validate_corrections and unexplained_choices:
+            # References and pending state can create ambiguity only in the
+            # authoritative interpreter. Prove the actual correction use there;
+            # never manufacture facts or drop a model-selected source to pass.
+            decision = interpret(final_context, draft=draft)
+            validated_corrections = {
+                relation.target for relation in decision.delta.relations if relation.kind == "correction"
+            }
+            if not chosen <= origins | validated_corrections:
+                raise CoreConflict("interpretation_relevance_origin_conflict")
         return final_context, draft, wire
     except ValueError as exc:
         record_interpretation_failure(raw, run_id=run_id, exc=exc)

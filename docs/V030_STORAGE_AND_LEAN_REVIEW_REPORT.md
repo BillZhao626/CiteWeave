@@ -1,8 +1,22 @@
 # v0.3.0 storage recovery and lean answer review
 
-Status (2026-10-20): storage cleanup verified; compact Development review delivered;
+Status (2026-10-20, original storage/lean03 receipt below): storage cleanup verified; compact Development review delivered;
 Goal ACTIVE, release NO_GO. Same objective, grant and quality gates. Human submissions
 remain zero/HUMAN_PENDING; independent Test NOT_RUN. No new paid calls in this work.
+
+Checkpoint24 continuation: the current compact default ZIP is28,671,517 bytes,
+SHA256 `02073c25fe37e1a4e14887f02ddee2224a12b543b2e6fd02d85b392852adb5ce`,
+in `lean-quality-review-05/`, with145 planned positions/346 selected actual calls.
+New paired runs and their cost/quality limits are in
+`V030_CLARIFICATION_RECOVERY_REPORT.md`; the older111/131 deliveries remain intact.
+The original31.142764544GB observed cleanup-window gain is unchanged. A timestamp
+erratum in `storage-recovery-20261020-03/storage-final-report-r2.md` separates the
+dated73.018GB after-audit free reading from later volume readings; the older raw
+snapshot's untimed62.801GB is not a current reading. Original receipts are preserved.
+One new unverified intermediate ZIP was independently proved byte-recoverable
+from the final authority plus188,352 bytes of delta/metadata, then precisely
+removed under the existing storage authorization. That later observed D gain is
+28,672,000 bytes, recorded separately rather than folded into the original audit.
 
 ## Verified storage recovery
 

@@ -179,6 +179,8 @@ class AgentService:
                         self.configuration["acquisition_policy"] = acquisition
                     if getattr(tools_factory, "read_first_working_set", False):
                         self.configuration["working_set_selection"] = "read-first-ordered-groups-v1"
+                    if getattr(tools_factory, "observed_superset_fit", False):
+                        self.configuration["working_set_fit"] = "observed-superset-wire-fit-v1"
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
         require_owned_database(db.connection())

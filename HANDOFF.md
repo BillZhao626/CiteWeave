@@ -1,4 +1,63 @@
-# CURRENT — full33 v7 control 30/33; correct Agent cost baseline; finish actual quality audits (2026-10-20)
+# CURRENT — verified storage cleanup; lean111/754 baseline delivered; Agent challenger not promoted (2026-10-20)
+
+Checkpoint19 overrides counts/delivery/next-action entries below. Goal ACTIVE/NO_GO,
+same grant/gates/Test boundary. User explicitly authorized exact verified redundant
+extraction cleanup and compact ZIP default; no per-directory reask or reviewer-count block.
+Two batches removed15extractiondirs/48641files only. Native NTFS actual evaluation
+allocation109.916GB ->79.629GB including after-audit metadata; summed real D-free gains
+31.142764544GB (not logical sum31.223GB allocations). Fresh Dfree73.018GB/Cfree10.101GB.
+All99745 initial surviving files size/mtime unchanged,14 retainedZIP bytehashes/15
+in-memory recovery samples PASS; original3open review10r2/11/11r2 untouched, journal
+unchanged, Docker0/rawRun/Provider/Gold/Human/authority/recovery-snapshot deletion0.
+Authoritative cleanup: storage-recovery-20261020-02/ +batch02/; fresh native after-audit
+storage-recovery-20261020-03/storage-final-report.md and storage-final-result.json.
+Original first zero-ID audit superseded; no deletion used it. Unproven old original
+exports and historicalRC recovery assets retained, largest directories/report explicit.
+
+One default compact CiteWeave_v030_Quality_Review.zip DELIVERED in lean-quality-review-03/,
+25842520bytes/SHA532e2c84e8d8973d107cb5297faab5afbbb8981717715fd81a5134caf021e6fa.
+All111positions/6cohorts/272selectedactualcalls,288Agent events,435blankHuman task/aspect
+drafts, actual questions/answers/inputs/rawoutputs/quotes/separateGold/costs/AI reasons;
+CAS source text, no repeated geometry. Full PDF/geometry/PG/rawwire/full middle retrieval
+observations explicitly LOCAL_AUTHORITY_NOT_INCLUDED with exact hash refs. Stdlib ZIP
+reader no extraction/service, CSV bridge checks identity and makes fresh draft copies only.
+All51member CRC/SHA/all111 actual identity+ownbindings/old544+current210=754 AIlineaudit
+PASS (delivery-verification-05.json); offline111IDs/12actualviews/blankCSVmerge PASS,
+wrongversion rejected, known configured secret scanPASS withlimits. No full extraction.
+Derived Markdown newline offset failure corrected and full verification rerun; no Run
+modified. Do not mutate delivered compact ZIP or old review packs. Default next delivery
+one target<100MB/strict<512MB ZIP, no giant fullHTML/MD/JSON/repeated extracted copies.
+
+Current control14 ALL33 task/aspect AI complete:11PASS13PARTIAL7FAIL2UNSURE;
+96aspects64P8Part15F9U incl unchanged D3 unscorable. All210 actual lines complete via
+control14-claim-shadow-ai01..06 +explicitcorrections01(4previousSHA-bound revisions).
+KEY133=84SUPPORTED22PARTIAL23MISSING_CITATION4UNSUPPORTED; all210=100S24Part23Missing
+4Unsupported59NA. Nonblind line proxies NOT calibrated criticalClaim or Human results.
+Old544 unchanged; Human0/HUMAN_PENDING, IndependentTestNOT_RUN/no reask. Runtime current
+still30/33 and original28/33then32/33; no false promotion from baseline completion.
+Corrected review11-r2 already fully delivered receipt5c9b31a4/ZIPb8633eb4; old erroneous
+cost27nativeAgent omitted retained with explicit erratum; all originalRun/Gold untouched.
+Oversized fullreview12 not delivered; its split records remain local compact authority.
+
+Current opt-in bounded-v4 in4product files +tests/ADR0079. Gates26 all9PASS/
+1858offline495excluded(incl2protected)/74frontend2warnings. Frozen15 native request
+implementation check05 PASS normalizedJSONbody identities+originalwirehash separately;
+JSONB keyorder prevents bytewise wire reconstruction, attempts03/04 failed retained.
+14candidate unchanged/1strict observed superset23->64rows/27068conservativebytes;
+NOT_SENT/no answer improvement/default activation. Next freeze and predeclare actual
+four-Agent v3/v4 comparison, sameprompt/nav-v7/corpus/model/4decisions6tools/limits;
+promote only final correctness/aspects/ownClaimSupport/regression/runtime/cost benefit.
+Then minimum condition/role/Claim–Evidence generation and Interpreter/history repairs;
+no more unbounded retrieval/performance routes or full33 per small change.
+
+No paid in checkpoint19. Samegrant151logical391generation90Judge451COMPLETE30KNOWN_NOT_SENT
+39pilot/reserved37.887342CNYinvoiceUNAVAILABLE/budgetaudit18. Last actual resources still
+resource-post-control14-01 env14/modelowner14/root2RUNNING ownDB0/index0/historical39exact
+STOPPED41containers27volumes; NOT reobserved for new dispatch. Verify current actual owned
+identity/emptyDB/index/model before running; do not reuse stale ports/older stopped claims.
+See docs/V030_STORAGE_AND_LEAN_REVIEW_REPORT.md for limits, storage and next repair.
+
+## Historical checkpoint18 — full33 v7 control / cost correction in progress
 
 Checkpoint18 overrides resource/count/next-action entries below. Goal ACTIVE / NO_GO,
 same grant/objective/gates/Test boundary; no reviewer-count/Test-entry reask.

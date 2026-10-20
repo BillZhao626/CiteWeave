@@ -1,5 +1,34 @@
 # v0.3.0 实际答案级 Development Quality Baseline
 
+## Current delivery update (2026-10-20)
+
+Checkpoint19 supersedes delivery/count progress below. All111 actual positions across
+six cohorts now have task/aspect AI reviews and754 nonempty own-line Claim–Evidence
+shadows (old544 unchanged +current210; four explicit current AI scope corrections retain
+previous hashes). Current33 KEY133:84SUPPORTED22PARTIAL23MISSING_CITATION4UNSUPPORTED;
+missing citations stay in denominator. These are nonblind line proxies, not calibrated
+atomic critical-support rates or real Human decisions.
+
+Current33 runtime remains30/33; task AI11PASS13PARTIAL7FAIL2UNSURE; aspects64P8Part15F9U
+including unchanged D3 unscorable mismatch. Human0/HUMAN_PENDING, independentTestNOT_RUN,
+releaseNO_GO. No new paid answer-quality benefit has been demonstrated by storage work
+or the opt-in observed-context packing candidate.
+
+Default delivery is one compact25,842,520-byte `CiteWeave_v030_Quality_Review.zip` in
+ignored `lean-quality-review-03/`, SHA532e2c84e8d8973d107cb5297faab5afbbb8981717715fd81a5134caf021e6fa.
+All51 members CRC/SHA,111 actual answers/contexts/Gold separation,288 Agent events,
+754 line bindings/1967 own bound citations and435 blank Human draft identities PASS.
+Stdlib offline reader and fresh CSV merge tests PASS; no full extraction was made.
+Full raw local authority is explicitly external, not falsely represented as included.
+See [storage/lean delivery report](V030_STORAGE_AND_LEAN_REVIEW_REPORT.md).
+
+The historical review11 cost-report omission of27 nativeAgent calls was explicitly
+corrected in immutable review11-r2 before this compact projection; selected111 actual
+calls total272. Historical errors and old packs remain unchanged. Three open original
+review directories were retained during31.142764544GB real D-space cleanup.
+
+## Historical baseline report (progress below retained)
+
 ## checkpoint18：当前v7完整33题失败；Agent费用报告更正进行中
 
 2026-10-20。`develop-14-control` 已在 HEAD `9d38758` 完成全新Interpreter真实33题，源码429文件未变、原进程退出0。navigation-v7及原bounded-v3 Agent，未扩大限制、未调用Judge。结果26 ACCEPTED、4 COMPLETED、1 UNKNOWN、2 BLOCKED，即30/33；Agent4/4、多轮2/4、治理1/1、单轮23/24。未达到原运行门槛，不启动第二遍充作最终认证。

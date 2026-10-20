@@ -408,10 +408,10 @@ def main():
     )
     parser.add_argument(
         "--agent-profile",
-        choices=("semantic-v1", "bounded-v1", "bounded-v2", "bounded-v3"),
+        choices=("semantic-v1", "bounded-v1", "bounded-v2", "bounded-v3", "bounded-v4"),
         default="semantic-v1",
     )
-    parser.add_argument("--case", action="append", choices=TARGETS)
+    parser.add_argument("--case", action="append", choices=(*TARGETS, "cw-primary-quic-path-validation"))
     parser.add_argument("--final-validation", action="store_true")
     parser.add_argument("--judge-source", type=Path)
     parser.add_argument("--binding-metadata", type=Path)

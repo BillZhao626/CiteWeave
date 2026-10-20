@@ -92,6 +92,7 @@ def release_agent_tools(options):
         CompleteBoundedClosureTools,
         GuidedBoundedClosureTools,
         SemanticClosureTools,
+        SupersetBoundedClosureTools,
     )
 
     profile = options.get("agent_profile") or (
@@ -102,6 +103,7 @@ def release_agent_tools(options):
         "bounded-v1": BoundedClosureTools,
         "bounded-v2": CompleteBoundedClosureTools,
         "bounded-v3": GuidedBoundedClosureTools,
+        "bounded-v4": SupersetBoundedClosureTools,
     }
     if profile not in factories:
         raise ValueError("release_agent_profile_invalid")

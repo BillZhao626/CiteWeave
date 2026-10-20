@@ -415,6 +415,46 @@ class ClosureTools(ResearchV2Tools):
                 result["selection_fallback"] = "whole-read-groups-if-admitted-v1"
         return result
 
+    def fit_observed_superset(self, body, projection, hard):
+        """Try a fuller observed context without evicting any baseline evidence."""
+        baseline = {row["label"]: row for row in projection["evidence"]}
+        baseline_bytes = len(serialize_request(body)) + 2048
+        audit = dict(
+            revision="observed-superset-wire-fit-v1",
+            baseline_labels=sorted(baseline),
+            baseline_conservative_bytes=baseline_bytes,
+            added_labels=[],
+            boundary="Exact observed rows only; retention is not semantic support or completeness",
+        )
+        if projection.get("selection_fallback") != "whole-read-groups-if-admitted-v1":
+            return body, projection, audit
+        for allowance in range(hard - 13000, 1999, -1000):
+            candidate = self.working_set(self.goal, allowance, prefer_spans=True, preserve_metadata=True)
+            rows = {row["label"]: row for row in candidate["evidence"]}
+            if not baseline.keys() < rows.keys() or any(rows[k] != v for k, v in baseline.items()):
+                continue
+            proposed = {
+                **body,
+                "messages": body["messages"][:4]
+                + [
+                    dict(
+                        role="user",
+                        content=MARKER
+                        + json.dumps(
+                            compact_working_set(
+                                candidate, recovery=getattr(self, "recovery_working_set", False)
+                            ),
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        ),
+                    )
+                ],
+            }
+            if len(serialize_request(proposed)) + 2048 <= hard - 4096:
+                audit["added_labels"] = sorted(rows.keys() - baseline.keys())
+                return proposed, candidate, audit
+        return body, projection, audit
+
     def prepare(self, body, request, step, record, profile, finalize=False):
         self.goal = request.goal
         hard = 48000 if profile == "a13-large-3072" else 32000
@@ -439,6 +479,7 @@ class ClosureTools(ResearchV2Tools):
         # Simple cases verify JSON+native history. Larger cases use an explicit new
         # evidence phase, without inventing assistant/tool messages.
         projection = None
+        fit_audit = None
         if original_bytes > hard - 4096 or (self.final_phase and len(self.receipts) > 2):
             base = body["messages"][:4]
             fitted = False
@@ -469,6 +510,8 @@ class ClosureTools(ResearchV2Tools):
                     break
             else:
                 raise ValueError("agent_working_set_budget")
+            if getattr(self, "observed_superset_fit", False):
+                body, projection, fit_audit = self.fit_observed_superset(body, projection, hard)
             self.visible_labels = {r["label"] for r in projection["evidence"]}
         else:
             self.visible_labels = {c.label for c in self.citations.values()}
@@ -484,6 +527,7 @@ class ClosureTools(ResearchV2Tools):
                 actual_conservative_bytes=len(serialize_request(body)) + 2048,
                 hard_limit=hard,
                 required_headroom=4096,
+                **({"observed_superset_fit": fit_audit} if fit_audit is not None else {}),
             )
         )
         return body
@@ -564,3 +608,10 @@ class GuidedBoundedClosureTools(ContinuationOpportunity, CompleteBoundedClosureT
     prompt_name = "agent-bounded-guidance-v2"
     tool_revision = "semantic-bounded-guidance-v3"
     read_first_working_set = True
+
+
+class SupersetBoundedClosureTools(GuidedBoundedClosureTools):
+    """Opt-in context retention candidate; same tools, prompt, limits and validators."""
+
+    observed_superset_fit = True
+    tool_revision = "semantic-bounded-context-superset-v4"

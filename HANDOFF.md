@@ -57,6 +57,14 @@ BGE. Do not copypriorpair21seed/anchorcause ontocurrentcandidatewithoutproof. Av
 retrievalstrategyexpansion/Promptvariants/full33untilqualityprotectivespass. Every
 laterpaidplan mustcheckALLsubcaps/time/disk/freshownedresources beforeadmission.
 
+PostdeliveryLOCALdiag mode22-timeout-causal-boundary-02.json narrowsTCP: actual
+stage_deadline_exhausted, BGE5382.140mscompleted, outer9441.813msfailed/noPack,
+Run105secondsleft. Actualcode2-binding_spent entry beforePackstage isstronginference;
+originalbinding_spent NOT_AVAILABLE. Localguardpositive/negative90PASSwith0DB/model/
+Run provesorderonly, NOTactualtimingreplay/answerrepair. These2receipts createdafter
+lean08seal/NOTinsideZIP. Minimalnextobserver addspriorbinding/remainingfields to
+existingBGEentry(noextraSQLstage), thenusefixedactualsourcecontrol beforeanypaidplan.
+
 # Historical checkpoint29 — explicit mode contract preparation
 
 # Explicit mode contract prepared / official3GPP local acquisition (2026-10-20)

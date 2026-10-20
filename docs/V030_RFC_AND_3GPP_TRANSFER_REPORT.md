@@ -49,6 +49,12 @@ body_complete均false，7份gzip尾未观测到，不能声称完整HTTP原响�
 工作是本地定位TCP超时精确边界与固定实际上下文的条件/角色/引用保护验证；资料
 侧优先精确字形和Office定位能力，外部原文用途未获授权时继续保持本地解析。
 
+交付后新增本地诊断进一步收窄TCP：真实异常stage_deadline_exhausted，BGE完成而
+Pack未进入，总Run还剩104.86秒。代码对应2秒累计绑定预算的Pack入口，属于强
+控制流推断；原binding_spent没有记录，具体子步骤耗时仍NOT_AVAILABLE。本地
+零DB/模型调用的正反守卫控制仅证明进入顺序，没有恢复答案。这两份新诊断
+明确在当前ZIP之外，不为诊断细节再生成一份完整审核包。
+
 ## Latest autonomous acquisition and contract checkpoint (historical preparation)
 
 The Owner explicitly authorized bounded official discovery/download/local parsing

@@ -45,14 +45,18 @@ LOCAL_NOT_INCLUDED/hashbound. New4R17actual+4prepNOT_RUN separatelylocalNOTinsid
 consolidate ONE compactdelta after next boundedrepair, no giant defaultformats or
 extractions. Human0/HUMAN_PENDING/TestNOT_RUN/no reask/no publication.
 
-Next use single frozen checkpoint23 clarification-v2 source then preregister TCPzeroWindow+
-quicstreamlimit fullmulti pairedonlyclarificationprofile strict-v1/v2, oldnavv7/
-Interv10/answersemanticv1/citationgroupsv1/source91c5SHA/bounds, freshallhistory.
-Max4logical24generation0Judge0pilot/perlogical6<=8; checkALLsubcaps/time/disk/current
-emptyownedresourcesbefore restore/eacharm. Require true finaltask/aspectcoverage
-improvement+no priorcorrectbehavior/citation-supportregressions; acceptedclarifyalone
-notTaskPASS. Compare recoveredfollowupcost separately; same noextra calls/retries.
-Don't alterfrozenconditionsmidexperiment or relabeltargetedAgent asfinal33.
+Next freeze the unchanged tested clarification-v2 code for THREE actual multi-turn
+cases: TCPzeroWindow +quicstreamlimit failureclusters, and cachemust-understand as
+current R17 runtime/coreconditional positive. This prospective scope is expanded
+before ANY new plan/admission, within unchanged globalgrant, to retain a genuinely
+completed current positive rather than treating a newlyblocked case as positive.
+Paired onlyclarificationprofile strict-v1/v2, oldnavv7/Interv10/answersemanticv1/
+citationgroupsv1/source91c5SHA/bounds, freshallhistory. Max6logical36generation0Judge/
+0pilot/perlogical6<=8; checkALLsubcaps/time/disk/currentemptyownedresourcesbefore
+restore/eacharm. Require truefinaltask/aspectcoverage improvement+no priorcorrect
+behavior/citation-supportregressions; acceptedclarifyalone notTaskPASS. Compare
+recoveredfollowupcost separately; no extra perturncalls/retries. Do not alterfrozen
+conditionsmidexperiment or relabeltargetedAgent asfinal33.
 
 # Historical checkpoint22 — Storage done; lean131 delivered; admission19 rejected
 

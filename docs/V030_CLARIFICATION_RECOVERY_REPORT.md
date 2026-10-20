@@ -60,7 +60,9 @@ One authored test initially expected a later conflict name; the earlier head gua
 correctly rejected, and its assertion was corrected without changing production.
 
 Next freeze the single combined clarification challenger for bounded fresh TCP and
-stream-limit multi-turn comparisons under unchanged prompts, navigation/citation
+stream-limit multi-turn comparisons, retaining the currently completed cache
+multi-turn task as a positive (three cases, six logical admissions, at most36
+generation-related calls,0 Judge/0 pilot; global grant unchanged before dispatch) under unchanged prompts, navigation/citation
 profiles, source corpus and limits. Task/aspect correctness and protected behavior
 must improve; successful clarification alone is insufficient. Independent JSON
 syntax failure is outside these two repairs and remains unresolved.

@@ -17,7 +17,9 @@ CNY. Samegrant/allsubcapsbeforeeachadmission/send, noJudge/noAgentrelabel/no ret
 noongoingpaid, both19/20 terminal OS0. 17actual request/response/rootusage+retained
 SSEdecodedtext/stop/usage exact; rawEOF/tail limits explicit, no inventedfullHTTP.
 No business/default/DB/Docker changes. Source last product8704693/v3defaultoff,
-latest paid fullE2E06bdc0d, generationcontrolheadsd4e2e85/8704693; don't mix.
+latest paid product comparison06bdc0d is ONLY3pairedmulti tasks, NOTfull33.
+Lastfull33 remains develop14/control9d38758,30/33legal/GateFAIL unchanged.
+Generationcontrolheadsd4e2e85/8704693; don't mix.
 
 Lean06 DELIVERED159reviewpositions/363selectedcalls/153members/29017944bytes SHA
 fa698943de78af1da2cf86fdf398d9df32bf872242669af13d8b01a88ae7b87f. Prior145data

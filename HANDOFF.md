@@ -1,3 +1,47 @@
+# CURRENT — reference21 rejected / lean165 delivered / transfer preparation (2026-10-20)
+
+Checkpoint28 overrides27 for actual execution, budget and resources. Frozen0a9ef72/
+431sourcebytes bothOS0/unchanged; v10=1ACCEPTED2BLOCKED, v12=2ACCEPTED1UNKNOWN.
+OnlyInterpreter systemPrompt differs; samefirstuser/schema/strict-v1/answer-v1/
+navv7/limits/corpus91c5, fresh all history. Actual26ProviderCOMPLETE/0retry/Agent/
+Judge. AIbase3FAIL/aspects2P1F5U/8; cand2PARTIAL1FAIL/3P2Part3U/8. All45actual
+nonemptylines own-bound; baseKEY3=1S1Part1Unsupported/candKEY5=4S1Part, compound
+proxy not calibrated criticalgate. TCP/cache localrecovery but protectedQUIC
+finalACCEPTED->UNKNOWN/source-useconflict; prefixlocalreceiving-vs-peersending
+causalerror. BaselineID6contradiction retained, no copying historical errors.
+REJECTv12/keepChampion/defaults; stopwordingvariants/no unstablefull33.
+
+Audit25 201logical508gen90Judge568COMPLETE30KNS48pilot/45.419890CNYreserved/notinvoice.
+Allsubcaps checked beforearms; pilot48EXHAUSTED/no targetedAgent orrelabel.
+All26request/text/usage/SSEexact/DONE, observerbodycompleteallfalse/4gzipEOFmissing/
+tailsNOT_AVAILABLE; noresend. New real paidproducthead0a9ef72 is6positions, not
+full33; lastfull33develop14/9d38758 remains30/33legal/GateFAIL. Human0/TestNOT_RUN/
+no reask/GoalACTIVE/NO_GO. Existinggrant/Gold/D1-D5/R1-R5/GO unchanged.
+
+Lean07 DELIVERED165positions/389selectedcalls/172members/29931429bytes/SHA
+bde948d3513339672374b893b16106e69b2183aaa41d3e26fcd7242ede1e1c14. All6actual histories/
+rawmodels/contexts/boundquotes/Gold/NOT_RUNsuffixes exact; prior159dataunchanged.
+StreamCRC/SHA/offline165list20views/currentknownsecretsPASS/nofullextraction.
+643blankHuman drafts0submissions; original435CSVbridge scope unchanged. RawPDF/
+geometryPGHTTPmiddleLOCAL_NOT_INCLUDED/hashbound; actual necessaryquotes included.
+Old159fa698943/14502073c25/1319fe5c9ecZIPunchanged. Mainstorage15dirs31.142764544GB
+actualgain unchanged; no deletion this milestone. Postrunenv16 DB0index0/root2+
+model16RUNNING/historical39stopped41containers27volumes; freeC9.316D69.210GB at
+recorded13:08Z. Freshproofrequired before laterdispatch; no staleenv15ports.
+
+ExtraLOCAL diagnostic produced afterseal/notinsideZIP: cacheunknownextension
+native8409aad9 verifiedscope/quote/offset/geometry; BGEQ2rank11/Q3rank12/merged18
+thenPackseed_count_limit.12units/6anchors consumed with repeatedsamechild units;
+not sourceabsence. TCPoneoctet/retransmit actualE2/E3seen yetomitted=Generation.
+Read reportV030_REFERENCE_CONTRACT_CONTROL_REPORT and causal-audit-01. Nextaudit
+source-use contract and evidence-selection starvation; no pool/deadline expansion
+or failedplanningrevival. Useradds separate3GPP12DevelopmentTransfer(4formalNR/
+6RAN1multi-vendor/2crossversion), prepareexistingauthorizedmaterials/rights/format/
+locator+preregister; no internal/private/oldemployerdata or unauthorizedoutbound.
+No changes to RFC33Gold/Test/publicationgate; firstsmoke not overallgeneralization.
+
+# Historical checkpoint27 — preparation before actual pair21
+
 # CURRENT — opt-in reference-v12 tested; real pair21 preparation (2026-10-20)
 
 Checkpoint27 overrides26 for candidate preparation. Existing Goal/grant/GO unchanged.

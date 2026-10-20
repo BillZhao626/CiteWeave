@@ -32,6 +32,7 @@ from citeweave.conversation_interpretation import (
     InterpretationInput,
     InterpretationResult,
     LexicalInterpretationResult,
+    clarification_recovery_enabled,
     interpret,
 )
 from citeweave.query_evidence import EvidencePack, StructuralSnapshot
@@ -243,14 +244,22 @@ def produce(
     retriever: DocumentaryRetriever,
     generator: AnswerGenerator,
     max_input_bytes: int,
+    clarification_profile="strict-v1",
 ):
     """Pure orchestration seam. Supplied DTO fixtures do not prove PG authority."""
     from citeweave.operational_trace import operational_stage
 
+    recover_clarification = clarification_recovery_enabled(clarification_profile)
     with operational_stage("interpretation"):
         decision = interpret(context, draft=draft)
     if decision.mode == "CLARIFY":
-        if max_input_bytes <= 0 or len(decision.model_dump_json().encode("utf-8")) > max_input_bytes:
+        # No documentary generation request exists in this branch. Preserve the
+        # complete internal decision for audit; bound the actual control result
+        # rather than advisory navigation metadata under the explicit candidate.
+        measured = decision.control_result if recover_clarification else decision
+        if measured is None:
+            raise CoreConflict("clarification_result_missing")
+        if max_input_bytes <= 0 or len(measured.model_dump_json().encode("utf-8")) > max_input_bytes:
             raise CoreConflict("conversation_context_overflow")
         return decision.control_result, decision
     with operational_stage("retrieval"):

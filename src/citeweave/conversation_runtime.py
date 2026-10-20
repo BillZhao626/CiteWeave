@@ -296,6 +296,7 @@ class ProductionRuntime:
 
     def _execute(self, workspace, run):
         policy = self.policy
+        clarification_profile = settings().conversation_clarification_profile
         request, previous = core.execution_input(workspace, run)
         if (
             workspace != policy.workspace_id
@@ -359,7 +360,12 @@ class ProductionRuntime:
                 messages = candidate_messages(context, candidates, navigation=navigation)
                 raw, _ = calls.call("interpretation", messages)
                 context, draft, wire = resolve_response(
-                    raw, context=context, candidates=candidates, run_id=run.id, navigation=navigation
+                    raw,
+                    context=context,
+                    candidates=candidates,
+                    run_id=run.id,
+                    navigation=navigation,
+                    clarification_profile=clarification_profile,
                 )
             with operational_stage("interpretation"):
                 try:
@@ -386,6 +392,7 @@ class ProductionRuntime:
                 retriever=self.retriever,
                 generator=ProductionGenerator(calls),
                 max_input_bytes=policy.context_max_bytes,
+                clarification_profile=clarification_profile,
             )
         with operational_stage("publication"):
             return core.accept(

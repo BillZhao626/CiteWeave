@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     structural_navigation_version_blend: bool = False
     structural_navigation_batch_seed_counts: bool = False
     structural_navigation_direct_atom_json: bool = False
+    conversation_clarification_profile: Literal["strict-v1", "provenance-and-payload-v2"] = "strict-v1"
     interpretation_contract: Literal[
         "relevance-v1",
         "relevance-v2",

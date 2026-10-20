@@ -430,6 +430,11 @@ def main():
         choices=("answer-semantic-closure-v1", "answer-semantic-closure-v2", "answer-claim-binding-v1"),
     )
     parser.add_argument(
+        "--clarification-profile",
+        choices=("strict-v1", "provenance-and-payload-v2"),
+        default="strict-v1",
+    )
+    parser.add_argument(
         "--citation-presentation",
         choices=("observed-groups-v1", "observed-groups-and-ranges-v2"),
         default="observed-groups-v1",
@@ -712,6 +717,7 @@ def main():
                     navigation_batch_seed_counts=args.profile
                     in {"navigation-v6", "navigation-v7", "navigation-v8"},
                     navigation_direct_atom_json=args.profile in {"navigation-v7", "navigation-v8"},
+                    clarification_profile=args.clarification_profile,
                     answer_prompt=args.answer_prompt
                     or (
                         "answer-semantic-closure-v2"

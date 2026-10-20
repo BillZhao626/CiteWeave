@@ -124,6 +124,13 @@ class InterpretationInput(DurableDTO):
     required: tuple[CriticalTerm, ...] = ()
 
 
+def clarification_recovery_enabled(profile):
+    """Explicit development profile; legacy interpretation semantics stay available."""
+    if profile not in ("strict-v1", "provenance-and-payload-v2"):
+        raise CoreConflict("clarification_profile_invalid")
+    return profile == "provenance-and-payload-v2"
+
+
 class InterpretationResult(DurableDTO):
     revision: Literal["conversation-interpretation-v1"] = "conversation-interpretation-v1"
     authority: Literal["contextual_intent_not_evidence"] = "contextual_intent_not_evidence"

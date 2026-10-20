@@ -39,6 +39,7 @@ from citeweave.conversation_interpretation import (
     InterpretationInput,
     LexicalInterpretationDraft,
     NavigationInterpretationDraft,
+    clarification_recovery_enabled,
     selected_sources,
 )
 from citeweave.interpretation_format import FormatDraft, FormatFact, decode_format
@@ -304,9 +305,16 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
 
 
 def resolve_response(
-    raw: str, *, context: InterpretationInput, candidates: CandidateHistory, run_id: UUID, navigation=None
+    raw: str,
+    *,
+    context: InterpretationInput,
+    candidates: CandidateHistory,
+    run_id: UUID,
+    navigation=None,
+    clarification_profile="strict-v1",
 ):
     try:
+        recover_clarification = clarification_recovery_enabled(clarification_profile)
         candidates.validate_for(context)
         try:
             wire = response_type().model_validate_json(raw)
@@ -336,6 +344,13 @@ def resolve_response(
             raise CoreConflict("interpretation_turn_task_origin")
         items = {e.item.id: e for e in candidates.history.state_projection}
         correction_sources = {items[c.item_id].introduced_by for c in wire.corrections if c.item_id in items}
+        if recover_clarification and wire.ambiguities:
+            # The authoritative CLARIFY branch retires every active old ambiguity
+            # and validates a correction relation to each actual source. Count
+            # that existing provenance use; it grants no factual inheritance.
+            correction_sources.update(
+                e.introduced_by for e in items.values() if e.active and e.item.kind == "ambiguity"
+            )
         if not origins <= chosen or not chosen <= origins | correction_sources:
             raise CoreConflict("interpretation_relevance_origin_conflict")
         h = candidates.history

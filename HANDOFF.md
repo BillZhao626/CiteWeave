@@ -1,4 +1,60 @@
-# CURRENT — Storage done; lean131 delivered; admission19 rejected; next range multi-turn control (2026-10-20)
+# CURRENT — Range17r2 complete/no promotion; clarification-v2 opt-in repaired/replayed; next bounded real comparison (2026-10-20)
+
+Checkpoint23 overrides22 for paid counts/next/source. GoalACTIVE/NO_GO, samegrant.
+R17 attempt1 OSexit1/QdrantConnectTimeout BEFORE anyProvider/logicaladmission; all4
+plannedpositionsNOT_RUN retained. Sole r2 attempt samefrozen a2b81c8/source430,
+bothOSexit0/sourceunchanged: perarm1ACCEPTED1BLOCKED; baseline5actualturns(4A1U),
+candidate4(3A1U), planned6each. No actual citation transformation in any generated
+answer; v2rangeNOTPROMOTED/no newqualitybenefit. BothfirstInterpreterrequests byte
+identical acrossarms, rawoutputs/history/Packs differ. AI each1PARTIAL1FAIL; aspects
+1PASS1PARTIAL3FAIL/5 (unknownextension handling omitted, streamfinalnotexecuted).
+All28linesaudited: baseKEY6=4S1Part1Missing; candKEY9=4S2Part3Missing. CandidateE6/E7
+missactualE5subject/condition, though E5visible/elsewherecited; no borrowing. Base
+streamprefixrole/type0contextdefectseverityHUMAN_PENDING, candnooutputnotfix. Detailed
+actualquestions/answers/rawoutputs/ownquotes in range-pair17r2-quality-comparison.md.
+
+Audit21 chain+all13actualsidecarhash/usagePASS:175logical437gen90Judge497COMPLETE/
+30KNOWN_NOT_SENT48pilot/reservedSEEbudget-audit21summary, no newHTTPUnknown. No more
+ targetedAgent/pilot48exhausted. Base8/cand5calls, estimates0.05544040/0.02937200CNY,
+peakactualtokenupper0.098090/0.067004, noinvoice; earlierabort/moreclarify NOTcostwin.
+Second-arm preflight old-journal-equality bookkeeping error corrected BEFOREuse to
+validate legitimatelyadvanced samegrant chain+terminal/subcaps; firstproofsource/
+receipt preserved, product/input/model conditions unchanged. No Provider retry.
+
+Current implemented profile (checkpoint23 commit) provenance-and-payload-v2 defaultstrict-v1: explicit
+configured profile captured once perruntime, passed resolve_response+produce; CLI/
+manifest records it. Counts source of activeambiguity onlywhenwiredeclaresambiguity,
+matching existing automaticdomaincorrection, no factinheritance/rawrewrite/guard
+bypass. CLARIFY measures actualcontrolresult notfullinternalNavdecision, samebound.
+RealTCPactualwire/context defaultoriginFAIL ->optinexistingCLARIFY+validcorrection;
+R17actualstreamNavdecision69961bytes vscontrol124/limit65536 defaultoverflow ->optin
+CLARIFY, tiny/nonpositive reject. These are actual-source REPLAYS, NOT newRuns/E2E
+or TaskPASS. JSONsyntaxfailure outside repair (oldstreamT2 invalidJSONatcol267,
+ProviderCOMPLETE); nativeJSON protocol proposal NOTIMPLEMENTED. ADR0083 and
+V030_CLARIFICATION_RECOVERY_REPORT. Focus165PASS; gates29ALL9PASS1878backend/
+495excluded(2protected)/74frontend/twoexistingwarnings. One test expected latererror,
+earlierheadguard worked; expectation fixed, productionunchanged for that failure.
+
+FreshpostR17 resource proof resource-post-range17-01 PASS env15/root2/model15RUNNING/
+DB0/index0/historical39stopped/41containers27volumesretained. No ongoingpaid. Model15
+owner/ports onlyactualenv15; oldenv14stale. Reprove before newdispatch. Storagecleanup
+15verifieddirs48641files/31.142764544GBactualgain, NTFS109.916->79.629GB; threeopen
+originals/rawRun/Provider/Gold/Human/grant/Git/recovery/Dockerretained. Immutablelean04
+ZIP131positions/305selectedcalls/27411995bytes SHA9fe5c9ec unchanged; fullrawauthority
+LOCAL_NOT_INCLUDED/hashbound. New4R17actual+4prepNOT_RUN separatelylocalNOTinsideZIP;
+consolidate ONE compactdelta after next boundedrepair, no giant defaultformats or
+extractions. Human0/HUMAN_PENDING/TestNOT_RUN/no reask/no publication.
+
+Next use single frozen checkpoint23 clarification-v2 source then preregister TCPzeroWindow+
+quicstreamlimit fullmulti pairedonlyclarificationprofile strict-v1/v2, oldnavv7/
+Interv10/answersemanticv1/citationgroupsv1/source91c5SHA/bounds, freshallhistory.
+Max4logical24generation0Judge0pilot/perlogical6<=8; checkALLsubcaps/time/disk/current
+emptyownedresourcesbefore restore/eacharm. Require true finaltask/aspectcoverage
+improvement+no priorcorrectbehavior/citation-supportregressions; acceptedclarifyalone
+notTaskPASS. Compare recoveredfollowupcost separately; same noextra calls/retries.
+Don't alterfrozenconditionsmidexperiment or relabeltargetedAgent asfinal33.
+
+# Historical checkpoint22 — Storage done; lean131 delivered; admission19 rejected
 
 Checkpoint22 supersedes21 for next/resource state. Same Goal ACTIVE/NO_GO and same
 budgetaudit20:171logical424generation90Judge484COMPLETE30KNOWN_NOT_SENT48pilot/

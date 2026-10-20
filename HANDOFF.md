@@ -1,4 +1,57 @@
-# CURRENT — Agent pilot48/48 blocks targeted Agent; continue RAG claim binding and audited citation repair (2026-10-20)
+# CURRENT — Claim16 complete/rejected; lean131 delivered; repair demonstrated Evidence admission loss (2026-10-20)
+
+Checkpoint21 supersedes20 for actualpaidcounts/source/delivery/resources/next. Goal
+ACTIVE/NO_GO, same grant/GO/Human/Test bounds. Frozen7a94559/source430 Claim16sixRAG
+paired complete, bothOSexit0/sourceunchanged;12ACCEPTED/24ProviderCOMPLETE/noresend/
+noUNKNOWN/noJudge/noPilot. Candidateanswer-claim-binding-v1REJECTED/defaultsoff:
+taskAI both3PASS3PARTIAL, aspects baseline13P2Part2F/17,candidate14P1Part2F/17;
+protectedmigration-before/Expiry-update aspects lost. All78actualnonemptylines AI
+audited; KEYbaseline27=17S6Part4Missing,candidate18=11S3Part4Missing, factualheadings
+remainKEY/missingstaydenominator/noncalibrated. OnlyGOAWAY actualgenerationuserinput/
+Pack identical and localOR-exceptionapplication improved;other5Packdiff so noisolated
+Promptclaim. PostAuthbaselinealreadyPASS, never substitute oldfailedanswer ascontrol.
+
+Actual causalloss audit: migrationrequiredatoms presentQ1/Q2pool thenroute_unit_pool_limit
+BEFORE BGE. First9recalledchildrenconsume20units;targetchildrank16. Botharmschoose
+initiatingmigrationnode so notmerelymissingroute. Expiryupdate presentQ1unit/BGErank4/
+interleave, finalunique_anchor_count_limit removes under6actualanchors. Ownership
+child->unitadmission vsquestionaspect routing/Packselection separately. Nextbounded
+provider-free fixedactualinputs hypothesis:1wholeeligibleunitperrecalledchild before
+extras,same20units/BGEpairs andallotherlimits; NOTIMPLEMENTED/NOBENEFITyet. Preserve
+allcorrectclauses/positiveaspects; don't hardcodeGoldIDs/widenlimits/iteratePromptvariants.
+Readclaim-pair16-quality-comparison.md +evidence-loss-audit01/loss-ownership02 and
+docs/V030_CLAIM_BINDING_COMPARISON_REPORT.md. Rangev2actualsyntaxreplayPASS only,
+freshmulti-turnrecoveryNOT_RUN; Interpreterextra/origincontractsstillunfixed.
+
+Budgetaudit20 chain+24actualsidecarhash/usagePASS:171logical424generation90Judge484COMPLETE
+30KNOWN_NOT_SENT48pilot/reserved40.276712CNYinvoiceUNAVAILABLE. Claim16estimates
+0.02450900baseline/0.02927848candidate; officialcapturedpeakactualtokenupper
+0.218362/0.217364; differentcache/order/backendnotpinnable/no latencycausalclaim.
+Productruntime and fulllogicalrecordtime separate, peripheralreadback/snapshotnotLLMlatency.
+NOmoretargetedAgent:pilot48/48 unchanged; no final33 relabelcapworkaround.
+
+lean-quality-review-04/CiteWeave_v030_Quality_Review.zip DELIVERED27411995bytes/
+SHA9fe5c9ec5c5a780658256d709fb7f74939381301438b188b068ecd70213a4218.
+131actualpositions/305selectedactualcalls,prior111datamembersimmutable+20newactual
+inputs/outputs/Agenttoolobservations/Goldidentity;92memberCRC/SHA/direct20+verifiedprior111
+composition/offline131IDs10viewsPASS/nofull extraction. Old754+newRAG78AIlineaudit;
+newAgentexhaustiveclaimlinesNOT_ASSESSED/taskaspectonly;435old+80newblankHuman drafts.
+New80draftsseparatereceipt/oldCSVbridgeonlyold435,nofakeCoreimport. FullrawPDF/geometry/
+PG/wire/middleobservationexplicitLOCAL_NOT_INCLUDED/hashbound. Knownconfiguredsecret
+scanPASSwithlimits. Oldlean03ZIP532e2c84unchanged, no defaultgiantHTML/MD/JSON/extractedcopies.
+
+CURRENTresourcesafteractualrecovery resource-post-claim-pair16-02: Desktoprunning/
+engine29.1.3,41containersALLSTOPPED/27volumesretained/historical39EXACTSTOPPED/
+model18081listener0. Desktop/modeldisappearedAFTER bothpaidarms terminal and ownDB
+cleanupreceiptsPASS; causeNOTDETERMINED. HiddenDesktopstartonly/no socket/credential/
+volume changes/no experiment resend. Oldenv14RUNNING/portsSTALE; nextfreshenv15/model15
+actualidentity+emptyDB/indexproofBEFOREany livecontrol. StoppedPG/indexnotfreshreadback.
+FinalstoragefreereadC10.318GB/D70.371GB beforelatestsmallcompact; storagecleanup15dirs/
+48641files/31.142764544GBactualgain preserved. Gates27all9PASS1865offline495excluded
+(2protected)74frontend2warnings/sourceunchangedaftertestedimplementation. Human0/
+HUMAN_PENDING/TestNOT_RUN/no reask; no publication. No activepaidprocess now.
+
+## Historical checkpoint20 — Agent pilot cap / pre-Claim16 preparations
 
 Checkpoint20 overrides19 for budget/next/source/resources. Same Goal ACTIVE/NO_GO,
 same grant/GO/Human/Test boundaries. Do NOT run another targeted Agent or relabel a

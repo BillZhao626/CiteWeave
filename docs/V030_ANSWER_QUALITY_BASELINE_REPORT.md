@@ -1,5 +1,30 @@
 # v0.3.0 实际答案级 Development Quality Baseline
 
+## Checkpoint21: current real comparison and compact delivery
+
+The baseline now has a separate actual six-RAG paired continuation, all12 ACCEPTED,
+24 completed calls, with78 additional own-line AI shadows. Both arms task3PASS3PARTIAL;
+necessary aspects13P2Part2F ->14P1Part2F, but two protected positive aspects were lost.
+The claim-binding prompt is REJECTED for promotion/defaults unchanged. Only GOAWAY
+had equal actual generation user input and a directly supported local improvement;
+other five Packs differ. Missing migration/expiry clauses were traced respectively
+to route-unit admission and the final six-anchor cutoff, not unseen Gold or a Judge.
+See [actual comparison and causal ownership](V030_CLAIM_BINDING_COMPARISON_REPORT.md).
+
+Current compact ZIP is131 actual positions/305 selected calls/27,411,995 bytes,
+SHA9fe5c9ec5c5a780658256d709fb7f74939381301438b188b068ecd70213a4218,
+ignored lean-quality-review-04/. Prior111 data members remain unchanged; all20 added
+actual records and92 memberCRC/SHA/offline131-ID reader checks pass. Old754+new78 RAG
+lines are AI_PROVISIONAL; new Agent exhaustive-line support is explicitly NOT_ASSESSED.
+Human0/HUMAN_PENDING, TestNOT_RUN and releaseNO_GO remain. Agentpilot48/48 blocks new
+targeted Agent; no authorization or formal final33 classification was widened.
+
+The earlier storage109.916->79.629GB snapshot and31.142764544GB measured cleanup gains
+remain valid as of their audit; new preserved actual runs add storage afterward.
+Current resources are all41 retained containers STOPPED/27volumes/historical39 exact/
+model0/Desktoprunning, verified after Desktop disappeared and was restarted. Oldenv14
+RUNNING/ports are stale. No paid work is currently running.
+
 ## Current delivery update (2026-10-20)
 
 Checkpoint19 supersedes delivery/count progress below. All111 actual positions across

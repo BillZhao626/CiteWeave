@@ -1,3 +1,52 @@
+# CURRENT — planning20 rejected; lean159 delivered; next Interpreter contract gap (2026-10-20)
+
+Checkpoint26 overrides25 for budget/next/delivery. Fixed-context batchClaimPlan20
+frozend4e2e85/sourceunchanged6positions/9actualCOMPLETE, no productRun/Interpreter/
+retrieval. NativeJSON plans3 schema/labels/literals/booleanPASS stillsemanticfail:
+GOAWAYC1unprocessedTrue butC3neverAppliedFalse/unboundrequestidentity, finalwrong;
+TCPplanANYjoinsACKand60seconds/marksuser60False. Freshbase3AI_PASS/9aspectsPASS,
+cand2PASS1FAIL/8PASS1PARTIAL. TCPbothnowcovermechanism—no copying19oldfailures.
+Auth3aspectsprotected/bothextrafatalquotegap. All39finallines+10planclaimsAIaudited;
+baseKEY20=14S3Part3Missing/cand15=9S5Part1Missing. Costpeakupper0.025472/0.063374
+CNY ratio2.488<=3.5, estimates0.01218124/0.04882296/notinvoice/11.07vs23.70s aggregate.
+QualityFAILoverridescost. REJECT/CLOSE this boundedprototype/no productwiring or
+newplanningvariants. StopanswerPromptwordingrouteas25; Championstrictunchanged.
+
+Audit24 195logical482gen90Judge542COMPLETE30KNOWN_NOT_SENT48pilot/reserved43.730400
+CNY. Samegrant/allsubcapsbeforeeachadmission/send, noJudge/noAgentrelabel/no retry;
+noongoingpaid, both19/20 terminal OS0. 17actual request/response/rootusage+retained
+SSEdecodedtext/stop/usage exact; rawEOF/tail limits explicit, no inventedfullHTTP.
+No business/default/DB/Docker changes. Source last product8704693/v3defaultoff,
+latest paid fullE2E06bdc0d, generationcontrolheadsd4e2e85/8704693; don't mix.
+
+Lean06 DELIVERED159reviewpositions/363selectedcalls/153members/29017944bytes SHA
+fa698943de78af1da2cf86fdf398d9df32bf872242669af13d8b01a88ae7b87f. Prior145data
+members unchanged; new14 are GENERATION_CONTROL_NOT_PRODUCT_E2E, newRun0 and
+userVisibleAnswerNOT_AVAILABLE, originalsourceRunID separate. All14actualinput/
+rawoutput/plan/fullboundquotes/Gold exact, CRC/SHA/offline159IDs15views+knownsecret
+PASS; new97finallines+10planclaims and56blankHuman drafts, total621/0submissions.
+Gold dedup4identities; QUICprefixnotfinalGold. No fullextraction/giantformats.
+FullPDFgeometryPGwiremiddle LOCAL_NOT_INCLUDED/hashbound. Old145ZIP02073c25,
+131ZIP9fe5c9ec,111ZIP532e2c84 preserved. Mainstorage15dirs31.142764544GBgain
+unchanged; laterverifiedintermediateZIPcleanup28672000Dgain separately recorded.
+
+Lastresourceproof final24 env15/root2model15RUNNING/DB0index0/historical39stopped/
+41containers27volumes; NOT REOBSERVED since then, controls no PG/Docker mutations.
+Fresh proof required before productrestore/paidE2E. Human0/HUMAN_PENDING,
+TestNOT_RUN/no reask/GoalACTIVE/NO_GO. Do not run full33unstablecandidate.
+
+Next concrete independent root: Interpreter treats current literal named protocol
+terms as unresolved historical references on a fully restated question with empty
+historyFactCatalogue. Clarify18 cache wire shows this exactly; source choice then
+hits origin_conflict, or domains produce CLARIFY instead of an actual final.
+Draft a minimal opt-in reference-contract clarification (samev10schema/navigation/
+finalanswerPrompt/limits, no source-dropping/textrewrite). Preserve genuine context
+ambiguity and provenance/scope/head checks; differential authored negatives and
+positives then bounded real multi-turn comparison withALLcaps preregistered.
+No Agentpilot/final33 relabel, no new retrieval strategy or reviewplatform growth.
+
+# Historical checkpoint25 — fixed-context19 / planning preparation
+
 # CURRENT — fixed-context19 semantic failures persist; prompt-only route closed (2026-10-20)
 
 Checkpoint25 supersedes24 for budget/next. Source8704693 frozen8actualgeneration

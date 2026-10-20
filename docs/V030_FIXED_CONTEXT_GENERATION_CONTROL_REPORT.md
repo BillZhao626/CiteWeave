@@ -1,5 +1,62 @@
 # Fixed-context answer control19
 
+## Checkpoint26: bounded planning prototype20 also rejected
+
+Frozen d4e2e85 completed three additional fixed-context pairs: TCP, GOAWAY and
+the protected authentication case. Six logical controls made nine real calls:
+three baseline answers and three candidate planning/answer pairs. Every Provider
+call completed, every final citation syntax/identity check passed, source bytes
+stayed unchanged, and no product Run, Interpreter or retrieval was executed.
+
+The fresh baseline has3 AI_PROVISIONAL PASS/9 required-aspect PASS; the candidate
+has2 PASS/1 FAIL and8 PASS/1 PARTIAL aspects. Both fresh TCP answers now include
+the probe mechanism; the old control19 omission cannot be copied into this
+baseline. GOAWAY regresses: one plan claim establishes that stream12 will not be
+processed, while another marks the never-applied OR alternative unestablished
+without binding it to a specific request. The final answer repeats that mistake.
+The typed plan also treats TCP's continuous ACK and the user-supplied60 seconds
+as OR alternatives and marks the latter unestablished. These are semantic and
+case-identity errors despite correct JSON/label/literal/boolean validation.
+All39 final nonempty lines and all10 plan claims have independent nonblind AI
+reasons. The authentication case preserves its three necessary aspects; additional
+fatal-alert quote gaps in both arms remain visible. None is a Human signature.
+
+The candidate's peak-rate actual-token cost upper is2.488 times baseline,
+within the preregistered3.5 ceiling. Estimates0.01218124/0.04882296CNY and
+observed aggregate11.07/23.70s include the extra planning calls. Cost eligibility
+cannot override the failed quality criteria. Close this prototype and do not
+wire it into production or expand planning variants. Uncalibrated model plans
+are not semantic validators and must not become automatic rewrite authorities.
+
+Audit24:195logical/482generation/90Judge/542COMPLETE/30KNOWN_NOT_SENT/48pilot,
+43.730400CNY reserved, invoice unavailable. All17 generation-control calls from
+19/20 preserve actual requests, raw model text, native JSON proposals, response
+text hashes, usage and observed compressed SSE bytes. HTTP tail observation
+limits remain explicit. No Agent or Judge call was made and no cap was relabeled.
+
+The single latest compact ZIP in `lean-quality-review-06/` is29,017,944 bytes,
+SHA256 `fa698943de78af1da2cf86fdf398d9df32bf872242669af13d8b01a88ae7b87f`.
+It preserves the prior145 data members and adds14 explicitly labeled generation
+controls:159 review positions,363 selected actual calls,0 new product Runs.
+Its153 members pass streamed SHA/CRC; all14 new original inputs/outputs/plans/
+quotes/Gold identities, offline159-ID listing and15 representative views pass.
+It contains97 new final-answer line audits,10 plan-claim audits and56 new blank
+Human drafts (621 total/0 submissions). Gold is stored once per identity;
+the QUIC prefix's AI criteria remain separate from final stream-limit Gold.
+All full-PDF/geometry/PG/raw-wire exclusions are explicit local hash references.
+No full extraction was created; known configured-secret scan passes within its
+stated scope. This supersedes the older package as default without changing it.
+
+Next address the independently demonstrated Interpreter contract gap: current
+literal protocol terms were emitted as unresolved historical references despite
+a fully restated question and an empty history-fact catalogue. Limit changes to
+that contract, preserve genuine ambiguity/provenance guards and fixed positive
+cases, and require new real final answers before promotion. Generation semantic
+failures remain open; a successful local contract replay is not release closure.
+Human0/HUMAN_PENDING, TestNOT_RUN and releaseNO_GO remain unchanged.
+
+## Historical control19 receipt
+
 2026-10-20. This is an actual generation control, not product E2E. It creates no
 Conversation Run, uses no fresh Interpreter or retrieval, and does not replace
 any original answer. Same Goal/grant, strict-v1 Champion and formal GO gates.

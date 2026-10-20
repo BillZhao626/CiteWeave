@@ -1,3 +1,48 @@
+# CURRENT — fixed-context19 semantic failures persist; prompt-only route closed (2026-10-20)
+
+Checkpoint25 supersedes24 for budget/next. Source8704693 frozen8actualgeneration
+controls, not productE2E/no newRun/Interpreter/retrieval. Four capturedactualcontexts
+TCPprobe,QUICprefixrole,GOAWAYcondition,authpositive; onlysystemPromptsemanticv1/
+claimbindingv1 changes, user+allotherkeys exact/output2048; pairedorderalternated.
+Allcapsbeforeadmission/eachsend, Agentpilot48exhausted/no relabel/noJudge/no retry.
+All8ProviderCOMPLETE/syntaxidentityPASS; sourceunchanged. AI each2PASS1PARTIAL1FAIL,
+unchangedfinalGold9=7P2Part; prefixAI3Pseparate/notstreamfinalGold. Both TCP still
+omit seenE2/E3 octet/retransmit; bothGOAWAY stillfail never-applied ORapplication.
+NewQUICbaseline does NOTrepeat oldexplicitroleerror; don'tcopy historicalerror to
+manufacture gain. Auth3necessarypass protected, candidateextra fatal binding gap.
+All58nonemptylines audited: baseKEY26=19S3Part4Missing; cand16=13S2Part1Missing;
+compound proxy granularity differs/notformalcriticalscore. Native160visible spans
+allstreamedcanonicalSHA+ID/scope/quote/offset/geometry resolved; no context added.
+Claimpromptalone NOT advanced/newfullE2E, stop wording variants; keepChampion.
+
+Audit23 samegrant189logical473gen90Judge533COMPLETE30KNS48pilot/reserved43.314784CNY.
+8 actual request/response-text/rootusage and retainedgzipSSEprefix exact; Provider
+stop/usage/[DONE] allcaptured, rawbodycompleteflagsallfalse/2gzipEOFnotseen; tails
+NOT_AVAILABLE, no fabricated rawbody. Early verifier wrongEOF/plainUTF8 assumptions
+corrected before audit write; originalbytes/status unchanged. Est0.01699428/0.02798360,
+peakupper0.034550/0.035510CNY,15.36/17.59s sums/cacheconfounded/notinvoice orperfclaim.
+Readable actualoutputs/aspects/all58boundquotereasons: answer-context-pair19/
+quality-comparison.md. Current145ZIP SHA02073c25 stillimmutable,8newcontroloutputs
+LOCALnotinsideZIP; no packregenfor eachminortrial. OriginalRun/Gold/Humanunchanged.
+
+Validated-provenance-v3 localrepair/gates30/172focused remain ascheckpoint24;
+no paid v3productE2E orfinalanswerrecovery. Latestresource-final-checkpoint24 proof
+root2/model15RUNNING/env15/DB0index0/historical39stopped41containers27volumes;
+control19 no Docker/PG mutations. Reprove before next productresource use.
+Human0/TestNOT_RUN/no reask/GoalACTIVE/NO_GO/defaultstrict-v1/no release.
+
+Next ONE minimum batchClaimPlanning prototype on fixed actualTCP/GOAWAY/auth
+contexts: first compact typed source/condition/premise binding proposal, then
+same finalanswerPrompt with provisionalplan explicitly notEvidence. NoJudge or
+perChunk loop/framework/newretrieval. Keep rawplan and final, schema/provenance/
+booleanconsistency only, no uncalibratedsemanticrewrite. Actual finalanswer gains,
+positiveprotection, owncompleteClaimSupport andcost decide whether to wire into
+product. Preregister/checkALLsubcaps first; max2calls/candidatecontrol<=8/task,
+0Agent/pilot/0Judge; no full33 ofunstablecandidate. Ifno gains close this bounded
+prototype rather than expand variants. Original Goal/grant/GO unchanged.
+
+# Historical checkpoint24 — Clarify18 / v3 local repair
+
 # CURRENT — Clarify18 real comparison rejected; lean145 delivered; v3 local repair only (2026-10-20)
 
 Checkpoint24 supersedes23 for paid/resource/next states. Same Goal ACTIVE / NO_GO,

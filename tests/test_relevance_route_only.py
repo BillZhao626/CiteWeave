@@ -14,7 +14,7 @@ from citeweave.history_relevance import candidate_messages, resolve_response
 from citeweave.settings import settings
 
 
-@pytest.fixture(autouse=True, params=["relevance-v10", "relevance-v11"])
+@pytest.fixture(autouse=True, params=["relevance-v10", "relevance-v11", "relevance-v12"])
 def route_contract(monkeypatch, request):
     monkeypatch.setattr(settings(), "interpretation_contract", request.param)
 

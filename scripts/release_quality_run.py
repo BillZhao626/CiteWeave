@@ -426,6 +426,11 @@ def main():
         ),
     )
     parser.add_argument(
+        "--interpretation-contract",
+        choices=("relevance-v10", "relevance-v12"),
+        help="Explicit prompt-only control on the unchanged navigation-v7 profile.",
+    )
+    parser.add_argument(
         "--answer-prompt",
         choices=("answer-semantic-closure-v1", "answer-semantic-closure-v2", "answer-claim-binding-v1"),
     )
@@ -444,6 +449,8 @@ def main():
     parser.add_argument("--binding-metadata", type=Path)
     parser.add_argument("--binding-corpus-sha256")
     args = parser.parse_args()
+    if args.interpretation_contract is not None and args.profile != "navigation-v7":
+        raise ValueError("interpretation_override_requires_navigation_v7")
     if args.case and (args.generation != "targeted" or len(set(args.case)) != len(args.case)):
         raise ValueError("unique_targeted_case_subset_required")
     if args.final_validation and (args.generation != "full33" or args.case):
@@ -649,25 +656,28 @@ def main():
                     execution=args.phase + "-generation",
                     primary_only=True,
                     primary_arm=args.phase,
-                    interpretation_contract="relevance-v11"
-                    if args.profile == "navigation-v8"
-                    else "relevance-v10"
-                    if args.profile
-                    in {
-                        "navigation-v3",
-                        "navigation-v4",
-                        "navigation-v5",
-                        "navigation-v6",
-                        "navigation-v7",
-                        "navigation-v8",
-                    }
-                    else "relevance-v9"
-                    if args.profile == "navigation-v2"
-                    else "relevance-v8"
-                    if args.profile == "navigation-v1"
-                    else "relevance-v7"
-                    if args.profile == "lexical-v1"
-                    else "relevance-v6",
+                    interpretation_contract=args.interpretation_contract
+                    or (
+                        "relevance-v11"
+                        if args.profile == "navigation-v8"
+                        else "relevance-v10"
+                        if args.profile
+                        in {
+                            "navigation-v3",
+                            "navigation-v4",
+                            "navigation-v5",
+                            "navigation-v6",
+                            "navigation-v7",
+                            "navigation-v8",
+                        }
+                        else "relevance-v9"
+                        if args.profile == "navigation-v2"
+                        else "relevance-v8"
+                        if args.profile == "navigation-v1"
+                        else "relevance-v7"
+                        if args.profile == "lexical-v1"
+                        else "relevance-v6"
+                    ),
                     lexical_query=args.profile
                     in {
                         "lexical-v1",

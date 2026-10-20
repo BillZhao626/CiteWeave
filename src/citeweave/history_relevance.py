@@ -97,7 +97,7 @@ class RelevanceRouteOnlyDraft(RelevanceTurnDraft):
 
 def response_type():
     contract = settings().interpretation_contract
-    if contract in {"relevance-v10", "relevance-v11"}:
+    if contract in {"relevance-v10", "relevance-v11", "relevance-v12"}:
         return RelevanceRouteOnlyDraft
     if contract in {"relevance-v8", "relevance-v9"}:
         return RelevanceNavigationDraft
@@ -202,6 +202,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v9",
         "relevance-v10",
         "relevance-v11",
+        "relevance-v12",
     }:
         value["identity_namespaces"] = dict(
             active_correction_item_ids=[str(e.item.id) for e in payload.working_state if e.active],
@@ -225,6 +226,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
             "relevance-v9",
             "relevance-v10",
             "relevance-v11",
+            "relevance-v12",
         }:
             value["task_contract"]["current_instruction_field"] = "turn_task"
             value["task_contract"]["contextual_task_facts_keep_legacy_conflict_guard"] = True
@@ -237,6 +239,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v9",
         "relevance-v10",
         "relevance-v11",
+        "relevance-v12",
     }:
         catalogue = []
         for group in payload.groups:
@@ -289,6 +292,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v9",
         "relevance-v10",
         "relevance-v11",
+        "relevance-v12",
     }:
         if navigation is None or navigation.scope != context.request.scope:
             raise CoreConflict("navigation_catalogue_required")

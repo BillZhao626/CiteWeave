@@ -47,6 +47,7 @@ class Settings(BaseSettings):
         "relevance-v9",
         "relevance-v10",
         "relevance-v11",
+        "relevance-v12",
     ] = "relevance-v1"
     refusal_protocol: Literal["exact-v1", "terminal-optional-v2"] = "exact-v1"
     model_token: SecretStr = SecretStr("")

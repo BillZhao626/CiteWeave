@@ -1,6 +1,6 @@
 # ADR0086: explicit request modes with origin-derived history selection
 
-Status: opt-in Development Challenger, not promoted. 2026-10-20.
+Status: real Development control rejected; retained opt-in, default off. 2026-10-20.
 
 ## Problem and actual cause
 
@@ -92,7 +92,34 @@ no protected answer/support/runtime regression and bounded actual cost. Failures
 stay recorded and Champion stays active. This small nonblind Development control
 does not certify Human, Independent Test or formal release.
 
-## Migration and operational impact
+## Actual frozen comparison outcome
+
+Pair22 executed all three complete multi-turn histories per arm at frozen
+f247e15; both processes exited0 and all441 product/script/prompt hashes remained
+unchanged. The only experimental bundle is the Interpreter system, wire Schema
+and representation adapter; initial user data apart from output_schema and all
+other configuration are fixed. Actual downstream routes/Packs/history differ.
+Twenty-six Provider calls completed without retry, Judge or Agent. This is not
+an isolated Prompt efficacy result.
+
+Baseline has1ACCEPTED/1BLOCKED/1UNKNOWN, candidate2ACCEPTED/1UNKNOWN. Nonblind
+AI task quality changes from1PARTIAL/2FAIL to2PARTIAL/1FAIL, with no taskPASS;
+aspects1PASS/1PARTIAL/6UNSURE become4PASS/1PARTIAL/3UNSURE out of8 each. All53
+actual nonempty lines have separate own-bound Claim Support assessments. Failed
+aspects remain in the denominator and Human remains pending.
+
+TCP's final Interpreter now validates, but retrieval then times out before any
+generation; no actual answer recovery is proved. QUIC's final arithmetic and
+rules are correct, but its prefix falsely calls consistent bit rules conflicting
+and over-refuses type inference; three key lines lack citations. Cache preserves
+the exception/SHOULD but withdraws a previously correct direct conditional answer.
+These protected semantic regressions reject advancement despite fewer Interpreter
+failures. Keep Champion/defaults, stop wording variants, and do not run full33 on
+this unstable candidate. Product estimates0.03884884/0.07673028CNY are not an
+invoice or comparable performance win. Exact TCP timeout attribution remains a
+separate local diagnostic, with no larger limit or paid retry inferred.
+
+## Operational impact retained
 
 No business schema/Alembic migration, API type change, immutable source/index
 mutation, default activation or publication. Existing contracts retain identity;

@@ -5,7 +5,51 @@ protected Test boundary and formal GO gates remain unchanged. Release NO_GO.
 Human0/HUMAN_PENDING; Independent Test NOT_RUN. This report does not certify
 domain generalization or change product release scope by itself.
 
-## Latest autonomous acquisition and contract checkpoint
+## 最新可复核成果：真实多轮对照与紧凑交付
+
+冻结f247e15的两臂各三道完整多轮任务已真实执行，441项产品/脚本/Prompt
+字节未变，26次Provider全部COMPLETE，无重试、Judge或Agent。候选同时改变
+Interpreter system、wire Schema及表示适配器，只能归因于组合候选。
+
+|每侧3任务 / 8必要方面|v10对照|mode-v1候选|
+|---|---|---|
+|实际终态|1ACCEPTED、1BLOCKED、1UNKNOWN|2ACCEPTED、1UNKNOWN|
+|AI_PROVISIONAL任务|1PARTIAL、2FAIL|2PARTIAL、1FAIL|
+|必要方面|1PASS、1PARTIAL、6UNSURE|4PASS、1PARTIAL、3UNSURE|
+|真实调用 / 产品成本估算CNY|12 / 0.03884884|14 / 0.07673028|
+|实际Token按公开峰值价上界CNY|0.143930|0.181810|
+
+没有完整任务PASS。TCP解释器通过后仍在检索阶段超时，生成未派发，不能称
+E2E恢复。QUIC最终三方面正确，但前缀出现不存在的位规则冲突、过拒答；最终
+三条关键行缺引。cache已见例外与no-store规则仍撤回直接答案，保护性行为
+退化。候选拒绝晋级、默认关闭，保留Champion，不在不稳定候选上重跑完整33。
+53条真实非空答案行均完成自身绑定原文的AI预审。KEY逐行代理对照2完整支持/2，
+候选6完整支持、3部分支持、3缺引/12；不同输出分母不能直接宣称支持率提升，
+更不能替代正式关键结论指标。失败方面保留在8项分母，正式Human仍待提交。
+
+轻量交付lean08为**30,732,742字节（30.73MB）**、171个审阅位置、415个选定
+调用、200成员；SHA256 `902bf4cf93c873ae009622bb4663bf9c766dc34ca3f81f7145c9b697661146df`。
+完整流式SHA/CRC、6个新增实际历史/输出/上下文/Gold/绑定原文、旧165位置成员
+字节不变、离线171条清单和20种视图、当前已知密钥扫描均通过。新增22项人工
+草稿，累计665项/0提交；没有新HTML、巨型全量副本或全量解压。3GPP仅随包7个
+元数据投影，不随包正文或原件；完整本地权威明确LOCAL_NOT_INCLUDED。
+
+同一grant累计207logical/534generation/90Judge/594COMPLETE/30历史KNOWN_NOT_SENT，
+48pilot已耗尽，保留额47.134674CNY不是账单。26份实际SSE均记录DONE，但observer
+body_complete均false，7份gzip尾未观测到，不能声称完整HTTP原响应。正式Human0，
+独立Test NOT_RUN，最新完整33仍30/33合法且原门槛未过，当前发布NO_GO。
+
+15:22:48Z的只读资源检查证明env16自有root2/model16运行、DB0/index0、历史39
+容器保持停止、总41容器27卷。C/D当时实际可用10.238/56.430GB；不是清理释放量。
+本里程碑没有删除任何原始Run/Provider/Gold/人工/账本/恢复快照或Docker数据。
+
+3GPP已下载原件62.83MB；连导航清单等保守总下载量**71,406,852字节**仍低于150MB。
+规范发布日期未独立核实的三项明确NOT_AVAILABLE，不把下载日期替代发布日期。
+12道/48方面仅准备槽位，未冻结逐字技术Gold，也没有真实跨域答案。下一步最小
+工作是本地定位TCP超时精确边界与固定实际上下文的条件/角色/引用保护验证；资料
+侧优先精确字形和Office定位能力，外部原文用途未获授权时继续保持本地解析。
+
+## Latest autonomous acquisition and contract checkpoint (historical preparation)
 
 The Owner explicitly authorized bounded official discovery/download/local parsing
 after the initial audit, without requiring manually supplied files. Those actions
@@ -74,11 +118,12 @@ candidates.35 new tests and all nine gates33 pass,1,940 backend/495 exclusions/
 74 frontend/two existing warnings;737 input hashes remain unchanged throughout.
 Fifteen actual input replays fit unchanged limits at38,956wire bytes/41,004 input
 accounting maximum, and old captured v10/v12 payload/validation remains unchanged.
-These are deterministic engineering checks; actual answer benefit is still NOT_RUN.
-Only a single frozen, capped real comparison may decide whether it advances.
+These were deterministic engineering checks before pair22. The actual frozen
+comparison above now supersedes that NOT_RUN status and rejects advancement.
 
-The preceding sealed lean165 ZIP remains byte-identical; the newer acquisition
-and preparation evidence is local and not falsely claimed inside that archive.
+The preceding sealed lean165 ZIP remains byte-identical. Lean171 now includes only
+the seven sanitized acquisition/preparation metadata projections; original bodies
+and local format captures remain outside the archive with authority hashes.
 
 ## Earlier milestone details (preserved with the then-observed boundaries)
 

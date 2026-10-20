@@ -1,4 +1,65 @@
-# CURRENT — explicit mode contract prepared / official3GPP local acquisition (2026-10-20)
+# CURRENT — mode22 rejected / lean171 delivered / official3GPP local-only (2026-10-20)
+
+Checkpoint30 overrides29 actualexecution/budget/delivery. Frozenf247e15/441
+product-script-prompt hashes unchanged/bothOS0; full3multi eacharm freshhistory.
+v10=1ACCEPTED1BLOCKED1UNKNOWN; mode-v1=2ACCEPTED1UNKNOWN. BundleInterpreter
+system+wireSchema+pureadapter, initialuserexceptoutput_schema/otherconfigfixed;
+downstreamroutes/Packs/historyvary, noisolatedPromptclaim.26COMPLETE/noresend/
+Judge/Agent. AIbase1PARTIAL2FAIL/aspects1P1Part6U; cand2PARTIAL1FAIL/4P1Part3U
+per8. All53actualnonemptylines ownbound; KEYbase2S/2,cand6S3Part3Missing/12,
+uncalibratedcompoundproxy/notformalcriticalgate. No fulltaskPASS. TCPInterpreter
+passedthenactualretrievaldeadline/noGenerator; notE2Erecovery. QUICfinal3aspects
+correctbutprefixfalsebitconflict/overrefusal+missingcitations; cachecorrectdirect
+conditionalanswerwithdrawn. REJECT_KEEP_CHAMPION/defaultoff/no wordingvariants/
+unstablefull33. Gates33all9PASS1940backend495excluded74frontend2warnings still
+implementationgate; subsequenttrackedchangesdocs-only, no retestclaim.
+
+Audit26 current207logical534gen90Judge594COMPLETE30KNS48pilot/reserved47.134674CNY,
+notinvoice/samegrant/expiry20261024T04:20:21.902071Z. AgentpilotEXHAUSTED/no relabel.
+All26SSEretainedtext/stop/usage/DONE exact; observerbodycompleteallfalse/7gzipEOF
+missing/tailNOT_AVAILABLE/noresend. ActualrootjournalSHA128d39ff unchangedpostrun.
+Human0/HUMAN_PENDING, IndependentTestNOT_RUN/no reask, GoalACTIVE/releaseNO_GO.
+Latestcomplete33develop14 remains30/33legal GateFAIL; originaltwo33 unchanged.
+
+Lean08 DELIVERED171positions/415selectedcalls/200members/30732742bytes/SHA
+902bf4cf93c873ae009622bb4663bf9c766dc34ca3f81f7145c9b697661146df. All6newactual
+history/rawmodel/context/boundquote/Gold/NOT_RUNsuffix exact; prior165datamembers
+unchanged. StreamSHA/CRC/offline171list20views/known-configsecretPASS/nofullextract.
+665blankHuman drafts0submissions; previous435CSVbridgeboundarykept. RawPDF/geometry/
+PG/HTTPwire/middleobservationsLOCAL_NOT_INCLUDED/hashbound. Currentmodes/review.md,
+quality-scorecard.md,bad-case-attribution.md; no newHTML/giantfullMDJSON/platform.
+InitialpredeliveryZIP remainspreflight-01 recovery snapshot afterindependentmetadata
+link/datefinding, NOTcurrentdelivery. Newselectedarchive isonlycurrent upload.
+
+3GPP15researchdocs+1sameversionWordprobe=16originalcontainers62832439bytes;
+with20navigationpayloads conservative71406852bytes<150MB. Threecatalogues5297rows,
+selected3formalTS+12RANarchives only. Officialhighest19.4.0Rel19/Rel18highest18.8.0;
+base18.5kept. AllsourceSHA/size/CRC officialURLmetadataPASS. Same7sanitizedmetadata
+filesinsidelean08/transfer, no sourcebody/formula/table/originalbodyderivedcaptures.
+ThreeformalpublicationdatesNOT_AVAILABLE explicitly; localacquisition-verification
+notincluded/hashpointerexplicit. PDFs allnativeparseFAILType3unmappedCID; Wordlocal
+OMML/text and20RANuniquemembers parsed NOTproductREADY/semanticquality.12slots48
+aspects source/Gold/wordingsemanticbindingpending/actualRun0; no generalizedscore.
+Noexternalmodelbody or quotationredistributionauthorization established. Neverread
+raw3GPPbody/gzip/XML/paragraph/formula into model context. Do notaskmanualdownload.
+
+Resourcepostmode22 at15:22:48Z READONLYexactenv16root2/model16RUNNING/DB0index0/
+historical39stopped41containers27volumes; freeC10.238/D56.430GB then. Recentoutput
+footprint01 laterC10.232/D56.364GB; newRun4dirs185.18MBmetadata-scoped, notsource
+ofwholeDfreechange; causenotdetermined. Mainstorage31.142764544GBactualpriorgain
+unchanged/no deletionhere. No service/credential/socket/globalprune changes.
+
+Next minimalwork: locallyattributeactualTCPtimeout exactboundary withfixedactual
+inputs and boundedno-model control; generationseen-evidencecondition/role/citation
+controls beforeanynewpaidcandidate. Candidatecache39visiblecontextrowsdoNOTcontain
+unknownrule; baseline native8409aad9 recalledbutroute_unit_pool_limit blockedbefore
+BGE. Do not copypriorpair21seed/anchorcause ontocurrentcandidatewithoutproof. Avoid
+retrievalstrategyexpansion/Promptvariants/full33untilqualityprotectivespass. Every
+laterpaidplan mustcheckALLsubcaps/time/disk/freshownedresources beforeadmission.
+
+# Historical checkpoint29 — explicit mode contract preparation
+
+# Explicit mode contract prepared / official3GPP local acquisition (2026-10-20)
 
 Checkpoint29 overrides28 for preparation, not paid totals. Newoptinrelevance-mode-v1
 uses request independent/contextual/clarify union; origins/correctiontargets derive

@@ -416,6 +416,7 @@ def main():
         action="append",
         choices=(
             *TARGETS,
+            "cw-primary-cache-must-understand",
             "cw-primary-quic-path-validation",
             "cw-primary-h3-goaway-retry",
             "cw-primary-mqtt-receive-quota",

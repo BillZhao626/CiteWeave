@@ -1,4 +1,59 @@
-# CURRENT — Claim16 complete/rejected; lean131 delivered; repair demonstrated Evidence admission loss (2026-10-20)
+# CURRENT — Storage done; lean131 delivered; admission19 rejected; next range multi-turn control (2026-10-20)
+
+Checkpoint22 supersedes21 for next/resource state. Same Goal ACTIVE/NO_GO and same
+budgetaudit20:171logical424generation90Judge484COMPLETE30KNOWN_NOT_SENT48pilot/
+40.276712CNYreserved; no new paid calls. TargetedAgent pilot48/48 remains exhausted.
+Human0/HUMAN_PENDING/TestNOT_RUN/no reask. No default activation or publication.
+
+Storage exact cleanup remains15 verified extraction dirs/48641files; actual D free
+increases summed31.142764544GB; native allocation109.916->79.629GB including audit.
+Original Run/Provider/Trace/Gold/Human/Owner/grant/Git/recovery/Docker assets retained.
+Three original open review directories unchanged. Fresh C10.296GB/D70.309GB free is
+a later volume reading, not new cleanup gain. Native audit/largest remaining dirs
+and necessity: storage-recovery-20261020-03/storage-final-report.md +final-result.json.
+
+Compact lean04 immutable131 positions/305selectedactualcalls,27411995bytes/
+SHA9fe5c9ec5c5a780658256d709fb7f74939381301438b188b068ecd70213a4218 reverified.
+92memberCRC/SHA/actualidentities/offline-reader PASS; fullrawPDF/geometry/PG/wire/
+midretrieval explicitLOCAL_NOT_INCLUDED/hashbound. Old754+new78RAG AIlineaudits,
+newAgent exhaustiveclaimlinesNOT_ASSESSED;435+80separateblankHuman drafts. No giant
+newdefaultHTML/MD/JSON/extraction. Control19 component records separately local.
+
+Child-fairness17 failed migration target recovery; rejected. QueryBM2518 pool-only
+proposal/tokenizer recovered target but was NOT actual Pack/quality. Frozencontrol19
+12capturedClaim16positions/24actualarms/OSexit0/sourceguardPASS/ownedDBcleanupPASS:
+recall12complete0failed vsquery7complete5bindingtimeouts. Complete position6 newPack
+also loses prior actual E29/E30 normative Server MUST discard Session State after
+connection closed AND interval passed. Five failed candidate branches are not
+ProviderUNKNOWN. No paid/Generation/Interpreter/Judge was sent. REJECTED; no new
+admission variants or budget reassignment. Full prototype bytes+patch+basehash saved
+under control19/rejected-source before exact removal of7product/runner changes and
+archival of authored test. All430 lastpaid source bytes restored (two LF EOLs restored
+explicitly). ADR0082 records rejection, no new admission setting/CLI is shipped.
+Report docs/V030_UNIT_ADMISSION_REJECTION_REPORT.md. Original raw/history unchanged.
+An internal assertion caught wrong inferred atomIDs in draft disposition; correction
+uses exact original citationIDs, previousSHA retained, no original Run changes.
+
+CURRENT fresh environment15/modelowner15: exact owned root2 RUNNING, current loopback
+ports/PG empty/index empty/modelhealth verified beforecontrol19; historical39STOPPED,
+41containers27volumesretained. Control19 owned DB/index removed; fresh read-only proof
+required again before paid dispatch. Desktop running; oldenv14ports remain stale.
+No live paid request now. Gates28 ALL9PASS: backend1865PASS/495excluded(2protectedreaders), frontend74PASS/
+2existingwarnings. Only new product-side
+change afterward is explicit existing cache-must-understand case in CLI choices;
+ruff/format/help verified, TARGETS/defaults unchanged. No new paid yet.
+
+Next bounded non-Agent fresh range-v2 vs groups-v1 two-multi-turn comparison: cache
+must-understand original range-citation failure, plus completed quic-stream-limit
+positive. Same navigation-v7/Interpreterv10/answersemanticv1/limits/corpus; new
+single frozen source head across botharms. Max4logical/24generation/0Judge/0pilot,
+perlogical6<=8; check ALL grant subcaps/time/disk/resourceidentity before restore.
+Retain failedturns and actual histories; compare rawoutputs/normalizations/ownvisible
+citationidentities and allcorrectaspects. Range syntax replay is not semantic support
+or proof that a new random output fixed an old run. No new full33 until worthwhile
+actual answer/runtime benefit; do not relabeltargetedAgent as final33.
+
+# Historical checkpoint21 — Claim16 complete/rejected; lean131 delivered
 
 Checkpoint21 supersedes20 for actualpaidcounts/source/delivery/resources/next. Goal
 ACTIVE/NO_GO, same grant/GO/Human/Test bounds. Frozen7a94559/source430 Claim16sixRAG

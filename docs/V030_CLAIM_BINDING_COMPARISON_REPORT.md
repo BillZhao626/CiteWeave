@@ -50,11 +50,13 @@ two selected routes both emphasize Session Expiry. Ownership is question-aspect
 routing and bounded EvidencePack selection. The generation did not see the missing
 rule; neither Gold nor another run's cited text may supply it after the fact.
 
-The next falsifiable hypothesis is one whole eligible unit per recalled child before
-extra groups from the same child, with the same 20-unit/BGE bound. It is not installed,
-does not prove semantic completeness and needs fixed-input differential checks of all
-retained correct source clauses. The separate six-anchor/aspect loss needs its own
-bounded proposal. Do not widen byte/token/atom/anchor/time bounds or hardcode Gold IDs.
+Continuation22 tested and rejected that child-fairness hypothesis: it did not recover
+the migration unit. A subsequent whole-unit BM25 admission candidate also failed:
+control19 completed all24 planned branches, with baseline12/12 versus candidate7/12
+and a protected normative Session Expiry clause lost from a complete Pack. No paid
+generation followed; all prototype product code was removed after hash-bound archival.
+See V030_UNIT_ADMISSION_REJECTION_REPORT.md and ADR0082. The separate six-anchor/aspect
+loss remains unresolved. Do not widen limits or keep iterating admission mechanisms.
 Stop further answer-prompt variants without new causal evidence; retain semantic-v1.
 
 ## Actual costs and limits

@@ -62,8 +62,11 @@ class Settings(BaseSettings):
         "answer-quality-recovery-v3",
         "answer-semantic-closure-v1",
         "answer-semantic-closure-v2",
+        "answer-claim-binding-v1",
     ] = "answer-telecom-v1"
-    conversation_citation_presentation: Literal["strict-inline-v1", "observed-groups-v1"] = "strict-inline-v1"
+    conversation_citation_presentation: Literal[
+        "strict-inline-v1", "observed-groups-v1", "observed-groups-and-ranges-v2"
+    ] = "strict-inline-v1"
     release_identity: Literal["citeweave-portfolio-alpha-e0"] | None = None
     lease_seconds: int = Field(default=30, ge=5, le=300)
     max_attempts: int = Field(default=3, ge=1, le=5)

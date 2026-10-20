@@ -411,7 +411,28 @@ def main():
         choices=("semantic-v1", "bounded-v1", "bounded-v2", "bounded-v3", "bounded-v4"),
         default="semantic-v1",
     )
-    parser.add_argument("--case", action="append", choices=(*TARGETS, "cw-primary-quic-path-validation"))
+    parser.add_argument(
+        "--case",
+        action="append",
+        choices=(
+            *TARGETS,
+            "cw-primary-quic-path-validation",
+            "cw-primary-h3-goaway-retry",
+            "cw-primary-mqtt-receive-quota",
+            "cw-primary-h3-content-length-exception",
+            "cw-primary-quic-migration-confirmation",
+            "cw-primary-mqtt-expiry-separation",
+        ),
+    )
+    parser.add_argument(
+        "--answer-prompt",
+        choices=("answer-semantic-closure-v1", "answer-semantic-closure-v2", "answer-claim-binding-v1"),
+    )
+    parser.add_argument(
+        "--citation-presentation",
+        choices=("observed-groups-v1", "observed-groups-and-ranges-v2"),
+        default="observed-groups-v1",
+    )
     parser.add_argument("--final-validation", action="store_true")
     parser.add_argument("--judge-source", type=Path)
     parser.add_argument("--binding-metadata", type=Path)
@@ -690,10 +711,13 @@ def main():
                     navigation_batch_seed_counts=args.profile
                     in {"navigation-v6", "navigation-v7", "navigation-v8"},
                     navigation_direct_atom_json=args.profile in {"navigation-v7", "navigation-v8"},
-                    answer_prompt="answer-semantic-closure-v2"
-                    if args.profile == "navigation-v8"
-                    else "answer-semantic-closure-v1",
-                    citation_presentation="observed-groups-v1",
+                    answer_prompt=args.answer_prompt
+                    or (
+                        "answer-semantic-closure-v2"
+                        if args.profile == "navigation-v8"
+                        else "answer-semantic-closure-v1"
+                    ),
+                    citation_presentation=args.citation_presentation,
                     skip_judge=True,
                     rubric_sha256=digest(rubric),
                     dataset_file_sha256=sha(candidate),

@@ -408,7 +408,8 @@ class ProductionGenerator:
 
     def generate(self, context):
         name = settings().telecom_answer_prompt
-        recover_presentation = settings().conversation_citation_presentation == "observed-groups-v1"
+        presentation = settings().conversation_citation_presentation
+        recover_presentation = presentation in {"observed-groups-v1", "observed-groups-and-ranges-v2"}
         if recover_presentation:
             from citeweave.generation_context import context_diagnostics_active
 
@@ -425,10 +426,16 @@ class ProductionGenerator:
                 from citeweave.citation_normalization import normalize_observed_citations
 
                 original = value
-                value, changes = normalize_observed_citations(value, context.evidence.citations)
+                value, changes = normalize_observed_citations(
+                    value,
+                    context.evidence.citations,
+                    ranges=presentation == "observed-groups-and-ranges-v2",
+                )
                 record_context_budget(
                     stage="answer_representation",
-                    revision="observed-citation-presentation-v1",
+                    revision="observed-citation-presentation-v2"
+                    if presentation == "observed-groups-and-ranges-v2"
+                    else "observed-citation-presentation-v1",
                     raw_answer=original,
                     raw_answer_sha256=hashlib.sha256(original.encode()).hexdigest(),
                     normalized_answer_sha256=hashlib.sha256(value.encode()).hexdigest(),

@@ -1,4 +1,55 @@
-# CURRENT — verified storage cleanup; lean111/754 baseline delivered; Agent challenger not promoted (2026-10-20)
+# CURRENT — Agent pilot48/48 blocks targeted Agent; continue RAG claim binding and audited citation repair (2026-10-20)
+
+Checkpoint20 overrides19 for budget/next/source/resources. Same Goal ACTIVE/NO_GO,
+same grant/GO/Human/Test boundaries. Do NOT run another targeted Agent or relabel a
+targeted experiment as final33 to bypass the unchanged48pilot subcap. Original39pilot
+left only9; pair15 preregistration/resource/global-budget preflight OMITTED this subcap.
+That operator preflight error is explicitly recorded, no extra authorization inferred.
+
+FrozenHEAD e7f41b1/source429 pair15 all8positions executed to actual terminal, bothOSexit0
+and sourcehashes unchanged. bounded-v3 baseline2COMPLETED2FAILED/9actualProviderCOMPLETE;
+bounded-v4 candidate4FAILED/0HTTP calls because cap reached beforecampaign reservation.
+Six native local PREPARED->REJECTED attempts (2baseline/4candidate) have no root budget
+reservation or response. Generic agent_transport_unknown local error strings do NOT
+mean actual HTTP uncertainty: rootstates460COMPLETE30KNOWN_NOT_SENT/newUNKNOWN0.
+Candidate answersNOT_AVAILABLE, comparisonINCOMPLETE_NOT_COMPARABLE, v4NOT_VERIFIED/
+NOT_PROMOTED/defaultsoff, not four semanticFAILs. Do not retry these identities or
+rewrite their states. BaselineCONNECT now onlyTCPbits/refusesall4requestedrules, an
+actual v3 stability regression vscontrol14; pathmain3aspects correct/extraMTU qualifier
+missing; persistent/QoS2 no accepted final answer, early drafts are not substitutes.
+Actualall8 questions/answers/missing/toolpath/finalquotes/cost readable in
+agent-pair15-actual-comparison.md; fullraw local records hash-bound, not falsely claimed
+inside alreadydelivered lean111 ZIP (that immutable snapshot remains unchanged).
+
+Budgetaudit19 chain+9native actual wire/request/response/usage PASS,159logical400gen90Judge
+460COMPLETE30KNOWN_NOT_SENT48pilot/reserved38.412952CNY. Newproductestimate0.09891376CNY,
+newreservation0.525610CNY; invoiceUNAVAILABLE. No grant fields widened. Read-only resource
+post-agent-pair15-01 PASS actualenv14/modelowner14/root2RUNNING/ownUUIDDB0/index0/
+historical39exactSTOPPED/41containers27volumes retained/Desktoprunning. No ongoing paid
+dispatch. Non-pilot RAG work remains authorized; no repeated reviewer/Test-entry asks.
+
+Current UNCOMMITTED repairs: explicit observed-groups-and-ranges-v2 normalization in
+settings/generator/CLI; old strict/group defaults and Agent normalizer unchanged.
+Originalcontrol14 cache raw411char/actual42visiblelabels replay: old malformed citation
+failure reproduced,2ranges now18exact observed IDs, sourcequote/version allmatched;
+no newRun/Provider/geometry-validation or semantic/E2E claim. RawRunBLOCKED unchanged.
+38focusedtests PASS2warnings; gates27 all9PASS/1865offline495excluded(incl2protected)/74frontend2warnings.
+ADR0080. New answer-claim-binding-v1 prompt +independent CLI override/ADR0081 defaultoff,
+NOT_SENT/benefitNOT_VERIFIED; finite explicit oldcase choices added/defaultTARGETS unchanged.
+No Interpreter changes, no retrieval exploration, no newframework/Judge authority.
+
+Next: finishgates27/freeze sameHEAD, preregister six real RAG singles GOAWAY/quota/postauth
+plus HEAD/migration/expiry positives; old/new answerprompt only, Interpreterv10/navv7/
+model/corpus/scope/limits SAME, identical citation presentation in both arms, noAgent/
+noJudge/nofull33. Check selected tasks are non-Agent and all grant subcaps BEFORE restore
+or admissions. Judge final correctness/aspects/ownClaimSupport/missingcitation/positive
+regression/runtime/cost, record pre-generation divergences, no isolatedcausalclaim if
+Interpreter/Pack differ. Reject if no substantive benefit; do not iterate endless prompts.
+Missing evidence supply and Interpreter origin/extrafield contracts remain separate
+unfixed ownership. Eventually only genuine ready frozen candidate receives full33
+certification; no pilot-cap workaround. Human0/TestNOT_RUN/releaseNO_GO unchanged.
+
+## Historical checkpoint19 — storage and lean baseline delivery
 
 Checkpoint19 overrides counts/delivery/next-action entries below. Goal ACTIVE/NO_GO,
 same grant/gates/Test boundary. User explicitly authorized exact verified redundant

@@ -427,8 +427,8 @@ def main():
     )
     parser.add_argument(
         "--interpretation-contract",
-        choices=("relevance-v10", "relevance-v12"),
-        help="Explicit prompt-only control on the unchanged navigation-v7 profile.",
+        choices=("relevance-v10", "relevance-v12", "relevance-mode-v1"),
+        help="Explicit Interpreter contract control on the unchanged navigation-v7 profile.",
     )
     parser.add_argument(
         "--answer-prompt",

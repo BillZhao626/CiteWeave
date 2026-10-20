@@ -354,6 +354,7 @@ class ProductionRuntime:
                     "relevance-v10",
                     "relevance-v11",
                     "relevance-v12",
+                    "relevance-mode-v1",
                 }:
                     from citeweave.navigation_catalogue import load_navigation_catalogue
 

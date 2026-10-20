@@ -1,3 +1,50 @@
+# CURRENT — explicit mode contract prepared / official3GPP local acquisition (2026-10-20)
+
+Checkpoint29 overrides28 for preparation, not paid totals. Newoptinrelevance-mode-v1
+uses request independent/contextual/clarify union; origins/correctiontargets derive
+sources, no repeatedunusedsourcechoice. independent requiredshift|continue retains
+current-onlycorrection/replaces; current+mixed competingambiguity preserved.
+Oldcontracts/defaults unchanged; no automaticlegacyrawconversion. Independentreview
+found currentcandidateomission/defaultrelation; bothfixed beforefreeze.35newtests,
+gates33all9PASS1940backend495excluded(2protectedreaders)74frontend2warnings;737input
+hashes unchangedthroughout. Gate32 priorPASS retainedbutNOTfinalidentity.15actual
+contexts newSchema/systemonly, max38956wire41004input<=65536/100000/output2048;
+oldv10/v12actualpayload/validationunchanged. ADR86. ActualnewmodeModel/RunNOT_RUN.
+
+Root audit25 still201logical508gen90Judge568COMPLETE30KNS48pilot45.419890CNYreserved,
+notinvoice; no newpaid sincepair21. Lean165bde948d3/29931429bytes unchanged. Human0/
+TestNOT_RUN/no reask/GoalACTIVE/NO_GO. Lastfull33develop14 30/33legal/GateFAIL.
+NextfreezeONEsame3multi v10/mode-v1 realcomparison ONLYnewInterpretercontractbundle,
+max6logical36gen0Judge0pilot/noretries; allsubcaps/time/disk/freshenv16root2/model/
+DB0index0/historical39stoppedidentity beforeeacharm. No unstablefull33/Agentrelabel.
+
+Userexplicitlyauthorizedautonomousboundedpublic3GPPdiscovery/download/localparse,
+NOTexternalmodelbody/redistribution. OfficialPortal/archive/ETSI highest38.212=19.4.0
+Rel19; selected18.5/18.8/19.4 plus12RAN1archives=15researchdocs. Additionalofficial
+19.4Wordformatprobe means16actualoriginalcontainers,62832439bytes<150MB; counttruthful.
+Official125/126/126bis cataloguerows1691/1774/1832; onlyselectedfilesdownloaded.
+12RAN1: Intel4539/reports5181+6971/moderator6915+8752/Qualcomm8414/Nokia7058/
+NVIDIA8170->8620/AccelerComm8142/Huawei7461+8712. MiddleHuawei8659existsmetadataonly,
+no inventedcompletechain. AllTDoc IDs R1-26 prefix. URL/title/submitter/status/version/
+date/SHA/path/CRC identitieslocal. Reportaboutpreviousmeetingvs submissionmeeting
+separate; approved/noted is notblankettechnicalconsensus.6GRproposals notNRnormative.
+
+All3PDF nativeparse rejectsunsupported_glyph_to_codepoint_mapping;21564/21565/23864
+unmappedCIDliterals/firstPDF30/Type3missingToUnicode, no guessedrecovery.3rawPDF+
+~47MBglyphgzip keptlocal. OfficialWordprobe34580paragraphs321tables3222OMML local,
+NOTProductDOCXsupport/nophysicalPDFcitationgeometry. RANlocal20uniqueparsedmembers+
+1dedup+1AppleDoubleauxnotDOCX, NOTproductingestion/READY/semantics. No sourcebody/
+formula/tableoutbound. No3GPPactualRun/answer/score;12slots48aspects source/Goldbinding
+pending. Local manifests transfer-acquisition-01 and transfer-preparation-01.
+
+Subagents laterhitusageerrors; rootusage readordinaryAllowedTRUE, files/processes
+verifiednoactivehelper/restart. No goal/grant reset. Latestdownload/parse authority
+acquisition-verification-01.json; newer3GPP/causal evidence NOTinside sealedlean165.
+Next compactdelta onlymetadatalocalrefs, no protectedbody. RFCfixcontinues; transfer
+exposes format/locator/authority risks, doesnotlowerGO. Do notaskmanualdownloads.
+
+# Historical checkpoint28 — realreference21 rejected
+
 # CURRENT — reference21 rejected / lean165 delivered / transfer preparation (2026-10-20)
 
 Checkpoint28 overrides27 for actual execution, budget and resources. Frozen0a9ef72/

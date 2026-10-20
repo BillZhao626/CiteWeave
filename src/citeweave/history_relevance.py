@@ -8,10 +8,10 @@ import json
 import logging
 import os
 from hashlib import sha256
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, model_validator
 
 from citeweave.catalog import fingerprint
 from citeweave.conversation_contract import (
@@ -22,6 +22,7 @@ from citeweave.conversation_contract import (
     Scope,
     SourceRef,
     StateEntry,
+    StateValue,
 )
 from citeweave.conversation_history import (
     MAX_BYTES,
@@ -43,7 +44,16 @@ from citeweave.conversation_interpretation import (
     interpret,
     selected_sources,
 )
-from citeweave.interpretation_format import FormatDraft, FormatFact, decode_format
+from citeweave.interpretation_format import (
+    CurrentOrigin,
+    FormatCorrection,
+    FormatDraft,
+    FormatFact,
+    HistoryOrigin,
+    Mention,
+    StateOrigin,
+    decode_format,
+)
 from citeweave.interpretation_response import record_interpretation_failure
 from citeweave.navigation_contract import NavigationRoute, NavigationSelection
 from citeweave.settings import ROOT, settings
@@ -95,8 +105,141 @@ class RelevanceRouteOnlyDraft(RelevanceTurnDraft):
     navigation_queries: tuple[NavigationRoute, ...] = Field(max_length=3)
 
 
+class ModeCurrentFact(FormatFact):
+    origin: CurrentOrigin
+
+
+class ModeInheritedFact(FormatFact):
+    origin: Annotated[HistoryOrigin | StateOrigin, Field(discriminator="type")]
+
+
+class ModeBinding(DurableDTO):
+    fact: ModeInheritedFact
+    # An absent mention means a direct contextual fact, not a resolved reference.
+    mention: Mention | None = None
+
+
+class IndependentRequest(DurableDTO):
+    mode: Literal["independent"]
+    # Query inheritance and conversation-state transition are distinct. A
+    # current-only correction may continue the context without borrowing facts.
+    relation: Literal["shift", "continue"]
+    current_facts: tuple[ModeCurrentFact, ...] = ()
+    put: tuple[StateValue, ...] = ()
+    corrections: tuple[FormatCorrection, ...] = ()
+    navigation_queries: tuple[NavigationRoute, ...] = Field(default=(), max_length=3)
+
+
+class ContextualRequest(DurableDTO):
+    mode: Literal["contextual"]
+    relation: Literal["continue", "return"]
+    bindings: tuple[ModeBinding, ...] = Field(min_length=1)
+    current_facts: tuple[ModeCurrentFact, ...] = ()
+    put: tuple[StateValue, ...] = ()
+    corrections: tuple[FormatCorrection, ...] = ()
+    navigation_queries: tuple[NavigationRoute, ...] = Field(default=(), max_length=3)
+
+
+class IntentAmbiguity(DurableDTO):
+    reason: Literal["unresolved_intent"]
+
+
+class MissingReferenceAmbiguity(DurableDTO):
+    reason: Literal["unresolved_reference"]
+    mention: Mention
+
+
+class CompetingReferenceAmbiguity(DurableDTO):
+    reason: Literal["multiple_candidates"]
+    mention: Mention
+    candidates: tuple[ModeCurrentFact | ModeInheritedFact, ...] = Field(min_length=2)
+
+    @model_validator(mode="after")
+    def distinct_candidates(self):
+        if len(set(self.candidates)) < 2:
+            raise ValueError("distinct_reference_candidates_required")
+        return self
+
+
+class PendingAmbiguity(DurableDTO):
+    reason: Literal["pending_ambiguity"]
+
+
+class ClarifyRequest(DurableDTO):
+    mode: Literal["clarify"]
+    ambiguities: tuple[
+        Annotated[
+            IntentAmbiguity | MissingReferenceAmbiguity | CompetingReferenceAmbiguity | PendingAmbiguity,
+            Field(discriminator="reason"),
+        ],
+        ...,
+    ] = Field(min_length=1)
+
+
+class RelevanceModeDraft(DurableDTO):
+    turn_task: ModeCurrentFact
+    request: Annotated[IndependentRequest | ContextualRequest | ClarifyRequest, Field(discriminator="mode")]
+
+    def legacy_draft(self, candidates):
+        """Versioned representation conversion, never repair a legacy raw reply."""
+        request = self.request
+        facts, references, ambiguities, corrections, put, navigation = [], [], [], [], [], []
+        if isinstance(request, IndependentRequest):
+            relation, dependency = request.relation, "none"
+            facts = list(request.current_facts)
+            put, corrections, navigation = request.put, request.corrections, request.navigation_queries
+        elif isinstance(request, ContextualRequest):
+            relation, dependency = request.relation, "required"
+            facts = list(request.current_facts)
+            for binding in request.bindings:
+                if binding.mention is None:
+                    facts.append(binding.fact)
+                else:
+                    references.append(dict(mention=binding.mention, candidates=(binding.fact,)))
+            put, corrections, navigation = request.put, request.corrections, request.navigation_queries
+        else:
+            relation, dependency = "continue", "unresolved"
+            active_pending = any(
+                e.active and e.item.kind == "ambiguity" for e in candidates.history.state_projection
+            )
+            for ambiguity in request.ambiguities:
+                if isinstance(ambiguity, PendingAmbiguity) and not active_pending:
+                    raise CoreConflict("interpretation_pending_ambiguity_unavailable")
+                ambiguities.append(ambiguity.model_dump(mode="json"))
+        origins = {
+            f.origin.source
+            for f in (*facts, *(f for reference in references for f in reference["candidates"]))
+            if f.origin.type != "current"
+        }
+        if isinstance(request, ClarifyRequest):
+            origins.update(
+                f.origin.source
+                for ambiguity in request.ambiguities
+                for f in getattr(ambiguity, "candidates", ())
+                if f.origin.type != "current"
+            )
+        items = {e.item.id: e for e in candidates.history.state_projection}
+        origins.update(items[c.item_id].introduced_by for c in corrections if c.item_id in items)
+        return RelevanceRouteOnlyDraft.model_validate(
+            dict(
+                turn_task=self.turn_task,
+                topic_relation=relation,
+                dependency=dependency,
+                relevant_sources=sorted(origins, key=lambda r: (r.acceptance_id, r.turn_id)),
+                facts=facts,
+                references=references,
+                ambiguities=ambiguities,
+                put=put,
+                corrections=corrections,
+                navigation_queries=navigation,
+            )
+        )
+
+
 def response_type():
     contract = settings().interpretation_contract
+    if contract == "relevance-mode-v1":
+        return RelevanceModeDraft
     if contract in {"relevance-v10", "relevance-v11", "relevance-v12"}:
         return RelevanceRouteOnlyDraft
     if contract in {"relevance-v8", "relevance-v9"}:
@@ -203,6 +346,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v10",
         "relevance-v11",
         "relevance-v12",
+        "relevance-mode-v1",
     }:
         value["identity_namespaces"] = dict(
             active_correction_item_ids=[str(e.item.id) for e in payload.working_state if e.active],
@@ -227,6 +371,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
             "relevance-v10",
             "relevance-v11",
             "relevance-v12",
+            "relevance-mode-v1",
         }:
             value["task_contract"]["current_instruction_field"] = "turn_task"
             value["task_contract"]["contextual_task_facts_keep_legacy_conflict_guard"] = True
@@ -240,6 +385,7 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         "relevance-v10",
         "relevance-v11",
         "relevance-v12",
+        "relevance-mode-v1",
     }:
         catalogue = []
         for group in payload.groups:
@@ -276,23 +422,36 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         value["history_fact_catalogue"] = catalogue
         # Prompt Schema constrains literal typed origins; semantic validation is
         # still authoritative even when a provider ignores the supplied Schema.
-        value["output_schema"]["$defs"]["FormatFact"]["allOf"] = [
-            {
-                "anyOf": [
-                    {"properties": {"origin": {"properties": {"type": {"const": "current"}}}}},
-                    *(
-                        {"properties": {key: {"const": fact[key]} for key in ("kind", "value", "origin")}}
-                        for fact in catalogue
-                    ),
-                ]
-            }
+        historical_choices = [
+            {"properties": {key: {"const": fact[key]} for key in ("kind", "value", "origin")}}
+            for fact in catalogue
         ]
+        definitions = value["output_schema"]["$defs"]
+        if settings().interpretation_contract == "relevance-mode-v1":
+            definitions["ModeInheritedFact"]["allOf"] = [
+                {"anyOf": historical_choices} if historical_choices else {"not": {}}
+            ]
+            if not historical_choices:
+                # The typed catalogue has no fact the contextual branch could
+                # legally bind. This is a capability restriction, not a guess
+                # about the question's natural-language self-containedness.
+                definitions["ContextualRequest"]["not"] = {}
+        else:
+            definitions["FormatFact"]["allOf"] = [
+                {
+                    "anyOf": [
+                        {"properties": {"origin": {"properties": {"type": {"const": "current"}}}}},
+                        *historical_choices,
+                    ]
+                }
+            ]
     if settings().interpretation_contract in {
         "relevance-v8",
         "relevance-v9",
         "relevance-v10",
         "relevance-v11",
         "relevance-v12",
+        "relevance-mode-v1",
     }:
         if navigation is None or navigation.scope != context.request.scope:
             raise CoreConflict("navigation_catalogue_required")
@@ -325,6 +484,9 @@ def resolve_response(
             wire = response_type().model_validate_json(raw)
         except ValidationError as exc:
             raise CoreConflict("interpretation_format_schema") from exc
+        declared_wire = wire
+        if isinstance(wire, RelevanceModeDraft):
+            wire = wire.legacy_draft(candidates)
         chosen = set(wire.relevant_sources)
         if len(chosen) != len(wire.relevant_sources):
             raise CoreConflict("interpretation_relevance_duplicate_source")
@@ -409,7 +571,7 @@ def resolve_response(
             }
             if not chosen <= origins | validated_corrections:
                 raise CoreConflict("interpretation_relevance_origin_conflict")
-        return final_context, draft, wire
+        return final_context, draft, declared_wire
     except ValueError as exc:
         record_interpretation_failure(raw, run_id=run_id, exc=exc)
         raise

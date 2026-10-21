@@ -32,6 +32,7 @@ def composed_rerank_query(model, original, focused):
 
 def retrieve_units(retriever, question, children, binding_spent, *, binding_components_ms=None):
     repository, model = retriever.repository, retriever.model
+    binding_budget_ms = getattr(retriever, "binding_budget_ms", 2000)
     started = time.monotonic()
     material_children = children
     if getattr(retriever, "version_blend", False):
@@ -94,8 +95,8 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                 atoms_route_units=atoms_route_units_spent * 1000,
             ),
             binding_spent_ms=binding_spent * 1000,
-            binding_budget_ms=2000,
-            binding_remaining_ms=(2 - binding_spent) * 1000,
+            binding_budget_ms=binding_budget_ms,
+            binding_remaining_ms=binding_budget_ms - binding_spent * 1000,
         ),
     ):
         for observation, units in zip(retriever.route_observations, proposals, strict=True):
@@ -161,6 +162,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
     units = list(all_units.values())
     derived = unit_children(units, children)
     unique_anchors = getattr(retriever, "unique_anchor_units", False)
+    anchor_limit = getattr(retriever, "anchor_limit", 6)
     if unique_anchors:
         for identity, child in derived.items():
             child["selection_anchor_id"] = all_units[identity]["anchor_child_id"]
@@ -178,7 +180,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
 
         selector = select_seed_batched
     with (
-        bounded_stage(2 - binding_spent),
+        bounded_stage(binding_budget_ms / 1000 - binding_spent),
         stage("navigation_unit_pack", seed_limit=12 if unique_anchors else 6),
     ):
         chunks, retriever.pack = selector(
@@ -190,7 +192,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             parent_expansion=False,
             seed_atoms=material,
             seed_limit=12 if unique_anchors else 6,
-            seed_anchor_limit=6 if unique_anchors else None,
+            seed_anchor_limit=anchor_limit if unique_anchors else None,
         )
         bind_unit_pack(retriever.pack, units, children)
         if getattr(retriever, "source_lists", False):
@@ -212,12 +214,12 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                 )
             )
         if unique_anchors:
-            if len(retriever.pack.seed_child_ids) > 6:
+            if len(retriever.pack.seed_child_ids) > anchor_limit:
                 raise ValueError("navigation_actual_anchor_limit")
             retriever.pack.decisions.append(
                 dict(
                     reason="navigation_unique_anchor_selection_v1",
-                    actual_anchor_limit=6,
+                    actual_anchor_limit=anchor_limit,
                     derived_unit_limit=12,
                     actual_anchor_ids=list(retriever.pack.seed_child_ids),
                     boundary="More complete units may share existing actual published children; unchanged seed/final atom, byte and token budgets",
@@ -264,7 +266,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                 else "navigation-physical-units-v1"
             )
             + (
-                "; per-query BGE original+route; rank round robin; <=12whole units over <=6actual anchors under unchanged byte/token budgets"
+                f"; per-query BGE original+route; rank round robin; <=12whole units over <={anchor_limit}actual anchors under unchanged byte/token budgets"
                 if unique_anchors
                 else "; per-query BGE original+route; rank round robin; <=6whole units under unchanged byte/token budgets"
             ),

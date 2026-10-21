@@ -94,6 +94,26 @@ def test_seventh_actual_anchor_is_still_rejected_even_with_unit_count_headroom()
     assert "u6" not in pack.seed_child_ids and "u13" not in pack.seed_child_ids
 
 
+def test_explicit_eight_anchors_keep_the_eighth_rule_without_expanding_token_budget():
+    ordered, candidates, children, repo, atoms = fixture(count=12, anchors=9)
+    _, pack = select_evidence(
+        ordered,
+        candidates,
+        children,
+        repo,
+        Counter(),
+        seed_atoms=atoms,
+        parent_expansion=False,
+        seed_limit=12,
+        seed_anchor_limit=8,
+    )
+    assert "u7" in pack.seed_child_ids and "u8" not in pack.seed_child_ids
+    assert candidates["u8"].selection_reason == "unique_anchor_count_limit"
+    assert len({children[i]["selection_anchor_id"] for i in pack.seed_child_ids}) == 8
+    assert pack.seed_chars <= 3200 and pack.seed_tokens <= 1024
+    assert pack.serialized_chars <= 6400 and pack.serialized_tokens <= 2048
+
+
 def test_atom_and_byte_limits_cannot_be_bypassed_by_fewer_real_anchors():
     ordered, candidates, children, repo, atoms = fixture(count=12, anchors=1, size=600)
     _, pack = select_evidence(

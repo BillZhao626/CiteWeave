@@ -8,7 +8,7 @@ from test_navigation_version_blend import fixture_retriever
 import citeweave.navigation_retrieval as navigation
 import citeweave.navigation_unit_retrieval as units
 from citeweave.evaluation.foundation.live_observation import LocalStageObservation
-from citeweave.trace import current_trace
+from citeweave.trace import bounded_stage, current_trace, network_timeout, stage_deadline
 
 
 class PackEntered(Exception):
@@ -98,3 +98,30 @@ def test_navigation_passes_measured_components_without_extra_clock_samples(monke
     assert components == dict(builds_members=125.0, children_identity=375.0)
     with pytest.raises(StopIteration):
         next(ticks)
+
+
+@pytest.mark.parametrize("budget,expected", [(2000, TimeoutError), (5000, PackEntered)])
+def test_opt_in_budget_reaches_pack_after_real_observed_two_second_boundary(monkeypatch, budget, expected):
+    ticks = iter([10.0, 10.3])
+    monkeypatch.setattr(units, "time", NS(monotonic=lambda: next(ticks)))
+    monkeypatch.setattr(units, "select_evidence", lambda *a, **kw: (_ for _ in ()).throw(PackEntered()))
+    retriever = NS(
+        repository=NS(atoms=lambda ids: {}), model=object(), route_observations=[], binding_budget_ms=budget
+    )
+    with pytest.raises(expected):
+        units.retrieve_units(retriever, "budget boundary", {}, 2.1)
+
+
+def test_longer_local_binding_never_extends_outer_run_deadline(monkeypatch):
+    import citeweave.trace as trace
+
+    now = [10.0]
+    monkeypatch.setattr(trace, "time", NS(monotonic=lambda: now[0]))
+    token = stage_deadline.set(10.2)
+    try:
+        with pytest.raises(TimeoutError), bounded_stage(5):
+            assert stage_deadline.get() == 10.2
+            now[0] = 10.3
+            network_timeout(2)
+    finally:
+        stage_deadline.reset(token)

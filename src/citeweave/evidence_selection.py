@@ -158,7 +158,7 @@ def select_evidence(
     if seed_anchor_limit is not None:
         if (
             type(seed_anchor_limit) is not int
-            or not 1 <= seed_anchor_limit <= 6
+            or seed_anchor_limit not in {1, 2, 3, 4, 5, 6, 8}
             or parent_expansion
             or seed_limit is None
         ):

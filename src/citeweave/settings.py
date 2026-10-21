@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     structural_navigation_batch_seed_counts: bool = False
     structural_navigation_direct_atom_json: bool = False
     structural_navigation_source_lists: bool = False
+    structural_navigation_binding_ms: Literal[2000, 5000] = 2000
+    structural_navigation_anchor_limit: Literal[6, 8] = 6
+    interpretation_fact_selection: bool = False
     conversation_clarification_profile: Literal[
         "strict-v1", "provenance-and-payload-v2", "validated-provenance-v3"
     ] = "strict-v1"

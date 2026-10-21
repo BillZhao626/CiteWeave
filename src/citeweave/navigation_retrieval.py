@@ -104,6 +104,8 @@ class NavigationRetriever:
         batch_seed_counts=False,
         direct_atom_json=False,
         source_lists=False,
+        binding_budget_ms=2000,
+        anchor_limit=6,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -121,6 +123,15 @@ class NavigationRetriever:
         if type(source_lists) is not bool or (source_lists and not (unit_profile and conjunct_lists)):
             raise ValueError("source_lists_require_explicit_conjunct_units")
         self.source_lists = source_lists
+        if type(binding_budget_ms) is not int or binding_budget_ms not in {2000, 5000}:
+            raise ValueError("explicit_navigation_binding_budget")
+        if (
+            type(anchor_limit) is not int
+            or anchor_limit not in {6, 8}
+            or (anchor_limit != 6 and not unique_anchor_units)
+        ):
+            raise ValueError("explicit_navigation_anchor_limit")
+        self.binding_budget_ms, self.anchor_limit = binding_budget_ms, anchor_limit
         if type(unique_anchor_units) is not bool or (unique_anchor_units and not unit_profile):
             raise ValueError("unique_anchor_units_require_explicit_unit_profile")
         self.unique_anchor_units = unique_anchor_units
@@ -331,7 +342,7 @@ class NavigationRetriever:
                 )
                 for i in pool
             }
-            with bounded_stage(2 - binding_spent):
+            with bounded_stage(self.binding_budget_ms / 1000 - binding_spent):
                 chunks, self.pack = select_evidence(
                     self.selection_order,
                     candidates,

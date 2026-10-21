@@ -70,6 +70,8 @@ class StructuralEvidenceRetriever:
                 batch_seed_counts=settings().structural_navigation_batch_seed_counts,
                 direct_atom_json=settings().structural_navigation_direct_atom_json,
                 source_lists=settings().structural_navigation_source_lists,
+                binding_budget_ms=settings().structural_navigation_binding_ms,
+                anchor_limit=settings().structural_navigation_anchor_limit,
             )
             plan = None
             actual_query = query
@@ -105,7 +107,16 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
         or {b.version_id for b in snapshot.bindings} != {str(v) for v in scope.version_ids}
         or len(snapshot.bindings) != len(scope.version_ids)
         or len(result.evidence_pack.spans) > 96
-        or len(result.evidence_pack.seed_child_ids) > 6
+        or len(result.evidence_pack.seed_child_ids) > 8
+        or (
+            len(result.evidence_pack.seed_child_ids) > 6
+            and not any(
+                d.get("reason") == "navigation_unique_anchor_selection_v1"
+                and d.get("actual_anchor_limit") == 8
+                and d.get("actual_anchor_ids") == result.evidence_pack.seed_child_ids
+                for d in result.evidence_pack.decisions
+            )
+        )
     ):
         raise CoreConflict("documentary_scope_or_pack_conflict")
     versions = {

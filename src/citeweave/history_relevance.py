@@ -481,6 +481,12 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         value["output_schema"]["$defs"]["NavigationRoute"]["properties"]["alias"]["enum"] = [
             n.alias for n in navigation.nodes
         ]
+    if settings().interpretation_fact_selection:
+        from citeweave.history_fact_selection import offer_selection
+
+        if settings().interpretation_contract != "relevance-v10":
+            raise CoreConflict("interpretation_fact_selection_requires_v10")
+        offer_selection(value)
     return [
         {
             "role": "system",
@@ -499,9 +505,16 @@ def resolve_response(
     navigation=None,
     clarification_profile="strict-v1",
 ):
+    original_raw = raw
     try:
         recover_clarification = clarification_recovery_enabled(clarification_profile)
-        candidates.validate_for(context)
+        payload = candidates.validate_for(context)
+        if settings().interpretation_fact_selection:
+            from citeweave.history_fact_selection import materialize_selection
+
+            if settings().interpretation_contract != "relevance-v10":
+                raise CoreConflict("interpretation_fact_selection_requires_v10")
+            raw = materialize_selection(raw, payload)
         try:
             wire = response_type().model_validate_json(raw)
         except ValidationError as exc:
@@ -595,7 +608,7 @@ def resolve_response(
                 raise CoreConflict("interpretation_relevance_origin_conflict")
         return final_context, draft, declared_wire
     except ValueError as exc:
-        record_interpretation_failure(raw, run_id=run_id, exc=exc)
+        record_interpretation_failure(original_raw, run_id=run_id, exc=exc)
         raise
 
 

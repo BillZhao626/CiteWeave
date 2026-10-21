@@ -490,7 +490,18 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
     return [
         {
             "role": "system",
-            "content": (ROOT / "prompts" / prompt_name).read_text("utf8"),
+            "content": (ROOT / "prompts" / prompt_name).read_text("utf8")
+            + (
+                "\n\nFact selection wire interface: the preceding kind/value/origin rules describe the "
+                "application-materialized facts. In this interface ONLY, each non-current fact in facts or "
+                'reference/ambiguity candidates MUST instead be exactly {"fact_id":"offered F-id"} from '
+                "history_fact_choices. The application supplies that exact fact, then applies ALL original "
+                "provenance and state guards. Current facts and turn_task retain the original complete "
+                "kind/value/current-origin form. No changes to correction IDs, relevant_sources, dependency, "
+                "ambiguity, return or navigation semantics. Follow the supplied output_schema."
+                if settings().interpretation_fact_selection
+                else ""
+            ),
         },
         {"role": "user", "content": json.dumps(value, ensure_ascii=False, separators=(",", ":"))},
     ]

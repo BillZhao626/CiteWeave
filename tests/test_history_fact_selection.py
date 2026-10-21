@@ -131,3 +131,25 @@ def test_offered_table_is_the_exact_typed_catalogue_not_audit_or_action_text():
     offer_selection(value)
     assert [{k: v for k, v in f.items() if k != "fact_id"} for f in value["history_fact_choices"]] == original
     assert not any(f["value"] == "Is Device B failing?" for f in value["history_fact_choices"])
+
+
+def test_real_v10_messages_align_system_wire_with_selection_schema(monkeypatch):
+    from conversation_evidence_fixtures import Fixture
+    from test_navigation_query import catalogue
+
+    from citeweave.history_relevance import candidate_messages
+
+    _, context, candidates = sample()
+    navigation = catalogue(Fixture(uuid4(), context.request.scope))
+    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v10")
+    before = candidate_messages(context, candidates, navigation=navigation)
+    monkeypatch.setattr(settings(), "interpretation_fact_selection", True)
+    after = candidate_messages(context, candidates, navigation=navigation)
+    old, new = json.loads(before[1]["content"]), json.loads(after[1]["content"])
+    assert after[0]["content"].startswith(before[0]["content"])
+    assert "application-materialized facts" in after[0]["content"]
+    assert new["candidate_history"] == old["candidate_history"]
+    assert new["identity_namespaces"] == old["identity_namespaces"]
+    assert [
+        dict(kind=f["kind"], value=f["value"], origin=f["origin"]) for f in new["history_fact_choices"]
+    ] == old["history_fact_catalogue"]

@@ -39,3 +39,19 @@ limits, UNKNOWN stops, wrong manifest/class, two-cohort bounds and current-outpu
 selection. Existing Agent tests exercise the unchanged default path. Actual
 full-cohort execution and formal Human/Test gates remain pending until receipts
 exist; this ADR is not release approval.
+
+## Owner-authorized independent UNKNOWN isolation (2026-10-21)
+
+The Owner replaced the release campaign's global UNKNOWN stop with isolation of
+the uncertain request. A separate amendment binds the original Grant and the new
+Owner instruction; original grants and append-only ledger rows remain intact.
+New independent task/call identities may proceed with every historical reserve
+still charged. An UNKNOWN call, its task, or its exact request body cannot be
+resent under another ID. Active RESERVED/DISPATCHED work still blocks admission;
+all original expiry, money, token, task and exhausted Agent-pilot caps still run.
+Without this explicit amendment, historical campaigns retain the old global stop.
+
+The harness uses the same budget admission check rather than duplicating the old
+global-UNKNOWN condition. Closed-loop prefixes still require actual Acceptance.
+Resetting the uncertain call, releasing its reserve or creating a new budget were
+rejected. No database migration, new funds, Human/Test authority or GO change.

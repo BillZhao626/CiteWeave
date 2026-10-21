@@ -69,6 +69,8 @@ class RecoveryCampaignGrant(CampaignGrant):
 
 
 class CampaignBudget:
+    independent_unknown_enabled = False
+
     def __init__(self, root: Path, grant: CampaignGrant):
         self.root, self.grant = root.resolve(), grant
         if self.root != grant.journal_directory.resolve():
@@ -161,8 +163,7 @@ class CampaignBudget:
             self.check_reservation(rows, task_id=task_id, judge=judge)
             if call_id in states:
                 raise BudgetBlocked("campaign_duplicate_call")
-            if any(v in {"RESERVED", "DISPATCHED", "UNKNOWN"} for v in states.values()):
-                raise BudgetBlocked("campaign_previous_outcome_unresolved")
+            self.check_unresolved(rows, task_id=task_id, request_sha256=request_sha256)
             if datetime.now(timezone.utc) >= self.grant.expires_at:
                 raise BudgetBlocked("campaign_authorization_expired")
             reservations = [r for r in rows if r["kind"] == "RESERVED"]
@@ -209,6 +210,19 @@ class CampaignBudget:
 
     def check_reservation(self, rows, *, task_id, judge):
         """Optional narrower admission checks, inside the same durable lock."""
+
+    def check_unresolved(self, rows, *, task_id=None, request_sha256=None):
+        """Historical campaigns keep their original global unresolved gate."""
+        if any(v in {"RESERVED", "DISPATCHED", "UNKNOWN"} for v in self._states(rows).values()):
+            raise BudgetBlocked("campaign_previous_outcome_unresolved")
+
+    def require_dispatchable(self):
+        """Check current expiry and unresolved work without reserving a request."""
+        with self._locked():
+            rows = self._rows()
+            if datetime.now(timezone.utc) >= self.grant.expires_at:
+                raise BudgetBlocked("campaign_authorization_expired")
+            self.check_unresolved(rows)
 
     def transition(self, call_id, state, *, response_sha256=None, usage=None, error_code=None):
         allowed = {

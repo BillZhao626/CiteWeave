@@ -816,7 +816,9 @@ def campaign(
                 group.write("logical-result", row)
                 rows.append(row)
             summary = budget.summary()
-            if any(s in {"RESERVED", "DISPATCHED", "UNKNOWN"} for s in summary["states"].values()):
+            try:
+                budget.require_dispatchable()
+            except BudgetBlocked:
                 stop = "existing_campaign_unresolved_transport_guard"
             print("LOGICAL", arm, cid, row["status"], "requests", summary["rag_calls"], flush=True)
             if len(rows) == 8:

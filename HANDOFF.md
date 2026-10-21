@@ -1,3 +1,21 @@
+# CURRENT — Owner-authorized independent E2E30 preparation (2026-10-21)
+
+Owner explicitly replaces global UNKNOWN lock with independent-request isolation.
+Original Grant and journal unchanged; budget/unknown-isolation-authorization.json
+binds new Owner section2 to same Grant. UNKNOWN old call72aed... stays reserved;
+its call/task/body cannot be resent. Live RESERVED/DISPATCHED still block. Old
+campaigns without amendment keep old policy. Public require_dispatchable() is
+used by resource/harness gates; dependent prefix Acceptance is still mandatory.
+One actual preflight:240logical594gen90Judge/51.414731CNYreserved; expiry
+2026-10-24T04:20:21.902071Z valid; Agentpilot48/48 used/Pro8 used. No reset.
+Existing env19 root2/model restored, old39stopped/27volumes/emptyDB+index verified.
+Next fixed pair: TCP zero-window + cache must-understand MULTI and H3 0RTT RAG
+PASS protection, baseline/fact-ID candidate, only fact-selection differs;
+read35/binding5000/sourceOFF/anchors6/v10/old answerPrompt common. Maximum
+6newlogical28Flashgen0AgentJudgePro, <=6calls/logical. Unique newphase identities,
+no old QUIC replay. quality30/plan+child/terminal receipts are live authority;
+never restart a launched phase. No ZIP/large report/full33/default promotion.
+
 # CURRENT — Local HTTP wait repair; original paid lock retained (2026-10-21)
 
 Owner confirms no Provider report path exists; do not wait for/re-request manual

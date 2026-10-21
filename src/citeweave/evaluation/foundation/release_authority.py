@@ -4,11 +4,13 @@ One grant and hash-chained journal cover every candidate and reconnection.
 Logical admissions and request reservations share the same exclusive lock.
 """
 
-from datetime import timedelta
+import hashlib
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from citeweave.evaluation.foundation.contracts import digest
 from citeweave.evaluation.foundation.e2_budget import BudgetBlocked, CampaignBudget, CampaignGrant
 
 
@@ -29,8 +31,61 @@ class ReleaseQualityGrant(CampaignGrant):
         return self
 
 
+class UnknownIsolationAuthorization(BaseModel):
+    """Explicit amendment bound to the unchanged original grant, not new funds."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    revision: Literal["independent-unknown-v1"]
+    grant_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    owner_request_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    approved_at: AwareDatetime
+
+
 class ReleaseQualityBudget(CampaignBudget):
     active_case = None
+
+    @property
+    def independent_unknown_enabled(self):
+        path = self.root / "unknown-isolation-authorization.json"
+        if path.is_symlink() or path.is_junction():
+            raise BudgetBlocked("release_quality_unknown_authorization_unsafe")
+        if not path.exists():
+            return False
+        try:
+            amendment = UnknownIsolationAuthorization.model_validate_json(path.read_text("utf8"))
+            request = self.root / "unknown-isolation-owner-request.txt"
+            if request.is_symlink() or request.is_junction():
+                raise ValueError("authorization_source_unsafe")
+            if (
+                amendment.grant_sha256 != digest(self.grant)
+                or amendment.owner_request_sha256 != hashlib.sha256(request.read_bytes()).hexdigest()
+                or amendment.owner_request_sha256 == self.grant.owner_request_sha256
+                or not self.grant.issued_at <= amendment.approved_at <= self.grant.expires_at
+                or amendment.approved_at > datetime.now(timezone.utc)
+            ):
+                raise ValueError("authorization_binding")
+        except (OSError, ValueError):
+            raise BudgetBlocked("release_quality_unknown_authorization_invalid") from None
+        return True
+
+    def check_unresolved(self, rows, *, task_id=None, request_sha256=None):
+        if not self.independent_unknown_enabled:
+            return super().check_unresolved(rows, task_id=task_id, request_sha256=request_sha256)
+        states = self._states(rows)
+        if any(state in {"RESERVED", "DISPATCHED"} for state in states.values()):
+            raise BudgetBlocked("campaign_previous_outcome_unresolved")
+        unknown = {identity for identity, state in states.items() if state == "UNKNOWN"}
+        if task_id is None and request_sha256 is None:
+            return
+        # A new call ID alone cannot turn an uncertain request into independent
+        # work. Preserve the original logical task and complete body identities.
+        if any(
+            row["kind"] == "RESERVED"
+            and row["call_id"] in unknown
+            and (row["task_id"] == task_id or row["request_sha256"] == request_sha256)
+            for row in rows
+        ):
+            raise BudgetBlocked("release_quality_unknown_request_replay")
 
     @staticmethod
     def _states(rows):

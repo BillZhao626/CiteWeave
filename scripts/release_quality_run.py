@@ -34,6 +34,7 @@ from citeweave.evaluation.foundation.binding_catalog import OwnedBindingCatalog
 from citeweave.evaluation.foundation.contracts import ArtifactRef, Rubric, Source, digest
 from citeweave.evaluation.foundation.database_safety import owned_database, require_owned_database
 from citeweave.evaluation.foundation.dataset_preparation import load_preparation
+from citeweave.evaluation.foundation.e2_budget import BudgetBlocked
 from citeweave.evaluation.foundation.hybrid import ReviewPlan
 from citeweave.evaluation.foundation.judge_partition import partition_plan
 from citeweave.evaluation.foundation.judge_slots import SlotJudgeProviderAdapter, slot_judge_request
@@ -367,7 +368,9 @@ def judge_reliability(data, rubric, store, budget, count, *, output_source=None)
                 stop = "known_not_sent_requires_local_diagnosis_no_retry"
         except Exception as exc:
             item.update(status="BLOCKED", error_class=type(exc).__name__, safe_reason=safe_error_code(exc))
-        if any(s in {"RESERVED", "DISPATCHED", "UNKNOWN"} for s in budget.summary()["states"].values()):
+        try:
+            budget.require_dispatchable()
+        except BudgetBlocked:
             stop = "unresolved_transport_no_redispatch"
         store.write("outcome-" + tid, item)
         print("SLOT_JUDGE", item["case_id"], item["status"], flush=True)

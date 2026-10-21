@@ -723,12 +723,18 @@ def execute_dataset(
         task, meta = tasks[task_id], metadata[task_id]
         previous = meta.get("previous_task_id")
         existing = store.root / f"execution-{task.id}.json"
-        unresolved = any(
-            v in {"RESERVED", "DISPATCHED", "UNKNOWN"} for v in budget.summary()["states"].values()
-        ) or any(
-            r["status"] == "UNKNOWN"
-            or any(p["state"] == "UNKNOWN" for p in r.get("provider_durable", {}).get("phases", ()))
-            for r in prior.values()
+        try:
+            budget.require_dispatchable()
+            unresolved = False
+        except BudgetBlocked:
+            unresolved = True
+        unresolved = unresolved or (
+            not budget.independent_unknown_enabled
+            and any(
+                r["status"] == "UNKNOWN"
+                or any(p["state"] == "UNKNOWN" for p in r.get("provider_durable", {}).get("phases", ()))
+                for r in prior.values()
+            )
         )
         if existing.exists():
             record = json.loads(existing.read_bytes())

@@ -1,7 +1,7 @@
 # ADR 0088: Opt-in source list boundary closure
 
-Status: implemented for deterministic validation only; default off; no final
-answer benefit or readiness for paid dispatch established.
+Status: REJECTED / CLOSED after the first bounded complete-Pack control. Default
+off; Champion retained; no paid answer dispatch, final answer benefit or promotion.
 
 ## Actual cause and alternatives
 
@@ -75,3 +75,46 @@ candidate. Local grouping recovery or fewer fragments is insufficient. Failure
 closes this candidate without prompt/format/admission variants or limit growth.
 The Champion, original Runs/Gold/Owner decisions, Human pending status and
 Independent Test boundary remain unchanged. No migration or API type change.
+
+## Actual bounded outcome (2026-10-21)
+
+The final implementation passed the exact25-atom native source witness with an
+explicit authoritative character map. Three frozen actual questions/routes were
+run with source_lists off/on, six local retrievals in total. Five completed and
+the H3 baseline hit the unchanged binding deadline; all104 local HTTP requests,
+including18 BGE requests, completed. No Provider, Interpreter, answer, Agent,
+Judge or product Run was created. The original budget journal is unchanged.
+
+Under identical current recall inputs, quota's complete four-atom rule entered
+the candidate Pack, versus only its last two atoms in the baseline. However,
+the expiry candidate dropped the previously selected complete Session State
+MUST-discard condition and open-connection obligation. Its existing whole unit
+was still derived but rejected at the final unique-anchor selection limit.
+This is protected evidence regression, not proof of a final answer regression;
+no new answer was generated. It is sufficient to reject the candidate before
+paid followup. The H3 failure cannot establish performance causality or a runtime
+win for the candidate. Historical recall differences are retained separately.
+
+Close this combined repair without raising limits, reviving closed fairness or
+admission strategies, or trying Prompt/representation variants. Keep the code
+default off as a reproducible rejected candidate. Source grouping improvement
+does not establish task coverage or semantic support. The authoritative ignored
+receipt is source-list28-outcome.json beside the complete six actual records.
+
+## Owner-authorized final capacity round (2026-10-21)
+
+The subsequent explicit Owner instruction authorized opt-in binding5000ms and
+anchor8, superseding the preceding round's configuration freeze. Defaults remain
+2000ms/6; outer Run/HTTP deadlines, token capacity and source validators unchanged.
+Six local controls completed; the capacity profile retained quota's complete
+predicate/list and all expiry guard atoms. Real RAG both3/3 ACCEPTED, but
+AI_PROVISIONAL full tasks1PASS2PARTIAL ->0PASS3PARTIAL; necessary aspects stayed
+7PASS1PARTIAL/8. Quota gained successful-PUBREC reasoning and lost reconnect
+reset: the complete reset unit was recalled/scored but excluded by final unique
+anchor capacity. Expiry content remained, with citation/restriction regression.
+Actual first Interpreter inputs were identical but replies/routes differed;
+these results cannot isolate all effects to source grouping or anchor capacity.
+Reject and close this second/final same-root repair; retain Champion/defaults.
+No more capacity/Prompt variants, routine ZIP or full33 run. Full actual record is
+quality29/outcome.json in the ignored evaluation authority; no formal Human score.
+The separate fact-ID candidate was not dispatched after baseline Provider UNKNOWN.

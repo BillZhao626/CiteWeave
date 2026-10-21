@@ -1,4 +1,36 @@
-# CURRENT — history-input real pair closed / Champion retained / lean197 delivered (2026-10-21)
+# CURRENT — Outcome-first repair29 terminal, paid dispatch blocked (2026-10-21)
+
+本轮尚无真实质量净收益。Champion retained; all new defaults OFF; Goal ACTIVE,
+release NO_GO. Source9ce0bfa RAG pair and27ee9e3 fact-interface alignment committed.
+Local binding5000/anchor8/source-list control completed6/6; original outer Run,
+HTTP deadline, context capacity and source/financial validators remain unchanged.
+Current H3 both2000/5000 completed: stable timeout reduction NOT_DEMONSTRATED.
+Real RAG both3/3 ACCEPTED; AI_PROVISIONAL full task1PASS2PARTIAL ->0PASS3PARTIAL,
+required aspects both7PASS1PARTIAL/8. Quota success-PUBREC gained, reconnect reset
+lost at final unique_anchor_count_limit despite complete recalled/BGE unit;
+expiry content preserved but citation/restriction regressed. First entire
+Interpreter inputs equal, responses/routes differ: no isolated causal claim.
+MQTT second/final root round REJECTED/CLOSED; no further capacity/Prompt variants.
+Fact-ID seam exact existing typed facts + original validators, default OFF;
+real candidate NOT_RUN, baseline first QUIC generation timed out25.845s after
+retrieval. Call72aed64aca725b70a17e20b27b05e8ed UNKNOWN, response0/ID+usage absent.
+Original guard prohibits new paid dispatch; no resend/reclassification/reset.
+TCP/cache baseline NOT_RUN; all3 fact candidates NOT_RUN. Provider completion/
+fee proof needed; one question pending, no repeated Human/Test staffing request.
+Actual root240logical594gen90Judge/653COMPLETE30KNS1UNKNOWN;51.414731CNYreserved
+NOTinvoice. Same200CNY/500logical/1200gen/200Judge/expiry2026-10-24T04:20:21Z;
+Agentpilot48/48 and Pro8 allowance USED. No current paid/local work.
+Authority: quality29/outcome.json + original ledger + phase terminal/cleanup
+receipts. quality29/resource-final.json: owned DB0/index0/model listener0,
+all41 containers stopped,27 volumes and historical resources retained.
+Latest full33 remains develop14 legal30/33, AI11P13PARTIAL7FAIL2UNSURE;
+no promotable single candidate/no next full33. Human0/HUMAN_PENDING, TestNOT_RUN.
+No new ZIP/HTML/long report. lean11 unchanged;8 Owner groups available as-is.
+Next: obtain permitted Provider completion proof before paid continuation;
+then resume already implemented fact-ID comparison, not a third MQTT route.
+Seen-evidence GOAWAY/TCP/QUIC semantics and TS Type3 mapping remain unresolved.
+
+# Historical checkpoint35 — history-input real pair closed / lean197 delivered
 
 Checkpoint35 supersedes34 preparation/live pointer. Actual pair26 frozene8faee3/
 441sourcehashes+privatehelpersunchanged/bothOS0/no retries.3freshmulti each:

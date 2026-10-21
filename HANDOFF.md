@@ -1,4 +1,48 @@
-# CURRENT — mode22 rejected / lean171 delivered / official3GPP local-only (2026-10-20)
+# CURRENT — binding baseline did not reproduce / stage attribution visible (2026-10-21)
+
+Checkpoint31 updateslocalcausalwork/observeronly, nopaidbudgetchange. OriginalTCP
+stage_deadline_exhausted beforePack remainsNO_CAUSE_CONFIRMED, NOTBGE/Packperformance
+fix. Localcontrol23 firstprepFileExistsError immutablewriter misuse/0HTTP/0positions;
+ownedindex+DBcleanup verified. Singleauthorizedroutineprep-recoveryr2 completed4
+fixedactualroute baselines(TCP/cache/cache/TCP), BGEbodiesallactualbyteequal,70local
+HTTP12BGE/allattempt1,0Provider/Interpreter/generation/productRun/Gold. TCPbinding
+906/828ms,cache328/312ms, allcomplete; repeatedPacks equal/cachealsoactualproduct
+Packequal. DoesNOTreproduceoriginaltimeout, actualATIMINGnotbackfilled. Localwrappers/
+cache/nooriginalRunTrace orperformanceobserver confoundoriginalelapsedcomparison.
+Alloriginallimits/source441bytes/journal unchangedatcontrolcompletion. Plan93script
+andinvocation02/recoveryaddendum/failure+all4raw+attempts+cleanup retainedLOCAL.
+
+Minimalstageobservernow2sourcefiles+4tests: originalA/B/Cmonotonic samples reused,
+existingBGEentry containsprior/components/spent/budget2000/remaining(negativeallowed).
+Oldfourargunitcalls A/B NOT_AVAILABLE. No extra sample/stage/SQL/model call, no
+ranking/Scope/material/validation/deadlinechange. Gates34all9PASS1944offline495
+excluded(2protectedreaders)74frontend2warnings/738inputsbyteconstant. Sourcechange
+diagnosticONLY/notsemanticfix/NOTPROMOTED. docs/V030_BINDING_BUDGET_ATTRIBUTION_REPORT.
+
+Userlatest: RFCfinalqualitypriority; no unprovedtimeoutcause/tuning/limitraise;
+3GPPnoadditionaldownloads, validateONEexistingTS+ONE RANcredibleproductimport/
+locatorsbeforeanycrossdomainpaidE2E; keepbodyLOCALONLY/no raw3GPPinmodel. Import
+contractauditongoing/no newservicesorRun. Do not countlocalparseasREADY.
+
+Newone-shotrepresentationhypothesisofflineprepared(UNSENT): lossless_unit_context24_96
+andlossless-unit-context24-preparation6contexts/12bodies/243050bytes, original4context19
++mode22QUIC T2/cacheT3. Actualcompleteunitmembership->reversiblelabels/lengths/text
+groups, no question/Goldselection/no newevidence/quoteedit/dehyphenation. Strictwhole
+user/source/version/label/orderroundtripPASS, maxwire11875/input13923<=65536/100000,
+output2048; originalsourceexecutionclasses4MULTI2RAG retained(notAgent). This is
+fixed-generation-contextPREPARATION, notproductE2E or finalqualityimprovement.
+Onlyone representationvariant ifrootseparatelyfreezes/checksALLcaps/preregisters;
+stopifnoactualsemanticgain/regression, no newPrompt/typedplanvariants. Existing
+Champion remainsnavv7/v10/strict/semanticv1/defaults; mode22defaultoffREJECTED.
+
+Audit26unchanged207logical534gen90Judge594COMPLETE30KNS48pilot47.134674CNYreserved;
+noAgentpilot/relabel/oldgrant. Lean08still902bf4cf/30732742bytes/171positions415calls,
+newlocaldiagnostics/inputsNOTinsideZIP/norepackyet. Postcontrol16:01:10Z env16own
+root2/model16RUNNING/DB0index0/historical39stopped41containers27volumes/freeC10.214
+D68.735GB, NOTclaimedascleanupgain. Human0TestNOT_RUN/no reask/GoalACTIVE/NO_GO.
+Freshstatebeforeanylaterdispatch; liveignoredactive-state +rootjournal authoritative.
+
+# Historical checkpoint30 — mode22 rejected / lean171 delivered / official3GPP local-only
 
 Checkpoint30 overrides29 actualexecution/budget/delivery. Frozenf247e15/441
 product-script-prompt hashes unchanged/bothOS0; full3multi eacharm freshhistory.

@@ -30,7 +30,7 @@ def composed_rerank_query(model, original, focused):
     return original, model.query_tokens(original), reason
 
 
-def retrieve_units(retriever, question, children, binding_spent):
+def retrieve_units(retriever, question, children, binding_spent, *, binding_components_ms=None):
     repository, model = retriever.repository, retriever.model
     started = time.monotonic()
     material_children = children
@@ -71,9 +71,27 @@ def retrieve_units(retriever, question, children, binding_spent):
                 unit_derivation="navigation-conjunct-units-v1",
                 conjunct_list_profile="physical-conjunct-list-v1",
             )
-    binding_spent += time.monotonic() - started
+    atoms_route_units_spent = time.monotonic() - started
+    prior_binding_ms = binding_spent * 1000
+    binding_spent += atoms_route_units_spent
     rankings, all_units = [], {}
-    with bounded_stage(10), stage("navigation_unit_bge", pair_limit=60):
+    components = binding_components_ms or {}
+    with (
+        bounded_stage(10),
+        stage(
+            "navigation_unit_bge",
+            pair_limit=60,
+            prior_binding_ms=prior_binding_ms,
+            binding_components_ms=dict(
+                builds_members=components.get("builds_members", "NOT_AVAILABLE"),
+                children_identity=components.get("children_identity", "NOT_AVAILABLE"),
+                atoms_route_units=atoms_route_units_spent * 1000,
+            ),
+            binding_spent_ms=binding_spent * 1000,
+            binding_budget_ms=2000,
+            binding_remaining_ms=(2 - binding_spent) * 1000,
+        ),
+    ):
         for observation, units in zip(retriever.route_observations, proposals, strict=True):
             counts = ContextTokenizer(model).count([u["text"] for u in units])
             eligible = []

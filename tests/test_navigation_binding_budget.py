@@ -1,0 +1,100 @@
+"""Authored budget attribution controls; no models, databases or answer-quality claims."""
+
+from types import SimpleNamespace as NS
+
+import pytest
+from test_navigation_version_blend import fixture_retriever
+
+import citeweave.navigation_retrieval as navigation
+import citeweave.navigation_unit_retrieval as units
+from citeweave.evaluation.foundation.live_observation import LocalStageObservation
+from citeweave.trace import current_trace
+
+
+class PackEntered(Exception):
+    pass
+
+
+@pytest.mark.parametrize(
+    "prior,components",
+    [
+        (2.1, dict(builds_members=700.0, children_identity=1400.0)),
+        (0.25, dict(builds_members=100.0, children_identity=150.0)),
+        (0.25, None),
+    ],
+)
+def test_bge_records_budget_before_unchanged_pack_guard(monkeypatch, prior, components):
+    ticks = iter([10.0, 10.3])
+    monkeypatch.setattr(units, "time", NS(monotonic=lambda: next(ticks)))
+    reads, selections = [], []
+
+    def atoms(ids):
+        reads.append(ids)
+        return {}
+
+    def selector(*args, **kwargs):
+        selections.append(kwargs)
+        raise PackEntered
+
+    monkeypatch.setattr(units, "select_evidence", selector)
+    retriever = NS(repository=NS(atoms=atoms), model=object(), route_observations=[])
+    observer = LocalStageObservation()
+    token = current_trace.set(observer)
+    try:
+        expected = TimeoutError if prior > 2 else PackEntered
+        with pytest.raises(expected) as failure:
+            if components is None:
+                units.retrieve_units(retriever, "authored guard control", {}, prior)
+            else:
+                units.retrieve_units(
+                    retriever, "authored guard control", {}, prior, binding_components_ms=components
+                )
+        if expected is TimeoutError:
+            assert str(failure.value) == "stage_deadline_exhausted"
+    finally:
+        current_trace.reset(token)
+
+    assert reads == [set()]
+    with pytest.raises(StopIteration):
+        next(ticks)
+    bge = observer.stages[0]
+    assert bge["name"] == "navigation_unit_bge" and bge["status"] == "COMPLETED"
+    assert bge["prior_binding_ms"] == pytest.approx(prior * 1000)
+    assert bge["binding_components_ms"] == {
+        "builds_members": components["builds_members"] if components else "NOT_AVAILABLE",
+        "children_identity": components["children_identity"] if components else "NOT_AVAILABLE",
+        "atoms_route_units": pytest.approx(300.0),
+    }
+    assert bge["binding_spent_ms"] == pytest.approx((prior + 0.3) * 1000)
+    assert bge["binding_budget_ms"] == 2000
+    assert bge["binding_remaining_ms"] == pytest.approx((2 - prior - 0.3) * 1000)
+    if prior > 2:
+        assert bge["binding_remaining_ms"] < 0
+        assert len(observer.stages) == 1 and selections == []
+    else:
+        assert observer.stages[1]["name"] == "navigation_unit_pack"
+        assert len(selections) == 1
+        assert selections[0]["parent_expansion"] is False
+        assert selections[0]["seed_limit"] == 6
+
+
+def test_navigation_passes_measured_components_without_extra_clock_samples(monkeypatch):
+    fixture, _, retriever, _, _, _ = fixture_retriever(monkeypatch)
+    ticks = iter([10.0, 10.125, 20.0, 20.375])
+    monkeypatch.setattr(navigation, "time", NS(monotonic=lambda: next(ticks)))
+    received = []
+
+    def receive(actual_retriever, question, children, binding_spent, *, binding_components_ms):
+        received.append((actual_retriever, question, children, binding_spent, binding_components_ms))
+        return [], []
+
+    monkeypatch.setattr(units, "retrieve_units", receive)
+    assert retriever.retrieve("receiver message conditions", [str(fixture.version)]) == ([], [])
+    assert len(received) == 1
+    actual_retriever, question, children, prior, components = received[0]
+    assert actual_retriever is retriever and question == "receiver message conditions"
+    assert str(fixture.child_id) in children
+    assert prior == 0.5
+    assert components == dict(builds_members=125.0, children_identity=375.0)
+    with pytest.raises(StopIteration):
+        next(ticks)

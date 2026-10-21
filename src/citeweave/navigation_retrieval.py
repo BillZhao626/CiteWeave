@@ -140,6 +140,7 @@ class NavigationRetriever:
             builds = self.repository.builds()
             membership = node_members(self.snapshot, self.selection)
             binding_spent = time.monotonic() - started
+            builds_members_spent = binding_spent
             all_hits: list[tuple[Any, Any]] = []
             pools: list[list[str]] = []
             for ordinal, route in enumerate(self.selection.routes, 1):
@@ -275,8 +276,18 @@ class NavigationRetriever:
             if self.unit_profile:
                 from citeweave.navigation_unit_retrieval import retrieve_units
 
-                binding_spent += time.monotonic() - started
-                return retrieve_units(self, question, children, binding_spent)
+                children_identity_spent = time.monotonic() - started
+                binding_spent += children_identity_spent
+                return retrieve_units(
+                    self,
+                    question,
+                    children,
+                    binding_spent,
+                    binding_components_ms=dict(
+                        builds_members=builds_members_spent * 1000,
+                        children_identity=children_identity_spent * 1000,
+                    ),
+                )
             pool = list(dict.fromkeys(i for ids in pools for i in ids))
             atoms = self.repository.atoms({e for i in pool for e in children[i]["span_ids"]})
             for i in pool:

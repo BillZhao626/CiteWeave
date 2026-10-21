@@ -435,6 +435,12 @@ def main():
         choices=("answer-semantic-closure-v1", "answer-semantic-closure-v2", "answer-claim-binding-v1"),
     )
     parser.add_argument(
+        "--history-input",
+        choices=("audit-and-signals-v1", "typed-signals-v1"),
+        default="audit-and-signals-v1",
+        help="Explicit v10 candidate history input; authoritative history remains unchanged.",
+    )
+    parser.add_argument(
         "--clarification-profile",
         choices=("strict-v1", "provenance-and-payload-v2", "validated-provenance-v3"),
         default="strict-v1",
@@ -451,6 +457,10 @@ def main():
     args = parser.parse_args()
     if args.interpretation_contract is not None and args.profile != "navigation-v7":
         raise ValueError("interpretation_override_requires_navigation_v7")
+    if args.history_input != "audit-and-signals-v1" and (
+        args.profile != "navigation-v7" or args.interpretation_contract not in {None, "relevance-v10"}
+    ):
+        raise ValueError("history_input_override_requires_navigation_v7_v10")
     if args.case and (args.generation != "targeted" or len(set(args.case)) != len(args.case)):
         raise ValueError("unique_targeted_case_subset_required")
     if args.final_validation and (args.generation != "full33" or args.case):
@@ -728,6 +738,7 @@ def main():
                     in {"navigation-v6", "navigation-v7", "navigation-v8"},
                     navigation_direct_atom_json=args.profile in {"navigation-v7", "navigation-v8"},
                     clarification_profile=args.clarification_profile,
+                    history_input=args.history_input,
                     answer_prompt=args.answer_prompt
                     or (
                         "answer-semantic-closure-v2"

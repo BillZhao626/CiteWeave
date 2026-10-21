@@ -323,14 +323,36 @@ class CandidateHistory(DurableDTO):
         return payload
 
 
+def candidate_history_input(payload, profile):
+    """Project semantic inputs only; authoritative history remains unmodified.
+
+    original_question is an audit field, never a legal origin for an inherited
+    fact. Keep the full validated payload locally; this opt-in removes only
+    that redundant field from each provider-visible candidate source. Every
+    typed signal, state, provenance group, relation and source scope survives.
+    """
+    if profile not in {"audit-and-signals-v1", "typed-signals-v1"}:
+        raise CoreConflict("interpretation_history_input_profile_invalid")
+    value = payload.model_dump(mode="json")
+    if profile == "typed-signals-v1":
+        for group in value["groups"]:
+            for source in group["sources"]:
+                del source["original_question"]
+    return value
+
+
 def candidate_messages(context: InterpretationInput, candidates: CandidateHistory, *, navigation=None):
+    # The unchanged validation and full-payload bounds run before projection.
     payload = candidates.validate_for(context)
+    history_profile = settings().interpretation_history_input
+    if history_profile != "audit-and-signals-v1" and settings().interpretation_contract != "relevance-v10":
+        raise CoreConflict("interpretation_history_input_requires_v10")
     value = dict(
         authority=payload.authority,
         question=context.request.question,
         scope=context.request.scope.model_dump(mode="json"),
         required=[r.model_dump(mode="json") for r in context.required],
-        candidate_history=payload.model_dump(mode="json"),
+        candidate_history=candidate_history_input(payload, history_profile),
         output_schema=response_type().model_json_schema(),
     )
     prompt_name = "conversation-interpretation-" + settings().interpretation_contract + ".txt"

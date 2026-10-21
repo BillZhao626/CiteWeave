@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     conversation_clarification_profile: Literal[
         "strict-v1", "provenance-and-payload-v2", "validated-provenance-v3"
     ] = "strict-v1"
+    interpretation_history_input: Literal["audit-and-signals-v1", "typed-signals-v1"] = "audit-and-signals-v1"
     interpretation_contract: Literal[
         "relevance-v1",
         "relevance-v2",

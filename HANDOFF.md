@@ -1,4 +1,39 @@
-# CURRENT — model diagnostic complete / one aspect gain but protection failed (2026-10-21)
+# CURRENT — typed history input opt-in ready / real comparison not yet run (2026-10-21)
+
+Checkpoint34 engineeringonly/no newpaid. MinimalADR0087separatesaudit-question
+fromInterpreterfactinputs: optionalinterpretation_history_input=typed-signals-v1,
+defaultaudit-and-signals-v1unchanged/v10ONLY. candidate_messagesfirstvalidatesfull
+CandidateHistory+oldpayloadbounds,thenremovesONLYsource.original_questionfrom
+modelvisiblegroups. AuthoritativeDTO/history/localreadbackstillfull; allsignals/
+catalogue/sourcepairs/Scope/workingState/correctionrelations/provenancegroups
+retained. No systemPrompt/outputSchema/domain/default/deadline/byte/token/Pack/
+retrievalchange, no response-repair/sourceenum/newmodel/extraLLMcalls. Explicit
+runnerCLI+manifesthistory_input/resetadded. No successclaimfromfieldomission.
+
+Actual14oldv10requestsdefaultbyteEXACTviaDTO/projection; proposednewbodiesonly
+auditfieldremoved/otherssame,maxwire37743/input39791underoldbounds. ActualTCP
+inventedconstraintliteralwasinolddecodedinput/notnewdecodedinput; originalwire
+stillrejectedincomplete_provenance, notfixedoraccepted.147focusedPASS includes
+14newboundarycontrols:entity/constraintinheritance/current+historyambiguity,
+current-onlycorrection/replace,fullpartialcorrectiongroup,return,pendingambiguity
+andactualautomaticcorrection,oldpayloadboundbeforeprojection. Gates35all9PASS/
+1958backend495excluded(incl2protectedreaders)/74frontend2existingwarnings;
+739inputsbyteconstant. Engineeringpermission/dataretentionONLY/notmodelquality.
+
+NextONEpreregisteredreal3multiTCP/QUIC/cachepairedv10(oldauditinputvsnewtyped)
+samegenerationPromptnavv7strict-v1observed-groups-v1/sources91c5,allfreshhistory,
+max6logical36generation0AgentpilotJudge/6callsperlogical<=8. CheckALLroot/subcaps/
+windowbeforeplan,restore/admission/send andfreshownedresources; no Proauthority
+(8/8modeldiagnosticUSED). No full33/defaultpromotion. Closecandidateifnoactual
+taskqualitynetgainorprotectedbehaviorregresses; retainallfailed/notrunstates.
+
+Budgetaudit28still227logical554gen90Judge614COMPLETE30KNS48pilot48.544051CNY
+reserved/notinvoice/Grantunchanged. Lean10d4d7406f/191positions435calls unchanged;
+newengineering/local14bodyprojectionsNOTinsideZIP/no repackageyet. Source/history
+privateauditretained. Human0TestNOT_RUN/no reask/GoalACTIVE/NO_GO. Currentlive
+ignoredstate+terminalreceipts/journalremainauthoritativebeforelaterdispatch.
+
+# Historical checkpoint33 — model diagnostic complete / one aspect gain but protection failed
 
 Checkpoint33 overrides32 modelauthorizationNOT_RUN/delivery/cost. DirectOwner
 authorizedexact4pairsFlashvsProNONTHINKING/max8generation8logical/hard1CNYsame

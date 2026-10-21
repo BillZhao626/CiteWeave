@@ -1,7 +1,7 @@
 """Synthetic final-cohort admission boundaries; no live grant, database or Provider."""
 
 import pytest
-from test_release_quality_authority import grant
+from test_release_quality_authority import grant, isolate_unknowns, unknown_budget
 
 from citeweave.evaluation.foundation.e2_budget import BudgetBlocked
 from citeweave.evaluation.foundation.release_authority import ReleaseQualityBudget
@@ -110,6 +110,53 @@ def test_two_runs_per_identical_candidate_not_a_new_grant(tmp_path):
     with pytest.raises(BudgetBlocked, match="two_runs"):
         budget.register_final_cohort(cohort("final03"))
     assert budget.summary()["reserved_calls"] == 0
+
+
+@pytest.mark.parametrize("authorized", [False, True])
+@pytest.mark.parametrize("state", ["RESERVED", "DISPATCHED", "UNKNOWN"])
+def test_final_cohort_uses_the_authorized_unresolved_guard(tmp_path, authorized, state):
+    budget = ReleaseQualityBudget(tmp_path, grant(tmp_path))
+    budget.admit_task("old:task", manifest_sha256="d" * 64)
+    budget.reserve(**values("old", "old:task"), pilot=False)
+    if state != "RESERVED":
+        budget.transition("old", "DISPATCHED")
+    if state == "UNKNOWN":
+        budget.transition("old", "UNKNOWN")
+    if authorized:
+        isolate_unknowns(budget)
+    before = budget.path.read_bytes()
+    occupied = budget.summary()
+    if authorized and state == "UNKNOWN":
+        c = cohort()
+        budget.register_final_cohort(c)
+        assert budget.path.read_bytes().startswith(before)
+        with pytest.raises(BudgetBlocked, match="already_admitted"):
+            budget.register_final_cohort(c)
+    else:
+        with pytest.raises(BudgetBlocked, match="outcome_unresolved"):
+            budget.register_final_cohort(cohort())
+        assert budget.path.read_bytes() == before
+    assert budget.summary() == occupied
+
+
+@pytest.mark.parametrize("boundary", ["expiry", "logical_limit"])
+def test_final_cohort_isolation_keeps_expiry_and_logical_limits(tmp_path, monkeypatch, boundary):
+    budget = unknown_budget(tmp_path, logical_tasks=33)
+    isolate_unknowns(budget)
+    if boundary == "expiry":
+        from citeweave.evaluation.foundation import release_validation
+
+        class ExpiredClock:
+            @staticmethod
+            def now(_timezone):
+                return budget.grant.expires_at
+
+        monkeypatch.setattr(release_validation, "datetime", ExpiredClock)
+    before = budget.path.read_bytes()
+    with pytest.raises(BudgetBlocked, match="expired" if boundary == "expiry" else "logical_limit"):
+        budget.register_final_cohort(cohort())
+    assert budget.path.read_bytes() == before
+    assert budget.summary()["states"] == {"old": "UNKNOWN"}
 
 
 def test_candidate_identity_ignores_only_execution_provenance():

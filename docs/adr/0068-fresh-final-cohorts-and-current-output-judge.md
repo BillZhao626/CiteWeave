@@ -55,3 +55,8 @@ The harness uses the same budget admission check rather than duplicating the old
 global-UNKNOWN condition. Closed-loop prefixes still require actual Acceptance.
 Resetting the uncertain call, releasing its reserve or creating a new budget were
 rejected. No database migration, new funds, Human/Test authority or GO change.
+
+Final-cohort registration uses this same authorized unresolved-work guard. Its
+former duplicate global UNKNOWN check would incorrectly prevent an independent
+cohort after the amendment; legacy UNKNOWN and active dispatches still block.
+Synthetic admission tests preserve historical reservations, expiry and task caps.

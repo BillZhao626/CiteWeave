@@ -104,8 +104,7 @@ def register_final_cohort(budget, cohort):
             raise BudgetBlocked("final_cohort_already_admitted")
         if sum(r["cohort"]["candidate_sha256"] == cohort.candidate_sha256 for r in previous) >= 2:
             raise BudgetBlocked("final_cohort_two_runs_per_candidate")
-        if any(s in {"RESERVED", "DISPATCHED", "UNKNOWN"} for s in budget._states(rows).values()):
-            raise BudgetBlocked("campaign_previous_outcome_unresolved")
+        budget.check_unresolved(rows)
         if sum(r["kind"] == "TASK_ADMITTED" for r in rows) + 33 > budget.grant.logical_tasks:
             raise BudgetBlocked("release_quality_logical_limit")
         return budget._append(

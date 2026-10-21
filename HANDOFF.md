@@ -1,20 +1,41 @@
-# CURRENT — Owner-authorized independent E2E30 preparation (2026-10-21)
+# CURRENT — E2E30 actual comparison complete; Goal ACTIVE (2026-10-21)
 
-Owner explicitly replaces global UNKNOWN lock with independent-request isolation.
-Original Grant and journal unchanged; budget/unknown-isolation-authorization.json
-binds new Owner section2 to same Grant. UNKNOWN old call72aed... stays reserved;
-its call/task/body cannot be resent. Live RESERVED/DISPATCHED still block. Old
-campaigns without amendment keep old policy. Public require_dispatchable() is
-used by resource/harness gates; dependent prefix Acceptance is still mandatory.
-One actual preflight:240logical594gen90Judge/51.414731CNYreserved; expiry
-2026-10-24T04:20:21.902071Z valid; Agentpilot48/48 used/Pro8 used. No reset.
-Existing env19 root2/model restored, old39stopped/27volumes/emptyDB+index verified.
-Next fixed pair: TCP zero-window + cache must-understand MULTI and H3 0RTT RAG
-PASS protection, baseline/fact-ID candidate, only fact-selection differs;
-read35/binding5000/sourceOFF/anchors6/v10/old answerPrompt common. Maximum
-6newlogical28Flashgen0AgentJudgePro, <=6calls/logical. Unique newphase identities,
-no old QUIC replay. quality30/plan+child/terminal receipts are live authority;
-never restart a launched phase. No ZIP/large report/full33/default promotion.
+Owner independent-UNKNOWN policy is active under unchanged Grant/amendment;
+oldcall72aed64aca725b70a17e20b27b05e8ed stays UNKNOWN/reserved, never replayed.
+Actual source09c5ce0 baseline2ACCEPTED1BLOCKED vs fact-ID candidate3ACCEPTED;
+actualRuns base5ACCEPTED1InterpreterUNKNOWN/TCPsuffixNOT_RUN vs candidate7ACCEPTED.
+21newProvider calls ALLCOMPLETE/0newunknown/retry/Agent/Judge/Pro. Real answer
+and usage returned. One interpretation30.729s total but headers1.015/firstcontent
+1.936s: do NOT claim old25s read cap would necessarily fail; upstream cause unknown.
+
+AI_PROVISIONAL fixed3: baseline1PASS1PARTIAL1FAIL ->candidate1PASS2PARTIAL0FAIL;
+aspects4P1Part3U ->6P1Part1F per8. TCP realprovenanceblock ->usablefinalPARTIAL,
+open/timingPASS, one-byte-new-data-or-retransmission omitted despite visibleE2/E3.
+CachePASSboth/2P, response direction and conditionalSHOULD correct, no regression;
+frozenfull33CacheFAIL->currentPASS occurs BOTHarms, not a fact-ID causal win.
+H3coreincompatibilitydecision correctboth, frozenGoldstored aspect basePARTIAL ->
+candidateFAIL; actualstored/default/new-settings unit recalled/BGE3both but lost
+at final unique_anchor_count_limit(candidateinterleave8 vsbaseline7 selected).
+Othernecessarybranches2PASSboth; no Gold change. First actual routes/Packs differ;
+do not attribute all output changes to fact-ID. Fact-ID defaultOFF/notpromoted,
+no nextfull33 yet. Champion retained; complete33still11P13Part7F2U/legal30/33;
+no best-run splicing, Human0/HUMAN_PENDING, TestNOT_RUN, releaseNO_GO.
+
+Original parent/child handles disappeared after candidateH3 andTCPT1accepted;
+Desktop/model also absent, causeunproved. Restored same root2->env20 and same
+owned candidateDB, verified realT1acceptedHead, continued ONLY TCP T2/T3 + originally
+undispatchedCache; no repeatedT1/provider. Original exitcodeNOT_AVAILABLE, actual
+continuation exited0 and preserved original rawrecords/source/histories.
+quality30/outcome.json + original ledger + phase/continuation terminals authoritative.
+Root246logical615gen90Judge674COMPLETE30KNS1UNKNOWN/52.703941CNYreserved NOTinvoice;
+same200/500/1200/200/expiry2026-10-24T04:20:21.902071Z; Agentpilot48/48+Pro8used.
+quality30/resource-final.json confirms ownDB0/index0/model0/all41stopped27volumes
+retained; DockerDesktopleft running. No newZIP/HTML/large report; lean11 unchanged,
+newrecordsLOCALonly. Nexthighestvalue: complete necessary-rule selection at fixed
+actualH3final-cut witness + protective positives, and known seen-evidence omission
+boundary; no new Prompt/model/closedMQTT variant, no unstablefull33.
+
+# Historical local HTTP wait repair and previous states
 
 # CURRENT — Local HTTP wait repair; original paid lock retained (2026-10-21)
 

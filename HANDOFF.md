@@ -1,5 +1,14 @@
 # CURRENT — Outcome-first repair29 terminal, paid dispatch blocked (2026-10-21)
 
+Goal status is BLOCKED as of the third consecutive observation of the same
+unresolved Provider call72aed64aca725b70a17e20b27b05e8ed. Current original journal
+still UNKNOWN/no new completion proof; no real experiment process remains live.
+The safe local fact-ID turn_task contract fix is committed7a3e623 and tested;
+no remaining justified local repair can establish the required real final-answer
+gain while dispatch is prohibited. Waiting on external Provider/Owner evidence,
+not budget exhaustion. Objective, Grant, Champion, pending fact comparison and
+NO_GO gates preserved. This status supersedes historical Goal ACTIVE below.
+
 本轮尚无真实质量净收益。Champion retained; all new defaults OFF; Goal ACTIVE,
 release NO_GO. Source9ce0bfa RAG pair and27ee9e3 fact-interface alignment committed.
 Local binding5000/anchor8/source-list control completed6/6; original outer Run,

@@ -1,4 +1,66 @@
-# CURRENT — binding baseline did not reproduce / stage attribution visible (2026-10-21)
+# CURRENT — representation closed / native import boundary / model diagnostic authorized (2026-10-21)
+
+Checkpoint32 overrides31 currentbudget/delivery/nextwork. Actualcontrol24 frozen
+d30a4fd/sourceunchanged completed12/12Provider,0productRun/Interpreter/retrieval/
+Agent/Judge/retry. Representationonly/reversiblecompleteactualunits, noGoldadded.
+AIall12/73lines/202ownboundcitations: fourfinal-requestturncontrolseach1PASS3PARTIAL,
+11aspects8PASS3PARTIAL; twoQUICprefixcontrolseach5aspects,base2PASS/cand1FAIL1PARTIAL
+and5PASS->4PASS1FAIL. Candidateactualserverbidirectionaltype3WRONG(type1),newwrong/
+incompletecitationbinding; no finalrequestqualitygain. REJECT/CLOSE_NO_PRODUCT_WIRING,
+Ownerexplicitlyconfirmsclose/no more similarPrompt/representationvariants. Keep
+Championnavv7/v10/strict/semanticv1; notfulltask/fullMultiE2E or33score. KEYproxy
+base31=24S2Part5Missing/cand22=8S7Part2Unsupported5Missing; unequalcompoundlines,
+notformalcriticalmetric. All12SSEtext/usage/stop/DONEexact;4gzipEOFunobserved/
+allHTTPbodytailsNOT_AVAILABLE. Actual-tokenpeakupper.045802/.043406CNYvsproduct
+estimate.00985818/.01593276/cache/order/backendunpinning; notinvoice/perfwin.
+
+Audit27current219logical546gen90Judge606COMPLETE30KNS48pilot47.650744CNYreserved.
+Grantfileandjournalchainvalid; pilotEXHAUSTED/norelabel. Lean09sealed+verified
+183positions427selectedcalls235members31058261bytes/SHA29737775b3c2f6c565a1fc239f8d43622ba8bf7a19ece450be39b7eb79228e80.
+Prior171datamembersunchanged; all12actualcontext/output/Gold/scope/bindings exact;
+streamSHA/CRC/offline183list20views/known-configsecretPASS/noextraction.709blank
+Humandrafts0submissions. InitialverifierfailedonlyMDCRLF-vsrawLFcomparison;
+original111retained/112explicitdisplaynewlinecheckpassed/archiveunchanged.
+SinglecompactcurrentZIP; oldarchivesauthorityretained/noextraGBexports.
+
+Actualnativeproductimportdraft03atd30: TS38.212v19.4FAILED_FINAL/noChunks/index
+unsupported_glyph_to_codepoint_mapping; R1-2606915onePDFtechnicalattachmentREADY/
+PUBLISHED/1page40chunks22children/40exactproductcitationlocators+alltamper/scope
+negatives. NotmainRANsummary/consensus/answerquality.7localHTTP5tokenize2embed/
+0Provider/QueryRun; syncactualworkerNOTCelerytransport. Word415beforeVersion.
+DedicatedLocalBlobauthorityretained,ownedDB/indexpreciselyremovedafterproof.
+Firstdraft02helperwronglyexpectedFAILEDinsteadFAILED_FINAL/0localmodelHTTP;
+failure+plan+cleanupretained/singleassertionrecovery. No3GPPbodytoexternalmodelor
+ZIP; transfer-import3explicitmetadatafilesonly. No newdownloads/paidtransfer.
+Freshpostimportenv16/root2model16RUNNING/ownDB0index0/historical39exactstopped/
+41containers27volumes/freeC9889468416D68770373632bytes,notnewcleanupgain.
+
+Interpreteraudit25closednoenumimplementation/paidtrial.14actualoldwiresonly2
+illegalchoicesexcludedbynarrowcapability; currentTCPmainfailnotcovered. TCPwire
+copiespreviousoriginal_questionintohistoryconstraint, sourcesignalsempty/active
+StateItemambiguityonly. validate_factcorrectlyrejectsincomplete_provenancebefore
+pendingambiguitybranch. EarliestownershipInterpreterproposal/catalogueadherence;
+doNOTpromotequestiontofact/alterorigin/inventstate/autofillcorrection. Existing
+factSchemaalreadyexcludesbadproposal. Fullrawaudit+SHAmetadataLOCAL.
+
+LatestOwnerauthorizesONE4contextFlashvsProNONTHINKINGmodel-onlydiagnostic,
+max8generation/8logical/0Agent/Judge/Run,proposedreserve.893307CNY/hard1CNYwithin
+SAMEgrant/expiry/allsubcaps. Preparationmodel-capability25:actualfrozenTCP/GOAWAY/
+QUICprefix/authcontextsall12source-aspectsvisible; 3finalrequests9aspects+1prefix
+3aspectsSEPARATE. Sameoriginalmessages/Prompt/2048output; onlymodelchanges.
+CURRENTNOT_RUN: needexactnewmodel/ratebinding+deterministicadapterchecks+fresh
+allcaps/resource/account/diskpreflightbeforeadmission. Rootgrantprice/defaults
+remainFlash2/8; Pro9/27mustbeexplicitlyjournaledNOTbookedasFlash. Privateoptin
+adapterreusesrootreserve/transportguards; no productdefault/schemachange, no
+newservice/account. Aliasweightsnotimmutable. Unknownnoresend. TSboundedfont
+metadataprobeONLYfirst12pages0badglyphsdidnotreachknownfirstfailurepage30;
+notmappingrepair/fullsupport. NexttargetEXACTfailedpage/fontmetadatawithoutbody.
+
+Human0/HUMAN_PENDING,TestNOT_RUN/no reask,latestfull33still30/33legalGateFAIL,
+GoalACTIVE/releaseNO_GO. No new formalHuman,Test,Agentpilot or full33 authorized
+bythismodeldiagnostic. Freshliveignoredstate+rootjournaloverridestaticcounts.
+
+# Historical checkpoint31 — binding baseline did not reproduce / stage attribution visible
 
 Checkpoint31 updateslocalcausalwork/observeronly, nopaidbudgetchange. OriginalTCP
 stage_deadline_exhausted beforePack remainsNO_CAUSE_CONFIRMED, NOTBGE/Packperformance

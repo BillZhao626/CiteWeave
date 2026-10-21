@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     workspace_id: UUID = uuid5(NAMESPACE_URL, "citeweave-personal-workspace")
     deepseek_api_key: SecretStr = Field(default=SecretStr(""), validation_alias="DEEPSEEK_API_KEY")
     deepseek_model: Literal["deepseek-flash"] = "deepseek-flash"
+    # Match the existing 35s call envelope; 25 restores the former read policy.
+    deepseek_read_timeout_seconds: Literal[25, 35] = 35
     conversation_runtime_policy: Path | None = None
     conversation_tokenizer: Path | None = None
     evaluation_workspace_root: Path | None = None

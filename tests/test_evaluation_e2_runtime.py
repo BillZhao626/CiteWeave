@@ -153,6 +153,30 @@ def test_known_4xx_and_preconnection_failure_are_separate(tmp_path, monkeypatch)
     assert runtime.transport_outcome(ProviderError("llm_connection_failed"), True, True) == "UNKNOWN"
 
 
+def test_read_timeout_diagnostics_do_not_clear_unknown_or_authorize_a_resend(tmp_path, monkeypatch):
+    def timeout(request):
+        raise httpx.ReadTimeout("private transport details")
+
+    provider, body, budget, store = setup(tmp_path, monkeypatch, timeout)
+    with pytest.raises(ProviderError, match="llm_timeout"):
+        asyncio.run(consume(provider, body, lambda: None))
+    assert budget.summary()["states"]["one"] == "UNKNOWN"
+    receipt = json.loads((store.root / "provider-result-one.json").read_text("utf-8"))
+    diagnostic = receipt["transport_diagnostics"]
+    assert diagnostic["timeout_phase"] == "response_headers"
+    assert diagnostic["response_headers_received"] is False
+    assert "private transport details" not in json.dumps(receipt)
+    with pytest.raises(BudgetBlocked, match="previous_outcome_unresolved"):
+        budget.reserve(
+            call_id="two",
+            task_id="task-two",
+            request_sha256="b" * 64,
+            input_tokens=20,
+            output_tokens=40,
+            pilot=True,
+        )
+
+
 def test_actual_usage_overage_closes_campaign_without_changing_stream(tmp_path, monkeypatch):
     provider, body, budget, _ = setup(tmp_path, monkeypatch, lambda r: response(prompt_tokens=21))
     parts = asyncio.run(consume(provider, body, lambda: None))

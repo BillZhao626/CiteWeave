@@ -15,6 +15,8 @@
 
 ## Task navigation
 
+- Current local HTTP wait fix (2026-10-21): Owner says no Provider report available/do not wait or reask; UNKNOWN+paidlock remain. Original25.845s genericHTTP timeout before observedheaders/SSE, connect branch excluded but Read/Write/Pool subtype unavailable; Run had72.723s left. Read cap35 (env CW_DEEPSEEK_READ_TIMEOUT_SECONDS=25 rollback), connect5/write+pool25/globalRun+35s call timers unchanged. Local loopback tests delayedheaders/keepalives/stalledstream/globalcutoff, safe phase diagnostics retained in receipts. No paid call/ledger rewrite/answer-quality gain/ZIP. Continue only justified localRFC fixes; changing UNKNOWN strategy needs explicit Owner decision. CURRENT HANDOFF supersedes historical rows.
+
 - Current Goal BLOCKED (2026-10-21): same actual Provider UNKNOWN72aed64aca725b70a17e20b27b05e8ed revalidated three consecutive goal turns; root unchanged594gen90Judge/51.414731CNYreserved, no live experiment. Local turn_task contract repaired7a3e623; no new paid dispatch or safely meaningful remaining local repair. Await external Provider/Owner evidence; keep objective/Grant/candidateNOT_RUN/Champion/HumanPending/TestNOT_RUN/NO_GO. This supersedes ACTIVE in historical rows; explicit resume starts a fresh blocked audit.
 
 - Local fact-interface correction (2026-10-21): turn_task must remain full current intent; fixed accidental shared FormatFact schema offering history IDs. Existing inherited-ID and source/state validators unchanged; 11focused+76relevance/formatPASS/ruff+formatPASS. Candidate still OFF/NOT_RUN, no paid call/quality promotion/ZIP; original UNKNOWN blocker and budget unchanged.

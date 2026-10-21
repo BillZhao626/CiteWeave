@@ -82,9 +82,10 @@ class DeepSeekProvider:
         except CircuitOpen:
             raise ProviderError("circuit_open") from None
         succeeded = False
+        read_limit = getattr(config, "deepseek_read_timeout_seconds", 35)
         try:
             async with httpx.AsyncClient(
-                transport=self.transport, timeout=httpx.Timeout(25, connect=5)
+                transport=self.transport, timeout=httpx.Timeout(25, connect=5, read=read_limit)
             ) as client:
                 uncertain_retry = False
                 for attempt in range(attempts):
@@ -99,23 +100,31 @@ class DeepSeekProvider:
                         estimated_yuan=None,
                         outcome="unknown",
                         actual_charge="unavailable",
+                        response_headers_received=False,
                     )
                     started = False
                     response_received = False
                     try:
                         if before_send is not None:
                             await asyncio.to_thread(before_send)
+                        # Reads may use the existing call window, while connect,
+                        # write and pool limits retain their former upper bounds.
+                        # The Run/stage guard and durable 35s call timer still win.
+                        read_budget = await asyncio.to_thread(network_timeout, read_limit)
+                        timeout = httpx.Timeout(
+                            min(25, read_budget), connect=min(5, read_budget), read=read_budget
+                        )
+                        item["http_timeouts_seconds"] = timeout.as_dict()
                         async with client.stream(
                             "POST",
                             "https://api.deepseek.com/chat/completions",
                             **transport_body,
-                            timeout=httpx.Timeout(
-                                await asyncio.to_thread(network_timeout, 25),
-                                connect=min(5, await asyncio.to_thread(network_timeout, 25)),
-                            ),
+                            timeout=timeout,
                             headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
                         ) as response:
                             response_received = True
+                            item["response_headers_received"] = True
+                            item["response_headers_ms"] = round((time.perf_counter() - start) * 1000, 3)
                             item["http_status"] = response.status_code
                             if response.status_code != 200:
                                 code = "llm_http_" + str(response.status_code)
@@ -183,10 +192,16 @@ class DeepSeekProvider:
                                     if content:
                                         if not isinstance(content, str):
                                             raise ProviderError("llm_protocol_error")
+                                        if not started:
+                                            item["first_content_ms"] = round(
+                                                (time.perf_counter() - start) * 1000, 3
+                                            )
                                         started = True
                                         yield {"text": content}
                             raise ProviderError("llm_stream_incomplete")
-                    except (httpx.ConnectError, httpx.ConnectTimeout):
+                    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                        if isinstance(exc, httpx.ConnectTimeout):
+                            item["timeout_phase"] = "connect"
                         if response_received:
                             item.update(error_code="llm_protocol_error", error_category="unknown_outcome")
                             raise ProviderError("llm_protocol_error") from None
@@ -201,8 +216,18 @@ class DeepSeekProvider:
                             await asyncio.sleep(config.retry_backoff_seconds * (attempt + 1))
                             continue
                         raise ProviderError("llm_connection_failed") from None
-                    except httpx.TimeoutException:
-                        item.update(error_code="llm_timeout", error_category="unknown_outcome")
+                    except httpx.TimeoutException as exc:
+                        if isinstance(exc, httpx.ReadTimeout):
+                            phase = "stream_read" if response_received else "response_headers"
+                        elif isinstance(exc, httpx.WriteTimeout):
+                            phase = "request_write"
+                        elif isinstance(exc, httpx.PoolTimeout):
+                            phase = "connection_pool"
+                        else:
+                            phase = "unclassified_http"
+                        item.update(
+                            error_code="llm_timeout", error_category="unknown_outcome", timeout_phase=phase
+                        )
                         raise ProviderError("llm_timeout") from None
                     except (httpx.HTTPError, ValueError, KeyError, TypeError):
                         item.update(error_code="llm_protocol_error", error_category="unknown_outcome")

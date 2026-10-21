@@ -200,6 +200,19 @@ class ObservingProvider:
                 stream_parts=parts,
                 elapsed_ms=(time.perf_counter() - started) * 1000,
             )
+            attempts = getattr(self.delegate, "attempts", ())
+            if attempts:
+                self.observation["transport_diagnostics"] = {
+                    key: attempts[-1][key]
+                    for key in (
+                        "http_timeouts_seconds",
+                        "response_headers_received",
+                        "response_headers_ms",
+                        "first_content_ms",
+                        "timeout_phase",
+                    )
+                    if key in attempts[-1]
+                }
             # If admission itself failed, no campaign row may be transitioned.
             # A failed terminal write leaves the persisted reservation unresolved.
             self.store.write(f"provider-result-{self.call_id}", self.observation)

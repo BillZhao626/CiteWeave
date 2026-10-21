@@ -19,7 +19,7 @@ class CircuitStub:
 
 @pytest.fixture
 def config(monkeypatch):
-    value = Settings(deepseek_api_key=SecretStr("test"), retry_backoff_seconds=0)
+    value = Settings(_env_file=None, DEEPSEEK_API_KEY=SecretStr("test"), retry_backoff_seconds=0)
     monkeypatch.setattr(llm, "settings", lambda: value)
     monkeypatch.setattr(model_client, "settings", lambda: value)
     return value
@@ -46,10 +46,15 @@ def test_retry_limits_and_failed_attempt_cost(config, status, count):
 
 
 @pytest.mark.parametrize(
-    "exception,count,code",
-    [(httpx.ConnectTimeout, 2, "llm_connection_failed"), (httpx.ReadTimeout, 1, "llm_timeout")],
+    "exception,count,code,phase",
+    [
+        (httpx.ConnectTimeout, 2, "llm_connection_failed", "connect"),
+        (httpx.ReadTimeout, 1, "llm_timeout", "response_headers"),
+        (httpx.WriteTimeout, 1, "llm_timeout", "request_write"),
+        (httpx.PoolTimeout, 1, "llm_timeout", "connection_pool"),
+    ],
 )
-def test_connection_retry_vs_unknown_read_outcome(config, exception, count, code):
+def test_connection_retry_vs_unknown_read_outcome(config, exception, count, code, phase):
     def handler(request):
         raise exception("private upstream message must not escape")
 
@@ -61,6 +66,7 @@ def test_connection_retry_vs_unknown_read_outcome(config, exception, count, code
     with pytest.raises(llm.ProviderError, match=code):
         asyncio.run(collect())
     assert len(provider.attempts) == count
+    assert provider.attempts[-1]["timeout_phase"] == phase
     assert "private upstream" not in str(provider.attempts)
 
 

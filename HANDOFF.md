@@ -1,3 +1,23 @@
+# CURRENT — Local HTTP wait repair; original paid lock retained (2026-10-21)
+
+Owner confirms no Provider report path exists; do not wait for/re-request manual
+report discovery, resend UNKNOWN, or relax the dispatch guard. Local work resumed.
+Minimal actual diagnosis: generation25.845s llm_timeout, no observed HTTP headers
+or SSE wire; ConnectTimeout has a separate error code. Original subtype lost,
+so header-read vs write/pool timeout and upstream gateway cause NOT_PROVEN.
+Same PG clock leaves72.723s Run budget at failure; not global deadline/binding.
+DeepSeek read cap now35s (rollback CW_DEEPSEEK_READ_TIMEOUT_SECONDS=25), connect5s,
+write/pool25s retained and clipped by existing stage/Run remaining. Existing
+RuntimeCalls min(35s,remainingRun) absolute timer unchanged. Added only safe
+header/first-content timing and HTTP timeout phase to attempt/actual receipts.
+Loopback verifies old25s-equivalent truncation vs new35 success, SSE comment/blank
+keepalives, stalled-stream UNKNOWN/no retry, global deadline despite keepalives.
+No real paid call, original ledger/UNKNOWN/pre-reserved cost unchanged. This is
+a bounded local waiting-policy repair, NOT proof the prior upstream fault is cured
+or a final-answer gain. HumanPending/TestNOT_RUN/Champion semantics/NO_GO retained.
+
+# Historical repair29 closure and local fact-interface fix
+
 # CURRENT — Outcome-first repair29 terminal, paid dispatch blocked (2026-10-21)
 
 Goal status is BLOCKED as of the third consecutive observation of the same

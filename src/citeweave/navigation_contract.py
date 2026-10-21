@@ -105,7 +105,9 @@ class NavigationCandidate(DurableDTO):
 
 
 class NavigationUnitCandidate(NavigationCandidate):
-    unit_revision: Literal["navigation-physical-units-v1", "navigation-conjunct-units-v1"] = (
-        "navigation-physical-units-v1"
-    )
+    unit_revision: Literal[
+        "navigation-physical-units-v1",
+        "navigation-conjunct-units-v1",
+        "navigation-source-list-units-v1",
+    ] = "navigation-physical-units-v1"
     anchor_child_id: str

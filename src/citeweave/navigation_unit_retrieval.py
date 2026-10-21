@@ -10,7 +10,7 @@ from citeweave.evidence_selection import select_evidence
 from citeweave.model_client import GatewayError
 from citeweave.navigation_contract import NavigationCandidate, NavigationUnitCandidate
 from citeweave.navigation_retrieval import interleave
-from citeweave.navigation_units import bind_unit_pack, route_units, unit_children
+from citeweave.navigation_units import SOURCE_LIST_REVISION, bind_unit_pack, route_units, unit_children
 from citeweave.trace import bounded_stage, stage
 
 
@@ -63,6 +63,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             children,
             atoms,
             conjunct_lists=getattr(retriever, "conjunct_lists", False),
+            source_lists=getattr(retriever, "source_lists", False),
         )
         proposals.append(units)
         observation.update(unit_derivation="navigation-physical-units-v1", unit_rejections=rejected)
@@ -70,6 +71,11 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             observation.update(
                 unit_derivation="navigation-conjunct-units-v1",
                 conjunct_list_profile="physical-conjunct-list-v1",
+            )
+        if getattr(retriever, "source_lists", False):
+            observation.update(
+                unit_derivation=SOURCE_LIST_REVISION,
+                source_list_profile="source-layout-v1",
             )
     atoms_route_units_spent = time.monotonic() - started
     prior_binding_ms = binding_spent * 1000
@@ -187,6 +193,13 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             seed_anchor_limit=6 if unique_anchors else None,
         )
         bind_unit_pack(retriever.pack, units, children)
+        if getattr(retriever, "source_lists", False):
+            retriever.pack.decisions.append(
+                dict(
+                    reason=SOURCE_LIST_REVISION,
+                    boundary="Literal bullet body columns and adjacent colon-governed lists; original spans, coordinates, source order and whole-unit limits unchanged; not semantic proof",
+                )
+            )
         if getattr(retriever, "version_blend", False):
             retriever.pack.decisions.append(
                 dict(
@@ -244,7 +257,9 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             selection=retriever.selection.model_dump(mode="json"),
             selection_order=retriever.selection_order,
             ranking=(
-                "navigation-conjunct-units-v1"
+                SOURCE_LIST_REVISION
+                if getattr(retriever, "source_lists", False)
+                else "navigation-conjunct-units-v1"
                 if getattr(retriever, "conjunct_lists", False)
                 else "navigation-physical-units-v1"
             )

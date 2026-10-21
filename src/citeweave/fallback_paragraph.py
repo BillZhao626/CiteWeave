@@ -7,7 +7,9 @@ MAX_CHILDREN = 8
 MAX_ATOMS = 24
 
 
-def connected(left, right, atoms):
+def connected(left, right, atoms, *, hanging_lists=False):
+    if type(hanging_lists) is not bool:
+        raise ValueError("explicit_hanging_list_geometry")
     a, b = left["row"], right["row"]
     ids, incoming = left["span_ids"], right["span_ids"]
     if (
@@ -29,7 +31,10 @@ def connected(left, right, atoms):
         return False
     last, first = atoms[ids[-1]], atoms[incoming[0]]
     # A new numbered/list section is a boundary even without a blank line.
-    if re.match(r"^\s*(?:\d+(?:\.\d+)*[.)]|[-•])\s+", first.text):
+    list_boundary = (
+        r"^\s*(?:\d+(?:\.\d+)*[.)]|[-•◦▪])\s+" if hanging_lists else r"^\s*(?:\d+(?:\.\d+)*[.)]|[-•])\s+"
+    )
+    if re.match(list_boundary, first.text):
         return False
     pages = {box["page_index"] for eid in (*ids, *incoming) for box in atoms[eid].evidence["boxes"]}
     if len(pages) != 1 or any(atoms[eid].version_id != last.version_id for eid in incoming):
@@ -43,8 +48,43 @@ def connected(left, right, atoms):
         height > 0
         and 0.75 <= next_height / height <= 1.33
         and -1e-6 <= gap <= 0.9 * height
-        and abs(min(b["left"] for b in prior) - min(b["left"] for b in following)) <= 2 * height
+        and abs(_line_left(last, hanging_lists) - min(b["left"] for b in following)) <= 2 * height
     )
+
+
+def _line_left(atom, hanging_lists):
+    """Measure a literal bullet's body column without changing its source boxes."""
+    boxes = atom.evidence["boxes"]
+    original = min(b["left"] for b in boxes)
+    if not hanging_lists:
+        return original
+    marker = re.match(r"^\s*[-•◦▪]\s+", atom.text)
+    if (
+        marker is None
+        or len(boxes) != len(atom.text)
+        or marker.end() == len(atom.text)
+        or "\n" in atom.text
+        or "\r" in atom.text
+    ):
+        return original
+    # Cardinality alone does not make region boxes a character map. Whole PDF
+    # spans may legally carry any number of region boxes without char_boxes.
+    block = getattr(atom, "block", {})
+    start, end = atom.evidence.get("start_offset"), atom.evidence.get("end_offset")
+    if (
+        not isinstance(block, dict)
+        or block.get("locator_kind") != "pdf_bbox"
+        or atom.evidence.get("locator_kind") != "pdf_bbox"
+        or not block.get("char_boxes")
+        or len(block["char_boxes"]) != len(block.get("text", ""))
+        or type(start) is not int
+        or type(end) is not int
+        or not 0 <= start < end <= len(block["text"])
+        or block["text"][start:end] != atom.text
+        or list(block["char_boxes"][start:end]) != list(boxes)
+    ):
+        return original
+    return min(b["left"] for b in boxes[marker.end() :])
 
 
 def paragraph_completion(child, neighbors, atoms):

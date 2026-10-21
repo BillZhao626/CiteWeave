@@ -103,6 +103,7 @@ class NavigationRetriever:
         version_blend=False,
         batch_seed_counts=False,
         direct_atom_json=False,
+        source_lists=False,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -117,6 +118,9 @@ class NavigationRetriever:
         if type(conjunct_lists) is not bool or (conjunct_lists and not unit_profile):
             raise ValueError("conjunct_lists_require_explicit_unit_profile")
         self.conjunct_lists = conjunct_lists
+        if type(source_lists) is not bool or (source_lists and not (unit_profile and conjunct_lists)):
+            raise ValueError("source_lists_require_explicit_conjunct_units")
+        self.source_lists = source_lists
         if type(unique_anchor_units) is not bool or (unique_anchor_units and not unit_profile):
             raise ValueError("unique_anchor_units_require_explicit_unit_profile")
         self.unique_anchor_units = unique_anchor_units

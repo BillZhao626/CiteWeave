@@ -441,6 +441,12 @@ def main():
         help="Explicit v10 candidate history input; authoritative history remains unchanged.",
     )
     parser.add_argument(
+        "--source-lists",
+        choices=("off", "source-layout-v1"),
+        default="off",
+        help="Explicit native list-boundary control; same queries, source scope and limits.",
+    )
+    parser.add_argument(
         "--clarification-profile",
         choices=("strict-v1", "provenance-and-payload-v2", "validated-provenance-v3"),
         default="strict-v1",
@@ -457,6 +463,8 @@ def main():
     args = parser.parse_args()
     if args.interpretation_contract is not None and args.profile != "navigation-v7":
         raise ValueError("interpretation_override_requires_navigation_v7")
+    if args.source_lists != "off" and args.profile != "navigation-v7":
+        raise ValueError("source_list_override_requires_navigation_v7")
     if args.history_input != "audit-and-signals-v1" and (
         args.profile != "navigation-v7" or args.interpretation_contract not in {None, "relevance-v10"}
     ):
@@ -737,6 +745,7 @@ def main():
                     navigation_batch_seed_counts=args.profile
                     in {"navigation-v6", "navigation-v7", "navigation-v8"},
                     navigation_direct_atom_json=args.profile in {"navigation-v7", "navigation-v8"},
+                    navigation_source_lists=args.source_lists == "source-layout-v1",
                     clarification_profile=args.clarification_profile,
                     history_input=args.history_input,
                     answer_prompt=args.answer_prompt

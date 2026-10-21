@@ -7,14 +7,17 @@ from citeweave.fallback_paragraph import connected
 
 REVISION = "navigation-physical-units-v1"
 CONJUNCT_REVISION = "navigation-conjunct-units-v1"
+SOURCE_LIST_REVISION = "navigation-source-list-units-v1"
 
 
-def physical_units(parent, row, atoms):
+def physical_units(parent, row, atoms, *, hanging_lists=False):
     """Paragraph geometry only, never a proof of semantic support/completeness.
 
     Read the complete bounded published parent membership. Font/page/list breaks
     end a group; an oversized group is unavailable, never silently clipped.
     """
+    if type(hanging_lists) is not bool:
+        raise ValueError("explicit_hanging_list_geometry")
     if parent.confidence not in {"VERIFIED_RULE", "FALLBACK_PAGE"}:
         return []
     groups: list[list[str]] = []
@@ -43,7 +46,12 @@ def physical_units(parent, row, atoms):
                     ordinal=ordinal,
                 ),
             )
-            if not connected(left_row, right_row, atoms):
+            joined_line = (
+                connected(left_row, right_row, atoms, hanging_lists=True)
+                if hanging_lists
+                else connected(left_row, right_row, atoms)
+            )
+            if not joined_line:
                 groups.append(group)
                 group = []
         group.append(eid)
@@ -82,7 +90,7 @@ def physical_units(parent, row, atoms):
     return joined
 
 
-def route_units(ordered, children, atoms, *, conjunct_lists=False):
+def route_units(ordered, children, atoms, *, conjunct_lists=False, source_lists=False):
     """Expand only paragraphs intersecting actual recalled children, at most20.
 
     A derived unit has its own identity and an actual published child anchor.
@@ -92,6 +100,8 @@ def route_units(ordered, children, atoms, *, conjunct_lists=False):
     """
     if type(conjunct_lists) is not bool:
         raise ValueError("explicit_conjunct_list_profile")
+    if type(source_lists) is not bool or (source_lists and not conjunct_lists):
+        raise ValueError("source_lists_require_conjunct_units")
     parents: dict[str, list[list[str]]] = {}
     offered: list[dict] = []
     seen: set[str] = set()
@@ -100,11 +110,19 @@ def route_units(ordered, children, atoms, *, conjunct_lists=False):
         child = children[identity]
         parent_id = str(child["parent"].id)
         if parent_id not in parents:
-            parents[parent_id] = physical_units(child["parent"], child["row"], atoms)
+            parents[parent_id] = (
+                physical_units(child["parent"], child["row"], atoms, hanging_lists=True)
+                if source_lists
+                else physical_units(child["parent"], child["row"], atoms)
+            )
             if conjunct_lists and parents[parent_id]:
                 from citeweave.navigation_rule_groups import conjunct_groups
 
-                parents[parent_id] = conjunct_groups(child["parent"], parents[parent_id], atoms)
+                parents[parent_id] = (
+                    conjunct_groups(child["parent"], parents[parent_id], atoms, governed_lists=True)
+                    if source_lists
+                    else conjunct_groups(child["parent"], parents[parent_id], atoms)
+                )
         for group in parents[parent_id]:
             if not set(group).intersection(child["span_ids"]):
                 continue
@@ -151,7 +169,9 @@ def route_units(ordered, children, atoms, *, conjunct_lists=False):
                     role="DERIVED_PHYSICAL_GROUP_NOT_RETRIEVED_CHILD_OR_SEMANTIC_PROOF",
                 )
             )
-            if conjunct_lists:
+            if source_lists:
+                offered[-1]["unit_revision"] = SOURCE_LIST_REVISION
+            elif conjunct_lists:
                 offered[-1]["unit_revision"] = CONJUNCT_REVISION
     return offered, decisions
 
@@ -165,7 +185,7 @@ def bind_unit_pack(pack, units, children):
     by_id = {u["unit_id"]: u for u in units}
     selected = list(pack.seed_child_ids)
     revisions = {by_id[i].get("unit_revision", REVISION) for i in selected}
-    if len(revisions) > 1 or not revisions <= {REVISION, CONJUNCT_REVISION}:
+    if len(revisions) > 1 or not revisions <= {REVISION, CONJUNCT_REVISION, SOURCE_LIST_REVISION}:
         raise ValueError("navigation_unit_revision_conflict")
     for span in pack.spans:
         unit = by_id[span.seed_child_id]

@@ -69,6 +69,7 @@ class StructuralEvidenceRetriever:
                 version_blend=settings().structural_navigation_version_blend,
                 batch_seed_counts=settings().structural_navigation_batch_seed_counts,
                 direct_atom_json=settings().structural_navigation_direct_atom_json,
+                source_lists=settings().structural_navigation_source_lists,
             )
             plan = None
             actual_query = query

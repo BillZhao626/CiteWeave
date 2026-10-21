@@ -1,4 +1,73 @@
-# CURRENT — representation closed / native import boundary / model diagnostic authorized (2026-10-21)
+# CURRENT — model diagnostic complete / one aspect gain but protection failed (2026-10-21)
+
+Checkpoint33 overrides32 modelauthorizationNOT_RUN/delivery/cost. DirectOwner
+authorizedexact4pairsFlashvsProNONTHINKING/max8generation8logical/hard1CNYsame
+grant/expiry/allsubcaps/noAgentJudgeRun. Actual8/8COMPLETE/OS0/no retryUNKNOWN;
+frozen8547289/all460source+migrationfiles+privateadapter/helper/test/bodiesunchanged.
+Allsystem/user/Prompt/EvidencePack/max2048fieldsidenticalexceptmodel;12necessary
+source-aspectgroupsverifiedactuallyvisiblebeforeexecution(noGold/unseen补证).
+Privateoptinadapterreusesoriginalreserve/streamwithassertedmodel/price seams,
+exactauthorizedrequesthashes; originalSettings/Grant/defaultsunchanged. Every
+rootreservationexplicitFlash2/8orPro9/27+OwnerbindingSHA/officialpriceSHA; no Pro
+bookedatFlashprice orfakeTokeninflation.6syntheticlocalfunds/envelope/UNKNOWN/SSE
+boundarychecksPASS. FirstpreflightC8GiB/D20GiBassertfailed0paid/reserved/admission;
+retained/thresholdsunchanged/freshreadproofthenpass. DoNOTresendfromprepnote.
+
+Actualmodel-capability25-generation terminal+audit28+causal-integrity-proof:
+3capturedfinal-requestCONTENTcontrolsbaseline1PASS2PARTIAL/candidate2PASS1PARTIAL;
+9aspects7PASS2PARTIAL->8PASS1PARTIAL. NOTfullproducttasks/E2E or formalHuman.
+GenuinegainGOAWAYid12never-appliedORapplication; TCPseenatleastoneoctetnewdataif
+available-or-retransmitmechanismomittedboth. QUICprefixbothFAIL/2PASS1FAILper3:
+Flashtype3wrong(type1); Protype1correctbutpeerrolesreversed(serverview1/client0),
+sameparagraphthenserverview0contradictswithoutwithdrawal. Auth3corePASSbothbut
+ProclientlineE27onlymissesE26subject/message. No promotion/modelinstallation/
+defaultchange/extra paidmodelvariant/full33. LosslessclosedbyOwner/no similar
+Prompt/representation expansion. Seen-evidencemodeladherenceISaboundary, notall
+retrievalcause.70actualnonemptylines169selfboundcitationsallAI_PROVISIONAL;
+KEYbase18=12S4Part1Missing1Unsupported/cand31=17S7Part6Missing1Unsupported,
+compoundunequallengthproxyNOTformalClaimSupport. No actualnewproducttaskrecovery.
+
+Newactualpeak-tokenupperFlash.033190CNY/Pro.140382(4.229647x);nativecache/time
+estimates.01563428/.1247916notinvoice. Latencytotals15.262/29.360sNOTproductE2E.
+Actualaliasesonlydeepseek-flash/deepseek-v4-pro, notproofFlash1017/Pro0813weights.
+All8SSEtext/usage/stop/DONEexact+gzipEOFobserved; allcompleteHTTPtailsunavailable.
+Audit28current227logical554gen90Judge614COMPLETE30KNS48pilot48.544051CNYreserved.
+OriginalGrantfileSHA062cdc3f... and entirepreaudit27journalbyteprefixunchanged;
+rootcanonicalgrant628393d... stayssame. Modeldiagnostic8/8specificallowanceUSED,
+no furtherProauthorityinferred. Futureaudit/reserve musthonorexplicitnewrate rows,
+notrecomputeeverycampaignrowatFlash2/8. Allremainingroot/subcaps/windowstillapply.
+
+Lean10DELIVERED191positions435selectedcalls266members31323618bytes/SHA
+d4d7406fa4bcaa614ce166527d3efd831f86617f55dd44c612a6dbcedcc87a48.
+Prior183datamembersunchanged/all8actualinputsoutputhistoryGold70lines169bindings
+model/price/costandOwnerbindingexact/streamSHA+CRC/offline191list20views+knownsecret
+PASS/noextraction.741blankHumandrafts0submissions; generationcontrolsuseranswer
+NOT_AVAILABLE_NO_PRODUCT_RUN, notsplicedintohistory. TS3GPPbodyLOCALNOTINCLUDED;
+newexactfontmetadataonly. Initialverifier130wrongphaseprefixKeyErrorretained/131
+fixedverifier/archiveunchanged. Derivedmodelreviewconfigrevisedbeforeseal toremove
+oldrepresentationarmmetadata; oldprojectionplanSHA+bytesretained/rawRununchanged.
+Currentreportdocs/V030_GENERATION_CAPABILITY_DIAGNOSTIC_REPORT.md; rawauthority
+model-capability25-generation/ and model-capability25-preparation/ LOCALONLY.
+
+TSmapping25first12pageprobe0badglyphsNOTrepair; exactknownfailurepage30/font1965
+nowlocallyverifiedType3/noToUnicode/3EncodingDifferences0AGLmapping/actualCIDabsent
+fromUnicodeMap/CharProcpresent. No glyph/text/formulaoutput/no guessedUnicode,
+no changesornewdownloads. OriginalTSFAILED_FINAL/RANattachmentREADYproofkept;
+no OfficeimportorcrossdomainpaidE2E. TrustedfutureOfficeneedsnewimmutablepackage
+locator/formula/tableproof,notPDFpagefabrication; notbuiltasRFCprioritywork.
+
+Freshpostmodelat2026-10-21T02:09:16Z env16root2/model16RUNNING/ownDB0index0/
+historical39exactSTOPPED/41containers27volumes/freeC9857191936D68709957632bytes.
+No cleanupgainclaim; noDocker/credential/socket/volumechanges. Laterpreflightmust
+befresh, notthissnapshot. Productsourceunchangedsoexistinggates34inputproofvalid;
+no newfullbackend/frontendgatererunclaim. NextpriorityminimalInterpreterfact
+selectioninterface(preservevalidcorrection/ambiguity/return), notoldenumvariant
+orlooserfactchecks; EvidencePacklossindependentandoriginalTCPtimeoutUNCONFIRMED.
+Requireactualtaskqualitynetgainandpositiveprotectionbeforeanypromotion/full33.
+Human0/HUMAN_PENDING,TestNOT_RUN/no reask,latestfull33still30/33legalGateFAIL,
+GoalACTIVE/releaseNO_GO. No authorizationreset/externalpublication.
+
+# Historical checkpoint32 — representation closed / native import boundary / model diagnostic authorized
 
 Checkpoint32 overrides31 currentbudget/delivery/nextwork. Actualcontrol24 frozen
 d30a4fd/sourceunchanged completed12/12Provider,0productRun/Interpreter/retrieval/

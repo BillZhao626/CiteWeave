@@ -73,3 +73,20 @@ There is no Alembic impact or API type change. Existing adapters keep their doma
 boundary. Full audit questions remain local authority and can be reviewed beside
 the actual sent context without claiming the model saw omitted text. Human and
 Independent Test remain HUMAN_PENDING and NOT_RUN.
+
+## Real comparison outcome (2026-10-21)
+
+The preregistered pair26 is complete at frozen e8faee3: six planned logical
+positions, 17 actual Runs and one undispatched suffix, 26 completed Provider
+calls, no retries, Agent or Judge. Both arms deliver two of three logical tasks;
+neither has a fully supported complete-task PASS. TCP gains one necessary
+content aspect, but actual generation contexts differ and identical first-turn
+requests produce different replies in all three pairs. Old provenance recovery
+is not established. QUIC retains an unsupported refusal and its contradictory
+final draft fails citation validation. Do not relax validation to accept it.
+
+**REJECTED / CLOSED / default off / keep Champion.** The opt-in remains only for
+reproducing this immutable experiment. No similar input or Prompt variants,
+default activation, rescue retry or full33 follows. See
+`docs/V030_HISTORY_INPUT_REAL_COMPARISON_REPORT.md` for distinct quality,
+runtime, cost and ownership conclusions. Human and Test gates are unchanged.

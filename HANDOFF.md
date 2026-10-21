@@ -1,4 +1,66 @@
-# CURRENT — typed history input opt-in ready / real comparison not yet run (2026-10-21)
+# CURRENT — history-input real pair closed / Champion retained / lean197 delivered (2026-10-21)
+
+Checkpoint35 supersedes34 preparation/live pointer. Actual pair26 frozene8faee3/
+441sourcehashes+privatehelpersunchanged/bothOS0/no retries.3freshmulti each:
+baseline2ACCEPTED1BLOCKED/candidate2ACCEPTED1UNKNOWN;17actualRuns15A2UNKNOWN,
+one suffixNOT_RUN/26ProviderCOMPLETE/noAgentJudgePro. ONLYhistory original_question
+audit projection differs/v10Prompt+wireSchema+domain/Scope/oldlimits unchanged.
+Actual17Interpreterrequests confirm auditfields presentbaseline/absentcandidate;
+fullsource/history authority retained. All3 firstrequests entirebyteidentical but
+all3 responsesdiffer; downstreamhistories/routes/Packs differ. No isolated causal
+claim. ThisfreshTCPbaseline alreadyACCEPTED, not historicalUNKNOWN substituted.
+
+AIall47own-boundnonemptyuserlines: fulltaskboth0P2Part1F; final8aspectsbase3P2Part3U
+candidate4P1Part3U. TCPcandidatefinalcontent3P/base2P1Part(genuine oneaspect gain),
+bothseenprobeE2/E3; generationPack37vs36rows notfixed, oldprovenance recoveryNOT
+PROVEN. BothresourceClause citations lack antecedent; candidatekeylimituncited.
+Cacheexception/SHOULDcorrectboth, unknownrulemissing fromfinalmodels38vs35rows:
+basepool->route_unit_pool_limit confirmed; candidateinterleave->poolloss/target
+specificreasonNOT_AVAILABLE. QUICcandidateT1correctrole/T2seenbitsyetoverrefusal;
+T3rawID6cannot/cancontradiction+bareElabels actualgeneration_citation_invalid,
+noacceptedfinal. NEVERrepairbrackets/relaxvalidator/useGoldorrawasuseranswer.
+KEYproxybase17=11S3Part3Missing/cand16=12S2Part1Missing1Unsupported, unequal
+compoundlinesNOTformalcriticalmetric. REJECT/CLOSE/defaultoff/keepChampion;
+no similarinput/Promptvariants, no full33/modelpromotion. Report
+docs/V030_HISTORY_INPUT_REAL_COMPARISON_REPORT.md + ADR0087 closure authoritative.
+
+NewbaseQUICT2observation actuallybinding2032>2000ms/atoms1954/read1822.641ms,
+BGEcomplete/Packnotcreated. OnlythisRunboundaryknown/deepcauseNOT_PROVEN;
+oldTCPtimeoutunreproduced, NOTBGEorPackperformancefix/no limitraise/retry.
+Actual26SSEtext/usage/stop/DONEexact;5gzipEOFunobserved/allcompleteHTTPtails
+NOT_AVAILABLE. Actualcost.08160392/.10668768estimates, peak-tokenupper
+.148338/.179192CNY; differentpaths/cache/inputsNOTcostwin or invoice.
+
+Audit29:233logical580gen90Judge640COMPLETE30KNS48pilot50.248653CNYreserved/not
+invoice. OriginalGrantfile062cdc3f and WHOLEpreaudit28journalbyteprefixunchanged,
+rootchain33a8d9ba/currenthead410b9d34; original200CNY/1200/200/500/expiryunchanged.
+Prior model25specific8/8additionalmodelallowanceUSED/noProinference. Current
+allroot/subcapschecked; Agentpilot48/48exhausted/no targetedAgent or relabel.
+
+Lean11DELIVERED197positions461selectedcalls290members32212612bytes/SHA
+787ad5b6b69fd644ebfb97bfc32c716b0284786968defda7d76042701586ec89.
+All6actualreceipts/full17histories/modelinputs/raw/useranswers/Gold/47ownbound
+lines+allnecessaryquotes+CRC/SHA/old191dataunchanged/offline197+20viewsPASS.
+763blankHumandrafts0submissions/knownconfiguredsecretPASS/notexhaustivecert.
+FullrawPDFgeometryPGHTTPwiremiddleLOCAL_NOT_INCLUDED/hashbound; no full
+extraction/giantHTML/newplatform. Previous191archive remainsimmutableauthority.
+Currentpostresourcehistory26:root2/model16RUNNING/DB0/index0/historical39exact
+stopped/41containers27volumesretained; freshproofbeforelaterdispatch. No cleanup.
+Auxclosure first expectedgrant hash had single-character transcription typo:
+failedreadonlybeforeactions, corrected against prior certified fileSHA; final
+identityclosurePASS/no Grant mutation/no dispatch. Verifier legacy status label
+mentions PRIOR165, actual loop checks ALLprior191members and resultfield is true.
+
+3GPP unchangedscope: real RAN1technicalPDFattachmentREADY/40realproductlocators
+and6tamper/scope controls each; notmainmeetingconsensus/paidQAE2E/permanentKB.
+TS38.212Type3page30font1965 lacksverifiableUnicodeMapping, failedclosed/unfixed;
+do not OCR/WordtextassumePDFoffsetfidelity/no externalbody. Human0HUMAN_PENDING/
+TestNOT_RUN/no reask/GoalACTIVE/NO_GO. Next first deterministic minimum witness
+for necessarycondition pool->unit loss underunchangedlimits/Scope, then only a
+falsifiable actualanswer repair. Modelcapabilityloss separatelypreserved, Judge
+notauthoritative. No independentpaidvariant/platform/transferexpansion.
+
+# Historical checkpoint34 — typed history input preparation
 
 Checkpoint34 engineeringonly/no newpaid. MinimalADR0087separatesaudit-question
 fromInterpreterfactinputs: optionalinterpretation_history_input=typed-signals-v1,

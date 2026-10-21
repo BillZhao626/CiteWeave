@@ -30,6 +30,14 @@ Next: obtain permitted Provider completion proof before paid continuation;
 then resume already implemented fact-ID comparison, not a third MQTT route.
 Seen-evidence GOAWAY/TCP/QUIC semantics and TS Type3 mapping remain unresolved.
 
+Local continuation: found and fixed a pre-dispatch fact-ID wire-contract defect:
+turn_task shared FormatFact and accidentally offered historical IDs, while the
+original response validator correctly requires full current intent. Its Schema
+now stays current-only; inherited-fact ID schema/materializer and all original
+validators unchanged. Fact-focused11 + existing relevance/format76 passed;
+ruff/format passed. Candidate still defaultOFF/NOT_RUN, no new paid call or
+answer-quality claim; no ZIP/fullgate replay. Original UNKNOWN remains unresolved.
+
 # Historical checkpoint35 — history-input real pair closed / lean197 delivered
 
 Checkpoint35 supersedes34 preparation/live pointer. Actual pair26 frozene8faee3/

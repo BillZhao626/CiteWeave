@@ -153,3 +153,45 @@ def test_real_v10_messages_align_system_wire_with_selection_schema(monkeypatch):
     assert [
         dict(kind=f["kind"], value=f["value"], origin=f["origin"]) for f in new["history_fact_choices"]
     ] == old["history_fact_catalogue"]
+
+
+def test_turn_task_schema_cannot_offer_a_history_id_that_the_response_contract_rejects(monkeypatch):
+    from conversation_evidence_fixtures import Fixture
+    from test_navigation_query import catalogue
+
+    from citeweave.history_relevance import candidate_messages
+
+    old, context, candidates = sample()
+    navigation = catalogue(Fixture(uuid4(), context.request.scope))
+    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v10")
+    monkeypatch.setattr(settings(), "interpretation_fact_selection", True)
+    messages = candidate_messages(context, candidates, navigation=navigation)
+    schema = json.loads(messages[1]["content"])["output_schema"]
+    task = schema["properties"]["turn_task"]
+    assert set(task["required"]) == {"kind", "value", "origin"}
+    assert task["additionalProperties"] is False
+    assert task["properties"]["origin"] == {"$ref": "#/$defs/CurrentOrigin"}
+    assert "fact_id" not in task["properties"]
+    # The shared fact type must still offer identities for actual inheritance.
+    assert "fact_id" in schema["$defs"]["FormatFact"]["anyOf"][1]["properties"]
+
+    def resolve(turn_task):
+        return resolve_response(
+            wire(
+                topic="shift",
+                dependency="none",
+                turn_task=turn_task,
+                navigation_queries=[],
+            ),
+            context=context,
+            candidates=candidates,
+            run_id=uuid4(),
+            navigation=navigation,
+        )
+
+    current = dict(kind="task", value=context.request.question, origin=dict(type="current", occurrence=0))
+    assert resolve(current)[2].turn_task.model_dump(mode="json") == current
+    with pytest.raises(CoreConflict, match="interpretation_format_schema"):
+        resolve(dict(fact_id="F1"))
+    with pytest.raises(CoreConflict, match="interpretation_turn_task_origin"):
+        resolve(historical_fact(old))

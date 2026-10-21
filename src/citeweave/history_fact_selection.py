@@ -50,6 +50,11 @@ def offer_selection(value):
     current = copy.deepcopy(original)
     current.pop("allOf", None)
     current["properties"]["origin"] = {"$ref": "#/$defs/CurrentOrigin"}
+    # turn_task is current user intent, never a selectable historical fact.
+    # It shares FormatFact in the original Schema, so keep it outside the
+    # inherited-fact representation replacement below.
+    if "turn_task" in value["output_schema"]["properties"]:
+        value["output_schema"]["properties"]["turn_task"] = copy.deepcopy(current)
     choices = dict(
         type="object",
         additionalProperties=False,

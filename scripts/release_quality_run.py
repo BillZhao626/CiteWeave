@@ -9,6 +9,7 @@ import asyncio
 import json
 import shutil
 import subprocess
+import time
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -536,7 +537,18 @@ def main():
         ):
             raise ValueError("owned_container_identity_conflict")
     with httpx.Client(trust_env=False, timeout=30) as client:
-        response = client.get(PRICE_URL)
+        # Public read-only price discovery may hit a transient TLS reset. This
+        # bounded GET retry never sends a paid completion or changes its ledger.
+        price_attempts = 0
+        for price_attempts in (1, 2):
+            try:
+                response = client.get(PRICE_URL)
+                break
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if price_attempts == 2:
+                    raise
+                time.sleep(0.2)
+        store.write("price-observation", dict(read_only_get_attempts=price_attempts, provider_calls=0))
         response.raise_for_status()
         store.bytes("official-price.html", response.content)
         verified_price = current_price_identity(response.content)

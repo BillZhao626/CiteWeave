@@ -1,0 +1,46 @@
+# ADR 0095: verified active entity choice after partial correction
+
+Status: opt-in Development candidate; real final answer verification required.
+
+The actual partial-correction sequence retained two entities, then correctly
+asked for clarification of a pronoun. On the next turn, the user explicitly
+withdrew one entity and the Interpreter selected the surviving existing state
+identity. Its original draft still returned CLARIFY because it did not name the
+stored ambiguity as a correction. Merely clearing that ambiguity would also
+misapply the raw `return` operation to active partial state and retire unrelated
+constraints. The original model response and all original Runs remain unchanged.
+
+Add an application operation behind `interpretation_active_choice=False`.
+First validate the original draft using every existing source, fact, scope and
+state guard. Only a durable typed multiple-candidate ambiguity whose alternatives
+are current active entity identities can be narrowed. Explicit current
+corrections must leave exactly one verified existing identity in every pending
+bundle. The draft must select that same identity; its value must occur exactly
+once in the current question. Revalidate every stored alternative, including
+the withdrawn identity, under the original provenance validator. Mixed intent,
+unresolved references, legacy free text, missing or multiple survivors, new state
+writes, topic/task changes and actual inactive-topic returns are ineligible.
+
+For an eligible operation, retain the exact facts, rewrite, navigation and scope.
+Apply an active-state `continue` operation and retire only the explicitly
+withdrawn entities and the proven resolved ambiguity identities. This is an
+application decision, not a claim that the Provider declared these corrections
+or that contextual intent proves protocol truth. The unchanged interpreter and
+state reducer validate the effective draft; PostgreSQL acceptance revalidates
+and publishes the same draft used for retrieval and generation.
+
+Before using the effective draft, persist an exclusive, fsynced operation receipt
+containing original/effective drafts, original response hash, context identity
+and the exact candidate-reduction proof. Audit failure stops publication. The
+raw Provider wire and optional full context receipt remain unchanged. The
+receipt is ignored local evidence; PostgreSQL remains business authority.
+
+Rejected alternatives: relaxing corrected-fact/source checks, automatically
+clearing all ambiguity, interpreting arbitrary natural-language corrections in
+application code, and applying `return` bulk deactivation to this active choice.
+No Memory service, framework, database/API schema or migration is added.
+Disable the flag to restore the original behavior. No prompt change or extra
+Provider call is introduced. Deterministic success does not establish complete
+answer quality; fresh multi-turn execution and ambiguity/return protection are
+required before promotion. Gold, Grant, historical records and release gates
+are unchanged.

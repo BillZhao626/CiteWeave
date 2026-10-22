@@ -8,6 +8,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import random
 import time
 from datetime import datetime, timezone
@@ -111,6 +112,42 @@ def interpretation_messages(context):
         {"role": "system", "content": prompt},
         {"role": "user", "content": json.dumps(value, ensure_ascii=False, separators=(",", ":"))},
     ]
+
+
+def apply_active_choice(context, draft, *, run_id, raw):
+    """Persist a separate application-operation proof before using its draft.
+
+    The original Provider response and original domain decision are unchanged.
+    PostgreSQL acceptance still revalidates the effective operation and state.
+    """
+    if not settings().interpretation_active_choice:
+        return draft
+    from citeweave.active_choice import try_active_choice_resolution
+
+    resolution = try_active_choice_resolution(context, draft, enabled=True)
+    if resolution is None:
+        return draft
+    value = dict(
+        run_id=str(UUID(str(run_id))),
+        kind="application_active_choice_not_provider_declaration_not_evidence",
+        original_response_sha256=hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+        context_sha256=hashlib.sha256(context.model_dump_json().encode("utf-8")).hexdigest(),
+        original_draft=draft.model_dump(mode="json"),
+        effective_draft=resolution.draft.model_dump(mode="json"),
+        operation=resolution.receipt.model_dump(mode="json"),
+        decision_delta_identity=resolution.decision.delta_identity,
+    )
+    try:
+        directory = ROOT / ".runtime/interpretation-operations" / str(UUID(str(run_id)))
+        directory.mkdir(parents=True, exist_ok=True)
+        data = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        with (directory / "receipt.json").open("xb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except OSError as exc:
+        raise CoreConflict("active_choice_receipt_unavailable") from exc
+    return resolution.draft
 
 
 class RuntimeCalls:
@@ -381,6 +418,7 @@ class ProductionRuntime:
                             wire=wire,
                             raw=raw,
                         )
+                        draft = apply_active_choice(context, draft, run_id=run.id, raw=raw)
                 except (CoreConflict, ValueError) as exc:
                     if raw is not None:
                         record_interpretation_failure(raw, run_id=run.id, exc=exc)

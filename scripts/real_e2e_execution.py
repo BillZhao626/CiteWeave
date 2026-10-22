@@ -826,7 +826,7 @@ def campaign(
                 stop = "existing_campaign_unresolved_transport_guard"
             print("LOGICAL", arm, cid, row["status"], "requests", summary["rag_calls"], flush=True)
             if len(rows) == 8:
-                if not any(r.get("accepted") for r in rows):
+                if not options.get("final_validation") and not any(r.get("accepted") for r in rows):
                     stop = stop or "smoke_no_accepted_result_contract_block"
                 store.write(
                     "smoke-summary",
@@ -866,7 +866,9 @@ def campaign(
         config.structural_navigation_source_lists = False
         config.structural_navigation_binding_ms = 2000
         config.structural_navigation_anchor_limit = 6
+        config.structural_navigation_capacity = "legacy-v1"
         config.interpretation_fact_selection = False
+        config.interpretation_state_writes = False
         config.conversation_clarification_profile = "strict-v1"
         config.interpretation_history_input = "audit-and-signals-v1"
         config.conversation_citation_presentation = "strict-inline-v1"

@@ -7,6 +7,23 @@ from citeweave.query_evidence import EvidencePack, PackSpan, SourceCoverage
 from citeweave.trace import network_timeout
 
 
+def whole_rules_capacity_decision():
+    """Explicit selector bounds; this receipt never grants runtime permission."""
+    return dict(
+        reason="navigation_pack_capacity_v1",
+        profile="whole-rules-v1",
+        parent_expansion=False,
+        anchor_limit=8,
+        derived_unit_limit=12,
+        seed_atom_limit=64,
+        seed_character_limit=3750,
+        seed_token_proxy_limit=1024,
+        final_atom_limit=96,
+        serialized_character_limit=6400,
+        final_token_proxy_limit=2304,
+    )
+
+
 def page(atom):
     return atom.evidence["boxes"][0]["page_index"]
 
@@ -92,7 +109,17 @@ def select_evidence(
     paragraph_budget_order=False,
     seed_limit=None,
     seed_anchor_limit=None,
+    capacity_profile="legacy-v1",
 ):
+    if capacity_profile not in ("legacy-v1", "whole-rules-v1"):
+        raise ValueError("navigation_capacity_profile_invalid")
+    if capacity_profile == "whole-rules-v1" and (
+        parent_expansion is not False or seed_limit != 12 or seed_anchor_limit != 8
+    ):
+        raise ValueError("navigation_capacity_requires_derived_eight_anchor_selection")
+    seed_character_limit, final_token_limit = (
+        (3750, 2304) if capacity_profile == "whole-rules-v1" else (3200, 2048)
+    )
     snapshot = repository.snapshot
     # Reuse this run's already verified seed atoms. Read expansion atoms only
     # after selection, for the at-most-three Parents actually admitted.
@@ -102,6 +129,8 @@ def select_evidence(
     if set(atoms) != atom_ids:
         raise ValueError("seed_atom_membership_mismatch")
     selected, seeds, origins, decisions, seed_tokens = [], [], {}, [], 0
+    if capacity_profile == "whole-rules-v1":
+        decisions.append(whole_rules_capacity_decision())
     source_lookup = {b.version_id: b for b in snapshot.bindings}
     eligible = list(dict.fromkeys(candidates[i].document_id for i in ordered[:12]))
     requested = snapshot.requested_documents or (eligible if snapshot.evidence_mode == "compare" else [])
@@ -142,14 +171,14 @@ def select_evidence(
         network_timeout(2)
         sorted_ids, encoded = serialize(ids, provenance)
         chars = union_chars(atoms[i] for i in ids)
-        if len(ids) > (64 if seed else 96) or len(encoded) > 6400 or (seed and chars > 3200):
+        if len(ids) > (64 if seed else 96) or len(encoded) > 6400 or (seed and chars > seed_character_limit):
             return False, 0, 0
         texts = [encoded]
         if seed:
             texts.append("\n".join(atoms[i].text for i in sorted_ids))
         counts = tokenizer.count(texts)
         return (
-            counts[0]["bge"] <= 2048 and (not seed or counts[1]["bge"] <= 1024),
+            counts[0]["bge"] <= final_token_limit and (not seed or counts[1]["bge"] <= 1024),
             counts[0]["bge"],
             counts[1]["bge"] if seed else 0,
         )
@@ -173,11 +202,11 @@ def select_evidence(
                 anchor_limit=seed_anchor_limit,
                 derived_unit_limit=seed_limit,
                 seed_atom_limit=64,
-                seed_character_limit=3200,
+                seed_character_limit=seed_character_limit,
                 seed_token_proxy_limit=1024,
                 final_atom_limit=96,
                 serialized_character_limit=6400,
-                final_token_proxy_limit=2048,
+                final_token_proxy_limit=final_token_limit,
             )
         )
     max_seeds = 6 if snapshot.evidence_mode == "compare" else 4
@@ -333,7 +362,7 @@ def select_evidence(
                         proposals.append((proposal, proposed_origins, lineage, encoded))
                 measured = tokenizer.count([p[3] for p in proposals]) if proposals else []
                 for (proposal, proposed_origins, lineage, _), counts in zip(proposals, measured, strict=True):
-                    if counts["bge"] <= 2048:
+                    if counts["bge"] <= final_token_limit:
                         selected, origins = proposal, proposed_origins
                         decisions.extend(lineage)
                         break
@@ -437,7 +466,7 @@ def select_evidence(
                 )
     selected, encoded = serialize(selected, origins)
     total_tokens = tokenizer.count([encoded])[0]["bge"]
-    if len(encoded) > 6400 or total_tokens > 2048 or len(selected) > 96:
+    if len(encoded) > 6400 or total_tokens > final_token_limit or len(selected) > 96:
         raise ValueError("evidence_pack_budget")
     # Every accepted seed interval must still be covered by an original displayed span.
     for eid in seed_ids:

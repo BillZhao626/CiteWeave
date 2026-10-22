@@ -72,6 +72,7 @@ class StructuralEvidenceRetriever:
                 source_lists=settings().structural_navigation_source_lists,
                 binding_budget_ms=settings().structural_navigation_binding_ms,
                 anchor_limit=settings().structural_navigation_anchor_limit,
+                capacity_profile=settings().structural_navigation_capacity,
             )
             plan = None
             actual_query = query

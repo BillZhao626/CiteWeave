@@ -106,6 +106,7 @@ class NavigationRetriever:
         source_lists=False,
         binding_budget_ms=2000,
         anchor_limit=6,
+        capacity_profile="legacy-v1",
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -135,6 +136,13 @@ class NavigationRetriever:
         if type(unique_anchor_units) is not bool or (unique_anchor_units and not unit_profile):
             raise ValueError("unique_anchor_units_require_explicit_unit_profile")
         self.unique_anchor_units = unique_anchor_units
+        if capacity_profile not in ("legacy-v1", "whole-rules-v1"):
+            raise ValueError("navigation_capacity_profile_invalid")
+        if capacity_profile == "whole-rules-v1" and not (
+            unit_profile and unique_anchor_units and anchor_limit == 8
+        ):
+            raise ValueError("navigation_capacity_requires_derived_eight_anchor_selection")
+        self.capacity_profile = capacity_profile
         if type(version_blend) is not bool or (version_blend and not unit_profile):
             raise ValueError("version_blend_requires_explicit_unit_profile")
         self.version_blend = version_blend

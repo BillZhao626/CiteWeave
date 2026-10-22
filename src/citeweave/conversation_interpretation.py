@@ -455,7 +455,13 @@ def interpret(
             and any(
                 e.item.id in correction_ids
                 and e.introduced_by == f.source
-                and (f.state_item_id is None or f.state_item_id == e.item.id)
+                and (
+                    # An item-specific correction does not revoke unrelated
+                    # typed facts from the same still-authorized source.
+                    f.state_item_id == e.item.id
+                    or f.state_item_id is None
+                    and (_state_kind(f.kind), f.value) == (e.item.kind, e.item.value)
+                )
                 for e in entries.values()
             )
             for f in facts

@@ -59,3 +59,31 @@ partial correction/replaces, unresolved competing entities, return, stable IDs,
 duplicate writes and unchanged opt-out wire. Real small-sample E2E must establish
 actual retained history, final answers and protective behavior before promotion.
 Rollback is disabling the opt-in; accepted historical state remains immutable.
+
+## Quality32: precise current partial-correction guard (2026-10-22)
+
+The state/control candidate actually retained two entity StateItems and a typed
+RFC-version constraint at T1, then correctly published a two-candidate CLARIFY
+at T2. T3 selected the still-active client StateItem, explicitly corrected the
+server StateItem and old ambiguity, and retained the actual T1 version constraint
+as a typed history fact. The original guard rejected
+`corrected_binding_cannot_reactivate`: it treated every history fact without a
+StateItem ID as reactivation whenever any item from that source was corrected.
+The constraint was not the corrected entity. Its value/kind/source had already
+passed the unchanged provenance validator.
+
+Correct this general predicate: an explicit StateItem binding still matches its
+exact corrected ID; a verified history fact without a StateItem ID matches only
+a corrected entry of the same derived state kind and exact value from the same
+source. A different item correction does not revoke every fact supplied by that
+source in the current draft. Same-kind/value history reactivation remains denied.
+No correction, relation, fact or origin is inferred, rewritten or auto-added.
+
+This applies to the core guard rather than one wire profile, since it corrects
+the identity comparison for all already-validated drafts. The independent guard
+for previously committed superseded sources remains unchanged, including its
+requirement for explicit active StateItem identity on partially corrected older
+sources. Scope, Head, correction availability, ambiguity, source closure and
+reducer checks remain authoritative. Exact original quality32 context/raw replay
+and synthetic positive/negative state transitions establish domain behavior;
+they do not create a new Run, final answer or formal quality score.

@@ -99,6 +99,35 @@ def intent_context(context: InterpretationInput, decision: InterpretationResult)
 
 def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     snapshot, pack, citations = material.snapshot, material.pack, material.citations
+    from citeweave.evidence_selection import whole_rules_capacity_decision
+    from citeweave.settings import settings
+
+    final_token_limit = 2048
+    capacity = [d for d in pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"]
+    if capacity:
+        declaration = whole_rules_capacity_decision()
+        unique = [d for d in pack.decisions if d.get("reason") == "explicit_unique_anchor_limit_v1"]
+        expected_unique = {k: v for k, v in declaration.items() if k not in {"profile", "parent_expansion"}}
+        expected_unique["reason"] = "explicit_unique_anchor_limit_v1"
+        anchors = [d for d in pack.decisions if d.get("reason") == "navigation_unique_anchor_selection_v1"]
+        if (
+            settings().structural_navigation_capacity != "whole-rules-v1"
+            or capacity != [declaration]
+            or unique != [expected_unique]
+            or len(anchors) != 1
+            or anchors[0].get("actual_anchor_limit") != 8
+            or anchors[0].get("derived_unit_limit") != 12
+            or anchors[0].get("actual_anchor_ids") != pack.seed_child_ids
+            or len(set(pack.seed_child_ids)) != len(pack.seed_child_ids)
+            or len(pack.seed_child_ids) > 8
+            or pack.added_chars != 0
+            or pack.seed_spans != len(pack.spans)
+            or not 0 <= pack.seed_spans <= 64
+            or not 0 <= pack.seed_chars <= 3750
+            or not 0 <= pack.seed_tokens <= 1024
+        ):
+            raise CoreConflict("documentary_capacity_profile_invalid")
+        final_token_limit = 2304
     bindings = {b.version_id: b for b in snapshot.bindings}
     if (
         snapshot.workspace_id != str(workspace)
@@ -114,7 +143,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         or len(pack.spans) > 96
         or pack.serialized_chars != len(pack.prompt_json)
         or len(pack.prompt_json) > 6400
-        or not 0 <= pack.serialized_tokens <= 2048
+        or not 0 <= pack.serialized_tokens <= final_token_limit
         or pack.evidence_mode != snapshot.evidence_mode
     ):
         raise CoreConflict("documentary_pack_invalid")

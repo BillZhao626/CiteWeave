@@ -435,7 +435,12 @@ def main():
     )
     parser.add_argument(
         "--answer-prompt",
-        choices=("answer-semantic-closure-v1", "answer-semantic-closure-v2", "answer-claim-binding-v1"),
+        choices=(
+            "answer-semantic-closure-v1",
+            "answer-semantic-closure-v2",
+            "answer-claim-binding-v1",
+            "answer-evidence-first-v1",
+        ),
     )
     parser.add_argument(
         "--history-input",
@@ -451,6 +456,7 @@ def main():
     )
     parser.add_argument("--binding-ms", type=int, choices=(2000, 5000), default=2000)
     parser.add_argument("--anchor-limit", type=int, choices=(6, 8), default=6)
+    parser.add_argument("--pack-capacity", choices=("legacy-v1", "whole-rules-v1"), default="legacy-v1")
     parser.add_argument("--fact-selection", action="store_true")
     parser.add_argument("--state-writes", choices=("legacy-v1", "declared-facts-v1"), default="legacy-v1")
     parser.add_argument(
@@ -474,6 +480,8 @@ def main():
         raise ValueError("source_list_override_requires_navigation_v7")
     if (args.binding_ms != 2000 or args.anchor_limit != 6) and args.profile != "navigation-v7":
         raise ValueError("bounded_capacity_override_requires_navigation_v7")
+    if args.pack_capacity != "legacy-v1" and (args.profile != "navigation-v7" or args.anchor_limit != 8):
+        raise ValueError("whole_rule_capacity_requires_navigation_v7_anchor8")
     if args.fact_selection and (
         args.profile != "navigation-v7" or args.interpretation_contract not in {None, "relevance-v10"}
     ):
@@ -765,6 +773,7 @@ def main():
                     navigation_source_lists=args.source_lists == "source-layout-v1",
                     navigation_binding_ms=args.binding_ms,
                     navigation_anchor_limit=args.anchor_limit,
+                    navigation_capacity=args.pack_capacity,
                     fact_selection=args.fact_selection,
                     state_writes=args.state_writes == "declared-facts-v1",
                     clarification_profile=args.clarification_profile,

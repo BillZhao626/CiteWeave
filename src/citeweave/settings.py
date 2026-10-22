@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     structural_navigation_source_lists: bool = False
     structural_navigation_binding_ms: Literal[2000, 5000] = 2000
     structural_navigation_anchor_limit: Literal[6, 8] = 6
+    structural_navigation_capacity: Literal["legacy-v1", "whole-rules-v1"] = "legacy-v1"
     interpretation_fact_selection: bool = False
     interpretation_state_writes: bool = False
     conversation_clarification_profile: Literal[
@@ -76,6 +77,7 @@ class Settings(BaseSettings):
         "answer-semantic-closure-v1",
         "answer-semantic-closure-v2",
         "answer-claim-binding-v1",
+        "answer-evidence-first-v1",
     ] = "answer-telecom-v1"
     conversation_citation_presentation: Literal[
         "strict-inline-v1", "observed-groups-v1", "observed-groups-and-ranges-v2"

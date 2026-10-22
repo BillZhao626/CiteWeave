@@ -163,6 +163,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
     derived = unit_children(units, children)
     unique_anchors = getattr(retriever, "unique_anchor_units", False)
     anchor_limit = getattr(retriever, "anchor_limit", 6)
+    capacity_profile = getattr(retriever, "capacity_profile", "legacy-v1")
     if unique_anchors:
         for identity, child in derived.items():
             child["selection_anchor_id"] = all_units[identity]["anchor_child_id"]
@@ -193,6 +194,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             seed_atoms=material,
             seed_limit=12 if unique_anchors else 6,
             seed_anchor_limit=anchor_limit if unique_anchors else None,
+            capacity_profile=capacity_profile,
         )
         bind_unit_pack(retriever.pack, units, children)
         if getattr(retriever, "source_lists", False):
@@ -222,7 +224,11 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                     actual_anchor_limit=anchor_limit,
                     derived_unit_limit=12,
                     actual_anchor_ids=list(retriever.pack.seed_child_ids),
-                    boundary="More complete units may share existing actual published children; unchanged seed/final atom, byte and token budgets",
+                    boundary=(
+                        "More complete units may share existing actual published children; whole-rules-v1 allows3750 seed characters and2304 final token proxy; other bounds unchanged"
+                        if capacity_profile == "whole-rules-v1"
+                        else "More complete units may share existing actual published children; unchanged seed/final atom, byte and token budgets"
+                    ),
                 )
             )
     retriever.candidates = [
@@ -266,7 +272,12 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                 else "navigation-physical-units-v1"
             )
             + (
-                f"; per-query BGE original+route; rank round robin; <=12whole units over <={anchor_limit}actual anchors under unchanged byte/token budgets"
+                f"; per-query BGE original+route; rank round robin; <=12whole units over <={anchor_limit}actual anchors under "
+                + (
+                    "whole-rules-v1 capacity; other bounds unchanged"
+                    if capacity_profile == "whole-rules-v1"
+                    else "unchanged byte/token budgets"
+                )
                 if unique_anchors
                 else "; per-query BGE original+route; rank round robin; <=6whole units under unchanged byte/token budgets"
             ),

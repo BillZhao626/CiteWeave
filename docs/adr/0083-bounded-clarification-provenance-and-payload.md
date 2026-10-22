@@ -62,3 +62,16 @@ differences. Complete-task/aspect correctness, own-bound Claim Support and retai
 positive behavior must improve; accepting a clarification alone is insufficient.
 Report recovered follow-up cost separately from comparable completed turns.
 The independent observed JSON-syntax failure remains outside this repair.
+
+## Isolated payload control (2026-10-21)
+
+Quality31's real fact-ID ambiguity response passed source validation, but the
+strict CLARIFY path rejected its large internal navigation decision. Add the
+explicit default-off `control-payload-v1` to test only the measured object:
+CLARIFY bounds its actual typed control result, retaining the complete decision.
+The shared provenance-recovery helper returns false for this profile; all source,
+history, correction, head and scope checks remain strict. Prompt, input, schema,
+documentary execution and existing profiles are unchanged. A larger global limit
+or reuse of the combined provenance profile would confound this diagnosis.
+No migration is required. Local boundary checks are not a real E2E recovery or
+promotion; follow-up quality still requires a bounded actual execution.

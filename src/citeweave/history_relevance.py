@@ -487,6 +487,12 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         if settings().interpretation_contract != "relevance-v10":
             raise CoreConflict("interpretation_fact_selection_requires_v10")
         offer_selection(value)
+    if settings().interpretation_state_writes:
+        from citeweave.state_fact_writes import offer_state_writes
+
+        if settings().interpretation_contract != "relevance-v10":
+            raise CoreConflict("interpretation_state_writes_requires_v10")
+        offer_state_writes(value)
     return [
         {
             "role": "system",
@@ -501,7 +507,8 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
                 "ambiguity, return or navigation semantics. Follow the supplied output_schema."
                 if settings().interpretation_fact_selection
                 else ""
-            ),
+            )
+            + ("\n\n" + value["state_write_contract"] if settings().interpretation_state_writes else ""),
         },
         {"role": "user", "content": json.dumps(value, ensure_ascii=False, separators=(",", ":"))},
     ]
@@ -526,6 +533,12 @@ def resolve_response(
             if settings().interpretation_contract != "relevance-v10":
                 raise CoreConflict("interpretation_fact_selection_requires_v10")
             raw = materialize_selection(raw, payload)
+        if settings().interpretation_state_writes:
+            from citeweave.state_fact_writes import materialize_state_writes
+
+            if settings().interpretation_contract != "relevance-v10":
+                raise CoreConflict("interpretation_state_writes_requires_v10")
+            raw = materialize_state_writes(raw, context=context, payload=payload)
         try:
             wire = response_type().model_validate_json(raw)
         except ValidationError as exc:

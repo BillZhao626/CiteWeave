@@ -36,8 +36,9 @@ class Settings(BaseSettings):
     structural_navigation_binding_ms: Literal[2000, 5000] = 2000
     structural_navigation_anchor_limit: Literal[6, 8] = 6
     interpretation_fact_selection: bool = False
+    interpretation_state_writes: bool = False
     conversation_clarification_profile: Literal[
-        "strict-v1", "provenance-and-payload-v2", "validated-provenance-v3"
+        "strict-v1", "control-payload-v1", "provenance-and-payload-v2", "validated-provenance-v3"
     ] = "strict-v1"
     interpretation_history_input: Literal["audit-and-signals-v1", "typed-signals-v1"] = "audit-and-signals-v1"
     interpretation_contract: Literal[

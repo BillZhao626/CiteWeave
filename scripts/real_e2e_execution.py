@@ -291,6 +291,7 @@ def campaign(
             config.structural_navigation_binding_ms = options.get("navigation_binding_ms", 2000)
             config.structural_navigation_anchor_limit = options.get("navigation_anchor_limit", 6)
             config.interpretation_fact_selection = options.get("fact_selection", False)
+            config.interpretation_state_writes = options.get("state_writes", False)
         config.conversation_clarification_profile = options.get("clarification_profile", "strict-v1")
         config.interpretation_history_input = options.get("history_input", "audit-and-signals-v1")
         config.telecom_answer_prompt = (
@@ -452,6 +453,7 @@ def campaign(
             navigation_binding_ms=config.structural_navigation_binding_ms,
             navigation_anchor_limit=config.structural_navigation_anchor_limit,
             fact_selection=config.interpretation_fact_selection,
+            state_writes=config.interpretation_state_writes,
             clarification_profile=config.conversation_clarification_profile,
             history_input=config.interpretation_history_input,
             citation_presentation=config.conversation_citation_presentation,

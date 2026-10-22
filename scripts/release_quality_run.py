@@ -452,9 +452,10 @@ def main():
     parser.add_argument("--binding-ms", type=int, choices=(2000, 5000), default=2000)
     parser.add_argument("--anchor-limit", type=int, choices=(6, 8), default=6)
     parser.add_argument("--fact-selection", action="store_true")
+    parser.add_argument("--state-writes", choices=("legacy-v1", "declared-facts-v1"), default="legacy-v1")
     parser.add_argument(
         "--clarification-profile",
-        choices=("strict-v1", "provenance-and-payload-v2", "validated-provenance-v3"),
+        choices=("strict-v1", "control-payload-v1", "provenance-and-payload-v2", "validated-provenance-v3"),
         default="strict-v1",
     )
     parser.add_argument(
@@ -477,6 +478,10 @@ def main():
         args.profile != "navigation-v7" or args.interpretation_contract not in {None, "relevance-v10"}
     ):
         raise ValueError("fact_selection_requires_navigation_v7_v10")
+    if args.state_writes != "legacy-v1" and (
+        args.profile != "navigation-v7" or args.interpretation_contract not in {None, "relevance-v10"}
+    ):
+        raise ValueError("state_writes_requires_navigation_v7_v10")
     if args.history_input != "audit-and-signals-v1" and (
         args.profile != "navigation-v7" or args.interpretation_contract not in {None, "relevance-v10"}
     ):
@@ -761,6 +766,7 @@ def main():
                     navigation_binding_ms=args.binding_ms,
                     navigation_anchor_limit=args.anchor_limit,
                     fact_selection=args.fact_selection,
+                    state_writes=args.state_writes == "declared-facts-v1",
                     clarification_profile=args.clarification_profile,
                     history_input=args.history_input,
                     answer_prompt=args.answer_prompt

@@ -4,19 +4,26 @@ import json
 from uuid import uuid4
 
 import pytest
-from conversation_evidence_fixtures import Fixture
+from conversation_evidence_fixtures import FakeGenerator, Fixture
 from test_conversation_history import state_step
 from test_history_relevance import candidate_context, compact_source, wire
 from test_navigation_query import catalogue
 
 from citeweave.conversation_contract import CoreConflict, Scope, StateValue
 from citeweave.conversation_evidence import produce
-from citeweave.conversation_interpretation import Ambiguity, AmbiguityBundle, interpret
-from citeweave.history_relevance import resolve_response
-from citeweave.settings import settings
+from citeweave.conversation_interpretation import (
+    Ambiguity,
+    AmbiguityBundle,
+    InterpretationDraft,
+    clarification_recovery_enabled,
+    interpret,
+)
+from citeweave.history_relevance import candidate_messages, resolve_response
+from citeweave.settings import Settings, settings
 
 PROFILE = "provenance-and-payload-v2"
 VALIDATED = "validated-provenance-v3"
+CONTROL_PAYLOAD = "control-payload-v1"
 
 
 def pending_context(monkeypatch, *, kind="ambiguity"):
@@ -63,8 +70,9 @@ def test_existing_automatic_ambiguity_correction_is_a_real_provenance_use(monkey
     context, candidates, old = pending_context(monkeypatch)
     raw = response(context, old.ref)
     original_state = old.acceptance.state.model_dump_json()
-    with pytest.raises(CoreConflict, match="relevance_origin_conflict"):
-        resolve(context, candidates, raw)
+    for profile in ("strict-v1", CONTROL_PAYLOAD):
+        with pytest.raises(CoreConflict, match="relevance_origin_conflict"):
+            resolve(context, candidates, raw, profile)
     final, draft, parsed = resolve(context, candidates, raw, PROFILE)
     decision = interpret(final, draft=draft)
     assert parsed.relevant_sources == (old.ref,)  # No dropped choice or rewritten model output.
@@ -237,7 +245,8 @@ def large_navigation_clarification(monkeypatch):
     return fixture, final, draft, decision
 
 
-def test_large_internal_locator_metadata_does_not_overflow_small_clarification(monkeypatch):
+@pytest.mark.parametrize("profile", [PROFILE, CONTROL_PAYLOAD])
+def test_large_internal_locator_metadata_does_not_overflow_small_clarification(monkeypatch, profile):
     fixture, context, draft, before = large_navigation_clarification(monkeypatch)
     kwargs = dict(
         draft=draft,
@@ -247,13 +256,14 @@ def test_large_internal_locator_metadata_does_not_overflow_small_clarification(m
     )
     with pytest.raises(CoreConflict, match="context_overflow"):
         produce(fixture.workspace, uuid4(), context, **kwargs)
-    result, after = produce(fixture.workspace, uuid4(), context, **kwargs, clarification_profile=PROFILE)
+    result, after = produce(fixture.workspace, uuid4(), context, **kwargs, clarification_profile=profile)
     assert after == before and result == before.control_result
     assert result.kind == "clarification" and len(result.model_dump_json().encode()) < 65536
 
 
 @pytest.mark.parametrize("limit", [0, -1, 1])
-def test_actual_control_payload_bound_remains_enforced(monkeypatch, limit):
+@pytest.mark.parametrize("profile", [PROFILE, CONTROL_PAYLOAD])
+def test_actual_control_payload_bound_remains_enforced(monkeypatch, limit, profile):
     fixture, context, draft, _ = large_navigation_clarification(monkeypatch)
     with pytest.raises(CoreConflict, match="context_overflow"):
         produce(
@@ -264,8 +274,83 @@ def test_actual_control_payload_bound_remains_enforced(monkeypatch, limit):
             retriever=ForbiddenDocumentaryWork(),
             generator=ForbiddenDocumentaryWork(),
             max_input_bytes=limit,
-            clarification_profile=PROFILE,
+            clarification_profile=profile,
         )
+
+
+def test_control_payload_uses_exact_result_bytes_and_keeps_the_complete_decision(monkeypatch):
+    fixture, context, draft, before = large_navigation_clarification(monkeypatch)
+    assert before.control_result is not None
+    size = len(before.control_result.model_dump_json().encode("utf-8"))
+    kwargs = dict(
+        draft=draft,
+        retriever=ForbiddenDocumentaryWork(),
+        generator=ForbiddenDocumentaryWork(),
+        clarification_profile=CONTROL_PAYLOAD,
+    )
+    with pytest.raises(CoreConflict, match="context_overflow"):
+        produce(fixture.workspace, uuid4(), context, max_input_bytes=size - 1, **kwargs)
+    result, after = produce(fixture.workspace, uuid4(), context, max_input_bytes=size, **kwargs)
+    assert result == before.control_result and after.model_dump_json() == before.model_dump_json()
+
+
+@pytest.mark.parametrize("fact_selection", [False, True])
+def test_control_payload_profile_keeps_messages_schema_and_source_validation(monkeypatch, fact_selection):
+    context, candidates, old = pending_context(monkeypatch)
+    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v10")
+    monkeypatch.setattr(settings(), "interpretation_fact_selection", fact_selection)
+    monkeypatch.setattr(settings(), "conversation_clarification_profile", "strict-v1")
+    outline = catalogue(Fixture(uuid4(), context.request.scope))
+    before = json.dumps(
+        candidate_messages(context, candidates, navigation=outline), ensure_ascii=False
+    ).encode("utf-8")
+    monkeypatch.setattr(settings(), "conversation_clarification_profile", CONTROL_PAYLOAD)
+    after = json.dumps(
+        candidate_messages(context, candidates, navigation=outline), ensure_ascii=False
+    ).encode("utf-8")
+    assert before == after
+    assert clarification_recovery_enabled(CONTROL_PAYLOAD) is False
+    assert (
+        Settings(
+            _env_file=None, conversation_clarification_profile=CONTROL_PAYLOAD
+        ).conversation_clarification_profile
+        == CONTROL_PAYLOAD
+    )
+    assert Settings.model_fields["conversation_clarification_profile"].default == "strict-v1"
+    unavailable = old.ref.model_copy(update={"acceptance_id": uuid4()})
+    with pytest.raises(CoreConflict, match="relevance_source_unavailable"):
+        resolve(
+            context,
+            candidates,
+            response(context, unavailable, navigation_queries=[]),
+            CONTROL_PAYLOAD,
+            navigation=outline,
+        )
+
+
+def test_control_payload_profile_does_not_change_documentary_execution(monkeypatch):
+    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v3")
+    scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
+    context, _ = candidate_context(scope, question="Explain the receiver.")
+    fixture = Fixture(uuid4(), scope)
+    run_id = uuid4()
+    outputs, generator_inputs = [], []
+    for profile in ("strict-v1", CONTROL_PAYLOAD):
+        generator = FakeGenerator()
+        result, decision = produce(
+            fixture.workspace,
+            run_id,
+            context,
+            draft=InterpretationDraft(topic_relation="shift", dependency="none"),
+            retriever=fixture,
+            generator=generator,
+            max_input_bytes=131072,
+            clarification_profile=profile,
+        )
+        assert decision.mode == "USE_ORIGINAL"
+        outputs.append((result.model_dump_json(), decision.model_dump_json()))
+        generator_inputs.append(generator.inputs[0].model_dump_json())
+    assert outputs[0] == outputs[1] and generator_inputs[0] == generator_inputs[1]
 
 
 def test_unknown_recovery_profile_is_rejected(monkeypatch):

@@ -256,7 +256,11 @@ def produce(
         # No documentary generation request exists in this branch. Preserve the
         # complete internal decision for audit; bound the actual control result
         # rather than advisory navigation metadata under the explicit candidate.
-        measured = decision.control_result if recover_clarification else decision
+        measured = (
+            decision.control_result
+            if recover_clarification or clarification_profile == "control-payload-v1"
+            else decision
+        )
         if measured is None:
             raise CoreConflict("clarification_result_missing")
         if max_input_bytes <= 0 or len(measured.model_dump_json().encode("utf-8")) > max_input_bytes:

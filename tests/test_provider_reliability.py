@@ -70,6 +70,36 @@ def test_connection_retry_vs_unknown_read_outcome(config, exception, count, code
     assert "private upstream" not in str(provider.attempts)
 
 
+@pytest.mark.parametrize("failed_phase", ["connect_tcp", "start_tls"])
+def test_connection_trace_distinguishes_tcp_and_tls_without_exporting_private_info(config, failed_phase):
+    async def handler(request):
+        callback = request.extensions["trace"]
+        private = {"request": request, "authorization": "private-token", "exception": "private-message"}
+        await callback("connection.connect_tcp.started", private)
+        if failed_phase == "start_tls":
+            await callback("connection.connect_tcp.complete", private)
+            await callback("connection.start_tls.started", private)
+        await callback("connection." + failed_phase + ".failed", private)
+        await callback("http11.send_request_headers.started", private)
+        raise httpx.ConnectTimeout("private-message")
+
+    provider = llm.DeepSeekProvider(httpx.MockTransport(handler), CircuitStub())
+    provider.max_attempts = 1
+
+    async def collect():
+        return [part async for part in provider.stream([])]
+
+    with pytest.raises(llm.ProviderError, match="llm_connection_failed"):
+        asyncio.run(collect())
+    assert len(provider.attempts) == 1
+    attempt = provider.attempts[0]
+    assert attempt["outcome"] == "not_connected"
+    assert not attempt["response_headers_received"]
+    assert attempt["connection_events"][-1]["event"] == "connection." + failed_phase + ".failed"
+    assert all(set(row) == {"event", "elapsed_ms"} for row in attempt["connection_events"])
+    assert "private-" not in str(attempt)
+
+
 def test_client_cancellation_closes_upstream_no_retry_and_retains_usage(config):
     async def scenario():
         waiting, closed = asyncio.Event(), asyncio.Event()

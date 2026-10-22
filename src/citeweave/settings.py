@@ -82,7 +82,7 @@ class Settings(BaseSettings):
         "answer-evidence-first-v1",
     ] = "answer-telecom-v1"
     conversation_citation_presentation: Literal[
-        "strict-inline-v1", "observed-groups-v1", "observed-groups-and-ranges-v2"
+        "strict-inline-v1", "observed-groups-v1", "observed-groups-and-ranges-v2", "observed-expressions-v3"
     ] = "strict-inline-v1"
     release_identity: Literal["citeweave-portfolio-alpha-e0"] | None = None
     lease_seconds: int = Field(default=30, ge=5, le=300)

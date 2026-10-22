@@ -472,7 +472,7 @@ def main():
     )
     parser.add_argument(
         "--citation-presentation",
-        choices=("observed-groups-v1", "observed-groups-and-ranges-v2"),
+        choices=("observed-groups-v1", "observed-groups-and-ranges-v2", "observed-expressions-v3"),
         default="observed-groups-v1",
     )
     parser.add_argument("--final-validation", action="store_true")

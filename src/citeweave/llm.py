@@ -115,11 +115,31 @@ class DeepSeekProvider:
                             min(25, read_budget), connect=min(5, read_budget), read=read_budget
                         )
                         item["http_timeouts_seconds"] = timeout.as_dict()
+
+                        async def connection_trace(event, info):
+                            # Keep only fixed event names and timings. Trace info
+                            # can contain request headers, sockets or exceptions.
+                            # It must never enter an operational/provider receipt.
+                            if event in {
+                                "connection.connect_tcp.started",
+                                "connection.connect_tcp.complete",
+                                "connection.connect_tcp.failed",
+                                "connection.start_tls.started",
+                                "connection.start_tls.complete",
+                                "connection.start_tls.failed",
+                            }:
+                                item.setdefault("connection_events", []).append(
+                                    dict(
+                                        event=event, elapsed_ms=round((time.perf_counter() - start) * 1000, 3)
+                                    )
+                                )
+
                         async with client.stream(
                             "POST",
                             "https://api.deepseek.com/chat/completions",
                             **transport_body,
                             timeout=timeout,
+                            extensions={"trace": connection_trace},
                             headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
                         ) as response:
                             response_received = True

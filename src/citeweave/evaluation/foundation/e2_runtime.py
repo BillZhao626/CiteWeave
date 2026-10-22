@@ -246,6 +246,7 @@ class ObservingProvider:
                         "response_headers_ms",
                         "first_content_ms",
                         "timeout_phase",
+                        "connection_events",
                     )
                     if key in attempts[-1]
                 }

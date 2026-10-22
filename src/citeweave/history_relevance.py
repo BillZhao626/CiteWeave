@@ -105,6 +105,79 @@ class RelevanceRouteOnlyDraft(RelevanceTurnDraft):
     navigation_queries: tuple[NavigationRoute, ...] = Field(max_length=3)
 
 
+class NavigationFallbackReceipt(DurableDTO):
+    """An application decision beside a rejected advisory, not a repaired wire."""
+
+    provider_wire_status: Literal["REJECTED_NAVIGATION_ADVISORY_COUNT"] = "REJECTED_NAVIGATION_ADVISORY_COUNT"
+    original_raw_sha256: str
+    original_validation_errors: tuple[dict, ...]
+    rejected_navigation_queries: tuple[NavigationRoute, ...]
+    application_fallback: Literal["independent-original-question-same-scope-v1"] = (
+        "independent-original-question-same-scope-v1"
+    )
+    application_wire: RelevanceRouteOnlyDraft
+
+
+def independent_navigation_fallback(raw, original_raw, error, *, navigation):
+    """Discard an unusable advisory only; all intent and source guards still run."""
+    errors = error.errors(include_input=False, include_context=False, include_url=False)
+    if (
+        not settings().interpretation_route_fallback
+        or settings().interpretation_contract != "relevance-v10"
+        or len(errors) != 1
+        or errors[0]["type"] != "too_long"
+        or errors[0]["loc"] != ("navigation_queries",)
+        or len(raw.encode("utf-8")) > MAX_BYTES
+        or len(original_raw.encode("utf-8")) > MAX_BYTES
+        or navigation is None
+    ):
+        raise CoreConflict("interpretation_format_schema") from error
+
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise CoreConflict("interpretation_format_schema")
+            result[key] = value
+        return result
+
+    try:
+        json.loads(original_raw, object_pairs_hook=unique_object)
+        value = json.loads(raw, object_pairs_hook=unique_object)
+        # Pydantic may report too_long without examining later elements. Validate
+        # EVERY proposed route, including aliases, duplicates and the tail.
+        routes = tuple(NavigationRoute.model_validate(r) for r in value["navigation_queries"])
+        available = {n.alias for n in navigation.nodes}
+        if (
+            len(routes) <= 3
+            or any(r.alias not in available for r in routes)
+            or len({(r.alias, r.query) for r in routes}) != len(routes)
+        ):
+            raise ValueError("invalid_unavailable_navigation_advisory")
+        wire = RelevanceRouteOnlyDraft.model_validate(dict(value, navigation_queries=[]))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise CoreConflict("interpretation_format_schema") from exc
+    # This first candidate handles a current independent question only. It never
+    # suppresses ambiguity, source use, correction, return or state writes.
+    if (
+        wire.topic_relation != "shift"
+        or wire.dependency != "none"
+        or wire.relevant_sources
+        or wire.references
+        or wire.ambiguities
+        or wire.put
+        or wire.corrections
+        or any(f.origin.type != "current" for f in wire.facts)
+    ):
+        raise CoreConflict("interpretation_format_schema") from error
+    return wire, NavigationFallbackReceipt(
+        original_raw_sha256=sha256(original_raw.encode("utf-8")).hexdigest(),
+        original_validation_errors=tuple(errors),
+        rejected_navigation_queries=routes,
+        application_wire=wire,
+    )
+
+
 class ModeCurrentFact(FormatFact):
     origin: CurrentOrigin
 
@@ -539,11 +612,12 @@ def resolve_response(
             if settings().interpretation_contract != "relevance-v10":
                 raise CoreConflict("interpretation_state_writes_requires_v10")
             raw = materialize_state_writes(raw, context=context, payload=payload)
+        fallback = None
         try:
             wire = response_type().model_validate_json(raw)
         except ValidationError as exc:
-            raise CoreConflict("interpretation_format_schema") from exc
-        declared_wire = wire
+            wire, fallback = independent_navigation_fallback(raw, original_raw, exc, navigation=navigation)
+        declared_wire = fallback or wire
         if isinstance(wire, RelevanceModeDraft):
             wire = wire.legacy_draft(candidates)
         chosen = set(wire.relevant_sources)
@@ -630,6 +704,21 @@ def resolve_response(
             }
             if not chosen <= origins | validated_corrections:
                 raise CoreConflict("interpretation_relevance_origin_conflict")
+        if fallback is not None:
+            # The raw provider wire stays rejected. The application separately
+            # proves that [] selects exactly the complete current question and
+            # scope, with no inherited fact, correction or unresolved control.
+            decision = interpret(final_context, draft=draft)
+            if (
+                decision.mode != "USE_ORIGINAL"
+                or decision.selected_query != context.request.question
+                or decision.scope != context.request.scope
+                or decision.sources
+                or decision.bindings
+                or decision.ambiguities
+                or any(f.source is not None for f in decision.facts)
+            ):
+                raise CoreConflict("interpretation_navigation_fallback_not_independent")
         return final_context, draft, declared_wire
     except ValueError as exc:
         record_interpretation_failure(original_raw, run_id=run_id, exc=exc)

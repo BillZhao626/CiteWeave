@@ -63,12 +63,48 @@ class ReceiptStore:
             raise ValueError("e2_ignored_output_required")
         self.root.mkdir(parents=True, exist_ok=True)
 
-    def bytes(self, name, payload):
+    def _path(self, name):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,180}", name):
             raise ValueError("e2_receipt_name_invalid")
         path = self.root / name
         if path.is_symlink() or path.resolve().parent != self.root:
             raise ValueError("e2_receipt_path_invalid")
+        return path
+
+    def preflight_task(self, task_id):
+        """Prove portable receipt paths are writable before durable admission."""
+        names = [f"{kind}-{task_id}.json" for kind in ("admission", "execution", "candidates")]
+        names.extend(
+            f"{kind}-{'0' * 32}.{extension}"
+            for kind, extension in (
+                ("request", "json"),
+                ("request-identity", "json"),
+                ("dispatch", "json"),
+                ("provider-result", "json"),
+                ("response-wire", "json"),
+                ("response-wire", "bin"),
+            )
+        )
+        paths = [self._path(name) for name in names]
+        # Conservative cross-platform bound: no Windows extended-path opt-in is
+        # assumed by the reader, recovery tools, or portable archive consumer.
+        if any(len(str(path).encode("utf-16-le")) // 2 > 240 for path in paths):
+            raise ValueError("e2_receipt_portable_path_limit")
+        probe_name = "receipt-preflight-" + uuid4().hex
+        probe_name += "x" * max(0, max(map(len, names)) - len(probe_name) - 4) + ".tmp"
+        probe = self._path(probe_name)
+        created = False
+        try:
+            with probe.open("xb") as stream:
+                created = True
+                stream.flush()
+                os.fsync(stream.fileno())
+        finally:
+            if created:
+                probe.unlink()
+
+    def bytes(self, name, payload):
+        path = self._path(name)
         with path.open("xb") as stream:
             stream.write(payload)
             stream.flush()
@@ -389,6 +425,7 @@ def execute_task(
     """Run one frozen task exactly once; semantic failure remains in the result."""
     if (store.root / f"admission-{task.id}.json").exists():
         raise ValueError("e2_existing_admission_readback_only")
+    store.preflight_task(task.id)
     selected = task_bindings(bindings, task.source_ids)
     if {b.source.id for b in selected} != set(task.source_ids) or not selected:
         raise ValueError("e2_task_source_binding_missing")

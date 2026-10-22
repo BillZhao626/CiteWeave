@@ -14,6 +14,7 @@ from citeweave.evaluation.foundation.dataset_preparation import load_preparation
 from citeweave.evaluation.foundation.dataset_review import excerpts
 from citeweave.evaluation.foundation.development_human import blank_development_submission, development_plan
 from citeweave.evaluation.foundation.owner_scoring_scope import OwnerScoringScope
+from citeweave.evaluation.foundation.receipt_layout import resolve_case_directory
 from citeweave.settings import ROOT
 
 RUN = ROOT / ".runtime/evaluation/release-quality-20261017"
@@ -202,7 +203,7 @@ def collect_release_records(*, execution_names=None):
                 ),
             )
             case = cases[cid]
-            path = directory / arm / cid
+            path = resolve_case_directory(directory, arm, cid, row=row)
             retrieved = []
             for turn in row.get("turns", []):
                 for trace in turn.get("component_traces", []):
@@ -572,7 +573,12 @@ def export_release(out, *, execution_names=None):
     )
     for n, record in enumerate(packet["records"], 1):
         record["record_file"] = f"records/r{n:04d}.json"
-        source = RUN / record["execution_name"] / record["actual"]["arm"] / record["actual"]["case_id"]
+        source = resolve_case_directory(
+            RUN / record["execution_name"],
+            record["actual"]["arm"],
+            record["actual"]["case_id"],
+            row=record["actual"],
+        )
         for prefix, directory in (
             ("actual", source),
             ("previous", HISTORY / "execution-03/repair-v3" / record["actual"]["case_id"]),

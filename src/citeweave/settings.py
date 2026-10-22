@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     structural_navigation_capacity: Literal["legacy-v1", "whole-rules-v1"] = "legacy-v1"
     interpretation_fact_selection: bool = False
     interpretation_state_writes: bool = False
+    # Opt-in application routing decision; never expands the three-route wire contract.
+    interpretation_route_fallback: bool = False
     conversation_clarification_profile: Literal[
         "strict-v1", "control-payload-v1", "provenance-and-payload-v2", "validated-provenance-v3"
     ] = "strict-v1"

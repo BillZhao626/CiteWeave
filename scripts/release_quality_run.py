@@ -426,6 +426,11 @@ def main():
             "cw-primary-h3-content-length-exception",
             "cw-primary-quic-migration-confirmation",
             "cw-primary-mqtt-expiry-separation",
+            "cw-primary-h3-settings-unknown-reserved",
+            "cw-primary-cache-auth-stale",
+            "cw-primary-quic-stream-order",
+            "cw-primary-quic-final-size",
+            "cw-primary-quic-probe-window",
         ),
     )
     parser.add_argument(
@@ -458,6 +463,7 @@ def main():
     parser.add_argument("--anchor-limit", type=int, choices=(6, 8), default=6)
     parser.add_argument("--pack-capacity", choices=("legacy-v1", "whole-rules-v1"), default="legacy-v1")
     parser.add_argument("--fact-selection", action="store_true")
+    parser.add_argument("--route-fallback", action="store_true")
     parser.add_argument("--state-writes", choices=("legacy-v1", "declared-facts-v1"), default="legacy-v1")
     parser.add_argument(
         "--clarification-profile",
@@ -486,6 +492,10 @@ def main():
         args.profile != "navigation-v7" or args.interpretation_contract not in {None, "relevance-v10"}
     ):
         raise ValueError("fact_selection_requires_navigation_v7_v10")
+    if args.route_fallback and (
+        args.profile != "navigation-v7" or args.interpretation_contract not in {None, "relevance-v10"}
+    ):
+        raise ValueError("route_fallback_requires_navigation_v7_v10")
     if args.state_writes != "legacy-v1" and (
         args.profile != "navigation-v7" or args.interpretation_contract not in {None, "relevance-v10"}
     ):
@@ -775,6 +785,7 @@ def main():
                     navigation_anchor_limit=args.anchor_limit,
                     navigation_capacity=args.pack_capacity,
                     fact_selection=args.fact_selection,
+                    route_fallback=args.route_fallback,
                     state_writes=args.state_writes == "declared-facts-v1",
                     clarification_profile=args.clarification_profile,
                     history_input=args.history_input,

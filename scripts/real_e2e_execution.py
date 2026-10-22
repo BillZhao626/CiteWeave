@@ -29,6 +29,14 @@ from citeweave.evaluation.foundation.e2_budget import (
 )
 from citeweave.evaluation.foundation.e2_runtime import ExecutionLimits, ReceiptStore
 from citeweave.evaluation.foundation.live_observation import RecordingGateway
+from citeweave.evaluation.foundation.receipt_layout import (
+    MAP_FILE,
+    case_directory_manifest,
+    resolve_case_directory,
+)
+from citeweave.evaluation.foundation.receipt_layout import (
+    REVISION as CASE_DIRECTORY_REVISION,
+)
 from citeweave.provider_accounting import ConservativeTextAccounting, DeepSeekAccounting
 from citeweave.settings import ROOT, settings
 
@@ -293,6 +301,7 @@ def campaign(
             config.structural_navigation_capacity = options.get("navigation_capacity", "legacy-v1")
             config.interpretation_fact_selection = options.get("fact_selection", False)
             config.interpretation_state_writes = options.get("state_writes", False)
+            config.interpretation_route_fallback = options.get("route_fallback", False)
         config.conversation_clarification_profile = options.get("clarification_profile", "strict-v1")
         config.interpretation_history_input = options.get("history_input", "audit-and-signals-v1")
         config.telecom_answer_prompt = (
@@ -398,6 +407,8 @@ def campaign(
     with transaction() as db:
         existing_agents = db.scalar(select(func.count()).select_from(AgentRunRow))
     max_agent_rows = existing_agents + sum(cases[cid].case_kind == "AGENT" for _, cid in planned)
+    case_directories = case_directory_manifest(planned)
+    store.write("case-directories", case_directories)
     frozen = dict(
         revision="real-e2e-quality-pilot-1",
         head=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
@@ -412,6 +423,7 @@ def campaign(
         recovery_candidate=recovery,
         primary_arm=primary_arm if recovery else "pool20",
         execution_name=store.root.name,
+        receipt_layout=dict(revision=CASE_DIRECTORY_REVISION, file=MAP_FILE, sha256=digest(case_directories)),
         parent_authorities=parent_summaries,
         parent_hashes=parent_hashes,
         interpretation_reuse=dict(
@@ -456,6 +468,7 @@ def campaign(
             navigation_capacity=config.structural_navigation_capacity,
             fact_selection=config.interpretation_fact_selection,
             state_writes=config.interpretation_state_writes,
+            route_fallback=config.interpretation_route_fallback,
             clarification_profile=config.conversation_clarification_profile,
             history_input=config.interpretation_history_input,
             citation_presentation=config.conversation_citation_presentation,
@@ -619,7 +632,7 @@ def campaign(
     try:
         for arm, cid in planned:
             budget.active_case = arm + ":" + cid
-            group = Store(store.root / arm / cid)
+            group = Store(resolve_case_directory(store.root, arm, cid))
             row = dict(
                 case_id=cid,
                 arm=arm,
@@ -630,6 +643,7 @@ def campaign(
                 human=None,
                 judge=None,
                 gold_status="PROVISIONAL",
+                artifact_directory=group.root.relative_to(store.root).as_posix(),
             )
             if stop:
                 group.write("logical-result", row)
@@ -712,7 +726,9 @@ def campaign(
                     if cid in reuse_ids:
                         from citeweave.evaluation.foundation.recovery_intent import reuse_single_intent
 
-                        prior_root = RUN / options["reuse_execution"] / options["reuse_arm"] / cid
+                        prior_root = resolve_case_directory(
+                            RUN / options["reuse_execution"], options["reuse_arm"], cid
+                        )
                         prior_row = load(prior_root / "logical-result.json")
                         prior_turn = prior_row["turns"][0]
                         gen = next(p for p in prior_turn["provider"] if p["purpose"] == "generation")
@@ -738,7 +754,8 @@ def campaign(
                         old_turn = prior["turns"][-1]
                         generation = next(p for p in old_turn["provider"] if p["purpose"] == "generation")
                         original_wire = load(
-                            store.root / "pool20" / cid / ("request-" + generation["call_id"] + ".json")
+                            resolve_case_directory(store.root, "pool20", cid)
+                            / ("request-" + generation["call_id"] + ".json")
                         )
                         reused, reuse_receipt = paired_interpretation(
                             prior, original_wire, case.task.question
@@ -869,6 +886,7 @@ def campaign(
         config.structural_navigation_capacity = "legacy-v1"
         config.interpretation_fact_selection = False
         config.interpretation_state_writes = False
+        config.interpretation_route_fallback = False
         config.conversation_clarification_profile = "strict-v1"
         config.interpretation_history_input = "audit-and-signals-v1"
         config.conversation_citation_presentation = "strict-inline-v1"

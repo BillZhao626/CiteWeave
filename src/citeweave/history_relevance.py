@@ -698,7 +698,12 @@ def resolve_response(
             )
         validate_corrections = clarification_profile == "validated-provenance-v3"
         unexplained_choices = chosen - origins - correction_sources
-        if not origins <= chosen or (unexplained_choices and not validate_corrections):
+        prove_active_choice = bool(
+            unexplained_choices and not validate_corrections and settings().interpretation_active_choice
+        )
+        if not origins <= chosen or (
+            unexplained_choices and not validate_corrections and not prove_active_choice
+        ):
             raise CoreConflict("interpretation_relevance_origin_conflict")
         h = candidates.history
         resolved = h.model_copy(
@@ -739,6 +744,21 @@ def resolve_response(
                 )
             )
         selected_sources(final_context)
+        if prove_active_choice:
+            # A selected ambiguity source may be used by the existing closed-set
+            # application operation, without supplying an inherited fact. Prove
+            # that exact operation under all core guards before counting its
+            # actual correction relations as provenance use. Return the original
+            # draft: runtime must still record and apply the operation before use.
+            from citeweave.active_choice import try_active_choice_resolution
+
+            resolution = try_active_choice_resolution(final_context, draft, enabled=True)
+            if resolution is None or not chosen <= origins | {
+                relation.target
+                for relation in resolution.decision.delta.relations
+                if relation.kind == "correction"
+            }:
+                raise CoreConflict("interpretation_relevance_origin_conflict")
         if validate_corrections and unexplained_choices:
             # References and pending state can create ambiguity only in the
             # authoritative interpreter. Prove the actual correction use there;

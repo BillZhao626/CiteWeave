@@ -64,3 +64,17 @@ different values, source identities, StateItem IDs and withdrawn facts still
 undergo every original validation. This changes no authority, schema, migration
 or default flag. The observed third-turn clarification remains historical fact;
 local replay alone does not establish a recovered final answer.
+
+In quality44, the model selected the stored ambiguity's actual source as well
+as the retained entity's source. The early relevance check rejected that choice
+before the existing application operation could prove its use. With the same
+opt-in capability enabled, defer only unexplained selected-source checks until
+the complete original draft has been decoded and the closed-set operation has
+been proved under core validation. Every selected source must be accounted for
+by an actual fact origin or an actual correction relation in that operation's
+validated delta. Missing origin selections, unrelated sources, mixed ambiguity
+and ineligible operations remain errors. Return the original draft; the runtime
+still must fsync its raw-bound operation receipt before applying any change.
+The existing validated-provenance clarification profile is unchanged. This is
+provenance phase ordering, not permission to fabricate a fact or drop a source;
+no prompt, schema, database migration or default change is involved.

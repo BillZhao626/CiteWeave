@@ -11,6 +11,7 @@ from citeweave.active_choice import try_active_choice_resolution
 from citeweave.conversation_contract import CoreConflict, Scope, SourceRef, StateValue
 from citeweave.conversation_interpretation import (
     Ambiguity,
+    AmbiguityBundle,
     IntentFact,
     InterpretationDraft,
     ReferenceDraft,
@@ -330,3 +331,103 @@ def test_runtime_disabled_operation_has_no_new_files_or_draft_changes(tmp_path, 
     monkeypatch.setattr(runtime, "ROOT", tmp_path)
     assert runtime.apply_active_choice(context, draft, run_id=uuid4(), raw="raw") is draft
     assert list(tmp_path.iterdir()) == []
+
+
+def history_alias_pair():
+    context, draft, first, second, entities, pending = active_pair()
+    entry = next(e for e in second.state.entries if e.item.id == pending.id)
+    bundle = AmbiguityBundle.model_validate_json(entry.item.value)
+    aliases = bundle.model_copy(
+        update={
+            "items": tuple(
+                a.model_copy(
+                    update={
+                        "candidates": tuple(
+                            f.model_copy(update={"state_item_id": None}) for f in a.candidates
+                        )
+                    }
+                )
+                for a in bundle.items
+            )
+        }
+    )
+    item = pending.model_copy(update={"value": aliases.model_dump_json()})
+    state = second.state.model_copy(
+        update={
+            "entries": tuple(
+                e.model_copy(update={"item": item}) if e.item.id == pending.id else e
+                for e in second.state.entries
+            ),
+            "delta": second.state.delta.model_copy(update={"put": (item,)}),
+        }
+    )
+    second = second.model_copy(update={"state": state})
+    return state_context(context, second, first), draft, first, second, entities, item
+
+
+def test_history_aliases_use_unique_active_ids_only_in_audited_proof_without_editing_bundle():
+    context, draft, _, _, entities, pending = history_alias_pair()
+    before = context.model_dump_json()
+    assert interpret(context, draft=draft).mode == "CLARIFY"
+    result = try_active_choice_resolution(context, draft, enabled=True)
+    assert result is not None and result.decision.mode == "USE_REWRITE"
+    assert context.model_dump_json() == before
+    assert result.draft.facts == draft.facts and result.draft.rewrite == draft.rewrite
+    assert set(result.decision.delta.deactivate) == {entities[1].id, pending.id}
+    mappings = result.receipt.proof[0].history_identity_resolutions
+    assert {(m.value, m.resolved_state_id) for m in mappings} == {(e.value, e.id) for e in entities}
+    assert all(m.resolution == "unique_active_source_value_identity" for m in mappings)
+    bundle = AmbiguityBundle.model_validate_json(pending.value)
+    assert all(f.state_item_id is None for a in bundle.items for f in a.candidates)
+
+
+def test_duplicate_active_source_value_match_does_not_select_a_state_identity():
+    context, draft, first, second, entities, _ = history_alias_pair()
+    entry = next(e for e in second.state.entries if e.item.id == entities[0].id)
+    duplicate = entry.model_copy(
+        update={"item": entry.item.model_copy(update={"id": uuid4(), "key": "another.device"})}
+    )
+    changed = second.model_copy(
+        update={"state": second.state.model_copy(update={"entries": (*second.state.entries, duplicate)})}
+    )
+    context = state_context(context, changed, first)
+    assert interpret(context, draft=draft).mode == "CLARIFY"
+    assert try_active_choice_resolution(context, draft, enabled=True) is None
+
+
+@pytest.mark.parametrize("fault", ["source", "scope", "inactive"])
+def test_history_alias_zero_legal_active_match_confers_no_resolution(fault):
+    context, draft, first, second, entities, _ = history_alias_pair()
+    chosen = next(e for e in second.state.entries if e.item.id == entities[1].id)
+    if fault == "source":
+        changed = chosen.model_copy(
+            update={"introduced_by": SourceRef(acceptance_id=uuid4(), turn_id=uuid4())}
+        )
+    elif fault == "scope":
+        changed = chosen.model_copy(
+            update={"scope": Scope(kb_id=uuid4(), version_ids=context.request.scope.version_ids)}
+        )
+    else:
+        changed = chosen.model_copy(update={"active": False})
+    second = second.model_copy(
+        update={
+            "state": second.state.model_copy(
+                update={
+                    "entries": tuple(
+                        changed if e.item.id == chosen.item.id else e for e in second.state.entries
+                    )
+                }
+            )
+        }
+    )
+    context = state_context(context, second, first)
+    # Original provenance/projection/correction errors must stay errors. If
+    # the original draft is structurally valid, the operation must stay absent.
+    try:
+        interpret(context, draft=draft)
+    except CoreConflict as original:
+        with pytest.raises(CoreConflict) as actual:
+            try_active_choice_resolution(context, draft, enabled=True)
+        assert str(actual.value) == str(original)
+    else:
+        assert try_active_choice_resolution(context, draft, enabled=True) is None

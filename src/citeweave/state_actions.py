@@ -5,7 +5,6 @@ The original reply remains the audit authority. All resolved facts/corrections
 must still pass relevance, provenance, scope, ambiguity and core state guards.
 """
 
-import copy
 import json
 from typing import Literal
 from uuid import UUID
@@ -22,8 +21,9 @@ CONTRACT = (
     '"mention":{"quote":"exact current question substring","occurrence":0}}. '
     "retain selects this exact existing contextual fact; withdraw proposes its explicit current "
     "correction. The application derives kind, value and introducing source from that identity. "
-    "Never supply those fields in an action. For direct active-state inheritance use retain, not a "
-    "second copy in facts. For a withdrawal use withdraw, not a second copy in corrections. Do not "
+    "Never supply those fields in an action. Existing legal state-origin facts remain valid; retain "
+    "may name the same exact fact, and unchanged core identity validation and deduplication still run. "
+    "For a withdrawal use withdraw, not a second copy in corrections. Do not "
     "retain a withdrawn fact in facts, reference candidates or ambiguity candidates, including "
     "history-origin or current-origin aliases. Conflicting declarations are rejected, never removed. "
     "facts still contains legal current facts and independently verified historical typed signals; "
@@ -61,26 +61,6 @@ def offer_state_actions(value):
         type="array", items=schema, maxItems=len(ids)
     )
     value["output_schema"].setdefault("required", []).append("state_actions")
-    original_facts = value["output_schema"]["properties"]["facts"]
-    direct = copy.deepcopy(original_facts["items"])
-    original_facts["items"] = {
-        "allOf": [
-            direct,
-            {
-                "not": {
-                    "type": "object",
-                    "required": ["origin"],
-                    "properties": {
-                        "origin": {
-                            "type": "object",
-                            "required": ["type"],
-                            "properties": {"type": {"const": "state"}},
-                        }
-                    },
-                }
-            },
-        ]
-    }
     value["state_action_contract"] = CONTRACT
 
 
@@ -142,8 +122,6 @@ def materialize_state_actions(raw, *, context, payload, enabled=False, original_
         if not isinstance(facts, list):
             raise CoreConflict("interpretation_state_actions_schema")
         original = [FormatFact.model_validate(f) for f in facts]
-        if any(f.origin.type == "state" for f in original):
-            raise CoreConflict("interpretation_state_actions_direct_state_fact")
         bindings = _all_facts(value)
         corrections = tuple(FormatCorrection.model_validate(c) for c in value.get("corrections", []))
         correction_ids = {c.item_id for c in corrections}

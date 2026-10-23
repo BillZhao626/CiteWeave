@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID
 
-from citeweave.conversation_contract import CoreConflict, DurableDTO, Scope, WorkingState
+from citeweave.conversation_contract import CoreConflict, DurableDTO, Scope, SourceRef, WorkingState
 from citeweave.conversation_interpretation import (
     AmbiguityBundle,
     InterpretationDraft,
@@ -22,11 +22,20 @@ from citeweave.conversation_interpretation import (
 )
 
 
+class HistoryCandidateIdentityProof(DurableDTO):
+    source: SourceRef
+    kind: Literal["entity"] = "entity"
+    value: str
+    resolved_state_id: UUID
+    resolution: Literal["unique_active_source_value_identity"] = "unique_active_source_value_identity"
+
+
 class CandidateReductionProof(DurableDTO):
     ambiguity_item_id: UUID
     original_candidate_ids: tuple[UUID, ...]
     explicitly_withdrawn_ids: tuple[UUID, ...]
     surviving_state_id: UUID
+    history_identity_resolutions: tuple[HistoryCandidateIdentityProof, ...] = ()
 
 
 class ActiveChoiceReceipt(DurableDTO):
@@ -112,9 +121,35 @@ def try_active_choice_resolution(
         for ambiguity in bundle.items:
             if ambiguity.reason != "multiple_candidates":
                 return None
-            ids = set()
+            ids, history_resolutions = set(), []
             for fact in ambiguity.candidates:
-                item = active.get(fact.state_item_id)
+                if fact.state_item_id is None:
+                    # A history-origin alias does not invent a state identity.
+                    # Resolve it only when the actual active projection contains
+                    # exactly one source/kind/value match. Preserve the original
+                    # ambiguity and validate its original provenance below.
+                    matches = [
+                        e
+                        for e in active.values()
+                        if fact.kind == "entity"
+                        and e.item.kind == "entity"
+                        and e.item.value == fact.value
+                        and e.introduced_by == fact.source
+                        and e.scope == context.request.scope
+                        and e == current.get(e.item.id)
+                    ]
+                    if len(matches) != 1:
+                        return None
+                    item = matches[0]
+                    history_resolutions.append(
+                        HistoryCandidateIdentityProof(
+                            source=fact.source,
+                            value=fact.value,
+                            resolved_state_id=item.item.id,
+                        )
+                    )
+                else:
+                    item = active.get(fact.state_item_id)
                 if (
                     fact.kind != "entity"
                     or item is None
@@ -124,10 +159,10 @@ def try_active_choice_resolution(
                     or fact.source not in available
                     or fact.source != item.introduced_by
                     or item.scope != context.request.scope
-                    or fact.state_item_id in ids
+                    or item.item.id in ids
                 ):
                     return None
-                ids.add(fact.state_item_id)
+                ids.add(item.item.id)
                 proof_facts.append(fact)
             survivors = ids - corrected
             if len(ids) < 2 or len(survivors) != 1 or not ids & corrected:
@@ -141,6 +176,7 @@ def try_active_choice_resolution(
                     original_candidate_ids=tuple(sorted(ids)),
                     explicitly_withdrawn_ids=tuple(sorted(ids & corrected)),
                     surviving_state_id=survivor,
+                    history_identity_resolutions=tuple(history_resolutions),
                 )
             )
     if not corrected <= candidates or len(choices) != 1:

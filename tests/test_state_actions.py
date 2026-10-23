@@ -180,7 +180,7 @@ def test_withdrawn_original_binding_is_rejected_and_never_filtered(monkeypatch, 
             entry["reason"] = "multiple_candidates"
         raw[location] = [entry]
     before = copy.deepcopy(raw)
-    with pytest.raises(CoreConflict, match="state_actions_(withdrawn_binding|direct_state_fact)"):
+    with pytest.raises(CoreConflict, match="state_actions_withdrawn_binding"):
         materialize(raw, context, payload)
     assert raw == before
 
@@ -391,7 +391,6 @@ def test_schema_adds_explicit_actions_without_changing_other_original_fields(mon
     value.pop("state_action_contract")
     value["output_schema"]["properties"].pop("state_actions")
     value["output_schema"]["required"].remove("state_actions")
-    value["output_schema"]["properties"]["facts"] = before["output_schema"]["properties"]["facts"]
     assert value == before
 
 
@@ -400,10 +399,65 @@ def test_schema_composes_after_fact_selection_and_empty_catalogue(monkeypatch):
     value = json.loads(candidate_messages(context, candidates, navigation=navigation)[1]["content"])
     offer_selection(value)
     offer_state_actions(value)
-    assert value["output_schema"]["properties"]["facts"]["items"]["allOf"][0] == {
-        "$ref": "#/$defs/FormatFact"
-    }
+    assert value["output_schema"]["properties"]["facts"]["items"] == {"$ref": "#/$defs/FormatFact"}
     value["candidate_history"]["working_state"] = []
     value["output_schema"]["required"].remove("state_actions")
     offer_state_actions(value)
     assert value["output_schema"]["properties"]["state_actions"]["maxItems"] == 0
+
+
+def test_legacy_valid_state_facts_are_preserved_with_identical_retain_and_core_deduplicates(monkeypatch):
+    context, candidates, payload, raw, navigation, entities, _ = setup(monkeypatch)
+    # No pending ambiguity in this original accepted first-turn context.
+    first = context.previous
+    initial = next(s for g in context.history.candidates for s in g.sources if s.ref == first.state.source)
+    assert initial is not None
+    raw.update(topic_relation="continue", corrections=[], state_actions=raw["state_actions"][:1])
+    raw["facts"].append(
+        dict(
+            kind="entity",
+            value="Device A",
+            origin=dict(
+                type="state",
+                source=entities_source(payload, entities[0].id),
+                state_item_id=str(entities[0].id),
+            ),
+        )
+    )
+    before = copy.deepcopy(raw)
+    converted = materialize(raw, context, payload)
+    materialized = json.loads(converted)
+    assert raw == before and materialized["facts"][:2] == raw["facts"]
+    assert materialized["facts"][1] == materialized["facts"][2]
+    final, draft, decision = resolve(converted, context, candidates, navigation)
+    assert len(draft.facts) == 3
+    assert decision.mode == "CLARIFY"  # Genuine existing ambiguity was not removed.
+    assert try_active_choice_resolution(final, draft, enabled=True) is None
+
+
+@pytest.mark.parametrize("fault", ["source", "kind", "value", "identity"])
+def test_legacy_state_fact_is_still_individually_validated_before_core_dedup(monkeypatch, fault):
+    context, candidates, payload, raw, navigation, entities, _ = setup(monkeypatch)
+    raw.update(state_actions=raw["state_actions"][:1], corrections=[])
+    item = dict(
+        kind="entity",
+        value="Device A",
+        origin=dict(
+            type="state", source=entities_source(payload, entities[0].id), state_item_id=str(entities[0].id)
+        ),
+    )
+    if fault == "source":
+        item["origin"]["source"] = SourceRef(acceptance_id=uuid4(), turn_id=uuid4()).model_dump(mode="json")
+    elif fault == "kind":
+        item["kind"] = "constraint"
+    elif fault == "value":
+        item["value"] = "invented"
+    else:
+        item["origin"]["state_item_id"] = str(uuid4())
+    raw["facts"].append(item)
+    converted = materialize(raw, context, payload)
+    assert json.loads(converted)["facts"][:2] == raw["facts"]
+    with pytest.raises(
+        CoreConflict, match="origin_conflict|state_source_identity|state_value_identity|state_value_conflict"
+    ):
+        resolve(converted, context, candidates, navigation)

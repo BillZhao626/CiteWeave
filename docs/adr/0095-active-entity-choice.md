@@ -44,3 +44,13 @@ Provider call is introduced. Deterministic success does not establish complete
 answer quality; fresh multi-turn execution and ambiguity/return protection are
 required before promotion. Gold, Grant, historical records and release gates
 are unchanged.
+
+The real quality41 ambiguity reply used legal history-origin aliases rather
+than StateItem IDs for its two candidates. Preserve that original bundle. A
+history-origin entity candidate may participate in the closed-set proof only
+when its already core-validated source/kind/value resolves to exactly one current
+active entity entry in the same scope, also present in the authoritative previous
+state. Zero or multiple matches remain unresolved. Explicit state-ID validation
+is unchanged. Record each alias source/value and resolved existing StateItem ID
+in the operation proof; do not rewrite raw candidates, add facts, choose sources,
+or fabricate corrections. Local proof is not a recovered real third-turn answer.

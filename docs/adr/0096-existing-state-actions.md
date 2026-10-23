@@ -17,9 +17,12 @@ application resolves those fields from the same validated bounded working-state
 projection. `retain` appends that exact fact; `withdraw` appends that exact item
 correction. The original response stays unchanged in its existing raw receipt.
 
-In this interface, direct active-state facts move out of `facts` into `retain`
-actions; duplicate corrections move into `withdraw` actions. Current facts and
-independent historical typed signals keep their original representation. Reference
+In this interface, `retain` can select an active-state fact without repeating
+its source and value. Existing legal state-origin facts remain accepted, including
+an identical fact also materialized from retain; all original declarations stay
+in the draft and the unchanged core validates each before its own deduplication.
+Duplicate corrections move into `withdraw` actions. Current facts and independent
+historical typed signals keep their original representation. Reference
 and ambiguity candidate sets stay explicit, including multi-candidate sets. A
 state ID repeated across actions, a duplicate legacy correction, or a withdrawn
 binding in any actual fact/candidate is rejected. This includes same-ID bindings,
@@ -50,3 +53,16 @@ the new wire capability. Source material, Gold, historical Runs, grant limits
 and release gates do not change. Synthetic tests prove only representation and
 state invariants. Actual original three-turn execution, a correct third-turn
 answer, and ambiguity/return protection remain required before promotion.
+
+The quality41 real ambiguity turn exposed an unnecessary compatibility failure:
+the first implementation rejected every direct state-origin fact, even when its
+identity/source/value were legal. Remove that new blanket restriction and its
+Schema ban; keep all raw facts, append actual retain facts, and keep rejection of
+all withdrawn-ID/state/history/current aliases. The frozen actual wire and exact
+history/outline replay now reach genuine CLARIFY without new calls. This proves
+only compatibility, not a recovered third-turn answer. Its actual stored
+ambiguity candidates have history origins without state IDs. The separate
+ADR 0095 proof can resolve such an alias only by a unique actual active
+source/kind/value match in the authoritative previous state, retaining the raw
+bundle and revalidating its original typed fact provenance. Each resolved
+identity is recorded in that proof; zero/multiple matches stay unresolved.

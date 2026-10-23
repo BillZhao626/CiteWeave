@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from citeweave.navigation_unit_retrieval import admit_material_parents
+from citeweave.navigation_unit_retrieval import admit_material_parents, retrieve_units
 from citeweave.structural_repository import ATOM_READ_LIMIT
 
 
@@ -50,3 +50,11 @@ def test_duplicate_atom_membership_does_not_consume_the_bound_twice():
     }
     admitted, rejected = admit_material_parents(children, [dict(rrf_pool=["a", "b", "c"])])
     assert list(admitted) == ["a", "b"] and rejected == {"p3": 1}
+
+
+def test_non_blended_missing_child_is_not_silently_filtered_before_identity_validation():
+    retriever = NS(
+        repository=NS(atoms=lambda ids: {}), model=None, route_observations=[dict(rrf_pool=["missing"])]
+    )
+    with pytest.raises(KeyError, match="missing"):
+        retrieve_units(retriever, "authored invalid identity witness", {}, 0)

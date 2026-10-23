@@ -11,7 +11,7 @@ from uuid import UUID
 
 from citeweave.conversation_contract import CoreConflict, DurableDTO, WorkingState
 from citeweave.conversation_history import project_state, within
-from citeweave.interpretation_format import FormatCorrection, FormatFact, Mention, quote_span
+from citeweave.interpretation_format import FormatAmbiguity, FormatCorrection, FormatFact, Mention, quote_span
 
 REVISION = "existing-state-actions-v1"
 CONTRACT = (
@@ -119,8 +119,9 @@ def materialize_state_actions(raw, *, context, payload, enabled=False, original_
         if "state_actions" not in value:
             # The legacy wire has no action container. Admit that omission only
             # for an explicit independent shift with the complete current intent
-            # and every history/state control explicitly empty. Never infer a
-            # retained/withdrawn identity or repair a contextual decision here.
+            # and every fact/action control explicitly empty. Candidate-free
+            # ambiguities may remain: the unchanged core must still clarify
+            # them. Never infer an identity or resolve a contextual choice here.
             if not (
                 value.get("topic_relation") == "shift"
                 and value.get("dependency") == "none"
@@ -130,12 +131,16 @@ def materialize_state_actions(raw, *, context, payload, enabled=False, original_
                         "relevant_sources",
                         "facts",
                         "references",
-                        "ambiguities",
                         "put",
                         "corrections",
                     )
                 )
             ):
+                raise CoreConflict("interpretation_state_actions_schema")
+            if not isinstance(value.get("ambiguities"), list):
+                raise CoreConflict("interpretation_state_actions_schema")
+            ambiguities = tuple(FormatAmbiguity.model_validate(a) for a in value["ambiguities"])
+            if any(a.candidates for a in ambiguities):
                 raise CoreConflict("interpretation_state_actions_schema")
             task = FormatFact.model_validate(value.get("turn_task"))
             if (
@@ -149,10 +154,15 @@ def materialize_state_actions(raw, *, context, payload, enabled=False, original_
             if audit is not None:
                 audit.append(
                     dict(
-                        kind="independent_empty_state_actions",
+                        kind=(
+                            "candidate_free_empty_state_actions"
+                            if ambiguities
+                            else "independent_empty_state_actions"
+                        ),
                         effect="no_action_identity_or_fact_added",
                         explicit_controls_empty=True,
                         complete_current_intent_preserved=True,
+                        **(dict(ambiguities_preserved=len(ambiguities)) if ambiguities else {}),
                     )
                 )
         if not isinstance(value["state_actions"], list):

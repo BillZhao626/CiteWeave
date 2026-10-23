@@ -93,7 +93,11 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             raise ValueError("child_text_membership_mismatch")
     proposals = []
     for observation in retriever.route_observations:
-        admitted_pool = [i for i in observation["rrf_pool"] if i in material_children]
+        admitted_pool = (
+            [i for i in observation["rrf_pool"] if i in material_children]
+            if read_rejections
+            else observation["rrf_pool"]
+        )
         units, rejected = route_units(
             admitted_pool,
             children,

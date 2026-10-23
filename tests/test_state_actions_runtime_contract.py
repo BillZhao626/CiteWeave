@@ -216,20 +216,87 @@ def test_missing_actions_do_not_repair_contextual_state_or_incomplete_current_in
         )
 
 
-def test_missing_empty_container_conversion_cannot_be_used_without_durable_receipt(monkeypatch, tmp_path):
+@pytest.mark.parametrize("has_ambiguity", [False, True])
+def test_missing_empty_container_conversion_cannot_be_used_without_durable_receipt(
+    monkeypatch, tmp_path, has_ambiguity
+):
     import citeweave.history_relevance as relevance
 
     context, candidates, navigation = fresh_context(monkeypatch)
     monkeypatch.setattr(relevance, "ROOT", tmp_path)
     monkeypatch.setattr(settings(), "interpretation_state_actions", True)
     (tmp_path / ".runtime").write_text("blocked-parent", encoding="utf8")
+    raw = empty_independent_wire(context)
+    if has_ambiguity:
+        raw["ambiguities"] = [dict(reason="pending_ambiguity", candidates=[])]
     with pytest.raises(CoreConflict, match="interpretation_state_action_receipt_unavailable"):
         resolve_response(
-            json.dumps(empty_independent_wire(context)),
+            json.dumps(raw),
             context=context,
             candidates=candidates,
             run_id=uuid4(),
             navigation=navigation,
+        )
+
+
+@pytest.mark.parametrize("reason", ["pending_ambiguity", "unresolved_intent", "unresolved_reference"])
+def test_missing_container_preserves_candidate_free_clarification_with_exact_explicit_result(
+    monkeypatch, tmp_path, reason
+):
+    import citeweave.history_relevance as relevance
+
+    context, candidates, navigation = fresh_context(monkeypatch)
+    monkeypatch.setattr(relevance, "ROOT", tmp_path)
+    monkeypatch.setattr(settings(), "interpretation_state_actions", True)
+    value = empty_independent_wire(context)
+    value["ambiguities"] = [dict(reason=reason, candidates=[])]
+    before = copy.deepcopy(value)
+    decisions = []
+    for raw in (value, dict(value, state_actions=[])):
+        run_id = uuid4()
+        final, draft, _ = resolve_response(
+            json.dumps(raw), context=context, candidates=candidates, run_id=run_id, navigation=navigation
+        )
+        decisions.append(interpret(final, draft=draft))
+        if "state_actions" not in raw:
+            receipt = json.loads(
+                (
+                    tmp_path
+                    / ".runtime/interpretation-state-action-representations"
+                    / str(run_id)
+                    / "receipt.json"
+                ).read_text("utf8")
+            )
+            assert receipt["revision"] == "validated-candidate-free-empty-actions-v1"
+            assert receipt["repairs"][0]["ambiguities_preserved"] == 1
+    assert decisions[0] == decisions[1]
+    decision = decisions[0]
+    assert decision.mode == "CLARIFY" and len(decision.ambiguities) == 1
+    assert not decision.facts and decision.scope == context.request.scope
+    assert value == before
+
+
+@pytest.mark.parametrize("fault", ["candidate", "unknown_reason", "null", "missing", "bad_mention"])
+def test_missing_container_never_repairs_ambiguous_fact_choice_or_invalid_ambiguity(monkeypatch, fault):
+    context, candidates, navigation = fresh_context(monkeypatch)
+    monkeypatch.setattr(settings(), "interpretation_state_actions", True)
+    raw = empty_independent_wire(context)
+    raw["ambiguities"] = [dict(reason="pending_ambiguity", candidates=[])]
+    if fault == "candidate":
+        raw["ambiguities"][0]["candidates"] = [
+            dict(kind="entity", value="Device A", origin=dict(type="current", occurrence=0))
+        ]
+    elif fault == "unknown_reason":
+        raw["ambiguities"][0]["reason"] = "invented"
+    elif fault == "null":
+        raw["ambiguities"] = None
+    elif fault == "missing":
+        del raw["ambiguities"]
+    else:
+        raw["ambiguities"][0]["mention"] = dict(quote="not in current question", occurrence=0)
+    with pytest.raises(CoreConflict):
+        resolve_response(
+            json.dumps(raw), context=context, candidates=candidates, run_id=uuid4(), navigation=navigation
         )
 
 

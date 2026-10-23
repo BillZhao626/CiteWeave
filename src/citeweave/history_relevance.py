@@ -638,6 +638,8 @@ def resolve_response(
                     operation=(
                         "validated-independent-empty-actions-v1"
                         if {r["kind"] for r in action_repairs} == {"independent_empty_state_actions"}
+                        else "validated-candidate-free-empty-actions-v1"
+                        if {r["kind"] for r in action_repairs} == {"candidate_free_empty_state_actions"}
                         else "identical-state-withdrawal-v1"
                     ),
                 )

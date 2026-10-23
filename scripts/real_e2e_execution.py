@@ -303,6 +303,7 @@ def campaign(
             config.interpretation_state_writes = options.get("state_writes", False)
             config.interpretation_route_fallback = options.get("route_fallback", False)
             config.interpretation_active_choice = options.get("active_choice", False)
+            config.interpretation_state_actions = options.get("state_actions", False)
         config.conversation_clarification_profile = options.get("clarification_profile", "strict-v1")
         config.interpretation_history_input = options.get("history_input", "audit-and-signals-v1")
         config.telecom_answer_prompt = (
@@ -471,6 +472,7 @@ def campaign(
             state_writes=config.interpretation_state_writes,
             route_fallback=config.interpretation_route_fallback,
             active_choice=config.interpretation_active_choice,
+            state_actions=config.interpretation_state_actions,
             clarification_profile=config.conversation_clarification_profile,
             history_input=config.interpretation_history_input,
             citation_presentation=config.conversation_citation_presentation,
@@ -890,6 +892,7 @@ def campaign(
         config.interpretation_state_writes = False
         config.interpretation_route_fallback = False
         config.interpretation_active_choice = False
+        config.interpretation_state_actions = False
         config.conversation_clarification_profile = "strict-v1"
         config.interpretation_history_input = "audit-and-signals-v1"
         config.conversation_citation_presentation = "strict-inline-v1"

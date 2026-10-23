@@ -566,6 +566,12 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         if settings().interpretation_contract != "relevance-v10":
             raise CoreConflict("interpretation_state_writes_requires_v10")
         offer_state_writes(value)
+    if settings().interpretation_state_actions:
+        from citeweave.state_actions import offer_state_actions
+
+        if settings().interpretation_contract != "relevance-v10":
+            raise CoreConflict("interpretation_state_actions_requires_v10")
+        offer_state_actions(value)
     return [
         {
             "role": "system",
@@ -581,7 +587,8 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
                 if settings().interpretation_fact_selection
                 else ""
             )
-            + ("\n\n" + value["state_write_contract"] if settings().interpretation_state_writes else ""),
+            + ("\n\n" + value["state_write_contract"] if settings().interpretation_state_writes else "")
+            + ("\n\n" + value["state_action_contract"] if settings().interpretation_state_actions else ""),
         },
         {"role": "user", "content": json.dumps(value, ensure_ascii=False, separators=(",", ":"))},
     ]
@@ -606,6 +613,14 @@ def resolve_response(
             if settings().interpretation_contract != "relevance-v10":
                 raise CoreConflict("interpretation_fact_selection_requires_v10")
             raw = materialize_selection(raw, payload)
+        if settings().interpretation_state_actions:
+            from citeweave.state_actions import materialize_state_actions
+
+            if settings().interpretation_contract != "relevance-v10":
+                raise CoreConflict("interpretation_state_actions_requires_v10")
+            raw = materialize_state_actions(
+                raw, context=context, payload=payload, enabled=True, original_raw=original_raw
+            )
         if settings().interpretation_state_writes:
             from citeweave.state_fact_writes import materialize_state_writes
 

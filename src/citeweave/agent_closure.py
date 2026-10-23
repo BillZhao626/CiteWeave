@@ -20,6 +20,24 @@ from citeweave.settings import ROOT
 MARKER = "CITEWEAVE_RECEIPT_WORKING_SET_V1\n"
 
 
+def _omitted_label_ranges(omitted):
+    """Exact numeric runs of application-assigned labels; no evidence selection."""
+    numbers = []
+    for row in omitted:
+        if not re.fullmatch(r"E[1-9][0-9]*", row["label"]):
+            raise ValueError("closure_omission_identity")
+        numbers.append(int(row["label"][1:]))
+    if len(set(numbers)) != len(numbers):
+        raise ValueError("closure_omission_identity")
+    ranges = []
+    for number in sorted(numbers):
+        if ranges and ranges[-1][1] + 1 == number:
+            ranges[-1][1] = number
+        else:
+            ranges.append([number, number])
+    return ranges
+
+
 def affirmative_quote_claim(text, pattern=r"逐字|verbatim|精确引文|原文引句"):
     return any(
         not re.search(r"(?:不|非|未|not)[^，。；\n]{0,12}$", text[max(0, m.start() - 15) : m.start()], re.I)
@@ -53,6 +71,15 @@ def compact_working_set(value, *, recovery=False):
             "reason": "working_set_byte_budget; full call mapping in raw receipts",
         },
     }
+    if any(r["reason"] == "whole_read_only_fallback" for r in value["omitted_evidence"]):
+        # Listing every omitted label can itself displace a valid read group.
+        # Preserve all exact identities in a small, reversible metadata field.
+        result["omitted_evidence"] = dict(
+            revision="sorted-label-ranges-v1",
+            label_ranges=_omitted_label_ranges(value["omitted_evidence"]),
+            count=len(value["omitted_evidence"]),
+            reason="whole_read_only_fallback; full call mapping in raw receipts",
+        )
     if recovery:
         table = result["evidence"]["evidence"]
         if table["columns"][-1] != "quote_sha256":
@@ -126,7 +153,23 @@ def expand_working_set(value, audit):
         },
         "omitted_evidence": audit["omitted_evidence"],
     }
-    if value["omitted_evidence"]["labels"] != [r["label"] for r in audit["omitted_evidence"]]:
+    omission = value["omitted_evidence"]
+    if omission.get("revision") == "sorted-label-ranges-v1":
+        ranges = omission.get("label_ranges")
+        if (
+            type(ranges) is not list
+            or any(
+                type(pair) is not list or len(pair) != 2 or any(type(n) is not int for n in pair)
+                for pair in ranges
+            )
+            or type(omission.get("count")) is not int
+            or omission["count"] != len(audit["omitted_evidence"])
+            or ranges != _omitted_label_ranges(audit["omitted_evidence"])
+        ):
+            raise ValueError("closure_omission_identity")
+    elif omission.get("revision") is not None or omission.get("labels") != [
+        r["label"] for r in audit["omitted_evidence"]
+    ]:
         raise ValueError("closure_omission_identity")
     result.pop("wire_revision")
     return result
@@ -326,9 +369,16 @@ class ClosureTools(ResearchV2Tools):
                         if not preserve_structure or expression_unit or r["label"] not in search_labels
                     )
         for row in order:
-            if read_first and read_groups_only and read_admitted:
-                break
             if row["label"] in chosen:
+                continue
+            if read_first and read_groups_only and read_admitted:
+                omitted.append(
+                    dict(
+                        label=row["label"],
+                        reason="whole_read_only_fallback",
+                        raw_call_ids=origins[row["label"]],
+                    )
+                )
                 continue
             size = row_cost(row)
             if row["label"] not in blocked and used + size <= byte_budget:

@@ -3,6 +3,7 @@
 import json
 from copy import deepcopy
 
+import pytest
 from test_a12_research import citation
 
 from citeweave.agent_closure import (
@@ -74,6 +75,63 @@ def test_full_wire_fit_keeps_all_original_evidence_and_only_adds_observed_rows()
     assert audit["added_labels"]
     encoded = json.loads(proposed["messages"][-1]["content"][len(MARKER) :])
     assert expand_working_set(encoded, projection) == projection
+
+
+def test_read_only_fallback_accounts_for_every_observed_row_without_selecting_or_editing_it():
+    obj, _, projection, search, read = context_fixture()
+    selected = {row["label"] for row in projection["evidence"]}
+    omitted = {row["label"] for row in projection["omitted_evidence"]}
+    assert selected == {row["label"] for row in read}
+    assert omitted == {row["label"] for row in search}
+    assert not selected & omitted
+    assert selected | omitted == {row["label"] for row in search + read}
+    assert all(row["reason"] == "whole_read_only_fallback" for row in projection["omitted_evidence"])
+    assert all(row["raw_call_ids"] == ["search"] for row in projection["omitted_evidence"])
+    assert projection["evidence"] == read
+    wire = compact_working_set(projection, recovery=True)
+    assert wire["omitted_evidence"]["label_ranges"] == [[1, 40]]
+    assert wire["omitted_evidence"]["count"] == len(omitted)
+    assert wire["omitted_evidence"]["reason"].startswith("whole_read_only_fallback;")
+    assert expand_working_set(wire, projection) == projection
+
+
+def test_repeated_observed_rows_are_either_selected_once_or_omitted_once_with_all_actual_calls():
+    obj, _, _, search, read = context_fixture()
+    obj.receipts.append(
+        dict(
+            proposal={},
+            result=dict(
+                call_id="second-search", tool="search_evidence", status="OK", data=dict(evidence=search)
+            ),
+        )
+    )
+    projection = obj.working_set(
+        obj.goal, 19000, prefer_spans=True, preserve_metadata=True, read_groups_only=True
+    )
+    assert projection["evidence"] == read
+    assert len(projection["omitted_evidence"]) == len(search)
+    assert all(row["raw_call_ids"] == ["search", "second-search"] for row in projection["omitted_evidence"])
+
+
+@pytest.mark.parametrize("fault", ["count", "boolean_count", "range", "boolean_range", "missing", "revision"])
+def test_compact_omission_identity_is_verified_without_expanding_untrusted_ranges(fault):
+    _, _, projection, _, _ = context_fixture()
+    wire = compact_working_set(projection, recovery=True)
+    omitted = wire["omitted_evidence"]
+    if fault == "count":
+        omitted["count"] += 1
+    elif fault == "boolean_count":
+        omitted["count"] = True
+    elif fault == "range":
+        omitted["label_ranges"] = [[1, 10**30]]
+    elif fault == "boolean_range":
+        omitted["label_ranges"][0][0] = True
+    elif fault == "missing":
+        omitted.pop("label_ranges")
+    else:
+        omitted["revision"] = "unrecognized"
+    with pytest.raises(ValueError, match="closure_omission_identity"):
+        expand_working_set(wire, projection)
 
 
 def test_cannot_trade_away_or_rewrite_a_baseline_clause(monkeypatch):

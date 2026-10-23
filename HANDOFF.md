@@ -1,3 +1,46 @@
+# CURRENT — quality47 real MSS recovery; quality48 full33 next (2026-10-24 Beijing)
+
+GoalACTIVE; prior33 remainsq42 15P12Part4F2U/legal33, no splicing. q47 realphase
+q47-source-equation-boundary source d05f9f0 TERMINAL exit0/session31271 closed:
+6originalRFCtasks5PASS1FAIL,15P3UNSURE/18aspects,5finalanswers/legal5of6.
+17ProviderALLCOMPLETE/0retry/newUNKNOWN/AgentJudgePro. MSS genuinelyFAIL->PASS:
+full min(SendMSS+20,MMS_S)-TCPhdrsize-IPoptionsize now visible/cited E7;
+default1220, peer/IP dual limits, headers and conditionalmin1240 handled; no
+old double-subtraction. Exactoldroutes+realBGE reproducedoldPack; newboundary
+keeps19/19oldboundIDs, adds29chars, allboundsunchanged. GOAWAY observedPASS but
+not causallyattributedtoequationfix. TCP/cacheauth/postauth protectedPASS.
+
+H3 SETTINGS T1/T2A/T3productUNKNOWN missingstate_actions array, onecompleted
+Interpreter, before retrieval. Original failedoutput retained. Deterministic
+842ed8d repair: omit empty extension container only for explicit shift/none,
+fullcurrentturn_task, sources/facts/references/ambiguities/put/corrections ALL
+explicitlyempty; mandatoryraw-boundproof, no newstateaction IDs/facts/sources.
+Contextual/return/correction/malformed/null stillreject. Offered Prompt+Schema
+unchanged; application compatibility only. Actualq47originalinput+wire EXACT
+localreplay nowUSE_ORIGINAL, Scope/questionexact; not newPGaccept/finalanswer.
+No more partial-correction compatibility variants. 222statefocused+156navigation
+PASS; ruff/formatPASS. q47assessment.json+brief.md, fixed-pack-replay.json,
+mss-loss-witness.json, h3-missing-array-local-proof.json authoritative. Earlier
+local harness failures/terminals retained; no paid resends.
+
+Cumulative381logical977gen90Judge/1030COMPLETE36KNS1oldUNKNOWN;77.244283CNYreserved
+NOTinvoice/input28873166/output2369536. Same200CNY/1200gen/200Judge/500logical/
+40Minput4Moutput/expiry2026-10-24T04:20:21.902071Z(Beijing12:20). Agentpilot48/48
+andPro8/8exhausted. Original72aed... UNKNOWN retainedonce/neverresend. q47ownedDB/
+indexcleanupPASS/dumpretained; existingenv26root2/modellasthealthy, verifyfresh.
+
+Next one genuineoriginal33 quality48 under same question/Gold/scoring/product
+config, mathboundary+independentempty-array repair, whole8 cap unchanged. No
+sidecar/targetedAgent; fullcohortnative4Agent legal within originalfull33 authority.
+Conservative bound106calls=24*2+4*6+4*8+2, no Judge/Pro/pilot. Preparation alone
+is NOT dispatch: inspect quality48/plan.json, live process/terminal and original
+generationroot develop-48-source-equation-full33-generation. Never restart a
+live/observation-timeout handle or resend completed requests. Allordinary quality
+failures retained, independent tasks continue. No newZIP/HTML/redundant hash sweep.
+HumanHUMAN_PENDING/TestNOT_RUN/NO_GO; no default promotion before actual quality.
+
+---
+
 # CURRENT — quality46 local source read and omission accounting fixed (2026-10-24 Beijing)
 
 GoalACTIVE, sourcec2a9873. No paid call, Agent run, budget/Gold change or newfull33.

@@ -11,6 +11,7 @@ from citeweave.model_client import GatewayError
 from citeweave.navigation_contract import NavigationCandidate, NavigationUnitCandidate
 from citeweave.navigation_retrieval import interleave
 from citeweave.navigation_units import SOURCE_LIST_REVISION, bind_unit_pack, route_units, unit_children
+from citeweave.structural_repository import ATOM_READ_LIMIT
 from citeweave.trace import bounded_stage, stage
 
 
@@ -30,6 +31,34 @@ def composed_rerank_query(model, original, focused):
     return original, model.query_tokens(original), reason
 
 
+def admit_material_parents(children, observations):
+    """Keep complete parents within the existing aggregate atom-read bound.
+
+    Only overflow changes admission. Existing route/RRF order round robin
+    determines first parent occurrence; no question, source text or Gold score
+    participates. A parent is included in full or explicitly unavailable.
+    """
+    parents = {str(c["parent"].id): c["parent"] for c in children.values()}
+    all_ids = {e for p in parents.values() for e in p.content_ids}
+    if len(all_ids) <= ATOM_READ_LIMIT:
+        return children, {}
+    admitted, rejected, ids = set(), {}, set()
+    for identity in interleave([o["rrf_pool"] for o in observations]):
+        child = children[identity]
+        parent_id = str(child["parent"].id)
+        if parent_id in admitted or parent_id in rejected:
+            continue
+        parent_ids = set(child["parent"].content_ids)
+        if len(ids | parent_ids) <= ATOM_READ_LIMIT:
+            admitted.add(parent_id)
+            ids.update(parent_ids)
+        else:
+            rejected[parent_id] = len(parent_ids)
+    if not admitted:
+        raise ValueError("evidence_read_limit")
+    return {i: c for i, c in children.items() if str(c["parent"].id) in admitted}, rejected
+
+
 def retrieve_units(retriever, question, children, binding_spent, *, binding_components_ms=None):
     repository, model = retriever.repository, retriever.model
     binding_budget_ms = getattr(retriever, "binding_budget_ms", 2000)
@@ -45,6 +74,11 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             if digest(child["row"].retrieval_text) != child["row"].text_hash:
                 raise ValueError("child_text_hash_mismatch")
         material_children = {i: children[i] for i in pooled}
+    read_rejections = {}
+    if getattr(retriever, "version_blend", False):
+        material_children, read_rejections = admit_material_parents(
+            material_children, retriever.route_observations
+        )
     parents = {str(c["parent"].id): c["parent"] for c in material_children.values()}
     ids = {e for p in parents.values() for e in p.content_ids}
     # Same immutable bounded atom validator; no evaluation dataset or Gold read.
@@ -59,13 +93,27 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             raise ValueError("child_text_membership_mismatch")
     proposals = []
     for observation in retriever.route_observations:
+        admitted_pool = [i for i in observation["rrf_pool"] if i in material_children]
         units, rejected = route_units(
-            observation["rrf_pool"],
+            admitted_pool,
             children,
             atoms,
             conjunct_lists=getattr(retriever, "conjunct_lists", False),
             source_lists=getattr(retriever, "source_lists", False),
         )
+        if read_rejections:
+            rejected.extend(
+                dict(
+                    reason="whole_parent_atom_read_bound",
+                    anchor_child_id=i,
+                    parent_id=str(children[i]["parent"].id),
+                    parent_atoms=read_rejections[str(children[i]["parent"].id)],
+                    aggregate_atom_limit=ATOM_READ_LIMIT,
+                    authority="unread_parent_not_evidence_not_semantic_completeness",
+                )
+                for i in observation["rrf_pool"]
+                if i not in material_children
+            )
         proposals.append(units)
         observation.update(unit_derivation="navigation-physical-units-v1", unit_rejections=rejected)
         if getattr(retriever, "conjunct_lists", False):

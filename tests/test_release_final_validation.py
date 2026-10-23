@@ -1,11 +1,28 @@
 """Synthetic final-cohort admission boundaries; no live grant, database or Provider."""
 
+from pathlib import Path
+
 import pytest
 from test_release_quality_authority import grant, isolate_unknowns, unknown_budget
 
 from citeweave.evaluation.foundation.e2_budget import BudgetBlocked
 from citeweave.evaluation.foundation.release_authority import ReleaseQualityBudget
 from citeweave.evaluation.foundation.release_validation import FinalCohortTask, FinalValidationCohort
+
+
+def test_full33_requires_explicit_cohort_lane_before_resources_or_admission(monkeypatch, tmp_path):
+    import importlib
+    import sys
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    runner = importlib.import_module("release_quality_run")
+    monkeypatch.setattr(runner, "RUN", tmp_path / "unused")
+    monkeypatch.setattr(
+        sys, "argv", ["release_quality_run.py", "--phase", "no-admission", "--generation", "full33"]
+    )
+    with pytest.raises(ValueError, match="full33_requires_explicit_final_validation"):
+        runner.main()
+    assert not list(tmp_path.iterdir())
 
 
 def cohort(name="final01", candidate="a" * 64):

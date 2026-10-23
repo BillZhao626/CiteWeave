@@ -26,6 +26,8 @@ from citeweave.evidence import Block, EvidenceSpan, resolve_span
 from citeweave.query_evidence import StructuralBinding, StructuralSnapshot
 from citeweave.tokenization import TOKENIZERS
 
+ATOM_READ_LIMIT = 2000
+
 
 def capture(db, workspace, body, versions, query_tokens):
     requested = [str(v) for v in (body.document_ids or [])]
@@ -244,7 +246,7 @@ class StructuralRepository:
     def atoms(self, identities, *, direct_json=False):
         if type(direct_json) is not bool:
             raise ValueError("explicit_atom_json_profile")
-        if len(identities) > 2000:
+        if len(identities) > ATOM_READ_LIMIT:
             raise ValueError("evidence_read_limit")
         with (
             measured(

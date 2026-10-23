@@ -525,6 +525,11 @@ def main():
         raise ValueError("unique_targeted_case_subset_required")
     if args.final_validation and (args.generation != "full33" or args.case):
         raise ValueError("final_validation_requires_fresh_full33")
+    if args.generation == "full33" and not args.final_validation:
+        # A whole cohort must register its exact four Agent tasks before any
+        # work. Falling through to the targeted pilot lane wastes the RAG run
+        # and cannot legally dispatch after the pilot allowance is exhausted.
+        raise ValueError("full33_requires_explicit_final_validation")
     if args.judge_source and (args.generation != "none" or not args.judge_count):
         raise ValueError("explicit_frozen_output_judge_only_phase_required")
     if args.binding_metadata and (

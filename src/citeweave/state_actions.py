@@ -23,7 +23,8 @@ CONTRACT = (
     "correction. The application derives kind, value and introducing source from that identity. "
     "Never supply those fields in an action. Existing legal state-origin facts remain valid; retain "
     "may name the same exact fact, and unchanged core identity validation and deduplication still run. "
-    "For a withdrawal use withdraw, not a second copy in corrections. Do not "
+    "For a withdrawal use withdraw. An identical legacy correction of the same ID and exact mention "
+    "is validated and applied once with a separate application receipt; other overlaps are rejected. Do not "
     "retain a withdrawn fact in facts, reference candidates or ambiguity candidates, including "
     "history-origin or current-origin aliases. Conflicting declarations are rejected, never removed. "
     "facts still contains legal current facts and independently verified historical typed signals; "
@@ -97,7 +98,7 @@ def _binding_conflicts(fact, entry):
     return origin.type == "current" or origin.source == entry.introduced_by
 
 
-def materialize_state_actions(raw, *, context, payload, enabled=False, original_raw=None):
+def materialize_state_actions(raw, *, context, payload, enabled=False, original_raw=None, audit=None):
     """Resolve offered identities before declared-fact writes and core decoding.
 
     Run after optional fact-ID expansion so legacy alias conflicts are visible.
@@ -127,8 +128,25 @@ def materialize_state_actions(raw, *, context, payload, enabled=False, original_
         correction_ids = {c.item_id for c in corrections}
         if len(correction_ids) != len(corrections):
             raise CoreConflict("interpretation_state_actions_duplicate_correction")
-        if correction_ids & {a.item_id for a in actions}:
-            raise CoreConflict("interpretation_state_actions_legacy_correction_conflict")
+        correction_by_id = {c.item_id: c for c in corrections}
+        identical_withdrawals = set()
+        for action in actions:
+            previous = correction_by_id.get(action.item_id)
+            if previous is None:
+                continue
+            if action.action != "withdraw" or previous.mention != action.mention:
+                raise CoreConflict("interpretation_state_actions_legacy_correction_conflict")
+            identical_withdrawals.add(action.item_id)
+            if audit is not None:
+                audit.append(
+                    dict(
+                        kind="identical_withdrawal_representations",
+                        item_id=str(action.item_id),
+                        mention=action.mention.model_dump(mode="json"),
+                        original_correction_preserved=True,
+                        effect="existing_correction_applied_once",
+                    )
+                )
         # Append-only expansion must not legalize an index that was outside the
         # model's original facts. UUID StateValue writes are left for their own
         # contract, when that independent legacy interface is enabled.
@@ -174,9 +192,12 @@ def materialize_state_actions(raw, *, context, payload, enabled=False, original_
         for action in actions:
             entry = entries[action.item_id]
             if action.action == "withdraw":
-                materialized_corrections.append(
-                    FormatCorrection(item_id=entry.item.id, mention=action.mention).model_dump(mode="json")
-                )
+                if action.item_id not in identical_withdrawals:
+                    materialized_corrections.append(
+                        FormatCorrection(item_id=entry.item.id, mention=action.mention).model_dump(
+                            mode="json"
+                        )
+                    )
             else:
                 retained.append(
                     dict(

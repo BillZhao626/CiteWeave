@@ -1,3 +1,71 @@
+# Current handoff — quality42 complete; q43 minimal verification pending
+
+- Current quality42 TERMINAL (2026-10-23): frozen cd5af5a actual RFC33 15PASS/12PARTIAL/4FAIL/2UNSURE; legal33of33(29A4C),96aspects75P10Part10F1U;86ProviderALLCOMPLETE/0retry/newUNKNOWN. NewPASS H3settings,streamorder,replaybusiness,TCP,cacheauth; lostGOAWAY,migration,latency,persistentcongestion. Independent partial T1T2A/T3UNKNOWN identical correction+withdraw conflict; return3A/PASS; never splice sidecars into33. Budget369logical931gen90Judge/984COMPLETE36KNS1oldUNKNOWN/73.908963CNYreserved notinvoice; sameOct24expiry/pilot48Pro8used. CapacityextensionCLOSED/OFF, oldwhole8 retained; Championretained/HumanPending/TestNOT_RUN/NO_GO/GoalACTIVE. q43 exact-duplicate withdrawal normalization code+focused tests PASS, not yet real-verified; next only original partial+return max2logical12gen after fresh exact owned env26 recovery; no completed-call redispatch. quality42/baseline.json+md authoritative.
+
+
+# CURRENT — quality35 closed, Cache delivered, partial correction still failing (2026-10-22)
+
+Goal ACTIVE; no new Goal, Grant/Gold/history reset or release permission. This
+section supersedes all older current/BLOCKED rows. Existing full33 source9865071
+quality35 is FINAL AI_PROVISIONAL:14P12Part5F2U,67P8Part7F14U/96,legal29/33,
+29final answers/32actualexecuted/33planned.77ProviderCOMPLETE including15native
+Agent/0newProviderUNKNOWN.6newPASS,3lostPASS,net+3vs11. Never splice supplements.
+Authority:quality35/baseline.md+json and exact original Run records.
+
+Product source76eaf0c (after f9dafbf,46b72c6,015b050): portable hashed case dirs
+and before-admission filesystem probe; defaultOFF navigation-advisory fallback;
+opt-in observed-expressions-v3 verifies every existing ID in parenthetical lists/
+ranges before strict citation validation; fixed public read-only price GET retry;
+safe TCP/TLS phase trace (no sensitive info). DefaultOFF active-choice application
+operation validates original draft first, only proves closed active entity choice,
+keeps original facts/rewrite/Scope and records original vs effective operation
+before produce+PG accept. No prompt/schema/guard relaxation.150+144 focused PASS,
+1 synthetic symlink skip; targeted ruff/format PASS. No frontend source change.
+
+q37-cache-h3-r4 source015b050 actual Cache ACCEPTED/TASK PASS/3P; browser exact
+actual answer+PDF original citation click PASS.29actual bound IDs valid;14critical
+claim groups12SUPPORTED1PARTIAL_SUPPORT1MISSING_CITATION (not atomic/formal score).
+Actual output already canonical: v3 changes=[]/raw==final; DO NOT attribute this
+fresh PASS solely to format normalization. Exact older raw replay does exercise
+production parser. H3 real3turn all admitted through new short dirs;T1/T2ACCEPTED,
+T3generation TLS KNOWN_NOT_SENT=>productUNKNOWN. Original path failure fixed,
+whole task not passed. Separate older q35 H3 supplementPASS never replaces33.
+
+q38-active-choice source76eaf0c TERMINAL exit0: actual partial-correction T1/T2
+ACCEPTED then T3 productUNKNOWN/origin_conflict. Raw model selected withdrawn
+server fact plus unexplained ambiguity source; original guard correctly rejects.
+New application operation exercised0, NOT a recovery. Return protection3ACCEPTED,
+TASK PASS/3P, core RTO/SHOULD/exponential+one-byte new data or retransmission intact.
+Extra delayed-ACK example unsupported MINOR_NONCORE; uncited openings retained as
+missing citations.2tasks AI1P1F/aspects5P1Fper6.10newProviderALLCOMPLETE/0newUNKNOWN
+retryAgentJudgePro. No promotion; both new interpretation flags OFF by default.
+quality37/cache-assessment.json,quality38/assessment.json+milestone.md authoritative.
+
+Cumulative at q38 terminal:323logical/805gen/90Judge;858COMPLETE36KNOWN_NOT_SENT
+1oldUNKNOWN;65.063135CNYreserved NOTinvoice/input24191616/output2017280. Same
+200CNY/1200gen/200Judge/500logical/40Minput4Moutput; expires2026-10-24T04:20:21.902071Z.
+Agentpilot48/48 andPro8/8used. Old72aed64aca725b70a17e20b27b05e8edUNKNOWN stays
+reserved once, never replay; independent-UNKNOWN amendment active.
+
+Resources: q37r4 andq38 ownedDB/index cleanup PASS, durable dumps retained. Last
+known env23 exact root2/historical39stopped/41containers27volumes. Fresh22Oct
+14:46Z DockerAPI unavailable/Desktop+model absent, causeunproved; current old
+resources NOT_REOBSERVED. Hidden Desktop restart requested (no reset/prune),
+verify exact ownership/inventory before next paid work. See quality38 resource
+observation; do not infer fresh resource health from prior env23 snapshot.
+
+No new ZIP/HTML/giant exports or historical hash sweep. HumanHUMAN_PENDING,
+TestNOT_RUN, NO_GO, Champion retained/full33 still14. No safe next full33 candidate.
+Highest next work: H3 stored/default/new unit final evidence_budget cut and HTTP3
+ordered-delivery unit unique_anchor_count_limit; recalled/BGE-confirmed complete
+units, no removable duplicate atoms. Legacy6 rollback loses actual positive
+citations and does not restore targets. No revival of failed fairness/BM25/quota,
+Prompt/representation/model routes or blanket limit growth. Partial correction
+still needs correct intent/fact selection before eligible app operation; never
+drop withdrawn facts or invent source use to make original failure pass.
+
+---
+
 # CURRENT — E2E30 actual comparison complete; Goal ACTIVE (2026-10-21)
 
 Owner independent-UNKNOWN policy is active under unchanged Grant/amendment;

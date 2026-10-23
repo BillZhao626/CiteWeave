@@ -618,9 +618,25 @@ def resolve_response(
 
             if settings().interpretation_contract != "relevance-v10":
                 raise CoreConflict("interpretation_state_actions_requires_v10")
+            action_input, action_repairs = raw, []
             raw = materialize_state_actions(
-                raw, context=context, payload=payload, enabled=True, original_raw=original_raw
+                raw,
+                context=context,
+                payload=payload,
+                enabled=True,
+                original_raw=original_raw,
+                audit=action_repairs,
             )
+            if action_repairs:
+                record_representation_operation(
+                    run_id,
+                    original_raw=original_raw,
+                    location_input=action_input,
+                    effective_raw=raw,
+                    question=context.request.question,
+                    repairs=action_repairs,
+                    operation="identical-state-withdrawal-v1",
+                )
         if settings().interpretation_state_writes:
             from citeweave.state_fact_writes import materialize_state_writes
 
@@ -632,7 +648,7 @@ def resolve_response(
                 location_input = raw
                 raw, repairs = normalize_current_fact_locations(raw, context.request.question, enabled=True)
                 if repairs:
-                    record_location_operation(
+                    record_representation_operation(
                         run_id,
                         original_raw=original_raw,
                         location_input=location_input,
@@ -754,19 +770,37 @@ def resolve_response(
         raise
 
 
-def record_location_operation(run_id, *, original_raw, location_input, effective_raw, question, repairs):
+def record_representation_operation(
+    run_id,
+    *,
+    original_raw,
+    location_input,
+    effective_raw,
+    question,
+    repairs,
+    operation="unique-current-written-fact-location-v1",
+):
     """Persist a conversion proof before use; it grants no acceptance authority."""
     receipt = dict(
-        revision="unique-current-written-fact-location-v1",
-        authority="exact_location_conversion_not_fact_or_state_acceptance",
+        revision=operation,
+        authority="representation_conversion_not_fact_or_state_acceptance",
         run_id=str(UUID(str(run_id))),
         provider_response_sha256=sha256(original_raw.encode("utf8")).hexdigest(),
         conversion_input_sha256=sha256(location_input.encode("utf8")).hexdigest(),
         conversion_output_sha256=sha256(effective_raw.encode("utf8")).hexdigest(),
         question_sha256=sha256(question.encode("utf8")).hexdigest(),
-        repairs=[r.model_dump(mode="json") for r in repairs],
+        repairs=[r.model_dump(mode="json") if hasattr(r, "model_dump") else r for r in repairs],
     )
-    folder = ROOT / ".runtime/interpretation-location-operations" / str(UUID(str(run_id)))
+    location = operation == "unique-current-written-fact-location-v1"
+    folder = (
+        ROOT
+        / (
+            ".runtime/interpretation-location-operations"
+            if location
+            else ".runtime/interpretation-state-action-representations"
+        )
+        / str(UUID(str(run_id)))
+    )
     try:
         folder.mkdir(parents=True, exist_ok=True)
         with (folder / "receipt.json").open("xb") as stream:
@@ -774,7 +808,11 @@ def record_location_operation(run_id, *, original_raw, location_input, effective
             stream.flush()
             os.fsync(stream.fileno())
     except OSError as exc:
-        raise CoreConflict("interpretation_location_receipt_unavailable") from exc
+        raise CoreConflict(
+            "interpretation_location_receipt_unavailable"
+            if location
+            else "interpretation_state_action_receipt_unavailable"
+        ) from exc
 
 
 def record_context_receipt(run_id, *, messages, candidates, context, wire, raw):

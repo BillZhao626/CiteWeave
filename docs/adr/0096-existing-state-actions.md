@@ -66,3 +66,5 @@ ADR 0095 proof can resolve such an alias only by a unique actual active
 source/kind/value match in the authoritative previous state, retaining the raw
 bundle and revalidating its original typed fact provenance. Each resolved
 identity is recorded in that proof; zero/multiple matches stay unresolved.
+
+The completed quality42 protection sequence exposed a second representation issue: an original correction and a withdraw action named the identical existing ID with the exact same current mention. Treat this specific duplication as one idempotent withdrawal. Preserve the original correction and every raw fact, validate both declarations against the active identity and current quote, and retain rejection of different mentions, retain/correction conflicts, duplicate actions and withdrawn fact aliases. Before application use, persist a separate raw-bound conversion receipt. This does not invent a correction, clear conflicting facts, or change source/Scope/return authority. The original quality42 UNKNOWN stays immutable; only a new uniquely authorized real sequence can establish final-answer recovery.

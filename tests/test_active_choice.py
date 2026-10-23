@@ -126,6 +126,49 @@ def test_disabled_path_never_invokes_extra_interpretation_or_changes_draft(monke
     assert draft.model_dump_json() == before
 
 
+def test_duplicate_valid_retained_identity_uses_core_canonicalization_without_editing_raw_facts():
+    context, draft, _, _, entities, pending = active_pair()
+    original_facts = draft.facts
+    draft = draft.model_copy(update={"facts": (*original_facts, original_facts[0])})
+    before = draft.model_dump_json()
+    assert interpret(context, draft=draft).mode == "CLARIFY"
+    result = try_active_choice_resolution(context, draft, enabled=True)
+    assert result is not None and result.decision.mode == "USE_REWRITE"
+    assert draft.model_dump_json() == before
+    assert result.draft.facts == draft.facts
+    assert result.decision.facts == original_facts
+    assert set(result.decision.delta.deactivate) == {entities[1].id, pending.id}
+    assert result.draft.rewrite == draft.rewrite
+
+
+@pytest.mark.parametrize("fault", ["value", "source", "state_id", "withdrawn_identity"])
+def test_additional_different_fact_is_validated_before_canonical_choice_comparison(fault):
+    context, draft, first, _, entities, _ = active_pair()
+    extra = draft.facts[0]
+    if fault == "value":
+        extra = extra.model_copy(update={"value": "Invented Device"})
+    elif fault == "source":
+        extra = extra.model_copy(update={"source": SourceRef(acceptance_id=uuid4(), turn_id=uuid4())})
+    elif fault == "state_id":
+        extra = extra.model_copy(update={"state_item_id": uuid4()})
+    else:
+        extra = IntentFact(
+            kind="entity", value=entities[1].value, source=first.state.source, state_item_id=entities[1].id
+        )
+    draft = draft.model_copy(update={"facts": (*draft.facts, extra)})
+    before = draft.model_dump_json()
+    if fault == "withdrawn_identity":
+        assert interpret(context, draft=draft).mode == "CLARIFY"
+        assert try_active_choice_resolution(context, draft, enabled=True) is None
+    else:
+        with pytest.raises(CoreConflict) as original:
+            interpret(context, draft=draft)
+        with pytest.raises(CoreConflict) as actual:
+            try_active_choice_resolution(context, draft, enabled=True)
+        assert str(actual.value) == str(original.value)
+    assert draft.model_dump_json() == before
+
+
 @pytest.mark.parametrize(
     "problem",
     [

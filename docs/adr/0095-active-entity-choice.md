@@ -54,3 +54,13 @@ state. Zero or multiple matches remain unresolved. Explicit state-ID validation
 is unchanged. Record each alias source/value and resolved existing StateItem ID
 in the operation proof; do not rewrite raw candidates, add facts, choose sources,
 or fabricate corrections. Local proof is not a recovered real third-turn answer.
+
+The actual quality43 response declared the same existing client fact directly
+and through a retain action. The core validates both original facts and then
+deduplicates equal identities in first-occurrence order. The operation's final
+preservation check uses that same canonical sequence instead of rejecting the
+core's normal deduplication. Original/effective drafts retain both declarations;
+different values, source identities, StateItem IDs and withdrawn facts still
+undergo every original validation. This changes no authority, schema, migration
+or default flag. The observed third-turn clarification remains historical fact;
+local replay alone does not establish a recovered final answer.

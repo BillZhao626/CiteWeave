@@ -229,7 +229,10 @@ def try_active_choice_resolution(
     if (
         decision.mode != "USE_REWRITE"
         or set(decision.delta.deactivate) != corrected | ambiguity_ids
-        or decision.facts != draft.facts
+        # The core validates every original fact before preserving its first
+        # occurrence. A declared fact plus an explicit retain action can name
+        # the exact same identity twice; compare using that same canonical form.
+        or decision.facts != tuple(dict.fromkeys(draft.facts))
         or decision.delta.put != draft.put
         or proposed.rewrite != draft.rewrite
         or decision.scope != context.request.scope

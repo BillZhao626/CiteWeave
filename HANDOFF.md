@@ -1,3 +1,39 @@
+# CURRENT — quality46 local source read and omission accounting fixed (2026-10-24 Beijing)
+
+GoalACTIVE, sourcec2a9873. No paid call, Agent run, budget/Gold change or newfull33.
+The original actual E74 anchor was read through existing scoped product
+read_evidence_span/forward_children3 in a temporary owned restored DB.18original
+rows include exact normative multiplier, threshold and no-consecutivePTO rule;
+unchanged tool limits. Local source derivation255ms/300>255 is NOT a model answer,
+not added to q42 final context or its ClaimSupport. Actual old FAIL is retained.
+Tool-read cleanup and fresh PG/Qdrant readback: ownedDB0/index0.
+
+Fixed whole-read fallback's false empty omission list. Every actual observed row
+is selected once or omitted once with actual call provenance and distinct policy
+reason. Evidence selection/identity/order/quote stays exact. Literal omitted-label
+metadata would exceed one actual CONNECT headroom (27547->28146 >27904); rejected
+before any paid call. Compact exact label ranges reduce it to27629 without losing
+any selected row. Strict range/count identity checked against local audit without
+expanding untrusted ranges; old representations remain readable. Not a revived
+capacity/representation/Prompt or bounded-v4 candidate. ADR0099.63focusedPASS,
+ruff/formatPASS. Four actual q42 nativeAgent trace replays preserve selectedrows
+and all existing byte bounds; CONNECT76/persistent62/MQTT43 omissions now recorded.
+This is engineering truthfulness/reliability, NOT measured answer quality gain.
+
+quality46/actual-local-tool-result.json,source-derivation.json,omission-replay.json,
+outcome.json+brief.md contain the small local evidence. Initial prep wrongmanifest
+shape failed before DB creation/Provider0, retained; corrected sole local readPASS.
+No originalRun/request replay and no newZIP/HTML/platform. Formal full33 stays
+q42 cd5af5a15P12Part4F2U/legal33/96aspects75P10Part10F1U. Championretained;
+HumanHUMAN_PENDING/TestNOT_RUN/NO_GO. q45 partialFAIL/returnPASS unchanged, no more
+state compatibility variants this round. Native acquisition must actually obtain
+and retain necessary normative context; this remains NOT_VERIFIED in a fresh
+Agent answer. Pilot48/48 exhausted, no targeted paid Agent or relabeling workaround.
+Budget unchanged375logical960gen90Judge/76.100295CNYreserved NOTinvoice, same expiry
+2026-10-24T04:20:21.902071Z(Beijing12:20); do not extend/reset. No Pro allowance.
+
+---
+
 # CURRENT — quality44/45 closed; RFC33 remains15 PASS (2026-10-24 Beijing)
 
 Goal ACTIVE; unchanged Grant/Gold/history/Champion and formal NO_GO. No live paid

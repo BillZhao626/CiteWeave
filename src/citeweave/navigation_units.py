@@ -1,5 +1,7 @@
 """Derived whole-atom physical units; original child/index identities stay separate."""
 
+import ast
+import math
 from types import SimpleNamespace
 
 from citeweave.evaluation.foundation.contracts import digest
@@ -8,6 +10,59 @@ from citeweave.fallback_paragraph import connected
 REVISION = "navigation-physical-units-v1"
 CONJUNCT_REVISION = "navigation-conjunct-units-v1"
 SOURCE_LIST_REVISION = "navigation-source-list-units-v1"
+
+
+def complete_arithmetic_assignment(text):
+    """Recognize a bounded expression boundary, never execute or certify a rule."""
+    if not text or len(text) > 1600 or "#" in text:
+        return False
+    try:
+        tree = ast.parse(" ".join(text.split()))
+    except (SyntaxError, ValueError):
+        return False
+    if len(tree.body) != 1 or not isinstance(tree.body[0], ast.Assign):
+        return False
+    assignment = tree.body[0]
+    if len(assignment.targets) != 1 or not isinstance(assignment.targets[0], (ast.Name, ast.Attribute)):
+        return False
+    allowed = (
+        ast.Module,
+        ast.Assign,
+        ast.Name,
+        ast.Attribute,
+        ast.Load,
+        ast.Store,
+        ast.BinOp,
+        ast.Add,
+        ast.Sub,
+        ast.Mult,
+        ast.Div,
+        ast.UnaryOp,
+        ast.UAdd,
+        ast.USub,
+        ast.Call,
+        ast.Constant,
+    )
+    nodes = list(ast.walk(tree))
+    if len(nodes) > 256 or any(not isinstance(node, allowed) for node in nodes):
+        return False
+    if not any(isinstance(node, (ast.BinOp, ast.Call)) for node in ast.walk(assignment.value)):
+        return False
+    for node in nodes:
+        if isinstance(node, ast.Call) and (
+            not isinstance(node.func, ast.Name)
+            or node.func.id not in {"min", "max"}
+            or node.keywords
+            or not 2 <= len(node.args) <= 8
+        ):
+            return False
+        if isinstance(node, ast.Constant) and (
+            type(node.value) not in {int, float}
+            or isinstance(node.value, float)
+            and not math.isfinite(node.value)
+        ):
+            return False
+    return True
 
 
 def physical_units(parent, row, atoms, *, hanging_lists=False):
@@ -134,10 +189,17 @@ def route_units(ordered, children, atoms, *, conjunct_lists=False, source_lists=
             seen.add(unit_id)
             text = "\n".join(atoms[e].text for e in group)
             reason = None
+            expression_boundary = False
             if len(group) > 24 or len(text) > 1600:
                 reason = "physical_unit_size_bound"
             elif text.rstrip()[-1:] not in ".!?;)]}。！？；":
-                reason = "physical_unit_unfinished_boundary"
+                expression_boundary = complete_arithmetic_assignment(text)
+                position = list(child["parent"].content_ids).index(group[-1])
+                following = child["parent"].content_ids[position + 1 : position + 2]
+                if following and atoms[following[0]].text.lstrip().startswith(("+", "-", "*", "/", "=")):
+                    expression_boundary = False
+                if not expression_boundary:
+                    reason = "physical_unit_unfinished_boundary"
             if reason:
                 decisions.append(
                     dict(unit_id=unit_id, anchor_child_id=identity, evidence_ids=group, reason=reason)
@@ -173,6 +235,8 @@ def route_units(ordered, children, atoms, *, conjunct_lists=False, source_lists=
                 offered[-1]["unit_revision"] = SOURCE_LIST_REVISION
             elif conjunct_lists:
                 offered[-1]["unit_revision"] = CONJUNCT_REVISION
+            if expression_boundary:
+                offered[-1]["boundary_validation"] = "complete-arithmetic-assignment-v1-not-semantic-proof"
     return offered, decisions
 
 

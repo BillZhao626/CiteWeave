@@ -432,6 +432,7 @@ def main():
             "cw-primary-quic-stream-order",
             "cw-primary-quic-final-size",
             "cw-primary-quic-probe-window",
+            "cw-primary-tcp-effective-mss",
         ),
     )
     parser.add_argument(

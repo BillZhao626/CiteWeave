@@ -1,3 +1,55 @@
+# CURRENT — quality44/45 closed; RFC33 remains15 PASS (2026-10-24 Beijing)
+
+Goal ACTIVE; unchanged Grant/Gold/history/Champion and formal NO_GO. No live paid
+process: original q44 session38788 and q45 session67506 both terminal exit0.
+q44 frozen01f5cdf: return3A/PASS; partialT1/T2A,T3productUNKNOWN origin_conflict,
+no finalID2. AI1P1F/aspects5P1F.10ProviderCOMPLETE/0newUNKNOWN/retry.
+q45 frozenc346729: return3A/PASS correct firstRTO+exponentialSHOULD and onebyte
+available-newdata-or-retransmit; partialT1/T2A,T3productUNKNOWN origin_conflict.
+AI1P1F/aspects3P2Part1F.10ProviderCOMPLETE/0newUNKNOWN/retry. All operationreceipt
+branches actually0: no false claim code branch recovered a final answer.
+quality44/45 assessment.json+brief.md retain exact questions/answers/Interpreter,
+states and actual full bound quotes; full contexts/geometry/trace stay linked local.
+
+Deterministic source fixes committed:01f5cdf compares core-validated duplicate
+facts in first-occurrence canonical order, raw/effective facts unchanged.
+c346729 proves every unexplained selected source through the existing fully
+validated closed-choice operation's actual correction relations; original draft
+returned and runtime fsynced raw-bound receipt still mandatory before apply.
+No Prompt/schema/source/Scope/withdrawal guard/default flag weakened.
+207focusedPASS; providerdeadline/UNKNOWN-isolation/path/citation/location critical
+130PASS1SKIP(OSsynthetic-symlink unavailable). No frontend edits or re-run.
+q44 ordering defect repaired in code, NOT exercised by q45. q45 firstInterpreter
+facts=[]/put=[] despite requested entities; T3 current-only client/newput/noactions
+plus unexplained chosen source. Correct guard refuses. STOP further state
+compatibility variants this round; model adherence boundary remains, no promotion.
+
+Complete RFC33 still ONE q42 cd5af5a:15P12Part4F2U/legal33/33,96aspects75P10Part10F1U.
+No new complete cohort; no partial/return successes spliced into15. Four lostPASS:
+GOAWAY unsafeID8/reset example; migration local-vs-peer restatement; latency
+RFC8085 qualification absent actualPack; persistent congestion missing computation.
+31KEY missing citations remain included, no change in support score or denominators.
+New exact q42 persistent-congestion diagnostic: targeted search returned isolated
+E74 formula firstline ending *, multiplier continuation NEVER in any tool result.
+Read chose establishing/example anchor instead; final working-set98 observed rows
+->36 visible,62notselected,omissionlist0. Final model truly lacked complete formula;
+not solely a generation mistake or a proved complete-rule-seen failure. Diagnostic
+LOCAL only, not repair/newE2E. Next highest value: trusted bounded read of the actual
+normative formula continuation, retaining its identity and all necessary context
+through final working set; first local immutable-source and other3Agent protections.
+No targeted paid Agent: pilot48/48 exhausted. No more blindcapacity/Prompt variants.
+
+Cumulative375logical/960generation/90Judge,1013COMPLETE36KNOWN_NOT_SENT1oldUNKNOWN;
+76.100295CNYreserved NOTinvoice/input28440436/output2334720. Same hardcaps200CNY,
+1200gen/200Judge/500logical/40Minput4Moutput. Expiry2026-10-24T04:20:21.902071Z
+(Beijing12:20); do not extend/reset. Agentpilot48/48 andPro8/8 exhausted. Original
+72aed64aca725b70a17e20b27b05e8ed isolated/reservedonce, never resent.
+q44/q45 ownedDB/index cleanupPASS, dumps retained; exact env26 root2/model last
+healthy, historical39stopped/41containers27volumes unchanged; fresh health before
+any later work. No newZIP/HTML/audit platform. HumanHUMAN_PENDING/TestNOT_RUN/NO_GO.
+
+---
+
 # Current handoff — quality42 complete; q43 minimal verification pending
 
 - Current quality42 TERMINAL (2026-10-23): frozen cd5af5a actual RFC33 15PASS/12PARTIAL/4FAIL/2UNSURE; legal33of33(29A4C),96aspects75P10Part10F1U;86ProviderALLCOMPLETE/0retry/newUNKNOWN. NewPASS H3settings,streamorder,replaybusiness,TCP,cacheauth; lostGOAWAY,migration,latency,persistentcongestion. Independent partial T1T2A/T3UNKNOWN identical correction+withdraw conflict; return3A/PASS; never splice sidecars into33. Budget369logical931gen90Judge/984COMPLETE36KNS1oldUNKNOWN/73.908963CNYreserved notinvoice; sameOct24expiry/pilot48Pro8used. CapacityextensionCLOSED/OFF, oldwhole8 retained; Championretained/HumanPending/TestNOT_RUN/NO_GO/GoalACTIVE. q43 exact-duplicate withdrawal normalization code+focused tests PASS, not yet real-verified; next only original partial+return max2logical12gen after fresh exact owned env26 recovery; no completed-call redispatch. quality42/baseline.json+md authoritative.

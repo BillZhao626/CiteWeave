@@ -114,7 +114,48 @@ def materialize_state_actions(raw, *, context, payload, enabled=False, original_
         if original_raw is not None:
             json.loads(original_raw, object_pairs_hook=_unique_object)
         value = json.loads(raw, object_pairs_hook=_unique_object)
-        if not isinstance(value, dict) or not isinstance(value.get("state_actions"), list):
+        if not isinstance(value, dict):
+            raise CoreConflict("interpretation_state_actions_schema")
+        if "state_actions" not in value:
+            # The legacy wire has no action container. Admit that omission only
+            # for an explicit independent shift with the complete current intent
+            # and every history/state control explicitly empty. Never infer a
+            # retained/withdrawn identity or repair a contextual decision here.
+            if not (
+                value.get("topic_relation") == "shift"
+                and value.get("dependency") == "none"
+                and all(
+                    value.get(field) == []
+                    for field in (
+                        "relevant_sources",
+                        "facts",
+                        "references",
+                        "ambiguities",
+                        "put",
+                        "corrections",
+                    )
+                )
+            ):
+                raise CoreConflict("interpretation_state_actions_schema")
+            task = FormatFact.model_validate(value.get("turn_task"))
+            if (
+                task.kind != "task"
+                or task.value != context.request.question
+                or task.origin.type != "current"
+                or task.origin.occurrence != 0
+            ):
+                raise CoreConflict("interpretation_state_actions_schema")
+            value["state_actions"] = []
+            if audit is not None:
+                audit.append(
+                    dict(
+                        kind="independent_empty_state_actions",
+                        effect="no_action_identity_or_fact_added",
+                        explicit_controls_empty=True,
+                        complete_current_intent_preserved=True,
+                    )
+                )
+        if not isinstance(value["state_actions"], list):
             raise CoreConflict("interpretation_state_actions_schema")
         actions = tuple(StateAction.model_validate(a) for a in value["state_actions"])
         if len({a.item_id for a in actions}) != len(actions):

@@ -635,7 +635,11 @@ def resolve_response(
                     effective_raw=raw,
                     question=context.request.question,
                     repairs=action_repairs,
-                    operation="identical-state-withdrawal-v1",
+                    operation=(
+                        "validated-independent-empty-actions-v1"
+                        if {r["kind"] for r in action_repairs} == {"independent_empty_state_actions"}
+                        else "identical-state-withdrawal-v1"
+                    ),
                 )
         if settings().interpretation_state_writes:
             from citeweave.state_fact_writes import materialize_state_writes

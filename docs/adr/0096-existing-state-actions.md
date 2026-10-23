@@ -68,3 +68,17 @@ bundle and revalidating its original typed fact provenance. Each resolved
 identity is recorded in that proof; zero/multiple matches stay unresolved.
 
 The completed quality42 protection sequence exposed a second representation issue: an original correction and a withdraw action named the identical existing ID with the exact same current mention. Treat this specific duplication as one idempotent withdrawal. Preserve the original correction and every raw fact, validate both declarations against the active identity and current quote, and retain rejection of different mentions, retain/correction conflicts, duplicate actions and withdrawn fact aliases. Before application use, persist a separate raw-bound conversion receipt. This does not invent a correction, clear conflicting facts, or change source/Scope/return authority. The original quality42 UNKNOWN stays immutable; only a new uniquely authorized real sequence can establish final-answer recovery.
+
+The quality47 original H3 task stopped before retrieval because an otherwise
+independent legacy reply omitted the extension's empty action container. Permit
+that omission only when `shift` and `none` are explicit, the complete current
+question is the current-origin turn task, and sources, facts, references,
+ambiguities, writes and corrections are all explicitly empty. No action identity
+or fact is added. The unchanged core still validates scope, head, navigation
+and the declared topic transition. Contextual/return/correction replies, missing
+controls and null or malformed arrays remain rejected. This is not a new fact
+selection or partial-correction rule. The offered Prompt and Schema still ask
+for an explicit array; keep the original reply and fsync a separate
+`validated-independent-empty-actions-v1` conversion receipt before use. A local
+conversion does not repair the historical UNKNOWN or prove a correct final
+answer; fresh normal product execution is still required.

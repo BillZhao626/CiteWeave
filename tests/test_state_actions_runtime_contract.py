@@ -130,6 +130,109 @@ def test_proven_source_use_does_not_bypass_mandatory_runtime_operation_receipt(m
     assert interpret(final, draft=draft).mode == "CLARIFY"
 
 
+def empty_independent_wire(context):
+    return json.loads(draft_wire(context, facts=[], references=[], ambiguities=[], corrections=[], put=[]))
+
+
+def test_missing_action_container_for_empty_independent_turn_preserves_legacy_core_with_receipt(
+    monkeypatch, tmp_path
+):
+    import citeweave.history_relevance as relevance
+
+    context, candidates, navigation = fresh_context(monkeypatch)
+    monkeypatch.setattr(relevance, "ROOT", tmp_path)
+    monkeypatch.setattr(settings(), "interpretation_state_actions", True)
+    value = empty_independent_wire(context)
+    before = copy.deepcopy(value)
+    run_id = uuid4()
+    final, draft, _ = resolve_response(
+        json.dumps(value), context=context, candidates=candidates, run_id=run_id, navigation=navigation
+    )
+    decision = interpret(final, draft=draft)
+    assert decision.mode == "USE_ORIGINAL" and decision.selected_query == context.request.question
+    assert decision.scope == context.request.scope and not decision.facts and not decision.sources
+    explicit, explicit_draft, _ = resolve_response(
+        json.dumps(dict(value, state_actions=[])),
+        context=context,
+        candidates=candidates,
+        run_id=uuid4(),
+        navigation=navigation,
+    )
+    assert interpret(explicit, draft=explicit_draft) == decision
+    receipt = json.loads(
+        (
+            tmp_path / ".runtime/interpretation-state-action-representations" / str(run_id) / "receipt.json"
+        ).read_text("utf8")
+    )
+    assert receipt["revision"] == "validated-independent-empty-actions-v1"
+    assert receipt["repairs"][0]["effect"] == "no_action_identity_or_fact_added"
+    assert value == before
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "dependent",
+        "continue",
+        "selected_source",
+        "facts",
+        "references",
+        "ambiguities",
+        "put",
+        "corrections",
+        "missing_control",
+        "wrong_task",
+        "not_full_question",
+        "wrong_occurrence",
+        "null_array",
+    ],
+)
+def test_missing_actions_do_not_repair_contextual_state_or_incomplete_current_intent(monkeypatch, fault):
+    from citeweave.state_actions import materialize_state_actions
+
+    context, candidates, _ = fresh_context(monkeypatch)
+    raw = empty_independent_wire(context)
+    if fault == "dependent":
+        raw["dependency"] = "required"
+    elif fault == "continue":
+        raw["topic_relation"] = "continue"
+    elif fault == "selected_source":
+        raw["relevant_sources"] = [dict(acceptance_id=str(uuid4()), turn_id=str(uuid4()))]
+    elif fault == "missing_control":
+        raw.pop("corrections")
+    elif fault == "wrong_task":
+        raw["turn_task"]["kind"] = "entity"
+    elif fault == "not_full_question":
+        raw["turn_task"]["value"] = "Device A"
+    elif fault == "wrong_occurrence":
+        raw["turn_task"]["origin"]["occurrence"] = 1
+    elif fault == "null_array":
+        raw["state_actions"] = None
+    else:
+        raw[fault] = [{}]
+    with pytest.raises(CoreConflict, match="interpretation_state_actions_schema"):
+        materialize_state_actions(
+            json.dumps(raw), context=context, payload=candidates.validate_for(context), enabled=True
+        )
+
+
+def test_missing_empty_container_conversion_cannot_be_used_without_durable_receipt(monkeypatch, tmp_path):
+    import citeweave.history_relevance as relevance
+
+    context, candidates, navigation = fresh_context(monkeypatch)
+    monkeypatch.setattr(relevance, "ROOT", tmp_path)
+    monkeypatch.setattr(settings(), "interpretation_state_actions", True)
+    (tmp_path / ".runtime").write_text("blocked-parent", encoding="utf8")
+    with pytest.raises(CoreConflict, match="interpretation_state_action_receipt_unavailable"):
+        resolve_response(
+            json.dumps(empty_independent_wire(context)),
+            context=context,
+            candidates=candidates,
+            run_id=uuid4(),
+            navigation=navigation,
+        )
+
+
 def test_new_empty_actions_keep_current_writes_identical_and_disabled_messages_exact(monkeypatch):
     context, candidates, navigation = fresh_context(monkeypatch)
     raw = draft_wire(

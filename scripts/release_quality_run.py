@@ -461,8 +461,10 @@ def main():
         help="Explicit native list-boundary control; same queries, source scope and limits.",
     )
     parser.add_argument("--binding-ms", type=int, choices=(2000, 5000), default=2000)
-    parser.add_argument("--anchor-limit", type=int, choices=(6, 8), default=6)
-    parser.add_argument("--pack-capacity", choices=("legacy-v1", "whole-rules-v1"), default="legacy-v1")
+    parser.add_argument("--anchor-limit", type=int, choices=(6, 8, 12), default=6)
+    parser.add_argument(
+        "--pack-capacity", choices=("legacy-v1", "whole-rules-v1", "rule-extension-v1"), default="legacy-v1"
+    )
     parser.add_argument("--fact-selection", action="store_true")
     parser.add_argument("--route-fallback", action="store_true")
     parser.add_argument("--active-choice", action="store_true")
@@ -489,7 +491,10 @@ def main():
         raise ValueError("source_list_override_requires_navigation_v7")
     if (args.binding_ms != 2000 or args.anchor_limit != 6) and args.profile != "navigation-v7":
         raise ValueError("bounded_capacity_override_requires_navigation_v7")
-    if args.pack_capacity != "legacy-v1" and (args.profile != "navigation-v7" or args.anchor_limit != 8):
+    expected_anchors = {"whole-rules-v1": 8, "rule-extension-v1": 12}
+    if args.pack_capacity != "legacy-v1" and (
+        args.profile != "navigation-v7" or args.anchor_limit != expected_anchors[args.pack_capacity]
+    ):
         raise ValueError("whole_rule_capacity_requires_navigation_v7_anchor8")
     if args.fact_selection and (
         args.profile != "navigation-v7" or args.interpretation_contract not in {None, "relevance-v10"}

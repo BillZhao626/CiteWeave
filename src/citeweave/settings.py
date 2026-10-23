@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     structural_navigation_direct_atom_json: bool = False
     structural_navigation_source_lists: bool = False
     structural_navigation_binding_ms: Literal[2000, 5000] = 2000
-    structural_navigation_anchor_limit: Literal[6, 8] = 6
-    structural_navigation_capacity: Literal["legacy-v1", "whole-rules-v1"] = "legacy-v1"
+    structural_navigation_anchor_limit: Literal[6, 8, 12] = 6
+    structural_navigation_capacity: Literal["legacy-v1", "whole-rules-v1", "rule-extension-v1"] = "legacy-v1"
     interpretation_fact_selection: bool = False
     interpretation_state_writes: bool = False
     # Opt-in application routing decision; never expands the three-route wire contract.

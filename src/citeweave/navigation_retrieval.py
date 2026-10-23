@@ -128,7 +128,7 @@ class NavigationRetriever:
             raise ValueError("explicit_navigation_binding_budget")
         if (
             type(anchor_limit) is not int
-            or anchor_limit not in {6, 8}
+            or anchor_limit not in ({12} if capacity_profile == "rule-extension-v1" else {6, 8})
             or (anchor_limit != 6 and not unique_anchor_units)
         ):
             raise ValueError("explicit_navigation_anchor_limit")
@@ -136,12 +136,16 @@ class NavigationRetriever:
         if type(unique_anchor_units) is not bool or (unique_anchor_units and not unit_profile):
             raise ValueError("unique_anchor_units_require_explicit_unit_profile")
         self.unique_anchor_units = unique_anchor_units
-        if capacity_profile not in ("legacy-v1", "whole-rules-v1"):
+        if capacity_profile not in ("legacy-v1", "whole-rules-v1", "rule-extension-v1"):
             raise ValueError("navigation_capacity_profile_invalid")
         if capacity_profile == "whole-rules-v1" and not (
             unit_profile and unique_anchor_units and anchor_limit == 8
         ):
             raise ValueError("navigation_capacity_requires_derived_eight_anchor_selection")
+        if capacity_profile == "rule-extension-v1" and not (
+            unit_profile and unique_anchor_units and anchor_limit == 12
+        ):
+            raise ValueError("navigation_capacity_requires_derived_twelve_anchor_selection")
         self.capacity_profile = capacity_profile
         if type(version_blend) is not bool or (version_blend and not unit_profile):
             raise ValueError("version_blend_requires_explicit_unit_profile")

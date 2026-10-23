@@ -626,6 +626,20 @@ def resolve_response(
 
             if settings().interpretation_contract != "relevance-v10":
                 raise CoreConflict("interpretation_state_writes_requires_v10")
+            if settings().interpretation_state_actions:
+                from citeweave.current_fact_locations import normalize_current_fact_locations
+
+                location_input = raw
+                raw, repairs = normalize_current_fact_locations(raw, context.request.question, enabled=True)
+                if repairs:
+                    record_location_operation(
+                        run_id,
+                        original_raw=original_raw,
+                        location_input=location_input,
+                        effective_raw=raw,
+                        question=context.request.question,
+                        repairs=repairs,
+                    )
             raw = materialize_state_writes(raw, context=context, payload=payload)
         fallback = None
         try:
@@ -738,6 +752,29 @@ def resolve_response(
     except ValueError as exc:
         record_interpretation_failure(original_raw, run_id=run_id, exc=exc)
         raise
+
+
+def record_location_operation(run_id, *, original_raw, location_input, effective_raw, question, repairs):
+    """Persist a conversion proof before use; it grants no acceptance authority."""
+    receipt = dict(
+        revision="unique-current-written-fact-location-v1",
+        authority="exact_location_conversion_not_fact_or_state_acceptance",
+        run_id=str(UUID(str(run_id))),
+        provider_response_sha256=sha256(original_raw.encode("utf8")).hexdigest(),
+        conversion_input_sha256=sha256(location_input.encode("utf8")).hexdigest(),
+        conversion_output_sha256=sha256(effective_raw.encode("utf8")).hexdigest(),
+        question_sha256=sha256(question.encode("utf8")).hexdigest(),
+        repairs=[r.model_dump(mode="json") for r in repairs],
+    )
+    folder = ROOT / ".runtime/interpretation-location-operations" / str(UUID(str(run_id)))
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with (folder / "receipt.json").open("xb") as stream:
+            stream.write(json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf8"))
+            stream.flush()
+            os.fsync(stream.fileno())
+    except OSError as exc:
+        raise CoreConflict("interpretation_location_receipt_unavailable") from exc
 
 
 def record_context_receipt(run_id, *, messages, candidates, context, wire, raw):

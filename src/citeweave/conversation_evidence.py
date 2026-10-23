@@ -99,35 +99,41 @@ def intent_context(context: InterpretationInput, decision: InterpretationResult)
 
 def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     snapshot, pack, citations = material.snapshot, material.pack, material.citations
-    from citeweave.evidence_selection import whole_rules_capacity_decision
+    from citeweave.evidence_selection import rule_extension_capacity_decision, whole_rules_capacity_decision
     from citeweave.settings import settings
 
-    final_token_limit = 2048
+    final_token_limit, serialized_limit = 2048, 6400
     capacity = [d for d in pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"]
     if capacity:
-        declaration = whole_rules_capacity_decision()
+        profile = settings().structural_navigation_capacity
+        declaration = (
+            rule_extension_capacity_decision()
+            if profile == "rule-extension-v1"
+            else whole_rules_capacity_decision()
+        )
         unique = [d for d in pack.decisions if d.get("reason") == "explicit_unique_anchor_limit_v1"]
         expected_unique = {k: v for k, v in declaration.items() if k not in {"profile", "parent_expansion"}}
         expected_unique["reason"] = "explicit_unique_anchor_limit_v1"
         anchors = [d for d in pack.decisions if d.get("reason") == "navigation_unique_anchor_selection_v1"]
         if (
-            settings().structural_navigation_capacity != "whole-rules-v1"
+            profile not in {"whole-rules-v1", "rule-extension-v1"}
             or capacity != [declaration]
             or unique != [expected_unique]
             or len(anchors) != 1
-            or anchors[0].get("actual_anchor_limit") != 8
-            or anchors[0].get("derived_unit_limit") != 12
+            or anchors[0].get("actual_anchor_limit") != declaration["anchor_limit"]
+            or anchors[0].get("derived_unit_limit") != declaration["derived_unit_limit"]
             or anchors[0].get("actual_anchor_ids") != pack.seed_child_ids
             or len(set(pack.seed_child_ids)) != len(pack.seed_child_ids)
-            or len(pack.seed_child_ids) > 8
+            or len(pack.seed_child_ids) > declaration["anchor_limit"]
             or pack.added_chars != 0
             or pack.seed_spans != len(pack.spans)
-            or not 0 <= pack.seed_spans <= 64
-            or not 0 <= pack.seed_chars <= 3750
-            or not 0 <= pack.seed_tokens <= 1024
+            or not 0 <= pack.seed_spans <= declaration["seed_atom_limit"]
+            or not 0 <= pack.seed_chars <= declaration["seed_character_limit"]
+            or not 0 <= pack.seed_tokens <= declaration["seed_token_proxy_limit"]
         ):
             raise CoreConflict("documentary_capacity_profile_invalid")
-        final_token_limit = 2304
+        final_token_limit = declaration["final_token_proxy_limit"]
+        serialized_limit = declaration["serialized_character_limit"]
     bindings = {b.version_id: b for b in snapshot.bindings}
     if (
         snapshot.workspace_id != str(workspace)
@@ -142,7 +148,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         or len({s.evidence_id for s in pack.spans}) != len(pack.spans)
         or len(pack.spans) > 96
         or pack.serialized_chars != len(pack.prompt_json)
-        or len(pack.prompt_json) > 6400
+        or len(pack.prompt_json) > serialized_limit
         or not 0 <= pack.serialized_tokens <= final_token_limit
         or pack.evidence_mode != snapshot.evidence_mode
     ):
@@ -180,6 +186,8 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     )
     if json.loads(pack.prompt_json) != expected:
         raise CoreConflict("documentary_pack_content_conflict")
+    if capacity and declaration["profile"] == "rule-extension-v1":
+        _validate_rule_extension_base(pack, citations, bindings)
     selected = list(dict.fromkeys(s.document_id for s in pack.spans))
     coverage = pack.source_coverage
     if (
@@ -190,6 +198,91 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         != (bool(coverage.missing) or pack.evidence_mode == "compare" and len(selected) < 2)
     ):
         raise CoreConflict("documentary_coverage_conflict")
+
+
+def _validate_rule_extension_base(pack, citations, bindings):
+    """Check the selector receipt against the actual immutable displayed spans.
+
+    This validates internal membership and identity, not semantic relevance or a
+    separately executed historical answer. Existing durable source checks apply.
+    """
+    from citeweave.evidence import digest
+
+    receipts = [d for d in pack.decisions if d.get("reason") == "navigation_rule_extension_base_v1"]
+    selected_units = [d for d in pack.decisions if "selected_unit_ids" in d and "units" in d]
+    expected_keys = {
+        "reason",
+        "authority",
+        "base_profile",
+        "base_prompt_sha256",
+        "base_evidence_ids",
+        "base_unit_ids",
+        "base_anchor_ids",
+    }
+    if len(receipts) != 1 or len(selected_units) != 1 or set(receipts[0]) != expected_keys:
+        raise CoreConflict("documentary_rule_extension_base_invalid")
+    base, selected = receipts[0], selected_units[0]
+    offered = selected.get("selected_unit_ids")
+    material_units = selected.get("units")
+    if (
+        not isinstance(offered, list)
+        or any(not isinstance(i, str) for i in offered)
+        or len(set(offered)) != len(offered)
+        or len(offered) > 14
+        or not isinstance(material_units, list)
+        or len(material_units) != len(offered)
+        or any(
+            not isinstance(u, dict)
+            or not isinstance(u.get("unit_id"), str)
+            or not isinstance(u.get("anchor_child_id"), str)
+            or not isinstance(u.get("evidence_ids"), list)
+            or any(not isinstance(i, str) for i in u["evidence_ids"])
+            for u in material_units
+        )
+        or [u["unit_id"] for u in material_units] != offered
+    ):
+        raise CoreConflict("documentary_rule_extension_base_invalid")
+    ids, units, anchors = (base[k] for k in ("base_evidence_ids", "base_unit_ids", "base_anchor_ids"))
+    if (
+        base["authority"] != "application_selector_receipt_not_source_authority"
+        or base["base_profile"] != "whole-rules-v1"
+        or any(
+            not isinstance(v, list) or any(not isinstance(i, str) for i in v) or len(set(v)) != len(v)
+            for v in (ids, units, anchors)
+        )
+        or len(ids) > 64
+        or len(units) > 12
+        or len(anchors) > 8
+        or not set(ids) <= {s.evidence_id for s in pack.spans}
+        or [s.evidence_id for s in pack.spans if s.evidence_id in ids] != ids
+        or not set(units) <= set(selected["selected_unit_ids"])
+        or not set(anchors) <= set(pack.seed_child_ids)
+    ):
+        raise CoreConflict("documentary_rule_extension_base_invalid")
+    by_unit = {u["unit_id"]: u for u in selected["units"]}
+    if (
+        not set(units) <= set(by_unit)
+        or list(dict.fromkeys(by_unit[u]["anchor_child_id"] for u in units)) != anchors
+        or not set(ids) <= {eid for u in units for eid in by_unit[u]["evidence_ids"]}
+    ):
+        raise CoreConflict("documentary_rule_extension_base_invalid")
+    by_id = {str(c.evidence_id): c for c in citations}
+    versions = list(dict.fromkeys(str(by_id[eid].document_version_id) for eid in ids))
+    labels = {v: f"S{i}" for i, v in enumerate(versions, 1)}
+    selected_docs = {bindings[v].document_id for v in versions}
+    base_prompt = dict(
+        sources=[dict(source=labels[v], title=bindings[v].filename, version=v) for v in versions],
+        source_gaps=[d for d in pack.source_coverage.requested if d not in selected_docs],
+        evidence=[
+            dict(
+                label=f"E{i}", source=labels[str(by_id[eid].document_version_id)], text=by_id[eid].span.quote
+            )
+            for i, eid in enumerate(ids, 1)
+        ],
+    )
+    encoded = json.dumps(base_prompt, ensure_ascii=False, separators=(",", ":"))
+    if digest(encoded) != base["base_prompt_sha256"] or len(encoded) > 6400:
+        raise CoreConflict("documentary_rule_extension_base_invalid")
 
 
 def assemble(workspace, run_id, context, decision, evidence, *, max_input_bytes):

@@ -1,7 +1,9 @@
 """Whole-atom seed selection and bounded, confidence-aware Parent projection."""
 
 import json
+from copy import copy
 from fractions import Fraction
+from hashlib import sha256
 
 from citeweave.query_evidence import EvidencePack, PackSpan, SourceCoverage
 from citeweave.trace import network_timeout
@@ -21,6 +23,23 @@ def whole_rules_capacity_decision():
         final_atom_limit=96,
         serialized_character_limit=6400,
         final_token_proxy_limit=2304,
+    )
+
+
+def rule_extension_capacity_decision():
+    """One opt-in capacity envelope; ranking and source authority stay unchanged."""
+    return dict(
+        reason="navigation_pack_capacity_v1",
+        profile="rule-extension-v1",
+        parent_expansion=False,
+        anchor_limit=12,
+        derived_unit_limit=14,
+        seed_atom_limit=80,
+        seed_character_limit=4800,
+        seed_token_proxy_limit=1536,
+        final_atom_limit=96,
+        serialized_character_limit=9000,
+        final_token_proxy_limit=3072,
     )
 
 
@@ -111,15 +130,28 @@ def select_evidence(
     seed_anchor_limit=None,
     capacity_profile="legacy-v1",
 ):
-    if capacity_profile not in ("legacy-v1", "whole-rules-v1"):
+    if capacity_profile not in ("legacy-v1", "whole-rules-v1", "rule-extension-v1"):
         raise ValueError("navigation_capacity_profile_invalid")
     if capacity_profile == "whole-rules-v1" and (
         parent_expansion is not False or seed_limit != 12 or seed_anchor_limit != 8
     ):
         raise ValueError("navigation_capacity_requires_derived_eight_anchor_selection")
-    seed_character_limit, final_token_limit = (
-        (3750, 2304) if capacity_profile == "whole-rules-v1" else (3200, 2048)
+    if capacity_profile == "rule-extension-v1" and (
+        parent_expansion is not False or seed_limit != 14 or seed_anchor_limit != 12
+    ):
+        raise ValueError("navigation_capacity_requires_derived_twelve_anchor_selection")
+    declaration = (
+        rule_extension_capacity_decision()
+        if capacity_profile == "rule-extension-v1"
+        else whole_rules_capacity_decision()
+        if capacity_profile == "whole-rules-v1"
+        else None
     )
+    seed_character_limit = declaration["seed_character_limit"] if declaration else 3200
+    final_token_limit = declaration["final_token_proxy_limit"] if declaration else 2048
+    seed_token_limit = declaration["seed_token_proxy_limit"] if declaration else 1024
+    seed_atom_limit = declaration["seed_atom_limit"] if declaration else 64
+    serialized_limit = declaration["serialized_character_limit"] if declaration else 6400
     snapshot = repository.snapshot
     # Reuse this run's already verified seed atoms. Read expansion atoms only
     # after selection, for the at-most-three Parents actually admitted.
@@ -129,12 +161,62 @@ def select_evidence(
     if set(atoms) != atom_ids:
         raise ValueError("seed_atom_membership_mismatch")
     selected, seeds, origins, decisions, seed_tokens = [], [], {}, [], 0
-    if capacity_profile == "whole-rules-v1":
-        decisions.append(whole_rules_capacity_decision())
+    if declaration:
+        decisions.append(declaration)
+    base = None
+    if capacity_profile == "rule-extension-v1":
+        base_candidates = {key: copy(value) for key, value in candidates.items()}
+        _, base = select_evidence(
+            ordered,
+            base_candidates,
+            children,
+            repository,
+            tokenizer,
+            degraded=degraded,
+            reason=reason,
+            seed_atoms=atoms,
+            parent_expansion=False,
+            seed_limit=12,
+            seed_anchor_limit=8,
+            capacity_profile="whole-rules-v1",
+        )
+        selected = [span.evidence_id for span in base.spans]
+        seeds = list(base.seed_child_ids)
+        seed_tokens = base.seed_tokens
+        for span in base.spans:
+            origins[span.evidence_id] = {
+                key: getattr(span, key)
+                for key in (
+                    "seed_child_id",
+                    "parent_id",
+                    "origin",
+                    "cross_page",
+                    "budget_before",
+                    "budget_after",
+                )
+            }
+        decisions.extend(copy(d) for d in base.decisions if "evidence_id" in d and "covered_by" in d)
+        for identity in seeds:
+            candidates[identity].seed_rank = base_candidates[identity].seed_rank
+            candidates[identity].selection_reason = base_candidates[identity].selection_reason
+        decisions.append(
+            dict(
+                reason="navigation_rule_extension_base_v1",
+                authority="application_selector_receipt_not_source_authority",
+                base_profile="whole-rules-v1",
+                base_prompt_sha256=sha256(base.prompt_json.encode("utf8")).hexdigest(),
+                base_evidence_ids=selected[:],
+                base_unit_ids=seeds[:],
+                base_anchor_ids=list(dict.fromkeys(children[i]["selection_anchor_id"] for i in seeds)),
+            )
+        )
     source_lookup = {b.version_id: b for b in snapshot.bindings}
     eligible = list(dict.fromkeys(candidates[i].document_id for i in ordered[:12]))
     requested = snapshot.requested_documents or (eligible if snapshot.evidence_mode == "compare" else [])
     parent_priority = {}
+    if base:
+        for span in base.spans:
+            parent_priority.setdefault(span.parent_id, len(parent_priority))
 
     def ordered_ids(ids, provenance):
         def key(eid):
@@ -171,23 +253,28 @@ def select_evidence(
         network_timeout(2)
         sorted_ids, encoded = serialize(ids, provenance)
         chars = union_chars(atoms[i] for i in ids)
-        if len(ids) > (64 if seed else 96) or len(encoded) > 6400 or (seed and chars > seed_character_limit):
+        if (
+            len(ids) > (seed_atom_limit if seed else 96)
+            or len(encoded) > serialized_limit
+            or (seed and chars > seed_character_limit)
+        ):
             return False, 0, 0
         texts = [encoded]
         if seed:
             texts.append("\n".join(atoms[i].text for i in sorted_ids))
         counts = tokenizer.count(texts)
         return (
-            counts[0]["bge"] <= final_token_limit and (not seed or counts[1]["bge"] <= 1024),
+            counts[0]["bge"] <= final_token_limit and (not seed or counts[1]["bge"] <= seed_token_limit),
             counts[0]["bge"],
             counts[1]["bge"] if seed else 0,
         )
 
-    selected_anchors = set()
+    selected_anchors = {children[i]["selection_anchor_id"] for i in seeds} if base else set()
     if seed_anchor_limit is not None:
         if (
             type(seed_anchor_limit) is not int
-            or seed_anchor_limit not in {1, 2, 3, 4, 5, 6, 8}
+            or seed_anchor_limit
+            not in ({12} if capacity_profile == "rule-extension-v1" else {1, 2, 3, 4, 5, 6, 8})
             or parent_expansion
             or seed_limit is None
         ):
@@ -201,22 +288,27 @@ def select_evidence(
                 reason="explicit_unique_anchor_limit_v1",
                 anchor_limit=seed_anchor_limit,
                 derived_unit_limit=seed_limit,
-                seed_atom_limit=64,
+                seed_atom_limit=seed_atom_limit,
                 seed_character_limit=seed_character_limit,
-                seed_token_proxy_limit=1024,
+                seed_token_proxy_limit=seed_token_limit,
                 final_atom_limit=96,
-                serialized_character_limit=6400,
+                serialized_character_limit=serialized_limit,
                 final_token_proxy_limit=final_token_limit,
             )
         )
     max_seeds = 6 if snapshot.evidence_mode == "compare" else 4
     if seed_limit is not None:
-        if type(seed_limit) is not int or not 1 <= seed_limit <= (12 if seed_anchor_limit is not None else 6):
+        max_explicit = 14 if capacity_profile == "rule-extension-v1" else 12
+        if type(seed_limit) is not int or not 1 <= seed_limit <= (
+            max_explicit if seed_anchor_limit is not None else 6
+        ):
             raise ValueError("explicit_seed_limit")
         max_seeds = seed_limit
         decisions.append(dict(reason="explicit_seed_limit_v1", limit=max_seeds))
     for identity, why in seed_order(ordered, candidates, snapshot):
         candidate, child = candidates[identity], children[identity]
+        if identity in seeds:
+            continue
         if len(seeds) == max_seeds:
             candidate.selection_reason = "seed_count_limit"
             continue
@@ -232,6 +324,9 @@ def select_evidence(
             proposal, lineage = merge_atoms(selected, child["span_ids"], atoms)
         except ValueError:
             candidate.selection_reason = "partial_overlap"
+            continue
+        if base and not set(selected) <= set(proposal):
+            candidate.selection_reason = "monotonic_evidence_identity_replacement_rejected"
             continue
         if proposal == selected:
             candidate.selection_reason = "duplicate_coverage"
@@ -466,7 +561,7 @@ def select_evidence(
                 )
     selected, encoded = serialize(selected, origins)
     total_tokens = tokenizer.count([encoded])[0]["bge"]
-    if len(encoded) > 6400 or total_tokens > final_token_limit or len(selected) > 96:
+    if len(encoded) > serialized_limit or total_tokens > final_token_limit or len(selected) > 96:
         raise ValueError("evidence_pack_budget")
     # Every accepted seed interval must still be covered by an original displayed span.
     for eid in seed_ids:

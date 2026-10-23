@@ -164,6 +164,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
     unique_anchors = getattr(retriever, "unique_anchor_units", False)
     anchor_limit = getattr(retriever, "anchor_limit", 6)
     capacity_profile = getattr(retriever, "capacity_profile", "legacy-v1")
+    unit_limit = 14 if capacity_profile == "rule-extension-v1" else 12
     if unique_anchors:
         for identity, child in derived.items():
             child["selection_anchor_id"] = all_units[identity]["anchor_child_id"]
@@ -182,7 +183,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
         selector = select_seed_batched
     with (
         bounded_stage(binding_budget_ms / 1000 - binding_spent),
-        stage("navigation_unit_pack", seed_limit=12 if unique_anchors else 6),
+        stage("navigation_unit_pack", seed_limit=unit_limit if unique_anchors else 6),
     ):
         chunks, retriever.pack = selector(
             retriever.selection_order,
@@ -192,7 +193,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             ContextTokenizer(model),
             parent_expansion=False,
             seed_atoms=material,
-            seed_limit=12 if unique_anchors else 6,
+            seed_limit=unit_limit if unique_anchors else 6,
             seed_anchor_limit=anchor_limit if unique_anchors else None,
             capacity_profile=capacity_profile,
         )
@@ -222,10 +223,12 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                 dict(
                     reason="navigation_unique_anchor_selection_v1",
                     actual_anchor_limit=anchor_limit,
-                    derived_unit_limit=12,
+                    derived_unit_limit=unit_limit,
                     actual_anchor_ids=list(retriever.pack.seed_child_ids),
                     boundary=(
-                        "More complete units may share existing actual published children; whole-rules-v1 allows3750 seed characters and2304 final token proxy; other bounds unchanged"
+                        "Whole-rules-v1 base membership is immutable; only whole units append within the fixed rule-extension-v1 envelope; ranking and original spans unchanged"
+                        if capacity_profile == "rule-extension-v1"
+                        else "More complete units may share existing actual published children; whole-rules-v1 allows3750 seed characters and2304 final token proxy; other bounds unchanged"
                         if capacity_profile == "whole-rules-v1"
                         else "More complete units may share existing actual published children; unchanged seed/final atom, byte and token budgets"
                     ),
@@ -272,9 +275,11 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                 else "navigation-physical-units-v1"
             )
             + (
-                f"; per-query BGE original+route; rank round robin; <=12whole units over <={anchor_limit}actual anchors under "
+                f"; per-query BGE original+route; rank round robin; <={unit_limit}whole units over <={anchor_limit}actual anchors under "
                 + (
-                    "whole-rules-v1 capacity; other bounds unchanged"
+                    "rule-extension-v1 immutable-base append; fixed capacity"
+                    if capacity_profile == "rule-extension-v1"
+                    else "whole-rules-v1 capacity; other bounds unchanged"
                     if capacity_profile == "whole-rules-v1"
                     else "unchanged byte/token budgets"
                 )

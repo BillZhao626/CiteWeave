@@ -101,6 +101,13 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     # The transaction already holds current scope/authorization locks. Re-resolve
     # ALL pack spans, not just cited labels, against immutable stored atoms/builds.
     snapshot = result.snapshot
+    from citeweave.evidence_selection import rule_extension_capacity_decision
+    from citeweave.settings import settings
+
+    extension = settings().structural_navigation_capacity == "rule-extension-v1" and [
+        d for d in result.evidence_pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"
+    ] == [rule_extension_capacity_decision()]
+    anchor_limit = 12 if extension else 8
     scope = context.request.scope
     if (
         snapshot.workspace_id != str(workspace)
@@ -108,12 +115,12 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
         or {b.version_id for b in snapshot.bindings} != {str(v) for v in scope.version_ids}
         or len(snapshot.bindings) != len(scope.version_ids)
         or len(result.evidence_pack.spans) > 96
-        or len(result.evidence_pack.seed_child_ids) > 8
+        or len(result.evidence_pack.seed_child_ids) > anchor_limit
         or (
             len(result.evidence_pack.seed_child_ids) > 6
             and not any(
                 d.get("reason") == "navigation_unique_anchor_selection_v1"
-                and d.get("actual_anchor_limit") == 8
+                and d.get("actual_anchor_limit") == anchor_limit
                 and d.get("actual_anchor_ids") == result.evidence_pack.seed_child_ids
                 for d in result.evidence_pack.decisions
             )

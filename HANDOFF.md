@@ -1,5 +1,36 @@
 # CURRENT — quality54 fixes tested; finite A+B authorization integration (2026-10-24 Beijing)
 
+SUPERSEDING CURRENT: quality54 A1/A2/A3 ALL TERMINAL exit0/handlesclosed. A3real
+sourcee3f65a4,4nativecallsallOK/startupdiscoveryrecovered,4ProviderCOMPLETED, but
+taskFAIL:TCPneveracquired,HEADERSunsafeaffirmation/unknownmappingafterretentionloss.
+Final24H3rows19681bytes;111observed87omitted,includingfullDATA-only+mapping.
+CurrentLOCALfollowupreusesexistingstrictsupersetfitONLYrequired-evidenceprofile:
+fixedactualA3receipts24->62/26983bytes/all24oldrows+identityEXACT,fullE15-E18
+restored.42relatedPASS/ruffformat/mypyPASS; NOTnewmodelanswer/TCPstillunacquired.
+No newPrompt/route/capacity/Anchorvariant. ActualA3assessment+localreplay inquality54.
+
+StageAfinalAI7tasks1PASS1PARTIAL5FAIL/24aspects14P4Part6F/legal7/7. ActualauthPASS,
+MSSnecessary3Pbutmissingnumericcitation/taskPARTIAL,GOAWAY+persistFAIL,CONNECT3FAIL.
+No real complete-task netgain. StageBNOT_ELIGIBLE/NOT_ACTIVATED/nevercreatepassing
+certificate from these outcomes. PTO2NOT_RUNthenlegitimatelyreallocated,notrun.
+NewA22generationALLCOMPLETED/16explicitAgent/pilot48UNCHANGED/0JudgeProretrynewUNKNOWN.
+Root466logical1180gen90Judge/1233COMPLETE36KNS1oldUNKNOWN/reserved90.891425CNY
+NOTinvoice/input34033761/output2785280. A22/16allowancefullyUSED. OriginalGrant/
+oldexpiry/finiteauth/reallocationOwnerreceipts/oldGoldscoresunchanged. Newfiniteend
+stillOct26T05:06:08Z, Bconditional90existsbutnotavailablewithouttruegate. Do not
+useitforadditionaltargetedcallsorresendA1/A2/A3. NativeDBs3removed/Qdrant0freshcheck;
+dumpsretained/nooldDockerassetsmodified. No processlive.
+
+Originaldevenvuv--check foundeditablemetadata+extra fonttools drift; noenvmutation.
+Freshquality54/locked-environment createdofflinefromfrozenlock;81packages/check
+PASS,93focusedfinancial/Agent/profiletestsPASS(5dependencywarnings),noProvider.
+Node22.20.0/uv0.12.13 verified via .venvpython -muv (uvnotonPATH). Priorcanonical
+2424backend+74frontend/service-smoke13PASS remainboundearlierfeature;currentlocal
+followuphasfocusedchecks, notfalsefull-candidatecertification. Knownconfigured
+secret scan1120trackedcandidatefiles0hits; no unknown-secret/historyguarantee.
+Authoritative concisequality54/milestone.md+a12/a3-assessment.json; Goalcontinues,
+Championq42still15/33/NO_GO/HumanPending/TestNOT_RUN. NoZIP/publication/newGoal.
+
 LATEST: A1/A2 TERMINAL exit0, source0399bf7;6actualanswers/6legal,18newProvider
 ALLCOMPLETE/0newUNKNOWN/retry. AI_PROVISIONAL task1PASS1PARTIAL4FAIL,20aspects
 12PASS4PARTIAL4FAIL; no complete-task netgain. AuthPASS;MSS3contentaspectsPASS

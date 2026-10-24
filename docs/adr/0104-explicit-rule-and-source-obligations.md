@@ -81,6 +81,18 @@ Tests replay the actual first-call shapes and protect wrong-source/unobserved
 anchor rejection. This repairs the local dispatch boundary; final-answer recovery
 is not yet proven.
 
+The next actual Agent run completed discovery and a valid read, proving that
+startup boundary repaired. Its final answer still failed: the whole-read fallback
+retained24 rows but discarded observed DATA-only and segmentation predicates,
+using only19,681 of27,904 conservative bytes. A fixed actual-receipt replay of the
+existing strict-superset fitter retained all24 original rows unchanged and added
+38 observed rows, including those complete predicates, at26,983 bytes. The
+explicit required-evidence candidate therefore reuses that existing fitter.
+It invents no source, cannot evict a baseline clause, and changes no bound. This
+is new evidence of retention loss, distinct from earlier runs that never acquired
+the required TCP paragraph. The TCP acquisition failure remains unresolved;
+there is no subsequent generated-answer or promotion claim.
+
 ## Verification and rollback
 
 Use the fixed actual routes, candidates and rerank results to isolate selection;

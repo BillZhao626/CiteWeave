@@ -63,6 +63,11 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
 
     registry = REGISTRY
     tool_revision = REVISION
+    # Actual A3 retained a whole need-read but discarded already observed
+    # predicate/mapping lines despite spare final wire capacity. Reuse the
+    # existing fitter: every baseline row is mandatory and unchanged; only an
+    # exact observed superset inside the original headroom may replace it.
+    observed_superset_fit = True
     schemas = staticmethod(lambda: tool_schemas(REGISTRY))
 
     def __init__(self, *args, **kwargs):

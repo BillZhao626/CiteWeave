@@ -195,6 +195,17 @@ def test_actual_connect_startup_call_shape_no_longer_consumes_invalid_tool_slots
     assert not obj.inventory.sources
 
 
+def test_required_source_candidate_reuses_only_existing_strict_superset_fit():
+    from citeweave.agent_closure import SupersetBoundedClosureTools
+
+    assert RequiredEvidenceClosureTools.observed_superset_fit is True
+    assert (
+        RequiredEvidenceClosureTools.fit_observed_superset
+        is SupersetBoundedClosureTools.fit_observed_superset
+    )
+    assert not getattr(GuidedBoundedClosureTools, "observed_superset_fit", False)
+
+
 def test_read_binding_still_needs_boundary_retention_and_semantic_evaluation(monkeypatch):
     obj, c = tools()
     observe(monkeypatch, [excerpt(c)])

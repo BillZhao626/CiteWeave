@@ -25,6 +25,36 @@ def test_full33_requires_explicit_cohort_lane_before_resources_or_admission(monk
     assert not list(tmp_path.iterdir())
 
 
+def test_original_pto_task_is_targetable_without_changing_default_subset_or_admitting_work(
+    monkeypatch, tmp_path
+):
+    import importlib
+    import sys
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    runner = importlib.import_module("release_quality_run")
+    monkeypatch.setattr(runner, "RUN", tmp_path / "unused")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "release_quality_run.py",
+            "--phase",
+            "local-guard",
+            "--generation",
+            "targeted",
+            "--case",
+            "cw-primary-quic-pto-calculation",
+        ],
+    )
+    # The exact original task reaches ownership validation, rather than failing
+    # argparse. Nothing reaches resource, Provider or logical-budget admission.
+    with pytest.raises(ValueError, match="explicit_release_quality_root_required"):
+        runner.main()
+    assert "cw-primary-quic-pto-calculation" not in runner.TARGETS
+    assert not list(tmp_path.iterdir())
+
+
 def cohort(name="final01", candidate="a" * 64):
     counts = dict(
         SINGLE_TURN_RETRIEVAL=24, MULTI_TURN_RETRIEVAL=4, AGENT_TOOL_TASK=4, SOURCE_VERSION_GOVERNANCE=1

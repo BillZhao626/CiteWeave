@@ -312,6 +312,7 @@ def campaign(
             else "answer-telecom-consistency-v1"
         )
         config.conversation_citation_presentation = options.get("citation_presentation", "strict-inline-v1")
+        config.generation_arithmetic_witnesses = options.get("arithmetic_witnesses", False)
     cases = {c.task.id: c for c in data.cases}
     tasks = {r["case_id"]: r for r in inputs}
     assert len(tasks) == 33 and set(SMOKE) <= tasks.keys() and set(PAIRED) <= tasks.keys()
@@ -476,6 +477,7 @@ def campaign(
             clarification_profile=config.conversation_clarification_profile,
             history_input=config.interpretation_history_input,
             citation_presentation=config.conversation_citation_presentation,
+            arithmetic_witnesses=config.generation_arithmetic_witnesses,
         ),
         served_model_alias=options.get("served_alias", "HISTORICAL_MANIFEST_NO_UPDATED_ALIAS_ASSERTION"),
         input_accounting=account.identity,
@@ -896,6 +898,7 @@ def campaign(
         config.conversation_clarification_profile = "strict-v1"
         config.interpretation_history_input = "audit-and-signals-v1"
         config.conversation_citation_presentation = "strict-inline-v1"
+        config.generation_arithmetic_witnesses = False
         store.write("budget-final", dict(summary=budget.summary(), journal=budget.evidence()))
         store.write(
             "run-summary",

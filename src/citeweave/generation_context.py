@@ -28,6 +28,7 @@ def context_diagnostics_active():
 
 def generation_user_content(context):
     from citeweave.conversation_interpretation import LexicalInterpretationResult
+    from citeweave.settings import settings
 
     intent = dict(
         authority="contextual_intent_not_evidence",
@@ -48,6 +49,14 @@ def generation_user_content(context):
         intent["validated_query"] = context.interpretation.selected_query
         intent["actual_retrieval_query"] = context.retrieval_query
         intent["retrieval_query_role"] = "advisory_search_vocabulary_not_user_intent_or_evidence"
+    if settings().generation_arithmetic_witnesses:
+        from citeweave.source_arithmetic import source_arithmetic_witnesses
+
+        witnesses = source_arithmetic_witnesses(
+            context.original_question, context.evidence.pack.prompt_json, context.evidence.citations
+        )
+        if witnesses:
+            intent["verified_arithmetic"] = witnesses
     return (
         json.dumps(intent, ensure_ascii=False, separators=(",", ":"))
         + "\n"

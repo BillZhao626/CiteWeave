@@ -83,6 +83,7 @@ class Settings(BaseSettings):
         "answer-claim-binding-v1",
         "answer-evidence-first-v1",
     ] = "answer-telecom-v1"
+    generation_arithmetic_witnesses: bool = False
     conversation_citation_presentation: Literal[
         "strict-inline-v1", "observed-groups-v1", "observed-groups-and-ranges-v2", "observed-expressions-v3"
     ] = "strict-inline-v1"

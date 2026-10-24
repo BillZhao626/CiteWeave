@@ -470,6 +470,7 @@ def main():
     parser.add_argument("--route-fallback", action="store_true")
     parser.add_argument("--active-choice", action="store_true")
     parser.add_argument("--state-actions", action="store_true")
+    parser.add_argument("--arithmetic-witnesses", action="store_true")
     parser.add_argument("--state-writes", choices=("legacy-v1", "declared-facts-v1"), default="legacy-v1")
     parser.add_argument(
         "--clarification-profile",
@@ -831,6 +832,7 @@ def main():
                         else "answer-semantic-closure-v1"
                     ),
                     citation_presentation=args.citation_presentation,
+                    arithmetic_witnesses=args.arithmetic_witnesses,
                     skip_judge=True,
                     rubric_sha256=digest(rubric),
                     dataset_file_sha256=sha(candidate),

@@ -90,7 +90,11 @@ class ReleaseQualityBudget(CampaignBudget):
     @staticmethod
     def _states(rows):
         return CampaignBudget._states(
-            [r for r in rows if r["kind"] not in {"TASK_ADMITTED", "FINAL_COHORT_ADMITTED"}]
+            [
+                r
+                for r in rows
+                if r["kind"] not in {"TASK_ADMITTED", "FINAL_COHORT_ADMITTED", "SUPPLEMENT_PHASE_B_ACTIVATED"}
+            ]
         )
 
     def register_final_cohort(self, cohort):

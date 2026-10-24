@@ -130,6 +130,13 @@ class AgentService:
         )
         if final_validation_cohort is not None:
             self.configuration["final_validation_cohort"] = final_validation_cohort
+        if hasattr(budget, "authorization_sha256"):
+            self.configuration["dispatch_authority"] = dict(
+                amendment_sha256=budget.authorization_sha256,
+                phase=budget.phase,
+                expires_at=budget.dispatch_limits.expires_at.isoformat(),
+                original_grant_unchanged=True,
+            )
         if context_profile:
             from citeweave.agent_context import REVISION, context_schemas
 
@@ -230,7 +237,10 @@ class AgentService:
                     request=request.model_dump(mode="json"),
                     configuration=self.configuration,
                     owner=uuid4(),
-                    deadline=min(now + timedelta(seconds=90), self.budget.grant.expires_at),
+                    deadline=min(
+                        now + timedelta(seconds=90),
+                        getattr(self.budget, "dispatch_limits", self.budget.grant).expires_at,
+                    ),
                     max_yuan=Decimal(self.configuration["max_yuan"]),
                     trace=[],
                 )
@@ -441,7 +451,10 @@ class AgentService:
                 output_tokens=self.output_tokens,
             )
             if self.final_validation_cohort is None:
-                self.budget.reserve(**reservation, pilot=True)
+                if scoped_reserve := getattr(self.budget, "reserve_targeted_agent", None):
+                    scoped_reserve(**reservation)
+                else:
+                    self.budget.reserve(**reservation, pilot=True)
             else:
                 self.budget.reserve_final_agent(cohort_id=self.final_validation_cohort, **reservation)
             reserved = True

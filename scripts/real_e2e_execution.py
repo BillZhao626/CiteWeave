@@ -403,7 +403,9 @@ def campaign(
         admitted_tasks = sum(r["kind"] == "TASK_ADMITTED" for r in release_budget.evidence())
         if admitted_tasks + len(planned) > release_budget.grant.logical_tasks:
             raise BudgetBlocked("release_quality_logical_limit")
-        remaining_rag = release_budget.grant.rag_calls - prior["rag_calls"]
+        remaining_rag = (
+            getattr(release_budget, "dispatch_limits", release_budget.grant).rag_calls - prior["rag_calls"]
+        )
         remaining_judge = release_budget.grant.judge_calls - prior["judge_calls"]
         remaining_yuan = release_budget.grant.max_yuan - Decimal(prior["reserved_yuan"])
     from sqlalchemy import func, select
@@ -550,6 +552,15 @@ def campaign(
             tools=factory.__name__,
             bounded_forward_reads=bool(getattr(factory, "bounded_forward_reads", False)),
         )
+        if hasattr(release_budget, "authorization"):
+            frozen["dispatch_authority"] = dict(
+                kind="FINITE_OWNER_AMENDMENT",
+                original_grant_sha256=digest(release_budget.grant),
+                amendment_sha256=release_budget.authorization_sha256,
+                amendment=release_budget.authorization.model_dump(mode="json"),
+                phase=release_budget.phase,
+                original_grant_and_history_unchanged=True,
+            )
     store.write("mqtt-scoring-projection", project_mqtt(mapping))
     limits = ExecutionLimits(
         input_tokens_per_phase=options.get("input_reservation_per_phase", 32000),
@@ -634,7 +645,7 @@ def campaign(
             raise BudgetBlocked("campaign_source_identity_drift")
         with transaction() as db:
             require_owned_database(db.connection())
-        if datetime.now(timezone.utc) >= budget.grant.expires_at:
+        if datetime.now(timezone.utc) >= getattr(budget, "dispatch_limits", budget.grant).expires_at:
             raise BudgetBlocked("campaign_authorization_expired")
 
     rows, stop, agent_runtime = [], None, None
@@ -669,12 +680,22 @@ def campaign(
             assert budget.active_case not in admitted and len(admitted) < len(planned)
             admitted.add(budget.active_case)
             if release_budget is not None:
-                budget.admit_task(budget.active_case, manifest_sha256=digest(frozen))
+                scope_arguments = (
+                    dict(case_id=cid, execution_class=tasks[cid]["execution_class"])
+                    if getattr(budget, "requires_scoped_admissions", False)
+                    else {}
+                )
+                budget.admit_task(budget.active_case, manifest_sha256=digest(frozen), **scope_arguments)
             group.write(
                 "case-admission",
                 dict(
                     identity=budget.active_case,
                     grant_sha256=digest(budget.grant),
+                    **(
+                        dict(amendment_sha256=budget.authorization_sha256, phase=budget.phase)
+                        if hasattr(budget, "authorization_sha256")
+                        else {}
+                    ),
                     ordinal=len(admitted),
                     started_at=datetime.now(timezone.utc).isoformat(),
                 ),

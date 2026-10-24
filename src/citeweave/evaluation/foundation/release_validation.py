@@ -97,7 +97,7 @@ def register_final_cohort(budget, cohort):
     cohort = FinalValidationCohort.model_validate(cohort.model_dump(mode="json"))
     with budget._locked():
         rows = budget._rows()
-        if datetime.now(timezone.utc) >= budget.grant.expires_at:
+        if datetime.now(timezone.utc) >= budget.dispatch_limits.expires_at:
             raise BudgetBlocked("campaign_authorization_expired")
         previous = [r for r in rows if r["kind"] == "FINAL_COHORT_ADMITTED"]
         if any(r["cohort"]["cohort_id"] == cohort.cohort_id for r in previous):

@@ -445,7 +445,10 @@ def execute_task(
         expected_head=expected_head,
     )
     now = datetime.now(timezone.utc)
-    deadline = min(now + timedelta(seconds=limits.execution_seconds), budget.grant.expires_at)
+    deadline = min(
+        now + timedelta(seconds=limits.execution_seconds),
+        getattr(budget, "dispatch_limits", budget.grant).expires_at,
+    )
     inputs = limits.input_tokens_per_phase * 2
     outputs = limits.interpretation_output_tokens + limits.generation_output_tokens
     policy = RuntimePolicy(

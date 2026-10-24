@@ -71,6 +71,11 @@ class RecoveryCampaignGrant(CampaignGrant):
 class CampaignBudget:
     independent_unknown_enabled = False
 
+    @property
+    def dispatch_limits(self):
+        """Dispatch ceilings; durable journal identity always remains self.grant."""
+        return self.grant
+
     def __init__(self, root: Path, grant: CampaignGrant):
         self.root, self.grant = root.resolve(), grant
         if self.root != grant.journal_directory.resolve():
@@ -148,7 +153,18 @@ class CampaignBudget:
             states[row["call_id"]] = row["kind"]
         return states
 
-    def reserve(self, *, call_id, task_id, request_sha256, input_tokens, output_tokens, pilot, judge=False):
+    def reserve(
+        self,
+        *,
+        call_id,
+        task_id,
+        request_sha256,
+        input_tokens,
+        output_tokens,
+        pilot,
+        judge=False,
+        authorization_lane=None,
+    ):
         if any(type(v) is not int or v <= 0 for v in (input_tokens, output_tokens)):
             raise BudgetBlocked("campaign_tokens_invalid")
         if input_tokens > 300_000 or output_tokens > 16_000:
@@ -164,33 +180,36 @@ class CampaignBudget:
             if call_id in states:
                 raise BudgetBlocked("campaign_duplicate_call")
             self.check_unresolved(rows, task_id=task_id, request_sha256=request_sha256)
-            if datetime.now(timezone.utc) >= self.grant.expires_at:
+            limits = self.dispatch_limits
+            if datetime.now(timezone.utc) >= limits.expires_at:
                 raise BudgetBlocked("campaign_authorization_expired")
             reservations = [r for r in rows if r["kind"] == "RESERVED"]
             price = maximum_cost(input_tokens, output_tokens, self.grant.price_revision)
+            metadata = self.check_dispatch(
+                rows,
+                task_id=task_id,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                pilot=pilot,
+                judge=judge,
+                price=price,
+                authorization_lane=authorization_lane,
+            )
             rag = [r for r in reservations if not r["judge"]]
             judges = [r for r in reservations if r["judge"]]
             pilots = [r for r in rag if r["pilot"]]
             if (
-                len(judges if judge else rag) + 1
-                > (self.grant.judge_calls if judge else self.grant.rag_calls)
-                or sum(Decimal(r["reserved_yuan"]) for r in reservations) + price > self.grant.max_yuan
-                or (
-                    judge and sum(Decimal(r["reserved_yuan"]) for r in judges) + price > self.grant.judge_yuan
-                )
-                or (
-                    not judge and sum(r["input_tokens"] for r in rag) + input_tokens > self.grant.input_tokens
-                )
-                or (
-                    not judge
-                    and sum(r["output_tokens"] for r in rag) + output_tokens > self.grant.output_tokens
-                )
+                len(judges if judge else rag) + 1 > (limits.judge_calls if judge else limits.rag_calls)
+                or sum(Decimal(r["reserved_yuan"]) for r in reservations) + price > limits.max_yuan
+                or (judge and sum(Decimal(r["reserved_yuan"]) for r in judges) + price > limits.judge_yuan)
+                or (not judge and sum(r["input_tokens"] for r in rag) + input_tokens > limits.input_tokens)
+                or (not judge and sum(r["output_tokens"] for r in rag) + output_tokens > limits.output_tokens)
                 or (
                     pilot
                     and not judge
                     and (
-                        len(pilots) + 1 > self.grant.pilot_calls
-                        or sum(Decimal(r["reserved_yuan"]) for r in pilots) + price > self.grant.pilot_yuan
+                        len(pilots) + 1 > limits.pilot_calls
+                        or sum(Decimal(r["reserved_yuan"]) for r in pilots) + price > limits.pilot_yuan
                     )
                 )
             ):
@@ -206,7 +225,14 @@ class CampaignBudget:
                 pilot=pilot,
                 judge=judge,
                 reserved_yuan=str(price),
+                **metadata,
             )
+
+    def check_dispatch(self, rows, **values):
+        """Optional narrower reservation metadata, checked under the journal lock."""
+        if values["authorization_lane"] is not None:
+            raise BudgetBlocked("campaign_authorization_lane_unsupported")
+        return {}
 
     def check_reservation(self, rows, *, task_id, judge):
         """Optional narrower admission checks, inside the same durable lock."""
@@ -220,7 +246,7 @@ class CampaignBudget:
         """Check current expiry and unresolved work without reserving a request."""
         with self._locked():
             rows = self._rows()
-            if datetime.now(timezone.utc) >= self.grant.expires_at:
+            if datetime.now(timezone.utc) >= self.dispatch_limits.expires_at:
                 raise BudgetBlocked("campaign_authorization_expired")
             self.check_unresolved(rows)
 

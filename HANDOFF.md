@@ -1,4 +1,52 @@
-# CURRENT — quality47 real MSS recovery; quality48 full33 next (2026-10-24 Beijing)
+# CURRENT — quality54 fixes tested; finite A+B authorization integration (2026-10-24 Beijing)
+
+Goal API observed ACTIVE. Same objective/Champion/Gold/history. Feature source
+`0e9bbf4`: opt-in explicit selected-locator rule admission and source-bound Agent
+read needs; defaults remain OFF. Fixed actual q53 routes/candidates/BGE reproduce
+47 baseline rows; candidate retains44/adds3 Handshake MUST-discard/removes3 RTT
+smoothing background rows, same8Anchors/limits. Original Interpreter missing-source
+planning remains UNFIXED. Failed automatic metadata premise planner was removed
+from production; do not revive it. No new final PTO answer or task PASS.
+
+Agent candidate `required-evidence-v1` binds exact user excerpts to observed
+immutable sources and actual read receipts, preserves whole need-read groups,
+and reports physical acquisition/retention separately from semantic support.
+Actual q53 receipt replay retains29H3+22TCP,26902conservativebytes<=27904, all
+necessary recorded quotes and identity exact. Authored annotations are LOCAL,
+not autonomous Agent choices or a new final answer. Provider compatibility and
+real source acquisition still require authorized native Agent execution.
+
+Canonical offline gate PASS:2424backend/1OSsymlinkSKIP/493integrationdeselected,
+74frontend; lint/format/contracts/typecheck/buildPASS withchunkwarning. Configured
+mypy14+newmodules2PASS. Fresh provider-free isolated service smoke13PASS with
+ownedcleanup and migrations0015; no paid inference/ingestion tested. Original
+release metadata failed on historical titles; exact-line exceptions now pass and
+active version drift still rejects. Quickstart head0015 corrected. Publicv0.2tag
+5885d632 verified; remoteOct6mainCI is NOT this candidate's CI.
+
+Original Grant expired2026-10-24T04:20:21.902071Z; journal remains459logical/
+1158gen90Judge/89.674927CNYreservedNOTinvoice/1oldUNKNOWN. Owner explicitly approved
+finite phased A+B via call_df7b05b2a3654fdd915d44241d37dd58. Actual reply saved
+quality54/owner-additional-authorization.json. New conservative window ends
+2026-10-26T05:06:08Z. A<=22gen8tasks/3.20CNY/12explicit targetedAgent calls;
+B conditionalonefull33<=90gen33tasks/16nativeAgentcalls. Combined<=112gen/22CNY
+withinoriginal200CNY, cumulativegen1270/input42901736; original Grant/oldexpiry/
+pilot48andUNKNOWNunchanged. Adapter/financialguards currently being implemented;
+DO NOT infer dispatch from this mandate or preparation. Inspect actual new
+authority files, scoped admissions, live handle and receipts before any resume.
+Default A plan skips2PTO slots until actual source-context readiness; first A1
+CONNECT+GOAWAY+postauth+MSS+persistent, A2freshCONNECT,6tasks<=18gen. No reuse of
+completed/UNKNOWN requests. B requires actual gain/protection/frozen candidate.
+
+q42Champion15P12Part4F2U/legal33 retained; q50unpromoted16P11Part4F2U/legal32.
+q51/52/53 historicalscores unchanged. HumanHUMAN_PENDING/TestNOT_RUN/NO_GO; no
+public push/merge/Tag/Release approved. quality54 runtime holds authoritative
+local receipts/plans; noZIP/HTML/platform. Preserve unrelated untracked
+docs/V030_BOUNDED_SOURCE_EVIDENCE_CLOSURE_REPORT.md.
+
+---
+
+# HISTORICAL — quality47 real MSS recovery; quality48 full33 next (2026-10-24 Beijing)
 
 GoalACTIVE; prior33 remainsq42 15P12Part4F2U/legal33, no splicing. q47 realphase
 q47-source-equation-boundary source d05f9f0 TERMINAL exit0/session31271 closed:

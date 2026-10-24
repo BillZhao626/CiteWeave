@@ -1,5 +1,25 @@
 # CURRENT — quality54 fixes tested; finite A+B authorization integration (2026-10-24 Beijing)
 
+LATEST: A1/A2 TERMINAL exit0, source0399bf7;6actualanswers/6legal,18newProvider
+ALLCOMPLETE/0newUNKNOWN/retry. AI_PROVISIONAL task1PASS1PARTIAL4FAIL,20aspects
+12PASS4PARTIAL4FAIL; no complete-task netgain. AuthPASS;MSS3contentaspectsPASS
+butuncitednumericparagraph/taskPARTIAL;GOAWAYunsafe-resetFAIL;persistentmissing
+formula+unsupportedaffirmationFAIL;CONNECTbothFAIL/missingTCP+FIN. StageBNOT
+eligible/NOTACTIVATED. Actualquality54/a12-assessment.json+md authority, Gold/
+old33scoresunchanged. Root465logical1176gen90Judge/1229COMPLETE36KNS1oldUNKNOWN/
+90.655899CNYreservedNOTinvoice/input33948766/output2777088;oldpilot48unchanged.
+
+Newcode c005a96 repairs need-before-alias discovery contract: unscoped literal
+needs stayUNBOUND, maybindonceonlytoactualobservedsource/read; no inventedalias,
+no semanticcompletion.41focusedPASS/mypy1; notyetrealverified. Ownerapproved
+call_3bea9f50d21043eabffc4ae6dc7c04bd reallocation: AAgent12->16/CONNECT2->3,
+allA22calls8tasks3.20CNY/Token/endunchanged; newPTOdisallowed. Budgetoptional
+phase-a-reallocation-v1.json+Ownerreceipt bindcheckpoint4239/5db73218/digest
+ff81815f. Root76financial+AgentregressionPASS/child65financialPASS; no prior
+Grant/finiteauth/hashrowsrewritten. Next ONLYnewA3CONNECT instance via
+quality54/run_reallocated_acceptance.py +launch_reallocated.py; inspectactual
+live/terminal/statebeforeresume. NeverreplayA1/A2. A3preparationisNOTdispatch.
+
 Goal API observed ACTIVE. Same objective/Champion/Gold/history. Feature source
 `0e9bbf4`: opt-in explicit selected-locator rule admission and source-bound Agent
 read needs; defaults remain OFF. Fixed actual q53 routes/candidates/BGE reproduce

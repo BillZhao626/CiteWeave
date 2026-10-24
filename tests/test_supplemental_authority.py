@@ -17,6 +17,7 @@ from citeweave.evaluation.foundation.supplemental_authority import (
     AuthorizedCase,
     DevelopmentAcceptance,
     FiniteReleaseAuthorization,
+    PhaseAReallocation,
     SupplementalReleaseBudget,
 )
 
@@ -374,3 +375,143 @@ def test_phase_b_cannot_activate_from_unknown_or_claim_formal_human_success(tmp_
         budget.activate_phase_b(values, evidence_path=evidence)
     with pytest.raises(ValidationError):
         DevelopmentAcceptance(**dict(values, human="PASS"))
+
+
+def reallocation_fixture(root, *, pending_last=False):
+    budget, old, auth, _ = fixture(root, pilot_history=48)
+    for identity, case in [
+        ("connect1", "cw-primary-h3-connect-half-close"),
+        ("connect2", "cw-primary-h3-connect-half-close"),
+        ("persistent", "cw-primary-quic-persistent-congestion"),
+        ("goaway", "cw-primary-h3-goaway-retry"),
+        ("postauth", "cw-primary-quic-post-handshake-auth"),
+        ("mss", "cw-primary-tcp-effective-mss"),
+    ]:
+        admit(budget, case, identity)
+        agent = A_CASES[case][0] == "AGENT_TOOL_TASK"
+        for i in range(4 if agent else 2):
+            call = identity + str(i)
+            args = dict(
+                call_id=call,
+                task_id=identity,
+                request_sha256="d" * 64,
+                input_tokens=32000 if agent else 100000,
+                output_tokens=2048,
+            )
+            if agent:
+                budget.reserve_targeted_agent(**args)
+            else:
+                budget.reserve(**args, pilot=False)
+            if not (pending_last and identity == "mss" and i == 1):
+                complete(budget, call)
+    rows = budget.evidence()
+    prefix = budget.path.read_bytes()
+    approved = datetime.now(timezone.utc)
+    request = dict(
+        origin="DIRECT_OWNER_REPLY_TO_ASYNC_QUESTION",
+        answer="批准一次新 CONNECT 验证（建议）",
+        first_clock_observed_after_reply_utc=approved.isoformat(),
+    )
+    raw = (json.dumps(request, ensure_ascii=False) + "\n").encode()
+    (root / "phase-a-reallocation-owner-request.json").write_bytes(raw)
+    value = PhaseAReallocation(
+        finite_authorization_sha256=digest(auth),
+        owner_request_sha256=hashlib.sha256(raw).hexdigest(),
+        checkpoint_rows=len(rows),
+        checkpoint_sha256=rows[-1]["sha256"],
+        approved_at=approved,
+    )
+    path = root / "phase-a-reallocation-v1.json"
+    path.write_text(value.model_dump_json(), encoding="utf8")
+    return budget, old, value, prefix
+
+
+def test_reallocation_opens_only_one_connect_and_keeps_total_pilot_and_history(tmp_path):
+    before_budget, old, value, prefix = reallocation_fixture(tmp_path)
+    with pytest.raises(BudgetBlocked, match="reallocation_changed"):
+        before_budget.require_dispatchable()
+    budget = SupplementalReleaseBudget(tmp_path, old.grant)
+    limits = budget.phase_a_limits
+    assert limits["agent_calls"] == 16 and limits["calls"] == 22 and limits["max_yuan"] == "3.20"
+    assert limits["new_pto_admissions"] is False
+    with pytest.raises(BudgetBlocked, match="connect_only"):
+        admit(budget, identity="not-new-pto")
+    with pytest.raises(BudgetBlocked, match="connect_only"):
+        reserve(budget, call="old-extra", task="mss")
+    row = admit(budget, "cw-primary-h3-connect-half-close", "connect3")
+    assert row["reallocation_sha256"] == digest(value)
+    for i in range(4):
+        call = "connect3-" + str(i)
+        row = budget.reserve_targeted_agent(
+            call_id=call, task_id="connect3", request_sha256="e" * 64, input_tokens=32000, output_tokens=2048
+        )
+        assert row["reallocation_sha256"] == digest(value)
+        assert row["supplement_sha256"] == before_budget.authorization_sha256
+        assert row["execution_class"] == "AGENT_TOOL_TASK" and row["pilot"] is False
+        complete(budget, call)
+    assert budget.path.read_bytes().startswith(prefix)
+    assert sum(r["kind"] == "RESERVED" and r["pilot"] for r in old.evidence()) == 48
+    assert len(budget._phase_rows(budget.evidence(), "RESERVED", "A")) == 22
+    with pytest.raises(BudgetBlocked, match="repeat_limit"):
+        admit(budget, "cw-primary-h3-connect-half-close", "connect4")
+    with pytest.raises(BudgetBlocked, match="budget_exhausted"):
+        budget.reserve_targeted_agent(
+            call_id="connect3-extra",
+            task_id="connect3",
+            request_sha256="e" * 64,
+            input_tokens=1,
+            output_tokens=1,
+        )
+
+
+@pytest.mark.parametrize("fault", ["owner", "answer", "checkpoint", "finite", "future", "expiry", "unsafe"])
+def test_reallocation_invalid_binding_never_appends_or_changes_old_limits(tmp_path, fault):
+    budget, old, value, before = reallocation_fixture(tmp_path)
+    path = tmp_path / "phase-a-reallocation-v1.json"
+    data = json.loads(path.read_text())
+    if fault == "owner":
+        data["owner_request_sha256"] = "f" * 64
+    elif fault == "answer":
+        receipt = tmp_path / "phase-a-reallocation-owner-request.json"
+        raw = json.loads(receipt.read_text(encoding="utf8"))
+        raw["answer"] = "同意无限继续"
+        payload = json.dumps(raw).encode()
+        receipt.write_bytes(payload)
+        data["owner_request_sha256"] = hashlib.sha256(payload).hexdigest()
+    elif fault == "checkpoint":
+        data["checkpoint_sha256"] = "f" * 64
+    elif fault == "finite":
+        data["finite_authorization_sha256"] = "f" * 64
+    elif fault in {"future", "expiry"}:
+        approved = (
+            datetime.now(timezone.utc) + timedelta(hours=1)
+            if fault == "future"
+            else budget.authorization.expires_at
+        )
+        data["approved_at"] = approved.isoformat()
+    else:
+        data["agent_provider_calls"] = 17
+    path.write_text(json.dumps(data), encoding="utf8")
+    with pytest.raises(BudgetBlocked, match="reallocation_invalid"):
+        SupplementalReleaseBudget(tmp_path, old.grant)
+    assert old.path.read_bytes() == before
+    assert old.grant.pilot_calls == 48 and old.grant.rag_calls == 1200
+
+
+def test_reallocation_checkpoint_cannot_admit_unknown_or_unfinished_call(tmp_path):
+    budget, old, _, before = reallocation_fixture(tmp_path, pending_last=True)
+    with pytest.raises(BudgetBlocked, match="reallocation_invalid"):
+        SupplementalReleaseBudget(tmp_path, old.grant)
+    assert budget.path.read_bytes() == before
+
+
+def test_reallocation_immutable_after_new_admission_and_missing_receipt_cannot_erase_it(tmp_path):
+    _, old, _, _ = reallocation_fixture(tmp_path)
+    budget = SupplementalReleaseBudget(tmp_path, old.grant)
+    admit(budget, "cw-primary-h3-connect-half-close", "connect3")
+    before = budget.path.read_bytes()
+    (tmp_path / "phase-a-reallocation-v1.json").unlink()
+    (tmp_path / "phase-a-reallocation-owner-request.json").unlink()
+    with pytest.raises(BudgetBlocked, match="reallocation_invalid"):
+        budget.require_dispatchable()
+    assert budget.path.read_bytes() == before

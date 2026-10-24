@@ -41,3 +41,13 @@ class restrictions, duplicate/UNKNOWN rejection, cumulative and phase ceilings,
 the separate Agent lane, conditional B admission, changed evidence rejection and
 old-reader journal compatibility before real dispatch. Provider requests remain
 subject to independently verified price/model identity and normal product guards.
+
+The Owner subsequently reallocated the four unused PTO call positions to one
+new CONNECT verification after two actual Agent runs exposed a startup contract
+defect. A second immutable receipt binds the original finite authorization and
+the completed 18-call/12-Agent/6-task checkpoint. It permits only one additional
+CONNECT admission and four calls, raising the targeted Agent limit to16 and
+CONNECT instances to3 while retaining every A total, Token, monetary and expiry
+limit. New PTO admissions are disabled. New rows retain the original amendment
+identity and add a reallocation digest; old rows are never edited. This allocation
+does not waive the failed protection or net-gain conditions for phase B.

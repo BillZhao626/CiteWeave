@@ -86,6 +86,23 @@ class DevelopmentAcceptance(BaseModel):
     independent_test: Literal["NOT_RUN"] = "NOT_RUN"
 
 
+class PhaseAReallocation(BaseModel):
+    """One replacement CONNECT validation within the already approved A totals."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    revision: Literal["focused-quality54-phase-a-reallocation-v1"] = (
+        "focused-quality54-phase-a-reallocation-v1"
+    )
+    finite_authorization_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    owner_request_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    checkpoint_rows: int = Field(ge=0, strict=True)
+    checkpoint_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    approved_at: AwareDatetime
+    agent_provider_calls: Literal[16] = 16
+    connect_executions: Literal[3] = 3
+    new_pto_admissions: Literal[False] = False
+
+
 class SupplementalReleaseBudget(ReleaseQualityBudget):
     """One original hash chain, finite additive scope, separately counted Agent lane."""
 
@@ -107,8 +124,107 @@ class SupplementalReleaseBudget(ReleaseQualityBudget):
         except (OSError, ValueError, KeyError, TypeError):
             raise BudgetBlocked("finite_authorization_invalid") from None
         self.authorization_sha256 = digest(self.authorization)
+        self.reallocation_path = self.root / "phase-a-reallocation-v1.json"
+        self.reallocation_owner_path = self.root / "phase-a-reallocation-owner-request.json"
         with self._locked():
-            self._validate_authority(self._rows())
+            rows = self._rows()
+            self.reallocation = self._read_reallocation(rows)
+            self._validate_authority(rows)
+
+    def _read_reallocation(self, rows):
+        try:
+            paths = (self.reallocation_path, self.reallocation_owner_path)
+            if any(p.is_symlink() or p.is_junction() for p in paths):
+                raise ValueError("reallocation_unsafe")
+            if not any(p.exists() for p in paths):
+                if any(r.get("reallocation_sha256") for r in rows):
+                    raise ValueError("reallocation_record_missing")
+                return None
+            value = PhaseAReallocation.model_validate_json(self.reallocation_path.read_text("utf8"))
+            raw = self.reallocation_owner_path.read_bytes()
+            receipt = json.loads(raw)
+            if not isinstance(receipt, dict) or (
+                value.finite_authorization_sha256 != self.authorization_sha256
+                or value.owner_request_sha256 != hashlib.sha256(raw).hexdigest()
+                or receipt.get("origin") != "DIRECT_OWNER_REPLY_TO_ASYNC_QUESTION"
+                or receipt.get("answer") != "批准一次新 CONNECT 验证（建议）"
+                or datetime.fromisoformat(receipt["first_clock_observed_after_reply_utc"])
+                != value.approved_at
+                or not self.authorization.approved_at <= value.approved_at <= datetime.now(timezone.utc)
+                or value.approved_at >= self.authorization.expires_at
+            ):
+                raise ValueError("reallocation_owner_binding")
+            count = value.checkpoint_rows
+            if (
+                not self.authorization.checkpoint_rows <= count <= len(rows)
+                or (rows[count - 1]["sha256"] if count else "0" * 64) != value.checkpoint_sha256
+                or (count and datetime.fromisoformat(rows[count - 1]["at"]) > value.approved_at)
+                or any(r.get("reallocation_sha256") for r in rows[:count])
+            ):
+                raise ValueError("reallocation_checkpoint")
+            before = rows[:count]
+            calls = self._phase_rows(before, "RESERVED", "A")
+            admitted = self._phase_rows(before, "TASK_ADMITTED", "A")
+            states = self._states(before)
+            if (
+                len(calls) != 18
+                or len(admitted) != 6
+                or sum(r["execution_class"] == "AGENT_TOOL_TASK" for r in calls) != 12
+                or sum(r["case_id"] == "cw-primary-h3-connect-half-close" for r in admitted) != 2
+                or any(r["case_id"] == "cw-primary-quic-pto-calculation" for r in admitted)
+                or any(states[r["call_id"]] != "COMPLETED" for r in calls)
+                or any(r["kind"] == "SUPPLEMENT_PHASE_B_ACTIVATED" for r in before)
+            ):
+                raise ValueError("reallocation_requires_actual_complete_checkpoint")
+            stamp = digest(value)
+            work = [
+                r
+                for r in rows[count:]
+                if r["kind"] in {"TASK_ADMITTED", "RESERVED"}
+                and r.get("supplement_sha256") == self.authorization_sha256
+                and r.get("supplement_phase") == "A"
+            ]
+            if (
+                any(
+                    r.get("reallocation_sha256") != stamp
+                    or r.get("case_id") != "cw-primary-h3-connect-half-close"
+                    or r.get("execution_class") != "AGENT_TOOL_TASK"
+                    for r in work
+                )
+                or sum(r["kind"] == "TASK_ADMITTED" for r in work) > 1
+                or sum(r["kind"] == "RESERVED" for r in work) > 4
+            ):
+                raise ValueError("reallocation_post_checkpoint_scope")
+            return value
+        except (OSError, ValueError, KeyError, TypeError):
+            raise BudgetBlocked("finite_reallocation_invalid") from None
+
+    def _validate_reallocation(self, rows):
+        current = self._read_reallocation(rows)
+        if current != self.reallocation:
+            raise BudgetBlocked("finite_reallocation_changed")
+        return current
+
+    @property
+    def phase_a_limits(self):
+        """Validated read-only preflight view; it does not admit or reserve work."""
+        with self._locked():
+            rows = self._rows()
+            self._validate_authority(rows)
+            value = self.reallocation
+            return dict(
+                calls=22,
+                logical_tasks=8,
+                input_tokens=1384000,
+                output_tokens=45056,
+                max_yuan="3.20",
+                agent_calls=16 if value else 12,
+                connect_executions=3 if value else 2,
+                new_pto_admissions=value is None,
+                reallocation_sha256=digest(value) if value else None,
+                supplement_sha256=self.authorization_sha256,
+                expires_at=self.authorization.expires_at.isoformat(),
+            )
 
     def _read_authorization(self):
         for path in (self.authorization_path, self.owner_request_path):
@@ -166,6 +282,7 @@ class SupplementalReleaseBudget(ReleaseQualityBudget):
             raise BudgetBlocked("finite_authorization_invalid") from None
         if datetime.now(timezone.utc) >= self.authorization.expires_at:
             raise BudgetBlocked("finite_authorization_expired")
+        self._validate_reallocation(rows)
 
     @property
     def dispatch_limits(self):
@@ -205,8 +322,13 @@ class SupplementalReleaseBudget(ReleaseQualityBudget):
             if sum(r["kind"] == "TASK_ADMITTED" for r in rows) >= self.grant.logical_tasks:
                 raise BudgetBlocked("release_quality_logical_limit")
             admitted = self._phase_rows(rows, "TASK_ADMITTED", self.phase)
+            reallocation = self._validate_reallocation(rows)
             if self.phase == "A":
                 scope = A_CASES.get(case_id)
+                if reallocation is not None:
+                    if case_id != "cw-primary-h3-connect-half-close":
+                        raise BudgetBlocked("finite_reallocation_connect_only")
+                    scope = ("AGENT_TOOL_TASK", reallocation.connect_executions)
                 if scope is None or execution_class != scope[0]:
                     raise BudgetBlocked("finite_task_scope")
                 if len(admitted) >= 8 or sum(r["case_id"] == case_id for r in admitted) >= scope[1]:
@@ -234,6 +356,11 @@ class SupplementalReleaseBudget(ReleaseQualityBudget):
                 execution_class=execution_class,
                 supplement_sha256=self.authorization_sha256,
                 supplement_phase=self.phase,
+                **(
+                    {"reallocation_sha256": digest(reallocation)}
+                    if self.phase == "A" and reallocation is not None
+                    else {}
+                ),
             )
 
     def check_dispatch(
@@ -244,6 +371,16 @@ class SupplementalReleaseBudget(ReleaseQualityBudget):
         if len(matches) != 1 or judge or pilot:
             raise BudgetBlocked("finite_reservation_scope")
         task = matches[0]
+        reallocation = self._validate_reallocation(rows)
+        if (
+            self.phase == "A"
+            and reallocation is not None
+            and (
+                task.get("reallocation_sha256") != digest(reallocation)
+                or task["case_id"] != "cw-primary-h3-connect-half-close"
+            )
+        ):
+            raise BudgetBlocked("finite_reallocation_connect_only")
         agent = task["execution_class"] == "AGENT_TOOL_TASK"
         if self.phase == "A" and agent and authorization_lane != "FINITE_TARGETED_AGENT_A":
             raise BudgetBlocked("finite_targeted_agent_lane_required")
@@ -282,7 +419,13 @@ class SupplementalReleaseBudget(ReleaseQualityBudget):
             or (
                 agent
                 and sum(r["execution_class"] == "AGENT_TOOL_TASK" for r in calls) + 1
-                > (12 if self.phase == "A" else 16)
+                > (
+                    reallocation.agent_provider_calls
+                    if self.phase == "A" and reallocation is not None
+                    else 12
+                    if self.phase == "A"
+                    else 16
+                )
             )
         ):
             raise BudgetBlocked("finite_budget_exhausted")
@@ -294,6 +437,11 @@ class SupplementalReleaseBudget(ReleaseQualityBudget):
             authorization_lane="FINITE_TARGETED_AGENT_A"
             if self.phase == "A" and agent
             else "FINITE_CLASSIFIED_SCOPE",
+            **(
+                {"reallocation_sha256": digest(reallocation)}
+                if self.phase == "A" and reallocation is not None
+                else {}
+            ),
         )
 
     def reserve_targeted_agent(self, **values):

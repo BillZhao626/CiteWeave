@@ -221,6 +221,12 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
         for identity, child in derived.items():
             child["selection_anchor_id"] = all_units[identity]["anchor_child_id"]
     retriever.selection_order = interleave(rankings)
+    if getattr(retriever, "route_coverage", False):
+        from citeweave.navigation_coverage import locator_responsibility_order
+
+        retriever.selection_order, retriever.locator_responsibility = locator_responsibility_order(
+            rankings, retriever.route_observations, all_units
+        )
     candidates = {
         i: SimpleNamespace(
             document_id=derived[i]["binding"].document_id, selection_reason="not_selected", seed_rank=None
@@ -250,6 +256,26 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             capacity_profile=capacity_profile,
         )
         bind_unit_pack(retriever.pack, units, children)
+        if getattr(retriever, "route_coverage", False):
+            selected_ids = {s.evidence_id for s in retriever.pack.spans}
+            responsibility = dict(retriever.locator_responsibility)
+            responsibility["obligations"] = [
+                dict(
+                    row,
+                    retained=bool(row["unit_id"])
+                    and set(all_units[row["unit_id"]]["evidence_ids"]) <= selected_ids,
+                    omission_reason=(
+                        candidates[row["unit_id"]].selection_reason
+                        if row["unit_id"]
+                        else "no_eligible_whole_unit"
+                    ),
+                )
+                for row in responsibility["obligations"]
+            ]
+            retriever.locator_responsibility = responsibility
+            retriever.pack.decisions.append(
+                dict(reason="navigation_locator_responsibility_v1", plan=responsibility)
+            )
         if getattr(retriever, "source_lists", False):
             retriever.pack.decisions.append(
                 dict(
@@ -327,7 +353,12 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                 else "navigation-physical-units-v1"
             )
             + (
-                f"; per-query BGE original+route; rank round robin; <={unit_limit}whole units over <={anchor_limit}actual anchors under "
+                (
+                    "; per-query BGE original+route; selected-locator whole-unit obligations first, then remaining rank round robin"
+                    if getattr(retriever, "route_coverage", False)
+                    else "; per-query BGE original+route; rank round robin"
+                )
+                + f"; <={unit_limit}whole units over <={anchor_limit}actual anchors under "
                 + (
                     "rule-extension-v1 immutable-base append; fixed capacity"
                     if capacity_profile == "rule-extension-v1"

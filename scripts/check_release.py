@@ -52,6 +52,32 @@ HISTORICAL_MILESTONE_LINES = {
     "docs/V030_QUALITY_RECOVERY_DECISION.md": (f"# {MILESTONE_VERSION} quality recovery decision",),
     "docs/V030_RELEASE_QUALITY_DECISION.md": (f"# {MILESTONE_VERSION} release quality decision",),
     "scripts/real_e2e_reports.py": (f'        "{MILESTONE_VERSION} release quality decision",',),
+    "docs/V030_ANSWER_QUALITY_BASELINE_REPORT.md": (
+        f"# {MILESTONE_VERSION} 实际答案级 Development Quality Baseline",
+    ),
+    "docs/V030_CLAIM_BINDING_COMPARISON_REPORT.md": (
+        f"# {MILESTONE_VERSION} claim-binding control: rejected for promotion",
+    ),
+    "docs/V030_CLARIFICATION_RECOVERY_REPORT.md": (
+        f"# {MILESTONE_VERSION} clarification recovery challenger",
+    ),
+    "docs/V030_COMPLETE_ATOM_JSON_CONTROL_REPORT.md": (f"# {MILESTONE_VERSION} 完整原文 JSON 绑定对照",),
+    "docs/V030_FROZEN_VALIDATION_PAIR_REPORT.md": (
+        f"# {MILESTONE_VERSION} frozen Development validation pair",
+    ),
+    "docs/V030_RFC_AND_3GPP_TRANSFER_REPORT.md": (
+        f"2026-10-20. Existing {MILESTONE_VERSION} Goal, cumulative grant, RFC33, Gold, Owner decisions,",
+    ),
+    "docs/V030_SEMANTIC_ROUTE_AND_PROMPT_RECOVERY_REPORT.md": (
+        f"# {MILESTONE_VERSION} 路线语义与完整回答修复",
+    ),
+    "docs/V030_STORAGE_AND_LEAN_REVIEW_REPORT.md": (
+        f"# {MILESTONE_VERSION} storage recovery and lean answer review",
+        f"threshold was changed. The current candidate is not eligible for {MILESTONE_VERSION} publication.",
+    ),
+    "docs/V030_UNIT_ADMISSION_REJECTION_REPORT.md": (
+        f"# {MILESTONE_VERSION} whole-unit admission: rejected",
+    ),
 }
 
 

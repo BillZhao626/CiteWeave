@@ -412,7 +412,14 @@ def main():
     )
     parser.add_argument(
         "--agent-profile",
-        choices=("semantic-v1", "bounded-v1", "bounded-v2", "bounded-v3", "bounded-v4"),
+        choices=(
+            "semantic-v1",
+            "bounded-v1",
+            "bounded-v2",
+            "bounded-v3",
+            "bounded-v4",
+            "required-evidence-v1",
+        ),
         default="semantic-v1",
     )
     parser.add_argument(
@@ -472,6 +479,7 @@ def main():
     parser.add_argument("--active-choice", action="store_true")
     parser.add_argument("--state-actions", action="store_true")
     parser.add_argument("--arithmetic-witnesses", action="store_true")
+    parser.add_argument("--route-coverage", action="store_true")
     parser.add_argument("--state-writes", choices=("legacy-v1", "declared-facts-v1"), default="legacy-v1")
     parser.add_argument(
         "--clarification-profile",
@@ -492,6 +500,8 @@ def main():
         raise ValueError("interpretation_override_requires_navigation_v7")
     if args.source_lists != "off" and args.profile != "navigation-v7":
         raise ValueError("source_list_override_requires_navigation_v7")
+    if args.route_coverage and args.profile != "navigation-v7":
+        raise ValueError("route_coverage_requires_navigation_v7")
     if (args.binding_ms != 2000 or args.anchor_limit != 6) and args.profile != "navigation-v7":
         raise ValueError("bounded_capacity_override_requires_navigation_v7")
     expected_anchors = {"whole-rules-v1": 8, "rule-extension-v1": 12}
@@ -816,6 +826,7 @@ def main():
                     in {"navigation-v6", "navigation-v7", "navigation-v8"},
                     navigation_direct_atom_json=args.profile in {"navigation-v7", "navigation-v8"},
                     navigation_source_lists=args.source_lists == "source-layout-v1",
+                    navigation_route_coverage=args.route_coverage,
                     navigation_binding_ms=args.binding_ms,
                     navigation_anchor_limit=args.anchor_limit,
                     navigation_capacity=args.pack_capacity,

@@ -107,6 +107,7 @@ class NavigationRetriever:
         binding_budget_ms=2000,
         anchor_limit=6,
         capacity_profile="legacy-v1",
+        route_coverage=False,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -156,6 +157,10 @@ class NavigationRetriever:
         if type(direct_atom_json) is not bool or (direct_atom_json and not unit_profile):
             raise ValueError("direct_atom_json_requires_explicit_unit_profile")
         self.direct_atom_json = direct_atom_json
+        if type(route_coverage) is not bool or (route_coverage and not (unit_profile and version_blend)):
+            raise ValueError("route_coverage_requires_explicit_blended_units")
+        self.route_coverage = route_coverage
+        self.locator_responsibility = None
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:

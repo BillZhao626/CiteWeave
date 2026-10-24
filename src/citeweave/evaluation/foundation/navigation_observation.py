@@ -60,16 +60,15 @@ def observe_navigation(retriever, resolver, **kwargs):
             )
         )
 
-    if len(retriever.route_observations) != len(retriever.selection.routes):
+    selection = retriever.selection
+    if len(retriever.route_observations) != len(selection.routes):
         raise ValueError("navigation_observation_route_count")
     canonical_anchors = {}
     if getattr(retriever, "version_blend", False):
         for obs in retriever.route_observations:
             for unit in obs.get("unit_pool", []):
                 canonical_anchors.setdefault(unit["unit_id"], unit["anchor_child_id"])
-    for n, (obs, route) in enumerate(
-        zip(retriever.route_observations, retriever.selection.routes, strict=True), 1
-    ):
+    for n, (obs, route) in enumerate(zip(retriever.route_observations, selection.routes, strict=True), 1):
         qid = f"Q{n}"
         if obs["route_id"] != qid or obs["query"] != route.query or obs["alias"] != route.alias:
             raise ValueError("navigation_observation_route_identity")
@@ -94,7 +93,7 @@ def observe_navigation(retriever, resolver, **kwargs):
         append(qid + ":rrf", ids, dict(fused))
         blended = getattr(retriever, "version_blend", False)
         if blended:
-            locator = next(n for n in retriever.selection.catalogue.nodes if n.alias == route.alias)
+            locator = next(n for n in selection.catalogue.nodes if n.alias == route.alias)
             binding = retriever.snapshot.bindings[locator.source_index]
             if (
                 obs.get("recall_scope_profile") != "node_same_version_blend_v1"
@@ -200,7 +199,26 @@ def observe_navigation(retriever, resolver, **kwargs):
                 (qid + ":bge", "route_interleave", "RANK_INTERLEAVE"),
             )
         )
-    if retriever.selection_order != interleave(rankings):
+    expected_order = interleave(rankings)
+    if getattr(retriever, "route_coverage", False):
+        from citeweave.navigation_coverage import locator_responsibility_order
+
+        units = {}
+        for observation in retriever.route_observations:
+            for unit in observation.get("unit_pool", []):
+                units.setdefault(unit["unit_id"], unit)
+        expected_order, responsibility = locator_responsibility_order(
+            rankings, retriever.route_observations, units
+        )
+        actual = retriever.locator_responsibility
+        if (
+            not actual
+            or actual["original_order"] != responsibility["original_order"]
+            or [{k: r[k] for k in ("route_id", "alias", "unit_id")} for r in actual["obligations"]]
+            != responsibility["obligations"]
+        ):
+            raise ValueError("navigation_observation_locator_responsibility")
+    if retriever.selection_order != expected_order:
         raise ValueError("navigation_observation_interleave")
     append("route_interleave", retriever.selection_order, cutoff=60)
     stages.extend(s for s in base.stages if s.stage in {"pack", "generation_context"})

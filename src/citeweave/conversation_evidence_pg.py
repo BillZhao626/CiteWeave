@@ -70,6 +70,7 @@ class StructuralEvidenceRetriever:
                 batch_seed_counts=settings().structural_navigation_batch_seed_counts,
                 direct_atom_json=settings().structural_navigation_direct_atom_json,
                 source_lists=settings().structural_navigation_source_lists,
+                route_coverage=settings().structural_navigation_route_coverage,
                 binding_budget_ms=settings().structural_navigation_binding_ms,
                 anchor_limit=settings().structural_navigation_anchor_limit,
                 capacity_profile=settings().structural_navigation_capacity,

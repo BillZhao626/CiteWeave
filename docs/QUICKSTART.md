@@ -139,4 +139,4 @@ uv run --frozen python scripts/reconcile_conversations.py --workspace <workspace
 
 去掉 `--inspect` 会显式执行过期持久状态 reconciliation，须由操作者决定；不会自动调用提供商或重派 UNKNOWN。
 
-API 启动执行 `alembic upgrade head`，当前唯一 head 为 `0014`。首次初始化与重复迁移由隔离烟测验证；历史迁移不重写，已有生产数据升级／备份恢复尚无完整验证。回归、恢复测试和物理引用校验不构成生产 SLO 或通用语义质量认证。
+API 启动执行 `alembic upgrade head`，当前唯一 head 为 `0015`。首次初始化与重复迁移由隔离烟测验证；历史迁移不重写，已有生产数据升级／备份恢复尚无完整验证。回归、恢复测试和物理引用校验不构成生产 SLO 或通用语义质量认证。

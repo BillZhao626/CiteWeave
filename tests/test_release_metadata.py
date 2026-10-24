@@ -88,13 +88,22 @@ def test_rc_component_identity_drift_blocks_preparation(monkeypatch, tmp_path):
         "docs/V030_QUALITY_RECOVERY_DECISION.md",
         "docs/V030_RELEASE_QUALITY_DECISION.md",
         "scripts/real_e2e_reports.py",
+        "docs/V030_ANSWER_QUALITY_BASELINE_REPORT.md",
+        "docs/V030_CLAIM_BINDING_COMPARISON_REPORT.md",
+        "docs/V030_CLARIFICATION_RECOVERY_REPORT.md",
+        "docs/V030_COMPLETE_ATOM_JSON_CONTROL_REPORT.md",
+        "docs/V030_FROZEN_VALIDATION_PAIR_REPORT.md",
+        "docs/V030_RFC_AND_3GPP_TRANSFER_REPORT.md",
+        "docs/V030_SEMANTIC_ROUTE_AND_PROMPT_RECOVERY_REPORT.md",
+        "docs/V030_STORAGE_AND_LEAN_REVIEW_REPORT.md",
+        "docs/V030_UNIT_ADMISSION_REJECTION_REPORT.md",
     ],
 )
 def test_exact_historical_title_does_not_exempt_other_active_claims(monkeypatch, tmp_path, name):
     check = metadata_fixture(monkeypatch, tmp_path)
     path = tmp_path / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    title = check.HISTORICAL_MILESTONE_LINES[name][0]
+    title = "\n".join(check.HISTORICAL_MILESTONE_LINES[name])
     path.write_text(title + "\n", encoding="utf8")
     monkeypatch.setattr(
         check.subprocess, "run", lambda *a, **k: CompletedProcess(a, 0, (name + "\0").encode(), b"")

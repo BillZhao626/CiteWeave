@@ -328,6 +328,11 @@ class ClosureTools(ResearchV2Tools):
                 for receipt in self.receipts
                 if receipt["result"]["tool"] == "read_evidence_span"
             ]
+            # An explicit candidate may bind whole actual read groups to a
+            # user requirement. No other profile changes its selection order.
+            required_units = [
+                (False, labels) for labels in getattr(self, "required_read_groups", lambda: ())()
+            ]
             units = (
                 read_units
                 if read_first and read_groups_only
@@ -335,6 +340,7 @@ class ClosureTools(ResearchV2Tools):
                 if read_first
                 else structure_units + read_units
             )
+            units = required_units + units
             search_labels = {
                 r["label"]
                 for receipt in self.receipts

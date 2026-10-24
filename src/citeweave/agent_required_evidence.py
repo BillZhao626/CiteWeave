@@ -17,7 +17,7 @@ from citeweave.agent_research import RESEARCH_REGISTRY, ResearchSearchArguments,
 from citeweave.agent_tools import tool_schemas, unique_object
 from citeweave.provider_accounting import serialize_request
 
-REVISION = "source-bound-required-evidence-v1"
+REVISION = "source-bound-required-evidence-v2"
 
 
 class EvidenceNeed(BaseModel):
@@ -42,7 +42,8 @@ REGISTRY = {
         "Search authorized evidence. For a specific requested source, use an observed source_ref "
         "and need={id:N1,user_excerpt:EXACT_USER_SUBSTRING}. State a focused rule question in query, "
         "including the action, actor and conditions of that need. A broad unscoped search may "
-        "discover source identities, but does not complete a requested source need. Do not infer "
+        "declare a literal user need and discover source identities, leaving that need unbound; "
+        "it does not complete a requested source need. Do not infer "
         "source_ref from scope order or certify support from a related header/topic match.",
     ),
     "read_evidence_span": (
@@ -99,12 +100,14 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
             if args.source_ref is not None and args.need is None:
                 return self._invalid(call, "agent_scoped_search_need_required")
             if args.need is not None:
-                if args.source_ref is None or args.need.user_excerpt not in self.goal:
+                if args.need.user_excerpt not in self.goal:
                     return self._invalid(call, "agent_need_user_or_source_unbound")
-                try:
-                    version = str(self.inventory.version(args.source_ref))
-                except ValueError:
-                    return self._invalid(call, "agent_need_source_unobserved")
+                version = None
+                if args.source_ref is not None:
+                    try:
+                        version = str(self.inventory.version(args.source_ref))
+                    except ValueError:
+                        return self._invalid(call, "agent_need_source_unobserved")
                 proposed = dict(
                     id=args.need.id,
                     user_excerpt=args.need.user_excerpt,
@@ -112,8 +115,11 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
                     source_ref=args.source_ref,
                 )
                 previous = self.evidence_needs.get(args.need.id)
-                if previous is not None and previous != proposed:
-                    return self._invalid(call, "agent_need_identity_conflict")
+                if previous is not None:
+                    if previous["user_excerpt"] != proposed["user_excerpt"]:
+                        return self._invalid(call, "agent_need_identity_conflict")
+                    if previous["document_version_id"] is not None and previous != proposed:
+                        return self._invalid(call, "agent_need_identity_conflict")
                 if previous is None and len(self.evidence_needs) >= 6:
                     return self._invalid(call, "agent_need_count_limit")
                 self.evidence_needs[args.need.id] = proposed
@@ -122,6 +128,19 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
             need_id = args.need_id
             need = self.evidence_needs.get(need_id)
             observed = self.citations.get(str(args.evidence_id))
+            # Discovery does not create a source identity. A subsequent explicit
+            # read may bind it once, using this execution's real observed anchor
+            # and immutable inventory; the usual DB/scope checks still execute.
+            if need is not None and need["document_version_id"] is None and observed is not None:
+                version = str(args.document_version_id)
+                if version != str(observed.document_version_id) or version not in self.inventory.sources:
+                    return self._invalid(call, "agent_need_read_source_or_anchor_unbound")
+                need = {
+                    **need,
+                    "document_version_id": version,
+                    "source_ref": self.inventory.sources[version]["source_ref"],
+                }
+                self.evidence_needs[need_id] = need
             if (
                 need is None
                 or observed is None
@@ -133,9 +152,15 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
         if need_id is not None:
             binding = dict(
                 **self.evidence_needs[need_id],
-                role="SEARCH_ONLY_NOT_SUPPORT"
-                if name == "search_evidence"
-                else "ACTUAL_READ_NOT_SEMANTIC_PROOF",
+                role=(
+                    "DISCOVERY_SOURCE_UNBOUND_NOT_SUPPORT"
+                    if self.evidence_needs[need_id]["document_version_id"] is None
+                    else "SEARCH_ONLY_NOT_SUPPORT"
+                    if name == "search_evidence"
+                    else "ACTUAL_READ_NOT_SEMANTIC_PROOF"
+                    if result.status == "OK"
+                    else "READ_FAILED_NOT_EVIDENCE"
+                ),
                 semantic_support="NOT_ASSESSED",
             )
             result = result.model_copy(update={"data": {**result.data, "evidence_need": binding}})
@@ -187,7 +212,9 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
                 for k in ("window_limited", "page_filtered")
             )
             state = (
-                "SEARCH_ONLY_NEEDS_CORRECT_RULE_READ"
+                "DISCOVERY_SOURCE_UNBOUND"
+                if need["document_version_id"] is None
+                else "SEARCH_ONLY_NEEDS_CORRECT_RULE_READ"
                 if not labels
                 else "READ_NOT_FULLY_RETAINED"
                 if not set(labels) <= selected
@@ -203,7 +230,11 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
                     semantic_support="NOT_ASSESSED",
                 )
             )
-        assigned = {n["document_version_id"] for n in self.evidence_needs.values()}
+        assigned = {
+            n["document_version_id"]
+            for n in self.evidence_needs.values()
+            if n["document_version_id"] is not None
+        }
         return dict(
             revision=REVISION,
             needs=items,

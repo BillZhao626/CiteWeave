@@ -62,6 +62,25 @@ contract makes acquisition responsibilities explicit, but cannot prove that a
 model will choose the right paragraph or use it correctly. Both remain candidates
 until real product runs demonstrate net final-answer benefit.
 
+## Real startup failure and bounded discovery repair
+
+Two independent native Agent runs revealed that the new typed contract rejected
+the first discovery search when it declared a valid current-user need before a
+source alias had been observed. Both lost tool opportunities at exactly this
+boundary. This is a contract-ordering defect, not successful source acquisition.
+The original failed runs and their scores remain authoritative.
+
+Revision `source-bound-required-evidence-v2` permits such an unscoped discovery
+search while recording the need as `DISCOVERY_SOURCE_UNBOUND`. It assigns no
+source from filenames, scope order or search hits. A later explicit scoped search
+or read may bind it once using an observed alias or same-version observed anchor.
+The user excerpt cannot change, bound sources cannot be rebound, and arbitrary
+search rows still cannot count as a completed rule read. Existing authorization,
+DB/span validation, tool counters and final semantic limitations remain intact.
+Tests replay the actual first-call shapes and protect wrong-source/unobserved
+anchor rejection. This repairs the local dispatch boundary; final-answer recovery
+is not yet proven.
+
 ## Verification and rollback
 
 Use the fixed actual routes, candidates and rerank results to isolate selection;

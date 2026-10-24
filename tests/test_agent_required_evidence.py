@@ -4,6 +4,7 @@ import copy
 import json
 from uuid import uuid4
 
+import pytest
 from test_a12_research import citation
 
 from citeweave.agent_closure import GuidedBoundedClosureTools
@@ -109,6 +110,89 @@ def test_related_same_source_headers_do_not_complete_a_rule_need(monkeypatch):
     obj.visible_labels = {r["label"] for r in headers}
     assert obj.coverage()["needs"][0]["acquisition_state"] == "SEARCH_ONLY_NEEDS_CORRECT_RULE_READ"
     assert obj.required_read_groups() == ()
+
+
+def test_discovery_can_declare_a_need_before_observed_source_alias_exists(monkeypatch):
+    obj, c = tools()
+    obj.inventory.sources.clear()
+    actual = observe(monkeypatch, [excerpt(c)])
+    result = declare(obj, source_ref=None)
+    assert result.status == "OK" and len(actual) == 1
+    assert result.data["evidence_need"]["role"] == "DISCOVERY_SOURCE_UNBOUND_NOT_SUPPORT"
+    assert obj.evidence_needs["N1"]["document_version_id"] is None
+    assert obj.evidence_needs["N1"]["source_ref"] is None
+    assert obj.coverage()["needs"][0]["acquisition_state"] == "DISCOVERY_SOURCE_UNBOUND"
+    assert obj.coverage()["scope_versions_without_bound_user_need"] == [str(v) for v in obj.scope.version_ids]
+    assert obj.required_read_groups() == ()
+
+
+@pytest.mark.parametrize("operation", ["scoped-search", "read"])
+def test_discovered_need_binds_once_to_an_actual_observed_source(monkeypatch, operation):
+    obj, c = tools()
+    actual = observe(monkeypatch, [excerpt(c)])
+    assert declare(obj, source_ref=None).status == "OK"
+    if operation == "scoped-search":
+        result = declare(obj)
+    else:
+        result = obj.execute(
+            call(
+                "read_evidence_span",
+                document_version_id=str(c.document_version_id),
+                evidence_id=str(c.evidence_id),
+                need_id="N1",
+                adjacent_children=1,
+            )
+        )
+    assert result.status == "OK" and len(actual) == 2
+    assert obj.evidence_needs["N1"]["document_version_id"] == str(c.document_version_id)
+    assert obj.evidence_needs["N1"]["source_ref"] == "S1"
+    other = next(v for v in obj.scope.version_ids if v != c.document_version_id)
+    obj.inventory.add(str(other), "other.pdf", "b" * 64)
+    assert declare(obj, source_ref="S2").error_code == "agent_need_identity_conflict"
+    assert len(actual) == 2
+
+
+def test_discovery_never_allows_changed_user_need_or_unobserved_read(monkeypatch):
+    obj, c = tools()
+    actual = observe(monkeypatch, [])
+    declare(obj, source_ref=None)
+    assert (
+        declare(obj, source_ref=None, need=dict(id="N1", user_excerpt="协议乙接收")).status
+        == "INVALID_ARGUMENT"
+    )
+    result = obj.execute(
+        call(
+            "read_evidence_span",
+            document_version_id=str(c.document_version_id),
+            evidence_id=str(uuid4()),
+            need_id="N1",
+        )
+    )
+    assert result.error_code == "agent_need_read_source_or_anchor_unbound"
+    assert len(actual) == 1 and obj.evidence_needs["N1"]["document_version_id"] is None
+
+
+def test_actual_connect_startup_call_shape_no_longer_consumes_invalid_tool_slots(monkeypatch):
+    obj, _ = tools()
+    obj.goal = "请检索HTTP/3 CONNECT及TCP正式规范，说明隧道建成后能否继续发HEADERS、TCP FIN与RST分别如何映射，以及TCP分段是否必须与HTTP DATA一一对应。只做只读研究。"
+    obj.inventory.sources.clear()
+    actual = observe(monkeypatch, [])
+    proposals = [
+        (
+            "N1",
+            "隧道建成后能否继续发HEADERS",
+            "HTTP/3 CONNECT-UDP TCP tunneling HEADERS after tunnel established",
+        ),
+        ("N2", "TCP FIN与RST分别如何映射", "CONNECT TCP FIN RST mapping to stream close"),
+    ]
+    for identity, excerpt_, query in proposals:
+        result = obj.execute(
+            call("search_evidence", query=query, need=dict(id=identity, user_excerpt=excerpt_))
+        )
+        assert result.status == "OK"
+    assert len(actual) == 2
+    assert all(n["acquisition_state"] == "DISCOVERY_SOURCE_UNBOUND" for n in obj.coverage()["needs"])
+    assert not obj.inventory.sources
 
 
 def test_read_binding_still_needs_boundary_retention_and_semantic_evaluation(monkeypatch):

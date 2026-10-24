@@ -1,4 +1,58 @@
-# CURRENT — quality54 local source closure, Owner MSS task decision (2026-10-24 Beijing)
+# CURRENT — unified quality Workspace browser acceptance (2026-10-24 Beijing)
+
+Owner confirmed the preceding Goal is paused; this chat has the new active
+Evaluation-to-Quality goal. Source entry e0b4c18; existing unrelated untracked
+`docs/V030_BOUNDED_SOURCE_EVIDENCE_CLOSURE_REPORT.md` preserved. No parallel paid run.
+
+Existing `/evaluation-workspace` now selects saved q42/q50 full cohorts and q54
+local instances. The same authenticated API serves explicit, SHA-bound details.
+Fresh Core inputs/ScoreRevisions preserve all original task/Gold/model/protocol
+identities and actual inputs, per-turn results, final Context, citations and Trace.
+Semantic scores remain HUMAN MISSING; AI provisional scores and MSS Owner single
+Run verdict remain distinct. No directory serving, second Core, new business
+schema, historical overwrite or Provider dispatch.
+
+Actual React/HTTP/browser acceptance PASS: q42 15/33,75/96,legal33/33 versus q50
+16/33,72/96,legal32/33, REJECTED. TCP missing final stays None with old q42 answer
+separately accessible; original q54 AI1P1Part5F/14of24/legal7of7 is local only.
+Final browser test1PASS/0skip/0JSerrors/0businesswrites, plus root CUA actual
+clicks through answers/Evidence/navigationTrace/TCPmissing/Core/Owner. Two fresh
+projections have222 byte-identical files. Independent AI read audit checked73
+tasks,374 original byte hashes,1652 citation identities and752 trace hashes;
+this is NOT Human or new answer quality. Latest07 also binds every source manifest
+head and displays the original Core formal score vector.
+
+Full release offline checks PASS2551backend/2OSlinkSKIP/493integrationdeselected,
+74frontend, backendlint/format, generatedcontracts, frontendtype/lint/build.
+Two existing deprecation warnings and bundle-size warning retained. Configured
+mypy14+newmodules2PASS. New launcher tests7PASS; launcher fsyncs exact
+database name/OID/marker before serve and uses a local stop-requested sentinel.
+Actualsession02 stopped naturally exit0, exact ownDBREMOVED, before==after.
+Firstsession01 was tool-force-stopped before finally/owner persistence: one
+empty temporary test DB remains PRESERVED, not deleted by name-only inference.
+It is isolated from business data; see process-stop-observation.json and later
+empty-table read observation. Old Docker containers/volumes untouched.
+
+Local receipts: `.runtime/evaluation/e3/quality-integration-07/`,
+`quality-integration-repeatability-final.json`, `quality-integration-07-known-secret-scan.json`
+(1445files/0known-configured-secret hits, not unknown-secret guarantee),
+`quality-integration-browser-final-02/`, `quality-session-02/` and its before/after,
+`quality-loop-local-01/priority-and-qualification.json`. Startup/adapter commands
+are in docs/EVALUATION_CORE_V1_PLATFORM.md; design/rollback in ADR0107.
+
+Next: use the exposed bad cases to qualify the single existing default-OFF
+e0b4c18 PTO published-dependency/CONNECT declared-need-retention candidate.
+CODE_FIXED/OFFLINE_VERIFIED are established; new REAL_E2E and ANSWER_PASS are NOT_RUN.
+No new actual answer or semantic net gain in this integration. A22/16 is exhausted,
+B is ineligible/unactivated; original journal466logical/1180gen/90Judge and
+90.891425CNY risk reserve unchanged, one old UNKNOWN retained. Prior finite8task/
+22gen/12explicitAgent qualification proposal remains UNAUTHORIZED; this prompt
+does not approve it. Do not dispatch completed/UNKNOWN requests or use B for retries.
+No further closed Prompt/Anchor/capacity/state-compatibility variants. Champion
+q42 retained; HumanPending/TestNOT_RUN/NO_GO; platform acceptance is not full Goal
+completion or a formally accepted Release Candidate. No ZIP/publication.
+
+# PREVIOUS — quality54 local source closure, Owner MSS task decision (2026-10-24 Beijing)
 
 PTO default-OFF source dependency candidate: original question+3 Interpreter routes,
 original50 citations/spans exact prefix ->122; complete4.9/6.4/4.1.2 via literal

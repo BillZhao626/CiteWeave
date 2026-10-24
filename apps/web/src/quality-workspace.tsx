@@ -1,0 +1,576 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api, message, unwrap } from "./api";
+import type { components } from "./generated/api";
+import "./quality-workspace.css";
+
+type Quality = NonNullable<
+  components["schemas"]["WorkspaceSnapshot"]["quality"]
+>;
+type Batch = Quality["batches"][number];
+type Task = Batch["tasks"][number];
+
+const tabs = [
+  ["answer", "真实答案 / 必要方面"],
+  ["evidence", "质量 Evidence"],
+  ["trace", "质量 Trace / 最早失败"],
+  ["inputs", "实际输入 / Context"],
+  ["identity", "评分身份 / Human"],
+] as const;
+
+function count(batch: Batch, status: string) {
+  return batch.task_counts[status] ?? 0;
+}
+
+function scope(batch: Batch) {
+  return batch.scope === "FULL_COHORT"
+    ? "完整 Development / Regression 批次"
+    : "局部实验 · 不并入完整批次";
+}
+
+function signed(value: number | null | undefined) {
+  return value == null ? "MISSING" : value > 0 ? `+${value}` : String(value);
+}
+
+const comparisonReasons: Record<string, string> = {
+  necessary_aspect_pass_regressed:
+    "必要方面 PASS 退化，完整答案净增不能抵消必要规则的遗漏。",
+  legal_terminal_regressed: "合法终态减少，执行稳定性退化。",
+  previous_pass_tasks_lost_require_protection_review:
+    "既有 PASS 丢失，需要保护性回归审核。",
+  human_review_and_independent_test_pending:
+    "真实 Human 评审及独立 Test 尚未完成。",
+  configuration_changed_or_missing_no_isolated_code_causality:
+    "运行配置不同或缺失，不能将结果变化归因为单一代码修改。",
+  partial_experiment_cannot_replace_full_cohort:
+    "局部实验不能替代完整批次，也不拼入完整批次分母。",
+  serious_error_assessment_missing: "缺少统一的严重错误裁定。",
+  claim_support_not_comparable: "Claim Support 口径尚不可比较。",
+  serious_errors_not_completely_assessed:
+    "严重错误尚未完成统一裁定，缺失不记为零。",
+  serious_errors_increased: "已评估的严重错误增加。",
+  claim_support_not_comparably_assessed:
+    "Claim Support 尚无同口径评估，不计算可比较的支持率。",
+  no_complete_task_pass_net_gain: "完整任务 PASS 没有净收益。",
+  necessary_aspect_denominator_changed:
+    "必要方面分母变化，不能直接计算方面净收益。",
+  planned_task_membership_changed: "计划任务身份变化，不作同题批次比较。",
+  score_version_missing_or_changed: "评分版本缺失或发生变化，需要先统一口径。",
+  model_identity_missing_or_changed: "模型身份缺失或发生变化，不能直接比较。",
+  gold_identity_missing_or_changed:
+    "Gold 身份缺失或发生变化，需要按同版重新评分。",
+  dataset_identity_missing_or_changed:
+    "数据集身份缺失或发生变化，不能直接比较。",
+};
+
+function BatchSummary({ batch }: { batch: Batch }) {
+  return (
+    <article className="quality-batch-card" aria-label={`${batch.id} 批次摘要`}>
+      <h3>{batch.id}</h3>
+      <p className="quality-scope">{scope(batch)}</p>
+      <dl className="quality-counts">
+        <div>
+          <dt>完整答案 PASS</dt>
+          <dd>
+            {count(batch, "PASS")}/{batch.planned}
+          </dd>
+        </div>
+        <div>
+          <dt>必要方面 PASS</dt>
+          <dd>
+            {batch.aspect_counts.PASS ?? 0}/{batch.aspect_denominator}
+          </dd>
+        </div>
+        <div>
+          <dt>合法终态</dt>
+          <dd>
+            {batch.legal_terminals}/{batch.planned}
+          </dd>
+        </div>
+      </dl>
+      <p>
+        PARTIAL {count(batch, "PARTIAL")} · FAIL {count(batch, "FAIL")} · UNSURE{" "}
+        {count(batch, "UNSURE")} · 缺失评估 {batch.missing_assessments}
+      </p>
+      <p>
+        实际最终答案 {batch.final_answers}/{batch.planned} · 未完成项保留在分母
+      </p>
+      <p>
+        必要方面：
+        {Object.entries(batch.aspect_counts)
+          .map(([name, value]) => `${name} ${value}`)
+          .join(" · ")}
+      </p>
+      <p>
+        AI 已标记严重错误：{batch.serious_error_count ?? "MISSING"} · 未统一
+        Human 裁定
+      </p>
+      <p>
+        Human {batch.human_status} · Judge {batch.judge_status} · Test{" "}
+        {batch.independent_test}
+      </p>
+      <p>Claim Support：{batch.claim_support.scope}</p>
+      <p>
+        {Object.entries(batch.claim_support.counts ?? {})
+          .map(([name, value]) => `${name} ${value}`)
+          .join(" · ") || "MISSING"}
+        {" · 分母 "}
+        {batch.claim_support.denominator ?? "MISSING"}
+        {" · 不具备可比较的正式语义支持率"}
+      </p>
+      <p className="quality-release">Release {batch.release}</p>
+    </article>
+  );
+}
+
+export function QualityWorkspace({ data }: { data: Quality }) {
+  const [batchId, setBatchId] = useState(
+    data.batches.find((batch) => batch.id === "quality50")?.id ??
+      data.batches[0]?.id ??
+      "",
+  );
+  const [taskId, setTaskId] = useState("");
+  const [comparisonId, setComparisonId] = useState(
+    data.comparisons[0]?.id ?? "",
+  );
+  const [verdict, setVerdict] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<(typeof tabs)[number][0]>("answer");
+  const batch =
+    data.batches.find((item) => item.id === batchId) ?? data.batches[0];
+  const task =
+    batch?.tasks.find((item) => item.id === taskId) ?? batch?.tasks[0];
+  const comparison =
+    data.comparisons.find((item) => item.id === comparisonId) ??
+    data.comparisons[0];
+  const baseline = data.batches.find(
+    (item) => item.id === comparison?.baseline_id,
+  );
+  const candidate = data.batches.find(
+    (item) => item.id === comparison?.candidate_id,
+  );
+  const detail = useQuery({
+    queryKey: [
+      "evaluation-quality-task",
+      batch?.id,
+      task?.id,
+      task?.detail.sha256,
+    ],
+    enabled: Boolean(batch && task),
+    queryFn: async () =>
+      unwrap(
+        await api.GET(
+          "/v1/evaluation-workspace/quality-batches/{batch_id}/tasks/{task_id}",
+          {
+            params: { path: { batch_id: batch!.id, task_id: task!.id } },
+          },
+        ),
+      ),
+  });
+  const filtered =
+    batch?.tasks.filter(
+      (item) =>
+        (verdict === "ALL" || item.verdict === verdict) &&
+        `${item.id} ${item.case_id}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+    ) ?? [];
+
+  function choose(selectedBatch: Batch, selectedTask: Task) {
+    setBatchId(selectedBatch.id);
+    setTaskId(selectedTask.id);
+    setTab("answer");
+    setVerdict("ALL");
+    setSearch("");
+  }
+
+  function caseLinks(caseId: string) {
+    return [baseline, candidate].map((member) => {
+      const item = member?.tasks.find((row) => row.case_id === caseId);
+      return member && item ? (
+        <button key={member.id} onClick={() => choose(member, item)}>
+          {member.id} · {item.verdict} · {caseId}
+        </button>
+      ) : null;
+    });
+  }
+
+  if (!batch) return <p>未导入真实质量批次；没有构造评测结果。</p>;
+
+  return (
+    <section className="quality-workspace" aria-label="真实质量闭环">
+      <header>
+        <p className="eyebrow">SAVED PRODUCT RUNS · DEVELOPMENT / REGRESSION</p>
+        <h2>真实答案质量与候选对比</h2>
+        <p>
+          原始 Run 与历史评分只读。AI_PROVISIONAL 为非盲开发预审；单例 Owner
+          决定单独显示，未补全 Human 或独立 Test。
+        </p>
+      </header>
+      <div className="quality-filters">
+        <label>
+          质量评测批次
+          <select
+            aria-label="质量评测批次"
+            value={batch.id}
+            onChange={(event) => {
+              setBatchId(event.target.value);
+              setTaskId("");
+              setVerdict("ALL");
+              setSearch("");
+              setTab("answer");
+            }}
+          >
+            {data.batches.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.id} · {scope(item)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          保存的候选对比
+          <select
+            aria-label="保存的候选对比"
+            value={comparison?.id ?? ""}
+            onChange={(event) => setComparisonId(event.target.value)}
+          >
+            {data.comparisons.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.baseline_id} vs {item.candidate_id}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {comparison && (
+        <article className="quality-comparison" aria-label="质量候选对比">
+          <h3>
+            {comparison.baseline_id} vs {comparison.candidate_id}
+          </h3>
+          <p>
+            {comparison.comparison_kind} · 描述性比较{" "}
+            {String(comparison.comparable)} · 因果可比{" "}
+            {String(comparison.causal_comparable)}
+          </p>
+          <div className="quality-comparison-cards">
+            {baseline && <BatchSummary batch={baseline} />}
+            {candidate && <BatchSummary batch={candidate} />}
+          </div>
+          <p>
+            完整 PASS 变化 {signed(comparison.task_pass_delta)} · 必要方面 PASS
+            变化 {signed(comparison.aspect_pass_delta)} · 合法终态变化{" "}
+            {signed(comparison.legal_terminal_delta)}
+          </p>
+          <p className="quality-decision">晋级决定：{comparison.decision}</p>
+          {comparison.decision === "REJECTED" && (
+            <p>本次拒绝晋级，保留 {comparison.baseline_id} 基线。</p>
+          )}
+          <ul>
+            {comparison.reasons.map((reason, index) => (
+              <li key={index}>
+                {comparisonReasons[reason] ?? reason}
+                <small className="quality-reason-code">
+                  {comparisonReasons[reason] ? reason : ""}
+                </small>
+              </li>
+            ))}
+          </ul>
+          <div className="quality-delta-grid">
+            <section aria-label="新增 PASS 任务">
+              <h4>新增 PASS（{comparison.new_pass.length}）</h4>
+              {comparison.new_pass.map((id) => (
+                <div className="quality-case-links" key={id}>
+                  {caseLinks(id)}
+                </div>
+              ))}
+              {!comparison.new_pass.length && <p>无已记录新增 PASS。</p>}
+            </section>
+            <section aria-label="失去 PASS 任务">
+              <h4>失去 PASS（{comparison.lost_pass.length}）</h4>
+              {comparison.lost_pass.map((id) => (
+                <div className="quality-case-links" key={id}>
+                  {caseLinks(id)}
+                </div>
+              ))}
+              {!comparison.lost_pass.length && <p>无已记录失去 PASS。</p>}
+            </section>
+          </div>
+        </article>
+      )}
+      <BatchSummary batch={batch} />
+      <div className="quality-filters">
+        <label>
+          完整任务判定
+          <select
+            aria-label="完整任务判定"
+            value={verdict}
+            onChange={(event) => setVerdict(event.target.value)}
+          >
+            {["ALL", "PASS", "PARTIAL", "FAIL", "UNSURE", "NOT_ASSESSED"].map(
+              (value) => (
+                <option key={value} value={value}>
+                  {value === "ALL" ? "全部判定" : value}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+        <label>
+          质量任务搜索
+          <input
+            aria-label="质量任务搜索"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="任务 ID / case ID"
+          />
+        </label>
+      </div>
+      <div className="quality-columns">
+        <aside aria-label="质量任务列表">
+          <h3>
+            {batch.id} · {filtered.length}/{batch.planned} 项
+          </h3>
+          <div className="quality-task-list">
+            {filtered.map((item) => (
+              <button
+                key={item.id}
+                className={task?.id === item.id ? "selected" : ""}
+                onClick={() => choose(batch, item)}
+              >
+                <strong>{item.case_id}</strong>
+                <span>
+                  {item.verdict} · {item.runtime_status}
+                </span>
+                <small>合法终态 {item.legal_terminal ? "YES" : "NO"}</small>
+              </button>
+            ))}
+          </div>
+          {!filtered.length && <p>当前筛选无任务；完整批次分母不变。</p>}
+        </aside>
+        <article aria-label="质量任务详情">
+          {task && (
+            <>
+              <p className="eyebrow">
+                {batch.id} · {task.verdict} · {task.runtime_status}
+              </p>
+              <h3>{task.case_id}</h3>
+            </>
+          )}
+          {detail.isPending && <p>正在读取绑定的真实答案与 Trace…</p>}
+          {detail.error && (
+            <p role="alert">
+              {message(detail.error)}；没有用其他 Run 的内容替代。
+            </p>
+          )}
+          {detail.data && (
+            <>
+              <p>{detail.data.question}</p>
+              <div
+                className="quality-tabs"
+                role="tablist"
+                aria-label="质量任务材料"
+              >
+                {tabs.map(([key, label]) => (
+                  <button
+                    key={key}
+                    role="tab"
+                    aria-selected={tab === key}
+                    onClick={() => setTab(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div role="tabpanel">
+                {tab === "answer" && (
+                  <>
+                    <h4>实际最终答案</h4>
+                    <pre className="quality-answer">
+                      {detail.data.actual_answer ??
+                        "MISSING · 未产生可接受的最终答案"}
+                    </pre>
+                    <h4>必要方面</h4>
+                    {detail.data.aspects.map((aspect) => (
+                      <section className="quality-aspect" key={aspect.id}>
+                        <p>
+                          <strong>
+                            {aspect.id} · {aspect.status}
+                          </strong>
+                        </p>
+                        <p>{aspect.text}</p>
+                        <p>{aspect.reason}</p>
+                      </section>
+                    ))}
+                    {!detail.data.aspects.length && (
+                      <p>必要方面评估 MISSING。</p>
+                    )}
+                    <p>{detail.data.reason}</p>
+                    {task && (
+                      <div
+                        className="quality-case-links"
+                        aria-label="同题两版实际答案"
+                      >
+                        {caseLinks(task.case_id)}
+                      </div>
+                    )}
+                  </>
+                )}
+                {tab === "evidence" && (
+                  <>
+                    <p>
+                      实际 Generation Context /
+                      引用材料保留不可变版本和精确范围；引用有效不代表语义支持。
+                    </p>
+                    {detail.data.evidence.map((item, index) => (
+                      <details
+                        key={`${item.label}-${item.evidence_id}-${index}`}
+                        open
+                      >
+                        <summary>
+                          {item.label} ·{" "}
+                          {item.filename ?? item.source_version ?? "MISSING"}
+                        </summary>
+                        <p>
+                          Evidence <code>{item.evidence_id}</code>
+                        </p>
+                        <p>
+                          DocumentVersion{" "}
+                          <code>{item.document_version_id}</code> · Source{" "}
+                          {item.source_version ?? "MISSING"}
+                        </p>
+                        <p>
+                          {item.block_id} [{item.start}:{item.end}]
+                        </p>
+                        <pre>{item.quote}</pre>
+                        <code>{item.sha256}</code>
+                      </details>
+                    ))}
+                    {!detail.data.evidence.length && (
+                      <p>没有可用的实际 Evidence；保留缺失。</p>
+                    )}
+                  </>
+                )}
+                {tab === "trace" && (
+                  <>
+                    <h4>最早可证实的失败环节</h4>
+                    <p>
+                      {detail.data.earliest_failure ??
+                        "MISSING · 未形成逐阶段责任判定"}
+                    </p>
+                    <p>{detail.data.reason}</p>
+                    {detail.data.trace.map((stage, index) => (
+                      <details key={`${stage.stage}-${index}`}>
+                        <summary>{stage.stage}</summary>
+                        <pre>{stage.payload_json}</pre>
+                        <code>{stage.sha256}</code>
+                      </details>
+                    ))}
+                    {!detail.data.trace.length && (
+                      <p>关键 Trace MISSING；没有补造工具或检索轨迹。</p>
+                    )}
+                  </>
+                )}
+                {tab === "inputs" && (
+                  <>
+                    <h4>实际产品输入</h4>
+                    <pre>{detail.data.actual_input_json}</pre>
+                    <h4>实际 Generation Context</h4>
+                    <pre>{detail.data.actual_context_json}</pre>
+                    <h4>实际历史</h4>
+                    <pre>{detail.data.history_json}</pre>
+                  </>
+                )}
+                {tab === "identity" && (
+                  <>
+                    <p>
+                      Human {batch.human_status} · Judge {batch.judge_status} ·
+                      独立 Test {batch.independent_test} · Release{" "}
+                      {batch.release}
+                    </p>
+                    <dl className="quality-identities">
+                      <dt>评分版本</dt>
+                      <dd>{batch.score_version ?? "MISSING"}</dd>
+                      <dt>源码</dt>
+                      <dd>{batch.source_heads.join(" / ") || "MISSING"}</dd>
+                      <dt>模型</dt>
+                      <dd>{batch.model_identity ?? "MISSING"}</dd>
+                      <dt>运行配置</dt>
+                      <dd>{batch.configuration_identity ?? "MISSING"}</dd>
+                      <dt>Gold</dt>
+                      <dd>{batch.gold_identity ?? "MISSING"}</dd>
+                      <dt>Dataset</dt>
+                      <dd>{batch.dataset_identity ?? "MISSING"}</dd>
+                      <dt>原始评估</dt>
+                      <dd>
+                        {batch.assessment.id}@{batch.assessment.version} ·{" "}
+                        {batch.assessment.sha256}
+                      </dd>
+                      <dt>当前详情</dt>
+                      <dd>
+                        {task?.detail.id}@{task?.detail.version} ·{" "}
+                        {task?.detail.sha256}
+                      </dd>
+                      <dt>Core ScoreRevision</dt>
+                      <dd>
+                        {detail.data.core_score
+                          ? `${detail.data.core_score.id}@${detail.data.core_score.version} · ${detail.data.core_score.sha256}`
+                          : "MISSING"}
+                      </dd>
+                    </dl>
+                    <h4>Evaluation Core 评分向量</h4>
+                    <p>
+                      规则计分与人工语义计分分别保留；Human MISSING
+                      不提升为正式答案认证。
+                    </p>
+                    <div className="eval-table-wrap">
+                      <table aria-label="Core 评分向量">
+                        <thead>
+                          <tr>
+                            <th>Metric / Revision</th>
+                            <th>状态</th>
+                            <th>值</th>
+                            <th>分母</th>
+                            <th>方法</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(detail.data.core_scores ?? []).map((score) => (
+                            <tr key={`${score.metric_id}@${score.revision}`}>
+                              <td>
+                                {score.metric_id}@{score.revision}
+                                <small>{score.reason}</small>
+                              </td>
+                              <td>{score.status}</td>
+                              <td>{score.value ?? "MISSING"}</td>
+                              <td>{score.denominator ?? "MISSING"}</td>
+                              <td>{score.method}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {!detail.data.core_scores?.length && (
+                      <p>Core 评分向量 MISSING。</p>
+                    )}
+                    <h4>单例 Owner 决定 · 与原 AI 评分分开保存</h4>
+                    <pre>
+                      {detail.data.owner_decisions_json ??
+                        "无本任务实际 Owner 决定；Human PENDING"}
+                    </pre>
+                  </>
+                )}
+              </div>
+              <h4>评估限制与缺失</h4>
+              <ul>
+                {detail.data.limitations.map((limitation, index) => (
+                  <li key={index}>{limitation}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </article>
+      </div>
+    </section>
+  );
+}

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, message, unwrap } from "./api";
 import type { components } from "./generated/api";
 import { DevelopmentDiagnostics } from "./development-diagnostics";
+import { QualityWorkspace } from "./quality-workspace";
 import "./evaluation-workspace.css";
 
 type Task = components["schemas"]["TaskView"];
@@ -30,6 +31,13 @@ export function EvaluationWorkspace() {
       </section>
     );
   const data = query.data;
+  if (data.quality)
+    return (
+      <section className="eval-workspace">
+        <h1>Evaluation Workspace</h1>
+        <QualityWorkspace data={data.quality} />
+      </section>
+    );
   const tasks = data.tasks.filter(
     (task) =>
       (kind === "ALL" || task.kind === kind) &&

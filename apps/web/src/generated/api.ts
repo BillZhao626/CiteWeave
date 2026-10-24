@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/evaluation-workspace/quality-batches/{batch_id}/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluation Quality Task */
+        get: operations["evaluation_quality_task_v1_evaluation_workspace_quality_batches__batch_id__tasks__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -2912,6 +2929,262 @@ export interface components {
             /** Retired Entries */
             retired_entries: number | null;
         };
+        /** QualityAspectView */
+        QualityAspectView: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PASS" | "PARTIAL" | "FAIL" | "UNSURE" | "MISSING";
+            /** Reason */
+            reason: string;
+        };
+        /** QualityBatchView */
+        QualityBatchView: {
+            /** Id */
+            id: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "FULL_COHORT" | "PARTIAL_EXPERIMENT";
+            assessment: components["schemas"]["ArtifactRef"];
+            /**
+             * Source Heads
+             * @default []
+             */
+            source_heads: string[];
+            /** Score Version */
+            score_version?: string | null;
+            /** Model Identity */
+            model_identity?: string | null;
+            /** Configuration Identity */
+            configuration_identity?: string | null;
+            /** Gold Identity */
+            gold_identity?: string | null;
+            /** Dataset Identity */
+            dataset_identity?: string | null;
+            /** Planned */
+            planned: number;
+            /** Task Counts */
+            task_counts: {
+                [key: string]: number;
+            };
+            /** Aspect Counts */
+            aspect_counts: {
+                [key: string]: number;
+            };
+            /** Aspect Denominator */
+            aspect_denominator: number;
+            /** Legal Terminals */
+            legal_terminals: number;
+            /** Final Answers */
+            final_answers: number;
+            /** Missing Assessments */
+            missing_assessments: number;
+            /**
+             * Human Status
+             * @default HUMAN_PENDING
+             */
+            human_status: string;
+            /**
+             * Judge Status
+             * @default NOT_RUN
+             */
+            judge_status: string;
+            /**
+             * Independent Test
+             * @default NOT_RUN
+             * @constant
+             */
+            independent_test: "NOT_RUN";
+            /**
+             * Release
+             * @default NO_GO
+             * @constant
+             */
+            release: "NO_GO";
+            /**
+             * Assessment Origin
+             * @default AI_PROVISIONAL
+             * @constant
+             */
+            assessment_origin: "AI_PROVISIONAL";
+            claim_support: components["schemas"]["QualityClaimSupport"];
+            /** Serious Error Count */
+            serious_error_count?: number | null;
+            /** Tasks */
+            tasks: components["schemas"]["QualityTaskIndex"][];
+        };
+        /** QualityClaimSupport */
+        QualityClaimSupport: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
+            /** Denominator */
+            denominator?: number | null;
+            /** Scope */
+            scope: string;
+            /**
+             * Comparable
+             * @default false
+             * @constant
+             */
+            comparable: false;
+        };
+        /** QualityComparisonView */
+        QualityComparisonView: {
+            /** Id */
+            id: string;
+            /** Baseline Id */
+            baseline_id: string;
+            /** Candidate Id */
+            candidate_id: string;
+            /** Comparison Kind */
+            comparison_kind: string;
+            /** Comparable */
+            comparable: boolean;
+            /** Causal Comparable */
+            causal_comparable: boolean;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * New Pass
+             * @default []
+             */
+            new_pass: string[];
+            /**
+             * Lost Pass
+             * @default []
+             */
+            lost_pass: string[];
+            /** Task Pass Delta */
+            task_pass_delta?: number | null;
+            /** Aspect Pass Delta */
+            aspect_pass_delta?: number | null;
+            /** Legal Terminal Delta */
+            legal_terminal_delta?: number | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "REJECTED" | "NOT_ELIGIBLE" | "REVIEW_REQUIRED";
+        };
+        /** QualityEvidenceView */
+        QualityEvidenceView: {
+            /** Label */
+            label: string;
+            /** Evidence Id */
+            evidence_id: string;
+            /** Document Version Id */
+            document_version_id: string;
+            /** Source Version */
+            source_version?: string | null;
+            /** Filename */
+            filename?: string | null;
+            /** Block Id */
+            block_id: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Quote */
+            quote: string;
+            /** Sha256 */
+            sha256: string;
+        };
+        /** QualityTaskDetail */
+        QualityTaskDetail: {
+            /** Id */
+            id: string;
+            /** Batch Id */
+            batch_id: string;
+            /** Case Id */
+            case_id: string;
+            /** Question */
+            question: string;
+            /**
+             * History Json
+             * @default []
+             */
+            history_json: string;
+            /** Actual Answer */
+            actual_answer?: string | null;
+            /** Aspects */
+            aspects: components["schemas"]["QualityAspectView"][];
+            /** Evidence */
+            evidence: components["schemas"]["QualityEvidenceView"][];
+            /**
+             * Actual Context Json
+             * @default null
+             */
+            actual_context_json: string;
+            /**
+             * Actual Input Json
+             * @default null
+             */
+            actual_input_json: string;
+            /** Trace */
+            trace: components["schemas"]["QualityTraceView"][];
+            /** Earliest Failure */
+            earliest_failure?: string | null;
+            /** Reason */
+            reason: string;
+            /** Owner Decisions Json */
+            owner_decisions_json?: string | null;
+            core_score?: components["schemas"]["ArtifactRef"] | null;
+            /**
+             * Core Scores
+             * @default []
+             */
+            core_scores: components["schemas"]["Score"][];
+            /**
+             * Limitations
+             * @default []
+             */
+            limitations: string[];
+        };
+        /** QualityTaskIndex */
+        QualityTaskIndex: {
+            /** Id */
+            id: string;
+            /** Case Id */
+            case_id: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PASS" | "PARTIAL" | "FAIL" | "UNSURE" | "NOT_ASSESSED";
+            /** Runtime Status */
+            runtime_status: string;
+            /** Legal Terminal */
+            legal_terminal: boolean;
+            detail: components["schemas"]["ArtifactRef"];
+        };
+        /** QualityTraceView */
+        QualityTraceView: {
+            /** Stage */
+            stage: string;
+            /** Payload Json */
+            payload_json: string;
+            /** Sha256 */
+            sha256: string;
+        };
+        /** QualityWorkspaceView */
+        QualityWorkspaceView: {
+            /** Batches */
+            batches: components["schemas"]["QualityBatchView"][];
+            /**
+             * Comparisons
+             * @default []
+             */
+            comparisons: components["schemas"]["QualityComparisonView"][];
+        };
         /** QueryCreate */
         QueryCreate: {
             /**
@@ -3774,6 +4047,7 @@ export interface components {
              * @default []
              */
             campaigns: components["schemas"]["CampaignView"][];
+            quality?: components["schemas"]["QualityWorkspaceView"] | null;
         };
     };
     responses: never;
@@ -3897,6 +4171,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceSnapshot"];
+                };
+            };
+        };
+    };
+    evaluation_quality_task_v1_evaluation_workspace_quality_batches__batch_id__tasks__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityTaskDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

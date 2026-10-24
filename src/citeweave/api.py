@@ -124,6 +124,22 @@ def create_app(
             code = str(exc)
             raise HTTPException(404 if code == "evaluation_workspace_scope_mismatch" else 503, code) from None
 
+    from citeweave.evaluation.foundation.quality_workspace import QualityTaskDetail, read_quality_detail
+
+    @app.get(
+        "/v1/evaluation-workspace/quality-batches/{batch_id}/tasks/{task_id}",
+        response_model=QualityTaskDetail,
+    )
+    def evaluation_quality_task(batch_id: str, task_id: str, workspace=Depends(principal)):
+        try:
+            return read_quality_detail(
+                evaluation_root or settings().evaluation_workspace_root, workspace, batch_id, task_id
+            )
+        except ValueError as exc:
+            code = str(exc)
+            missing = code in {"evaluation_workspace_scope_mismatch", "evaluation_quality_not_found"}
+            raise HTTPException(404 if missing else 503, code) from None
+
     @app.middleware("http")
     async def identity(request, call_next):
         request.state.request_id = str(uuid4())

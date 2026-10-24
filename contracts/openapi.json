@@ -174,6 +174,59 @@
         ]
       }
     },
+    "/v1/evaluation-workspace/quality-batches/{batch_id}/tasks/{task_id}": {
+      "get": {
+        "summary": "Evaluation Quality Task",
+        "operationId": "evaluation_quality_task_v1_evaluation_workspace_quality_batches__batch_id__tasks__task_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityTaskDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "summary": "Live",
@@ -8189,6 +8242,733 @@
         ],
         "title": "PublishedStateSummary"
       },
+      "QualityAspectView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 32000,
+            "title": "Text"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "PARTIAL",
+              "FAIL",
+              "UNSURE",
+              "MISSING"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 32000,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "status",
+          "reason"
+        ],
+        "title": "QualityAspectView"
+      },
+      "QualityBatchView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Id"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "FULL_COHORT",
+              "PARTIAL_EXPERIMENT"
+            ],
+            "title": "Scope"
+          },
+          "assessment": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "source_heads": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Heads",
+            "default": []
+          },
+          "score_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Version"
+          },
+          "model_identity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Identity"
+          },
+          "configuration_identity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Configuration Identity"
+          },
+          "gold_identity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gold Identity"
+          },
+          "dataset_identity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Identity"
+          },
+          "planned": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Planned"
+          },
+          "task_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Task Counts"
+          },
+          "aspect_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Aspect Counts"
+          },
+          "aspect_denominator": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Aspect Denominator"
+          },
+          "legal_terminals": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Legal Terminals"
+          },
+          "final_answers": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Final Answers"
+          },
+          "missing_assessments": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Missing Assessments"
+          },
+          "human_status": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Human Status",
+            "default": "HUMAN_PENDING"
+          },
+          "judge_status": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Judge Status",
+            "default": "NOT_RUN"
+          },
+          "independent_test": {
+            "type": "string",
+            "const": "NOT_RUN",
+            "title": "Independent Test",
+            "default": "NOT_RUN"
+          },
+          "release": {
+            "type": "string",
+            "const": "NO_GO",
+            "title": "Release",
+            "default": "NO_GO"
+          },
+          "assessment_origin": {
+            "type": "string",
+            "const": "AI_PROVISIONAL",
+            "title": "Assessment Origin",
+            "default": "AI_PROVISIONAL"
+          },
+          "claim_support": {
+            "$ref": "#/components/schemas/QualityClaimSupport"
+          },
+          "serious_error_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serious Error Count"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/QualityTaskIndex"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Tasks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "scope",
+          "assessment",
+          "planned",
+          "task_counts",
+          "aspect_counts",
+          "aspect_denominator",
+          "legal_terminals",
+          "final_answers",
+          "missing_assessments",
+          "claim_support",
+          "tasks"
+        ],
+        "title": "QualityBatchView"
+      },
+      "QualityClaimSupport": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
+          },
+          "scope": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Scope"
+          },
+          "comparable": {
+            "type": "boolean",
+            "const": false,
+            "title": "Comparable",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "title": "QualityClaimSupport"
+      },
+      "QualityComparisonView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "baseline_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Baseline Id"
+          },
+          "candidate_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Candidate Id"
+          },
+          "comparison_kind": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Comparison Kind"
+          },
+          "comparable": {
+            "type": "boolean",
+            "title": "Comparable"
+          },
+          "causal_comparable": {
+            "type": "boolean",
+            "title": "Causal Comparable"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "new_pass": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "New Pass",
+            "default": []
+          },
+          "lost_pass": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lost Pass",
+            "default": []
+          },
+          "task_pass_delta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Pass Delta"
+          },
+          "aspect_pass_delta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aspect Pass Delta"
+          },
+          "legal_terminal_delta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legal Terminal Delta"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "REJECTED",
+              "NOT_ELIGIBLE",
+              "REVIEW_REQUIRED"
+            ],
+            "title": "Decision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "baseline_id",
+          "candidate_id",
+          "comparison_kind",
+          "comparable",
+          "causal_comparable",
+          "reasons",
+          "decision"
+        ],
+        "title": "QualityComparisonView"
+      },
+      "QualityEvidenceView": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Label"
+          },
+          "evidence_id": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Evidence Id"
+          },
+          "document_version_id": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Document Version Id"
+          },
+          "source_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Version"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "block_id": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Block Id"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "End"
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 262144,
+            "title": "Quote"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "evidence_id",
+          "document_version_id",
+          "block_id",
+          "start",
+          "end",
+          "quote",
+          "sha256"
+        ],
+        "title": "QualityEvidenceView"
+      },
+      "QualityTaskDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Id"
+          },
+          "batch_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Batch Id"
+          },
+          "case_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Case Id"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 65536,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "history_json": {
+            "type": "string",
+            "maxLength": 1000000,
+            "title": "History Json",
+            "default": "[]"
+          },
+          "actual_answer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Answer"
+          },
+          "aspects": {
+            "items": {
+              "$ref": "#/components/schemas/QualityAspectView"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Aspects"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/QualityEvidenceView"
+            },
+            "type": "array",
+            "maxItems": 4000,
+            "title": "Evidence"
+          },
+          "actual_context_json": {
+            "type": "string",
+            "maxLength": 8000000,
+            "title": "Actual Context Json",
+            "default": "null"
+          },
+          "actual_input_json": {
+            "type": "string",
+            "maxLength": 8000000,
+            "title": "Actual Input Json",
+            "default": "null"
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/QualityTraceView"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Trace"
+          },
+          "earliest_failure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest Failure"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 32000,
+            "title": "Reason"
+          },
+          "owner_decisions_json": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Decisions Json"
+          },
+          "core_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "core_scores": {
+            "items": {
+              "$ref": "#/components/schemas/Score"
+            },
+            "type": "array",
+            "title": "Core Scores",
+            "default": []
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "batch_id",
+          "case_id",
+          "question",
+          "aspects",
+          "evidence",
+          "trace",
+          "reason"
+        ],
+        "title": "QualityTaskDetail"
+      },
+      "QualityTaskIndex": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Id"
+          },
+          "case_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Case Id"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "PARTIAL",
+              "FAIL",
+              "UNSURE",
+              "NOT_ASSESSED"
+            ],
+            "title": "Verdict"
+          },
+          "runtime_status": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Runtime Status"
+          },
+          "legal_terminal": {
+            "type": "boolean",
+            "title": "Legal Terminal"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "case_id",
+          "verdict",
+          "runtime_status",
+          "legal_terminal",
+          "detail"
+        ],
+        "title": "QualityTaskIndex"
+      },
+      "QualityTraceView": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Stage"
+          },
+          "payload_json": {
+            "type": "string",
+            "maxLength": 8000000,
+            "title": "Payload Json"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage",
+          "payload_json",
+          "sha256"
+        ],
+        "title": "QualityTraceView"
+      },
+      "QualityWorkspaceView": {
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/QualityBatchView"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Batches"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/QualityComparisonView"
+            },
+            "type": "array",
+            "title": "Comparisons",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "batches"
+        ],
+        "title": "QualityWorkspaceView"
+      },
       "QueryCreate": {
         "properties": {
           "kb_id": {
@@ -10618,6 +11398,16 @@
             "type": "array",
             "title": "Campaigns",
             "default": []
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualityWorkspaceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,

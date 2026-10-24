@@ -1,5 +1,34 @@
 # Evaluation Core v1.0 — 操作入口
 
+## 真实质量批次（2026-10-24 本地接入）
+
+同一 `/evaluation-workspace` 现在可选择保存的 quality42、quality50 与局部
+quality54，查看完整任务、必要方面、合法终态、缺失、同题两版实际答案、引用、
+实际 Context 和 Trace。quality50 虽从15/33增至16/33，但方面75/96降至72/96、
+合法终态33/33降至32/33，因此拒绝晋级。描述性比较不证明单一代码因果。
+
+导入只读取本机原始收据，独立保存 Core 输入与 ScoreRevision。正式语义分仍为
+HUMAN MISSING；历史 AI_PROVISIONAL 与 MSS 的单例 Owner 决定分别展示。局部7题
+不会拼入完整33题；无最终答案的任务保留缺失和分母。此功能不调用 Provider。
+
+```powershell
+.venv/Scripts/python.exe scripts/evaluation_quality_workspace.py --archive .runtime/evaluation/release-quality-20261017 --output .runtime/evaluation/e3/my-quality-view-01
+# 已显式设置本机 CW_TEST_POSTGRES_ADMIN_URL 后，复用自有 UUID 库启动器：
+.venv/Scripts/python.exe scripts/evaluation_workspace_server.py --projection .runtime/evaluation/e3/my-quality-view-01 --output .runtime/evaluation/e3/my-quality-session-01 --port 15203 --duration 600
+```
+
+输出目录必须全新；原始资料不存在时拒绝导入，不能用合成数据替代真实验收。
+使用原有访问令牌登录。只允许登录写入，原始归档不通过 HTTP 公开。
+新详情接口仍验证认证、workspace、索引、文件字节 SHA 和内部任务身份。
+启动前保存 `database-owner.json`（仅 name/OID/marker）。提前停止时在该会话输出目录
+创建 `stop-requested` 文件，等待进程自然退出并核对 `server-receipt.json` 的 REMOVED。
+OS 强杀可能跳过清理；不可仅凭库名删除。验收记录保留首个强制结束会话的残留观察。
+OpenAPI 为类型源；更改后运行 `scripts/export_openapi.py` 和前端 `generate:api`。
+独立浏览器用例是 `playwright.quality.config.ts`，与历史 E2 的固定68回合用例分开。
+设计、不可比较边界与回退见 [ADR0107](adr/0107-archived-product-runs-in-evaluation-workspace.md)。
+
+以下为保留的 E0–E5 原有操作与审核流程。
+
 平台入口为现有 React 的 `/evaluation-workspace`，后端 `GET /v1/evaluation-workspace`。需要配置的本地冻结投影和原有访问令牌，API 不提供原始目录或 Provider 请求下载。没有评测写 API；Human/Judge 审核通过本地绑定版本的 CLI 导入，再发布一个新只读投影。
 
 ## 一次完整操作
@@ -35,7 +64,7 @@ docker start citeweave-m0-postgres-1
 .venv/Scripts/python.exe scripts/evaluation_workspace_server.py --projection .runtime/evaluation/e3/my-regression-01 --output .runtime/evaluation/e3/my-workspace-session-01 --port 15203 --duration 600
 ```
 
-在本机浏览器打开 `http://127.0.0.1:15203/evaluation-workspace`，使用已有访问令牌登录。不要把令牌写入文档、命令日志或截图。默认600秒退出，可 Ctrl+C 提前停止，最大3600秒；结束后删除且仅删除该启动器拥有的 UUID 数据库，保存 server-receipt。PostgreSQL 的启动/停止仍由操作者管理；若原来停止，使用结束后停止同一个项目容器。Qdrant、Redis、Worker、模型均不需要启动。
+在本机浏览器打开 `http://127.0.0.1:15203/evaluation-workspace`，使用已有访问令牌登录。不要把令牌写入文档、命令日志或截图。默认600秒退出，最大3600秒；提前停止使用输出目录中的 `stop-requested` 哨兵，结束后删除且仅删除该启动器拥有的 UUID 数据库，保存 server-receipt。PostgreSQL 的启动/停止仍由操作者管理；若原来停止，使用结束后停止同一个项目容器。Qdrant、Redis、Worker、模型均不需要启动。
 
 已有适当业务环境也可配置 `CW_EVALUATION_WORKSPACE_ROOT`；这是显式选中一个 workspace.json，不是扫描忽略目录。原始 source/quote 审核应在本地 Gold HTML/JSON 包完成。
 

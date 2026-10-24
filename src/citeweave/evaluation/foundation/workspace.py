@@ -14,6 +14,7 @@ from citeweave.evaluation.foundation.development_projection import (
     DevelopmentJudgeView,
 )
 from citeweave.evaluation.foundation.expert_projection import AnswerReviewView, CampaignView, ExpertReviewView
+from citeweave.evaluation.foundation.quality_workspace import QualityWorkspaceView
 
 
 class EvidenceView(Contract):
@@ -131,6 +132,7 @@ class WorkspaceSnapshot(Contract):
     provider_calls_this_run: Literal[0] = 0
     metrics: tuple[MetricDefinition, ...] = ()
     campaigns: tuple[CampaignView, ...] = ()
+    quality: QualityWorkspaceView | None = None
 
 
 def read_snapshot(root: Path | None, workspace: UUID):

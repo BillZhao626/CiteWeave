@@ -204,6 +204,125 @@ def test_required_source_candidate_reuses_only_existing_strict_superset_fit():
         is SupersetBoundedClosureTools.fit_observed_superset
     )
     assert not getattr(GuidedBoundedClosureTools, "observed_superset_fit", False)
+    assert RequiredEvidenceClosureTools.tool_revision == "source-bound-required-evidence-v3"
+    assert RequiredEvidenceClosureTools.acquisition_revision == "declared-need-before-continuation-v1"
+
+
+def pending_source_fixture():
+    obj, c = tools()
+    other = next(v for v in obj.scope.version_ids if v != c.document_version_id)
+    obj.inventory.add(str(other), "another-original.pdf", "b" * 64)
+    obj.inventory.evidence[c.label] = (str(c.evidence_id), str(c.document_version_id), "c" * 64)
+    obj.evidence_needs = {
+        "N1": dict(
+            id="N1",
+            user_excerpt="协议甲关闭",
+            source_ref="S1",
+            document_version_id=str(c.document_version_id),
+        ),
+        "N2": dict(id="N2", user_excerpt="协议乙接收", source_ref=None, document_version_id=None),
+    }
+    obj.receipts = [
+        dict(
+            proposal={},
+            result=dict(
+                call_id="actual-fixture-read",
+                tool="read_evidence_span",
+                status="OK",
+                data=dict(evidence=[excerpt(c)], evidence_need=obj.evidence_needs["N1"]),
+            ),
+        )
+    ]
+    obj.visible_labels = {c.label}
+    return obj, c, other
+
+
+def test_pending_declared_need_precedes_current_source_continuation_without_binding_it(monkeypatch):
+    from citeweave.agent_acquisition import ContinuationOpportunity
+
+    obj, c, other = pending_source_fixture()
+    before = copy.deepcopy((obj.receipts, obj.evidence_needs, obj.inventory.sources))
+    monkeypatch.setattr(
+        ContinuationOpportunity,
+        "acquisition_feedback",
+        lambda *a, **k: pytest.fail("same-source continuation must not consume this opportunity"),
+    )
+    value = obj.acquisition_feedback(
+        "unfinished current source [E1]", step=1, decisions_remaining=2, tools_remaining=4
+    )
+    assert value["kind"] == "DECLARED_NEED_ACQUISITION_PRIORITY"
+    assert value["pending_needs"] == [obj.evidence_needs["N2"]]
+    assert value["source_candidates"][0]["source_ref"] == "S2"
+    assert value["source_candidates"][0]["document_version_id"] == str(other)
+    assert value["source_candidates"][0]["actual_observed_atom_count"] == 0
+    assert value["source_candidates"][0]["actual_read_atom_count"] == 0
+    assert value["semantic_completeness"] == "NOT_ASSESSED" and value["extra_decisions_or_tools"] == 0
+    assert "suggested_read" not in value  # No invented anchor or preselected native action.
+    assert (obj.receipts, obj.evidence_needs, obj.inventory.sources) == before
+    assert obj.evidence_needs["N2"]["document_version_id"] is None
+    assert obj.acquisition_feedback("again", step=1, decisions_remaining=2, tools_remaining=4) is None
+
+
+@pytest.mark.parametrize("decisions,remaining", [(1, 4), (2, 0)])
+def test_pending_need_never_extends_final_slot_or_exhausted_tool_budget(monkeypatch, decisions, remaining):
+    from citeweave.agent_acquisition import ContinuationOpportunity
+
+    obj, _, _ = pending_source_fixture()
+    monkeypatch.setattr(
+        ContinuationOpportunity, "acquisition_feedback", lambda *a, **k: pytest.fail("no recovery is legal")
+    )
+    assert (
+        obj.acquisition_feedback("[E1]", step=2, decisions_remaining=decisions, tools_remaining=remaining)
+        is None
+    )
+    assert not getattr(obj, "guidance_offered", False)
+
+
+def test_available_source_does_not_create_an_undeclared_need_or_suppress_ordinary_continuation(monkeypatch):
+    from citeweave.agent_acquisition import ContinuationOpportunity
+
+    obj, _, _ = pending_source_fixture()
+    obj.evidence_needs.pop("N2")
+    fallback = dict(kind="existing-continuation-fixture")
+    calls = []
+    monkeypatch.setattr(
+        ContinuationOpportunity, "acquisition_feedback", lambda *a, **k: calls.append(k) or fallback
+    )
+    assert (
+        obj.acquisition_feedback("unfinished [E1]", step=1, decisions_remaining=2, tools_remaining=4)
+        is fallback
+    )
+    assert len(calls) == 1
+    assert not getattr(obj, "guidance_offered", False)
+
+
+def test_pending_need_guidance_uses_only_real_inventory_not_scope_order_or_raw_model_names():
+    obj, _, _ = pending_source_fixture()
+    absent = uuid4()
+    obj.scope = obj.scope.model_copy(update={"version_ids": (*obj.scope.version_ids, absent)})
+    value = obj.acquisition_feedback(
+        "invented S9 belongs to missing-source.pdf", step=1, decisions_remaining=2, tools_remaining=4
+    )
+    assert {s["source_ref"] for s in value["source_candidates"]} == {"S1", "S2"}
+    assert str(absent) not in json.dumps(value)
+    assert "S9" not in json.dumps(value) and "missing-source.pdf" not in json.dumps(value)
+    assert len(obj.evidence_needs) == 2
+
+
+@pytest.mark.parametrize("fault", ["source", "user_excerpt", "need_source", "need_alias"])
+def test_pending_need_guidance_fails_closed_on_untrusted_identity_injection(fault):
+    obj, _, _ = pending_source_fixture()
+    if fault == "source":
+        obj.inventory.sources[str(uuid4())] = dict(source_ref="S9", filename="not-authorized.pdf")
+    elif fault == "user_excerpt":
+        obj.evidence_needs["N2"]["user_excerpt"] = "not in current user request"
+    elif fault == "need_source":
+        obj.evidence_needs["N2"]["document_version_id"] = str(uuid4())
+    else:
+        obj.evidence_needs["N2"]["source_ref"] = "S9"
+    with pytest.raises(ValueError, match="agent_need_guidance"):
+        obj.acquisition_feedback("[E1]", step=1, decisions_remaining=2, tools_remaining=4)
+    assert not getattr(obj, "guidance_offered", False)
 
 
 def test_read_binding_still_needs_boundary_retention_and_semantic_evaluation(monkeypatch):

@@ -108,6 +108,7 @@ class NavigationRetriever:
         anchor_limit=6,
         capacity_profile="legacy-v1",
         route_coverage=False,
+        source_dependencies=False,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -161,6 +162,13 @@ class NavigationRetriever:
             raise ValueError("route_coverage_requires_explicit_blended_units")
         self.route_coverage = route_coverage
         self.locator_responsibility = None
+        if type(source_dependencies) is not bool or (
+            source_dependencies
+            and not (unit_profile and version_blend and capacity_profile == "whole-rules-v1")
+        ):
+            raise ValueError("source_dependencies_require_explicit_whole_rules_blended_units")
+        self.source_dependencies = source_dependencies
+        self.source_dependency_acquisition = None
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:

@@ -100,10 +100,25 @@ def intent_context(context: InterpretationInput, decision: InterpretationResult)
 def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     snapshot, pack, citations = material.snapshot, material.pack, material.citations
     from citeweave.evidence_selection import rule_extension_capacity_decision, whole_rules_capacity_decision
+    from citeweave.navigation_crossrefs import dependency_base, dependency_envelope
     from citeweave.settings import settings
 
     final_token_limit, serialized_limit = 2048, 6400
     capacity = [d for d in pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"]
+    try:
+        base_material = dependency_base(material)
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_source_dependency_invalid") from None
+    if base_material is not None:
+        if not getattr(settings(), "structural_navigation_source_dependencies", False):
+            raise CoreConflict("documentary_source_dependency_not_enabled")
+        validate_evidence(workspace, scope, base_material)
+        declaration = dependency_envelope()
+        final_token_limit, serialized_limit = (
+            declaration["final_token_proxy_limit"],
+            declaration["serialized_character_limit"],
+        )
+        capacity = []  # The original capacity declaration was checked on its exact base above.
     if capacity:
         profile = settings().structural_navigation_capacity
         declaration = (
@@ -146,7 +161,8 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     if (
         len(pack.spans) != len(citations)
         or len({s.evidence_id for s in pack.spans}) != len(pack.spans)
-        or len(pack.spans) > 96
+        or len(pack.spans)
+        > (dependency_envelope()["combined_atom_limit"] if base_material is not None else 96)
         or pack.serialized_chars != len(pack.prompt_json)
         or len(pack.prompt_json) > serialized_limit
         or not 0 <= pack.serialized_tokens <= final_token_limit

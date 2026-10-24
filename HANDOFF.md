@@ -1,3 +1,33 @@
+# CURRENT — quality54 local source closure, Owner MSS task decision (2026-10-24 Beijing)
+
+PTO default-OFF source dependency candidate: original question+3 Interpreter routes,
+original50 citations/spans exact prefix ->122; complete4.9/6.4/4.1.2 via literal
+published bibliography+authorized stored source identity, no route rewrite.
+R2/R3 independent owned local retrievals agree on final evidence IDs+quotes/order;
+203 candidate per-ID records+selected order match baseline, raw broad-recall tie/
+timing traces differ. Explicit dependency envelope80added/128combined/6500addedchars/
+16000serialized/6144BGE; actual13625chars/5560BGE/822aggregateunique reads. Keep
+old8 queryAnchors+6 separatelydeclared reads; do not call this old96/8capacity.
+Sharedbindingdeadline/noreset, exact existinglongtokenizer, malformedexternal
+reference refusal and canonicalchildordinal fixed; pure+durable proof/cleanupPASS.
+
+Required-evidence-v3 prioritizes actualdeclared unreadneed before same-source
+continuation withinold4decisions/6tools. ActualA3fixedreceipt proof26532bytes,
+UNBOUNDneedsremainUNBOUND; prior24->62retentionproof remains. No newAgentanswer.
+179 relatedtestsPASS(2existingwarnings), Ruff628format/mypy14+modules2PASS;
+independentguardreviewP2closed/noopenblocker. Newfeatures defaultOFF/unpromoted.
+
+OwneractualMSSRun a62b6865-cfb5-4043-88f0-d24bbaac6621 PASS/missingcitationSEPARATE
+in quality54/human-decisions/mss-owner-20261024.json. OriginalAIPARTIAL/Gold/other
+Runs unchanged; no unsubmittedclaimroles orfull33Humanmetrics inferred. A actual
+scoresunchanged1P1Part5F, GOAWAY/persistentprotectionfailuresremain. StageA22gen/
+16targetedAgentFULLYUSED, StageBnoteligible/notactivated; noadditionalpaidcalls.
+Root466logical1180gen90Judge/90.891425reserved unchanged; oldUNKNOWN/pilot48 intact.
+Championq42still15P12Part4F2U/legal33/HumanPending/TestNOT_RUN/NO_GO/GoalACTIVE.
+Authoritative quality54/local-source-closure.json+md, milestone, ADR0106. NoZIP,
+newGoal, publication orirreversibleauthoritychange. Furtherrealqualificationneeds
+explicitnewfiniteallocation; local engineering continues independently.
+
 # CURRENT — quality54 fixes tested; finite A+B authorization integration (2026-10-24 Beijing)
 
 SUPERSEDING CURRENT: quality54 A1/A2/A3 ALL TERMINAL exit0/handlesclosed. A3real

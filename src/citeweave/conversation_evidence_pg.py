@@ -71,6 +71,7 @@ class StructuralEvidenceRetriever:
                 direct_atom_json=settings().structural_navigation_direct_atom_json,
                 source_lists=settings().structural_navigation_source_lists,
                 route_coverage=settings().structural_navigation_route_coverage,
+                source_dependencies=settings().structural_navigation_source_dependencies,
                 binding_budget_ms=settings().structural_navigation_binding_ms,
                 anchor_limit=settings().structural_navigation_anchor_limit,
                 capacity_profile=settings().structural_navigation_capacity,
@@ -103,26 +104,38 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     # ALL pack spans, not just cited labels, against immutable stored atoms/builds.
     snapshot = result.snapshot
     from citeweave.evidence_selection import rule_extension_capacity_decision
+    from citeweave.navigation_crossrefs import REVISION, dependency_envelope, verify_dependencies
     from citeweave.settings import settings
 
     extension = settings().structural_navigation_capacity == "rule-extension-v1" and [
         d for d in result.evidence_pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"
     ] == [rule_extension_capacity_decision()]
     anchor_limit = 12 if extension else 8
+    dependencies = [d for d in result.evidence_pack.decisions if d.get("reason") == REVISION]
+    dependency_children = (
+        dependencies[0]["acquisition"]["dependency_child_ids"] if len(dependencies) == 1 else []
+    )
+    base_anchors = (
+        dependencies[0]["base"]["seed_child_ids"]
+        if len(dependencies) == 1
+        else result.evidence_pack.seed_child_ids
+    )
     scope = context.request.scope
     if (
         snapshot.workspace_id != str(workspace)
         or snapshot.kb_id != str(scope.kb_id)
         or {b.version_id for b in snapshot.bindings} != {str(v) for v in scope.version_ids}
         or len(snapshot.bindings) != len(scope.version_ids)
-        or len(result.evidence_pack.spans) > 96
-        or len(result.evidence_pack.seed_child_ids) > anchor_limit
+        or len(result.evidence_pack.spans)
+        > (dependency_envelope()["combined_atom_limit"] if dependencies else 96)
+        or len(base_anchors) > anchor_limit
+        or result.evidence_pack.seed_child_ids != list(dict.fromkeys(base_anchors + dependency_children))
         or (
-            len(result.evidence_pack.seed_child_ids) > 6
+            len(base_anchors) > 6
             and not any(
                 d.get("reason") == "navigation_unique_anchor_selection_v1"
                 and d.get("actual_anchor_limit") == anchor_limit
-                and d.get("actual_anchor_ids") == result.evidence_pack.seed_child_ids
+                and d.get("actual_anchor_ids") == base_anchors
                 for d in result.evidence_pack.decisions
             )
         )
@@ -139,6 +152,10 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     repository = StructuralRepository(snapshot, session=db)
     repository.builds()
     atoms = repository.atoms({s.evidence_id for s in result.evidence_pack.spans})
+    try:
+        verify_dependencies(repository, result.evidence_pack, dict(atoms))
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_source_dependency_proof_conflict") from None
     material = CurrentEvidence(
         snapshot=snapshot,
         pack=result.evidence_pack,

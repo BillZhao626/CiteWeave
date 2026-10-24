@@ -62,7 +62,10 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
     """Separate candidate. Existing tools and four-decision/six-call budgets only."""
 
     registry = REGISTRY
-    tool_revision = REVISION
+    # Binding metadata stays v2; the changed acquisition policy has a distinct
+    # candidate configuration identity from the actual A3 run.
+    tool_revision = "source-bound-required-evidence-v3"
+    acquisition_revision = "declared-need-before-continuation-v1"
     # Actual A3 retained a whole need-read but discarded already observed
     # predicate/mapping lines despite spare final wire capacity. Reuse the
     # existing fitter: every baseline row is mandatory and unchanged; only an
@@ -248,6 +251,83 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
             ],
             boundary="Unassigned scope sources are not automatically required. Check the actual multi-source user request. Any related same-source rows do not complete a need; retained reads still need claim/source semantic evaluation.",
         )
+
+    def acquisition_feedback(self, raw, *, step, decisions_remaining, tools_remaining):
+        # Use the same single existing recovery opportunity, not another loop
+        # or a hidden tool call. An unfinished cited line in one source must not
+        # take precedence over an explicitly declared need that has no read.
+        if decisions_remaining < 2 or tools_remaining < 1 or getattr(self, "guidance_offered", False):
+            return None
+        pending = [
+            need
+            for need in self.coverage()["needs"]
+            if need["acquisition_state"]
+            in {"DISCOVERY_SOURCE_UNBOUND", "SEARCH_ONLY_NEEDS_CORRECT_RULE_READ"}
+        ]
+        if not pending:
+            return super().acquisition_feedback(
+                raw, step=step, decisions_remaining=decisions_remaining, tools_remaining=tools_remaining
+            )
+        if any(need["user_excerpt"] not in self.goal for need in pending):
+            raise ValueError("agent_need_guidance_goal_identity")
+        allowed = {str(version) for version in self.scope.version_ids}
+        if not set(self.inventory.sources) <= allowed:
+            raise ValueError("agent_need_guidance_source_denied")
+        for need in pending:
+            version = need["document_version_id"]
+            if version is None:
+                if need["source_ref"] is not None:
+                    raise ValueError("agent_need_guidance_source_identity")
+            elif (
+                version not in self.inventory.sources
+                or self.inventory.sources[version]["source_ref"] != need["source_ref"]
+            ):
+                raise ValueError("agent_need_guidance_source_identity")
+        read_atoms: dict[str, set[str]] = {}
+        for receipt in self.receipts:
+            result = receipt["result"]
+            if result["status"] != "OK" or result["tool"] != "read_evidence_span":
+                continue
+            for row in result["data"].get("evidence", []):
+                read_atoms.setdefault(row["document_version_id"], set()).add(row["evidence_id"])
+        observed_counts: dict[str, int] = {}
+        for _, version, _ in self.inventory.evidence.values():
+            observed_counts[version] = observed_counts.get(version, 0) + 1
+        candidates = [
+            dict(
+                source_ref=source["source_ref"],
+                document_version_id=version,
+                filename=source["filename"],
+                actual_observed_atom_count=observed_counts.get(version, 0),
+                actual_read_atom_count=len(read_atoms.get(version, ())),
+                authority="OBSERVED_AUTHORIZED_SOURCE_IDENTITY_NOT_REQUIRED_SOURCE_OR_SUPPORT",
+            )
+            for version, source in self.inventory.sources.items()
+        ]
+        # Missing physical acquisition comes first, without selecting a source
+        # for the model or asserting that every available scope source is needed.
+        candidates.sort(
+            key=lambda source: (
+                source["actual_observed_atom_count"] != 0,
+                source["actual_read_atom_count"] != 0,
+            )
+        )
+        self.guidance_offered = True
+        self.pending_guidance = dict(
+            revision=self.acquisition_revision,
+            kind="DECLARED_NEED_ACQUISITION_PRIORITY",
+            origin_step=step,
+            pending_needs=[
+                {key: need[key] for key in ("id", "user_excerpt", "document_version_id", "source_ref")}
+                for need in pending
+            ],
+            source_candidates=candidates[:8],
+            omitted_source_candidates=max(0, len(candidates) - 8),
+            instruction="Before stopping or continuing only the current source, address the declared user needs that have no bound source or actual rule read. Choose an existing scoped search/read using real observed aliases and anchors; focus it on the need's action and conditions. Sources listed here are available identities, not automatically required or semantically matched. Do not bind a need merely because some same-source text exists. If the remaining budget cannot acquire the right rule, disclose that exact gap.",
+            semantic_completeness="NOT_ASSESSED",
+            extra_decisions_or_tools=0,
+        )
+        return self.pending_guidance
 
     def prepare(self, body, request, step, record, profile, finalize=False):
         self.goal = request.goal

@@ -240,7 +240,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
 
         selector = select_seed_batched
     with (
-        bounded_stage(binding_budget_ms / 1000 - binding_spent),
+        bounded_stage(binding_budget_ms / 1000 - binding_spent) as pack_deadline,
         stage("navigation_unit_pack", seed_limit=unit_limit if unique_anchors else 6),
     ):
         chunks, retriever.pack = selector(
@@ -371,4 +371,25 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             ),
         )
     )
+    if getattr(retriever, "source_dependencies", False):
+        from citeweave.navigation_crossrefs import append_source_dependencies
+
+        remaining = (pack_deadline - time.monotonic()) * 1000
+        dependency_started = time.monotonic()
+        with (
+            bounded_stage(remaining / 1000),
+            stage(
+                "navigation_published_reference_dependencies",
+                maximum_hops=1,
+                query_pairs_and_anchors="UNCHANGED_BASE_PLUS_DECLARED_REFERENCE_READS",
+            ),
+        ):
+            chunks = append_source_dependencies(retriever, chunks, units, atoms)
+        if retriever.source_dependency_acquisition is not None:
+            retriever.source_dependency_acquisition["timing"] = dict(
+                original_binding_budget_ms=binding_budget_ms,
+                binding_remaining_at_entry_ms=remaining,
+                elapsed_ms=(time.monotonic() - dependency_started) * 1000,
+                boundary="Existing outer retrieval deadline and remaining binding budget; no reset",
+            )
     return chunks, retriever.candidates

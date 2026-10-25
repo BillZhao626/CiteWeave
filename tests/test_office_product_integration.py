@@ -381,7 +381,7 @@ def acceptance(
                             with transaction() as db:
                                 snapshot = capture(db, workspace, query, [version_id], tokens)
                             retriever = StructuralRetriever(snapshot)
-                            chunks = retriever.retrieve(question, [str(version_id)])
+                            chunks, _ = retriever.retrieve(question, [str(version_id)])
                             assert chunks and retriever.pack and not retriever.pack.degraded, (
                                 "real_native_bge_pack"
                             )

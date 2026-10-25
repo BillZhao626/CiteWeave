@@ -9,6 +9,11 @@ PARSER_REVISION = "glyph-structure-v2"
 CHILD_POLICY = "structural-child-v1"
 STRUCTURAL_PIPELINE = "pdf-structure-e5-child-v1"
 TARGETS = ("general-text-pdf-v1", "telecom-protocol-pdf-v1", "telecom-protocol-pdf-v2")
+OFFICE_TARGETS = ("docx-structure-v1", "xlsx-structure-v1")
+OFFICE_MIME = {
+    "DOCX": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "XLSX": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
 
 
 def canonical_json(value):
@@ -38,6 +43,28 @@ def canonical_blocks_hash(blocks):
 def document_profile(name=PIPELINE_VERSION):
     if name == PIPELINE_VERSION:
         return dict(PROFILE)
+    if name in OFFICE_TARGETS:
+        from dataclasses import asdict
+
+        from citeweave.office_parsing import REVISION, OfficeLimits
+
+        base = document_profile("general-text-pdf-v1")
+        return {
+            **base,
+            "pipeline": "native-office-e5-child-v1",
+            "document_profile": name,
+            "parser_revision": REVISION,
+            "source_format": "DOCX" if name == OFFICE_TARGETS[0] else "XLSX",
+            "provider_outbound": False,
+            "source_policy": {
+                "revision": "local-source-processing-v1",
+                "local_processing": True,
+                "external_model_body": False,
+                "public_redistribution": "NOT_ESTABLISHED",
+            },
+            "office_limits": asdict(OfficeLimits()),
+            "limits": {**base["limits"], "pages": 0},
+        }
     if name not in TARGETS:
         raise ValueError("unknown_ingestion_profile")
     return {
@@ -71,7 +98,15 @@ def document_profile(name=PIPELINE_VERSION):
 
 
 def structural(profile):
-    return profile.get("document_profile") in TARGETS
+    return profile.get("document_profile") in (*TARGETS, *OFFICE_TARGETS)
+
+
+def native_office(profile):
+    return profile.get("document_profile") in OFFICE_TARGETS
+
+
+def source_mime(profile):
+    return OFFICE_MIME[profile["source_format"]] if native_office(profile) else "application/pdf"
 
 
 def validate_profile(profile):

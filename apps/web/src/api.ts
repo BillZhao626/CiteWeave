@@ -47,6 +47,12 @@ export function message(error: unknown): string {
       {
         unauthorized: "会话已过期，请重新登录。",
         no_ready_documents: "请等待至少一份文档处理完成。",
+        source_external_model_not_authorized:
+          "所选来源仅获本地处理授权；原文不会发送到外部模型。可在文档结构中核验片段与定位。",
+        source_external_model_scope_invalid:
+          "无法核验所选不可变来源的使用范围。",
+        supported_document_size_required:
+          "请选择 PDF（最大 10 MB）或 DOCX / XLSX（最大 32 MB）。",
         single_query_capacity: "正在处理另一个问题，请稍后重试。",
         llm_key_missing: "尚未配置 DeepSeek API Key。",
         query_timeout: "本次回答超时，请查看记录后重试。",

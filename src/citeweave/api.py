@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import json
 import logging
 import mimetypes
 import time
@@ -248,7 +249,14 @@ def create_app(
         openapi_extra={
             "requestBody": {
                 "required": True,
-                "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+                "content": {
+                    mime: {"schema": {"type": "string", "format": "binary"}}
+                    for mime in (
+                        "application/pdf",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    )
+                },
             }
         },
     )
@@ -256,17 +264,33 @@ def create_app(
         kb_id: UUID,
         request: Request,
         filename: str = Query(min_length=1, max_length=200),
-        license: str = Query(pattern="^(original|CC0-1.0|CC-BY-4.0|permission-held)$"),
+        license: str = Query(pattern="^(original|CC0-1.0|CC-BY-4.0|permission-held|local-review-only)$"),
         document_id: UUID | None = None,
         ingestion_profile: str = Query(
             default="pdf-glyph160-e5small-bm25-rrf60-bgev2-v1",
-            pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12])$",
+            pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v1|xlsx-structure-v1)$",
         ),
+        source_metadata: str | None = Query(default=None, max_length=10000),
         idempotency_key: str = Header(min_length=1, max_length=128),
         workspace=Depends(principal),
     ):
-        if request.headers.get("content-type", "").split(";")[0] != "application/pdf":
-            raise HTTPException(415, "application_pdf_required")
+        from citeweave.document_profiles import document_profile, native_office, source_mime
+
+        profile = document_profile(ingestion_profile)
+        from citeweave.source_metadata import normalize_source_metadata
+
+        try:
+            registered_source = normalize_source_metadata(
+                json.loads(source_metadata) if source_metadata is not None else None
+            )
+        except (ValueError, TypeError):
+            raise HTTPException(422, "source_metadata_invalid") from None
+        if license == "local-review-only" and not native_office(profile):
+            raise HTTPException(422, "local_review_license_requires_native_profile")
+        if request.headers.get("content-type", "").split(";")[0] != source_mime(profile):
+            raise HTTPException(
+                415, "native_office_mime_required" if native_office(profile) else "application_pdf_required"
+            )
         data = bytearray()
         async for part in request.stream():
             data.extend(part)
@@ -285,6 +309,7 @@ def create_app(
             idempotency_key,
             document_id,
             ingestion_profile,
+            registered_source,
         )
 
     @app.get("/v1/knowledge-bases/{kb_id}/documents", response_model=list[schemas.Document])
@@ -327,14 +352,50 @@ def create_app(
                 raise HTTPException(404, "version_not_found")
             catalog.authorized_kb(db, row.kb_id, workspace)
             data = LocalBlobStore(settings().blob_root).get(row.blob_key)
+            from citeweave.document_profiles import native_office, source_mime
+
             return Response(
                 data,
-                media_type="application/pdf",
+                media_type=source_mime(row.profile),
                 headers={
-                    "Content-Disposition": "inline; filename*=UTF-8''" + quote(row.filename),
+                    "Content-Disposition": ("attachment" if native_office(row.profile) else "inline")
+                    + "; filename*=UTF-8''"
+                    + quote(row.filename),
                     "X-Source-SHA256": row.source_sha256,
                 },
             )
+
+    @app.get(
+        "/v1/document-versions/{version_id}/native-evidence/{evidence_id}",
+        response_model=schemas.NativeEvidenceView,
+    )
+    def native_evidence(version_id: UUID, evidence_id: UUID, workspace=Depends(principal)):
+        from citeweave.document_profiles import native_office
+        from citeweave.domain import ChunkRow, StructureNodeRow
+        from citeweave.office_structure import native_evidence_payload
+        from citeweave.structure_views import artifact_for
+
+        with transaction() as db:
+            artifact = artifact_for(db, workspace, version_id, None)
+            version = db.get(VersionRow, version_id)
+            if not native_office(version.profile):
+                raise HTTPException(409, "native_office_version_required")
+            chunk = db.get(ChunkRow, evidence_id)
+            if chunk is None or chunk.version_id != version_id:
+                raise HTTPException(404, "evidence_not_found")
+            root = db.scalar(
+                select(StructureNodeRow).where(
+                    StructureNodeRow.artifact_id == artifact.id, StructureNodeRow.parent_node_id.is_(None)
+                )
+            )
+            if root is None:
+                raise HTTPException(409, "native_source_metadata_unavailable")
+            try:
+                payload = native_evidence_payload(version, artifact, root.details, chunk, workspace)
+                payload["source_metadata"] = version.source_metadata
+                return schemas.NativeEvidenceView.model_validate(payload)
+            except (ValueError, KeyError):
+                raise HTTPException(409, "native_source_identity_invalid") from None
 
     @app.post("/v1/queries", response_model=schemas.StreamEvent, response_class=StreamingResponse)
     def query(

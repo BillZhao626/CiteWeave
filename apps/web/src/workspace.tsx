@@ -27,6 +27,7 @@ import { PdfEvidence } from "./pdf-evidence";
 import { CitationText } from "./citation-text";
 import { ConversationPanel } from "./conversation-panel";
 import { AgentPanel } from "./agent-panel";
+import { pageCountLabel, sourceLocation } from "./source-location";
 
 const statuses: Record<string, string> = {
   PENDING: "已排队",
@@ -138,24 +139,40 @@ function Workspace({ id }: { id: string }) {
       file: File;
       documentId?: string | null;
     }) => {
+      const extension = file.name.toLowerCase().split(".").pop();
+      const native = extension === "docx" || extension === "xlsx";
       if (
-        file.size > 10 * 1024 * 1024 ||
-        !file.name.toLowerCase().endsWith(".pdf")
+        (!native && extension !== "pdf") ||
+        file.size > (native ? 32 : 10) * 1024 * 1024
       )
-        throw new Error("pdf_required_max_10_mib");
+        throw new Error("supported_document_size_required");
+      const mime =
+        extension === "docx"
+          ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          : extension === "xlsx"
+            ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            : "application/pdf";
       const result = await api.POST("/v1/knowledge-bases/{kb_id}/documents", {
         params: {
           path: { kb_id: id },
           query: {
             filename: file.name,
             license,
+            ...(native
+              ? {
+                  ingestion_profile:
+                    extension === "docx"
+                      ? ("docx-structure-v1" as const)
+                      : ("xlsx-structure-v1" as const),
+                }
+              : {}),
             ...(documentId ? { document_id: documentId } : {}),
           },
           header: { "idempotency-key": crypto.randomUUID() },
         },
         body: file as unknown as string,
         bodySerializer: () => file,
-        headers: { "Content-Type": "application/pdf" },
+        headers: { "Content-Type": mime },
       });
       return unwrap(result);
     },
@@ -305,11 +322,13 @@ function Workspace({ id }: { id: string }) {
             <span>{docs.data?.length ?? 0} / 10</span>
           </div>
           <details className="upload-disclosure">
-            <summary>添加 / 替换 PDF</summary>
+            <summary>添加 / 替换文档</summary>
             <div className="upload-box">
               <Upload size={23} />
-              <strong>添加一份 PDF</strong>
-              <p>文字型 PDF · 最大 10 MB</p>
+              <strong>添加一份来源文档</strong>
+              <p>
+                PDF 最大 10 MB；DOCX / XLSX 最大 32 MB，原生 Office 仅本地处理。
+              </p>
               <label className="sr-only" htmlFor="license">
                 文档使用许可
               </label>
@@ -322,12 +341,15 @@ function Workspace({ id }: { id: string }) {
                 <option value="CC0-1.0">CC0 1.0</option>
                 <option value="CC-BY-4.0">CC BY 4.0</option>
                 <option value="permission-held">已获得使用许可</option>
+                <option value="local-review-only">
+                  仅获本地审阅与处理授权
+                </option>
               </select>
               <input
                 ref={fileInput}
-                aria-label="上传 PDF 文件"
+                aria-label="上传文档文件"
                 type="file"
-                accept="application/pdf,.pdf"
+                accept="application/pdf,.pdf,.docx,.xlsx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="file-input"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -344,7 +366,7 @@ function Workspace({ id }: { id: string }) {
                   fileInput.current?.click();
                 }}
               >
-                {upload.isPending ? "正在上传…" : "选择 PDF"}
+                {upload.isPending ? "正在上传…" : "选择文档"}
               </Button>
               <button
                 className="text-button"
@@ -557,10 +579,7 @@ function Workspace({ id }: { id: string }) {
                               <div>
                                 <strong>{c.filename}</strong>
                                 <p>{c.span.quote}</p>
-                                <small>
-                                  第 {c.span.boxes[0].page_index + 1} 页 ·
-                                  查看原文 ↗
-                                </small>
+                                <small>{sourceLocation(c)} · 查看原文 ↗</small>
                               </div>
                             </button>
                           ))}
@@ -719,8 +738,7 @@ function DocumentCard({ doc, onReplace }: { doc: Doc; onReplace: () => void }) {
       <div>
         <strong>{doc.title}</strong>
         <p>
-          最新上传 v{latest.version.sequence} ·{" "}
-          {latest.version.page_count || "—"} 页
+          最新上传 v{latest.version.sequence} · {pageCountLabel(latest.version)}
         </p>
         {doc.active_version_id && (
           <small>
@@ -733,7 +751,10 @@ function DocumentCard({ doc, onReplace }: { doc: Doc; onReplace: () => void }) {
           className={`status ${latest.job.status === "READY" ? "ready" : latest.job.status === "FAILED_FINAL" ? "failed" : ""}`}
         >
           {pending && <LoaderCircle size={11} className="spin" />}
-          {statuses[latest.job.status] ?? latest.job.status}
+          {latest.job.status === "READY" &&
+          latest.version.profile.provider_outbound === false
+            ? "可检索 · 仅本地"
+            : (statuses[latest.job.status] ?? latest.job.status)}
         </span>
         <details className="document-details">
           <summary>版本与处理详情</summary>

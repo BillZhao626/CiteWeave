@@ -1,0 +1,92 @@
+import { useQuery } from "@tanstack/react-query";
+import { FileText } from "lucide-react";
+import { api, message, unwrap, type Citation } from "./api";
+import { sourceLocation } from "./source-location";
+import { SourceAuthority } from "./source-authority";
+import "./native-evidence.css";
+
+export function NativeEvidence({ citation }: { citation: Citation }) {
+  const query = useQuery({
+    queryKey: [
+      "native-evidence",
+      citation.document_version_id,
+      citation.evidence_id,
+    ],
+    queryFn: async () =>
+      unwrap(
+        await api.GET(
+          "/v1/document-versions/{version_id}/native-evidence/{evidence_id}",
+          {
+            params: {
+              path: {
+                version_id: citation.document_version_id,
+                evidence_id: citation.evidence_id,
+              },
+            },
+          },
+        ),
+      ),
+  });
+  return (
+    <section className="native-evidence" aria-label="原生文档证据">
+      <header>
+        <FileText size={18} />
+        <strong>{citation.filename}</strong>
+      </header>
+      <p>
+        {citation.label} · {sourceLocation(citation)}
+      </p>
+      <blockquote>{citation.span.quote}</blockquote>
+      <p className="version-meta">固定版本 {citation.document_version_id}</p>
+      <p className="version-meta">
+        字符 {citation.span.start_offset}–{citation.span.end_offset} · Evidence{" "}
+        {citation.evidence_id}
+      </p>
+      <a href={citation.content_url} target="_blank" rel="noreferrer">
+        下载原始文档 ↗
+      </a>
+      {query.isPending && <p role="status">正在核对原生位置与提取完整性…</p>}
+      {query.error && <p role="alert">{message(query.error)}</p>}
+      {query.data && (
+        <>
+          <SourceAuthority source={query.data.source_metadata} />
+          <h4>来源位置</h4>
+          <p>
+            {query.data.source_format} · {query.data.native_locator.part}
+          </p>
+          <code>{query.data.native_locator.path}</code>
+          <p>
+            表示完整性：
+            {query.data.representation_complete
+              ? "此片段完整"
+              : "存在未恢复内容"}
+          </p>
+          <p>
+            源文件共登记 {query.data.source_gap_count}{" "}
+            处提取缺口；当前片段完整不代表整份来源完整。
+          </p>
+          <p>原生文档使用逻辑段落、表格或单元格定位；不生成 PDF 页码。</p>
+          {!query.data.representation_complete && (
+            <p className="native-gap" role="status">
+              未恢复的公式、对象或视觉内容不能作为完整语义支持。
+            </p>
+          )}
+          <details>
+            <summary>提取缺口（{query.data.coverage_gaps.length}）</summary>
+            {query.data.coverage_gaps.map((gap, index) => (
+              <p key={index}>
+                {gap.code} · {gap.part} · {gap.locator}
+              </p>
+            ))}
+          </details>
+          <details>
+            <summary>不可变来源与本地使用范围</summary>
+            <p>来源 SHA256 {query.data.source_sha256}</p>
+            <p>部件 SHA256 {query.data.native_locator.part_sha256}</p>
+            <pre>{JSON.stringify(query.data.source_policy, null, 2)}</pre>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}

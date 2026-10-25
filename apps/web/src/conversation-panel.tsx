@@ -11,6 +11,7 @@ import {
 import "./conversation.css";
 import { CitationStatus } from "./citation-status";
 import { RunOverview } from "./run-overview";
+import { sourceLocation } from "./source-location";
 
 const labels: Record<PublicRun["status"], string> = {
   ADMITTED: "已准入，等待持久结果",
@@ -71,9 +72,7 @@ export function AcceptedAnswer({
             <div>
               <strong>{citation.filename}</strong>
               <p>{citation.span.quote}</p>
-              <small>
-                第 {citation.span.boxes[0].page_index + 1} 页 · 查看原文 ↗
-              </small>
+              <small>{sourceLocation(citation)} · 查看原文 ↗</small>
             </div>
           </button>
         ))}

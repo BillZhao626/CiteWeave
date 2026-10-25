@@ -7,6 +7,8 @@ import { StructuralTrace } from "./structural-trace";
 import { CaseRuntimeView } from "./runtime-view";
 import { statusTone, judgmentLabel } from "./product-facts";
 import { PdfEvidence } from "./pdf-evidence";
+import { pageCountLabel, sourceLocation } from "./source-location";
+import { SourceAuthority } from "./source-authority";
 import type { components } from "./generated/api";
 import { ConversationRunsPage } from "./conversation-runs";
 
@@ -428,7 +430,7 @@ export function RunInspector() {
                   <span className="citation-index">{c.label}</span>
                   <div>
                     <strong>
-                      {c.filename} · PDF 第 {c.span.boxes[0].page_index + 1} 页
+                      {c.filename} · {sourceLocation(c)}
                     </strong>
                     <p>{c.span.quote}</p>
                     <small>打开原文与精确高亮 ↗</small>
@@ -1139,11 +1141,19 @@ export function VersionsPage() {
                 )}
               </div>
             </div>
+            {typeof v.profile.source_format === "string" && (
+              <SourceAuthority source={v.source_metadata} />
+            )}
+            {v.profile.provider_outbound === false && (
+              <p className="muted">
+                可在本地检索与核对原文；尚未授权发送给外部模型。
+              </p>
+            )}
             <dl className="source-facts">
               <div>
                 <dt>原文结构</dt>
                 <dd>
-                  {v.page_count} 页 · {v.chunk_count} 个片段
+                  {pageCountLabel(v)} · {v.chunk_count} 个片段
                 </dd>
               </div>
               <div>

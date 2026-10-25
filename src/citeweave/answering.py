@@ -194,6 +194,11 @@ def begin_query(workspace, body, key, captured_bindings=None, captured_snapshot=
             if index and index.state == "EXPERIMENT_READY" and not profile.get("embedding_key"):
                 raise HTTPException(409, "embedding_identity_mismatch")
             bindings[str(version_id)] = name
+        from citeweave.source_policy import require_external_model_versions
+
+        # This endpoint prepares an external answer, so reject a restricted
+        # captured scope before creating even its local monetary reservation.
+        require_external_model_versions(db, workspace, versions)
         run = QueryRunRow(
             id=uuid4(),
             workspace_id=workspace,
@@ -399,6 +404,12 @@ async def _stream_answer(run, provider=None, retriever=None):
             if not selected:
                 answer_text = REFUSAL
             else:
+                from citeweave.source_policy import require_external_model_versions
+
+                with transaction() as db:
+                    require_external_model_versions(
+                        db, run.workspace_id, [c.document_version_id for c in selected]
+                    )
                 messages = [
                     {"role": "system", "content": prompt},
                     {

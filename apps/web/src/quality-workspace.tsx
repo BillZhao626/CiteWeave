@@ -339,6 +339,7 @@ export function QualityWorkspace({ data }: { data: Quality }) {
                 onClick={() => choose(batch, item)}
               >
                 <strong>{item.case_id}</strong>
+                {item.instance && <small>实例 {item.instance}</small>}
                 <span>
                   {item.verdict} · {item.runtime_status}
                 </span>
@@ -352,7 +353,7 @@ export function QualityWorkspace({ data }: { data: Quality }) {
           {task && (
             <>
               <p className="eyebrow">
-                {batch.id} · {task.verdict} · {task.runtime_status}
+                {batch.id} · {task.instance ? `实例 ${task.instance} · ` : ""}{task.verdict} · {task.runtime_status}
               </p>
               <h3>{task.case_id}</h3>
             </>

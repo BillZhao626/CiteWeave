@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, computed_field, mo
 from citeweave.evidence import EvidenceSpan
 from citeweave.profiles import QueryProfile
 from citeweave.query_evidence import EvidencePack, StructuralCandidate, StructuralSnapshot
+from citeweave.source_metadata import SourceMetadata
 
 
 class Contract(BaseModel):
@@ -46,8 +47,54 @@ class Version(Contract):
     chunk_count: int
     page_count: int
     profile: dict
+    source_metadata: SourceMetadata = Field(default_factory=SourceMetadata)
     index_collection: str | None
     created_at: datetime
+
+    @computed_field
+    @property
+    def source_format(self) -> Literal["PDF", "DOCX", "XLSX"]:
+        return self.profile.get("source_format", "PDF")
+
+    @computed_field
+    @property
+    def physical_pages_applicable(self) -> bool:
+        return self.source_format == "PDF"
+
+
+class NativeCoverageGap(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str
+    part: str
+    locator: str
+    details: dict
+
+
+class NativeSourceLocator(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    part: str
+    path: str
+    part_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    details: dict
+
+
+class NativeEvidenceView(BaseModel):
+    # Exact native quote whitespace is immutable source representation, never stripped.
+    model_config = ConfigDict(extra="forbid")
+    source_format: Literal["DOCX", "XLSX"]
+    document_version_id: UUID
+    evidence_id: UUID
+    source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    source_policy: dict
+    source_metadata: SourceMetadata = Field(default_factory=SourceMetadata)
+    quote: str
+    start_offset: int = Field(ge=0)
+    end_offset: int = Field(gt=0)
+    native_locator: NativeSourceLocator
+    representation: Literal["LITERAL_NATIVE_SOURCE_TEXT", "OMML_SOURCE_TREE_JSON"]
+    representation_complete: bool
+    coverage_gaps: list[NativeCoverageGap]
+    source_gap_count: int = Field(ge=0)
 
 
 class Job(Contract):

@@ -44,7 +44,20 @@ def rule_extension_capacity_decision():
 
 
 def page(atom):
+    if not atom.evidence["boxes"] and str(atom.evidence.get("normalizer_revision", "")).startswith(
+        "native-ooxml-source-locators-"
+    ):
+        return None
     return atom.evidence["boxes"][0]["page_index"]
+
+
+def native_part(atom):
+    if page(atom) is not None:
+        return None
+    part, separator, _ = atom.evidence["block_id"].partition(":")
+    if not part or not separator:
+        raise ValueError("native_evidence_locator_invalid")
+    return str(atom.version_id), part
 
 
 def interval(atom):
@@ -403,15 +416,33 @@ def select_evidence(
                     )
                     incoming, origin = (neighbor["span_ids"] if neighbor else []), "sibling"
                 seed_pages = {page(atoms[i]) for i in child["span_ids"]}
+                native = seed_pages == {None}
+                if None in seed_pages and not native:
+                    raise ValueError("mixed_physical_and_native_child")
+                native_parts = {native_part(atoms[i]) for i in child["span_ids"]} if native else set()
                 allowed = [
                     i
                     for i in incoming
                     if (
-                        page(atoms[i]) in seed_pages
-                        or parent.confidence == "VERIFIED_RULE"
-                        and min(abs(page(atoms[i]) - p) for p in seed_pages) <= 1
+                        native_part(atoms[i]) in native_parts and i in parent.content_ids
+                        if native
+                        else page(atoms[i]) is not None
+                        and (
+                            page(atoms[i]) in seed_pages
+                            or parent.confidence == "VERIFIED_RULE"
+                            and min(abs(page(atoms[i]) - p) for p in seed_pages) <= 1
+                        )
                     )
                 ]
+                if native:
+                    decisions.append(
+                        dict(
+                            seed_child_id=identity,
+                            reason="native_logical_parent_expansion",
+                            physical_pages="NOT_APPLICABLE",
+                            source_parts=sorted(native_parts),
+                        )
+                    )
                 # Keep canonical atom order in diagnostic decisions too. A set
                 # difference made otherwise identical restored Packs' audit
                 # arrays depend on the process hash seed.
@@ -419,7 +450,11 @@ def select_evidence(
                     if i in allowed:
                         continue
                     decisions.append(
-                        dict(evidence_id=i, seed_child_id=identity, reason="confidence_page_limit")
+                        dict(
+                            evidence_id=i,
+                            seed_child_id=identity,
+                            reason="native_parent_membership_limit" if native else "confidence_page_limit",
+                        )
                     )
                 # Context may add a prefix of complete atoms, never a clipped quote.
                 # At most six tokenizer probes for a 24-atom Child.
@@ -447,7 +482,7 @@ def select_evidence(
                                 seed_child_id=identity,
                                 parent_id=str(parent.id),
                                 origin=origin,
-                                cross_page=page(atoms[eid]) not in seed_pages,
+                                cross_page=False if native else page(atoms[eid]) not in seed_pages,
                                 budget_before=before,
                                 budget_after=after,
                             ),
@@ -470,17 +505,24 @@ def select_evidence(
             from citeweave.fallback_continuation import fallback_continuation
             from citeweave.fallback_paragraph import paragraph_completion
 
-            completion_seeds = list(seeds)
+            completion_seeds = [
+                i for i in seeds if all(page(atoms[eid]) is not None for eid in children[i]["span_ids"])
+            ]
+            for identity in seeds:
+                if identity not in completion_seeds:
+                    decisions.append(
+                        dict(seed_child_id=identity, reason="native_physical_fallback_not_applicable")
+                    )
             if paragraph_budget_order and fallback_paragraph_completion:
                 # Prefer completing groups already most represented by ranked
                 # seeds, then incremental cost and seed rank. No query/Gold.
-                groups = {i: paragraph_completion(children[i], neighbors, atoms) for i in seeds}
-                group_chars = {i: union_chars(atoms[e] for e in groups[i]) for i in seeds}
+                groups = {i: paragraph_completion(children[i], neighbors, atoms) for i in completion_seeds}
+                group_chars = {i: union_chars(atoms[e] for e in groups[i]) for i in completion_seeds}
                 costs = {
                     i: union_chars(atoms[e] for e in merge_atoms(seed_ids, groups[i], atoms)[0]) - seed_chars
-                    for i in seeds
+                    for i in completion_seeds
                 }
-                represented = {i: group_chars[i] - costs[i] for i in seeds}
+                represented = {i: group_chars[i] - costs[i] for i in completion_seeds}
                 completion_seeds.sort(
                     key=lambda i: (
                         -Fraction(represented[i], group_chars[i] or 1),

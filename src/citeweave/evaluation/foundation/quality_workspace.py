@@ -35,6 +35,7 @@ class QualityClaimSupport(Contract):
 
 class QualityTaskIndex(Contract):
     id: SafeId = Field(pattern=ID_PATTERN)
+    instance: str | None = Field(default=None, max_length=128)
     case_id: str = Field(min_length=1, max_length=256)
     verdict: TaskVerdict
     runtime_status: str = Field(min_length=1, max_length=128)

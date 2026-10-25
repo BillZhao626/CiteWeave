@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, listDocs, listKBs, unwrap, message, type Citation } from "./api";
 import { PdfEvidence } from "./pdf-evidence";
+import { pageCountLabel, sourceLocation } from "./source-location";
 import { shortId, statusTone } from "./product-facts";
 import type { Doc } from "./api";
 import { FileText, Search, ArrowUpRight, Layers } from "lucide-react";
@@ -136,7 +137,7 @@ export function DocumentsPage() {
                           {current ? (
                             <>
                               <strong>v{current.sequence}</strong>
-                              <small>{current.page_count} 页</small>
+                              <small>{pageCountLabel(current)}</small>
                             </>
                           ) : (
                             "未发布"
@@ -281,7 +282,7 @@ function SourceDetails({ document: d }: { document: Doc }) {
             <div>
               <dt>原文结构</dt>
               <dd>
-                {v.page_count} 页 · {v.chunk_count} 个片段
+                {pageCountLabel(v)} · {v.chunk_count} 个片段
               </dd>
             </div>
             <div>
@@ -552,8 +553,8 @@ function Structure({ id }: { id: string }) {
                       onClick={() => setSelected(s)}
                     >
                       <small>
-                        EvidenceSpan {shortId(s.evidence_id)} · p.
-                        {s.span.boxes[0].page_index + 1}
+                        EvidenceSpan {shortId(s.evidence_id)} ·{" "}
+                        {sourceLocation(s)}
                       </small>
                       <p>{s.span.quote}</p>
                     </button>

@@ -370,7 +370,9 @@ class AgentService:
                     answer=outcome.answer, citations=[c.model_dump(mode="json") for c in outcome.citations]
                 )
                 row.completed_at = db.scalar(select(func.clock_timestamp()))
-        except Exception:
+        except Exception as exc:
+            from citeweave.source_policy import public_source_policy_code
+
             with transaction() as db:
                 row = self._row(db, workspace, identity)
                 if row.status == "RUNNING" and row.owner == owner:
@@ -381,7 +383,9 @@ class AgentService:
                     row.status = "UNKNOWN" if uncertain else "FAILED"
                     row.stage, row.error_code = (
                         "terminal",
-                        "agent_execution_unknown" if uncertain else "agent_execution_failed",
+                        "agent_execution_unknown"
+                        if uncertain
+                        else public_source_policy_code(exc) or "agent_execution_failed",
                     )
                     row.completed_at = db.scalar(select(func.clock_timestamp()))
 
@@ -394,6 +398,10 @@ class AgentService:
         cost, call_id = maximum_cost(inputs, self.output_tokens), "agent-" + str(identity) + "-" + str(step)
         with transaction() as db:
             row = self._row(db, workspace, identity, active=True, owner=owner)
+            from citeweave.source_policy import require_external_model_versions
+
+            selected_scope = AgentRequest.model_validate(row.request).scope
+            require_external_model_versions(db, workspace, selected_scope.version_ids)
             phases = list(
                 db.scalars(select(ProviderPhaseRow).where(ProviderPhaseRow.agent_run_id == identity))
             )

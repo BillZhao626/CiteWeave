@@ -80,6 +80,10 @@ def mount(app, principal, runtime: ConversationalRuntime | None = None):
             try:
                 runtime.execute(workspace, run)
             except Exception as exc:
+                from citeweave.source_policy import public_source_policy_code
+
+                if code := public_source_policy_code(exc):
+                    raise HTTPException(409, code) from None
                 # Do not infer failure/UNKNOWN from a lost commit receipt, expose
                 # raw provider errors, or retry. Replaying the key recovers identity.
                 logging.error("conversation_runtime_error run=%s class=%s", run.id, type(exc).__name__)

@@ -29,6 +29,7 @@ from citeweave.conversation_history import HistoryQuery
 from citeweave.conversation_history_pg import RuntimeHistoryRead, read_history
 from citeweave.conversation_interpretation import InterpretationDraft, InterpretationInput, interpret
 from citeweave.costs import RATE_CARD, maximum_cost
+from citeweave.db import transaction
 from citeweave.generation_context import generation_user_content, record_context_budget
 from citeweave.history_relevance import (
     CandidateHistory,
@@ -341,6 +342,12 @@ class ProductionRuntime:
             or request != policy.request
         ):
             raise CoreConflict("runtime_request_not_authorized")
+        from citeweave.source_policy import require_external_model_versions
+
+        # The selected scope can enter the source catalogue/Interpreter request.
+        # Refuse restricted source bodies before any external phase is reserved.
+        with transaction() as db:
+            require_external_model_versions(db, workspace, request.scope.version_ids)
         ledger.authorize_run(
             workspace,
             run,
@@ -374,6 +381,10 @@ class ProductionRuntime:
             previous=previous,
             history=history,
         )
+        from citeweave.source_policy import require_external_model_history
+
+        with transaction() as db:
+            require_external_model_history(db, workspace, history)
         calls = RuntimeCalls(workspace, run, policy, self.accounting, self.provider_factory)
         draft = policy.reviewed_interpretation
         raw = None

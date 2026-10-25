@@ -2,8 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import type { Citation } from "./api";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { NativeEvidence } from "./native-evidence";
 
 export function PdfEvidence({ citation }: { citation: Citation }) {
+  return citation.span.boxes.length ? (
+    <PdfEvidenceCanvas citation={citation} />
+  ) : (
+    <NativeEvidence citation={citation} />
+  );
+}
+
+function PdfEvidenceCanvas({ citation }: { citation: Citation }) {
   const initial = citation.span.boxes[0].page_index;
   const [pageIndex, setPageIndex] = useState(initial),
     [pages, setPages] = useState(0),

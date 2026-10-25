@@ -440,8 +440,16 @@ def build_children(draft, tokenizer):
                         "source_authored": False,
                     },
                 }
-                parent["page_start"] = min(atoms[x]["evidence"]["boxes"][0]["page_index"] for x in members)
-                parent["page_end"] = max(atoms[x]["evidence"]["boxes"][0]["page_index"] for x in members)
+                from citeweave.document_profiles import native_office
+
+                if native_office(draft["artifact"]["profile"]):
+                    parent["page_start"], parent["page_end"] = 0, 0
+                    parent["details"]["physical_page_semantics"] = "NOT_APPLICABLE"
+                else:
+                    parent["page_start"] = min(
+                        atoms[x]["evidence"]["boxes"][0]["page_index"] for x in members
+                    )
+                    parent["page_end"] = max(atoms[x]["evidence"]["boxes"][0]["page_index"] for x in members)
                 draft["nodes"].append(parent)
             for ordinal, (ids, measured) in enumerate(partition):
                 value = text(ids)
@@ -498,6 +506,12 @@ def seal(draft):
 def validate_draft(draft):
     artifact = draft["artifact"]
     validate_profile(artifact["profile"])
+    from citeweave.document_profiles import native_office
+
+    if native_office(artifact["profile"]):
+        from citeweave.office_structure import validate_native_draft
+
+        validate_native_draft(draft)
     if (
         not 0 < len(draft["chunks"]) <= artifact["profile"]["limits"]["atoms"]
         or not 0 < len(draft["children"]) <= artifact["profile"]["limits"]["children"]

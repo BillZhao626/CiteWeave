@@ -502,7 +502,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^(original|CC0-1.0|CC-BY-4.0|permission-held)$",
+              "pattern": "^(original|CC0-1.0|CC-BY-4.0|permission-held|local-review-only)$",
               "title": "License"
             }
           },
@@ -529,9 +529,26 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12])$",
+              "pattern": "^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v1|xlsx-structure-v1)$",
               "default": "pdf-glyph160-e5small-bm25-rrf60-bgev2-v1",
               "title": "Ingestion Profile"
+            }
+          },
+          {
+            "name": "source_metadata",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 10000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Metadata"
             }
           },
           {
@@ -572,6 +589,18 @@
           "required": true,
           "content": {
             "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
               "schema": {
                 "type": "string",
                 "format": "binary"
@@ -745,6 +774,61 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/document-versions/{version_id}/native-evidence/{evidence_id}": {
+      "get": {
+        "summary": "Native Evidence",
+        "operationId": "native_evidence_v1_document_versions__version_id__native_evidence__evidence_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Evidence Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeEvidenceView"
+                }
               }
             }
           },
@@ -7235,6 +7319,161 @@
         ],
         "title": "MetricDefinition"
       },
+      "NativeCoverageGap": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "part": {
+            "type": "string",
+            "title": "Part"
+          },
+          "locator": {
+            "type": "string",
+            "title": "Locator"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "part",
+          "locator",
+          "details"
+        ],
+        "title": "NativeCoverageGap"
+      },
+      "NativeEvidenceView": {
+        "properties": {
+          "source_format": {
+            "type": "string",
+            "enum": [
+              "DOCX",
+              "XLSX"
+            ],
+            "title": "Source Format"
+          },
+          "document_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Version Id"
+          },
+          "evidence_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Evidence Id"
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Sha256"
+          },
+          "source_policy": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Source Policy"
+          },
+          "source_metadata": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "start_offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start Offset"
+          },
+          "end_offset": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "End Offset"
+          },
+          "native_locator": {
+            "$ref": "#/components/schemas/NativeSourceLocator"
+          },
+          "representation": {
+            "type": "string",
+            "enum": [
+              "LITERAL_NATIVE_SOURCE_TEXT",
+              "OMML_SOURCE_TREE_JSON"
+            ],
+            "title": "Representation"
+          },
+          "representation_complete": {
+            "type": "boolean",
+            "title": "Representation Complete"
+          },
+          "coverage_gaps": {
+            "items": {
+              "$ref": "#/components/schemas/NativeCoverageGap"
+            },
+            "type": "array",
+            "title": "Coverage Gaps"
+          },
+          "source_gap_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Source Gap Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_format",
+          "document_version_id",
+          "evidence_id",
+          "source_sha256",
+          "source_policy",
+          "quote",
+          "start_offset",
+          "end_offset",
+          "native_locator",
+          "representation",
+          "representation_complete",
+          "coverage_gaps",
+          "source_gap_count"
+        ],
+        "title": "NativeEvidenceView"
+      },
+      "NativeSourceLocator": {
+        "properties": {
+          "part": {
+            "type": "string",
+            "title": "Part"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "part_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Part Sha256"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "part",
+          "path",
+          "part_sha256",
+          "details"
+        ],
+        "title": "NativeSourceLocator"
+      },
       "NodeContext": {
         "properties": {
           "node": {
@@ -8872,6 +9111,18 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
             "title": "Id"
           },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance"
+          },
           "case_id": {
             "type": "string",
             "maxLength": 256,
@@ -10050,6 +10301,85 @@
           "coverage_unmet"
         ],
         "title": "SourceCoverage"
+      },
+      "SourceMetadata": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "UNCLASSIFIED",
+              "FORMAL_STANDARD",
+              "MEETING_RECORD",
+              "MEETING_CONCLUSION",
+              "VENDOR_CONTRIBUTION",
+              "RESEARCH_PROPOSAL"
+            ],
+            "title": "Kind",
+            "default": "UNCLASSIFIED"
+          },
+          "version_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Label"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "source_manifest_sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Manifest Sha256"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "registration": {
+            "type": "string",
+            "enum": [
+              "UNCLASSIFIED",
+              "SOURCE_MANIFEST_REGISTERED_NOT_HUMAN_GOLD"
+            ],
+            "title": "Registration",
+            "default": "UNCLASSIFIED"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SourceMetadata"
       },
       "SourceRef": {
         "properties": {
@@ -11241,6 +11571,9 @@
             "type": "object",
             "title": "Profile"
           },
+          "source_metadata": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
           "index_collection": {
             "anyOf": [
               {
@@ -11256,6 +11589,21 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "source_format": {
+            "type": "string",
+            "enum": [
+              "PDF",
+              "DOCX",
+              "XLSX"
+            ],
+            "title": "Source Format",
+            "readOnly": true
+          },
+          "physical_pages_applicable": {
+            "type": "boolean",
+            "title": "Physical Pages Applicable",
+            "readOnly": true
           }
         },
         "additionalProperties": false,
@@ -11273,7 +11621,9 @@
           "page_count",
           "profile",
           "index_collection",
-          "created_at"
+          "created_at",
+          "source_format",
+          "physical_pages_applicable"
         ],
         "title": "Version"
       },

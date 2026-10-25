@@ -116,6 +116,8 @@ const doc: Doc = {
         status: "READY",
         chunk_count: 1,
         page_count: 3,
+        source_format: "PDF",
+        physical_pages_applicable: true,
         profile: {},
         index_collection: null,
         created_at: "2026-09-30",

@@ -245,6 +245,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/document-versions/{version_id}/native-evidence/{evidence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Native Evidence */
+        get: operations["native_evidence_v1_document_versions__version_id__native_evidence__evidence_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries": {
         parameters: {
             query?: never;
@@ -2568,6 +2585,75 @@ export interface components {
              */
             missing_policy: "retain_planned_not_pass";
         };
+        /** NativeCoverageGap */
+        NativeCoverageGap: {
+            /** Code */
+            code: string;
+            /** Part */
+            part: string;
+            /** Locator */
+            locator: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        /** NativeEvidenceView */
+        NativeEvidenceView: {
+            /**
+             * Source Format
+             * @enum {string}
+             */
+            source_format: "DOCX" | "XLSX";
+            /**
+             * Document Version Id
+             * Format: uuid
+             */
+            document_version_id: string;
+            /**
+             * Evidence Id
+             * Format: uuid
+             */
+            evidence_id: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Source Policy */
+            source_policy: {
+                [key: string]: unknown;
+            };
+            source_metadata?: components["schemas"]["SourceMetadata"];
+            /** Quote */
+            quote: string;
+            /** Start Offset */
+            start_offset: number;
+            /** End Offset */
+            end_offset: number;
+            native_locator: components["schemas"]["NativeSourceLocator"];
+            /**
+             * Representation
+             * @enum {string}
+             */
+            representation: "LITERAL_NATIVE_SOURCE_TEXT" | "OMML_SOURCE_TREE_JSON";
+            /** Representation Complete */
+            representation_complete: boolean;
+            /** Coverage Gaps */
+            coverage_gaps: components["schemas"]["NativeCoverageGap"][];
+            /** Source Gap Count */
+            source_gap_count: number;
+        };
+        /** NativeSourceLocator */
+        NativeSourceLocator: {
+            /** Part */
+            part: string;
+            /** Path */
+            path: string;
+            /** Part Sha256 */
+            part_sha256: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+        };
         /** NodeContext */
         NodeContext: {
             node: components["schemas"]["NodeView"];
@@ -3153,6 +3239,8 @@ export interface components {
         QualityTaskIndex: {
             /** Id */
             id: string;
+            /** Instance */
+            instance?: string | null;
             /** Case Id */
             case_id: string;
             /**
@@ -3555,6 +3643,29 @@ export interface components {
             missing: string[];
             /** Coverage Unmet */
             coverage_unmet: boolean;
+        };
+        /** SourceMetadata */
+        SourceMetadata: {
+            /**
+             * Kind
+             * @default UNCLASSIFIED
+             * @enum {string}
+             */
+            kind: "UNCLASSIFIED" | "FORMAL_STANDARD" | "MEETING_RECORD" | "MEETING_CONCLUSION" | "VENDOR_CONTRIBUTION" | "RESEARCH_PROPOSAL";
+            /** Version Label */
+            version_label?: string | null;
+            /** Publisher */
+            publisher?: string | null;
+            /** Source Manifest Sha256 */
+            source_manifest_sha256?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /**
+             * Registration
+             * @default UNCLASSIFIED
+             * @enum {string}
+             */
+            registration: "UNCLASSIFIED" | "SOURCE_MANIFEST_REGISTERED_NOT_HUMAN_GOLD";
         };
         /** SourceRef */
         SourceRef: {
@@ -3974,6 +4085,7 @@ export interface components {
             profile: {
                 [key: string]: unknown;
             };
+            source_metadata?: components["schemas"]["SourceMetadata"];
             /** Index Collection */
             index_collection: string | null;
             /**
@@ -3981,6 +4093,13 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Source Format
+             * @enum {string}
+             */
+            readonly source_format: "PDF" | "DOCX" | "XLSX";
+            /** Physical Pages Applicable */
+            readonly physical_pages_applicable: boolean;
         };
         /** VersionList */
         VersionList: {
@@ -4432,6 +4551,7 @@ export interface operations {
                 license: string;
                 document_id?: string | null;
                 ingestion_profile?: string;
+                source_metadata?: string | null;
             };
             header: {
                 "idempotency-key": string;
@@ -4444,6 +4564,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/pdf": string;
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
             };
         };
         responses: {
@@ -4547,6 +4669,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    native_evidence_v1_document_versions__version_id__native_evidence__evidence_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                evidence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeEvidenceView"];
                 };
             };
             /** @description Validation Error */

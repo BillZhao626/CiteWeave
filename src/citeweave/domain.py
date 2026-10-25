@@ -70,6 +70,7 @@ class VersionRow(Stamp, Base):
     chunk_count: Mapped[int] = mapped_column(default=0)
     page_count: Mapped[int] = mapped_column(default=0)
     profile: Mapped[dict] = mapped_column(JSONB)
+    source_metadata: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
     bm25: Mapped[dict | None] = mapped_column(JSONB)
     key: Mapped[str] = mapped_column(String(128))
     fingerprint: Mapped[str] = mapped_column(String(64))

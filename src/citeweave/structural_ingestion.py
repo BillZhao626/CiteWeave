@@ -10,7 +10,7 @@ from sqlalchemy import insert, select
 from citeweave import ingestion_state as state
 from citeweave.blobs import LocalBlobStore
 from citeweave.db import transaction
-from citeweave.document_profiles import canonical_block_bytes, content_hash, validate_profile
+from citeweave.document_profiles import canonical_block_bytes, content_hash, native_office, validate_profile
 from citeweave.domain import (
     ChildSpanRow,
     ChunkRow,
@@ -124,7 +124,11 @@ def publish_structure(db, version, index, job, draft, chunks, stats, canonical_k
         or index.embedding_identity != E5
         or index.bm25 != stats
         or index.bm25_hash != content_hash(stats)
-        or not 0 < page_count <= version.profile["limits"]["pages"]
+        or not (
+            page_count == 0
+            if native_office(version.profile)
+            else 0 < page_count <= version.profile["limits"]["pages"]
+        )
     ):
         raise ValueError("structural_publication_binding_mismatch")
     expected_scope = dict(
@@ -190,18 +194,31 @@ def run_structural_ingestion(lease, lost):
         state.stage(job_id, fence, "CHUNKING")
     else:
         with tempfile.TemporaryDirectory(prefix="cw-structure-") as temporary:
-            path = Path(temporary) / "source.pdf"
-            path.write_bytes(blobs.get(lease["blob_key"]))
-            blocks, hints, page_count = parse_structural_pdf(
-                path,
-                Scope(
-                    workspace_id=lease["workspace_id"], kb_id=lease["kb_id"], revision_id=lease["version_id"]
-                ),
-                profile,
+            path = Path(temporary) / (
+                "source." + profile["source_format"].lower() if native_office(profile) else "source.pdf"
             )
+            path.write_bytes(blobs.get(lease["blob_key"]))
+            scope = Scope(
+                workspace_id=lease["workspace_id"], kb_id=lease["kb_id"], revision_id=lease["version_id"]
+            )
+            if native_office(profile):
+                from citeweave.office_parsing import OfficeLimits, parse_office
+
+                native = parse_office(
+                    path, scope, profile["source_format"], OfficeLimits(**profile["office_limits"])
+                )
+                blocks, hints, page_count = native.blocks, native.hints, 0
+            else:
+                blocks, hints, page_count = parse_structural_pdf(path, scope, profile)
         state.stage(job_id, fence, "CHUNKING")
         canonical_key = blobs.put_stream(canonical_block_bytes(blocks))
-        draft = parse_structure(blocks, hints, profile)
+        if native_office(profile):
+            from citeweave.office_structure import parse_office_structure
+
+            draft = parse_office_structure(native, profile)
+            del native
+        else:
+            draft = parse_structure(blocks, hints, profile)
         del blocks, hints
         draft = build_children(draft, GatewayTokenizer())
         # Stable artifact order makes PG reconstruction independent of physical row order.

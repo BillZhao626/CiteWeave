@@ -104,21 +104,14 @@ def metadata():
         db.flush()
         db.add(DocumentRow(id=document, kb_id=kb, title="Synthetic metadata", active_version_id=version))
         db.flush()
-        db.add(
-            VersionRow(
-                id=version,
-                document_id=document,
-                kb_id=kb,
-                sequence=1,
-                filename="synthetic.pdf",
-                license="original",
-                source_sha256="0" * 64,
-                blob_key="0" * 64,
-                status="READY",
-                profile={},
-                key=str(version),
-                fingerprint="0" * 64,
-            )
+        # This fixture also seeds historical pre-0016 migrations. Use their
+        # common stored columns rather than today's ORM default columns.
+        db.execute(
+            text("""INSERT INTO cw1_document_versions
+                (id,document_id,kb_id,sequence,filename,license,source_sha256,blob_key,
+                 status,chunk_count,page_count,profile,key,fingerprint)
+                VALUES (:v,:d,:k,1,'synthetic.pdf','original',:h,:h,'READY',0,0,'{}',:key,:h)"""),
+            dict(v=version, d=document, k=kb, h="0" * 64, key=str(version)),
         )
     return workspace, Scope(kb_id=kb, version_ids=(version,))
 
@@ -174,7 +167,7 @@ def test_upgrade_preserves_legacy_reader_and_schema(isolated_pg):
 
     legacy, before = isolated_pg
     with transaction() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0015"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0016"
         after = schemas.Run.model_validate(read_query(db.get(QueryRunRow, legacy))).model_dump(mode="json")
         assert after == before
         assert db.scalar(select(func.count()).select_from(Conversation)) == 0

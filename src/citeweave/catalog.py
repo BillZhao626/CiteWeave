@@ -12,10 +12,11 @@ from sqlalchemy.dialects.postgresql import insert
 from citeweave import schemas
 from citeweave.blobs import LocalBlobStore
 from citeweave.db import transaction
-from citeweave.document_profiles import document_profile, structural
+from citeweave.document_profiles import document_profile, native_office, structural
 from citeweave.domain import DocumentRow, IngestionJobRow, KnowledgeBaseRow, OutboxRow, VersionRow
 from citeweave.pipeline import PIPELINE_VERSION
 from citeweave.settings import settings
+from citeweave.source_metadata import normalize_source_metadata
 
 
 def fingerprint(value) -> str:
@@ -60,14 +61,36 @@ def upload(
     key: str,
     document_id: UUID | None,
     ingestion_profile: str = PIPELINE_VERSION,
+    source_metadata: dict | None = None,
 ):
+    try:
+        registered_source = normalize_source_metadata(source_metadata)
+    except ValueError:
+        raise HTTPException(422, "source_metadata_invalid") from None
     profile = document_profile(ingestion_profile)
     target = structural(profile)
-    if not data.startswith(b"%PDF-") or not 0 < len(data) <= (32 if target else 10) * 1024 * 1024:
+    if license == "local-review-only" and not native_office(profile):
+        raise HTTPException(422, "local_review_license_requires_native_profile")
+    if native_office(profile):
+        from citeweave.office_parsing import DOCX_MAIN, XLSX_MAIN, OfficeLimits, Package
+
+        try:
+            package = Package(data, OfficeLimits(**profile["office_limits"]))
+            try:
+                expected = DOCX_MAIN if profile["source_format"] == "DOCX" else XLSX_MAIN
+                if package.types.get(package.main_part) != expected:
+                    raise ValueError("office_main_type_mismatch")
+            finally:
+                package.archive.close()
+        except (ValueError, OSError, KeyError):
+            raise HTTPException(422, "native_office_package_invalid") from None
+    elif not data.startswith(b"%PDF-") or not 0 < len(data) <= (32 if target else 10) * 1024 * 1024:
         raise HTTPException(422, "pdf_required_max_32_mib" if target else "pdf_required_max_10_mib")
     parts = [hashlib.sha256(data).hexdigest(), filename, license, str(document_id)]
     if target:
         parts.append(profile)
+    if registered_source:
+        parts.append({"source_metadata": registered_source})
     digest = fingerprint(parts)
     with transaction() as db:
         authorized_kb(db, kb_id, workspace, lock=True)
@@ -117,6 +140,7 @@ def upload(
             source_sha256=blob_key,
             blob_key=blob_key,
             profile=profile,
+            source_metadata=registered_source,
             key=key,
             fingerprint=digest,
         )

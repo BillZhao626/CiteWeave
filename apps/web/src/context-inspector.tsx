@@ -8,6 +8,7 @@ import {
   Quote,
 } from "lucide-react";
 import { api, message, unwrap } from "./api";
+import { sourceLocation } from "./source-location";
 import type { components } from "./generated/api";
 import type { Inspection } from "./publication-inspector";
 import "./context-inspector.css";
@@ -276,7 +277,7 @@ export function ContextView({
             {citations.slice(0, 3).map((c) => (
               <blockquote key={c.label}>
                 <span>
-                  {c.label} · 第 {c.span.boxes[0].page_index + 1} 页
+                  {c.label} · {sourceLocation(c)}
                 </span>
                 <p>{c.span.quote}</p>
                 <small>Evidence {short(c.evidence_id)} · 当前文档原文</small>

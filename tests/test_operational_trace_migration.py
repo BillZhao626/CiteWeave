@@ -20,7 +20,7 @@ def test_populated_0013_event_upgrade_preserves_all_facts():
             require_owned_database(connection)
         cfg = Config(str(ROOT / "alembic.ini"))
         cfg.set_main_option("script_location", str(ROOT / "migrations"))
-        assert ScriptDirectory.from_config(cfg).get_heads() == ["0015"]
+        assert ScriptDirectory.from_config(cfg).get_heads() == ["0016"]
         command.upgrade(cfg, "0013")
         c, t, r, e = (uuid4() for _ in range(4))
         with target.begin() as db:
@@ -51,7 +51,7 @@ def test_populated_0013_event_upgrade_preserves_all_facts():
             after = db.scalar(text("SELECT to_jsonb(e) FROM cw5_run_events e"))
             assert all(after[k] == v for k, v in before.items())
             assert after["phase"] is None and after["current_fence"] is None
-            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0015"
+            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0016"
             assert (
                 db.scalar(
                     text(

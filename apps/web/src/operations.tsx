@@ -1100,7 +1100,7 @@ export function VersionsPage() {
   return (
     <Page
       title="文档版本"
-      subtitle="切换当前发布版本。历史答案继续引用它当时使用的原始 PDF。"
+      subtitle="切换当前发布版本。历史答案继续引用它当时使用的原始来源版本。"
     >
       <Link className="ops-link" to="/documents">
         ← 来源文档

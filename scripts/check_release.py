@@ -186,7 +186,11 @@ def main():
     ]
     for label, command, cwd in checks:
         print(f"Checking {label}", flush=True)
-        subprocess.run(command, cwd=cwd, env=env, check=True, timeout=300)
+        # The complete local suite measured 392s on Windows. Keep the same
+        # assertions and a finite ten-minute runner bound; product limits do not change.
+        subprocess.run(
+            command, cwd=cwd, env=env, check=True, timeout=600 if label == "offline tests" else 300
+        )
     print("Public offline checks passed. Real services/models/provider calls were not tested.")
 
 

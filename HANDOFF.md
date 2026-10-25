@@ -1,3 +1,94 @@
+# CURRENT — quality55 terminal, two RFC repairs and actual native-source acceptance (2026-10-25 Beijing)
+
+Continue the same active Goal; Owner confirmed the older Goal paused. No original
+Run, Gold, Grant, journal or source was reset. The unrelated untracked bounded
+source report remains preserved. The following supersedes historical CURRENT rows.
+
+Approved a61d6cb qualification consumed all8 task slots:16 new Provider COMPLETE,
+0 retry/new Provider UNKNOWN, four real finals. The frozen development rubric
+returns2 PASS/6 FAIL, aspects10 PASS/2 FAIL/14 MISSING of26, legal4/8. Both PTO
+and CONNECT tasks fail; GOAWAY/MSS lack finals. M2 NOT_ACHIEVED; B remains
+NOT_ELIGIBLE/NOT_ACTIVATED. Unused6 request allowance is not new-task authority.
+Historical q42 Champion, old q50/q54 scores and MSS Owner single-Run verdict remain
+separate. Human PENDING, Judge uncalibrated, independent Test NOT_RUN, NO_GO.
+
+Latest journal is4308 rows / SHA5790e2e70380899da50e1dde43e3f9af25302bc0b4d3b2f163ce22032df5f4bf:
+474 logical,1196 generation/90 Judge reservations; input34,434,943/output2,818,048;
+CNY91.955933 reserved, not invoice. Finite A+C reserves2.281006, old UNKNOWN and
+pilot48 preserved. Old root Grant expiry is not edited; the separately approved
+finite Oct26T05:06:08Z window controls its exact scope. No extra dispatch is
+currently authorized. See quality55/financial-terminal-v1.json and actual replies.
+
+Committed RFC fixes0bc5a2e: complete optional dependency overflow explicitly refuses
+only the optional expansion, preserving actual GOAWAY49/MSS35 base spans. PTO122
+rows match every non-clock field. Actual CONNECT failures were mutually nonzero
+windows with valid scope; typed arguments/JSON Schema now produce INVALID_ARGUMENT,
+while true scope DENIED still stops. ADR0109/0110,164+102 focused prior controls and
+actual owned-DB replays retain failed counterexamples/cleanup. These claims remain
+CODE_FIXED/OFFLINE_VERIFIED; no new final answer or remote-schema acceptance.
+
+Office integration58247fc plus retrieval-readback harness fix538c8b4: existing
+DocumentVersion/Chunk/structure/fenced index workflow, native paragraphs/tables/cells,
+OMML source trees and explicit gaps, no fake PDF pages or formula execution.
+Migration0016 adds immutable manifest-registered classification; old rows remain
+UNCLASSIFIED, not Human/consensus/permission by inference. Native source bodies are
+blocked before Conversation/Agent/Query model side effects, including inspected
+history candidates and projected state. Native user-facing evidence and metadata
+come from the same authenticated API. ADR0108 records limits and migration.
+
+Actual main synthetic product acceptance office-acceptance-main-07 PASS: DOCX/XLSX
+READY, real local E5/Qdrant/BGE, exact native citation readback, auth/foreign-scope
+refusal, duplicate effective ingestion, rebuild without reparse. Both formats use
+original synthetic data; direct worker business function is not broker delivery.
+Three production restricted-source paths create0 ProviderPhase/Provider/accounting/
+budget calls and0 QueryRun. Four actual populated migration controls PASS.
+
+One existing real Intel R1-2604539 contribution passed actual local ingestion,
+Qdrant/BGE/query/native citation readback:1473 atoms/1281 children,16 final Evidence,
+1494 Pack tokens, six source gaps retained. Classified VENDOR_CONTRIBUTION from its
+original manifest, never formal standard or meeting consensus. Acceptance03 exit0,
+owned DB absent by exact name/OID and owned index absent, prior DB identities and
+Qdrant baseline preserved; READY PG dump+CAS retained. This is an isolated product
+acceptance, not persistent business deployment, Human Gold or a Transfer answer.
+
+Full official TS38.212 v19.4 Word acceptance01 failed structural_child_limit before
+READY. Fixed cached CPU tokenizers measured46,998 children vs20,000,45,374 involving
+math structure. This is a representation-growth diagnosis, not a new indexing cap
+or a formula interpretation. Original failure/prepublish dump retained; no rerun,
+truncation, guessed glyph or limit increase. RAN acceptance02 had actualREADY then
+failed only a harness tuple-unpack;03 uses the corrected interface. 15+1 original
+materials were reused, no download or restricted body sent externally. Full formal
+Word ingestion and12-task/48-aspect Human-reviewed Transfer E2E remain incomplete.
+
+Actual browser evidence: same Workspace rubric-shadow+all8 quality55 instances,
+six3840x2400 real RFC/Evaluation captures under e3/quality55-browser-02 and
+ e3/product-readback-q55-01; additional original1270x714 CUA native metadata preview
+under e3/native-ran-browser-01. No screenshots are upscaled/mock/rewritten. Source
+versions, actual answers/contexts/citations/traces are SHA-bound. Context remains
+UNVERIFIABLE/null, not a successful multi-turn proof. Native preview is metadata
+only; source-body endpoints remain forbidden. All review services exited gracefully.
+
+Current full check_release.py PASS:2662 backend/2 Windows symlink skips/495 service
+integration deselected,76 frontend, lint/format/contracts/type/build; configured
+mypy14+newmodules6 PASS. Two existing deprecations and bundle warning remain.
+Initial300s runner timed out (full suite later392s); only the offline test runner
+bound is now600s, product/financial/retrieval limits unchanged. Latest full run206.97s.
+A subsequent format-only preparation failure is retained, not counted as PASS.
+See quality55/office-main-integration-01/release-gates-05.log and independent receipts.
+
+First explicitly Owner-approved empty residue was identity-checked and removed;
+other historical residues are preserved. Local PG admin credential was rotated
+following accidental tool disclosure, old credential rejected, Provider keys
+unchanged. Current ports/config authority is environment-resume-28/test-admin.json.
+Docker ordinary stop/start recovered its stale IPC startup fault. Automatic review
+rejected an IPC-directory rename; it was never executed or bypassed. No prune/reset.
+39 historical containers remain stopped; exact owned PG/Qdrant/local models remain
+running for the active Goal, with no live paid task. Runtime files remain ignored.
+
+Next: review the frozen bounded post-repair qualification request; do not dispatch
+without a new direct Owner reply and a separate hash-bound adapter. Do not loosen
+B/Champion/Human/Test gates. Independently continue the formal native-math adapter
+and missing product/state/Transfer requirements; do not declare M2 or full Goal done.
 # CURRENT — unified quality Workspace browser acceptance (2026-10-24 Beijing)
 
 Owner confirmed the preceding Goal is paused; this chat has the new active

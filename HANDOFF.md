@@ -1,4 +1,85 @@
-# CURRENT — quality55 terminal, two RFC repairs and actual native-source acceptance (2026-10-25 Beijing)
+# CURRENT — approved post-repair D terminal and matched-instance workspace (2026-10-26 Beijing)
+
+Same Goal remains active; old Goal paused. Direct Owner reply
+call_8ad9c119be6241cea10a15268d44363a approved the frozen d2d501e D batch and
+listed cumulative-cap adjustments. All6 task slots and18 requests (12 native
+Agent) are now USED/COMPLETE,0 new Provider UNKNOWN/retry/Judge/Pro. D1 terminal0;
+D2 actual local-recovery-02 terminal0. Two earlier D2 setup launches had0 task
+admissions/reservations/Provider calls: stopped owned services, then a local
+budget-final lock conflict. The monitor used locking read APIs; it now reads the
+validated hash chain without taking the writer lock. No lock was stolen/deleted.
+The failed setup and all8 residual index point/vector/payload identities were
+verified and preserved before exact owned cleanup; neither launch was a repeated
+paid request. See quality55/post-repair-execution-01, not preparation alone.
+
+Actual frozen-rubric AI review:2 PASS/1 PARTIAL/3 FAIL,20 aspects13 PASS/1 PARTIAL/
+1 FAIL/5 MISSING;6 real finals and6 legal terminals. Matched old six had2 PASS/
+4 FAIL,6 PASS/14 MISSING aspects,2 finals/legal. GOAWAY recovered to complete PASS,
+auth retained; persistent lost PASS by falsely declaring an explicitly supplied
+ack-eliciting prerequisite absent. Final request SHA12b9fff1 retains the exact
+whole question and that predicate twice: generation-side counterexample, not
+input truncation. MSS now answers but lacks effective-MSS min formula. D1 CONNECT
+lost acquired H3 rules and never acquired TCP CLOSE; D2 correctly answers all four
+H3 mechanisms but never acquires the independent TCP half-close source and final
+context is H3-only. D2 fin PARTIAL/task FAIL. No complete-PASS net gain; M2 remains
+NOT_ACHIEVED and B NOT_ELIGIBLE/NOT_ACTIVATED. PTO was not retested or replaced.
+
+Independent AI receipt assessment.json SHA b0046dde0dff762ff8fbf86e17ef3ddda865ea934e49a9569401151a8d737ddb
+binds all6 actual records/whole answers/contexts/citations/traces.96 declared key
+propositions:72 SUPPORTED/11 PARTIAL/12 MISSING_CITATION/1 UNSUPPORTED, not an atomic
+Human support rate. Three high-risk task flags comprise two incomplete CONNECT
+tasks and one false persistent condition; not three proven false-fact tasks.
+Historical Gold/scores/MSS Owner single-Run decision remain unchanged. q42 stays
+Champion15/33/75of96/legal33; Human PENDING, Judge uncalibrated, Test NOT_RUN, NO_GO.
+
+Financial terminal:4368 journal rows, SHA9e1c0e1b8dd91cb08421eda68298df0539d00c42f69c30cd5413072be1084186;
+original4308 bytes prefix unchanged. Root480 logical/1214 generation/90 Judge,
+input34,870,090/output2,854,912/CNY93.121139 reserved, not invoice. D reserved
+435,147 input/36,864 output/CNY1.165206.1267 COMPLETED/36 KNOWN_NOT_SENT/1 old
+UNKNOWN; pilot48 and original Grant/history unchanged. Fully used D grants no
+extra task authority. Finite expiry remains Oct26T05:06:08Z. Both actual D databases
+absent by name/OID, Qdrant empty, prior DB identities/volumes unchanged,39 historical
+containers stopped. Exact owned PG/Qdrant/local models use environment-resume-29.
+
+Same Evaluation Core now has append-only quality-loop-postrepair-03, including
+original batches and explicit matched6/postrepair6 projections. New optional
+task-ID pairs require complete one-to-one partial-scope coverage, identical case,
+model/Gold/dataset/score identities. Repeated CONNECT instances remain distinct;
+no inferred matching or partial promotion. Browser actually shows PASS delta0,
+aspect delta+7/legal+4, gained GOAWAY/lost persistent, NOT_ELIGIBLE and noncausal.
+Old no-final semantic severity remains MISSING. Formal Core semantic scores stay
+Human MISSING; AI pre-review is separate. ADR0111; backend16 PASS/1 Windows-link
+SKIP/2 existing warnings, mypy1 PASS; new exact-instance React control/type/lint/
+build/contracts PASS. Current full canonical rerun follows the next Office merge;
+the earlier2662/76 full suite belongs to d2d501e, not this pending worktree.
+
+Actual authenticated React/browser03 and12 HTTP detail checks PASS, unauth refused,
+writes405, quote/version/span/SHA readback, real gain->answer->Evidence->Trace,
+D2->Q2 peer identity,0 page errors/Provider calls. Phone360/desktop1280 no page
+overflow; initial319px default overflow recorded, not broad responsive PASS.
+Original1270x3500 desktop JPEG plus AX/HTTP/capture manifest are under
+e3/postrepair-browser-03/browser-03. No resampling/DOM rewriting/mock. Viewport reset;
+all three provider-free review servers gracefully removed own DB, before==after.
+Earlier six3840x2400 captures and native metadata preview remain preserved.
+
+Next: review and apply only the14-file native-math-source.patch from private
+quality55/native-math-representation-local-01/integration (SHA eb9763787766bbbce876f582791b60bb2c5887efdfe448ac14487ae176a48708).
+It is not yet applied. Opt-in docx-structure-v2 preserves old v1 identities and
+full OMML trees/locators/parts/gaps, uses per-formula exact property definitions,
+and labels partial formula citations honestly. Actual private overlay v3 measures
+13,549 children/42,606 atoms/3,222 fully round-tripped formulas under the unchanged
+20,000 child limit;62 controls/mypy4 PASS. This is LOCAL_PROTOTYPE_NOT_READY,
+not actual product READY/Transfer/Human Gold or math semantic certification.
+Root must inspect selected diff/base hashes, merge without overwriting Workspace
+changes, regenerate contracts, run current full gates, then do actual owned full
+Word ingestion/index/query/native readback with0 external3GPP body. Preserve all
+earlier failed measurements and v1 product failure. No new paid calls, B, Human
+signature, independent Test, publication, ZIP or new Goal authorized/inferred.
+
+The unrelated untracked bounded-source report remains preserved and unstaged.
+The following entries are historical and superseded by this CURRENT record.
+
+# PRIOR — quality55 terminal, two RFC repairs and actual native-source acceptance (2026-10-25 Beijing)
 
 Continue the same active Goal; Owner confirmed the older Goal paused. No original
 Run, Gold, Grant, journal or source was reset. The unrelated untracked bounded

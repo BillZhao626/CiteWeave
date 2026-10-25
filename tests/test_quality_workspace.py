@@ -236,3 +236,80 @@ def test_changed_configuration_is_descriptive_and_comparison_must_be_reproducibl
             batches=(baseline, candidate),
             comparisons=(result.model_copy(update={"decision": "REVIEW_REQUIRED"}),),
         )
+
+
+def test_explicit_partial_pairs_count_repeated_case_instances_without_promoting():
+    first = batch().tasks[0]
+    old = (
+        first.model_copy(update={"id": "old-a"}),
+        first.model_copy(update={"id": "old-b", "verdict": "FAIL"}),
+    )
+    new = (
+        first.model_copy(update={"id": "new-a", "verdict": "FAIL"}),
+        first.model_copy(update={"id": "new-b"}),
+    )
+    baseline = batch(
+        id="before",
+        scope="PARTIAL_EXPERIMENT",
+        planned=2,
+        tasks=old,
+        task_counts={"PASS": 1, "FAIL": 1},
+        legal_terminals=2,
+        final_answers=2,
+    )
+    candidate = batch(
+        id="after",
+        scope="PARTIAL_EXPERIMENT",
+        planned=2,
+        tasks=new,
+        task_counts={"PASS": 1, "FAIL": 1},
+        legal_terminals=2,
+        final_answers=2,
+    )
+    pairs = [
+        dict(baseline_task_id="old-a", candidate_task_id="new-a"),
+        dict(baseline_task_id="old-b", candidate_task_id="new-b"),
+    ]
+    result = compare_quality_batches(baseline, candidate, matched_tasks=pairs)
+    assert result.comparison_kind == "DESCRIPTIVE_MATCHED_PARTIAL"
+    assert not result.comparable and not result.causal_comparable
+    assert result.task_pass_delta == 0 and result.new_pass == result.lost_pass == ("case-one",)
+    assert result.decision == "NOT_ELIGIBLE" and len(result.matched_tasks) == 2
+    QualityWorkspaceView(batches=(baseline, candidate), comparisons=(result,))
+    for invalid in (
+        pairs[:1],
+        [pairs[0], pairs[0]],
+        [pairs[0], dict(baseline_task_id="old-b", candidate_task_id="unknown")],
+    ):
+        with pytest.raises(ValueError, match="partial_pair_identity_mismatch"):
+            compare_quality_batches(baseline, candidate, matched_tasks=invalid)
+    with pytest.raises(ValueError, match="not_reproducible"):
+        QualityWorkspaceView(
+            batches=(baseline, candidate),
+            comparisons=(result.model_copy(update={"decision": "REVIEW_REQUIRED"}),),
+        )
+
+
+@pytest.mark.parametrize("field", ("score_version", "model_identity", "gold_identity", "dataset_identity"))
+def test_explicit_partial_pairs_still_require_identical_assessment_identities(field):
+    baseline = batch(scope="PARTIAL_EXPERIMENT")
+    candidate = batch(id="candidate", scope="PARTIAL_EXPERIMENT", **{field: "different"})
+    result = compare_quality_batches(
+        baseline, candidate, matched_tasks=[dict(baseline_task_id="task-one", candidate_task_id="task-one")]
+    )
+    assert result.task_pass_delta is None and not result.new_pass
+    assert not result.comparable and result.decision == "NOT_ELIGIBLE"
+
+
+def test_explicit_partial_pairs_cannot_match_different_questions_or_full_cohorts():
+    baseline = batch(scope="PARTIAL_EXPERIMENT")
+    candidate = batch(
+        id="candidate",
+        scope="PARTIAL_EXPERIMENT",
+        tasks=(batch().tasks[0].model_copy(update={"case_id": "different-question"}),),
+    )
+    pair = [dict(baseline_task_id="task-one", candidate_task_id="task-one")]
+    with pytest.raises(ValueError, match="partial_pair_identity_mismatch"):
+        compare_quality_batches(baseline, candidate, matched_tasks=pair)
+    with pytest.raises(ValueError, match="partial_pair_identity_mismatch"):
+        compare_quality_batches(batch(), batch(id="candidate"), matched_tasks=pair)

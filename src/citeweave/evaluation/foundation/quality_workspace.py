@@ -91,6 +91,11 @@ class QualityBatchView(Contract):
         return self
 
 
+class QualityTaskPair(Contract):
+    baseline_task_id: SafeId = Field(pattern=ID_PATTERN)
+    candidate_task_id: SafeId = Field(pattern=ID_PATTERN)
+
+
 class QualityComparisonView(Contract):
     id: str = Field(min_length=1, max_length=256)
     baseline_id: SafeId = Field(pattern=ID_PATTERN)
@@ -98,6 +103,7 @@ class QualityComparisonView(Contract):
     comparison_kind: str = Field(min_length=1, max_length=256)
     comparable: bool
     causal_comparable: bool
+    matched_tasks: tuple[QualityTaskPair, ...] = Field(default=(), max_length=1000)
     reasons: tuple[str, ...]
     new_pass: tuple[str, ...] = ()
     lost_pass: tuple[str, ...] = ()
@@ -122,7 +128,10 @@ class QualityWorkspaceView(Contract):
             if comparison.baseline_id not in batches or comparison.candidate_id not in batches:
                 raise ValueError("quality_comparison_unknown_batch")
             expected = compare_quality_batches(
-                batches[comparison.baseline_id], batches[comparison.candidate_id], identity=comparison.id
+                batches[comparison.baseline_id],
+                batches[comparison.candidate_id],
+                identity=comparison.id,
+                matched_tasks=comparison.matched_tasks,
             )
             if comparison != expected:
                 raise ValueError("quality_comparison_not_reproducible")
@@ -204,12 +213,31 @@ class QualityTaskDetail(Contract):
         return self
 
 
-def compare_quality_batches(baseline, candidate, *, identity=None):
+def compare_quality_batches(baseline, candidate, *, identity=None, matched_tasks=()):
     """Descriptive frozen-cohort comparison; cannot promote or certify a challenger."""
     baseline = QualityBatchView.model_validate(baseline.model_dump(mode="json"))
     candidate = QualityBatchView.model_validate(candidate.model_dump(mode="json"))
+    pairs = tuple(QualityTaskPair.model_validate(p) for p in matched_tasks)
+    baseline_tasks = {t.id: t for t in baseline.tasks}
+    candidate_tasks = {t.id: t for t in candidate.tasks}
+    if pairs and (
+        baseline.scope != "PARTIAL_EXPERIMENT"
+        or candidate.scope != "PARTIAL_EXPERIMENT"
+        or len(pairs) != baseline.planned
+        or len(pairs) != candidate.planned
+        or len({p.baseline_task_id for p in pairs}) != len(pairs)
+        or len({p.candidate_task_id for p in pairs}) != len(pairs)
+        or {p.baseline_task_id for p in pairs} != baseline_tasks.keys()
+        or {p.candidate_task_id for p in pairs} != candidate_tasks.keys()
+        or any(
+            baseline_tasks[p.baseline_task_id].case_id != candidate_tasks[p.candidate_task_id].case_id
+            for p in pairs
+        )
+    ):
+        raise ValueError("quality_explicit_partial_pair_identity_mismatch")
     reasons = []
     comparable = True
+    standards_match = True
     if baseline.scope != "FULL_COHORT" or candidate.scope != "FULL_COHORT":
         comparable = False
         reasons.append("partial_experiment_cannot_replace_full_cohort")
@@ -217,6 +245,7 @@ def compare_quality_batches(baseline, candidate, *, identity=None):
         a, b = getattr(baseline, field), getattr(candidate, field)
         if a is None or b is None or a != b:
             comparable = False
+            standards_match = False
             reasons.append(field + "_missing_or_changed")
     left, right = {t.case_id: t for t in baseline.tasks}, {t.case_id: t for t in candidate.tasks}
     if left.keys() != right.keys():
@@ -233,9 +262,17 @@ def compare_quality_batches(baseline, candidate, *, identity=None):
     new_pass, lost_pass = (), ()
     task_delta = aspect_delta = legal_delta = None
     decision = "NOT_ELIGIBLE"
-    if comparable:
-        new_pass = tuple(sorted(k for k in left if left[k].verdict != "PASS" and right[k].verdict == "PASS"))
-        lost_pass = tuple(sorted(k for k in left if left[k].verdict == "PASS" and right[k].verdict != "PASS"))
+    matched_partial = bool(pairs) and standards_match
+    if matched_partial:
+        reasons.append("explicit_matched_partial_instances_observation_only")
+    if comparable or matched_partial:
+        paired = (
+            [(baseline_tasks[p.baseline_task_id], candidate_tasks[p.candidate_task_id]) for p in pairs]
+            if matched_partial
+            else [(left[k], right[k]) for k in left]
+        )
+        new_pass = tuple(sorted(a.case_id for a, b in paired if a.verdict != "PASS" and b.verdict == "PASS"))
+        lost_pass = tuple(sorted(a.case_id for a, b in paired if a.verdict == "PASS" and b.verdict != "PASS"))
         task_delta = candidate.task_counts.get("PASS", 0) - baseline.task_counts.get("PASS", 0)
         legal_delta = candidate.legal_terminals - baseline.legal_terminals
         if baseline.aspect_denominator == candidate.aspect_denominator:
@@ -262,13 +299,20 @@ def compare_quality_batches(baseline, candidate, *, identity=None):
         reasons.append("claim_support_not_comparably_assessed")
         reasons.append("human_review_and_independent_test_pending")
         decision = "REJECTED" if regressions else "REVIEW_REQUIRED" if task_delta > 0 else "NOT_ELIGIBLE"
+        if matched_partial:
+            decision = "NOT_ELIGIBLE"
     return QualityComparisonView(
         id=identity or baseline.id + "-vs-" + candidate.id,
         baseline_id=baseline.id,
         candidate_id=candidate.id,
-        comparison_kind="DESCRIPTIVE_DEVELOPMENT_COHORT" if comparable else "INCOMPATIBLE_OR_PARTIAL",
+        comparison_kind="DESCRIPTIVE_DEVELOPMENT_COHORT"
+        if comparable
+        else "DESCRIPTIVE_MATCHED_PARTIAL"
+        if matched_partial
+        else "INCOMPATIBLE_OR_PARTIAL",
         comparable=comparable,
         causal_comparable=causal,
+        matched_tasks=pairs,
         reasons=tuple(reasons),
         new_pass=new_pass,
         lost_pass=lost_pass,

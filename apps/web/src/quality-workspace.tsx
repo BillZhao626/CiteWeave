@@ -44,6 +44,8 @@ const comparisonReasons: Record<string, string> = {
     "运行配置不同或缺失，不能将结果变化归因为单一代码修改。",
   partial_experiment_cannot_replace_full_cohort:
     "局部实验不能替代完整批次，也不拼入完整批次分母。",
+  explicit_matched_partial_instances_observation_only:
+    "仅观察逐一绑定的局部实例变化；不构成完整批次可比性或晋级资格。",
   serious_error_assessment_missing: "缺少统一的严重错误裁定。",
   claim_support_not_comparable: "Claim Support 口径尚不可比较。",
   serious_errors_not_completely_assessed:
@@ -185,11 +187,50 @@ export function QualityWorkspace({ data }: { data: Quality }) {
   }
 
   function caseLinks(caseId: string) {
+    const pair = comparison?.matched_tasks?.find(
+      (item) =>
+        task?.case_id === caseId &&
+        ((batch?.id === baseline?.id && task.id === item.baseline_task_id) ||
+          (batch?.id === candidate?.id && task.id === item.candidate_task_id)),
+    );
+    if (pair) return matchedLinks(pair);
     return [baseline, candidate].map((member) => {
       const item = member?.tasks.find((row) => row.case_id === caseId);
       return member && item ? (
         <button key={member.id} onClick={() => choose(member, item)}>
           {member.id} · {item.verdict} · {caseId}
+        </button>
+      ) : null;
+    });
+  }
+
+  const matchedPairs =
+    comparison?.task_pass_delta != null ? (comparison.matched_tasks ?? []) : [];
+  const gainedPairs = matchedPairs.filter(
+    (pair) =>
+      baseline?.tasks.find((item) => item.id === pair.baseline_task_id)
+        ?.verdict !== "PASS" &&
+      candidate?.tasks.find((item) => item.id === pair.candidate_task_id)
+        ?.verdict === "PASS",
+  );
+  const lostPairs = matchedPairs.filter(
+    (pair) =>
+      baseline?.tasks.find((item) => item.id === pair.baseline_task_id)
+        ?.verdict === "PASS" &&
+      candidate?.tasks.find((item) => item.id === pair.candidate_task_id)
+        ?.verdict !== "PASS",
+  );
+
+  function matchedLinks(pair: components["schemas"]["QualityTaskPair"]) {
+    return [
+      { member: baseline, id: pair.baseline_task_id },
+      { member: candidate, id: pair.candidate_task_id },
+    ].map(({ member, id }) => {
+      const item = member?.tasks.find((row) => row.id === id);
+      return member && item ? (
+        <button key={member.id + id} onClick={() => choose(member, item)}>
+          {member.id} · 实例 {item.instance ?? item.id} · {item.verdict} ·{" "}
+          {item.case_id}
         </button>
       ) : null;
     });
@@ -249,7 +290,7 @@ export function QualityWorkspace({ data }: { data: Quality }) {
             {comparison.baseline_id} vs {comparison.candidate_id}
           </h3>
           <p>
-            {comparison.comparison_kind} · 描述性比较{" "}
+            {comparison.comparison_kind} · 完整批次可比{" "}
             {String(comparison.comparable)} · 因果可比{" "}
             {String(comparison.causal_comparable)}
           </p>
@@ -279,20 +320,38 @@ export function QualityWorkspace({ data }: { data: Quality }) {
           <div className="quality-delta-grid">
             <section aria-label="新增 PASS 任务">
               <h4>新增 PASS（{comparison.new_pass.length}）</h4>
-              {comparison.new_pass.map((id) => (
-                <div className="quality-case-links" key={id}>
-                  {caseLinks(id)}
-                </div>
-              ))}
+              {matchedPairs.length
+                ? gainedPairs.map((pair) => (
+                    <div
+                      className="quality-case-links"
+                      key={pair.baseline_task_id}
+                    >
+                      {matchedLinks(pair)}
+                    </div>
+                  ))
+                : comparison.new_pass.map((id) => (
+                    <div className="quality-case-links" key={id}>
+                      {caseLinks(id)}
+                    </div>
+                  ))}
               {!comparison.new_pass.length && <p>无已记录新增 PASS。</p>}
             </section>
             <section aria-label="失去 PASS 任务">
               <h4>失去 PASS（{comparison.lost_pass.length}）</h4>
-              {comparison.lost_pass.map((id) => (
-                <div className="quality-case-links" key={id}>
-                  {caseLinks(id)}
-                </div>
-              ))}
+              {matchedPairs.length
+                ? lostPairs.map((pair) => (
+                    <div
+                      className="quality-case-links"
+                      key={pair.baseline_task_id}
+                    >
+                      {matchedLinks(pair)}
+                    </div>
+                  ))
+                : comparison.lost_pass.map((id) => (
+                    <div className="quality-case-links" key={id}>
+                      {caseLinks(id)}
+                    </div>
+                  ))}
               {!comparison.lost_pass.length && <p>无已记录失去 PASS。</p>}
             </section>
           </div>
@@ -353,7 +412,8 @@ export function QualityWorkspace({ data }: { data: Quality }) {
           {task && (
             <>
               <p className="eyebrow">
-                {batch.id} · {task.instance ? `实例 ${task.instance} · ` : ""}{task.verdict} · {task.runtime_status}
+                {batch.id} · {task.instance ? `实例 ${task.instance} · ` : ""}
+                {task.verdict} · {task.runtime_status}
               </p>
               <h3>{task.case_id}</h3>
             </>

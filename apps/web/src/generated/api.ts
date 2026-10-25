@@ -3137,6 +3137,11 @@ export interface components {
             comparable: boolean;
             /** Causal Comparable */
             causal_comparable: boolean;
+            /**
+             * Matched Tasks
+             * @default []
+             */
+            matched_tasks: components["schemas"]["QualityTaskPair"][];
             /** Reasons */
             reasons: string[];
             /**
@@ -3253,6 +3258,13 @@ export interface components {
             /** Legal Terminal */
             legal_terminal: boolean;
             detail: components["schemas"]["ArtifactRef"];
+        };
+        /** QualityTaskPair */
+        QualityTaskPair: {
+            /** Baseline Task Id */
+            baseline_task_id: string;
+            /** Candidate Task Id */
+            candidate_task_id: string;
         };
         /** QualityTraceView */
         QualityTraceView: {

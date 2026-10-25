@@ -8795,6 +8795,15 @@
             "type": "boolean",
             "title": "Causal Comparable"
           },
+          "matched_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/QualityTaskPair"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Matched Tasks",
+            "default": []
+          },
           "reasons": {
             "items": {
               "type": "string"
@@ -9165,6 +9174,27 @@
           "detail"
         ],
         "title": "QualityTaskIndex"
+      },
+      "QualityTaskPair": {
+        "properties": {
+          "baseline_task_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Baseline Task Id"
+          },
+          "candidate_task_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Candidate Task Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "baseline_task_id",
+          "candidate_task_id"
+        ],
+        "title": "QualityTaskPair"
       },
       "QualityTraceView": {
         "properties": {

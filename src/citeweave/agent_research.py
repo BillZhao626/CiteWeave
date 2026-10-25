@@ -5,7 +5,7 @@ import json
 import re
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import ConfigDict, Field, model_validator
 
 from citeweave.agent_context import ContextSpanArguments, ContextTools
 from citeweave.agent_contract import SearchArguments
@@ -52,8 +52,25 @@ class ResearchSearchArguments(SearchArguments):
     source_ref: str | None = Field(default=None, pattern=r"^S[1-9][0-9]*$")
 
 
+def _exclusive_read_window_schema(schema):
+    # Missing window fields retain their existing zero defaults. anyOf also
+    # permits both zero (one exact anchor); oneOf would reject that valid wire.
+    schema["anyOf"] = [
+        dict(type="object", properties={field: dict(type="integer", enum=[0])})
+        for field in ("adjacent_children", "forward_children")
+    ]
+
+
 class ResearchSpanArguments(ContextSpanArguments):
+    model_config = ConfigDict(json_schema_extra=_exclusive_read_window_schema)
+
     forward_children: int = Field(default=0, ge=0, le=48, strict=True)
+
+    @model_validator(mode="after")
+    def exclusive_read_window(self):
+        if self.adjacent_children and self.forward_children:
+            raise ValueError("agent_context_window_ambiguous")
+        return self
 
 
 RESEARCH_REGISTRY = {

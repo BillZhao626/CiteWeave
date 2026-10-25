@@ -22,9 +22,24 @@ from citeweave.structural_repository import ATOM_READ_LIMIT
 from citeweave.tokenization import GatewayTokenizer
 
 REVISION = "published-source-dependencies-v1"
+OMISSION_REVISION = "published-source-dependencies-not-admitted-v1"
 REFERENCE = re.compile(r"\bSection\s+(\d+(?:\.\d+)*)(?:\s+of\s+\[([A-Za-z0-9-]+)\])?")
 ENTRY = re.compile(r"^\s*\[([A-Za-z0-9-]+)\](.*)", re.S)
 RFC_ENTRY = re.compile(r'"([^"\n]+)"\s*,\s*RFC\s+(\d+)\b', re.S)
+
+
+class DependencyBudgetRejected(ValueError):
+    """A complete optional read does not fit; never an identity/scope failure."""
+
+    def __init__(self, code, observed, limit, *, context=None):
+        super().__init__(code)
+        if type(observed) is not int or type(limit) is not int or not 0 <= limit < observed:
+            raise ValueError("dependency_budget_rejection_invalid")
+        self.code, self.observed, self.limit = code, observed, limit
+        self.context = context or {}
+
+    def receipt(self):
+        return dict(code=self.code, observed=self.observed, limit=self.limit, context=self.context)
 
 
 def dependency_envelope():
@@ -93,7 +108,7 @@ def _nodes(repository):
                 )
             )
             if len(rows) > 4096:
-                raise ValueError("dependency_outline_limit")
+                raise DependencyBudgetRejected("dependency_outline_limit", len(rows), 4096)
             result[binding.version_id] = rows
     return result
 
@@ -101,7 +116,9 @@ def _nodes(repository):
 def _read(repository, identities, atoms):
     missing = set(identities) - atoms.keys()
     if len(atoms.keys() | missing) > ATOM_READ_LIMIT:
-        raise ValueError("dependency_aggregate_atom_read_limit")
+        raise DependencyBudgetRejected(
+            "dependency_aggregate_atom_read_limit", len(atoms.keys() | missing), ATOM_READ_LIMIT
+        )
     if missing:
         atoms.update(repository.atoms(missing))
 
@@ -163,7 +180,7 @@ def _section_children(repository, nodes, version_id):
             )
         )
     if len(child_ids) > 256:
-        raise ValueError("dependency_child_read_limit")
+        raise DependencyBudgetRejected("dependency_child_read_limit", len(child_ids), 256)
     children = repository.children([str(i) for i in child_ids])
     anchors: dict[str, tuple[str, dict]] = {}
     # children() validates a set, not SQL result order. Reapply the explicit
@@ -245,7 +262,7 @@ def acquire_dependencies(repository, selection, units, original_atoms):
                 ),
             )
     if len(references) > 16:
-        raise ValueError("dependency_reference_discovery_limit")
+        raise DependencyBudgetRejected("dependency_reference_discovery_limit", len(references), 16)
     if not references:
         return [], {}, dict(references=[], unresolved=[], read_atom_count=0)
     metadata_ids = set()
@@ -256,7 +273,7 @@ def acquire_dependencies(repository, selection, units, original_atoms):
             ):
                 metadata_ids.update(node.content_ids)
     if len(metadata_ids) > 512:
-        raise ValueError("dependency_identity_read_limit")
+        raise DependencyBudgetRejected("dependency_identity_read_limit", len(metadata_ids), 512)
     _read(repository, metadata_ids, atoms)
     bibliography = {v: _bibliography(ns, atoms) for v, ns in nodes_by_version.items()}
     identities = {v: _identity(ns, atoms) for v, ns in nodes_by_version.items()}
@@ -296,8 +313,10 @@ def acquire_dependencies(repository, selection, units, original_atoms):
             unresolved.append(dict(ref, reason="NO_UNIQUE_PUBLISHED_SECTION"))
             continue
         subtree = [n for n in ns if _under(n, str(roots[0].id), by_id) and n.content_ids]
-        if len(subtree) > 16 or any(n.confidence != "VERIFIED_RULE" for n in subtree):
+        if any(n.confidence != "VERIFIED_RULE" for n in subtree):
             raise ValueError("dependency_subtree_bound_or_confidence")
+        if len(subtree) > 16:
+            raise DependencyBudgetRejected("dependency_subtree_node_limit", len(subtree), 16)
         ids = list(dict.fromkeys(e for n in subtree for e in n.content_ids))
         resolved.append(
             dict(
@@ -310,13 +329,24 @@ def acquire_dependencies(repository, selection, units, original_atoms):
             )
         )
     if len(resolved) > dependency_envelope()["resolved_reference_limit"]:
-        raise ValueError("dependency_resolved_reference_limit")
+        raise DependencyBudgetRejected(
+            "dependency_resolved_reference_limit",
+            len(resolved),
+            dependency_envelope()["resolved_reference_limit"],
+        )
     dependency_ids = list(dict.fromkeys(e for r in resolved for e in r["evidence_ids"]))
     if len(dependency_ids) > dependency_envelope()["added_atom_limit"]:
-        raise ValueError("dependency_atom_limit")
+        raise DependencyBudgetRejected(
+            "dependency_atom_limit", len(dependency_ids), dependency_envelope()["added_atom_limit"]
+        )
     _read(repository, dependency_ids, atoms)
-    if sum(len(atoms[e].text) for e in dependency_ids) > dependency_envelope()["added_quote_character_limit"]:
-        raise ValueError("dependency_quote_character_limit")
+    quote_chars = sum(len(atoms[e].text) for e in dependency_ids)
+    if quote_chars > dependency_envelope()["added_quote_character_limit"]:
+        raise DependencyBudgetRejected(
+            "dependency_quote_character_limit",
+            quote_chars,
+            dependency_envelope()["added_quote_character_limit"],
+        )
     anchors = {}
     for ref in resolved:
         anchors.update(
@@ -372,7 +402,7 @@ def dependency_token_counts(model, texts):
     return result
 
 
-def append_source_dependencies(retriever, chunks, units, atoms):
+def _append_source_dependencies(retriever, chunks, units, atoms, *, counter=None):
     base, repository = retriever.pack, retriever.repository
     if retriever.capacity_profile != "whole-rules-v1":
         raise ValueError("source_dependencies_require_whole_rules_base")
@@ -388,7 +418,9 @@ def append_source_dependencies(retriever, chunks, units, atoms):
         return chunks
     envelope = dependency_envelope()
     if len(base.spans) + len(new_ids) > envelope["combined_atom_limit"]:
-        raise ValueError("dependency_combined_atom_limit")
+        raise DependencyBudgetRejected(
+            "dependency_combined_atom_limit", len(base.spans) + len(new_ids), envelope["combined_atom_limit"]
+        )
     anchors = acquisition.pop("anchors")
     lookup = {b.version_id: b for b in repository.snapshot.bindings}
     spans = list(base.spans)
@@ -420,14 +452,23 @@ def append_source_dependencies(retriever, chunks, units, atoms):
     selected_docs = list(dict.fromkeys(s.document_id for s in spans))
     missing = [d for d in base.source_coverage.requested if d not in selected_docs]
     encoded = _encoded(repository.snapshot, spans, {e: r.text for e, r in material.items()}, missing)
-    counts = dependency_token_counts(
-        retriever.model, [encoded, "\n".join(material[s.evidence_id].text for s in spans)]
-    )
-    if (
-        len(encoded) > envelope["serialized_character_limit"]
-        or counts[0]["bge"] > envelope["final_token_proxy_limit"]
-    ):
-        raise ValueError("dependency_serialized_budget")
+    if len(encoded) > envelope["serialized_character_limit"]:
+        raise DependencyBudgetRejected(
+            "dependency_serialized_character_limit", len(encoded), envelope["serialized_character_limit"]
+        )
+    quote_text = "\n".join(material[s.evidence_id].text for s in spans)
+    counts = (counter or dependency_token_counts)(retriever.model, [encoded, quote_text])
+    if counts[0]["bge"] > envelope["final_token_proxy_limit"]:
+        raise DependencyBudgetRejected(
+            "dependency_final_token_proxy_limit",
+            counts[0]["bge"],
+            envelope["final_token_proxy_limit"],
+            context=dict(
+                encoded_sha256=text_digest(encoded),
+                quote_text_sha256=text_digest(quote_text),
+                recorded_token_counts=counts,
+            ),
+        )
     receipt = dict(
         reason=REVISION,
         envelope=envelope,
@@ -476,8 +517,81 @@ def append_source_dependencies(retriever, chunks, units, atoms):
     return [material[s.evidence_id] for s in spans]
 
 
+def append_source_dependencies(retriever, chunks, units, atoms):
+    """Decline the entire optional expansion on a typed budget refusal only.
+
+    No referenced section is truncated or selected by a task-specific fallback.
+    The already validated ranked base and every original bound remain intact.
+    """
+    base = retriever.pack
+    before = digest(base)
+    try:
+        return _append_source_dependencies(retriever, chunks, units, atoms)
+    except DependencyBudgetRejected as exc:
+        if digest(retriever.pack) != before:
+            raise ValueError("dependency_base_mutated_during_rejection") from None
+        receipt = dict(
+            reason=OMISSION_REVISION,
+            status="NOT_ADMITTED",
+            envelope=dependency_envelope(),
+            rejection=exc.receipt(),
+            base_pack_sha256=before,
+            origin_units=[
+                {key: unit[key] for key in ("unit_id", "parent_id", "evidence_ids")} for unit in units
+            ],
+            original_atom_ids=sorted(atoms),
+        )
+        retriever.pack = base.model_copy(update=dict(decisions=[*base.decisions, receipt]))
+        retriever.source_dependency_acquisition = dict(
+            references=[],
+            unresolved=[
+                dict(
+                    reason=exc.code,
+                    observed=exc.observed,
+                    limit=exc.limit,
+                    scope="ALL_OPTIONAL_COMPLETE_REFERENCE_READS_NOT_ADMITTED",
+                )
+            ],
+            status="NOT_ADMITTED",
+            rejection=exc.receipt(),
+            boundary="Entire optional complete-reference expansion declined; original base unchanged; no semantic completeness assertion",
+        )
+        return chunks
+
+
+def _omission_base(pack):
+    receipts = [d for d in pack.decisions if d.get("reason") == OMISSION_REVISION]
+    if not receipts:
+        return None
+    receipt = receipts[0]
+    if (
+        len(receipts) != 1
+        or pack.decisions[-1] != receipt
+        or any(d.get("reason") == REVISION for d in pack.decisions)
+        or set(receipt)
+        != {
+            "reason",
+            "status",
+            "envelope",
+            "rejection",
+            "base_pack_sha256",
+            "origin_units",
+            "original_atom_ids",
+        }
+        or receipt["status"] != "NOT_ADMITTED"
+        or receipt["envelope"] != dependency_envelope()
+    ):
+        raise ValueError("dependency_omission_receipt_invalid")
+    base = pack.model_copy(update=dict(decisions=pack.decisions[:-1]))
+    if digest(base) != receipt["base_pack_sha256"]:
+        raise ValueError("dependency_omission_base_changed")
+    return base
+
+
 def dependency_base(material):
     """Reconstruct and independently validate the unchanged base, never rescore it."""
+    if _omission_base(material.pack) is not None:
+        return None  # The normal base capacity/identity validators still apply.
     receipts = [d for d in material.pack.decisions if d.get("reason") == REVISION]
     if not receipts:
         return None
@@ -529,6 +643,9 @@ def dependency_base(material):
 
 def verify_dependencies(repository, pack, atoms):
     """Durable acceptance re-resolves the literal source and full subtree proof."""
+    if (base := _omission_base(pack)) is not None:
+        _verify_omission(repository, pack.decisions[-1], base, atoms)
+        return
     receipts = [d for d in pack.decisions if d.get("reason") == REVISION]
     if not receipts:
         return
@@ -552,3 +669,73 @@ def verify_dependencies(repository, pack, atoms):
     actual, _, audit = acquire_dependencies(repository, selection, list(units.values()), atoms)
     if actual != expected["references"] or audit["dependency_child_ids"] != expected["dependency_child_ids"]:
         raise ValueError("dependency_published_proof_conflict")
+
+
+def _verify_omission(repository, receipt, base, atoms):
+    """Reproduce the resource refusal from immutable inputs, without a model call."""
+    from types import SimpleNamespace
+
+    from citeweave.navigation_contract import NavigationSelection
+
+    plans = [d for d in base.decisions if d.get("reason") == "published_node_queries_v1"]
+    if len(plans) != 1:
+        raise ValueError("dependency_original_selection_missing")
+    selection = NavigationSelection.model_validate(plans[0]["selection"])
+    ids = receipt["original_atom_ids"]
+    if (
+        not isinstance(ids, list)
+        or not ids
+        or len(ids) > ATOM_READ_LIMIT
+        or any(not isinstance(e, str) for e in ids)
+        or sorted(set(ids)) != ids
+        or not {s.evidence_id for s in base.spans} <= set(ids)
+    ):
+        raise ValueError("dependency_omission_atoms_invalid")
+    _read(repository, ids, atoms)
+    original = {eid: atoms[eid] for eid in ids}
+    offered = receipt["origin_units"]
+    if not isinstance(offered, list) or not 0 < len(offered) <= 60:
+        raise ValueError("dependency_omission_units_invalid")
+    units = []
+    for unit in offered:
+        if (
+            not isinstance(unit, dict)
+            or set(unit) != {"unit_id", "parent_id", "evidence_ids"}
+            or not isinstance(unit["evidence_ids"], list)
+            or not 0 < len(unit["evidence_ids"]) <= 24
+            or not set(unit["evidence_ids"]) <= original.keys()
+        ):
+            raise ValueError("dependency_omission_units_invalid")
+        units.append(dict(unit, text="\n".join(original[e].text for e in unit["evidence_ids"])))
+
+    def recorded_counter(model, texts):
+        context = receipt["rejection"]["context"]
+        if set(context) != {"encoded_sha256", "quote_text_sha256", "recorded_token_counts"} or [
+            text_digest(t) for t in texts
+        ] != [context["encoded_sha256"], context["quote_text_sha256"]]:
+            raise ValueError("dependency_omission_token_input_conflict")
+        counts = context["recorded_token_counts"]
+        if (
+            not isinstance(counts, list)
+            or len(counts) != 2
+            or any(
+                not isinstance(c, dict) or set(c) != {"bge"} or type(c["bge"]) is not int or c["bge"] < 0
+                for c in counts
+            )
+        ):
+            raise ValueError("dependency_omission_token_counts_invalid")
+        # As for existing accepted Pack metrics, this is recorded tokenizer telemetry,
+        # bound to the exact immutable strings; it is not a second model execution.
+        return counts
+
+    retriever = SimpleNamespace(
+        pack=base, repository=repository, selection=selection, capacity_profile="whole-rules-v1", model=None
+    )
+    chunks = [original[s.evidence_id] for s in base.spans]
+    try:
+        _append_source_dependencies(retriever, chunks, units, original, counter=recorded_counter)
+    except DependencyBudgetRejected as exc:
+        if exc.receipt() != receipt["rejection"]:
+            raise ValueError("dependency_omission_rejection_conflict") from None
+        return
+    raise ValueError("dependency_omission_not_reproduced")

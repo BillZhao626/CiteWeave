@@ -529,7 +529,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v1|xlsx-structure-v1)$",
+              "pattern": "^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[12]|xlsx-structure-v1)$",
               "default": "pdf-glyph160-e5small-bm25-rrf60-bgev2-v1",
               "title": "Ingestion Profile"
             }
@@ -7403,9 +7403,17 @@
             "type": "string",
             "enum": [
               "LITERAL_NATIVE_SOURCE_TEXT",
-              "OMML_SOURCE_TREE_JSON"
+              "OMML_SOURCE_TREE_JSON",
+              "OMML_SOURCE_TREE_EXPRESSION_V1"
             ],
             "title": "Representation"
+          },
+          "math_sources": {
+            "items": {
+              "$ref": "#/components/schemas/NativeMathSourceView"
+            },
+            "type": "array",
+            "title": "Math Sources"
           },
           "representation_complete": {
             "type": "boolean",
@@ -7442,6 +7450,77 @@
           "source_gap_count"
         ],
         "title": "NativeEvidenceView"
+      },
+      "NativeMathSourceView": {
+        "properties": {
+          "representation": {
+            "type": "string",
+            "const": "OMML_SOURCE_TREE_EXPRESSION_V1",
+            "title": "Representation"
+          },
+          "native_path": {
+            "type": "string",
+            "title": "Native Path"
+          },
+          "source_unit_path": {
+            "type": "string",
+            "title": "Source Unit Path"
+          },
+          "expression_start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expression Start"
+          },
+          "expression_end": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Expression End"
+          },
+          "source_expression": {
+            "type": "string",
+            "title": "Source Expression"
+          },
+          "expression_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expression Sha256"
+          },
+          "source_tree": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Source Tree"
+          },
+          "tree_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Tree Sha256"
+          },
+          "quote_covers_complete_expression": {
+            "type": "boolean",
+            "title": "Quote Covers Complete Expression"
+          },
+          "semantic_completeness": {
+            "type": "string",
+            "const": "NOT_ESTABLISHED_BY_SOURCE_REPRESENTATION",
+            "title": "Semantic Completeness"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "representation",
+          "native_path",
+          "source_unit_path",
+          "expression_start",
+          "expression_end",
+          "source_expression",
+          "expression_sha256",
+          "source_tree",
+          "tree_sha256",
+          "quote_covers_complete_expression",
+          "semantic_completeness"
+        ],
+        "title": "NativeMathSourceView"
       },
       "NativeSourceLocator": {
         "properties": {

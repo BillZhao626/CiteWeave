@@ -236,8 +236,9 @@ class Package:
 
 
 class Builder:
-    def __init__(self, package, scope, kind):
+    def __init__(self, package, scope, kind, revision=REVISION):
         self.package, self.scope, self.kind = package, scope, kind
+        self.revision = revision
         self.blocks, self.hints, self.gaps, self.math = [], {}, [], []
         self.characters = 0
 
@@ -282,7 +283,7 @@ class Builder:
                     source_sha256=self.package.payload_sha256,
                     block_id=identity,
                     text=text[start:end],
-                    normalizer_revision=REVISION,
+                    normalizer_revision=self.revision,
                 )
             )
             self.hints[identity] = dict(
@@ -325,7 +326,7 @@ class Builder:
             tuple(self.blocks),
             self.hints,
             dict(
-                revision=REVISION,
+                revision=self.revision,
                 source_format=self.kind,
                 source_sha256=self.package.payload_sha256,
                 main_part=self.package.main_part,
@@ -389,14 +390,20 @@ def compact_math_tree(node):
     return value
 
 
-def parse_docx(package, scope):
+def parse_docx(package, scope, revision=REVISION):
     if package.types.get(package.main_part) != DOCX_MAIN:
         raise ValueError("office_docx_main_type_mismatch")
-    builder = Builder(package, scope, "DOCX")
+    builder = Builder(package, scope, "DOCX", revision)
 
     def paragraph(node, part, locator, role, location):
         fragments = []
         math_index = 0
+        fragment_characters = 0
+
+        def append_fragment(value):
+            nonlocal fragment_characters
+            fragments.append(value)
+            fragment_characters += len(value)
 
         def visit(child, path):
             nonlocal math_index
@@ -404,21 +411,32 @@ def parse_docx(package, scope):
                 math_index += 1
                 tree = xml_tree(child)
                 compact_tree = compact_math_tree(child)
-                representation = canonical(compact_tree)
-                # Canonical source-tree syntax is explicit and bound to its native source part.
-                builder.math.append(
-                    dict(
-                        part=part,
-                        locator=path,
-                        representation="OMML_SOURCE_TREE_JSON",
-                        canonical_tree_sha256=sha(canonical(tree).encode("utf8")),
-                        serialized_representation_sha256=sha(representation.encode("utf8")),
-                        tree=tree,
-                        compact_tree=compact_tree,
-                        namespaces={"m": M, "w": W},
-                    )
+                from citeweave.omml_source import PARSER_REVISION, REPRESENTATION, encode_math_tree
+
+                modern = builder.revision == PARSER_REVISION
+                representation = encode_math_tree(tree) if modern else canonical(compact_tree)
+                label = REPRESENTATION if modern else "OMML_SOURCE_TREE_JSON"
+                prefix = "\n" + label + " "
+                entry = dict(
+                    part=part,
+                    locator=path,
+                    representation=label,
+                    canonical_tree_sha256=sha(canonical(tree).encode("utf8")),
+                    serialized_representation_sha256=sha(representation.encode("utf8")),
+                    tree=tree,
+                    compact_tree=compact_tree,
+                    namespaces={"m": M, "w": W},
                 )
-                fragments.append("\nOMML_SOURCE_TREE_JSON " + representation + "\n")
+                if modern:
+                    start = fragment_characters + len(prefix)
+                    entry.update(
+                        source_expression=representation,
+                        source_unit_path=locator,
+                        expression_start=start,
+                        expression_end=start + len(representation),
+                    )
+                builder.math.append(entry)
+                append_fragment(prefix + representation + "\n")
                 return
             if child.tag in {
                 f"{{{W}}}object",
@@ -442,11 +460,11 @@ def parse_docx(package, scope):
                 builder.gap("unsupported_font_symbol_mapping", part, path, dict(child.attrib))
                 return
             if child.tag == f"{{{W}}}t":
-                fragments.append(child.text or "")
+                append_fragment(child.text or "")
             elif child.tag == f"{{{W}}}tab":
-                fragments.append("\t")
+                append_fragment("\t")
             elif child.tag in {f"{{{W}}}br", f"{{{W}}}cr"}:
-                fragments.append("\n")
+                append_fragment("\n")
             elif child.tag in {f"{{{W}}}instrText", f"{{{W}}}fldSimple"}:
                 builder.gap("word_field_not_evaluated", part, path)
                 if child.tag == f"{{{W}}}instrText":
@@ -664,14 +682,20 @@ def parse_xlsx(package, scope):
     return builder.result()
 
 
-def parse_office(path: Path, scope: Scope, kind: str, limits: OfficeLimits | None = None) -> OfficeResult:
+def parse_office(
+    path: Path, scope: Scope, kind: str, limits: OfficeLimits | None = None, *, revision: str = REVISION
+) -> OfficeResult:
+    from citeweave.omml_source import PARSER_REVISION
+
+    if revision not in {REVISION, PARSER_REVISION} or kind != "DOCX" and revision != REVISION:
+        raise ValueError("office_parser_revision_unsupported")
     limits = limits or OfficeLimits()
     if path.is_symlink() or not path.is_file() or path.stat().st_size > limits.archive_bytes:
         raise ValueError("office_source_file_unavailable")
     package = Package(path.read_bytes(), limits)
     try:
         if kind == "DOCX":
-            return parse_docx(package, scope)
+            return parse_docx(package, scope, revision)
         if kind == "XLSX":
             return parse_xlsx(package, scope)
         raise ValueError("office_source_format_unsupported")

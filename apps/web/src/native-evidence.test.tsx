@@ -53,6 +53,49 @@ function show() {
   );
 }
 
+it("keeps a formula fragment quote distinct from its full immutable source structure", async () => {
+  vi.mocked(api.GET).mockResolvedValue({
+    data: {
+      source_format: "DOCX",
+      document_version_id: citation.document_version_id,
+      evidence_id: citation.evidence_id,
+      source_sha256: "a".repeat(64),
+      source_policy: { external_model_body: false },
+      quote: citation.span.quote,
+      start_offset: 0,
+      end_offset: 25,
+      representation: "OMML_SOURCE_TREE_EXPRESSION_V1",
+      representation_complete: true,
+      source_gap_count: 0,
+      native_locator: {
+        part: "word/document.xml",
+        path: "body/p1",
+        part_sha256: "d".repeat(64),
+        details: {},
+      },
+      coverage_gaps: [],
+      math_sources: [
+        {
+          native_path: "body/p1/oMath[1]",
+          source_expression:
+            'm:oMath(m:f(m:num(m:t(#"original numerator"))m:den(m:t(#"original denominator"))))',
+          source_tree: { tag: "original-oMath", children: [] },
+          expression_sha256: "e".repeat(64),
+          tree_sha256: "f".repeat(64),
+          quote_covers_complete_expression: false,
+        },
+      ],
+    },
+    response: new Response("", { status: 200 }),
+  } as never);
+  show();
+  expect(await screen.findByText(/当前引用只覆盖公式片段/)).toBeTruthy();
+  expect(screen.getByText("Original fixture sentence")).toBeTruthy();
+  expect(screen.getByText(/不改变原引用范围/)).toBeTruthy();
+  expect(screen.getByText(/original numerator/)).toBeTruthy();
+  expect(screen.getByText(/不代表已完成公式解释/)).toBeTruthy();
+});
+
 it("opens a native quote without PDF boxes and retains source-wide extraction gaps", async () => {
   vi.mocked(api.GET).mockResolvedValue({
     data: {

@@ -3,6 +3,7 @@
 from qdrant_client import QdrantClient
 from qdrant_client import models as qm
 
+from citeweave.http_transport import TLS_CONTEXT
 from citeweave.settings import settings
 from citeweave.trace import network_timeout, stage
 
@@ -43,7 +44,24 @@ def qdrant_timeout():
 
 class QdrantIndex:
     def __init__(self):
-        self.client = QdrantClient(url=settings().qdrant_url, timeout=network_timeout(8))
+        self.client = QdrantClient(
+            url=settings().qdrant_url,
+            timeout=network_timeout(8),
+            verify=TLS_CONTEXT,
+            trust_env=False,
+        )
+
+    def write_client(self):
+        # The adapter's initial client performs the compatibility probe. Match
+        # retrieval's verified local transport without repeating that probe per
+        # batch; a fresh client still receives the current ownership/deadline cap.
+        return QdrantClient(
+            url=settings().qdrant_url,
+            timeout=network_timeout(8),
+            check_compatibility=False,
+            verify=TLS_CONTEXT,
+            trust_env=False,
+        )
 
     def create(self, collection, dimension=384):
         self.client.create_collection(
@@ -72,7 +90,7 @@ class QdrantIndex:
                 )
             )
         # This pinned client version accepts upsert timeout only at client construction.
-        client = QdrantClient(url=settings().qdrant_url, timeout=network_timeout(8))
+        client = self.write_client()
         try:
             client.upsert(collection, points, wait=True)
         finally:
@@ -92,7 +110,7 @@ class QdrantIndex:
                     payload=child_payload(child, binding, scope),
                 )
             )
-        client = QdrantClient(url=settings().qdrant_url, timeout=network_timeout(8))
+        client = self.write_client()
         try:
             client.upsert(collection, points, wait=True)
         finally:

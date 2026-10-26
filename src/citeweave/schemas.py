@@ -78,6 +78,21 @@ class NativeSourceLocator(BaseModel):
     details: dict
 
 
+class NativeMathSourceView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    representation: Literal["OMML_SOURCE_TREE_EXPRESSION_V1"]
+    native_path: str
+    source_unit_path: str
+    expression_start: int = Field(ge=0)
+    expression_end: int = Field(gt=0)
+    source_expression: str
+    expression_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    source_tree: dict
+    tree_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    quote_covers_complete_expression: bool
+    semantic_completeness: Literal["NOT_ESTABLISHED_BY_SOURCE_REPRESENTATION"]
+
+
 class NativeEvidenceView(BaseModel):
     # Exact native quote whitespace is immutable source representation, never stripped.
     model_config = ConfigDict(extra="forbid")
@@ -91,7 +106,10 @@ class NativeEvidenceView(BaseModel):
     start_offset: int = Field(ge=0)
     end_offset: int = Field(gt=0)
     native_locator: NativeSourceLocator
-    representation: Literal["LITERAL_NATIVE_SOURCE_TEXT", "OMML_SOURCE_TREE_JSON"]
+    representation: Literal[
+        "LITERAL_NATIVE_SOURCE_TEXT", "OMML_SOURCE_TREE_JSON", "OMML_SOURCE_TREE_EXPRESSION_V1"
+    ]
+    math_sources: list[NativeMathSourceView] = Field(default_factory=list)
     representation_complete: bool
     coverage_gaps: list[NativeCoverageGap]
     source_gap_count: int = Field(ge=0)

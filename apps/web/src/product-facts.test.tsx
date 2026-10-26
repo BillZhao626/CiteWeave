@@ -10,6 +10,7 @@ import { StructuralTrace } from "./structural-trace";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { components } from "./generated/api";
+import { structureLocation } from "./source-location";
 
 const candidate: components["schemas"]["StructuralCandidate"] = {
   candidate_id: "child-original",
@@ -42,6 +43,25 @@ const candidate: components["schemas"]["StructuralCandidate"] = {
   },
 };
 describe("truthful product inspection", () => {
+  it("does not turn native zero-page structure into a fictitious PDF page one", () => {
+    expect(
+      structureLocation({
+        page_start: 0,
+        page_end: 0,
+        details: { source_format: "DOCX" },
+      }),
+    ).toBe("原生结构 · 不适用 PDF 页码");
+    expect(
+      structureLocation({
+        page_start: 0,
+        page_end: 0,
+        details: { source_format: "XLSX" },
+      }),
+    ).toBe("原生结构 · 不适用 PDF 页码");
+    expect(structureLocation({ page_start: 0, page_end: 2, details: {} })).toBe(
+      "p.1–3",
+    );
+  });
   it("does not color unknown or cancelled as successful", () => {
     expect(statusTone("OUTCOME_UNKNOWN")).toBe("failed");
     expect(statusTone("CANCELLED")).toBe("cancelled");

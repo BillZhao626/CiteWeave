@@ -205,7 +205,11 @@ def run_structural_ingestion(lease, lost):
                 from citeweave.office_parsing import OfficeLimits, parse_office
 
                 native = parse_office(
-                    path, scope, profile["source_format"], OfficeLimits(**profile["office_limits"])
+                    path,
+                    scope,
+                    profile["source_format"],
+                    OfficeLimits(**profile["office_limits"]),
+                    revision=profile["parser_revision"],
                 )
                 blocks, hints, page_count = native.blocks, native.hints, 0
             else:

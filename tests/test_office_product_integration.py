@@ -43,6 +43,7 @@ from citeweave.domain import (
     ProviderPhaseRow,
     QueryRunRow,
     StructureArtifactRow,
+    StructureNodeRow,
     VersionRow,
 )
 from citeweave.evaluation.foundation.database_safety import owned_database
@@ -124,8 +125,90 @@ def fixtures():
     }
 
 
+def verify_math_source_http(http, version_id, artifact_id, atoms, receipt):
+    """Inspect real source separately; never treat unseen whole formula as a quote."""
+    from citeweave.omml_source import canonical, decode_math_tree
+
+    with transaction() as db:
+        root = db.scalar(
+            select(StructureNodeRow).where(
+                StructureNodeRow.artifact_id == artifact_id,
+                StructureNodeRow.parent_node_id.is_(None),
+            )
+        ).details
+    units = {
+        (hint["native_locator"]["part"], hint["native_locator"]["path"])
+        for hint in root["native_locators"].values()
+        if not hint.get("excluded")
+    }
+    eligible = [entry for entry in root["native_math"] if (entry["part"], entry["source_unit_path"]) in units]
+    assert eligible, "native_math_admitted_formula_required"
+    entry = next((entry for entry in eligible if len(entry["source_expression"]) > 960), eligible[0])
+    selected = None
+    for atom in atoms:
+        hint = root["native_locators"][atom.block["block_id"]]
+        location = hint["native_locator"]
+        span = atom.evidence
+        if (
+            not hint.get("excluded")
+            and (location["part"], location["path"]) == (entry["part"], entry["source_unit_path"])
+            and location["representation_start"] + span["start_offset"] < entry["expression_end"]
+            and location["representation_start"] + span["end_offset"] > entry["expression_start"]
+        ):
+            selected = atom
+            break
+    assert selected is not None, "native_math_quote_overlap_required"
+    started = time.monotonic()
+    response = http.get(f"/v1/document-versions/{version_id}/native-evidence/{selected.id}")
+    elapsed = time.monotonic() - started
+    assert response.status_code == 200, "native_math_source_http"
+    payload = response.json()
+    source = next(source for source in payload["math_sources"] if source["native_path"] == entry["locator"])
+    assert payload["quote"] == selected.text, "native_math_exact_quote"
+    assert (
+        sha256(source["source_expression"].encode()).hexdigest()
+        == source["expression_sha256"]
+        == entry["serialized_representation_sha256"]
+    )
+    assert decode_math_tree(source["source_expression"]) == source["source_tree"] == entry["tree"]
+    assert (
+        sha256(canonical(source["source_tree"]).encode()).hexdigest()
+        == source["tree_sha256"]
+        == entry["canonical_tree_sha256"]
+    )
+    if len(source["source_expression"]) > len(payload["quote"]):
+        assert not source["quote_covers_complete_expression"], "native_math_fragment_not_complete_formula"
+    assert source["semantic_completeness"] == "NOT_ESTABLISHED_BY_SOURCE_REPRESENTATION"
+    saved = receipt / ("native-math-source-" + str(version_id) + ".json")
+    saved.write_bytes(response.content)  # Local ignored raw readback; never stdout/external Provider.
+    return dict(
+        evidence_id=str(selected.id),
+        http_status=200,
+        payload_bytes=len(response.content),
+        elapsed_seconds=elapsed,
+        original_response_file=saved.name,
+        original_response_sha256=sha256(response.content).hexdigest(),
+        quote_sha256=sha256(payload["quote"].encode()).hexdigest(),
+        quote_codepoints=len(payload["quote"]),
+        expression_sha256=source["expression_sha256"],
+        expression_codepoints=len(source["source_expression"]),
+        original_tree_sha256=source["tree_sha256"],
+        exact_tree_roundtrip=True,
+        quote_covers_complete_expression=source["quote_covers_complete_expression"],
+        semantic_completeness=source["semantic_completeness"],
+        provider_calls=0,
+    )
+
+
 def acceptance(
-    main_root: Path, environment: Path, receipt: Path, monkeypatch, *, source_cases=None, review_seconds=0
+    main_root: Path,
+    environment: Path,
+    receipt: Path,
+    monkeypatch,
+    *,
+    source_cases=None,
+    review_seconds=0,
+    office_profiles=None,
 ):
     if source_cases and os.environ.get("CW_NATIVE_REAL_LOCAL_ONLY") != "1":
         raise ValueError("explicit_native_real_local_only_opt_in_required")
@@ -263,7 +346,10 @@ def acceptance(
                             params = {
                                 "filename": case.get("filename", "original-synthetic." + kind.lower()),
                                 "license": "local-review-only" if source_cases else "original",
-                                "ingestion_profile": kind.lower() + "-structure-v1",
+                                "ingestion_profile": case.get(
+                                    "ingestion_profile",
+                                    (office_profiles or {}).get(kind, kind.lower() + "-structure-v1"),
+                                ),
                                 "source_metadata": json.dumps(metadata),
                             }
                             headers = {"Content-Type": OFFICE_MIME[kind], "Idempotency-Key": key}
@@ -345,6 +431,11 @@ def acceptance(
                                 and view["source_sha256"] == sha256(data).hexdigest()
                             )
                             assert view["source_metadata"] == metadata
+                            math_readback = None
+                            if params["ingestion_profile"] == "docx-structure-v2":
+                                math_readback = verify_math_source_http(
+                                    http, version_id, artifact_id, atoms, receipt
+                                )
                             assert httpx.get(url + ep, trust_env=False).status_code == 401
                             assert (
                                 httpx.get(
@@ -405,6 +496,7 @@ def acceptance(
                                 "pack": retriever.pack.model_dump(mode="json"),
                                 "candidates": [c.model_dump(mode="json") for c in retriever.candidates],
                                 "canonical_atom_count": original_count,
+                                "math_source_readback": math_readback,
                                 "retrieved_native_readback": {
                                     "evidence_id": str(actual_chunk.id),
                                     "quote_sha256": sha256(actual_chunk.text.encode()).hexdigest(),
@@ -487,6 +579,17 @@ def acceptance(
                         )
                         step("restricted_provider_controls")
                         if review_seconds:
+                            if not source_cases:
+                                (receipt / "synthetic-review-access.json").write_text(
+                                    json.dumps(
+                                        dict(
+                                            token=token,
+                                            fixture="ORIGINAL_SYNTHETIC_OOXML_NOT_3GPP",
+                                            scope="OWNED_TEST_WORKSPACE_ONLY",
+                                        )
+                                    ),
+                                    encoding="utf8",
+                                )
                             result["status"] = "READY_FOR_LOCAL_REVIEW"
                             result["review"] = {
                                 "url": url,

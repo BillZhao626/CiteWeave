@@ -3,7 +3,11 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, listDocs, listKBs, unwrap, message, type Citation } from "./api";
 import { PdfEvidence } from "./pdf-evidence";
-import { pageCountLabel, sourceLocation } from "./source-location";
+import {
+  pageCountLabel,
+  sourceLocation,
+  structureLocation,
+} from "./source-location";
 import { shortId, statusTone } from "./product-facts";
 import type { Doc } from "./api";
 import { FileText, Search, ArrowUpRight, Layers } from "lucide-react";
@@ -330,9 +334,7 @@ function SourceDetails({ document: d }: { document: Doc }) {
                     <span>
                       {n.number} {n.title || "正文上下文"}
                     </span>
-                    <small>
-                      p.{n.page_start + 1}–{n.page_end + 1}
-                    </small>
+                    <small>{structureLocation(n)}</small>
                   </Link>
                 ))}
             </div>
@@ -484,8 +486,7 @@ function Structure({ id }: { id: string }) {
             >
               <small>
                 {n.kind}
-                {n.is_parent ? " / Parent" : ""} · p.{n.page_start + 1}–
-                {n.page_end + 1}
+                {n.is_parent ? " / Parent" : ""} · {structureLocation(n)}
               </small>
               <span>
                 {n.number} {n.title || "正文上下文"}
@@ -615,7 +616,7 @@ function Structure({ id }: { id: string }) {
           )}
           {selected && (
             <section className="ops-panel">
-              <h2>原文成员 → PDF</h2>
+              <h2>原文成员 → 不可变来源</h2>
               <PdfEvidence key={selected.evidence_id} citation={selected} />
             </section>
           )}

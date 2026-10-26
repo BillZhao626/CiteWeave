@@ -2633,13 +2633,48 @@ export interface components {
              * Representation
              * @enum {string}
              */
-            representation: "LITERAL_NATIVE_SOURCE_TEXT" | "OMML_SOURCE_TREE_JSON";
+            representation: "LITERAL_NATIVE_SOURCE_TEXT" | "OMML_SOURCE_TREE_JSON" | "OMML_SOURCE_TREE_EXPRESSION_V1";
+            /** Math Sources */
+            math_sources?: components["schemas"]["NativeMathSourceView"][];
             /** Representation Complete */
             representation_complete: boolean;
             /** Coverage Gaps */
             coverage_gaps: components["schemas"]["NativeCoverageGap"][];
             /** Source Gap Count */
             source_gap_count: number;
+        };
+        /** NativeMathSourceView */
+        NativeMathSourceView: {
+            /**
+             * Representation
+             * @constant
+             */
+            representation: "OMML_SOURCE_TREE_EXPRESSION_V1";
+            /** Native Path */
+            native_path: string;
+            /** Source Unit Path */
+            source_unit_path: string;
+            /** Expression Start */
+            expression_start: number;
+            /** Expression End */
+            expression_end: number;
+            /** Source Expression */
+            source_expression: string;
+            /** Expression Sha256 */
+            expression_sha256: string;
+            /** Source Tree */
+            source_tree: {
+                [key: string]: unknown;
+            };
+            /** Tree Sha256 */
+            tree_sha256: string;
+            /** Quote Covers Complete Expression */
+            quote_covers_complete_expression: boolean;
+            /**
+             * Semantic Completeness
+             * @constant
+             */
+            semantic_completeness: "NOT_ESTABLISHED_BY_SOURCE_REPRESENTATION";
         };
         /** NativeSourceLocator */
         NativeSourceLocator: {

@@ -162,7 +162,7 @@ function Workspace({ id }: { id: string }) {
               ? {
                   ingestion_profile:
                     extension === "docx"
-                      ? ("docx-structure-v1" as const)
+                      ? ("docx-structure-v2" as const)
                       : ("xlsx-structure-v1" as const),
                 }
               : {}),

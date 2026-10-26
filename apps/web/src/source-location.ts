@@ -16,3 +16,14 @@ export function pageCountLabel(version: {
     ? "原生文档 · 不适用 PDF 页码"
     : `${version.page_count || "—"} 页`;
 }
+
+export function structureLocation(node: {
+  page_start: number;
+  page_end: number;
+  details: Record<string, unknown>;
+}) {
+  return node.details.source_format === "DOCX" ||
+    node.details.source_format === "XLSX"
+    ? "原生结构 · 不适用 PDF 页码"
+    : `p.${node.page_start + 1}–${node.page_end + 1}`;
+}

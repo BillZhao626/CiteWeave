@@ -500,7 +500,7 @@ summary:focus-visible {
     border-left: 0;
   }
   .structure-columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .ops-metrics {
     grid-template-columns: 1fr 1fr;

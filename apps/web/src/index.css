@@ -1379,6 +1379,7 @@ button {
   width: 100%;
   margin-bottom: 8px;
   color: inherit;
+  overflow-wrap: anywhere;
 }
 .span-quote:hover {
   border-color: #76a28c;
@@ -1428,7 +1429,7 @@ button {
 }
 @media (max-width: 1000px) {
   .structure-columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .structure-tree {
     position: static;

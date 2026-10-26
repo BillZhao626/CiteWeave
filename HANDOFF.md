@@ -1,4 +1,86 @@
-# CURRENT — approved post-repair D terminal and matched-instance workspace (2026-10-26 Beijing)
+# CURRENT — quality-first continuation; formal Word local READY, answer quality not improved (2026-10-26 Beijing)
+
+LATEST VERIFIED UPDATE: Word-codec01 terminal0 at08:50:32Z, actual READY/PUBLISHED
+version234ab85e-8476-4b77-b8f2-b8edabc32680,42,606 atoms/13,519 indexed children;
+E5/Qdrant/BGE63-evidence pack2,004tokens/3,769chars/undegraded, immutable native
+auth/readback PASS. Long-formula quote160 vswholeexpression1,714chars is explicitly
+partial; fullOMML tree roundtrip exact,2,096 extraction gaps preserved.0 Provider
+phases/calls/accounting/budget/QueryRun,3 external-answer source-policy paths denied.
+Private dump13,099,123B/SHAf3409379 retained; exact ownDB/index cleanup and priorDB/
+journal unchanged independently verified. This is real isolated product import and
+retrieval, not a persistent user KB or Transfer final answer. Populated0016->0017
+upgrade preserved rootSHAa9d729a5/all3,222trees/rows, encoded downgrade refused,
+empty downgrade/upgraded PASS. Full current offline2738PASS/2WindowsSKIP/
+496integrationdeselected/79frontendPASS/all9gatesPASS before0017metadata file;
+codec SQL1PASS and real original-root SQLPASS separately. Source/native/index
+mypy5PASS. Six-image gallery and scorecard/three whole actual before-after answers
+under quality55/owner-scorecard-03 are existing-results presentation, no scoregain.
+Actual read-only browser quality-scorecard-browser-01 verified matched metrics,
+persistent currentquestion/falsefinal/Evidence/Trace/Human status, GOAWAY newanswer,
+oldCONNECT missingfinal/D2answer;0 pageerrors/Provider, exact reviewDBremoved.
+The old NOTREADY text below describes failed Word02, not the later successful run.
+
+Owner renewed the priority: real E2E answer gains and scientific evaluation first.
+Engineering/import/UI work must serve those outcomes. Start Owner reports with the
+Chinese six-metric scorecard and2–3 real answer/citation comparisons; keep technical
+logs, identities, costs and root-cause detail as traceable attachments.
+
+Latest matched six remains AI development-only2 PASS/1 PARTIAL/3 FAIL, complete-PASS
+net0,13/20 aspects,72/96 declared propositions supported (not formal calibrated
+support rate),3 high-risk tasks (1 false input-condition claim,2 incomplete research
+tasks). Runtime has6 finals/legal terminals; strict complete tasks2/6. q42 remains
+Champion; Human PENDING/Test NOT_RUN/NO_GO. D18 actual calls all used. Journal still
+4368 rows/SHA9e1c0e1b/480logical1214generation90Judge/CNY93.121139 reserved, not
+invoice. The finite Oct26T05:06:08Z authorization is now EXPIRED. No new dispatch,
+UNKNOWN retry, B activation, original-Grant edit or reset is permitted/inferred.
+
+Word product01 was intentionally cost-stopped via the existing exact owned fence:
+terminal1,1824 private-point snapshot retained, prior DB/journal exact and own DB/
+index cleanup verified. Confirmed repetitive Qdrant-client constructor cost was
+fixed without changing vectors/payload, TLS, per-batch deadlines or initial adapter
+compatibility probe. Four new transport controls/mypy1 PASS. Current full offline
+gates2709 backend PASS/2 Windows symlink SKIP/495 integration deselected/79 frontend
+PASS/all lint-format-contract-type-build PASS;2 existing deprecations+bundle warning.
+
+Word product02 is terminal1, not live: version145aee8c-252e-4f0c-b81a-bbe11f09cc21,
+job72fbbbaf-e4e4-4d82-b0bc-a9815e740099. Wrote13519 private points, then failed in
+publication. PG safe diagnostics prove a cw3_structure_nodes INSERT statement
+timeout; heartbeat SELECT and ROLLBACK also timed out. Captured job stayed INDEXING
+with expired lease; no READY or retrieved final answer. The harness recorded own
+DB name/OID absence and index cleanup. Preserve the failed receipt, raw private log
+and safe diagnostic classes; never relabel this as success or blindly redispatch.
+Full root details measured80,728,233 bytes (canonical75,959,616), dominated by exact
+math/locator sidecars. Selected native-root-storage-v2.patch SHA1cbd4bd0 applied
+after exact base/patch checks. Codec keeps JSONB schema and full domain dict/hash;
+old raw rows are compatible. Main66 focused controls PASS; actual synthetic SQL
+control1 PASS at unchanged10s. Existing real root also passed owned TEMP-table SQL:
+4,918,909 physical JSON bytes, insert including codec1.468s/read including decode
+2.844s,3,222 trees and domain hash EXACT. This proves that specific SQL operation,
+not product READY/query/answer quality. No domain/source/context/child cap changed.
+
+Docker was stopped on resume. Ordinary Desktop start and exact owned-root start
+recovered only the two existing containers; environment-resume-30 records actual
+PG50145/Qdrant50146. All39 historical containers remain stopped and all original
+container/volume identities match. Local model owner is absent; no model ready
+claim, new model launch or paid call. Fresh Word02 independent closure PASS for
+exact DB absence, prior DB identities, Qdrant0 and unchanged journal; product
+acceptance still FAIL. Next actual Word test needs new frozen local identity and
+model recovery; never resend old Word01/02 identities.
+
+Answer investigation distinguishes MSS necessary-formula acquisition failure from
+the Agent persistent case's generation-side false missing-condition claim. A
+grounded answer-review candidate is being designed privately, with no activation:
+same original input/context/draft, strict quote-bound KEEP/REVISE/BLOCK; explicit
+additional paid phase authority and durable ledger constraints required. It must
+cover the actual Agent persistent path as well as Normal; a Normal-only implementation
+cannot claim to repair persistent. No real quality gain is claimed. Source acquisition
+and complete-source retention remain separate problems. Keep source/Gold/history and
+raw failed answers; no generic prompt/anchor/cap expansion or partial-score promotion.
+
+The previous integration details remain below as historical evidence. Current
+state above supersedes every old LIVE/NOTYETAPPLIED label.
+
+# PRIOR — D terminal; native math integrated, full Word acceptance live (2026-10-26 Beijing)
 
 Same Goal remains active; old Goal paused. Direct Owner reply
 call_8ad9c119be6241cea10a15268d44363a approved the frozen d2d501e D batch and
@@ -48,10 +130,12 @@ model/Gold/dataset/score identities. Repeated CONNECT instances remain distinct;
 no inferred matching or partial promotion. Browser actually shows PASS delta0,
 aspect delta+7/legal+4, gained GOAWAY/lost persistent, NOT_ELIGIBLE and noncausal.
 Old no-final semantic severity remains MISSING. Formal Core semantic scores stay
-Human MISSING; AI pre-review is separate. ADR0111; backend16 PASS/1 Windows-link
-SKIP/2 existing warnings, mypy1 PASS; new exact-instance React control/type/lint/
-build/contracts PASS. Current full canonical rerun follows the next Office merge;
-the earlier2662/76 full suite belongs to d2d501e, not this pending worktree.
+Human MISSING; AI pre-review is separate. ADR0111. After native integration, current
+canonical offline gates passed2705 backend/2 Windows-link SKIP/495 integration
+deselected/2 existing warnings and79 frontend, lint/format/contracts/type/build.
+Canonical mypy14 and extra5 PASS. Later source-heading adjustment passed all79
+frontend tests/type/lint/build; the final mobile CSS adjustment passed format/lint/
+build and actual360/1280 browser widths. Existing bundle-size warning remains.
 
 Actual authenticated React/browser03 and12 HTTP detail checks PASS, unauth refused,
 writes405, quote/version/span/SHA readback, real gain->answer->Evidence->Trace,
@@ -62,19 +146,41 @@ e3/postrepair-browser-03/browser-03. No resampling/DOM rewriting/mock. Viewport 
 all three provider-free review servers gracefully removed own DB, before==after.
 Earlier six3840x2400 captures and native metadata preview remain preserved.
 
-Next: review and apply only the14-file native-math-source.patch from private
+Applied only the14-file native-math-source.patch from private
 quality55/native-math-representation-local-01/integration (SHA eb9763787766bbbce876f582791b60bb2c5887efdfe448ac14487ae176a48708).
-It is not yet applied. Opt-in docx-structure-v2 preserves old v1 identities and
+All14 normalized-text identities matched;7 raw identities differ only by line
+endings, not hidden code edits. Opt-in docx-structure-v2 preserves old v1 identities and
 full OMML trees/locators/parts/gaps, uses per-formula exact property definitions,
 and labels partial formula citations honestly. Actual private overlay v3 measures
 13,549 children/42,606 atoms/3,222 fully round-tripped formulas under the unchanged
-20,000 child limit;62 controls/mypy4 PASS. This is LOCAL_PROTOTYPE_NOT_READY,
-not actual product READY/Transfer/Human Gold or math semantic certification.
-Root must inspect selected diff/base hashes, merge without overwriting Workspace
-changes, regenerate contracts, run current full gates, then do actual owned full
-Word ingestion/index/query/native readback with0 external3GPP body. Preserve all
-earlier failed measurements and v1 product failure. No new paid calls, B, Human
-signature, independent Test, publication, ZIP or new Goal authorized/inferred.
+20,000 child limit. Independent review found and fixed missing-sidecar coverage;
+publication/readback reject missing one/all formulas, inconsistent unit counts,
+unknown units and duplicate locators. Focused74 controls and independent9 resource/
+namespace controls PASS. No old parser, offset, capacity, ranking or prompt changed.
+
+Actual synthetic product01/02 terminal0: DOCXv2 and XLSX READY/PUBLISHED, local
+E5/Qdrant/BGE, immutable bytes/native auth/readback, idempotency, metadata409 and
+rebuild without reparse PASS. Zero Provider phases/calls/accounting/budget/QueryRun;
+source-policy controls rejected all three external-answer paths. Exact own test
+DBs/indexes removed; prior DB identities and journal unchanged. Browser02 read the
+same real formula/version/span, complete tree/expression hashes and honest scope;
+header no longer calls DOCX a PDF. Phone360 scroll350==client350 after CSS fix;
+desktop1280 scroll1270==client1270. Two full-page captures failed; original viewport
+JPEG1280x900 succeeded, no resizing, synthetic-only. Viewport reset/tab closed.
+Capture manifest: e3/native-formula-browser-01. Six earlier actual3840x2400 PNGs
+were independently rehashed and linked in native-math-representation-local-01/
+PRODUCT_GALLERY.md; historical a61 data is not new answer-quality success.
+
+Full existing official TS38212 v19.4 Word product01 is LIVE, not yet READY. Inspect
+native-math-representation-local-01/word-product-01-live.json and receipt.json before
+any action; never restart a live/completed attempt. Exact owned env29 ports57494 PG/
+57495 Qdrant, not older remembered ports. Word708f9614-7620-4457-b815-c8033e786e7e
+passed CHUNKING and is INDEXING privately on attempt1/fence1; no external source
+body or Provider allowed. Keep current selected source hashes frozen until terminal;
+only then inspect actual counts/query/readback and independent cleanup closure.
+Earlier failed prototypes/v1 product failure remain. Transfer/Human Gold/math
+semantic support still unverified. No new paid calls, B, Human signature, independent
+Test, publication, ZIP or new Goal authorized/inferred.
 
 The unrelated untracked bounded-source report remains preserved and unstaged.
 The following entries are historical and superseded by this CURRENT record.

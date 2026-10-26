@@ -12,7 +12,11 @@ from citeweave.tokenization import TOKENIZERS
 
 def parse_office_structure(result: OfficeResult, profile):
     validate_profile(profile)
-    if not native_office(profile) or result.metadata["source_format"] != profile["source_format"]:
+    if (
+        not native_office(profile)
+        or result.metadata["source_format"] != profile["source_format"]
+        or result.metadata["revision"] != profile["parser_revision"]
+    ):
         raise ValueError("native_structure_profile_mismatch")
     blocks = result.blocks
     if not blocks or any(
@@ -110,6 +114,46 @@ def parse_office_structure(result: OfficeResult, profile):
     return dict(artifact=artifact, nodes=nodes, chunks=chunks, children=[], block_parents=block_parents)
 
 
+def _native_math_entries_by_unit(details):
+    """Check v3 sidecar coverage against every segment's source-unit declaration."""
+    declared: dict[tuple[str, str], int] = {}
+    for hint in details["native_locators"].values():
+        locator = hint["native_locator"]
+        part, path, count = locator.get("part"), locator.get("path"), locator.get("math_count")
+        if type(part) is not str or not part or type(path) is not str or not path:
+            raise ValueError("native_math_source_unit_invalid")
+        if type(count) is not int or count < 0:
+            raise ValueError("native_math_source_count_invalid")
+        key = (part, path)
+        if key in declared and declared[key] != count:
+            raise ValueError("native_math_source_count_inconsistent")
+        declared[key] = count
+    entries = details["native_math"]
+    if type(entries) is not list:
+        raise ValueError("native_math_source_entries_invalid")
+    grouped: dict[tuple[str, str], list[dict]] = {key: [] for key in declared}
+    seen: set[tuple[str, str]] = set()
+    for entry in entries:
+        if type(entry) is not dict:
+            raise ValueError("native_math_source_entry_invalid")
+        part, path, locator = entry.get("part"), entry.get("source_unit_path"), entry.get("locator")
+        if type(part) is not str or type(path) is not str or type(locator) is not str:
+            raise ValueError("native_math_source_unit_invalid")
+        key = (part, path)
+        if key not in declared:
+            raise ValueError("native_math_source_unit_unknown")
+        if not locator.startswith(path + "/"):
+            raise ValueError("native_math_source_unit_binding_mismatch")
+        identity = (part, locator)
+        if identity in seen:
+            raise ValueError("native_math_duplicate_source_locator")
+        seen.add(identity)
+        grouped[key].append(entry)
+    if any(len(grouped[key]) != count for key, count in declared.items()):
+        raise ValueError("native_math_source_count_mismatch")
+    return grouped
+
+
 def native_evidence_payload(version, artifact, root_details, chunk, workspace):
     """Validate an authorized immutable chunk before exposing its native source location."""
     from citeweave.evidence import Block, Scope, resolve_span
@@ -155,6 +199,43 @@ def native_evidence_payload(version, artifact, root_details, chunk, workspace):
     native_details["representation_completeness_scope"] = (
         "SUPPORTED_CANONICAL_FRAGMENT_ONLY_NOT_FORMULA_SEMANTIC_COMPLETENESS"
     )
+    from citeweave.omml_source import PARSER_REVISION, REPRESENTATION, validate_math_source
+
+    math_sources = []
+    if version.profile["parser_revision"] == PARSER_REVISION:
+        entries = _native_math_entries_by_unit(root_details)[(locator["part"], locator["path"])]
+        quote_start, quote_end = (
+            native_details["quote_source_unit_start"],
+            native_details["quote_source_unit_end"],
+        )
+        for entry in entries:
+            start, end = entry["expression_start"], entry["expression_end"]
+            if start >= quote_end or end <= quote_start:
+                continue
+            expression = validate_math_source(entry)
+            common_start, common_end = max(start, quote_start), min(end, quote_end)
+            if (
+                end - start != len(expression)
+                or not entry["locator"].startswith(locator["path"] + "/")
+                or expression[common_start - start : common_end - start]
+                != quote[common_start - quote_start : common_end - quote_start]
+            ):
+                raise ValueError("native_math_quote_binding_mismatch")
+            math_sources.append(
+                dict(
+                    representation=REPRESENTATION,
+                    native_path=entry["locator"],
+                    source_unit_path=entry["source_unit_path"],
+                    expression_start=start,
+                    expression_end=end,
+                    source_expression=expression,
+                    expression_sha256=entry["serialized_representation_sha256"],
+                    source_tree=entry["tree"],
+                    tree_sha256=entry["canonical_tree_sha256"],
+                    quote_covers_complete_expression=quote_start <= start and quote_end >= end,
+                    semantic_completeness="NOT_ESTABLISHED_BY_SOURCE_REPRESENTATION",
+                )
+            )
     gaps = root_details["native_coverage"]
     return dict(
         source_format=version.profile["source_format"],
@@ -171,9 +252,14 @@ def native_evidence_payload(version, artifact, root_details, chunk, workspace):
             part_sha256=locator["part_sha256"],
             details=native_details,
         ),
-        representation="OMML_SOURCE_TREE_JSON"
+        representation=(
+            REPRESENTATION
+            if version.profile["parser_revision"] == PARSER_REVISION
+            else "OMML_SOURCE_TREE_JSON"
+        )
         if hint["native_locator"].get("math_count")
         else "LITERAL_NATIVE_SOURCE_TEXT",
+        math_sources=math_sources,
         representation_complete=hint["representation_complete"],
         coverage_gaps=[gaps[index] for index in hint["coverage_gap_indices"]],
         source_gap_count=len(gaps),
@@ -224,7 +310,8 @@ def validate_native_draft(draft):
         units.setdefault((location["part"], location["path"]), []).append((location, block["text"]))
     from citeweave.evidence import digest
 
-    for unit in units.values():
+    source_units = {}
+    for unit_key, unit in units.items():
         ordered = sorted(unit, key=lambda item: item[0]["representation_start"])
         start = 0
         text_parts = []
@@ -238,6 +325,7 @@ def validate_native_draft(draft):
             start += len(text)
             text_parts.append(text)
         value = "".join(text_parts)
+        source_units[unit_key] = value
         reconstructed_sha = digest(value)
         if any(
             location["representation_sha256"] != reconstructed_sha
@@ -245,6 +333,25 @@ def validate_native_draft(draft):
             for location, _ in ordered
         ):
             raise ValueError("native_source_segment_reconstruction_mismatch")
+    from citeweave.omml_source import PARSER_REVISION, validate_math_source
+
+    if draft["artifact"]["profile"]["parser_revision"] == PARSER_REVISION:
+        _native_math_entries_by_unit(details)
+        entries = details["native_math"]
+        for entry in entries:
+            expression = validate_math_source(entry)
+            source_unit = source_units.get((entry["part"], entry["source_unit_path"]))
+            start, end = entry["expression_start"], entry["expression_end"]
+            if (
+                source_unit is None
+                or type(start) is not int
+                or type(end) is not int
+                or not 0 <= start < end <= len(source_unit)
+                or end - start != len(expression)
+                or source_unit[start:end] != expression
+                or not entry["locator"].startswith(entry["source_unit_path"] + "/")
+            ):
+                raise ValueError("native_math_source_unit_binding_mismatch")
     excluded = set(details["exclusions"])
     atoms = {a["id"]: a for a in draft["chunks"]}
     if any(

@@ -21,6 +21,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from citeweave.native_storage import NativeStructureDetailsJSONB
+
 
 class Base(DeclarativeBase):
     pass
@@ -197,7 +199,7 @@ class StructureNodeRow(Base):
     page_end: Mapped[int] = mapped_column(Integer)
     confidence: Mapped[str] = mapped_column(String(24))
     reasons: Mapped[list] = mapped_column(JSONB)
-    details: Mapped[dict] = mapped_column(JSONB)
+    details: Mapped[dict] = mapped_column(NativeStructureDetailsJSONB())
 
 
 class RetrievalChildRow(Base):

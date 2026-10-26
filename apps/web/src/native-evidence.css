@@ -30,6 +30,10 @@
   max-height: 20rem;
   overflow: auto;
 }
+.native-evidence .native-math-source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .native-gap {
   padding: 12px;
   border: 1px solid #d7bc82;

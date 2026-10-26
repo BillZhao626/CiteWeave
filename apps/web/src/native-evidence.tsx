@@ -66,6 +66,30 @@ export function NativeEvidence({ citation }: { citation: Citation }) {
             处提取缺口；当前片段完整不代表整份来源完整。
           </p>
           <p>原生文档使用逻辑段落、表格或单元格定位；不生成 PDF 页码。</p>
+          {query.data.math_sources?.map((source) => (
+            <details key={source.native_path}>
+              <summary>查看同一版本的完整公式源结构</summary>
+              <code>{source.native_path}</code>
+              <p>
+                {source.quote_covers_complete_expression
+                  ? "当前引用覆盖此公式的完整源表达式。"
+                  : "当前引用只覆盖公式片段；下面另行展示同一来源中的完整结构，不改变原引用范围。"}
+              </p>
+              <p>
+                分子、分母、上下标及原字符按原结构保留；重复属性在此公式内定义并引用。
+                这是 Office 源结构，不代表已完成公式解释、计算或语义支持审核。
+              </p>
+              <pre className="native-math-source">
+                {source.source_expression}
+              </pre>
+              <details>
+                <summary>完整 OMML 树与原属性</summary>
+                <pre>{JSON.stringify(source.source_tree, null, 2)}</pre>
+              </details>
+              <p>源表达式 SHA256 {source.expression_sha256}</p>
+              <p>完整树 SHA256 {source.tree_sha256}</p>
+            </details>
+          ))}
           {!query.data.representation_complete && (
             <p className="native-gap" role="status">
               未恢复的公式、对象或视觉内容不能作为完整语义支持。

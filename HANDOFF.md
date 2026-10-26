@@ -1,4 +1,48 @@
-# CURRENT — quality-first continuation; optional grounded review locally verified, real gain NOT_RUN (2026-10-26 Beijing)
+# CURRENT — quality56 real qualification FAILED; rejected, quality-first Goal continues (2026-10-26 Beijing)
+
+LATEST ACTUAL: Owner reply call_94f7111fbbf0473b8089321a22f7d155 approved exact
+requestSHAa0bc7d0b/553d01a/fournewtasks14generation5explicitAgent4runtime-reviews/
+1,060,000input36,864output/CNY2.50/only-this-batch48h. Actual approval observed
+2026-10-26T10:57:10Z, expiryOct28T10:57:10Z; old grants NOT renewed. E1terminal0,
+all14ProviderCOMPLETE/4tasksUSED/0newProviderUNKNOWNretryJudgePro. Provider COMPLETE
+did not establish product success: GOAWAY+auth ACCEPTED, persistent FAILED,
+MSS productUNKNOWN after malformed review. No request may be redispatched.
+
+Frozen Rubric nonblind AI:1PASS3FAIL/5PASS1FAIL6MISSINGof12/2finals+legal of4,
+strict1/4 vsoldmatched2/4(net-1),coverage5/12vs10/12. Formal atomic supportUNMEASURED;
+1published severe rule error AI/formalHuman countnull. GOAWAY original native
+draft correct, reviewer adds false OTHER proof requirement despite GOAWAY already
+guaranteeing no processing; retain actual before/after within sameRun. Persistent
+native draft contradicts300>255and falsely says explicit premises missing; reviewer
+still calls declared loss missing and emits extra type, rejected/no final.
+MSS new actual sourceE7 DOES contain formula (oldD1 context did NOT), native draft
+quotes it; malformed KEEP JSON fails closed/no final. Do not normalize output or
+count native drafts/source hits as task gains. Auth necessary3aspectsPASS, optional
+general TLS-alert linkage misleading/recorded. CandidateREJECTED_FOR_PROMOTION,
+review defaultOFF/q42Champion15/33 retained/BineligibleNOTactivated/HumanPending/
+TestNOT_RUN/NO_GO/GoalACTIVE. No more schema/parse compatibility variants can fix
+the observed semantic regression; actual source completeness and reliable current
+premise reasoning remain priorities. Model review is not formal Judge.
+
+Authoritative private directory
+.runtime/evaluation/release-quality-20261017/quality56-review-request-01 contains
+actual Owner approval+authorization, frozen request/plan, assessment-v1.json,
+financial-resource-terminal-v1.json, owner-review-01/成绩单与真实答案对比.md +JSON/
+hashmanifest;136quoteSHA+allquestions/availableanswers/spans cross-format verified.
+No standaloneHTML/ZIP/publication. Same Core append quality-loop-review56-01/
+versionfbafa5d361fe20f9:old/newmatched4,8authHTTPdetails hashes EXACT,unauth401/403,
+write405/noncausal NOT_ELIGIBLE PASS. ActualCUA attempt blocked: Work settings
+disable local browser control; UI NOT_RUN/no new screenshot, never reuse historical
+image as new proof. Server gracefulterminal0/ownDBremoved/before-after same.
+
+Root4414rows/SHA777b7618b7e2440df468b9792209c95ea77063f4101e0bdfbf42a3b9626b35ee;
+original4368-byteprefix unchanged.484logical1228generation90Judge/input35,198,488/
+output2,891,776/CNY94.072847reservedNOTinvoice; E batch328,398input36,864output/
+CNY0.951708reserved/finitecombined4.397920; pilot48/oldUNKNOWN unchanged. E window
+has no unused task/call authority; all4/14fullyUSED. Fresh read-only name+OIDabsent/
+Qdrant0/all39historicalstopped/containerIDs+volumes unchanged;READYdump50,425,411B
+retained. NativeWord localREADY below unchanged/noexternal3GPPbody/Transferanswers.
+Source code as-tested553d01a; only ADR/HANDOFF/nav outcome documentation now changed.
 
 LATEST REVIEW UPDATE: ADR0114/0018 implement separately authorized, single-send
 final-answer review for Normal and Agent. Original generation input and native

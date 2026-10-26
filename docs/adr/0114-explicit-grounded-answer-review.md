@@ -1,13 +1,15 @@
 # ADR 0114: Separately authorized final-answer review
 
-Status: Implemented locally; real answer-quality qualification remains NOT_RUN.
+Status: Experimental implementation; real qualification failed, rejected for promotion.
 
 ## Problem and decision
 
 Matched real Development runs still passed only two of six complete tasks. One
 Agent answer denied a condition explicitly present in its current question even
-though the necessary source was visible. A normal answer omitted an available
-formula. Provider completion and valid quote identities did not establish answer
+though the necessary source was visible. A normal MSS answer omitted the formula,
+but its saved context did not contain the complete formula: that failure requires
+source acquisition, not a reviewer filling in outside knowledge. Provider
+completion and valid quote identities did not establish answer
 correctness. Other failures still require acquiring missing source material;
 review cannot repair missing evidence by inventing it.
 
@@ -62,3 +64,31 @@ native/review trace identities. Real PostgreSQL tests use authored models and
 mock HTTP, so they establish workflow correctness only. A frozen real E2E batch
 and unchanged Rubric must establish complete-task gain and protected-case
 retention before promotion. No answer-quality gain is claimed by this ADR.
+
+## Actual qualification outcome
+
+The separately approved four-task batch on553d01a used all14generation calls,
+including5explicitAgent calls and4runtime reviews. All provider calls completed;
+there was no new Provider UNKNOWN, retry, Judge or Pro. A product UNKNOWN still
+occurred and is kept separate from provider transport completion.
+
+Nonblind AI Development assessment against the frozen Rubric found1/4complete
+tasks versus2/4on the same old questions; necessary coverage5/12versus10/12.
+Only two published finals remained. GOAWAY's native draft had the correct retry
+boundary, but the reviewer introduced an extra requirement to establish
+nonapplication even though the GOAWAY boundary already guaranteed no processing.
+The Agent reviewer still misread an explicit loss premise and emitted an extra
+type field, so its revision was rejected. MSS's new retrieval did expose the
+formula; a malformed reviewer JSON response prevented publication. That retrieved
+formula and unaccepted draft do not establish task recovery. Authentication's
+necessary aspects remained correct, with a separately recorded misleading optional
+link to general TLS-alert mapping.
+
+This falsifies the proposed quality benefit for this candidate. The opt-in path
+remains disabled by default and must not replace the retained Champion. Accepting
+extra schema fields, repairing malformed JSON or relabeling partial results would
+not repair the observed semantic regression. The existing Evaluation Workspace
+now holds all four exact old/new pairs and missing outcomes; formal Human and
+independent Test remain pending/not-run. Authenticated HTTP/details passed;
+the new UI interaction check was unavailable because Work disabled local browser
+control. No historical screenshot is presented as new browser verification.

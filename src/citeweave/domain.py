@@ -324,11 +324,23 @@ class ProviderPhaseRow(Stamp, Base):
         UniqueConstraint("logical_key", "phase_attempt"),
         CheckConstraint(
             "agent_run_id IS NULL OR (conversation_run_id IS NULL AND query_run_id IS NULL "
-            "AND eval_run_id IS NULL AND case_id IS NULL AND phase='agent-decision' "
+            "AND eval_run_id IS NULL AND case_id IS NULL AND phase IN ('agent-decision','agent-review') "
             "AND phase_attempt=1 AND transport_limit=1 AND authorization_id IS NOT NULL "
             "AND authorization_deadline IS NOT NULL AND request_hash IS NOT NULL "
             "AND input_tokens > 0 AND output_tokens > 0 AND reserved_yuan > 0)",
             name="ck_provider_agent_owner",
+        ),
+        Index(
+            "uq_provider_agent_review_run",
+            "agent_run_id",
+            unique=True,
+            postgresql_where=text("agent_run_id IS NOT NULL AND phase='agent-review'"),
+        ),
+        Index(
+            "uq_provider_agent_review_authority",
+            "authorization_id",
+            unique=True,
+            postgresql_where=text("agent_run_id IS NOT NULL AND phase='agent-review'"),
         ),
         # Existing 0008 constraints, now also represented in ORM metadata.
         ForeignKeyConstraint(
@@ -346,7 +358,7 @@ class ProviderPhaseRow(Stamp, Base):
             "input_tokens IS NOT NULL AND input_tokens > 0 AND "
             "output_tokens IS NOT NULL AND output_tokens > 0 AND reserved_yuan > 0 AND "
             "prompt_revision IS NOT NULL AND request_hash IS NOT NULL AND "
-            "phase IN ('interpretation','generation') AND phase_attempt = 1)",
+            "phase IN ('interpretation','generation','generation_review') AND phase_attempt = 1)",
             name="ck_provider_conversation_authorization",
         ),
         Index(

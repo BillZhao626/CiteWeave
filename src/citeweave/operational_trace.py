@@ -20,6 +20,7 @@ Phase = Literal[
     "interpretation",
     "retrieval",
     "generation",
+    "generation_review",
     "validation",
     "publication",
     "provider",
@@ -90,7 +91,15 @@ def operational_category(code, *, classification=None, phase=None, kind=None):
     if (
         phase == "validation"
         or code
-        and code.startswith(("documentary_", "interpretation_", "local_validation", "conversation_context_"))
+        and code.startswith(
+            (
+                "documentary_",
+                "interpretation_",
+                "generation_review_",
+                "local_validation",
+                "conversation_context_",
+            )
+        )
     ):
         return "validation"
     return "internal_invariant" if code else None

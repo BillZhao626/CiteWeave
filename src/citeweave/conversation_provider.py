@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, StrictInt
+from pydantic import AwareDatetime, Field, StrictInt, model_validator
 from sqlalchemy import select
 
 from citeweave import conversations as core
@@ -108,7 +108,7 @@ def _aggregate(db, run, now, candidate=None):
 class CallAuthorization(DurableDTO):
     id: UUID
     run_id: UUID
-    purpose: Literal["interpretation", "generation"]
+    purpose: Literal["interpretation", "generation", "generation_review"]
     provider: Literal["deepseek"]
     model: Literal["deepseek-flash"]
     price_revision: Literal["deepseek-flash-CNY-2026-09-13"]
@@ -119,6 +119,12 @@ class CallAuthorization(DurableDTO):
     max_yuan: Decimal = Field(gt=0, max_digits=12, decimal_places=8, allow_inf_nan=False)
     expires_at: AwareDatetime
     max_attempts: int = Field(default=1, ge=1, le=3, strict=True)
+
+    @model_validator(mode="after")
+    def single_review_send(self):
+        if self.purpose == "generation_review" and self.max_attempts != 1:
+            raise ValueError("generation_review_single_send_required")
+        return self
 
 
 class Usage(DurableDTO):
@@ -182,6 +188,18 @@ def prepare(workspace, supplied, authorization: CallAuthorization):
         run, now = _owned(db, workspace, supplied)
         if not now < grant.expires_at <= run.deadline:
             raise CoreConflict("provider_authorization_deadline_conflict")
+        if grant.purpose == "generation_review" and not db.scalar(
+            select(ProviderPhaseRow.id)
+            .where(
+                ProviderPhaseRow.conversation_run_id == run.id,
+                ProviderPhaseRow.phase == "generation",
+                ProviderPhaseRow.state == "COMPLETED",
+                ProviderPhaseRow.owner == run.owner,
+                ProviderPhaseRow.fence == run.fence,
+            )
+            .limit(1)
+        ):
+            raise CoreConflict("generation_review_predecessor_incomplete")
         values = dict(
             conversation_run_id=run.id,
             provider=grant.provider,

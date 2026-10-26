@@ -52,7 +52,16 @@ class ReliabilitySignal(DurableDTO):
     ]
     fence: int
     phase: (
-        Literal["history", "interpretation", "retrieval", "generation", "validation", "publication"] | None
+        Literal[
+            "history",
+            "interpretation",
+            "retrieval",
+            "generation",
+            "generation_review",
+            "validation",
+            "publication",
+        ]
+        | None
     ) = None
     current_fence: int | None = None
     provider_phase_id: UUID | None = None

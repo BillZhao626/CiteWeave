@@ -16,7 +16,7 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import UUID, uuid4, uuid5
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, model_validator
 
 from citeweave import conversation_provider as ledger
 from citeweave import conversations as core
@@ -51,11 +51,17 @@ from citeweave.trace import bounded_stage
 
 
 class PhasePlan(DurableDTO):
-    purpose: str = Field(pattern="^(interpretation|generation)$")
+    purpose: str = Field(pattern="^(interpretation|generation|generation_review)$")
     input_tokens: int = Field(gt=0, strict=True)
     output_tokens: int = Field(gt=0, strict=True)
     request_hash: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
     max_attempts: int = Field(default=1, ge=1, le=3, strict=True)
+
+    @model_validator(mode="after")
+    def single_review_send(self):
+        if self.purpose == "generation_review" and self.max_attempts != 1:
+            raise ValueError("generation_review_single_send_required")
+        return self
 
 
 class RuntimePolicy(DurableDTO):
@@ -187,7 +193,7 @@ class RuntimeCalls:
             raise CoreConflict("provider_request_identity_conflict")
         return body, measured
 
-    def call(self, purpose, messages):
+    def call(self, purpose, messages, *, audit_request=None):
         body, measured = self.request(purpose, messages)
         plan = next(p for p in self.policy.phases if p.purpose == purpose)
         grant = ledger.CallAuthorization(
@@ -208,6 +214,8 @@ class RuntimeCalls:
             expires_at=self.policy.authorization_deadline,
             max_attempts=plan.max_attempts,
         )
+        if audit_request is not None:
+            audit_request(body, measured)
         phase = ledger.prepare(self.workspace, self.run, grant)
         if phase.state != "PREPARED":
             raise CoreConflict("provider_phase_not_dispatchable")
@@ -480,7 +488,9 @@ class ProductionGenerator:
             if not context_diagnostics_active():
                 raise CoreConflict("generation_citation_normalization_audit_required")
         prompt = (ROOT / "prompts" / f"{name}.txt").read_text(encoding="utf-8")
-        value, receipt = self.calls.call("generation", generation_messages(context, prompt))
+        messages = generation_messages(context, prompt)
+        value, receipt = self.calls.call("generation", messages)
+        raw_draft = value
         try:
             if recover_presentation:
                 import json
@@ -512,12 +522,74 @@ class ProductionGenerator:
             # Completed output rejected locally; not a provider transport error.
             # Existing UNKNOWN/retry fencing remains authoritative and unchanged.
             raise CoreConflict("generation_citation_invalid") from exc
+        version = name + ":" + hashlib.sha256(prompt.encode()).hexdigest()[:16]
+        usage = receipt.usage.model_dump(exclude_none=True) if receipt.usage else None
+        if any(
+            p.purpose == "generation_review"
+            for p in getattr(getattr(self.calls, "policy", None), "phases", ())
+        ):
+            from citeweave.grounded_answer_review import (
+                bind_review,
+                review_messages,
+                review_revision,
+                summed_usage,
+                write_review_audit,
+            )
+
+            write_review_audit(
+                context.run_id,
+                "draft",
+                dict(
+                    original_question=context.original_question,
+                    generation_messages=messages,
+                    raw_generation_answer=raw_draft,
+                    draft=value,
+                    actual_pack=context.evidence.pack.model_dump(mode="json"),
+                ),
+            )
+            review_input = review_messages(context.original_question, value, messages)
+            reviewed, review_receipt = self.calls.call(
+                "generation_review",
+                review_input,
+                audit_request=lambda body, measured: write_review_audit(
+                    context.run_id, "request", dict(body=body, accounting=measured)
+                ),
+            )
+            write_review_audit(
+                context.run_id,
+                "response",
+                dict(raw_response=reviewed, receipt=review_receipt.model_dump(mode="json")),
+            )
+            try:
+                checked = bind_review(
+                    reviewed,
+                    question=context.original_question,
+                    draft=value,
+                    citations=tuple(context.evidence.citations),
+                )
+            except ValueError as exc:
+                write_review_audit(context.run_id, "validation", dict(accepted=False, error_code=str(exc)))
+                raise CoreConflict(str(exc)) from None
+            write_review_audit(
+                context.run_id,
+                "validation",
+                dict(accepted=True, limitations=list(checked.limitations), **checked.proof),
+            )
+            record_context_budget(
+                stage="generation_review",
+                accepted=True,
+                limitations=list(checked.limitations),
+                **checked.proof,
+            )
+            value, selected = checked.text, checked.citations
+            version += "+" + review_revision()
+            usage = summed_usage(receipt.usage, review_receipt.usage)
         return Answer(
             run_id=context.run_id,
             text=value,
             citations=selected,
-            prompt_version=name + ":" + hashlib.sha256(prompt.encode()).hexdigest()[:16],
-            usage=receipt.usage.model_dump(exclude_none=True) if receipt.usage else None,
+            prompt_version=version,
+            usage=usage,
         )
 
 

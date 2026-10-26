@@ -1960,7 +1960,7 @@ export interface components {
              * Phase
              * @enum {string}
              */
-            phase: "admission_queue" | "history" | "interpretation" | "retrieval" | "generation" | "validation" | "publication" | "provider" | "total";
+            phase: "admission_queue" | "history" | "interpretation" | "retrieval" | "generation" | "generation_review" | "validation" | "publication" | "provider" | "total";
             /**
              * Availability
              * @enum {string}
@@ -3377,7 +3377,7 @@ export interface components {
             /** Fence */
             fence: number;
             /** Phase */
-            phase?: ("history" | "interpretation" | "retrieval" | "generation" | "validation" | "publication") | null;
+            phase?: ("history" | "interpretation" | "retrieval" | "generation" | "generation_review" | "validation" | "publication") | null;
             /** Current Fence */
             current_fence?: number | null;
             /** Provider Phase Id */
@@ -4024,7 +4024,7 @@ export interface components {
             /** Fence */
             fence: number;
             /** Phase */
-            phase?: ("history" | "interpretation" | "retrieval" | "generation" | "validation" | "publication") | null;
+            phase?: ("history" | "interpretation" | "retrieval" | "generation" | "generation_review" | "validation" | "publication") | null;
             /** Current Fence */
             current_fence?: number | null;
             /** Provider Phase Id */

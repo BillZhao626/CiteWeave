@@ -178,7 +178,12 @@ class ObservingProvider:
         def guarded_send():
             nonlocal reserved, dispatched
             self.guard()
-            self.budget.reserve(
+            reserve = self.budget.reserve
+            if self.purpose == "generation_review":
+                reserve = getattr(self.budget, "reserve_generation_review", None)
+                if not callable(reserve):
+                    raise BudgetBlocked("generation_review_additional_authority_required")
+            reserve(
                 call_id=self.call_id,
                 task_id=self.task_id,
                 request_sha256=identity,
@@ -451,6 +456,17 @@ def execute_task(
     )
     inputs = limits.input_tokens_per_phase * 2
     outputs = limits.interpretation_output_tokens + limits.generation_output_tokens
+    review_plan = None
+    if authorize_review := getattr(budget, "generation_review_plan", None):
+        review_plan = authorize_review(task.id)
+        if review_plan is not None:
+            review_plan = PhasePlan.model_validate(review_plan)
+            if review_plan.purpose != "generation_review" or not callable(
+                getattr(budget, "reserve_generation_review", None)
+            ):
+                raise BudgetBlocked("generation_review_additional_authority_required")
+            inputs += review_plan.input_tokens
+            outputs += review_plan.output_tokens
     policy = RuntimePolicy(
         workspace_id=workspace,
         conversation_id=conversation_id,
@@ -458,7 +474,7 @@ def execute_task(
         execution_deadline=deadline,
         authorization_id=uuid4(),
         authorization_deadline=deadline,
-        max_calls=2,
+        max_calls=3 if review_plan is not None else 2,
         max_input_tokens=inputs,
         max_output_tokens=outputs,
         max_yuan=maximum_cost(inputs, outputs),
@@ -475,7 +491,8 @@ def execute_task(
                 output_tokens=limits.generation_output_tokens,
                 max_attempts=1,
             ),
-        ),
+        )
+        + ((review_plan,) if review_plan is not None else ()),
         history_scan_limit=limits.history_scan_limit,
         history_statement_ms=limits.history_statement_ms,
         context_max_bytes=limits.context_max_bytes,
@@ -486,6 +503,8 @@ def execute_task(
 
     def observed_provider():
         phases = ("generation",) if reviewed_interpretation is not None else ("interpretation", "generation")
+        if review_plan is not None:
+            phases += ("generation_review",)
         purpose = phases[len(providers)]
         provider = ObservingProvider(
             provider_factory(),

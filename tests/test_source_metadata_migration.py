@@ -41,6 +41,11 @@ def test_populated_0015_registration_upgrade_is_repeatable_and_immutable():
             before = db.scalar(
                 text("SELECT to_jsonb(v) FROM cw1_document_versions v WHERE id=:v"), dict(v=version)
             )
+        command.upgrade(cfg, "0016")
+        with pytest.raises(
+            RuntimeError, match="source_metadata_downgrade_requires_explicit_data_preserving_migration"
+        ):
+            command.downgrade(cfg, "0015")
         command.upgrade(cfg, "head")
         command.upgrade(cfg, "head")
         with engine().connect() as db:
@@ -49,7 +54,7 @@ def test_populated_0015_registration_upgrade_is_repeatable_and_immutable():
             )
             assert all(after[key] == value for key, value in before.items())
             assert after["source_metadata"] == {}
-            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0016"
+            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0018"
         with pytest.raises(IntegrityError, match="version_source_metadata_immutable"):
             with engine().begin() as db:
                 db.execute(
@@ -71,7 +76,5 @@ def test_populated_0015_registration_upgrade_is_repeatable_and_immutable():
                 )
                 == {}
             )
-        with pytest.raises(
-            RuntimeError, match="source_metadata_downgrade_requires_explicit_data_preserving_migration"
-        ):
+        with pytest.raises(RuntimeError, match="grounded_review_receipts_are_durable_use_fix_forward"):
             command.downgrade(cfg, "0015")

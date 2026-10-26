@@ -13,7 +13,7 @@ from sqlalchemy import func, select, text
 
 from citeweave.agent_contract import AgentRequest, AgentView
 from citeweave.agent_models import AgentRunRow
-from citeweave.agent_runtime import run_loop
+from citeweave.agent_runtime import LoopOutcome, run_loop
 from citeweave.agent_tools import TOOL_REVISION, ReadOnlyTools, tool_schemas, unique_object
 from citeweave.catalog import fingerprint
 from citeweave.conversations import _scope
@@ -93,12 +93,20 @@ class AgentService:
         tools_factory=None,
         context_profile=False,
         final_validation_cohort=None,
+        review_authorization=None,
     ):
         self.retriever, self.budget = retriever, budget
         self.provider = provider or DeepSeekFunctions()
         self.source_identity, self.max_tasks = source_identity, max_tasks
         self.identity_guard = identity_guard or (lambda: None)
         self.final_validation_cohort = final_validation_cohort
+        self.review_authorization = None
+        if review_authorization is not None:
+            from citeweave.grounded_answer_review import AgentReviewAuthorization
+
+            self.review_authorization = AgentReviewAuthorization.model_validate(review_authorization)
+            if not callable(getattr(budget, "reserve_agent_review", None)):
+                raise ValueError("agent_review_additional_authority_required")
         if final_validation_cohort is not None:
             from citeweave.evaluation.foundation.release_authority import ReleaseQualityBudget
 
@@ -189,6 +197,14 @@ class AgentService:
                     if getattr(tools_factory, "observed_superset_fit", False):
                         self.configuration["working_set_fit"] = "observed-superset-wire-fit-v1"
 
+        if self.review_authorization is not None:
+            from citeweave.grounded_answer_review import review_revision
+
+            self.configuration["answer_review_authorization"] = self.review_authorization.model_dump(
+                mode="json"
+            )
+            self.configuration["answer_review_revision"] = review_revision()
+
     def _row(self, db, workspace, identity, *, active=False, owner=None):
         require_owned_database(db.connection())
         row = db.scalar(
@@ -218,6 +234,14 @@ class AgentService:
             require_owned_database(db.connection())
             db.execute(text("SELECT pg_advisory_xact_lock(17702206)"))
             _scope(db, workspace, request.scope, current=True)
+            if self.review_authorization is not None:
+                grant = self.review_authorization
+                if (
+                    grant.workspace_id != workspace
+                    or grant.request_sha256 != fingerprint(request.model_dump(mode="json"))
+                    or grant.expires_at <= db.scalar(select(func.clock_timestamp()))
+                ):
+                    raise ValueError("agent_review_request_authority_conflict")
             old = db.scalar(
                 select(AgentRunRow).where(AgentRunRow.workspace_id == workspace, AgentRunRow.key == key)
             )
@@ -275,6 +299,11 @@ class AgentService:
                 provider=tuple(
                     dict(
                         id=str(p.id),
+                        phase=p.phase,
+                        authorization_id=str(p.authorization_id),
+                        input_tokens=p.input_tokens,
+                        output_tokens=p.output_tokens,
+                        transport_limit=p.transport_limit,
                         state=p.state,
                         request_hash=p.request_hash,
                         result_hash=p.result_hash,
@@ -341,7 +370,11 @@ class AgentService:
             self._row(db, workspace, identity, active=True, owner=owner)
             row.stage = "deciding"
 
+        native_final = {}
+
         def record(event):
+            if event.get("kind") == "model_decision" and not event["raw_message"].get("tool_calls"):
+                native_final["raw"] = event["raw_message"].get("content")
             with transaction() as db:
                 row = self._row(db, workspace, identity, active=True, owner=owner)
                 if len(serialize_request(row.trace + [event])) > 2_000_000:
@@ -350,14 +383,32 @@ class AgentService:
                 row.stage = event["kind"]
 
         tools = (self.tools_factory or ReadOnlyTools)(workspace, request.scope, self.retriever)
+        last_request = {}
+
+        def decide(body, step):
+            last_request["body"] = json.loads(serialize_request(body))
+            return self.decision(workspace, identity, owner, body, step, record)
+
         try:
             outcome = run_loop(
                 request,
                 tools,
-                lambda body, step: self.decision(workspace, identity, owner, body, step, record),
+                decide,
                 record,
                 context_profile=self.context_profile,
             )
+            if self.review_authorization is not None and outcome.status == "COMPLETED" and outcome.citations:
+                outcome = self.review_outcome(
+                    workspace,
+                    identity,
+                    owner,
+                    request,
+                    tools,
+                    outcome,
+                    last_request["body"],
+                    native_final.get("raw"),
+                    record,
+                )
             with transaction() as db:
                 row = self._row(db, workspace, identity, active=True, owner=owner)
                 for c in outcome.citations:
@@ -385,17 +436,148 @@ class AgentService:
                         "terminal",
                         "agent_execution_unknown"
                         if uncertain
-                        else public_source_policy_code(exc) or "agent_execution_failed",
+                        else public_source_policy_code(exc)
+                        or (
+                            str(exc)
+                            if str(exc).startswith(("generation_review_", "agent_review_"))
+                            and len(str(exc)) <= 80
+                            and all(c.isascii() and (c.isalnum() or c == "_") for c in str(exc))
+                            else "agent_execution_failed"
+                        ),
                     )
                     row.completed_at = db.scalar(select(func.clock_timestamp()))
 
-    def decision(self, workspace, identity, owner, body, step, record):
+    def review_outcome(
+        self, workspace, identity, owner, request, tools, outcome, actual_body, native_final_raw, record
+    ):
+        from citeweave.grounded_answer_review import bind_review, review_messages, review_revision
+
+        visible = getattr(tools, "visible_labels", None)
+        citations = tuple(c for c in tools.citations.values() if visible is None or c.label in visible)
+        messages = review_messages(request.goal, outcome.answer, actual_body["messages"])
+        if (
+            not hashlib.sha256(messages[0]["content"].encode())
+            .hexdigest()
+            .startswith(self.configuration["answer_review_revision"].split(":")[1])
+        ):
+            raise ValueError("agent_review_prompt_identity_changed")
+        grant = self.review_authorization
+        body = dict(
+            model="deepseek-flash",
+            thinking={"type": "disabled"},
+            stream=False,
+            max_tokens=grant.max_output_tokens,
+            messages=messages,
+            response_format={"type": "json_object"},
+        )
+        record(
+            dict(
+                kind="answer_review_draft",
+                draft=outcome.answer,
+                draft_citations=[c.model_dump(mode="json") for c in outcome.citations],
+                input_citations=[c.model_dump(mode="json") for c in citations],
+                native_generation_request_sha256=request_hash(actual_body),
+                revision=review_revision(),
+                native_status=outcome.status,
+                review_authorization=self.review_authorization.model_dump(mode="json"),
+                semantic_support="NOT_ASSESSED",
+            )
+        )
+        response = self.decision(workspace, identity, owner, body, None, record, review=True)
+        choices = response.get("choices")
+        if (
+            not isinstance(choices, list)
+            or len(choices) != 1
+            or choices[0].get("finish_reason") != "stop"
+            or choices[0].get("message", {}).get("role") != "assistant"
+            or choices[0]["message"].get("tool_calls")
+            or not isinstance(choices[0]["message"].get("content"), str)
+        ):
+            raise ValueError("generation_review_protocol_invalid")
+        try:
+            checked = bind_review(
+                choices[0]["message"]["content"],
+                question=request.goal,
+                draft=outcome.answer,
+                citations=citations,
+            )
+        except ValueError as exc:
+            record(
+                dict(
+                    kind="answer_review_validation",
+                    accepted=False,
+                    error_code=str(exc),
+                    semantic_support="NOT_ASSESSED",
+                )
+            )
+            raise
+        # Reapply the native final protocol when its answer changes. Existing
+        # quote declarations are not replaced by a semantic-review certificate.
+        final_proof = None
+        if checked.action == "REVISE" and hasattr(tools, "final_answer"):
+            # Quotes copied into revised text must be declared using actual
+            # current source locations; no new reads or source characters.
+            prior = json.loads(native_final_raw)
+            quotes = [q for q in prior.get("quotes", []) if q["text"] in checked.text]
+            for finding in checked.proof["findings"]:
+                for item in finding["evidence"]:
+                    c = next(c for c in citations if c.label == item["label"])
+                    pages = sorted({b.page_index for b in c.span.boxes})
+                    if (
+                        item["quote"] in checked.text
+                        and ("[" + c.label + "]") in checked.text
+                        and len(pages) == 1
+                    ):
+                        quote = dict(
+                            labels=[c.label],
+                            text=item["quote"],
+                            complete_sentence=False,
+                            page_kind="page_index",
+                            pages=pages,
+                        )
+                        if not any(
+                            q["text"] == quote["text"] and q["labels"] == quote["labels"] for q in quotes
+                        ):
+                            quotes.append(quote)
+            answer, final_proof = tools.final_answer(
+                json.dumps(dict(answer=checked.text, quotes=quotes), ensure_ascii=False)
+            )
+            if answer != checked.text:
+                raise ValueError("generation_review_final_representation_changed")
+        record(
+            dict(
+                kind="answer_review_validation",
+                accepted=True,
+                action=checked.action,
+                proof=checked.proof,
+                native_final_quote_proof=final_proof,
+                limitations=list(checked.limitations),
+                visible_answer=checked.text,
+                semantic_support="NOT_ASSESSED",
+            )
+        )
+        return LoopOutcome("COMPLETED", checked.text, checked.citations)
+
+    def decision(self, workspace, identity, owner, body, step, record, *, review=False):
         self.identity_guard()
         wire, h = serialize_request(body), request_hash(body)
         inputs = len(wire) + 2048
-        if inputs > self.configuration["max_input_tokens"] or body["max_tokens"] != self.output_tokens:
+        grant = self.review_authorization if review else None
+        if review and (grant is None or step is not None or "tools" in body or "tool_choice" in body):
+            raise ValueError("agent_review_additional_authority_required")
+        if not review and (type(step) is not int or not 0 <= step < 4):
+            raise ValueError("agent_decision_ordinal")
+        output_tokens = grant.max_output_tokens if review else self.output_tokens
+        input_limit = grant.max_input_tokens if review else self.configuration["max_input_tokens"]
+        if inputs > input_limit or body["max_tokens"] != output_tokens:
             raise ValueError("agent_request_budget")
-        cost, call_id = maximum_cost(inputs, self.output_tokens), "agent-" + str(identity) + "-" + str(step)
+        phase_role = "agent-review" if review else "agent-decision"
+        call_id = (
+            ("agent-review:" + str(identity) + ":" + str(grant.id))
+            if review
+            else "agent-" + str(identity) + "-" + str(step)
+        )
+        cost = maximum_cost(inputs, output_tokens)
         with transaction() as db:
             row = self._row(db, workspace, identity, active=True, owner=owner)
             from citeweave.source_policy import require_external_model_versions
@@ -405,27 +587,47 @@ class AgentService:
             phases = list(
                 db.scalars(select(ProviderPhaseRow).where(ProviderPhaseRow.agent_run_id == identity))
             )
-            if (
-                len(phases) >= 4
-                or any(p.state in {"DISPATCHED", "UNKNOWN", "PREPARED"} for p in phases)
-                or sum((p.reserved_yuan for p in phases), Decimal(0)) + cost > row.max_yuan
+            decisions = [p for p in phases if p.phase == "agent-decision"]
+            reviews = [p for p in phases if p.phase == "agent-review"]
+            if any(p.state in {"DISPATCHED", "UNKNOWN", "PREPARED"} for p in phases):
+                raise ValueError("agent_provider_budget_or_unknown")
+            if review:
+                if (
+                    reviews
+                    or not decisions
+                    or any(p.state != "COMPLETED" for p in decisions)
+                    or grant.workspace_id != workspace
+                    or grant.request_sha256 != row.fingerprint
+                    or grant.expires_at <= db.scalar(select(func.clock_timestamp()))
+                    or cost > grant.max_yuan
+                    or sum((p.reserved_yuan for p in phases), Decimal(0)) + cost
+                    > row.max_yuan + grant.max_yuan
+                    or not callable(getattr(self.budget, "reserve_agent_review", None))
+                ):
+                    raise ValueError("agent_review_provider_budget_or_authority")
+            elif (
+                reviews
+                or len(decisions) >= 4
+                or sum((p.reserved_yuan for p in decisions), Decimal(0)) + cost > row.max_yuan
             ):
                 raise ValueError("agent_provider_budget_or_unknown")
             phase = ProviderPhaseRow(
                 agent_run_id=identity,
                 logical_key=call_id,
-                phase="agent-decision",
+                phase=phase_role,
                 phase_attempt=1,
                 owner=owner,
                 fence=1,
                 provider="deepseek",
                 model="deepseek-flash",
                 price_revision=RATE_CARD,
-                authorization_id=uuid4(),
-                authorization_deadline=row.deadline,
+                authorization_id=grant.id if review else uuid4(),
+                authorization_deadline=min(row.deadline, grant.expires_at) if review else row.deadline,
                 input_tokens=inputs,
-                output_tokens=self.output_tokens,
-                prompt_revision=self.prompt_revision,
+                output_tokens=output_tokens,
+                prompt_revision=self.configuration["answer_review_revision"]
+                if review
+                else self.prompt_revision,
                 request_hash=h,
                 reserved_at=db.scalar(select(func.clock_timestamp())),
                 reserved_yuan=cost,
@@ -433,10 +635,10 @@ class AgentService:
             )
             db.add(phase)
             db.flush()
-            pid, deadline = phase.id, row.deadline
+            pid, deadline = phase.id, phase.authorization_deadline
         record(
             dict(
-                kind="model_request",
+                kind="answer_review_request" if review else "model_request",
                 step=step,
                 provider_phase_id=str(pid),
                 request_sha256=h,
@@ -456,9 +658,15 @@ class AgentService:
                 task_id=str(identity),
                 request_sha256=h,
                 input_tokens=inputs,
-                output_tokens=self.output_tokens,
+                output_tokens=output_tokens,
             )
-            if self.final_validation_cohort is None:
+            if review:
+                self.budget.reserve_agent_review(
+                    **reservation,
+                    authorization=grant.model_dump(mode="json"),
+                    native_agent_call=True,
+                )
+            elif self.final_validation_cohort is None:
                 if scoped_reserve := getattr(self.budget, "reserve_targeted_agent", None):
                     scoped_reserve(**reservation)
                 else:
@@ -469,8 +677,10 @@ class AgentService:
             with transaction() as db:
                 self._row(db, workspace, identity, active=True, owner=owner)
                 p = db.get(ProviderPhaseRow, pid)
-                if p.state != "PREPARED":
-                    raise ValueError("agent_duplicate_dispatch")
+                if p.state != "PREPARED" or p.authorization_deadline <= db.scalar(
+                    select(func.clock_timestamp())
+                ):
+                    raise ValueError("agent_duplicate_dispatch_or_authorization_expired")
                 p.state, p.outcome, p.transport_attempt = "DISPATCHED", "unknown", 1
                 p.dispatched_at = db.scalar(select(func.clock_timestamp()))
             self.budget.transition(call_id, "DISPATCHED")
@@ -492,7 +702,7 @@ class AgentService:
                 or type(usage.get("prompt_tokens")) is not int
                 or type(usage.get("completion_tokens")) is not int
                 or not 0 <= usage["prompt_tokens"] <= inputs
-                or not 0 <= usage["completion_tokens"] <= self.output_tokens
+                or not 0 <= usage["completion_tokens"] <= output_tokens
             ):
                 raise AgentTransportError("provider_usage_exceeded_authorization")
             rh = hashlib.sha256(serialize_request(response)).hexdigest()
@@ -506,7 +716,7 @@ class AgentService:
             self.budget.transition(call_id, "COMPLETED", response_sha256=rh, usage=usage)
             record(
                 dict(
-                    kind="model_response",
+                    kind="answer_review_response" if review else "model_response",
                     step=step,
                     provider_phase_id=str(pid),
                     response=response,

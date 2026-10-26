@@ -15,6 +15,10 @@ def ref(identity, value):
 
 
 def verify_trace(raw):
+    if any(e["kind"].startswith("answer_review_") for e in raw["trace"]):
+        from citeweave.grounded_answer_review import verify_agent_review_trace
+
+        return verify_agent_review_trace(raw, verify_trace)
     if any(e["kind"] == "evidence_working_set" for e in raw["trace"]):
         from citeweave.evaluation.foundation.closure_observation import verify_closure_trace
 

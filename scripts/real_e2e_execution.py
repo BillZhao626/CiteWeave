@@ -720,17 +720,6 @@ def campaign(
                     if release_budget is not None:
                         tools_factory = release_agent_tools(options)
 
-                    runtime = AgentService(
-                        retriever=StructuralEvidenceRetriever(model=RecordingGateway()),
-                        budget=budget,
-                        source_identity=dict(manifest=digest(frozen), head=frozen["head"]),
-                        identity_guard=guard,
-                        max_tasks=max_agent_rows if recovery else 4,
-                        tools_factory=tools_factory,
-                        context_profile="a13-2048",
-                        final_validation_cohort=final_cohort_id,
-                    )
-                    agent_runtime = runtime
                     request = AgentRequest.model_validate(
                         dict(
                             goal=tasks[cid]["model_input"]["question"],
@@ -744,6 +733,21 @@ def campaign(
                             ),
                         )
                     )
+                    review_authorization = None
+                    if authorize_review := getattr(budget, "agent_review_authorization", None):
+                        review_authorization = authorize_review(workspace, request)
+                    runtime = AgentService(
+                        retriever=StructuralEvidenceRetriever(model=RecordingGateway()),
+                        budget=budget,
+                        source_identity=dict(manifest=digest(frozen), head=frozen["head"]),
+                        identity_guard=guard,
+                        max_tasks=max_agent_rows if recovery else 4,
+                        tools_factory=tools_factory,
+                        context_profile="a13-2048",
+                        final_validation_cohort=final_cohort_id,
+                        review_authorization=review_authorization,
+                    )
+                    agent_runtime = runtime
                     view, fresh = runtime.submit(workspace, request, store.root.name + "-" + arm + "-" + cid)
                     assert fresh
                     runtime.execute(workspace, view.id)

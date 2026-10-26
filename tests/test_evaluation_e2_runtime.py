@@ -125,6 +125,52 @@ def test_local_ledger_rejection_never_reaches_http(tmp_path, monkeypatch):
     assert "synthetic-local-rejection" not in json.dumps(provider.observation)
 
 
+def test_review_never_uses_generic_campaign_permission(tmp_path, monkeypatch):
+    provider, body, budget, _ = setup(tmp_path, monkeypatch, lambda r: pytest.fail("must not send"))
+    provider.purpose = "generation_review"
+    provider.pilot = False
+    with pytest.raises(ProviderError, match="llm_protocol_error"):
+        asyncio.run(consume(provider, body, lambda: pytest.fail("must not dispatch")))
+    assert budget.summary()["rag_calls"] == 0
+    assert provider.observation["status"] == "KNOWN_NOT_SENT"
+
+
+def test_review_reserves_separate_permission_before_product_and_http(tmp_path, monkeypatch):
+    order = []
+
+    def handler(request):
+        order.append("http")
+        return response()
+
+    provider, body, budget, _ = setup(tmp_path, monkeypatch, handler)
+    provider.purpose = "generation_review"
+    provider.pilot = False
+
+    def reserve_review(**values):
+        order.append("additional-review-authority")
+        assert values["pilot"] is False
+        return budget.reserve(**values)
+
+    monkeypatch.setattr(budget, "reserve_generation_review", reserve_review, raising=False)
+    asyncio.run(consume(provider, body, lambda: order.append("product-ledger")))
+    assert order == ["additional-review-authority", "product-ledger", "http"]
+    assert budget.summary()["states"]["one"] == "COMPLETED"
+
+
+def test_expired_review_permission_has_no_http_or_product_dispatch(tmp_path, monkeypatch):
+    provider, body, budget, _ = setup(tmp_path, monkeypatch, lambda r: pytest.fail("must not send"))
+    provider.purpose = "generation_review"
+    provider.pilot = False
+
+    def expired(**values):
+        raise BudgetBlocked("synthetic-review-expired")
+
+    monkeypatch.setattr(budget, "reserve_generation_review", expired, raising=False)
+    with pytest.raises(ProviderError, match="llm_protocol_error"):
+        asyncio.run(consume(provider, body, lambda: pytest.fail("must not dispatch")))
+    assert budget.summary()["rag_calls"] == 0
+
+
 def test_uncertain_response_blocks_all_new_calls(tmp_path, monkeypatch):
     provider, body, budget, _ = setup(
         tmp_path, monkeypatch, lambda r: httpx.Response(503, text="private-error-body")

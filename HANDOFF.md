@@ -1,4 +1,35 @@
-# CURRENT — quality-first continuation; formal Word local READY, answer quality not improved (2026-10-26 Beijing)
+# CURRENT — quality-first continuation; optional grounded review locally verified, real gain NOT_RUN (2026-10-26 Beijing)
+
+LATEST REVIEW UPDATE: ADR0114/0018 implement separately authorized, single-send
+final-answer review for Normal and Agent. Original generation input and native
+Agent four-decision/six-tool limits remain unchanged. Exact current input/draft/
+visible quote bindings and final citations are checked; KEEP is not semantic
+certification, BLOCK/invalid/UNKNOWN cannot publish an unverified draft. Old
+two-call grants cannot authorize a third call; Agent requires an independent
+request/workspace/expiry-bound grant and dedicated financial reservation. No
+historical scores, Gold or grants changed. Full current2767backendPASS/2Windows
+symlinkSKIP/508integrationdeselected/79frontendPASS/all9offlinegatesPASS; configured
+mypy14+review1PASS,109 actual isolatedPG controls PASS with authored model/mockHTTP,
+0paid. Existing2dependencywarnings+bundlewarning retained. Actual original four
+RFC input/draft/context identities and new review request bounds locally checked;
+Agent22,852conservative input<=32,000. No actual model review or answer gain yet.
+
+New narrow four-task request is being frozen under
+.runtime/evaluation/release-quality-20261017/quality56-review-request-01. It is
+PREPARED_ONLY, not permission: persistentAgent plus GOAWAY/MSS/auth Normal;
+14generation/4logical/5explicitAgent(including1review)/4runtime-reviews,
+input1,060,000/output36,864/CNY2.50hardreserve,0Judge/Pro/retry. Proposed48h window
+applies only after new exact Owner approval. Existing cumulative caps need no
+increase; root200/finite22/pilot48/oldUNKNOWN/history remain unchanged. Old A/B/C/D
+and finite expiry remain expired/exhausted; B still ineligible. Missing approval
+must fail before restore/HTTP. Private financial10 synthetic controls PASS; these
+are authored tests, not real Owner authority. Root journal remains4368rows/SHA
+9e1c0e1b/480logical1214generation90Judge/CNY93.121139reservedNOTinvoice.
+
+AI matched-six remains2/6 complete tasks/net0,coverage13/20,72/96declaredpropositions
+NONFORMAL,3highrisk tasks(1falsecondition+2incomplete),runtime6/6; q42Champion,
+HumanPENDING/TestNOT_RUN/NO_GO. Native Word READY receipt below remains valid;
+no3GPPsource external permission, Transfer answers or persistent userKB inferred.
 
 LATEST VERIFIED UPDATE: Word-codec01 terminal0 at08:50:32Z, actual READY/PUBLISHED
 version234ab85e-8476-4b77-b8f2-b8edabc32680,42,606 atoms/13,519 indexed children;

@@ -12,9 +12,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from pydantic import SecretStr
-from sqlalchemy import create_engine, func, inspect, select, text
-from sqlalchemy.engine import make_url
+from sqlalchemy import func, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from test_conversation_postgres import metadata
 from test_v02_dev_campaign_postgres import BODY, KEY, Accounting, start
@@ -24,7 +22,8 @@ from citeweave.db import engine, migrate, transaction
 from citeweave.domain import Base, EvalCaseRow, EvalRunRow, ProviderPhaseRow
 from citeweave.evaluation import dev_campaign as campaign
 from citeweave.evaluation.dev_campaign_models import DevCampaignRow
-from citeweave.settings import ROOT, settings
+from citeweave.evaluation.foundation.database_safety import owned_database
+from citeweave.settings import ROOT
 
 pytestmark = [
     pytest.mark.integration,
@@ -39,21 +38,9 @@ def snapshot(table, predicate, **params):
 
 @pytest.fixture(scope="module", autouse=True)
 def fresh_0011():
-    config = settings()
-    original = config.database_url
-    url = make_url(config.db_url())
-    assert url.host in {"127.0.0.1", "localhost", "::1"}
-    database = "cw_0012_revision_test_" + uuid4().hex
-    admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
     cfg = Config(str(ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT / "migrations"))
-    created = False
-    try:
-        with admin.connect() as connection:
-            connection.execute(text('CREATE DATABASE "' + database + '"'))
-        created = True
-        engine.cache_clear()
-        config.database_url = SecretStr(url.set(database=database).render_as_string(hide_password=False))
+    with owned_database():
         command.upgrade(cfg, "0011")
         with transaction() as db:
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0011"
@@ -112,14 +99,6 @@ def fresh_0011():
             for old, current in zip(before, after, strict=True)
         )
         yield cfg, run, phase
-    finally:
-        if created:
-            engine().dispose()
-            engine.cache_clear()
-            config.database_url = original
-            with admin.connect() as connection:
-                connection.execute(text('DROP DATABASE "' + database + '"'))
-        admin.dispose()
 
 
 def denied(sql, params, match="dev_"):
@@ -161,11 +140,11 @@ def terminal(state):
 def test_fresh_head_repeat_and_unsupported_downgrade(fresh_0011):
     cfg, _, _ = fresh_0011
     with transaction() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0016"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0018"
     with pytest.raises(RuntimeError, match="use_fix_forward"):
         command.downgrade(cfg, "0011")
     with transaction() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0016"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0018"
         assert db.scalar(text("SELECT count(*) FROM cw2_eval_cases")) >= 1
 
 
@@ -208,11 +187,16 @@ def test_new_table_metadata_and_all_trigger_bodies():
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "execute"
         )
         expected = dict(re.findall(r"CREATE FUNCTION (cw6_\w+)\(\).*?AS \$\$(.*?)\$\$;", sql, re.S))
+        old_purposes = "NEW.phase NOT IN ('interpretation','generation')"
+        assert expected["cw6_dev_phase_immutable"].count(old_purposes) == 1
+        expected["cw6_dev_phase_immutable"] = expected["cw6_dev_phase_immutable"].replace(
+            old_purposes, "NEW.phase NOT IN ('interpretation','generation','generation_review')"
+        )
         actual = dict(
             connection.execute(
                 text(
                     "SELECT proname, prosrc FROM pg_proc JOIN pg_namespace n ON n.oid=pronamespace "
-                    "WHERE n.nspname='public' AND proname LIKE 'cw6_%'"
+                    "WHERE n.nspname='public' AND proname LIKE 'cw6_dev_%'"
                 )
             ).all()
         )
@@ -221,7 +205,7 @@ def test_new_table_metadata_and_all_trigger_bodies():
             text(
                 "SELECT tgname, tgtype, c.relname, tgenabled, pg_get_triggerdef(t.oid) "
                 "FROM pg_trigger t JOIN pg_class c ON c.oid=tgrelid "
-                "WHERE tgname LIKE 'cw6_%' AND NOT tgisinternal"
+                "WHERE tgname LIKE 'cw6_dev_%' AND NOT tgisinternal"
             )
         ).all()
         assert {(n, kind, table, enabled) for n, kind, table, enabled, _ in triggers} == {

@@ -10,7 +10,13 @@ from citeweave.evidence_selection import select_evidence
 from citeweave.model_client import GatewayError
 from citeweave.navigation_contract import NavigationCandidate, NavigationUnitCandidate
 from citeweave.navigation_retrieval import interleave
-from citeweave.navigation_units import SOURCE_LIST_REVISION, bind_unit_pack, route_units, unit_children
+from citeweave.navigation_units import (
+    EXPRESSION_REVISION,
+    SOURCE_LIST_REVISION,
+    bind_unit_pack,
+    route_units,
+    unit_children,
+)
 from citeweave.structural_repository import ATOM_READ_LIMIT
 from citeweave.trace import bounded_stage, stage
 
@@ -104,6 +110,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             atoms,
             conjunct_lists=getattr(retriever, "conjunct_lists", False),
             source_lists=getattr(retriever, "source_lists", False),
+            source_expressions=getattr(retriever, "source_expressions", False),
         )
         if read_rejections:
             rejected.extend(
@@ -129,6 +136,10 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             observation.update(
                 unit_derivation=SOURCE_LIST_REVISION,
                 source_list_profile="source-layout-v1",
+            )
+        if getattr(retriever, "source_expressions", False):
+            observation.update(
+                unit_derivation=EXPRESSION_REVISION, source_expression_profile=EXPRESSION_REVISION
             )
     atoms_route_units_spent = time.monotonic() - started
     prior_binding_ms = binding_spent * 1000
@@ -346,7 +357,9 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             selection=retriever.selection.model_dump(mode="json"),
             selection_order=retriever.selection_order,
             ranking=(
-                SOURCE_LIST_REVISION
+                EXPRESSION_REVISION
+                if getattr(retriever, "source_expressions", False)
+                else SOURCE_LIST_REVISION
                 if getattr(retriever, "source_lists", False)
                 else "navigation-conjunct-units-v1"
                 if getattr(retriever, "conjunct_lists", False)

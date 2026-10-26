@@ -481,6 +481,7 @@ def main():
     parser.add_argument("--arithmetic-witnesses", action="store_true")
     parser.add_argument("--route-coverage", action="store_true")
     parser.add_argument("--source-dependencies", action="store_true")
+    parser.add_argument("--source-expressions", action="store_true")
     parser.add_argument("--state-writes", choices=("legacy-v1", "declared-facts-v1"), default="legacy-v1")
     parser.add_argument(
         "--clarification-profile",
@@ -507,6 +508,12 @@ def main():
         raise ValueError("source_dependencies_requires_navigation_v7")
     if args.source_dependencies and args.pack_capacity != "whole-rules-v1":
         raise ValueError("source_dependencies_requires_whole_rules_blended_units")
+    if args.source_expressions and (
+        args.profile != "navigation-v7"
+        or args.pack_capacity != "whole-rules-v1"
+        or args.source_lists != "off"
+    ):
+        raise ValueError("source_expressions_requires_explicit_whole_rules_without_source_lists")
     if (args.binding_ms != 2000 or args.anchor_limit != 6) and args.profile != "navigation-v7":
         raise ValueError("bounded_capacity_override_requires_navigation_v7")
     expected_anchors = {"whole-rules-v1": 8, "rule-extension-v1": 12}
@@ -833,6 +840,7 @@ def main():
                     navigation_source_lists=args.source_lists == "source-layout-v1",
                     navigation_route_coverage=args.route_coverage,
                     navigation_source_dependencies=args.source_dependencies,
+                    navigation_source_expressions=args.source_expressions,
                     navigation_binding_ms=args.binding_ms,
                     navigation_anchor_limit=args.anchor_limit,
                     navigation_capacity=args.pack_capacity,

@@ -302,6 +302,9 @@ def campaign(
             config.structural_navigation_source_dependencies = options.get(
                 "navigation_source_dependencies", False
             )
+            config.structural_navigation_source_expressions = options.get(
+                "navigation_source_expressions", False
+            )
             config.structural_navigation_binding_ms = options.get("navigation_binding_ms", 2000)
             config.structural_navigation_anchor_limit = options.get("navigation_anchor_limit", 6)
             config.structural_navigation_capacity = options.get("navigation_capacity", "legacy-v1")
@@ -476,6 +479,7 @@ def campaign(
             navigation_source_lists=config.structural_navigation_source_lists,
             navigation_route_coverage=config.structural_navigation_route_coverage,
             navigation_source_dependencies=config.structural_navigation_source_dependencies,
+            navigation_source_expressions=config.structural_navigation_source_expressions,
             navigation_binding_ms=config.structural_navigation_binding_ms,
             navigation_anchor_limit=config.structural_navigation_anchor_limit,
             navigation_capacity=config.structural_navigation_capacity,
@@ -922,6 +926,7 @@ def campaign(
         config.structural_navigation_source_lists = False
         config.structural_navigation_route_coverage = False
         config.structural_navigation_source_dependencies = False
+        config.structural_navigation_source_expressions = False
         config.structural_navigation_binding_ms = 2000
         config.structural_navigation_anchor_limit = 6
         config.structural_navigation_capacity = "legacy-v1"

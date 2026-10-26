@@ -109,6 +109,7 @@ class NavigationRetriever:
         capacity_profile="legacy-v1",
         route_coverage=False,
         source_dependencies=False,
+        source_expressions=False,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -169,6 +170,19 @@ class NavigationRetriever:
             raise ValueError("source_dependencies_require_explicit_whole_rules_blended_units")
         self.source_dependencies = source_dependencies
         self.source_dependency_acquisition = None
+        if type(source_expressions) is not bool or (
+            source_expressions
+            and not (
+                unit_profile
+                and conjunct_lists
+                and unique_anchor_units
+                and version_blend
+                and capacity_profile == "whole-rules-v1"
+                and not source_lists
+            )
+        ):
+            raise ValueError("source_expressions_require_explicit_whole_rules_conjunct_profile")
+        self.source_expressions = source_expressions
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:

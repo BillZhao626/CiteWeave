@@ -101,9 +101,13 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     snapshot, pack, citations = material.snapshot, material.pack, material.citations
     from citeweave.evidence_selection import rule_extension_capacity_decision, whole_rules_capacity_decision
     from citeweave.navigation_crossrefs import dependency_base, dependency_envelope
+    from citeweave.navigation_units import EXPRESSION_REVISION
     from citeweave.settings import settings
 
     final_token_limit, serialized_limit = 2048, 6400
+    expressions = [d for d in pack.decisions if d.get("reason") == EXPRESSION_REVISION]
+    if expressions and (not settings().structural_navigation_source_expressions or len(expressions) != 1):
+        raise CoreConflict("documentary_source_expressions_not_enabled")
     capacity = [d for d in pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"]
     try:
         base_material = dependency_base(material)

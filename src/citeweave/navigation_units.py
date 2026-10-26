@@ -10,6 +10,7 @@ from citeweave.fallback_paragraph import connected
 REVISION = "navigation-physical-units-v1"
 CONJUNCT_REVISION = "navigation-conjunct-units-v1"
 SOURCE_LIST_REVISION = "navigation-source-list-units-v1"
+EXPRESSION_REVISION = "navigation-source-expression-units-v1"
 
 
 def complete_arithmetic_assignment(text):
@@ -145,7 +146,9 @@ def physical_units(parent, row, atoms, *, hanging_lists=False):
     return joined
 
 
-def route_units(ordered, children, atoms, *, conjunct_lists=False, source_lists=False):
+def route_units(
+    ordered, children, atoms, *, conjunct_lists=False, source_lists=False, source_expressions=False
+):
     """Expand only paragraphs intersecting actual recalled children, at most20.
 
     A derived unit has its own identity and an actual published child anchor.
@@ -157,6 +160,10 @@ def route_units(ordered, children, atoms, *, conjunct_lists=False, source_lists=
         raise ValueError("explicit_conjunct_list_profile")
     if type(source_lists) is not bool or (source_lists and not conjunct_lists):
         raise ValueError("source_lists_require_conjunct_units")
+    if type(source_expressions) is not bool or (source_expressions and (not conjunct_lists or source_lists)):
+        raise ValueError("source_expressions_require_conjunct_units_without_source_lists")
+    expression_boundaries = set()
+    expression_proofs_by_group = {}
     parents: dict[str, list[list[str]]] = {}
     offered: list[dict] = []
     seen: set[str] = set()
@@ -178,6 +185,15 @@ def route_units(ordered, children, atoms, *, conjunct_lists=False, source_lists=
                     if source_lists
                     else conjunct_groups(child["parent"], parents[parent_id], atoms)
                 )
+            if source_expressions:
+                from citeweave.navigation_expressions import source_expression_groups
+
+                grouped, proofs = source_expression_groups(child["parent"], parents[parent_id], atoms)
+                parents[parent_id] = grouped
+                for proof in proofs:
+                    expression_boundaries.add(tuple(proof["equation_group"]))
+                    for key in ("equation_group", "definition_group"):
+                        expression_proofs_by_group[tuple(proof[key])] = proof
         for group in parents[parent_id]:
             if not set(group).intersection(child["span_ids"]):
                 continue
@@ -193,7 +209,9 @@ def route_units(ordered, children, atoms, *, conjunct_lists=False, source_lists=
             if len(group) > 24 or len(text) > 1600:
                 reason = "physical_unit_size_bound"
             elif text.rstrip()[-1:] not in ".!?;)]}。！？；":
-                expression_boundary = complete_arithmetic_assignment(text)
+                expression_boundary = tuple(group) in expression_boundaries or complete_arithmetic_assignment(
+                    text
+                )
                 position = list(child["parent"].content_ids).index(group[-1])
                 following = child["parent"].content_ids[position + 1 : position + 2]
                 if following and atoms[following[0]].text.lstrip().startswith(("+", "-", "*", "/", "=")):
@@ -231,12 +249,20 @@ def route_units(ordered, children, atoms, *, conjunct_lists=False, source_lists=
                     role="DERIVED_PHYSICAL_GROUP_NOT_RETRIEVED_CHILD_OR_SEMANTIC_PROOF",
                 )
             )
-            if source_lists:
+            if source_expressions:
+                offered[-1]["unit_revision"] = EXPRESSION_REVISION
+                if proof := expression_proofs_by_group.get(tuple(group)):
+                    offered[-1]["source_expression_binding"] = proof
+            elif source_lists:
                 offered[-1]["unit_revision"] = SOURCE_LIST_REVISION
             elif conjunct_lists:
                 offered[-1]["unit_revision"] = CONJUNCT_REVISION
             if expression_boundary:
-                offered[-1]["boundary_validation"] = "complete-arithmetic-assignment-v1-not-semantic-proof"
+                offered[-1]["boundary_validation"] = (
+                    "literal-source-expression-introducer-v1-not-semantic-proof"
+                    if tuple(group) in expression_boundaries
+                    else "complete-arithmetic-assignment-v1-not-semantic-proof"
+                )
     return offered, decisions
 
 
@@ -249,7 +275,12 @@ def bind_unit_pack(pack, units, children):
     by_id = {u["unit_id"]: u for u in units}
     selected = list(pack.seed_child_ids)
     revisions = {by_id[i].get("unit_revision", REVISION) for i in selected}
-    if len(revisions) > 1 or not revisions <= {REVISION, CONJUNCT_REVISION, SOURCE_LIST_REVISION}:
+    if len(revisions) > 1 or not revisions <= {
+        REVISION,
+        CONJUNCT_REVISION,
+        SOURCE_LIST_REVISION,
+        EXPRESSION_REVISION,
+    }:
         raise ValueError("navigation_unit_revision_conflict")
     for span in pack.spans:
         unit = by_id[span.seed_child_id]

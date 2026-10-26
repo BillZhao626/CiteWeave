@@ -1,4 +1,46 @@
-# CURRENT — quality56 real qualification FAILED; rejected, quality-first Goal continues (2026-10-26 Beijing)
+# CURRENT — quality57 source fix LOCAL verified; new real answer gain NOT_RUN (2026-10-27 Beijing)
+
+LATEST SOURCE UPDATE: ADR0115 adds defaultOFF literal source-expression grouping
+to existing NavigationRetriever. Actual oldD1 MSS formula was recalled/BGE-ranked
+but rejected evidence_budget:3,728/3,750seedchars; adding58chars exceeded seedbound
+(990+32tokens would fit1,024). Whole source intro/formula/where definitions338BGE
+tokens exceeds318; do NOT raise/clip. New source-only grammar retains two complete
+parts:5atoms364chars115tokens +12atoms865chars223tokens. No question/Gold/case/filename
+selection, no arithmetic execution or semantic certificate. Complete adjacent
+where-list must bind literal free variables once; malformed/ambiguous/cross-version/
+fallback parent does not gain closure. min() function identifiers do not conceal
+a same-spelled operand requiring its own definition. Existing limits/prompts/
+queries/models/ranking algorithm/index/offsets/scope remain unchanged. New derived
+memberships/BGE inputs can change explicitly under the opt-in profile.
+
+Private quality57-source-completeness-local-01: actual original-route SQL+pinnedBGE
+baseline Pack reproducedEXACT. CandidateMSS48atoms987seedtokens5645serializedchars
+retains normative remote-reassembly/IP min +formula+all4where definitions; old46
+atoms retained33/replaced13 (header paragraph/PMTUD background), not strictsuperset.
+Production-replay03 realSQL+localmodels uses FROZEN originalQdrant hit receipts,
+not newQdrant search; exactqueryvectors;3sourcepaths+pureevidencePASS,GOAWAY/Auth
+actualcontexts+BGEscoresEXACT,Auth81atoms9283charsincludesexistingdependencies.
+Replay01 omitted original dependency flag and failedAuthcomparison;02/03 correct
+actualprofile, preserve failed receipt. Real loopbackHTTP on3savedEoutcomesPASS,
+missingfinal409retained/0newProvider/Run/UI. Newplanned batch will use real API
+readback and leave UI_NOT_RUN, not bypass Work-disabled browser via another UI tool.
+
+Fullcurrent2788backendPASS/2WindowslinkSKIP/508integrationdeselected/79frontend/
+all9gatesPASS/configmypy14+newmodule1PASS/174focusedPASS;14privatefinancialsynthetic
+controlsPASS are NOT Owner authority. Fresh independent closure:6newownedDB name+
+OIDabsent/priorDBidentities unchanged/Qdrant0/all39historicalstopped/container+volume
+IDs unchanged/root4414SHA777b7618unchanged/localpinnedCUDAready. Env31actualPG61203/
+Qdrant61206,sourcebodylocalRFC only/no paid/newanswer/newqualityscore. Original
+Word localREADY retained/noexternal3GPPbody/Transfer/Human/Test/persistentuserKB.
+
+Normal-only source qualification files are PREPARED ONLY, not authorized:
+MSS+GOAWAY+auth /3newlogical/6original-generation calls/input600,000/output12,288/
+CNY1.35hardreserve/0AgentReviewJudgeProRetry/proposedonly-this-batch48hfromNEW
+approval; existingcumulativecaps/root200/finite22unchanged/E14used/oldUNKNOWN+pilot
+preserved/Bineligible. Driver reuses product executor with normal-only authority
+gate; no reviewer capability. Freeze source/plan/request then ask once. Do not
+dispatch without actual new Owner reply. Candidate realanswerNOT_RUN/defaultOFF;
+quality56challenger1/4rejected/q42Champion15/33/HumanPending/TestNOT_RUN/NO_GO/GoalACTIVE.
 
 LATEST ACTUAL: Owner reply call_94f7111fbbf0473b8089321a22f7d155 approved exact
 requestSHAa0bc7d0b/553d01a/fournewtasks14generation5explicitAgent4runtime-reviews/

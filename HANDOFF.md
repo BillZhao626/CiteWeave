@@ -1,4 +1,75 @@
-# CURRENT — quality64 bounded architecture audit; G rejected; zero-Provider retrieval recovery (2026-10-28 Beijing)
+# CURRENT — quality65 native candidate retention; saved E/G replay; no real quality gain (2026-10-29 Beijing)
+
+Owner stops new Prompt tuning and same-route paid experiments. Existing Goal
+ACTIVE, original release gates and authority unchanged. No new real Provider,
+real Run/final, Human, independent Test,3GPP external body or release permission.
+
+ADR0119 implements the first bounded responsibility boundary from ADR0118:
+Alembic0019 adds one immutable PG native-candidate receipt per Conversation/Agent
+Run. It binds the exact native request wire/raw output/rendered text/visible
+citations/scope to a completed native phase and active owner/fence. Unique Run and
+phase identities, SQL UPDATE/DELETE refusal and exact idempotent read recovery;
+no budget/grant/phase/acceptance mutation. Invalid native labels are diagnostic,
+not published. Existing citation normalization is reproduced, not loosened; Agent
+rendering binds existing native decision/final-quote Trace. Acquisition control
+signals are not candidates: new responses clear old cache, deferred/stop events
+clear raw text. Authored regression exposed initial old-control/later-tool phase
+mixup; red07 preserved, fixed08 retains original tool denial and no candidate.
+
+GET /v1/native-candidates/{origin}/{run_id} is authenticated/read-only, independent
+of execution runtime, checks current source access and exact immutable citations.
+Always DIAGNOSTIC_ONLY_NOT_FINAL/semanticNOT_ASSESSED; no raw request/provider
+envelope in public DTO, no publish/review/retry endpoint. Existing Run summary and
+Agent panel gain explicit disclosure; no request while closed, Run change clears
+old candidate/quote, identity mismatch rejected. Candidate correct/incorrect text
+can be inspected without relabeling a final or Human/AI task score. General
+semantic validation/correction/publication-selection state machine NOT implemented.
+No unconditional fallback, no parser/schema repair of bad reviewer output.
+
+Verification found an existing operational-reader defect: only2Provider rows and
+Literal interpretation/generation omitted or rejected generation_review. It now
+reads all3durable purposes; uncertain review takes priority over completed native
+when explaining UNKNOWN. Ledger/retry/fence states unchanged. Actual E/G restored
+SQL replay: all8old Runs/finals unchanged,7native request/output/source/Trace
+identities PASS, each27old tables complete row hashes EXACT,0candidate backfill.
+Old Runs still report no new PG candidate; their saved artifacts/Trace remain
+historical. GAuth/MSS and E normal3-call details now show3phases vsold2, not new
+calls. Own replay DBs removed. Actual product quality STILL G1of4/3of12/finals1of4,
+formalSupport+severeUNMEASURED/HumanPENDING/TestNOT_RUN/NO_GO/q42Championmain14of32
++separategov retained. Do not turn diagnostic native completeness into task PASS.
+
+Full9offlinegates02:2823backendPASS/2WindowslinkSKIP/517integrationdeselected,
+95frontendPASS/contracts/type/lint/buildPASS; configuredmypy14+affected3PASS.
+Real owned PG34 authored mockHTTP controls PASS, including migration populated0018
+upgrade/repeat/empty rollback/no backfill/populated refusal, immutable/idempotent
+receipt, foreign scope/revocation, malformed/BLOCK/UNKNOWN review, invalid native
+labels, Agent review bounds and acquisition-control regression. Existing2dependency
+warnings and frontend chunk warning retained. Initial SQL syntax/setup-budget/read
+projection failures and regression failures preserved, not certification.
+
+Actual browser/HTTP workflow acceptance used ONE clearly labeled ORIGINAL AUTHORED
+SYNTHETIC fixture Run with2mockHTTP calls, not RFC/realProvider quality. Candidate
+disclosure/exactE1/identities/NO_ACCEPTANCE/persisted review blocker+noauto-reissue
+PASS,0consoleerrors,5nativefullpageimages/no resizing. New UI writing path has NO
+new real-model qualification. Same existing product routes/platform; no second
+dashboard. Server gracefully exited/ownDB removed, priorDB inventory exact.
+
+Root ledger remains4454SHA2ddea3c960f5461b86c1c72a0b9a4818df8838e9259319f92a017ed6ce7ca270;
+488logical1240generation90Judge/input35497034/out2922496/94.915699CNYreservedNOTinvoice.
+G all4slotsUSED/12actualCOMPLETE; unused2NOTextraauthority; oldUNKNOWN/pilot/SourceF
+unapproved/Bineligible unchanged. Fresh closure-v2 checks all own DB names+OIDs
+absent/priorDBsame/Q0/all41containerIDs+volume names preserved/39old stopped;
+env33sameownedPG59389/Q60462. No Docker reset/prune/new infrastructure/download.
+
+Authoritative private work:
+`.runtime/evaluation/release-quality-20261017/quality65-native-candidate-local-01/`;
+actual-E-01/actual-G-01 are saved SQL/identity replays, not fresh Runs. Browser
+receipt is `.runtime/evaluation/e3/quality65-native-candidate-browser-01/` and is
+authored mock workflow only. Owner receipt keeps Chinese6metriccard, actual E/G
+examples from q64, same-readable MD/JSON/hash/portableZIP, plus separately labeled
+authored workflow. Existing unrelated untracked report is preserved.
+
+# HISTORICAL — quality64 bounded architecture audit and retrieval recovery
 
 Owner now explicitly stops new Prompt tuning and same-route paid experiments.
 Continue the existing Goal, infrastructure and Evaluation Workspace. Do not

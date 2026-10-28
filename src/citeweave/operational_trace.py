@@ -11,7 +11,7 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from citeweave.conversation_contract import CoreConflict, DurableDTO
+from citeweave.conversation_contract import CoreConflict, DurableDTO, RunView
 from citeweave.runtime_reliability import ReliabilitySignal, event
 
 Phase = Literal[
@@ -41,7 +41,9 @@ Category = Literal[
     "internal_invariant",
 ]
 Availability = Literal["AVAILABLE", "UNAVAILABLE", "INCOMPLETE", "UNKNOWN", "CANCELLED"]
-_observer = ContextVar("conversation_operational_observer", default=None)
+_observer: ContextVar[tuple[UUID, RunView] | None] = ContextVar(
+    "conversation_operational_observer", default=None
+)
 
 
 def safe_error_code(exc):
@@ -119,7 +121,7 @@ class Duration(DurableDTO):
 
 class ProviderDiagnostic(DurableDTO):
     provider_phase_id: UUID
-    phase: Literal["interpretation", "generation"]
+    phase: Literal["interpretation", "generation", "generation_review"]
     state: str
     attempt: int | None
     attempt_limit: int
@@ -167,7 +169,7 @@ def provider_diagnostics(db, run_id):
         select(Provider)
         .where(Provider.conversation_run_id == run_id)
         .order_by(Provider.reserved_at, Provider.id)
-        .limit(2)
+        .limit(3)
     )
     return tuple(
         ProviderDiagnostic(
@@ -221,6 +223,7 @@ def diagnose(status, created_at, completed_at, signals, truncated, providers):
         "interpretation",
         "retrieval",
         "generation",
+        "generation_review",
         "validation",
         "publication",
         "provider",
@@ -305,10 +308,10 @@ def diagnose(status, created_at, completed_at, signals, truncated, providers):
         unknown_reason=(
             "CANCELLED_WITH_UNRESOLVED_PROVIDER"
             if status == "CANCELLED" and any(p.state == "UNKNOWN" for p in providers)
-            else "KNOWN_RESULT_NOT_ACCEPTED"
-            if status == "UNKNOWN" and any(p.state == "COMPLETED" for p in providers)
             else "PROVIDER_UNCERTAIN"
             if status == "UNKNOWN" and any(p.state in {"UNKNOWN", "DISPATCHED"} for p in providers)
+            else "KNOWN_RESULT_NOT_ACCEPTED"
+            if status == "UNKNOWN" and any(p.state == "COMPLETED" for p in providers)
             else "LEGACY_REASON_UNAVAILABLE"
             if status == "UNKNOWN"
             else None

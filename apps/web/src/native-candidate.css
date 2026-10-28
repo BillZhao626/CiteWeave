@@ -1,0 +1,19 @@
+.native-candidate {
+  min-width: 0;
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+.native-candidate summary {
+  cursor: pointer;
+}
+.native-candidate dd {
+  margin-left: 0;
+  overflow-wrap: anywhere;
+}
+.native-candidate .quality-answer,
+.native-candidate .quality-inline-evidence {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

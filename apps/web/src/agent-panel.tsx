@@ -5,6 +5,7 @@ import { Button } from "./components/ui/button";
 import { CitationText } from "./citation-text";
 import { PdfEvidence } from "./pdf-evidence";
 import "./agent.css";
+import { NativeCandidateInspector } from "./native-candidate";
 import type { components } from "./generated/api";
 import {
   readPendingAgent,
@@ -133,6 +134,7 @@ export function AgentPanel({
         <>
           <p className="question-bubble">{view.request.goal}</p>
           {view.error_code && <p role="alert">{view.error_code}</p>}
+          <NativeCandidateInspector origin="agent" runId={view.id} />
           {view.final_answer && (
             <div className="answer-text">
               <CitationText

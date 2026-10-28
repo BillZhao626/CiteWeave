@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, message, unwrap } from "./api";
 import type { components } from "./generated/api";
 import "./conversation-runs.css";
+import { NativeCandidateInspector } from "./native-candidate";
 
 type Summary = components["schemas"]["ConversationRunSummary"];
 export type Inspection = components["schemas"]["ConversationRunInspection"];
@@ -76,6 +77,7 @@ export function ConversationRunSummary({ value }: { value: Inspection }) {
           事件计数来自最近的有界记录；不是完整运行事件总数。
         </p>
       )}
+      <NativeCandidateInspector origin="conversation" runId={run.id} />
     </section>
   );
 }

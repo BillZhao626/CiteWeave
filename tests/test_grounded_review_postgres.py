@@ -216,3 +216,8 @@ def test_normal_actual_runtime_review_before_acceptance(evidence_case, monkeypat
         )
         assert all(p.state == "COMPLETED" for p in phases)
         assert len(phases) == len(requests)
+    # Include the review, rather than hiding it behind the old two-row limit.
+    readback = core.read_run_id(*sample[:2], run.id)
+    assert len(readback.operational["provider_phases"]) == len(requests)
+    if len(requests) == 3:
+        assert readback.operational["provider_phases"][-1]["phase"] == "generation_review"

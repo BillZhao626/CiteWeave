@@ -88,6 +88,9 @@ def create_app(
         return workspace_id
 
     from citeweave.agent_contract import AgentRequest, AgentView
+    from citeweave.answer_candidates import mount as mount_native_candidates
+
+    mount_native_candidates(app, principal)
 
     def agent_service():
         if agent_runtime is None:

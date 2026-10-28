@@ -5,7 +5,7 @@ import json
 import time
 from datetime import timedelta
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 from fastapi import HTTPException
@@ -373,6 +373,11 @@ class AgentService:
         native_final = {}
 
         def record(event):
+            if event.get("kind") == "model_response":
+                native_final.clear()
+                native_final["phase_id"] = event["provider_phase_id"]
+            if event.get("kind") in {"acquisition_deferred", "acquisition_stop"}:
+                native_final.pop("raw", None)
             if event.get("kind") == "model_decision" and not event["raw_message"].get("tool_calls"):
                 native_final["raw"] = event["raw_message"].get("content")
             with transaction() as db:
@@ -397,6 +402,23 @@ class AgentService:
                 record,
                 context_profile=self.context_profile,
             )
+            if isinstance(native_final.get("raw"), str):
+                from citeweave.answer_candidates import save_native_candidate
+
+                visible = getattr(tools, "visible_labels", None)
+                save_native_candidate(
+                    workspace,
+                    "agent",
+                    identity,
+                    owner=owner,
+                    phase_id=UUID(native_final["phase_id"]),
+                    request_body=last_request["body"],
+                    raw_output=native_final["raw"],
+                    text=outcome.answer if outcome.answer is not None else native_final["raw"],
+                    citations=tuple(
+                        c for c in tools.citations.values() if visible is None or c.label in visible
+                    ),
+                )
             if self.review_authorization is not None and outcome.status == "COMPLETED" and outcome.citations:
                 outcome = self.review_outcome(
                     workspace,

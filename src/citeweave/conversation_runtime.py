@@ -161,6 +161,7 @@ class RuntimeCalls:
     def __init__(self, workspace, run, policy, accounting, provider_factory=DeepSeekProvider):
         self.workspace, self.run, self.policy = workspace, run, policy
         self.accounting, self.provider_factory = accounting, provider_factory
+        self.completed_requests = {}
 
     def request(self, purpose, messages):
         plans = [p for p in self.policy.phases if p.purpose == purpose]
@@ -219,7 +220,27 @@ class RuntimeCalls:
         phase = ledger.prepare(self.workspace, self.run, grant)
         if phase.state != "PREPARED":
             raise CoreConflict("provider_phase_not_dispatchable")
-        return asyncio.run(self._send(phase, body))
+        value, receipt = asyncio.run(self._send(phase, body))
+        self.completed_requests[purpose] = (phase.id, json.loads(serialize_request(body)))
+        return value, receipt
+
+    def retain_native_candidate(self, context, raw, text, *, citation_presentation=None):
+        from citeweave.answer_candidates import save_native_candidate
+
+        phase_id, body = self.completed_requests["generation"]
+        return save_native_candidate(
+            self.workspace,
+            "conversation",
+            self.run.id,
+            owner=self.run.owner,
+            fence=self.run.fence,
+            phase_id=phase_id,
+            request_body=body,
+            raw_output=raw,
+            text=text,
+            citations=tuple(context.evidence.citations),
+            citation_presentation=citation_presentation,
+        )
 
     async def _send(self, phase, body):
         from contextlib import aclosing
@@ -519,9 +540,18 @@ class ProductionGenerator:
                 )
             selected = validate_citations(value, context.evidence.citations)
         except ValueError as exc:
+            if retain := getattr(self.calls, "retain_native_candidate", None):
+                retain(context, raw_draft, raw_draft)
             # Completed output rejected locally; not a provider transport error.
             # Existing UNKNOWN/retry fencing remains authoritative and unchanged.
             raise CoreConflict("generation_citation_invalid") from exc
+        if retain := getattr(self.calls, "retain_native_candidate", None):
+            retain(
+                context,
+                raw_draft,
+                value,
+                citation_presentation=presentation if recover_presentation else None,
+            )
         version = name + ":" + hashlib.sha256(prompt.encode()).hexdigest()[:16]
         usage = receipt.usage.model_dump(exclude_none=True) if receipt.usage else None
         if any(

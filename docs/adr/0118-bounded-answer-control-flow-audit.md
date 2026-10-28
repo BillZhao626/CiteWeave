@@ -157,3 +157,9 @@ The implemented correction has no durable schema, API, prompt, ranking or index
 change and needs no migration. Historical hashes and paid ledgers stay unchanged.
 The candidate/validation responsibility model is deliberately not reported as an
 implemented migration or a proven answer-quality gain.
+
+The subsequent [ADR0119](0119-native-candidate-retention-before-review.md)
+implements only native receipt retention and authorized diagnostic readback in
+PostgreSQL. General semantic validation, verified correction and publication
+selection remain outside that implementation; the stopped review route stays
+stopped and no historical score is promoted.

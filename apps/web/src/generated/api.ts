@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/v1/native-candidates/{origin}/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Candidate */
+        get: operations["candidate_v1_native_candidates__origin___run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent-runs": {
         parameters: {
             query?: never;
@@ -2585,6 +2602,90 @@ export interface components {
              */
             missing_policy: "retain_planned_not_pass";
         };
+        /** NativeCandidateReadback */
+        NativeCandidateReadback: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "conversation" | "agent";
+            /** Run Status */
+            run_status: string;
+            candidate: components["schemas"]["NativeCandidateView"] | null;
+        };
+        /** NativeCandidateView */
+        NativeCandidateView: {
+            /**
+             * Revision
+             * @default native-candidate-read-v1
+             * @constant
+             */
+            revision: "native-candidate-read-v1";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "conversation" | "agent";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Original Question */
+            original_question: string;
+            /** Text */
+            text: string;
+            /** Citations */
+            citations: components["schemas"]["Citation"][];
+            /**
+             * Provider Phase Id
+             * Format: uuid
+             */
+            provider_phase_id: string;
+            /** Request Sha256 */
+            request_sha256: string;
+            /** Raw Output Sha256 */
+            raw_output_sha256: string;
+            /** Candidate Sha256 */
+            candidate_sha256: string;
+            /**
+             * Representation
+             * @enum {string}
+             */
+            representation: "EXACT_NATIVE_TEXT" | "RENDERED_NATIVE_OUTPUT";
+            /**
+             * Citation Status
+             * @enum {string}
+             */
+            citation_status: "BOUND_LABELS_ONLY" | "NO_LABELS" | "INVALID_LABELS";
+            /**
+             * Publication
+             * @default DIAGNOSTIC_ONLY_NOT_FINAL
+             * @constant
+             */
+            publication: "DIAGNOSTIC_ONLY_NOT_FINAL";
+            /**
+             * Semantic Support
+             * @default NOT_ASSESSED
+             * @constant
+             */
+            semantic_support: "NOT_ASSESSED";
+        };
         /** NativeCoverageGap */
         NativeCoverageGap: {
             /** Code */
@@ -2897,7 +2998,7 @@ export interface components {
              * Phase
              * @enum {string}
              */
-            phase: "interpretation" | "generation";
+            phase: "interpretation" | "generation" | "generation_review";
             /** State */
             state: string;
             /** Attempt */
@@ -4224,6 +4325,38 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    candidate_v1_native_candidates__origin___run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                origin: "conversation" | "agent";
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeCandidateReadback"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_agent_v1_agent_runs_post: {
         parameters: {
             query?: never;

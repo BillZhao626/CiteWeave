@@ -54,7 +54,7 @@ def test_populated_0015_registration_upgrade_is_repeatable_and_immutable():
             )
             assert all(after[key] == value for key, value in before.items())
             assert after["source_metadata"] == {}
-            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0018"
+            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0019"
         with pytest.raises(IntegrityError, match="version_source_metadata_immutable"):
             with engine().begin() as db:
                 db.execute(

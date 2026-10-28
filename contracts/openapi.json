@@ -5,6 +5,64 @@
     "version": "0.3.0-rc.1"
   },
   "paths": {
+    "/v1/native-candidates/{origin}/{run_id}": {
+      "get": {
+        "summary": "Candidate",
+        "operationId": "candidate_v1_native_candidates__origin___run_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "conversation",
+                "agent"
+              ],
+              "type": "string",
+              "title": "Origin"
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeCandidateReadback"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agent-runs": {
       "post": {
         "summary": "Start Agent",
@@ -7320,6 +7378,158 @@
         ],
         "title": "MetricDefinition"
       },
+      "NativeCandidateReadback": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "conversation",
+              "agent"
+            ],
+            "title": "Origin"
+          },
+          "run_status": {
+            "type": "string",
+            "title": "Run Status"
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NativeCandidateView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "origin",
+          "run_status",
+          "candidate"
+        ],
+        "title": "NativeCandidateReadback"
+      },
+      "NativeCandidateView": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "const": "native-candidate-read-v1",
+            "title": "Revision",
+            "default": "native-candidate-read-v1"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "conversation",
+              "agent"
+            ],
+            "title": "Origin"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "original_question": {
+            "type": "string",
+            "title": "Original Question"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "title": "Citations"
+          },
+          "provider_phase_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Provider Phase Id"
+          },
+          "request_sha256": {
+            "type": "string",
+            "title": "Request Sha256"
+          },
+          "raw_output_sha256": {
+            "type": "string",
+            "title": "Raw Output Sha256"
+          },
+          "candidate_sha256": {
+            "type": "string",
+            "title": "Candidate Sha256"
+          },
+          "representation": {
+            "type": "string",
+            "enum": [
+              "EXACT_NATIVE_TEXT",
+              "RENDERED_NATIVE_OUTPUT"
+            ],
+            "title": "Representation"
+          },
+          "citation_status": {
+            "type": "string",
+            "enum": [
+              "BOUND_LABELS_ONLY",
+              "NO_LABELS",
+              "INVALID_LABELS"
+            ],
+            "title": "Citation Status"
+          },
+          "publication": {
+            "type": "string",
+            "const": "DIAGNOSTIC_ONLY_NOT_FINAL",
+            "title": "Publication",
+            "default": "DIAGNOSTIC_ONLY_NOT_FINAL"
+          },
+          "semantic_support": {
+            "type": "string",
+            "const": "NOT_ASSESSED",
+            "title": "Semantic Support",
+            "default": "NOT_ASSESSED"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "origin",
+          "created_at",
+          "original_question",
+          "text",
+          "citations",
+          "provider_phase_id",
+          "request_sha256",
+          "raw_output_sha256",
+          "candidate_sha256",
+          "representation",
+          "citation_status"
+        ],
+        "title": "NativeCandidateView"
+      },
       "NativeCoverageGap": {
         "properties": {
           "code": {
@@ -8074,7 +8284,8 @@
             "type": "string",
             "enum": [
               "interpretation",
-              "generation"
+              "generation",
+              "generation_review"
             ],
             "title": "Phase"
           },

@@ -185,7 +185,9 @@ def route_units(
                     if source_lists
                     else conjunct_groups(child["parent"], parents[parent_id], atoms)
                 )
-            if source_expressions:
+            # Physical exclusion is not a corrupt expression membership. The
+            # complete-membership guard still applies to every admitted parent.
+            if source_expressions and parents[parent_id]:
                 from citeweave.navigation_expressions import source_expression_groups
 
                 grouped, proofs = source_expression_groups(child["parent"], parents[parent_id], atoms)

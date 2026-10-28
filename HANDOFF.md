@@ -1,4 +1,92 @@
-# CURRENT — quality63 review guard and product integration verified; real gain NOT_RUN (2026-10-28 Beijing)
+# CURRENT — quality64 bounded architecture audit; G rejected; zero-Provider retrieval recovery (2026-10-28 Beijing)
+
+Owner now explicitly stops new Prompt tuning and same-route paid experiments.
+Continue the existing Goal, infrastructure and Evaluation Workspace. Do not
+rebuild the project, expand3GPP sources, dispatch another qualification or infer
+permission from unused generation slots. The Goal is ACTIVE, not paused.
+
+Actual Owner reply call_c0dcb4b47a1c424685a4e87376681d25 approved frozen3ee042a
+G batch: "批准，没有冻结窗口，尽快实现目标". Preserve the actual reply; its
+internal two-hour execution lease was not an Owner-imposed freeze/wait deadline.
+G is now terminal, all4task slots USED,12actualgeneration COMPLETE,5explicitAgent,
+3runtime reviews,0retry/Judge/Pro/newProviderUNKNOWN. Two unused maximum calls do
+not authorize extra tasks. OldSourceF stays unapproved/unsent; B remains ineligible.
+
+Actual G AI Development:1/4completePASS vsoldD1 2/4;3/12necessaryPASS vs10/12;
+1/4publishedfinals vs4/4. Formal support and severe-error count are unmeasured,
+HumanPENDING/TestNOT_RUN/NO_GO. Only the published authentication answer has no
+known AI blocker; missing answers are not zero-error certificates. Reject3ee042a,
+retainq42Champion(main14/32 plus separate governanceAIpass). Original release
+27/32+85necessary+90reviewedSupport+0severe+Human/Test/GO unchanged.
+
+ADR0118 records a bounded audit using8saved actual E/G executions. Seven native
+candidates,4with necessary content under nonblind AI stage inspection (EAuth has
+an optional unsupported claim),1partialMSS,2wrongAgent. These are diagnostic only;
+actual published outcomes remain2PASS/8 and3finals/8. No cherry-picking good drafts
+into new finals or new scores. Read-only ablation reuses existing structural
+checks and saved review findings; NO new read-only LLM or semantic validator was
+tested. It shows false-positive review, missed optional claim and incomplete
+repairs; exact substring/edit binding is not semantic entailment.
+
+G GOAWAY earliest defect PROVEN: physical grouping excludes a HEURISTIC parent,
+then optional source-expression grouping treats its empty result as corrupt
+membership and terminates retrieval. Minimum fix runs that transform only for
+admitted nonempty groups; complete membership/cross-version/integrity checks stay.
+Actual before-fix replay FAIL preserved. After-fix02 real owned SQL restore,
+frozen12branch calls/exact vectors/pinnedlocalBGE: expressionsON/OFF both48atoms,
+863seedtokens,promptSHA8fe295367978a12dda2a299ab7eb5330133968836e0ea737416231dc0fa66a27.
+0newQsearch/Provider/Run/final. This is retrieval recovery, NOT task recovery.
+after-fix01 environment preflight failed before DB/Provider; retained, not resent.
+
+G Agent actual verifiedTrace129observed/60final-visible has0governingformula and
+0rule-introduction in either set. Two conflicting read-window requests are
+INVALID_ARGUMENT; the finite loop continues, so this is acquisition and reasoning,
+not immediate error propagation or simple final retention. E Agent had the rule
+but contradicted its own arithmetic and explicit question premise. G MSS native
+has necessary content but REVISE echoes identical text; still no final. E GOAWAY
+correct native was worsened by review. Do not repair these by parser loosening,
+automatic KEEP normalization, native fallback, larger budgets or another model.
+
+Responsibility decision: immutable candidate tied to actual input/evidence;
+read-only validation issues; separately verifiable correction proposal; durable
+publication authority. The existing sidecar/AgentTrace preserves diagnostics but
+is NOT a new general PG candidate/validation state machine. That model is NOT yet
+implemented or certified. Any durable implementation needs explicit schema/API,
+Alembic, revocation/fence/idempotency and saved-real-Run tests before paid E2E.
+Current review route STOPPED/defaultOFF; no extra free-rewrite authority.
+
+SameCore G projection quality-loop-review63-02/version125747d740749d9d retains
+original product outcomes/Gold/Human and appends proven diagnostic supplement.
+Actual authenticatedHTTP4details SHA-exact/21quotehashes/12HumanMISSING/401+405PASS.
+Actual browser G2/4→1/4 comparison/AuthE7/MSSMISSING/GOAWAYroot/expandedactualAgent
+draft/HumanMISSING/0consoleerrorsPASS; seven raw viewport images, no resizing.
+Browser proof is diagnostic UI, no new answer gain. Temporary server gracefully
+exited/ownedDB removed; preceding viewer URL is not a persistent product instance.
+
+Full9offlinegates2823backendPASS/2WindowslinkSKIP/509integrationdeselected,
+91frontendPASS; configuredmypy14+affected2PASS,64focusedPASS. Existing2dependency
+warnings and frontend chunk warning retained. Final comment-only edit lint/format
+PASS. Actual SQL/localmodels/HTTP/browser are additional bounded evidence, not
+formal independent Test or new paid answer certification.
+
+Root4454rowsSHA2ddea3c960f5461b86c1c72a0b9a4818df8838e9259319f92a017ed6ce7ca270;
+488logical1240generation90Judge/input35497034/out2922496/CNY94.915699reservedNOTinvoice.
+G0.842852CNY; finite5.240772/22; old200/cumulativecaps/UNKNOWN/pilot unchanged.
+Fresh read-only local-closure-v1 PASS: own replay/G/browser DB names+OIDs absent,
+priorDB inventory exact,Q0,all41container IDs+volume names preserved,39old stopped.
+Ordinary DockerDesktop recovery only; env33 ownedPG59389/Q60462 and pinned local
+CUDAretrievalgateway ready. No prune/reset/download/newanswer model.
+
+Authoritative private receipts:
+`.runtime/evaluation/release-quality-20261017/quality64-architecture-ablation-01/`
+and `quality64-goaway-runtime-local-01/`; G original qualification receipts remain
+under `quality63-review-qualification-01/`. Owner report `owner-review-02/` has
+Chinese6metriccard,3fullactualexamples,complete8-run readableMD+JSON,hashmanifest
+and verified portableZIP beside it. First report build failed link-check ordering,
+preserved; second verified. Private materials stay ignored; unrelated untracked
+`docs/V030_BOUNDED_SOURCE_EVIDENCE_CLOSURE_REPORT.md` preserved.
+
+# HISTORICAL — quality63 local preparation before actual G execution
 
 Owner final decision is authoritative: real answer gains first; original27/32 main
 tasks plus separate governance/85%necessary/90%reviewed support/0blocker severe;

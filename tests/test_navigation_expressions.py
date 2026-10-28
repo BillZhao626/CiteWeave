@@ -36,6 +36,25 @@ def test_complete_equation_and_all_local_definitions_preserve_every_source_atom(
     assert proof[0]["variables"] == ["left", "offset", "right"]
 
 
+def test_excluded_parent_is_not_an_incomplete_expression_group():
+    from test_navigation_rule_groups import navigation_source
+
+    from citeweave.navigation_units import route_units
+
+    child, _ = navigation_source(original())
+    child["parent"].confidence = "HEURISTIC"
+    # Exclusion occurs before source access; no atom or publication authority is
+    # acquired by enabling the optional expression transform.
+    for enabled in (False, True):
+        assert route_units(
+            ["actual-child"],
+            {"actual-child": child},
+            {},
+            conjunct_lists=True,
+            source_expressions=enabled,
+        ) == ([], [])
+
+
 @pytest.mark.parametrize(
     "change", ["missing", "duplicate", "extra", "no_where", "no_colon", "incomplete", "unrelated_between"]
 )

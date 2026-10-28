@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, message, unwrap } from "./api";
 import type { components } from "./generated/api";
+import { QualityAnswer } from "./quality-answer";
 import "./quality-workspace.css";
 
 type Quality = NonNullable<
@@ -447,10 +448,11 @@ export function QualityWorkspace({ data }: { data: Quality }) {
                 {tab === "answer" && (
                   <>
                     <h4>实际最终答案</h4>
-                    <pre className="quality-answer">
-                      {detail.data.actual_answer ??
-                        "MISSING · 未产生可接受的最终答案"}
-                    </pre>
+                    <QualityAnswer
+                      detailKey={`${batch.id}/${task?.id}/${task?.detail.sha256}`}
+                      answer={detail.data.actual_answer}
+                      evidence={detail.data.evidence}
+                    />
                     <h4>必要方面</h4>
                     {detail.data.aspects.map((aspect) => (
                       <section className="quality-aspect" key={aspect.id}>

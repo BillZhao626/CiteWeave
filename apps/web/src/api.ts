@@ -52,7 +52,7 @@ export function message(error: unknown): string {
         source_external_model_scope_invalid:
           "无法核验所选不可变来源的使用范围。",
         supported_document_size_required:
-          "请选择 PDF（最大 10 MB）或 DOCX / XLSX（最大 32 MB）。",
+          "请选择 PDF（默认最大 10 MB，仅本地处理时最大 32 MB）或 DOCX / XLSX（最大 32 MB）。",
         single_query_capacity: "正在处理另一个问题，请稍后重试。",
         llm_key_missing: "尚未配置 DeepSeek API Key。",
         query_timeout: "本次回答超时，请查看记录后重试。",

@@ -10,6 +10,7 @@ CHILD_POLICY = "structural-child-v1"
 STRUCTURAL_PIPELINE = "pdf-structure-e5-child-v1"
 TARGETS = ("general-text-pdf-v1", "telecom-protocol-pdf-v1", "telecom-protocol-pdf-v2")
 OFFICE_TARGETS = ("docx-structure-v1", "xlsx-structure-v1", "docx-structure-v2")
+LOCAL_PDF_TARGETS = ("local-review-pdf-v1",)
 OFFICE_MIME = {
     "DOCX": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "XLSX": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -43,6 +44,19 @@ def canonical_blocks_hash(blocks):
 def document_profile(name=PIPELINE_VERSION):
     if name == PIPELINE_VERSION:
         return dict(PROFILE)
+    if name in LOCAL_PDF_TARGETS:
+        return {
+            **document_profile("general-text-pdf-v1"),
+            "document_profile": name,
+            "source_format": "PDF",
+            "provider_outbound": False,
+            "source_policy": {
+                "revision": "local-source-processing-v1",
+                "local_processing": True,
+                "external_model_body": False,
+                "public_redistribution": "NOT_ESTABLISHED",
+            },
+        }
     if name in OFFICE_TARGETS:
         from dataclasses import asdict
 
@@ -99,11 +113,25 @@ def document_profile(name=PIPELINE_VERSION):
 
 
 def structural(profile):
-    return profile.get("document_profile") in (*TARGETS, *OFFICE_TARGETS)
+    return profile.get("document_profile") in (*TARGETS, *OFFICE_TARGETS, *LOCAL_PDF_TARGETS)
 
 
 def native_office(profile):
     return profile.get("document_profile") in OFFICE_TARGETS
+
+
+def local_processing_only(profile):
+    return (
+        profile.get("document_profile") in (*OFFICE_TARGETS, *LOCAL_PDF_TARGETS)
+        and profile.get("provider_outbound") is False
+        and profile.get("source_policy")
+        == {
+            "revision": "local-source-processing-v1",
+            "local_processing": True,
+            "external_model_body": False,
+            "public_redistribution": "NOT_ESTABLISHED",
+        }
+    )
 
 
 def source_mime(profile):

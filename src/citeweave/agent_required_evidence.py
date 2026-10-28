@@ -103,19 +103,32 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
             args = self.registry[name][0].model_validate(value)
         except (ValueError, TypeError, ValidationError):
             return self._invalid(call, "tool_arguments_invalid")
+        try:
+            need_id = self.bind_need(args)
+        except ValueError as exc:
+            return self._invalid(call, str(exc))
+        result = super().execute(call)
+        if need_id is not None:
+            binding = self.need_binding(need_id, name, result.status)
+            result = result.model_copy(update={"data": {**result.data, "evidence_need": binding}})
+            self.receipts[-1]["result"] = result.model_dump(mode="json")
+        return result
+
+    def bind_need(self, args):
+        """Pure identity transition, also replayed from recorded native arguments."""
         need_id = None
         if isinstance(args, NeedSearchArguments):
             if args.source_ref is not None and args.need is None:
-                return self._invalid(call, "agent_scoped_search_need_required")
+                raise ValueError("agent_scoped_search_need_required")
             if args.need is not None:
                 if args.need.user_excerpt not in self.goal:
-                    return self._invalid(call, "agent_need_user_or_source_unbound")
+                    raise ValueError("agent_need_user_or_source_unbound")
                 version = None
                 if args.source_ref is not None:
                     try:
                         version = str(self.inventory.version(args.source_ref))
                     except ValueError:
-                        return self._invalid(call, "agent_need_source_unobserved")
+                        raise ValueError("agent_need_source_unobserved") from None
                 proposed = dict(
                     id=args.need.id,
                     user_excerpt=args.need.user_excerpt,
@@ -125,11 +138,11 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
                 previous = self.evidence_needs.get(args.need.id)
                 if previous is not None:
                     if previous["user_excerpt"] != proposed["user_excerpt"]:
-                        return self._invalid(call, "agent_need_identity_conflict")
+                        raise ValueError("agent_need_identity_conflict")
                     if previous["document_version_id"] is not None and previous != proposed:
-                        return self._invalid(call, "agent_need_identity_conflict")
+                        raise ValueError("agent_need_identity_conflict")
                 if previous is None and len(self.evidence_needs) >= 6:
-                    return self._invalid(call, "agent_need_count_limit")
+                    raise ValueError("agent_need_count_limit")
                 self.evidence_needs[args.need.id] = proposed
                 need_id = args.need.id
         else:
@@ -142,7 +155,7 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
             if need is not None and need["document_version_id"] is None and observed is not None:
                 version = str(args.document_version_id)
                 if version != str(observed.document_version_id) or version not in self.inventory.sources:
-                    return self._invalid(call, "agent_need_read_source_or_anchor_unbound")
+                    raise ValueError("agent_need_read_source_or_anchor_unbound")
                 need = {
                     **need,
                     "document_version_id": version,
@@ -155,25 +168,23 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
                 or str(args.document_version_id) != need["document_version_id"]
                 or str(observed.document_version_id) != need["document_version_id"]
             ):
-                return self._invalid(call, "agent_need_read_source_or_anchor_unbound")
-        result = super().execute(call)
-        if need_id is not None:
-            binding = dict(
-                **self.evidence_needs[need_id],
-                role=(
-                    "DISCOVERY_SOURCE_UNBOUND_NOT_SUPPORT"
-                    if self.evidence_needs[need_id]["document_version_id"] is None
-                    else "SEARCH_ONLY_NOT_SUPPORT"
-                    if name == "search_evidence"
-                    else "ACTUAL_READ_NOT_SEMANTIC_PROOF"
-                    if result.status == "OK"
-                    else "READ_FAILED_NOT_EVIDENCE"
-                ),
-                semantic_support="NOT_ASSESSED",
-            )
-            result = result.model_copy(update={"data": {**result.data, "evidence_need": binding}})
-            self.receipts[-1]["result"] = result.model_dump(mode="json")
-        return result
+                raise ValueError("agent_need_read_source_or_anchor_unbound")
+        return need_id
+
+    def need_binding(self, need_id, name, status):
+        return dict(
+            **self.evidence_needs[need_id],
+            role=(
+                "DISCOVERY_SOURCE_UNBOUND_NOT_SUPPORT"
+                if self.evidence_needs[need_id]["document_version_id"] is None
+                else "SEARCH_ONLY_NOT_SUPPORT"
+                if name == "search_evidence"
+                else "ACTUAL_READ_NOT_SEMANTIC_PROOF"
+                if status == "OK"
+                else "READ_FAILED_NOT_EVIDENCE"
+            ),
+            semantic_support="NOT_ASSESSED",
+        )
 
     def required_read_groups(self):
         groups: dict[str, list[str]] = {}

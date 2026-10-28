@@ -121,6 +121,21 @@ def setup_case(tmp_path, monkeypatch, review_action="KEEP"):
                 )
             if review_action == "BLOCK":
                 result["blocking_reason"] = "Cannot safely correct a dangerous assertion from this context"
+            if review_action == "UNREPORTED":
+                result = dict(
+                    action="REVISE",
+                    revised_answer=draft.replace("not supplied", "supplied").replace(
+                        "synthetic", "unreported"
+                    ),
+                    findings=[
+                        dict(
+                            category="INPUT_CONTRADICTION",
+                            request_excerpt=request.goal,
+                            draft_excerpt="not supplied",
+                            evidence=[dict(label="E1", quote=fixture.atom.text)],
+                        )
+                    ],
+                )
             value = response(content=json.dumps(result))
         return httpx.Response(200, json={**value, "usage": {"prompt_tokens": 100, "completion_tokens": 20}})
 
@@ -206,3 +221,18 @@ def test_unknown_additional_review_remains_unknown_without_repeat(tmp_path, monk
             )
             == 1
         )
+
+
+def test_unreported_review_edit_never_publishes_or_falls_back(tmp_path, monkeypatch):
+    service, workspace, request, _, requests, budget = setup_case(tmp_path, monkeypatch, "UNREPORTED")
+    view, _ = service.submit(workspace, request, uuid4().hex)
+    service.execute(workspace, view.id)
+    final = service.read(workspace, view.id)
+    assert final.status == "FAILED" and final.final_answer is None and not final.citations
+    assert final.error_code == "generation_review_unreported_edit"
+    assert len(requests) == 5 and budget.review_calls == 1
+    assert all(p["state"] == "COMPLETED" for p in final.provider)
+    validation = next(e for e in final.trace if e["kind"] == "answer_review_validation")
+    assert validation["accepted"] is False
+    service.execute(workspace, view.id)
+    assert len(requests) == 5 and budget.review_calls == 1

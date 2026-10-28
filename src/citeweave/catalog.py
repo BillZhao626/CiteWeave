@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 from citeweave import schemas
 from citeweave.blobs import LocalBlobStore
 from citeweave.db import transaction
-from citeweave.document_profiles import document_profile, native_office, structural
+from citeweave.document_profiles import document_profile, local_processing_only, native_office, structural
 from citeweave.domain import DocumentRow, IngestionJobRow, KnowledgeBaseRow, OutboxRow, VersionRow
 from citeweave.pipeline import PIPELINE_VERSION
 from citeweave.settings import settings
@@ -69,7 +69,7 @@ def upload(
         raise HTTPException(422, "source_metadata_invalid") from None
     profile = document_profile(ingestion_profile)
     target = structural(profile)
-    if license == "local-review-only" and not native_office(profile):
+    if license == "local-review-only" and not local_processing_only(profile):
         raise HTTPException(422, "local_review_license_requires_native_profile")
     if native_office(profile):
         from citeweave.office_parsing import DOCX_MAIN, XLSX_MAIN, OfficeLimits, Package

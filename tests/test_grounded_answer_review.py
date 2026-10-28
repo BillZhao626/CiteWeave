@@ -84,6 +84,40 @@ def test_valid_repair_binds_original_question_draft_and_actual_quote(material):
     assert result.citations == material.citations
 
 
+def test_v2_rejects_extra_unreported_edit_but_legacy_v1_remains_readable(material):
+    draft = "Bad value. Protected server MAY wait. [E1]"
+    value = changed("Current task", draft, material.citations[0])
+    value["findings"][0]["draft_excerpt"] = "Bad value."
+    value["revised_answer"] = "Correct value. Protected client MUST send. [E1]"
+    raw = json.dumps(value)
+    with pytest.raises(ValueError, match="unreported_edit"):
+        review.bind_review(raw, question="Current task", draft=draft, citations=material.citations)
+    historical = review.bind_review(
+        raw,
+        question="Current task",
+        draft=draft,
+        citations=material.citations,
+        revision="grounded-answer-review-v1",
+    )
+    assert historical.proof["revision"] == "grounded-answer-review-v1"
+    assert "edit_audit" not in historical.proof
+    assert "NOT_CERTIFIED" in historical.proof["semantic_support"]
+
+
+def test_current_review_contract_prefers_minimal_keep_without_repairing_invalid_json(material):
+    prompt = (ROOT / "prompts" / (review.REVISION + ".txt")).read_text(encoding="utf8")
+    assert '{"action":"KEEP"}' in prompt
+    assert "Every changed byte" in prompt
+    assert "no further calls" in prompt
+    with pytest.raises(ValueError, match="protocol_invalid"):
+        review.bind_review(
+            '{"action":"KEEP","limitations":["note",[1,"bad"]}',
+            question="Task",
+            draft="Supported [E1]",
+            citations=material.citations,
+        )
+
+
 @pytest.mark.parametrize(
     "mutation,error",
     [

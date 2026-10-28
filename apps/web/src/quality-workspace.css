@@ -43,6 +43,7 @@
 .quality-batch-card,
 .quality-columns > article,
 .quality-columns > aside {
+  min-width: 0;
   padding: 20px;
   border: 1px solid #dfe4e2;
   border-radius: 12px;
@@ -164,6 +165,27 @@
   border-bottom: 1px solid #e5e9e7;
   padding: 8px 0;
 }
+.quality-inline-evidence {
+  border: 1px solid #31785a;
+  border-radius: 8px;
+  padding: 16px;
+  background: #f1f8f4;
+  scroll-margin-top: 24px;
+}
+.quality-inline-evidence:focus {
+  outline: 2px solid #23634b;
+  outline-offset: 3px;
+}
+.quality-inline-evidence code {
+  overflow-wrap: anywhere;
+}
+.quality-inline-evidence button {
+  border: 1px solid #31785a;
+  border-radius: 6px;
+  background: white;
+  padding: 8px 12px;
+  cursor: pointer;
+}
 .quality-identities {
   display: grid;
   grid-template-columns: 130px minmax(0, 1fr);
@@ -188,7 +210,7 @@
 @media (max-width: 760px) {
   .quality-columns,
   .quality-delta-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .quality-filters {
     flex-direction: column;

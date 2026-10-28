@@ -141,9 +141,10 @@ function Workspace({ id }: { id: string }) {
     }) => {
       const extension = file.name.toLowerCase().split(".").pop();
       const native = extension === "docx" || extension === "xlsx";
+      const localPdf = extension === "pdf" && license === "local-review-only";
       if (
         (!native && extension !== "pdf") ||
-        file.size > (native ? 32 : 10) * 1024 * 1024
+        file.size > (native || localPdf ? 32 : 10) * 1024 * 1024
       )
         throw new Error("supported_document_size_required");
       const mime =
@@ -165,7 +166,9 @@ function Workspace({ id }: { id: string }) {
                       ? ("docx-structure-v2" as const)
                       : ("xlsx-structure-v1" as const),
                 }
-              : {}),
+              : localPdf
+                ? { ingestion_profile: "local-review-pdf-v1" }
+                : {}),
             ...(documentId ? { document_id: documentId } : {}),
           },
           header: { "idempotency-key": crypto.randomUUID() },
@@ -327,7 +330,8 @@ function Workspace({ id }: { id: string }) {
               <Upload size={23} />
               <strong>添加一份来源文档</strong>
               <p>
-                PDF 最大 10 MB；DOCX / XLSX 最大 32 MB，原生 Office 仅本地处理。
+                PDF 默认最大 10 MB；仅本地处理的 PDF 和 DOCX / XLSX 最大 32 MB。
+                原生 Office 仅本地处理。
               </p>
               <label className="sr-only" htmlFor="license">
                 文档使用许可
@@ -345,6 +349,11 @@ function Workspace({ id }: { id: string }) {
                   仅获本地审阅与处理授权
                 </option>
               </select>
+              {license === "local-review-only" && (
+                <p>
+                  此项资料仅在本机处理，可检索和核对来源，当前外部模型问答不会使用其正文。
+                </p>
+              )}
               <input
                 ref={fileInput}
                 aria-label="上传文档文件"

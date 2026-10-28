@@ -1,4 +1,65 @@
-# CURRENT — quality57 source fix LOCAL verified; new real answer gain NOT_RUN (2026-10-27 Beijing)
+# CURRENT — quality63 review guard and product integration verified; real gain NOT_RUN (2026-10-28 Beijing)
+
+Owner final decision is authoritative: real answer gains first; original27/32 main
+tasks plus separate governance/85%necessary/90%reviewed support/0blocker severe;
+Human/Test and release GO unchanged. SchemeA reuses official same-version Word
+and READY RAN1 snapshots; three failed TS PDFs remain UNSUPPORTED/KNOWN_LIMITATION.
+No new3GPP external-body or paid authority was given. Do not reimport completed
+sources, repeat old calls, relabel missing finals or combine best answers.
+
+ADR0116 adds opt-in review v2: exact reported edit regions protect all other text,
+with bound quotes and unverified numeric/condition/actor/normative diagnostics.
+Minimal KEEP request; malformed/extra-field review still rejected, no fallback,
+retry or certification. Native generation unchanged/defaultreviewOFF. Saved real
+four-case differential: GOAWAY v1 accepted hidden extra body edit/v2 rejects;
+MSS+Agent old invalid responses still reject; Auth exact KEEP unchanged with its
+optional unsupported link still present. This produces0new answers/quality gains.
+Actual native Agent trace exposed omitted required_evidence_coverage replay;
+shared pure identity transition now reconstructs actual proposal/source/receipt
+bindings and coverage rather than discarding the proof field. Actual old trace
+passes with its historical v1; original answer FAIL unchanged. Earlier verifier
+failure receipt recovered and matched its previously observed SHA exactly.
+
+ADR0117 integrates existing private q58/q60/q62 citation/local-PDF candidates,
+generated API contract preserved except additive profile. Same current Run only,
+unique labels, exact quote/version/span, keyboard return focus, stale panel clear;
+debug identities on demand. Saved-quote panel is NOT archived full-document viewer.
+Actual current browser is AVAILABLE (earlier Work denial superseded): authenticated
+version comparison/E9+E71/keyboard/MSS MISSING/expanded actual Agent/Human MISSING
+PASS,0console errors. First360px layout350client/406scroll FAIL retained; grid
+minima fixed, final quote+longidentity350/350 and desktop1270/1270 PASS. Seven
+final-build screenshots saved privately, not new model or3GPP answer evidence.
+
+Full merged2822backendPASS/2WindowslinkSKIP/509integrationdeselected/91frontend/
+all9offline gatesPASS; finalCSS frontendtype/lint/91/buildPASS; configuredmypy14+
+affected5PASS. Actual ownedPG15authored-mockHTTP testsPASS, including unreported
+edit=>FAILED/no final/no native fallback/no resend despite ProviderCOMPLETE.
+Initial new upload test lacked explicit synthetic admin token, corrected; full
+failure preserved. SQL closure first compared unsorted Docker mount arrays and
+failed; independent canonical identities+priorDBs+journal equal PASS, no tests
+redispatched. Browser HTTP4details/133quote bindings/12HumanMISSING PASS, graceful
+serverDB removed, priorDB/OIDs same. Ordinary Desktop recovery only;41container
+IDs/allvolumenames same/39oldstopped/env32PG56131Q56132/Q0/pinnedlocalCUDAready.
+
+Root4414SHA777b7618/484logical1228gen90Judge/input35198488/out2891776/
+CNY94.072847reservedNOTinvoice unchanged; E4tasks14calls allUSED, oldUNKNOWN/
+pilot48/grant history not reset/Bineligible. Old SourceF866 normal-only3tasks6calls
+request remains UNAPPROVED, undispatched and no longer matches changed source;
+do not run it or treat its pending question as new review/Agent permission.
+New four-task G qualification reuses finite executor with new isolated identity,
+4logical14gen5Agent4runtime reviews/1060000input36864out/CNY2.50/proposedNEW48h/
+0JudgeProRetry, existing cumulativecaps/200/finite22 unchanged. PREPARED ONLY;
+freeze source/plan/request and require actual exact new Owner approval before I/O.
+
+Latest actual E1 stillAI1/4 vs matchedD1 2/4;5/12 vs10/12 necessary;2/4 finals;
+formal supportUNMEASURED/AIknownpublishedsevere1/formalHumanpending/TestNOT_RUN.
+Full Championq42 main14/32 plus1governanceAI PASS, not formal certification.
+No improvement/promotion/newRC/release claimed. GoalACTIVE/NO_GO. Authoritative
+private quality63-review-edit-closure-01 (actual differentialv2, owner-stage,
+seven images and resource receipts), existing sameCore support61 projection,
+and quality63-review-qualification-01. Preserve unrelated untracked report.
+
+# PRIOR — quality57 source fix LOCAL verified; new real answer gain NOT_RUN (2026-10-27 Beijing)
 
 LATEST SOURCE UPDATE: ADR0115 adds defaultOFF literal source-expression grouping
 to existing NavigationRetriever. Actual oldD1 MSS formula was recalled/BGE-ranked

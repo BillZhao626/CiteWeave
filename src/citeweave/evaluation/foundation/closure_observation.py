@@ -22,7 +22,9 @@ def verify_closure_trace(raw):
     requests = [e for e in view.trace if e["kind"] == "model_request"]
     if len(requests) != len(phases) or len({e["provider_phase_id"] for e in requests}) != len(phases):
         raise ValueError("closure_request_membership")
-    receipts, responses, working, tools, decoder = [], {}, None, None, EvidenceReuse()
+    receipts: list[dict] = []
+    responses, working, tools, decoder = {}, None, None, EvidenceReuse()
+    required = None
     for e in view.trace:
         if e["kind"] == "evidence_working_set":
             working = e
@@ -38,6 +40,13 @@ def verify_closure_trace(raw):
             if tools is None:
                 inventory = json.loads(body["messages"][3]["content"].split("\n", 1)[1])
                 tools = ClosureTools(inventory["scope"]["workspace_id"], view.request.scope, None)
+                budget = json.loads(body["messages"][2]["content"].split("\n", 1)[1])
+                if "required_evidence_contract" in budget:
+                    from citeweave.evaluation.foundation.required_observation import RequiredObservation
+
+                    required = RequiredObservation(
+                        inventory["scope"]["workspace_id"], view.request, tools.inventory
+                    )
             if working is None or working["step"] != e["step"]:
                 raise ValueError("closure_working_set_missing")
             actual_bytes = len(serialize_request(body)) + 2048
@@ -96,6 +105,16 @@ def verify_closure_trace(raw):
                 "none" if working["final_phase"] else "auto"
             ):
                 raise ValueError("closure_visibility_identity")
+            if required is not None:
+                expected_coverage = required.coverage(labels)
+                budget = json.loads(body["messages"][2]["content"].split("\n", 1)[1])
+                actual_coverage = dict(budget.get("required_evidence_contract", {}))
+                actual_coverage.pop("instruction", None)
+                if (
+                    actual_coverage != expected_coverage
+                    or working.get("required_evidence_coverage") != expected_coverage
+                ):
+                    raise ValueError("closure_need_coverage_identity")
             if working["final_phase"] != (body.get("response_format") == {"type": "json_object"}):
                 raise ValueError("closure_json_phase")
         elif e["kind"] == "model_response":
@@ -118,6 +137,8 @@ def verify_closure_trace(raw):
             if responses[e["step"]]["choices"][0]["message"] != e["raw_message"]:
                 raise ValueError("closure_decision_identity")
         elif e["kind"] == "tool_result":
+            if tools is None:
+                raise ValueError("closure_tool_before_request")
             proposal = e["proposal"]
             calls = responses[e["step"]]["choices"][0]["message"]["tool_calls"]
             if proposal not in calls or e["result"]["call_id"] != proposal["id"]:
@@ -125,10 +146,16 @@ def verify_closure_trace(raw):
             result = ToolResult.model_validate(e["result"])
             if decoder.expand(e["model_observation"]) != json.loads(ReadOnlyTools.observation(result)):
                 raise ValueError("closure_raw_observation_identity")
+            if required is not None:
+                required.observe(proposal, result)
             tools.inventory.observe(result)
             tools.receipts.append(dict(proposal=proposal, result=e["result"]))
             for row in result.data.get("evidence", []):
                 tools.citations[row["evidence_id"]] = SimpleNamespace(label=row["label"])
+                if required is not None:
+                    required.state.citations[row["evidence_id"]] = SimpleNamespace(
+                        label=row["label"], document_version_id=row["document_version_id"]
+                    )
             receipts.append(e)
     if view.status in {"COMPLETED", "REFUSED"}:
         validation = next(e for e in view.trace if e["kind"] == "final_quote_validation")
@@ -149,6 +176,8 @@ def verify_closure_trace(raw):
             normalize=normalization == "observed-citation-presentation-v1",
             syntax_recovery=validation["proof"].get("syntax_recovery") is not None,
         )
+        if required is not None:
+            proof["required_evidence_coverage"] = required.coverage(labels)
         if (
             answer != view.final_answer
             or proof != validation["proof"]

@@ -268,13 +268,18 @@ def create_app(
         document_id: UUID | None = None,
         ingestion_profile: str = Query(
             default="pdf-glyph160-e5small-bm25-rrf60-bgev2-v1",
-            pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[12]|xlsx-structure-v1)$",
+            pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[12]|xlsx-structure-v1|local-review-pdf-v1)$",
         ),
         source_metadata: str | None = Query(default=None, max_length=10000),
         idempotency_key: str = Header(min_length=1, max_length=128),
         workspace=Depends(principal),
     ):
-        from citeweave.document_profiles import document_profile, native_office, source_mime
+        from citeweave.document_profiles import (
+            document_profile,
+            local_processing_only,
+            native_office,
+            source_mime,
+        )
 
         profile = document_profile(ingestion_profile)
         from citeweave.source_metadata import normalize_source_metadata
@@ -285,7 +290,7 @@ def create_app(
             )
         except (ValueError, TypeError):
             raise HTTPException(422, "source_metadata_invalid") from None
-        if license == "local-review-only" and not native_office(profile):
+        if license == "local-review-only" and not local_processing_only(profile):
             raise HTTPException(422, "local_review_license_requires_native_profile")
         if request.headers.get("content-type", "").split(";")[0] != source_mime(profile):
             raise HTTPException(

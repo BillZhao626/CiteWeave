@@ -15,7 +15,8 @@ from citeweave.conversation_contract import DurableDTO
 from citeweave.provider_accounting import serialize_request
 from citeweave.settings import ROOT
 
-REVISION = "grounded-answer-review-v1"
+REVISION = "grounded-answer-review-v2"
+REVISIONS = {"grounded-answer-review-v1", REVISION}
 
 
 class EvidenceQuote(DurableDTO):
@@ -92,8 +93,10 @@ def parse_review(raw):
         raise ValueError("generation_review_protocol_invalid") from None
 
 
-def bind_review(raw, *, question, draft, citations):
+def bind_review(raw, *, question, draft, citations, revision=REVISION):
     """Bind reviewer proposals only to current input, draft and visible quotes."""
+    if revision not in REVISIONS:
+        raise ValueError("generation_review_revision_invalid")
     value = parse_review(raw)
     by_label = {c.label: c for c in citations}
     if len(by_label) != len(citations):
@@ -132,13 +135,18 @@ def bind_review(raw, *, question, draft, citations):
             raise ValueError("generation_review_draft_citation_invalid") from None
         if {c.label for c in selected} - old_labels - proven:
             raise ValueError("generation_review_new_reference_without_binding")
+    edit_proof = {}
+    if revision == REVISION and value.action == "REVISE":
+        from citeweave.grounded_review_edits import audit_review_edits
+
+        edit_proof["edit_audit"] = audit_review_edits(draft, text, value.findings)
     return ReviewedAnswer(
         text=text,
         citations=selected,
         action=value.action,
         limitations=value.limitations,
         proof=dict(
-            revision=REVISION,
+            revision=revision,
             original_question_sha256=digest(question),
             draft_sha256=digest(draft),
             review_response_sha256=digest(raw),
@@ -146,6 +154,7 @@ def bind_review(raw, *, question, draft, citations):
             findings=[f.model_dump(mode="json") for f in value.findings],
             binding="EXACT_CURRENT_INPUT_DRAFT_VISIBLE_SOURCE_SUBSTRINGS",
             semantic_support="NOT_CERTIFIED_BY_BINDING_CHECK_NOT_HUMAN_OR_EVALUATION_JUDGE",
+            **edit_proof,
         ),
     )
 
@@ -288,8 +297,11 @@ def verify_agent_review_trace(raw, native_verifier):
     # JSONB may reorder object keys. The exact request wire is the authority for
     # serialization hashes, while parsed values remain the context identity.
     native_messages = json.loads(last["wire_body"])["messages"]
+    stored_revision, _, stored_prompt_sha = draft["revision"].partition(":")
+    if stored_revision not in REVISIONS:
+        raise ValueError("review_prompt_identity")
     expected = dict(
-        revision=REVISION,
+        revision=stored_revision,
         original_question=view.request.goal,
         actual_generation_context=[m for m in native_messages if m.get("role") != "system"],
         draft=draft["draft"],
@@ -298,9 +310,9 @@ def verify_agent_review_trace(raw, native_verifier):
     )
     if json.loads(body["messages"][1]["content"]) != expected:
         raise ValueError("review_context_identity")
-    if not draft["revision"].startswith(REVISION + ":") or not digest(
-        body["messages"][0]["content"]
-    ).startswith(draft["revision"].split(":")[1]):
+    if len(stored_prompt_sha) != 16 or not digest(body["messages"][0]["content"]).startswith(
+        stored_prompt_sha
+    ):
         raise ValueError("review_prompt_identity")
     if not responses:
         if phase["state"] == "COMPLETED" or view.status in {"COMPLETED", "REFUSED"}:
@@ -335,6 +347,7 @@ def verify_agent_review_trace(raw, native_verifier):
             question=view.request.goal,
             draft=draft["draft"],
             citations=citations,
+            revision=stored_revision,
         )
         if (
             checked.proof != validations[0]["proof"]

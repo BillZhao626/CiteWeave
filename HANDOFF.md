@@ -1,4 +1,59 @@
-# CURRENT — quality65 native candidate retention; saved E/G replay; no real quality gain (2026-10-29 Beijing)
+# CURRENT — quality66 exact Agent acquisition attribution; no new answer or paid experiment (2026-10-29 Beijing)
+
+Owner's bounded architecture review continues; no new Prompt tuning or same-route
+paid qualification. Existing Goal ACTIVE, original release gates/authority intact.
+Production remains6e22610; this continuation changes documentation only.
+
+Actual G persistent-congestion two queries reproduced against the original516
+RFC9002 frozen Qdrant points and owned restored PG, pinned E5/BGE, originalpool60
+and paragraph configuration. Both original seed lists and entire evidence prompt
+bytes EXACT. New raw branch/candidate ranks are local replay observations; the
+historical Agent did not save those stage candidates, so do not backfill them.
+Establishing conditions BGE5/6 excluded by four-seed cap. Formula body absent from
+both Dense40/BM2540 unions; separate multiplier appears only in second query and
+is not selected. This is fragmented rule acquisition plus selection, before review.
+
+Actual two INVALID dual-window calls do not stop the loop; step2corrects parameters.
+Neither single mode at those two chosen anchors reaches the formula geometrically.
+One AUTHORED counterfactual read of actually observed E5 heading, adjacent8,
+through existing RequiredEvidenceClosureTools returns formula+multiplier+conditions
+under original bounds (54rows/3616quote bytes), duration introduction still absent.
+This proves tool capability, NOT autonomous anchor selection, semantic completeness,
+corrected answer or task PASS. No new policy/cap/ranking/tool/API/Prompt change.
+
+Private authoritative work:
+`.runtime/evaluation/release-quality-20261017/quality66-agent-acquisition-local-01/`.
+actual-03 is two exact local retrieval replays, not new Run/answer; available-anchor-
+control-01 is one post-hoc authored read. actual-01 PointStruct metadata setup
+failure and actual-02 local observer allowlist failure preserved; each exact own
+index/DB independently checked and removed. Finalactual03 hashes all27oldtables
+unchanged; control original execution rows unchanged. No new Provider or paid task.
+
+Fresh closure:4454ledgerSHA2ddea3c9 unchanged/488logical1240gen90Judge/
+94.915699CNYreservedNOTinvoice; all4ownDBnameOIDabsent/priorDBexact/Q0/41containerIDs
+andvolume names preserved/39oldstopped/env33same/pinnedlocalretrievalREADY. GslotsUSED,
+unused2notauthority/oldUNKNOWNpilotSourceF/Bineligible unchanged. HumanPENDING,
+TestNOT_RUN, NO_GO; actualG1of4vsD1 2of4,3of12vs10of12,final1of4vs4of4;
+formalSupport+severeUNMEASURED/q42Championmain14of32+separategov. No real quality gain.
+No3GPPbodyexternal/reimport/newsource/answer/Human/Test/release. Existingq65native
+candidate boundary and its actual browser acceptance below retained, not retested
+or relabeled as real model gain. No new browser/code change inq66.
+
+Owner receipt: owner-review-02/质量成绩单与检索架构补充.md (relative path under the
+authoritative private directory above), receipt.json/full local
+inputs+outputs, original8-run history and3actual examples. No standalone HTML.
+50files/12portablelinks/hash+crossformat+ZIPverified; portable archive
+quality66-owner-acquisition-review-v2.zip SHAcc696bcd6a1b37907cc62b048a34f262dc60b94cc6d1e0afb6bd7acf13580494.
+V1preserved; V2clarifies missing observations: failedactual02partial local model/
+branch Trace was not saved, not replaced by successfulactual03. HistoricalG
+branch/candidates also NOTSAVED; exactcontext reproduction is separately observed.
+Only docs changed. Freshq66public9offlinegatesPASS2823backend/2WindowslinkSKIP/
+517integrationdeselected/95frontend/contracts/type/lint/build; existing2dependency
+andchunkwarnings retained. No new services/provider qualification or browser run
+from these gates. Previousq65SQL/browser evidence below remains separate. Private
+harness syntax and git diff checks pass; initial harness failures remain in receipt.
+
+# PRIOR — quality65 native candidate retention; saved E/G replay; no real quality gain (2026-10-29 Beijing)
 
 Owner stops new Prompt tuning and same-route paid experiments. Existing Goal
 ACTIVE, original release gates and authority unchanged. No new real Provider,

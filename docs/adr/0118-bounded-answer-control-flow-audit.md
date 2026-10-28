@@ -27,6 +27,40 @@ annotations, not new product PASS results, Human labels or a safe selection rule
 
 ## Findings at the control-flow boundaries
 
+### Follow-up acquisition attribution (2026-10-29, zero Provider)
+
+The two actual G persistent-congestion queries were reproduced with the original
+516-point RFC9002 index snapshot, the same source identities, pinned local E5/BGE,
+pool60/paragraph configuration and unchanged four-seed selection. Both seed lists
+and complete evidence prompt bytes match the saved actual observations. Historical
+Agent branch candidates were not saved: the following ranks belong to this exact
+local context reproduction, not an invented historical trace.
+
+The establishing conditions rank fifth and sixth after BGE but are excluded by
+the seed-count limit. The duration formula body is absent from both Dense40 and
+BM2540 unions for both queries. Its separate multiplier appears in the second
+query's union, without the formula body, and is not selected. This exposes two
+distinct acquisition boundaries: rule/formula fragmentation before recall, and
+condition exclusion after successful recall. Presence of the right document or
+an example is not coverage of the governing rule.
+
+Both invalid dual-window proposals target anchors that cannot reach that formula
+under either of their proposed single window modes. The actual model subsequently
+corrects the parameters and continues. More detailed argument errors alone are
+therefore not a demonstrated repair. One authored alternative read from the
+already observed E5 example-heading anchor, using adjacent_children=8, succeeds
+through the existing authorized application tool. It returns formula, multiplier
+and establishing conditions within the unchanged physical bounds, but lacks the
+duration introduction. The tool already has this capability; automatic anchor
+selection, semantic completeness and a corrected final answer remain unproved.
+
+This control was selected after examining the failure. It is not autonomous Agent
+E2E, a retrieval policy to deploy, a new PASS, or permission to enlarge limits.
+No prompt, ranking, source index semantics, tool counters or production code were
+changed for this follow-up. Original G outcomes and all release gates remain.
+
+### Initial eight-execution audit
+
 1. **Retrieval can terminate before generation.** In G GOAWAY an actual recalled
    HEURISTIC parent is deliberately excluded by physical-unit eligibility. The
    optional expression transform receives its empty derived groups and interprets

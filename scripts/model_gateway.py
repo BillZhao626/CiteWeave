@@ -18,6 +18,17 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 
+def select_device(requested, cuda_available):
+    if requested == "cpu":
+        return "cpu"  # Explicit CPU execution must not initialize a CUDA driver probe.
+    if requested not in {"auto", "cuda"}:
+        raise ValueError("unsupported_model_device")
+    available = cuda_available()
+    if requested == "cuda" and not available:
+        raise RuntimeError("explicit_cuda_device_unavailable")
+    return "cuda" if available else "cpu"
+
+
 def main():
     import torch
     from sentence_transformers import CrossEncoder, SentenceTransformer
@@ -29,6 +40,7 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--embedding", choices=["e5-small", "bge-m3"], default="e5-small")
+    parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     args = parser.parse_args()
     identity = embedding_identity(args.embedding)
 
@@ -46,7 +58,7 @@ def main():
         os.environ.get("CW_MODEL_TOKEN") or hashlib.sha256(("model-gateway:" + admin).encode()).hexdigest()
     )
     torch.set_num_threads(4)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = select_device(args.device, torch.cuda.is_available)
     dtype = torch.float16 if device == "cuda" else torch.float32
     manifest = json.loads((ROOT / ".runtime/models.json").read_text())
     if args.embedding == "bge-m3":

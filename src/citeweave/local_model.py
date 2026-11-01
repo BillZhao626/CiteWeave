@@ -76,6 +76,7 @@ class LocalModelSpec(BaseModel):
     max_requests: int = Field(gt=0, le=128)
     context_tokens: int = Field(ge=4096, le=32768)
     max_output_tokens: int = Field(gt=0, le=2048)
+    phase_timeout_seconds: int = Field(default=120, ge=30, le=360, strict=True)
 
 
 class VerifiedLocalModel:
@@ -104,6 +105,9 @@ class VerifiedLocalModel:
     @property
     def base(self):
         return self.spec.endpoint.removesuffix("/v1/chat/completions")
+
+    def phase_timeout(self, remaining):
+        return min(self.spec.phase_timeout_seconds, remaining)
 
     def verify(self):
         if sha(self.path.read_bytes()) != self.identity or datetime.now(timezone.utc) >= self.spec.expires_at:
@@ -251,7 +255,9 @@ class LocalLlamaProvider:
         if before_send is not None:
             before_send()
         try:
-            async with httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=120) as client:
+            async with httpx.AsyncClient(
+                trust_env=False, follow_redirects=False, timeout=self.backend.spec.phase_timeout_seconds
+            ) as client:
                 async with client.stream(
                     "POST",
                     self.backend.spec.endpoint,

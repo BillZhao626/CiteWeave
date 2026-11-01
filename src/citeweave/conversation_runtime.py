@@ -321,7 +321,12 @@ class RuntimeCalls:
                 provider = self.provider_factory()
                 provider.max_attempts = 1  # All retries belong to the durable ledger.
                 remaining = (self.run.deadline - datetime.now(timezone.utc)).total_seconds()
-                async with asyncio.timeout(min(120 if self.local_backend is not None else 35, remaining)):
+                timeout = (
+                    self.local_backend.phase_timeout(remaining)
+                    if self.local_backend is not None
+                    else min(35, remaining)
+                )
+                async with asyncio.timeout(timeout):
                     async with aclosing(provider.stream_request(body, before_send=before_send)) as stream:
                         async for part in stream:
                             text += part.get("text", "")

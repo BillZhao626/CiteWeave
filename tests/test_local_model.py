@@ -28,6 +28,7 @@ def test_main_local_agent_composition_constructs_the_real_retriever_and_tools_wi
         model_sha256="b" * 64,
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=1),
         max_requests=10,
+        phase_timeout_seconds=120,
     )
     monkeypatch.setattr(composition, "backend_from", lambda _: backend)
     monkeypatch.setattr(configuration, "settings", lambda: configuration.Settings(_env_file=None))
@@ -165,3 +166,33 @@ def test_model_configuration_cannot_select_external_or_ambiguous_destination(end
 def test_arbitrary_client_cannot_claim_verified_local_processing(adapter):
     with pytest.raises(ValueError, match="verified_local_backend_required"):
         adapter(object())
+
+
+def test_local_phase_limit_is_explicit_finite_and_never_extends_the_run_deadline():
+    from citeweave.local_model import VerifiedLocalModel
+
+    fields = dict(
+        revision="llama-cpp-loopback-v1",
+        endpoint="http://127.0.0.1:18082/v1/chat/completions",
+        model="cw-local-qwen3-4b-q4km",
+        model_file=Path("authored"),
+        model_sha256="a" * 64,
+        executable=Path("authored.exe"),
+        executable_sha256="b" * 64,
+        process_id=1,
+        process_created_at=1.0,
+        command_sha256="c" * 64,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        max_requests=10,
+        context_tokens=8192,
+        max_output_tokens=1024,
+    )
+    backend = object.__new__(VerifiedLocalModel)
+    backend.spec = LocalModelSpec(**fields)
+    assert backend.phase_timeout(450) == 120  # Old immutable manifests keep their limit.
+    backend.spec = LocalModelSpec(**fields, phase_timeout_seconds=360)
+    assert backend.phase_timeout(450) == 360
+    assert backend.phase_timeout(74) == 74
+    for invalid in [0, 361, True, 120.5]:
+        with pytest.raises(ValidationError):
+            LocalModelSpec(**fields, phase_timeout_seconds=invalid)

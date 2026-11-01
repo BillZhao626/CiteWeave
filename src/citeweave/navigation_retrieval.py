@@ -36,6 +36,14 @@ def interleave(rankings):
     return result
 
 
+class NavigationCapacityUnavailable(ValueError):
+    """A validated optional locator exceeds the fixed search capability."""
+
+    def __init__(self, aliases):
+        self.aliases = tuple(aliases)
+        super().__init__("navigation_node_membership_limit")
+
+
 def node_members(snapshot, selection):
     """Revalidate locator identity; original clauses may own partitioned children."""
     catalogue = selection.catalogue
@@ -47,6 +55,7 @@ def node_members(snapshot, selection):
         raise ValueError("navigation_snapshot_conflict")
     offered = {n.alias: n for n in catalogue.nodes}
     members = {}
+    unavailable = []
     with transaction() as db:
         for route in selection.routes:
             if route.alias in members:
@@ -82,10 +91,13 @@ def node_members(snapshot, selection):
             # Never silently search only a source prefix. Unsupported oversized
             # routes fail before model/vector work; caller can offer a finer node.
             if len(rows) > 512:
-                raise ValueError("navigation_node_membership_limit")
+                unavailable.append(route.alias)
+                continue  # Validate every other selected locator before recovery.
             if not rows:
                 raise ValueError("navigation_node_no_indexed_members")
             members[route.alias] = (binding, tuple(str(i) for i in rows))
+    if unavailable:
+        raise NavigationCapacityUnavailable(dict.fromkeys(unavailable))
     return members
 
 

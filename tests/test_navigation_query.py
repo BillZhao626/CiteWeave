@@ -148,6 +148,55 @@ def test_cross_query_interleave_never_compares_raw_scores():
     assert interleave([["a", "b", "c"], ["c", "d", "a"], ["e"]]) == ["a", "c", "e", "b", "d"]
 
 
+@pytest.mark.parametrize("stale_second", [False, True])
+def test_capacity_failure_checks_every_locator_identity_before_becoming_recoverable(
+    monkeypatch, stale_second
+):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    import citeweave.navigation_retrieval as module
+
+    fixture = Fixture(uuid4(), Scope(kb_id=uuid4(), version_ids=(uuid4(),)))
+    outline = catalogue(fixture)
+    second = outline.nodes[0].model_copy(update=dict(alias="N2", node_id=uuid4()))
+    outline = outline.model_copy(update=dict(nodes=(*outline.nodes, second)))
+    selection = NavigationSelection(
+        catalogue=outline, routes=tuple(NavigationRoute(alias=n.alias, query="rule") for n in outline.nodes)
+    )
+    visited = []
+
+    class Database:
+        def get(self, _, identity):
+            visited.append(identity)
+            node = next(n for n in outline.nodes if n.node_id == identity)
+            return SimpleNamespace(
+                artifact_id=fixture.artifact,
+                kind=node.kind,
+                number=node.number,
+                title="changed" if stale_second and node.alias == "N2" else node.title,
+                confidence="VERIFIED_RULE",
+                content_ids=fixture.ids,
+            )
+
+        def scalars(self, _):
+            return [uuid4() for _ in range(513 if len(visited) == 1 else 1)]
+
+    @contextmanager
+    def transaction():
+        yield Database()
+
+    monkeypatch.setattr(module, "transaction", transaction)
+    error = ValueError if stale_second else module.NavigationCapacityUnavailable
+    with pytest.raises(error) as failure:
+        module.node_members(fixture.snapshot, selection)
+    assert visited == [n.node_id for n in outline.nodes]
+    if stale_second:
+        assert type(failure.value) is ValueError and str(failure.value) == "navigation_node_identity_mismatch"
+    else:
+        assert failure.value.aliases == ("N1",)
+
+
 def test_out_of_membership_hit_fails_before_pack_or_rerank(setup, monkeypatch):
     from types import SimpleNamespace
 

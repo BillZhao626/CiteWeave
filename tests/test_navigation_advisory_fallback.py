@@ -91,6 +91,39 @@ def test_flag_changes_no_prompt_schema_and_no_legal_reply(setup, monkeypatch):
     assert (final, draft, parsed) == (old_final, old_draft, old_parsed)
 
 
+def test_capacity_fallback_query_receipt_cannot_change_scope_query_or_claim_executed_routes(setup):
+    from types import SimpleNamespace
+
+    from citeweave.retrieval_planning import actual_retrieval_query
+
+    context, _, _, proposal = setup
+    proposal["navigation_queries"] = proposal["navigation_queries"][:3]
+    final, draft, _ = resolve(setup)
+    decision = interpret(final, draft=draft)
+    receipt = dict(
+        reason="navigation_capacity_original_scope_v1",
+        selection=decision.navigation.model_dump(mode="json"),
+        unavailable_aliases=["N1"],
+        membership_limit=512,
+        actual_query=context.request.question,
+        actual_profile="telecom-structural-v1",
+    )
+    assert actual_retrieval_query(decision, SimpleNamespace(decisions=[receipt])) == context.request.question
+    for change in [
+        dict(unavailable_aliases=["N2"]),
+        dict(unavailable_aliases=[]),
+        dict(membership_limit=513),
+        dict(actual_query="changed"),
+        dict(actual_profile="different"),
+    ]:
+        with pytest.raises(CoreConflict, match="navigation_query_plan_identity"):
+            actual_retrieval_query(decision, SimpleNamespace(decisions=[receipt | change]))
+    with pytest.raises(CoreConflict, match="navigation_query_plan_identity"):
+        actual_retrieval_query(
+            decision, SimpleNamespace(decisions=[receipt, dict(reason="published_node_queries_v1")])
+        )
+
+
 @pytest.mark.parametrize(
     "tail",
     [

@@ -223,6 +223,7 @@ class AgentService:
                 price_revision="local-inference-zero-provider-fee-v1",
                 max_yuan="0",
                 timeout_seconds=480,
+                provider_timeout_seconds=self.local_backend.spec.phase_timeout_seconds,
             )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
@@ -817,7 +818,11 @@ class AgentService:
                 timeout=max(
                     0.1,
                     min(
-                        120 if self.local_backend is not None else 40 if self.research else 25,
+                        self.local_backend.spec.phase_timeout_seconds
+                        if self.local_backend is not None
+                        else 40
+                        if self.research
+                        else 25,
                         (deadline - now).total_seconds(),
                     ),
                 ),

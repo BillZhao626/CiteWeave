@@ -22,6 +22,24 @@ def actual_retrieval_query(decision, pack):
     from citeweave.navigation_contract import NavigationSelection
 
     routes = [d for d in pack.decisions if d.get("reason") == "published_node_queries_v1"]
+    unavailable = [d for d in pack.decisions if d.get("reason") == "navigation_capacity_original_scope_v1"]
+    if unavailable:
+        if len(unavailable) != 1 or routes or not isinstance(decision, NavigationInterpretationResult):
+            raise CoreConflict("navigation_query_plan_identity")
+        receipt = unavailable[0]
+        aliases = receipt.get("unavailable_aliases")
+        if (
+            NavigationSelection.model_validate(receipt["selection"]) != decision.navigation
+            or not isinstance(aliases, list)
+            or not aliases
+            or len(set(aliases)) != len(aliases)
+            or not set(aliases) <= {r.alias for r in decision.navigation.routes}
+            or receipt.get("membership_limit") != 512
+            or receipt.get("actual_query") != decision.selected_query
+            or receipt.get("actual_profile") != "telecom-structural-v1"
+        ):
+            raise CoreConflict("navigation_query_plan_identity")
+        return decision.selected_query
     if isinstance(decision, NavigationInterpretationResult) and decision.navigation.routes:
         if (
             len(routes) != 1

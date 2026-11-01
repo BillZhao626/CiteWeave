@@ -87,3 +87,20 @@ zero-token units before BGE with an explicit `whole_unit_no_tokens` observation;
 preserve raw recall and stored source bytes. Keep the positive-body reranker
 contract and all permission/identity limits. This is a retrieval availability
 fix, not evidence of a correct technical final answer.
+
+The first actual generation attempts then reached the hard-coded local 120s
+phase timeout (RAN1 and LDPC), leaving UNKNOWN; they must never be resent or
+published. An explicit immutable local resource manifest may declare a 30–360s
+phase limit (legacy manifests default120), always bounded by the existing 480s
+Run/authorization deadline. Conversation and Agent use that same declaration;
+paid timeouts, request/output budgets, single-send and UNKNOWN fences stay intact.
+
+An actual Polar interpretation selected a published node exceeding the512-child
+navigation capability. Exact replay confirmed `navigation_node_membership_limit`.
+After all selected locator identities validate, this typed capacity exception
+may use the existing enabled advisory-fallback policy: retrieve the original
+admitted query in exactly the original published snapshot/scope. Record the
+unused proposed routes and actual fallback separately. Do not search a clipped
+prefix, raise membership caps or catch identity/ACL failures. Default-disabled
+behavior and old route receipts remain unchanged. Final completeness still
+requires source-based evaluation; fallback availability alone earns no PASS.

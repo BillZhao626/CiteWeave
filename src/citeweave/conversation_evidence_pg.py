@@ -7,7 +7,7 @@ from citeweave.conversation_contract import CoreConflict
 from citeweave.conversation_evidence import CurrentEvidence, assemble, make_result
 from citeweave.db import transaction
 from citeweave.domain import VersionRow
-from citeweave.navigation_retrieval import NavigationRetriever
+from citeweave.navigation_retrieval import NavigationCapacityUnavailable, NavigationRetriever
 from citeweave.schemas import QueryCreate
 from citeweave.structural_repository import StructuralRepository, capture
 from citeweave.structural_retrieval import StructuralRetriever, qdrant_branch
@@ -92,7 +92,28 @@ class StructuralEvidenceRetriever:
             actual_query = query
         else:
             retriever = StructuralRetriever(snapshot, model=self.model, branch_query=self.branch_query)
-        chunks, _ = retriever.retrieve(actual_query, [str(v) for v in scope.version_ids])
+        try:
+            chunks, _ = retriever.retrieve(actual_query, [str(v) for v in scope.version_ids])
+        except NavigationCapacityUnavailable as exc:
+            if not settings().interpretation_route_fallback or navigation is None:
+                raise
+            # Optional locator capacity is not source authorization. Reuse only
+            # the original admitted query/snapshot/scope; no prefix search,
+            # new source, higher cap or extra model decision is introduced.
+            retriever = StructuralRetriever(snapshot, model=self.model, branch_query=self.branch_query)
+            chunks, _ = retriever.retrieve(query, [str(v) for v in scope.version_ids])
+            if retriever.pack is None:
+                raise CoreConflict("structural_evidence_pack_required")
+            retriever.pack.decisions.append(
+                dict(
+                    reason="navigation_capacity_original_scope_v1",
+                    selection=navigation.model_dump(mode="json"),
+                    unavailable_aliases=list(exc.aliases),
+                    membership_limit=512,
+                    actual_query=query,
+                    actual_profile="telecom-structural-v1",
+                )
+            )
         if retriever.pack is None:
             raise CoreConflict("structural_evidence_pack_required")
         if plan is not None:

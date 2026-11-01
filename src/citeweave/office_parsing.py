@@ -394,6 +394,40 @@ def parse_docx(package, scope, revision=REVISION):
     if package.types.get(package.main_part) != DOCX_MAIN:
         raise ValueError("office_docx_main_type_mismatch")
     builder = Builder(package, scope, "DOCX", revision)
+    from citeweave.equation_source import PARSER_REVISION as EQUATION_REVISION
+
+    converted_equations = {}
+    equation_conversion = None
+    if revision == EQUATION_REVISION:
+        from citeweave.equation_source import MAX_OBJECT_BYTES, MathTypeDecoder
+        from citeweave.settings import settings
+
+        if settings().equation_converter_manifest is None:
+            raise ValueError("equation_converter_configuration_required")
+        decoder = MathTypeDecoder(settings().equation_converter_manifest)
+        objects = {}
+        # Only immutable, internal Equation.3 objects from the document body.
+        # Other parts remain explicit coverage gaps until independently read.
+        for element in package.xml(package.main_part).iter(f"{{{OFFICE_NS}}}OLEObject"):
+            if element.attrib.get("ProgID") not in {"Equation.3", "Equation.DSMT4"}:
+                continue
+            rel = package.rels(package.main_part).get(element.attrib.get(f"{{{R}}}id"))
+            if (
+                rel is None
+                or rel.get("TargetMode") == "External"
+                or not rel.get("Type", "").endswith("/oleObject")
+            ):
+                continue
+            target = package.resolve(package.main_part, rel["Target"])
+            if target not in package.parts or package.parts[target].file_size > MAX_OBJECT_BYTES:
+                continue
+            payload = package.read(target)
+            if not payload.startswith(bytes.fromhex("d0cf11e0a1b11ae1")):
+                continue
+            objects[sha(payload)] = payload
+        if objects:
+            converted_equations = decoder.decode(objects)
+        equation_conversion = dict(decoder.provenance, objects=len(objects), decoded=len(converted_equations))
 
     def paragraph(node, part, locator, role, location):
         fragments = []
@@ -413,7 +447,7 @@ def parse_docx(package, scope, revision=REVISION):
                 compact_tree = compact_math_tree(child)
                 from citeweave.omml_source import PARSER_REVISION, REPRESENTATION, encode_math_tree
 
-                modern = builder.revision == PARSER_REVISION
+                modern = builder.revision in {PARSER_REVISION, EQUATION_REVISION}
                 representation = encode_math_tree(tree) if modern else canonical(compact_tree)
                 label = REPRESENTATION if modern else "OMML_SOURCE_TREE_JSON"
                 prefix = "\n" + label + " "
@@ -437,6 +471,54 @@ def parse_docx(package, scope, revision=REVISION):
                     )
                 builder.math.append(entry)
                 append_fragment(prefix + representation + "\n")
+                return
+            if child.tag == f"{{{W}}}object" and revision == EQUATION_REVISION:
+                from citeweave.equation_source import REPRESENTATION as EQUATION_REPRESENTATION
+
+                embedded = list(child.iter(f"{{{OFFICE_NS}}}OLEObject"))
+                rel = (
+                    package.rels(part).get(embedded[0].attrib.get(f"{{{R}}}id"))
+                    if len(embedded) == 1
+                    else None
+                )
+                if (
+                    embedded
+                    and embedded[0].attrib.get("ProgID") in {"Equation.3", "Equation.DSMT4"}
+                    and rel is not None
+                    and rel.get("TargetMode") != "External"
+                    and rel.get("Type", "").endswith("/oleObject")
+                ):
+                    target = package.resolve(part, rel["Target"])
+                    key = package.part_hashes.get(target)
+                    converted = converted_equations.get(key)
+                    if converted is not None:
+                        math_index += 1
+                        representation = converted["source_expression"]
+                        prefix = "\n" + EQUATION_REPRESENTATION + " "
+                        tree = xml_tree(child)
+                        start = fragment_characters + len(prefix)
+                        builder.math.append(
+                            dict(
+                                part=part,
+                                locator=path,
+                                representation=EQUATION_REPRESENTATION,
+                                canonical_tree_sha256=sha(canonical(tree).encode("utf8")),
+                                serialized_representation_sha256=sha(representation.encode("utf8")),
+                                tree=tree,
+                                source_expression=representation,
+                                source_unit_path=locator,
+                                expression_start=start,
+                                expression_end=start + len(representation),
+                                object_sha256=key,
+                                embedded_part=target,
+                                relationship_id=embedded[0].attrib[f"{{{R}}}id"],
+                                object_id=embedded[0].attrib.get("ObjectID"),
+                                converted_source=converted,
+                            )
+                        )
+                        append_fragment(prefix + representation + "\n")
+                        return
+                builder.gap("equation_native_not_recovered", part, path, dict(node_tag=child.tag))
                 return
             if child.tag in {
                 f"{{{W}}}object",
@@ -563,7 +645,10 @@ def parse_docx(package, scope, revision=REVISION):
                 )
         else:
             container(root, part, "/" + root.tag.rsplit("}", 1)[-1], supported_roles[suffix])
-    return builder.result()
+    result = builder.result()
+    if equation_conversion is not None:
+        result.metadata["equation_conversion"] = equation_conversion
+    return result
 
 
 def parse_xlsx(package, scope):
@@ -685,9 +770,14 @@ def parse_xlsx(package, scope):
 def parse_office(
     path: Path, scope: Scope, kind: str, limits: OfficeLimits | None = None, *, revision: str = REVISION
 ) -> OfficeResult:
+    from citeweave.equation_source import PARSER_REVISION as EQUATION_REVISION
     from citeweave.omml_source import PARSER_REVISION
 
-    if revision not in {REVISION, PARSER_REVISION} or kind != "DOCX" and revision != REVISION:
+    if (
+        revision not in {REVISION, PARSER_REVISION, EQUATION_REVISION}
+        or kind != "DOCX"
+        and revision != REVISION
+    ):
         raise ValueError("office_parser_revision_unsupported")
     limits = limits or OfficeLimits()
     if path.is_symlink() or not path.is_file() or path.stat().st_size > limits.archive_bytes:

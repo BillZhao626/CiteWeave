@@ -1,6 +1,7 @@
 """Opt-in recovery of an observed unique-current-fact ordinal mismatch.
 
-Only a current fact referenced by a valid declared-fact write is eligible.
+The default profile covers facts referenced by valid declared-fact writes.
+The explicit v2 profile also covers otherwise unwritten current facts.
 Raw Provider output remains separate; callers must persist the audit before
 using any effective reply. No global quote_span or source semantics change.
 """
@@ -15,7 +16,9 @@ from citeweave.state_fact_writes import DeclaredFactWrite
 
 
 class CurrentFactLocationRepair(DurableDTO):
-    revision: Literal["unique-declared-current-fact-location-v1"] = "unique-declared-current-fact-location-v1"
+    revision: Literal["unique-declared-current-fact-location-v1", "unique-current-fact-location-v2"] = (
+        "unique-declared-current-fact-location-v1"
+    )
     path: str
     kind: FactKind
     value: str
@@ -36,13 +39,14 @@ def _unique_object(pairs):
     return result
 
 
-def normalize_current_fact_locations(raw, question, *, enabled=False):
+def normalize_current_fact_locations(raw, question, *, enabled=False, include_unwritten=False):
     """Return (effective raw, audits); disabled and unchanged paths preserve bytes.
 
     Exactly the observed valid ordinal 1 can become 0. A second (overlapping)
     exact occurrence makes recovery ineligible. Only facts selected by original
-    put.fact_index are inspected; turn_task, other facts, references, ambiguity,
-    correction and action mentions never gain a different location here.
+    put.fact_index are inspected by default. The v2 profile inspects all top-level
+    current facts. Turn tasks, references, ambiguities, corrections and action
+    mentions never gain a different location here. Neither profile creates a write.
     """
     if not enabled:
         return raw, ()
@@ -60,6 +64,8 @@ def normalize_current_fact_locations(raw, question, *, enabled=False):
                 raise ValueError
             if write.fact_index not in indices:
                 indices.append(write.fact_index)
+        if include_unwritten:
+            indices = list(range(len(facts)))
         repairs = []
         for index in indices:
             proposed = facts[index]
@@ -82,6 +88,11 @@ def normalize_current_fact_locations(raw, question, *, enabled=False):
                 facts[index]["origin"]["occurrence"] = 0
                 repairs.append(
                     CurrentFactLocationRepair(
+                        revision=(
+                            "unique-current-fact-location-v2"
+                            if include_unwritten
+                            else "unique-declared-current-fact-location-v1"
+                        ),
                         path=f"/facts/{index}/origin/occurrence",
                         kind=fact.kind,
                         value=fact.value,

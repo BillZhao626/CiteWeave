@@ -109,19 +109,29 @@ class CallAuthorization(DurableDTO):
     id: UUID
     run_id: UUID
     purpose: Literal["interpretation", "generation", "generation_review"]
-    provider: Literal["deepseek"]
-    model: Literal["deepseek-flash"]
-    price_revision: Literal["deepseek-flash-CNY-2026-09-13"]
+    provider: Literal["deepseek", "llama_cpp_local"]
+    model: Literal["deepseek-flash", "cw-local-qwen3-4b-q4km"]
+    price_revision: Literal["deepseek-flash-CNY-2026-09-13", "local-inference-zero-provider-fee-v1"]
     prompt_revision: str = Field(min_length=1, max_length=160)
     request_hash: Hash
     input_tokens: int = Field(gt=0, le=2147483647, strict=True)
     output_tokens: int = Field(gt=0, le=2147483647, strict=True)
-    max_yuan: Decimal = Field(gt=0, max_digits=12, decimal_places=8, allow_inf_nan=False)
+    max_yuan: Decimal = Field(ge=0, max_digits=12, decimal_places=8, allow_inf_nan=False)
     expires_at: AwareDatetime
     max_attempts: int = Field(default=1, ge=1, le=3, strict=True)
 
     @model_validator(mode="after")
     def single_review_send(self):
+        if self.provider == "llama_cpp_local":
+            if (
+                self.model != "cw-local-qwen3-4b-q4km"
+                or self.price_revision != "local-inference-zero-provider-fee-v1"
+                or self.max_yuan != 0
+                or self.max_attempts != 1
+            ):
+                raise ValueError("local_provider_authorization_identity")
+        elif self.model != "deepseek-flash" or self.price_revision != RATE_CARD or self.max_yuan <= 0:
+            raise ValueError("external_provider_authorization_identity")
         if self.purpose == "generation_review" and self.max_attempts != 1:
             raise ValueError("generation_review_single_send_required")
         return self
@@ -180,12 +190,19 @@ def _flush_owned(db, workspace, supplied, row):
     _phase(db, run, row.id, now)
 
 
-def prepare(workspace, supplied, authorization: CallAuthorization):
+def prepare(workspace, supplied, authorization: CallAuthorization, *, local_policy=None):
     grant = CallAuthorization.model_validate(authorization.model_dump())
-    if grant.run_id != supplied.id or grant.price_revision != RATE_CARD:
+    if grant.run_id != supplied.id:
         raise CoreConflict("provider_authorization_identity_conflict")
     with transaction() as db:
         run, now = _owned(db, workspace, supplied)
+        if grant.provider == "llama_cpp_local":
+            from citeweave.local_model import VerifiedLocalModel
+
+            if type(local_policy) is not VerifiedLocalModel or not grant.prompt_revision.startswith(
+                "local:" + local_policy.identity + ":"
+            ):
+                raise CoreConflict("local_model_policy_required")
         if not now < grant.expires_at <= run.deadline:
             raise CoreConflict("provider_authorization_deadline_conflict")
         if grant.purpose == "generation_review" and not db.scalar(
@@ -229,6 +246,8 @@ def prepare(workspace, supplied, authorization: CallAuthorization):
                 raise CoreConflict("provider_authorization_conflict")
             _aggregate(db, run, now)
             return row  # Read receipt only; dispatch separately rejects every non-PREPARED state.
+        if grant.provider == "llama_cpp_local":
+            local_policy.admit_phase(db, grant.request_hash)
         _aggregate(db, run, now, grant)
         if unresolved(db, run.id):
             raise CoreConflict("provider_outcome_unknown")
@@ -299,7 +318,11 @@ def _observation(row, receipt):
     # Preserve reported usage, including over-budget observations; never infer
     # missing counts or label an estimate as the provider's actual charge.
     row.estimated_yuan = (
-        estimated_cost(row.usage, row.dispatched_at) if row.price_revision == RATE_CARD else None
+        estimated_cost(row.usage, row.dispatched_at)
+        if row.price_revision == RATE_CARD
+        else Decimal(0)
+        if row.provider == "llama_cpp_local" and row.price_revision == "local-inference-zero-provider-fee-v1"
+        else None
     )
 
 

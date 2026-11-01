@@ -93,6 +93,30 @@ class NativeMathSourceView(BaseModel):
     semantic_completeness: Literal["NOT_ESTABLISHED_BY_SOURCE_REPRESENTATION"]
 
 
+class RuntimeCapabilities(BaseModel):
+    conversation: Literal["LOCAL_RESEARCH", "CONFIGURED", "UNAVAILABLE"]
+    agent: Literal["LOCAL_RESEARCH", "CONFIGURED", "UNAVAILABLE"]
+    model_label: str | None = None
+    word_ingestion_profile: Literal["docx-structure-v2", "docx-structure-v3"]
+    semantic_certification: Literal["NOT_CERTIFIED"] = "NOT_CERTIFIED"
+
+
+class EquationNativeMathSourceView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    representation: Literal["EQUATION_NATIVE_MATHML_EXPRESSION_V1"]
+    native_path: str
+    source_unit_path: str
+    expression_start: int = Field(ge=0)
+    expression_end: int = Field(gt=0)
+    source_expression: str
+    expression_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    source_tree: dict
+    tree_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    quote_covers_complete_expression: bool
+    semantic_completeness: Literal["NOT_ESTABLISHED_BY_SOURCE_REPRESENTATION"]
+    conversion: dict
+
+
 class NativeEvidenceView(BaseModel):
     # Exact native quote whitespace is immutable source representation, never stripped.
     model_config = ConfigDict(extra="forbid")
@@ -107,9 +131,12 @@ class NativeEvidenceView(BaseModel):
     end_offset: int = Field(gt=0)
     native_locator: NativeSourceLocator
     representation: Literal[
-        "LITERAL_NATIVE_SOURCE_TEXT", "OMML_SOURCE_TREE_JSON", "OMML_SOURCE_TREE_EXPRESSION_V1"
+        "LITERAL_NATIVE_SOURCE_TEXT",
+        "OMML_SOURCE_TREE_JSON",
+        "OMML_SOURCE_TREE_EXPRESSION_V1",
+        "MIXED_NATIVE_MATH_SOURCE_V1",
     ]
-    math_sources: list[NativeMathSourceView] = Field(default_factory=list)
+    math_sources: list[NativeMathSourceView | EquationNativeMathSourceView] = Field(default_factory=list)
     representation_complete: bool
     coverage_gaps: list[NativeCoverageGap]
     source_gap_count: int = Field(ge=0)

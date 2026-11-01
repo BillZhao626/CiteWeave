@@ -38,7 +38,8 @@ def _modern_native_root(value):
     metadata = value.get("native_metadata")
     return (
         type(metadata) is dict
-        and metadata.get("revision") == PARSER_REVISION
+        and metadata.get("revision")
+        in {PARSER_REVISION, "native-ooxml-source-locators-v4-equation-native-v1"}
         and metadata.get("source_format") == "DOCX"
         and type(value.get("native_locators")) is dict
         and type(value.get("canonical_blocks")) is dict

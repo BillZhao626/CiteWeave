@@ -91,6 +91,7 @@ def test_complete_request_includes_system_and_json_overhead_before_dispatch(delt
     body = completion_payload(messages, "deepseek-flash", 200)
     boundary = len(serialize_request(body))
     policy = NS(
+        backend="deepseek",
         phases=[NS(purpose="generation", input_tokens=token_limit, output_tokens=200, request_hash=None)],
         context_max_bytes=boundary + delta,
     )

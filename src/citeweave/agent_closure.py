@@ -414,7 +414,10 @@ class ClosureTools(ResearchV2Tools):
         }
         if preserve_metadata:
             metadata_fields |= {"pages", "document_id", "sequence", "status", "title", "license"}
-        if getattr(self, "tool_revision", None) == "shared-source-acquisition-v1":
+        if getattr(self, "tool_revision", None) in {
+            "shared-source-acquisition-v1",
+            "shared-source-acquisition-v2",
+        }:
             metadata_fields |= {
                 "location_revision",
                 "sources",

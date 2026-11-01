@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     broker_url: str = "redis://127.0.0.1:16379/0"
     qdrant_url: str = "http://127.0.0.1:16333"
     model_url: str = "http://127.0.0.1:18081"
+    equation_converter_manifest: Path | None = None
+    local_research_manifest: Path | None = None
     # Explicit candidate override; released/default retrieval keeps its original 20.
     structural_rerank_pool_size: int = Field(default=20, ge=20, le=60, strict=True)
     structural_fallback_line_continuation: bool = False

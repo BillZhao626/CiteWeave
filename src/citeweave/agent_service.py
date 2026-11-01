@@ -100,6 +100,9 @@ class AgentService:
     ):
         self.retriever, self.budget = retriever, budget
         self.provider = provider or DeepSeekFunctions()
+        from citeweave.local_model import LocalLlamaFunctions
+
+        self.local_backend = self.provider.backend if type(self.provider) is LocalLlamaFunctions else None
         self.source_identity, self.max_tasks = source_identity, max_tasks
         self.identity_guard = identity_guard or (lambda: None)
         self.final_validation_cohort = final_validation_cohort
@@ -212,6 +215,15 @@ class AgentService:
             self.configuration["answer_review_revision"] = review_revision()
         if self.answer_validation is not None:
             self.configuration["answer_validation"] = self.answer_validation
+        if self.local_backend is not None:
+            self.configuration.update(
+                backend="llama_cpp_local",
+                model=self.local_backend.spec.model,
+                local_model_manifest_sha256=self.local_backend.identity,
+                price_revision="local-inference-zero-provider-fee-v1",
+                max_yuan="0",
+                timeout_seconds=480,
+            )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
         require_owned_database(db.connection())
@@ -270,7 +282,7 @@ class AgentService:
                     configuration=self.configuration,
                     owner=uuid4(),
                     deadline=min(
-                        now + timedelta(seconds=90),
+                        now + timedelta(seconds=480 if self.local_backend is not None else 90),
                         getattr(self.budget, "dispatch_limits", self.budget.grant).expires_at,
                     ),
                     max_yuan=Decimal(self.configuration["max_yuan"]),
@@ -648,8 +660,20 @@ class AgentService:
 
     def decision(self, workspace, identity, owner, body, step, record, *, review=False):
         self.identity_guard()
+        if self.local_backend is not None:
+            body = {k: v for k, v in body.items() if k != "thinking"}
+            body["model"] = self.local_backend.spec.model
         wire, h = serialize_request(body), request_hash(body)
         inputs = len(wire) + 2048
+        if self.local_backend is not None:
+            from citeweave.source_policy import require_local_model_versions
+
+            with transaction() as db:
+                local_row = self._row(db, workspace, identity, active=True, owner=owner)
+                require_local_model_versions(
+                    db, workspace, AgentRequest.model_validate(local_row.request).scope.version_ids
+                )
+            inputs = self.local_backend.measure(body)["input_tokens"]
         grant = self.review_authorization if review else None
         if review and (grant is None or step is not None or "tools" in body or "tool_choice" in body):
             raise ValueError("agent_review_additional_authority_required")
@@ -665,13 +689,17 @@ class AgentService:
             if review
             else "agent-" + str(identity) + "-" + str(step)
         )
-        cost = maximum_cost(inputs, output_tokens)
+        cost = Decimal(0) if self.local_backend is not None else maximum_cost(inputs, output_tokens)
         with transaction() as db:
             row = self._row(db, workspace, identity, active=True, owner=owner)
-            from citeweave.source_policy import require_external_model_versions
+            from citeweave.source_policy import require_external_model_versions, require_local_model_versions
 
             selected_scope = AgentRequest.model_validate(row.request).scope
-            require_external_model_versions(db, workspace, selected_scope.version_ids)
+            (
+                require_local_model_versions
+                if self.local_backend is not None
+                else require_external_model_versions
+            )(db, workspace, selected_scope.version_ids)
             phases = list(
                 db.scalars(select(ProviderPhaseRow).where(ProviderPhaseRow.agent_run_id == identity))
             )
@@ -699,6 +727,8 @@ class AgentService:
                 or sum((p.reserved_yuan for p in decisions), Decimal(0)) + cost > row.max_yuan
             ):
                 raise ValueError("agent_provider_budget_or_unknown")
+            if self.local_backend is not None:
+                self.local_backend.admit_phase(db, h)
             phase = ProviderPhaseRow(
                 agent_run_id=identity,
                 logical_key=call_id,
@@ -706,14 +736,18 @@ class AgentService:
                 phase_attempt=1,
                 owner=owner,
                 fence=1,
-                provider="deepseek",
-                model="deepseek-flash",
-                price_revision=RATE_CARD,
+                provider="llama_cpp_local" if self.local_backend is not None else "deepseek",
+                model=self.local_backend.spec.model if self.local_backend is not None else "deepseek-flash",
+                price_revision="local-inference-zero-provider-fee-v1"
+                if self.local_backend is not None
+                else RATE_CARD,
                 authorization_id=grant.id if review else uuid4(),
                 authorization_deadline=min(row.deadline, grant.expires_at) if review else row.deadline,
                 input_tokens=inputs,
                 output_tokens=output_tokens,
-                prompt_revision=self.configuration["answer_review_revision"]
+                prompt_revision=("local:" + self.local_backend.identity + ":" + self.prompt_revision)
+                if self.local_backend is not None
+                else self.configuration["answer_review_revision"]
                 if review
                 else self.prompt_revision,
                 request_hash=h,
@@ -780,7 +814,13 @@ class AgentService:
             response = self.provider.complete(
                 body,
                 before_send=before_send,
-                timeout=max(0.1, min(40 if self.research else 25, (deadline - now).total_seconds())),
+                timeout=max(
+                    0.1,
+                    min(
+                        120 if self.local_backend is not None else 40 if self.research else 25,
+                        (deadline - now).total_seconds(),
+                    ),
+                ),
             )
             if not dispatched or not isinstance(response, dict):
                 raise AgentTransportError("agent_invalid_transport")
@@ -800,7 +840,11 @@ class AgentService:
                 if p.state != "DISPATCHED":
                     raise AgentTransportError("agent_late_result_rejected")
                 p.state, p.outcome, p.result, p.result_hash = "COMPLETED", "known", [response], rh
-                p.usage, p.request_id, p.estimated_yuan = usage, response.get("id"), estimated_cost(usage)
+                p.usage, p.request_id, p.estimated_yuan = (
+                    usage,
+                    response.get("id"),
+                    Decimal(0) if self.local_backend is not None else estimated_cost(usage),
+                )
             self.budget.transition(call_id, "COMPLETED", response_sha256=rh, usage=usage)
             record(
                 dict(

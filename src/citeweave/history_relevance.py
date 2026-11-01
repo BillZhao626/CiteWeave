@@ -652,7 +652,9 @@ def resolve_response(
                 from citeweave.current_fact_locations import normalize_current_fact_locations
 
                 location_input = raw
-                raw, repairs = normalize_current_fact_locations(raw, context.request.question, enabled=True)
+                raw, repairs = normalize_current_fact_locations(
+                    raw, context.request.question, enabled=True, include_unwritten=True
+                )
                 if repairs:
                     record_representation_operation(
                         run_id,
@@ -661,6 +663,7 @@ def resolve_response(
                         effective_raw=raw,
                         question=context.request.question,
                         repairs=repairs,
+                        operation="unique-current-fact-location-v2",
                     )
             raw = materialize_state_writes(raw, context=context, payload=payload)
         fallback = None
@@ -817,7 +820,7 @@ def record_representation_operation(
         question_sha256=sha256(question.encode("utf8")).hexdigest(),
         repairs=[r.model_dump(mode="json") if hasattr(r, "model_dump") else r for r in repairs],
     )
-    location = operation == "unique-current-written-fact-location-v1"
+    location = operation in {"unique-current-written-fact-location-v1", "unique-current-fact-location-v2"}
     folder = (
         ROOT
         / (

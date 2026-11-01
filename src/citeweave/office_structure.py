@@ -199,10 +199,11 @@ def native_evidence_payload(version, artifact, root_details, chunk, workspace):
     native_details["representation_completeness_scope"] = (
         "SUPPORTED_CANONICAL_FRAGMENT_ONLY_NOT_FORMULA_SEMANTIC_COMPLETENESS"
     )
+    from citeweave.equation_source import PARSER_REVISION as EQUATION_REVISION
     from citeweave.omml_source import PARSER_REVISION, REPRESENTATION, validate_math_source
 
     math_sources = []
-    if version.profile["parser_revision"] == PARSER_REVISION:
+    if version.profile["parser_revision"] in {PARSER_REVISION, EQUATION_REVISION}:
         entries = _native_math_entries_by_unit(root_details)[(locator["part"], locator["path"])]
         quote_start, quote_end = (
             native_details["quote_source_unit_start"],
@@ -223,7 +224,7 @@ def native_evidence_payload(version, artifact, root_details, chunk, workspace):
                 raise ValueError("native_math_quote_binding_mismatch")
             math_sources.append(
                 dict(
-                    representation=REPRESENTATION,
+                    representation=entry["representation"],
                     native_path=entry["locator"],
                     source_unit_path=entry["source_unit_path"],
                     expression_start=start,
@@ -234,6 +235,18 @@ def native_evidence_payload(version, artifact, root_details, chunk, workspace):
                     tree_sha256=entry["canonical_tree_sha256"],
                     quote_covers_complete_expression=quote_start <= start and quote_end >= end,
                     semantic_completeness="NOT_ESTABLISHED_BY_SOURCE_REPRESENTATION",
+                    **(
+                        dict(
+                            conversion=dict(
+                                **entry["converted_source"],
+                                embedded_part=entry["embedded_part"],
+                                relationship_id=entry["relationship_id"],
+                                object_id=entry["object_id"],
+                            )
+                        )
+                        if "converted_source" in entry
+                        else {}
+                    ),
                 )
             )
     gaps = root_details["native_coverage"]
@@ -253,7 +266,9 @@ def native_evidence_payload(version, artifact, root_details, chunk, workspace):
             details=native_details,
         ),
         representation=(
-            REPRESENTATION
+            "MIXED_NATIVE_MATH_SOURCE_V1"
+            if version.profile["parser_revision"] == EQUATION_REVISION
+            else REPRESENTATION
             if version.profile["parser_revision"] == PARSER_REVISION
             else "OMML_SOURCE_TREE_JSON"
         )
@@ -333,9 +348,10 @@ def validate_native_draft(draft):
             for location, _ in ordered
         ):
             raise ValueError("native_source_segment_reconstruction_mismatch")
+    from citeweave.equation_source import PARSER_REVISION as EQUATION_REVISION
     from citeweave.omml_source import PARSER_REVISION, validate_math_source
 
-    if draft["artifact"]["profile"]["parser_revision"] == PARSER_REVISION:
+    if draft["artifact"]["profile"]["parser_revision"] in {PARSER_REVISION, EQUATION_REVISION}:
         _native_math_entries_by_unit(details)
         entries = details["native_math"]
         for entry in entries:

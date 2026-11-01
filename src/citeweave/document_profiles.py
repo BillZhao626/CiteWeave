@@ -9,7 +9,7 @@ PARSER_REVISION = "glyph-structure-v2"
 CHILD_POLICY = "structural-child-v1"
 STRUCTURAL_PIPELINE = "pdf-structure-e5-child-v1"
 TARGETS = ("general-text-pdf-v1", "telecom-protocol-pdf-v1", "telecom-protocol-pdf-v2")
-OFFICE_TARGETS = ("docx-structure-v1", "xlsx-structure-v1", "docx-structure-v2")
+OFFICE_TARGETS = ("docx-structure-v1", "xlsx-structure-v1", "docx-structure-v2", "docx-structure-v3")
 LOCAL_PDF_TARGETS = ("local-review-pdf-v1",)
 OFFICE_MIME = {
     "DOCX": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -60,6 +60,7 @@ def document_profile(name=PIPELINE_VERSION):
     if name in OFFICE_TARGETS:
         from dataclasses import asdict
 
+        from citeweave.equation_source import PARSER_REVISION as EQUATION_REVISION
         from citeweave.office_parsing import REVISION, OfficeLimits
         from citeweave.omml_source import PARSER_REVISION as MATH_REVISION
 
@@ -68,7 +69,11 @@ def document_profile(name=PIPELINE_VERSION):
             **base,
             "pipeline": "native-office-e5-child-v1",
             "document_profile": name,
-            "parser_revision": MATH_REVISION if name == "docx-structure-v2" else REVISION,
+            "parser_revision": EQUATION_REVISION
+            if name == "docx-structure-v3"
+            else MATH_REVISION
+            if name == "docx-structure-v2"
+            else REVISION,
             "source_format": "DOCX" if name.startswith("docx-") else "XLSX",
             "provider_outbound": False,
             "source_policy": {

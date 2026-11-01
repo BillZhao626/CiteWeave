@@ -91,6 +91,36 @@ def create_app(
     from citeweave.answer_candidates import mount as mount_native_candidates
 
     mount_native_candidates(app, principal)
+    if agent_runtime is None and settings().local_research_manifest is not None:
+        from citeweave.local_research import build_agent
+
+        agent_runtime = build_agent(settings().local_research_manifest)
+    if conversation_runtime is None:
+        from citeweave.conversation_runtime import build_runtime
+
+        conversation_runtime = build_runtime()
+    equation_sources = False
+    if settings().equation_converter_manifest is not None:
+        from citeweave.equation_source import MathTypeDecoder
+
+        MathTypeDecoder(settings().equation_converter_manifest)
+        equation_sources = True
+
+    @app.get("/v1/runtime-capabilities", response_model=schemas.RuntimeCapabilities)
+    def runtime_capabilities(workspace=Depends(principal)):
+        from citeweave.conversation_api import UnavailableRuntime
+
+        local = settings().local_research_manifest is not None
+        return schemas.RuntimeCapabilities(
+            conversation="UNAVAILABLE"
+            if isinstance(conversation_runtime, UnavailableRuntime)
+            else "LOCAL_RESEARCH"
+            if local
+            else "CONFIGURED",
+            agent="UNAVAILABLE" if agent_runtime is None else "LOCAL_RESEARCH" if local else "CONFIGURED",
+            model_label="本地 Qwen3 4B Instruct 2507 · Q4_K_M" if local else None,
+            word_ingestion_profile="docx-structure-v3" if equation_sources else "docx-structure-v2",
+        )
 
     def agent_service():
         if agent_runtime is None:
@@ -280,7 +310,7 @@ def create_app(
         document_id: UUID | None = None,
         ingestion_profile: str = Query(
             default="pdf-glyph160-e5small-bm25-rrf60-bgev2-v1",
-            pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[12]|xlsx-structure-v1|local-review-pdf-v1)$",
+            pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[123]|xlsx-structure-v1|local-review-pdf-v1)$",
         ),
         source_metadata: str | None = Query(default=None, max_length=10000),
         idempotency_key: str = Header(min_length=1, max_length=128),

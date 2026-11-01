@@ -22,8 +22,9 @@ NUMBER = r"-?\d{1,12}(?:\.\d{1,9})?"
 # Only explicit numeric operations. Variable substitution/applicability is not inferred.
 EQUATION = re.compile(
     rf"(?<![\w.])(?P<expression>(?:max|min)\([^\n=]{{1,96}}\)|"
-    rf"\(?{NUMBER}(?:\s*[+*×/÷−-]\s*\(?{NUMBER}\)?)+\)?)\s*=\s*(?P<result>{NUMBER})"
-    rf"(?P<unit>ms|us|ns|s|bytes)?(?![A-Za-z0-9_]|\.\d)"
+    rf"\(?{NUMBER}(?:\s*[+*×/÷−-]\s*\(?{NUMBER}\)?)+\)?)\s*=\s*"
+    rf"(?P<emphasis>\*\*|__)?(?P<result>{NUMBER})(?P<unit>\s*(?:ms|us|ns|s|bytes))?"
+    rf"(?(emphasis)(?P=emphasis))(?![A-Za-z0-9_]|\.\d)"
 )
 COMPARISON = re.compile(rf"(?P<left>{NUMBER})\s*(?P<op>>=|<=|>|<|≥|≤)\s*(?P<right>{NUMBER})")
 

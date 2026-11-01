@@ -1,0 +1,59 @@
+# ADR 0121 — Local source equations and explicit local research composition
+
+Status: implemented candidate; final answer quality and release certification pending.
+
+## Evidence and decision
+
+The frozen bff42bb cohort delivered a correct MSS formula but remained below the
+Champion. Its persistent-congestion Agent stopped on an unobserved source alias;
+one Interpreter rejected an occurrence ordinal for a unique literal. The PTO
+answer displayed false arithmetic in bold that the finite checker did not parse.
+Fix those bounded implementation defects, retaining raw outputs, exact offsets,
+ACL checks, immutable candidates and no automatic UNKNOWN re-dispatch. The v2
+current-fact conversion extends the existing audited conversion only to unique
+top-level current facts; it never creates a state write or repairs historical
+identity, ambiguity, missing text or repeated occurrences. Default helper v1
+remains available for historical replay.
+
+The formal TS38.212 Word source contains both Equation.3 and Equation.DSMT4.
+The old OMML-only profile excludes necessary LDPC source units. Add opt-in
+docx-structure-v3 / normalizer v4, preserving all old profiles and source versions.
+Use local, hash-pinned LibreOffice MathType conversion for verified MTEF3 objects
+and an independently implemented bounded MTEF5 reader for supported literal
+Unicode/line/subscript/superscript records. Unknown records remain coverage gaps.
+Every decoded expression retains its original OOXML object/rId, OLE hash, native
+stream or producer identity, MathML/tree and expression hashes. Parsing is source
+representation, not semantic correctness or formula evaluation. Do not activate
+embedded OLE, macros, external relations, Equation COM or inferred/OCR formulas.
+
+Restricted sources cannot be sent to the configured remote provider. An explicit
+local_research_manifest composes the existing main Conversation and Agent routes
+with a verified loopback llama.cpp model, shared source tools and bounded
+validation. It has no remote fallback. Pin model and executable hashes, process
+creation/cmdline/listener, actual template/tokenizer, context, output, expiry and
+request limits. Source workspace authorization and local_processing remain
+mandatory. Old Ask QueryRun remains the separately labelled legacy path.
+
+## Alternatives
+
+Whole-book conversion, OCR guesses, merely embedding readable Polar fragments,
+remote export without source permission, a second Agent framework and a second
+evaluation platform do not address the observed causal boundaries. Returning the
+native draft unconditionally would expose known false arithmetic. Free-form
+Reviewer edits would reintroduce historical semantic regressions. Retain bounded
+checks with general semantic support UNKNOWN and score actual final answers.
+
+## Migration, rollback and limits
+
+Migration 0021 only changes existing Provider phase checks to admit an explicit
+zero-provider-fee local identity. Paid identities still require positive cost;
+attempt, owner, immutable receipt and UNKNOWN guards remain. It adds no ledger or
+table. Populated old phase rows must remain byte-identical. Downgrade refuses
+when local receipts exist; use fix-forward so evidence cannot be erased.
+
+Rollback disables the explicit manifests and selects the old document profile.
+New DocumentVersions stay immutable and can be deselected; existing document
+rollback applies. Do not rewrite old canonical text, Gold, scores or source ACLs.
+The local 4B model is an available resource, not evidence of sufficient technical
+reasoning. Exact product HTTP, autonomous Agent traces and final-source review
+must establish quality separately; Human, independent Test and Owner GO remain.

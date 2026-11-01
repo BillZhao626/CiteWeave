@@ -175,7 +175,11 @@ def test_keepalives_cannot_extend_the_runtime_absolute_deadline(config, monkeypa
             provider = llm.DeepSeekProvider(LoopbackTransport(port), CircuitStub())
             run = SimpleNamespace(deadline=datetime.now(timezone.utc) + timedelta(seconds=0.25))
             calls = conversation_runtime.RuntimeCalls(
-                None, run, SimpleNamespace(context_max_bytes=4096), None, provider_factory=lambda: provider
+                None,
+                run,
+                SimpleNamespace(context_max_bytes=4096, backend="deepseek"),
+                None,
+                provider_factory=lambda: provider,
             )
             body = llm.completion_payload(
                 [dict(role="system", content="local"), dict(role="user", content="local")], "deepseek-flash"

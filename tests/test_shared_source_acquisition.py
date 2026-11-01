@@ -72,6 +72,37 @@ def test_listing_invalid_arguments_and_replay_preserve_finite_call_identity(monk
     assert len(calls) == 1
 
 
+def test_first_unobserved_source_selector_is_argument_error_and_never_guessed(monkeypatch):
+    scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
+    fixture = Fixture(uuid4(), scope)
+    calls = []
+    monkeypatch.setattr(
+        "citeweave.agent_source_acquisition.load_navigation_catalogue",
+        lambda *a: calls.append(a) or catalogue(fixture),
+    )
+    tools = SourceAcquisitionTools(fixture.workspace, scope, None)
+
+    def call(identity, args):
+        return dict(id=identity, function=dict(name="list_source_locations", arguments=json.dumps(args)))
+
+    # Actual RFC failure shape: the first model guessed S1 before any tool offer.
+    invalid = tools.execute(call("first", dict(source_ref="S1", query="rule")))
+    assert invalid.status == "INVALID_ARGUMENT"
+    assert invalid.error_code == "agent_source_alias_unobserved"
+    assert not tools.inventory.sources and not tools.offered_locations
+    assert len(calls) == 1  # Current authorization was checked before classification.
+    assert tools.execute(call("discover", {})).status == "OK"
+    assert tools.inventory.version("S1") == scope.version_ids[0]
+    assert tools.execute(call("observed", dict(source_ref="S1"))).status == "OK"
+
+    def revoke(*args):
+        raise CoreConflict("source_location_scope_denied")
+
+    monkeypatch.setattr("citeweave.agent_source_acquisition.load_navigation_catalogue", revoke)
+    denied = tools.execute(call("revoked", dict(source_ref="S1", query="another")))
+    assert denied.status == "DENIED" and denied.error_code == "tool_scope_denied"
+
+
 def test_native_navigation_groups_use_whole_canonical_blocks_and_never_pdf_geometry(tmp_path):
     _, value = draft(tmp_path, "<w:p><w:r><w:t>Original expression: x = max(a, b)</w:t></w:r></w:p>")
     atoms = {a["id"]: SimpleNamespace(**a) for a in value["chunks"]}

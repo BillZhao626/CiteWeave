@@ -60,18 +60,29 @@ def validate_owner(owner, case, raw, record_ref):
         raise ValueError("quality_owner_decision_identity_mismatch")
 
 
-def build(root, output):
+def build(root, output, *, additional_assessments=()):
     reader = ArchiveReader(root)
     dataset = reader.read("candidate/dataset.json")
     gold = {c["task"]["id"]: c for c in dataset["cases"]}
     owner = reader.read("quality54/human-decisions/mss-owner-20261024.json")
     batches = []
     definitions = ()
-    for batch_id, assessment_path, phase in (
+    plans = [
         ("quality42", "quality42/baseline.json", "develop-42-quality-recovery-full33"),
         ("quality50", "quality50/baseline.json", "develop-50-bounded-parent-full33"),
         ("quality54", "quality54/a12-assessment.json", None),
-    ):
+    ]
+    for path in additional_assessments:
+        value = reader.read(path)
+        if value.get("assessment") != "AI_PROVISIONAL_NOT_HUMAN_NOT_INDEPENDENT_TEST":
+            raise ValueError("quality_additional_assessment_authority_invalid")
+        phase = value["phase"]
+        if not isinstance(phase, str) or not phase.replace("-", "").isalnum():
+            raise ValueError("quality_additional_phase_invalid")
+        if phase in {p[0] for p in plans}:
+            raise ValueError("quality_duplicate_additional_phase")
+        plans.append((phase, path, phase))
+    for batch_id, assessment_path, phase in plans:
         assessment = reader.read(assessment_path)
         cases = normalize_cases(assessment)
         manifest = reader.read(phase + "-generation/manifest.json") if phase else None
@@ -160,7 +171,7 @@ def build(root, output):
                 actual_context_json=contexts,
                 actual_input_json=inputs,
                 trace=trace,
-                earliest_failure=case.get("earliest_failing_stage"),
+                earliest_failure=case.get("earliest_failing_stage", case.get("earliest_failure")),
                 reason=case["reason"],
                 owner_decisions_json=decision,
                 core_score=artifact_ref(score),
@@ -224,7 +235,7 @@ def build(root, output):
             ),
             serious_error_count=len(assessment["ai_serious_error_cases"])
             if "ai_serious_error_cases" in assessment
-            else None,
+            else assessment.get("serious_error_count"),
             tasks=tasks,
         )
         expected_legal = counts.get("legal_terminal_count", counts.get("legal_terminal"))
@@ -233,10 +244,7 @@ def build(root, output):
         batches.append(batch)
     quality = QualityWorkspaceView(
         batches=batches,
-        comparisons=(
-            compare_quality_batches(batches[0], batches[1]),
-            compare_quality_batches(batches[0], batches[2]),
-        ),
+        comparisons=tuple(compare_quality_batches(batches[0], batch) for batch in batches[1:]),
     )
     protocol = dict(
         id="quality-archive-custody", version="1", statement="Human pending; no authority inferred"
@@ -290,6 +298,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--additional-assessment",
+        action="append",
+        default=[],
+        help="Explicit archive-relative append-only AI assessment; original plan/Gold/Run identities are rechecked",
+    )
     args = parser.parse_args()
     output = args.output.absolute()
     allowed = (ROOT / ".runtime/evaluation/e3").resolve()
@@ -300,7 +314,7 @@ def main():
     ):
         raise ValueError("fresh_ignored_quality_output_required")
     output.mkdir(parents=True)
-    snapshot = build(args.archive, output)
+    snapshot = build(args.archive, output, additional_assessments=args.additional_assessment)
     print(
         json.dumps(
             {

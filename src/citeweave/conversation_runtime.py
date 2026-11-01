@@ -14,6 +14,7 @@ import time
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
+from typing import Literal
 from uuid import UUID, uuid4, uuid5
 
 from pydantic import AwareDatetime, Field, model_validator
@@ -86,6 +87,8 @@ class RuntimePolicy(DurableDTO):
     reviewed_interpretation: InterpretationDraft | None = None
     history_query: HistoryQuery | None = None
     answer_validation: str = Field(default="legacy", pattern="^(legacy|bounded-source-validation-v1)$")
+    backend: Literal["deepseek", "llama_cpp_local"] = "deepseek"
+    local_model_manifest_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 def generation_messages(context, prompt):
@@ -163,6 +166,17 @@ class RuntimeCalls:
         self.workspace, self.run, self.policy = workspace, run, policy
         self.accounting, self.provider_factory = accounting, provider_factory
         self.completed_requests = {}
+        self.local_backend = None
+        if policy.backend == "llama_cpp_local":
+            from citeweave.local_model import LocalLlamaProvider
+
+            delegate = provider_factory()
+            if (
+                type(delegate) is not LocalLlamaProvider
+                or delegate.backend.identity != policy.local_model_manifest_sha256
+            ):
+                raise CoreConflict("local_model_policy_identity")
+            self.local_backend = delegate.backend
 
     def request(self, purpose, messages):
         plans = [p for p in self.policy.phases if p.purpose == purpose]
@@ -170,6 +184,9 @@ class RuntimeCalls:
             raise CoreConflict("provider_phase_not_authorized")
         plan = plans[0]
         body = completion_payload(messages, settings().deepseek_model, plan.output_tokens)
+        if self.local_backend is not None:
+            body["model"] = self.local_backend.spec.model
+            body.pop("thinking")
         wire_bytes = len(serialize_request(body))
         record_context_budget(
             stage=purpose + "_wire",
@@ -202,23 +219,36 @@ class RuntimeCalls:
             id=uuid5(self.policy.authorization_id, purpose),
             run_id=self.run.id,
             purpose=purpose,
-            provider="deepseek",
+            provider="llama_cpp_local" if self.local_backend is not None else "deepseek",
             model=body["model"],
-            price_revision=RATE_CARD,
-            prompt_revision="conversation-v1:"
+            price_revision="local-inference-zero-provider-fee-v1"
+            if self.local_backend is not None
+            else RATE_CARD,
+            prompt_revision=(
+                "local:" + self.local_backend.identity + ":"
+                if self.local_backend is not None
+                else "conversation-v1:"
+            )
             + hashlib.sha256(messages[0]["content"].encode()).hexdigest()
             + ":"
             + hashlib.sha256(self.accounting.identity.encode()).hexdigest()[:16],
             request_hash=request_hash(body),
             input_tokens=measured["input_tokens"],
             output_tokens=body["max_tokens"],
-            max_yuan=maximum_cost(measured["input_tokens"], body["max_tokens"]),
+            max_yuan=Decimal(0)
+            if self.local_backend is not None
+            else maximum_cost(measured["input_tokens"], body["max_tokens"]),
             expires_at=self.policy.authorization_deadline,
             max_attempts=plan.max_attempts,
         )
         if audit_request is not None:
             audit_request(body, measured)
-        phase = ledger.prepare(self.workspace, self.run, grant)
+        phase = ledger.prepare(
+            self.workspace,
+            self.run,
+            grant,
+            **(dict(local_policy=self.local_backend) if self.local_backend is not None else {}),
+        )
         if phase.state != "PREPARED":
             raise CoreConflict("provider_phase_not_dispatchable")
         value, receipt = asyncio.run(self._send(phase, body))
@@ -287,7 +317,7 @@ class RuntimeCalls:
                 provider = self.provider_factory()
                 provider.max_attempts = 1  # All retries belong to the durable ledger.
                 remaining = (self.run.deadline - datetime.now(timezone.utc)).total_seconds()
-                async with asyncio.timeout(min(35, remaining)):
+                async with asyncio.timeout(min(120 if self.local_backend is not None else 35, remaining)):
                     async with aclosing(provider.stream_request(body, before_send=before_send)) as stream:
                         async for part in stream:
                             text += part.get("text", "")
@@ -355,6 +385,17 @@ class ProductionRuntime:
         self.policy, self.accounting = policy, accounting
         self.retriever = StructuralEvidenceRetriever(model=model or ModelGateway())
         self.provider_factory = provider_factory
+        self.local_backend = None
+        if policy.backend == "llama_cpp_local":
+            from citeweave.local_model import LocalLlamaProvider
+
+            delegate = provider_factory()
+            if (
+                type(delegate) is not LocalLlamaProvider
+                or delegate.backend.identity != policy.local_model_manifest_sha256
+            ):
+                raise CoreConflict("local_model_policy_identity")
+            self.local_backend = delegate.backend
 
     def prepare(self):
         if datetime.now(timezone.utc) >= self.policy.authorization_deadline:
@@ -402,12 +443,16 @@ class ProductionRuntime:
         from citeweave.answer_candidates import bind_validation_policy
 
         bind_validation_policy(workspace, run, policy.answer_validation)
-        from citeweave.source_policy import require_external_model_versions
+        from citeweave.source_policy import require_external_model_versions, require_local_model_versions
 
         # The selected scope can enter the source catalogue/Interpreter request.
         # Refuse restricted source bodies before any external phase is reserved.
         with transaction() as db:
-            require_external_model_versions(db, workspace, request.scope.version_ids)
+            (
+                require_local_model_versions
+                if self.local_backend is not None
+                else require_external_model_versions
+            )(db, workspace, request.scope.version_ids)
         ledger.authorize_run(
             workspace,
             run,
@@ -441,10 +486,14 @@ class ProductionRuntime:
             previous=previous,
             history=history,
         )
-        from citeweave.source_policy import require_external_model_history
+        from citeweave.source_policy import require_external_model_history, require_local_model_history
 
         with transaction() as db:
-            require_external_model_history(db, workspace, history)
+            (
+                require_local_model_history
+                if self.local_backend is not None
+                else require_external_model_history
+            )(db, workspace, history)
         calls = RuntimeCalls(workspace, run, policy, self.accounting, self.provider_factory)
         draft = policy.reviewed_interpretation
         raw = None
@@ -680,6 +729,10 @@ class ProductionGenerator:
 
 def build_runtime(config=None):
     config = config or settings()
+    if config.local_research_manifest is not None:
+        from citeweave.local_research import LocalResearchRuntime
+
+        return LocalResearchRuntime(config.local_research_manifest)
     if (
         not config.conversation_runtime_policy
         or not config.conversation_tokenizer

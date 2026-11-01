@@ -267,6 +267,7 @@ def test_normal_review_keep_is_audited_and_old_request_byte_identical(context, t
 
 def test_agent_fifth_decision_is_not_review_authority():
     service = object.__new__(AgentService)
+    service.local_backend = None
     service.identity_guard = lambda: None
     service.review_authorization = None
     body = dict(max_tokens=1)
@@ -343,6 +344,7 @@ def test_agent_publication_hook_uses_separate_review_and_same_visible_sources(ma
 
 def test_agent_review_wire_bound_rejects_before_database_or_transport():
     service = object.__new__(AgentService)
+    service.local_backend = None
     service.identity_guard = lambda: None
     service.review_authorization = review.AgentReviewAuthorization(
         id=uuid4(),
@@ -371,6 +373,7 @@ def test_normal_review_wire_bound_rejects_before_accounting():
 
     accounting = SimpleNamespace(measure=lambda body: pytest.fail("overflow must reject before accounting"))
     policy = SimpleNamespace(
+        backend="deepseek",
         phases=(PhasePlan(purpose="generation_review", input_tokens=300, output_tokens=4096),),
         context_max_bytes=10,
     )

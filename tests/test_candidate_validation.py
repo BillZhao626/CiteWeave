@@ -32,6 +32,20 @@ def test_quote_or_unknown_expression_cannot_be_silently_rewritten():
     assert assess_candidate("Discuss the rule.", "x * y = 5. [E1]", [citation()]).eligible
 
 
+def test_bold_numeric_results_are_checked_with_offsets_in_the_original_markdown():
+    for emphasis, unit in [("**", ""), ("__", " ms")]:
+        draft = f"The result is 25. 12 + 8 = {emphasis}25{unit}{emphasis}. [E1]"
+        checked = assess_candidate("Compute.", draft, [citation()], allow_arithmetic_correction=True)
+        assert not checked.eligible and checked.text == draft and not checked.corrections
+        issue = next(i for i in checked.issues if i.code == "ARITHMETIC_EQUALITY_FALSE")
+        assert checked.text[issue.start : issue.end] == issue.excerpt
+        assert f"{emphasis}25{unit}{emphasis}" in issue.excerpt
+    correct = "12 + 8 = **20 ms**. [E1]"
+    checked = assess_candidate("Compute.", correct, [citation()])
+    assert checked.eligible and checked.text == correct
+    assert next(c for c in checked.checks if c.name == "general_claim_support").status == "UNKNOWN"
+
+
 def test_false_comparison_and_ambiguous_threshold_denial_are_blocking_but_not_repaired():
     for draft in ["300 > 500. [E1]", "300ms并未超过规定时长。计算得到255ms，300>255。 [E1]"]:
         value = assess_candidate(

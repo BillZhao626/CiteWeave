@@ -1,0 +1,96 @@
+"""Local identity/zero-fee guards; no model generation or fake Human labels."""
+
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from pydantic import ValidationError
+
+from citeweave.conversation_provider import CallAuthorization
+from citeweave.local_model import LocalAccounting, LocalLlamaFunctions, LocalLlamaProvider, LocalModelSpec
+
+
+def authorization(**updates):
+    return CallAuthorization(
+        **dict(
+            dict(
+                id=uuid4(),
+                run_id=uuid4(),
+                purpose="generation",
+                provider="deepseek",
+                model="deepseek-flash",
+                price_revision="deepseek-flash-CNY-2026-09-13",
+                prompt_revision="authored-guard-control",
+                request_hash="a" * 64,
+                input_tokens=100,
+                output_tokens=50,
+                max_yuan=Decimal("0.01"),
+                expires_at=datetime.now(timezone.utc) + timedelta(minutes=1),
+                max_attempts=1,
+            ),
+            **updates,
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        dict(max_yuan=Decimal(0)),
+        dict(model="cw-local-qwen3-4b-q4km"),
+        dict(price_revision="local-inference-zero-provider-fee-v1"),
+    ],
+)
+def test_paid_provider_cannot_acquire_zero_fee_or_local_identity(updates):
+    with pytest.raises(ValidationError):
+        authorization(**updates)
+
+
+def test_local_authorization_requires_all_four_bound_fields_and_single_send():
+    local = dict(
+        provider="llama_cpp_local",
+        model="cw-local-qwen3-4b-q4km",
+        price_revision="local-inference-zero-provider-fee-v1",
+        max_yuan=Decimal(0),
+    )
+    assert authorization(**local).max_yuan == 0
+    for change in [dict(max_attempts=2), dict(max_yuan=Decimal("0.01")), dict(model="deepseek-flash")]:
+        with pytest.raises(ValidationError):
+            authorization(**(local | change))
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://example.org/v1/chat/completions",
+        "http://localhost:18082/v1/chat/completions",
+        "http://127.0.0.1:18082@evil.example/v1/chat/completions",
+        "http://127.0.0.1:18082/v1/chat/completions?upstream=remote",
+    ],
+)
+def test_model_configuration_cannot_select_external_or_ambiguous_destination(endpoint):
+    with pytest.raises(ValidationError):
+        LocalModelSpec(
+            revision="llama-cpp-loopback-v1",
+            endpoint=endpoint,
+            model="cw-local-qwen3-4b-q4km",
+            model_file=Path("authored"),
+            model_sha256="a" * 64,
+            executable=Path("authored.exe"),
+            executable_sha256="b" * 64,
+            process_id=1,
+            process_created_at=1.0,
+            command_sha256="c" * 64,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=1),
+            max_requests=10,
+            context_tokens=8192,
+            max_output_tokens=1024,
+        )
+
+
+@pytest.mark.parametrize("adapter", [LocalAccounting, LocalLlamaFunctions, LocalLlamaProvider])
+def test_arbitrary_client_cannot_claim_verified_local_processing(adapter):
+    with pytest.raises(ValueError, match="verified_local_backend_required"):
+        adapter(object())

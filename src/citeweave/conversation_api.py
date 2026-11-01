@@ -1,6 +1,7 @@
 """Thin public adapter; default runtime is unavailable, durable reads stay usable."""
 
 import logging
+from functools import partial
 from typing import Protocol
 from uuid import UUID
 
@@ -73,9 +74,11 @@ def mount(app, principal, runtime: ConversationalRuntime | None = None):
         idempotency_key: str = Header(min_length=1, max_length=128),
         workspace=Depends(principal),
     ):
-        run, created = core.admit_once(
-            workspace, conversation_id, idempotency_key, body.admission(), runtime.prepare
-        )
+        admission = body.admission()
+        prepare = runtime.prepare
+        if contextual := getattr(runtime, "prepare_for", None):
+            prepare = partial(contextual, workspace, conversation_id, admission)
+        run, created = core.admit_once(workspace, conversation_id, idempotency_key, admission, prepare)
         if created:
             try:
                 runtime.execute(workspace, run)

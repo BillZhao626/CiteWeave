@@ -227,6 +227,11 @@ def decode_math_tree(value):
 
 
 def validate_math_source(entry):
+    from citeweave.equation_source import REPRESENTATION as EQUATION_REPRESENTATION
+    from citeweave.equation_source import validate_equation_source
+
+    if entry.get("representation") == EQUATION_REPRESENTATION:
+        return validate_equation_source(entry)
     if (
         entry.get("representation") != REPRESENTATION
         or digest(entry["source_expression"]) != entry["serialized_representation_sha256"]

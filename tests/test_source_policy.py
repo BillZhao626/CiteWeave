@@ -58,6 +58,37 @@ def test_omitted_malformed_or_restricted_native_policy_is_not_permission(profile
     assert not external_model_allowed(profile)
 
 
+@pytest.mark.parametrize("profile", [None, [], {"source_policy": {}}, {"provider_outbound": False}])
+def test_local_generation_cannot_infer_permission_from_malformed_or_missing_policy(profile):
+    from citeweave.source_policy import require_local_model_versions
+
+    identity = uuid4()
+    with pytest.raises(CoreConflict, match="source_local_model_not_authorized"):
+        require_local_model_versions(
+            Session([SimpleNamespace(id=identity, profile=profile)]), uuid4(), [identity]
+        )
+
+
+def test_local_only_source_stays_denied_to_external_generation():
+    from citeweave.source_policy import require_local_model_versions
+
+    identity = uuid4()
+    db = Session(
+        [
+            SimpleNamespace(
+                id=identity,
+                profile={
+                    "source_policy": {"local_processing": True, "external_model_body": False},
+                    "provider_outbound": False,
+                },
+            )
+        ]
+    )
+    require_local_model_versions(db, uuid4(), [identity])
+    with pytest.raises(CoreConflict, match="source_external_model_not_authorized"):
+        require_external_model_versions(db, uuid4(), [identity])
+
+
 class Session:
     def __init__(self, versions):
         self.versions = versions

@@ -45,7 +45,10 @@ def verify_closure_trace(raw):
                     from citeweave.evaluation.foundation.required_observation import RequiredObservation
 
                     options = {}
-                    if budget.get("source_acquisition_contract") == "shared-source-acquisition-v1":
+                    if budget.get("source_acquisition_contract") in {
+                        "shared-source-acquisition-v1",
+                        "shared-source-acquisition-v2",
+                    }:
                         from citeweave.agent_source_acquisition import SourceAcquisitionTools
 
                         options["tools_factory"] = SourceAcquisitionTools

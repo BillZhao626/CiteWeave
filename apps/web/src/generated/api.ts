@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/runtime-capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runtime Capabilities */
+        get: operations["runtime_capabilities_v1_runtime_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent-runs": {
         parameters: {
             query?: never;
@@ -2081,6 +2098,43 @@ export interface components {
              */
             measurement: "db_timestamp_difference" | "local_monotonic" | "not_recorded";
         };
+        /** EquationNativeMathSourceView */
+        EquationNativeMathSourceView: {
+            /**
+             * Representation
+             * @constant
+             */
+            representation: "EQUATION_NATIVE_MATHML_EXPRESSION_V1";
+            /** Native Path */
+            native_path: string;
+            /** Source Unit Path */
+            source_unit_path: string;
+            /** Expression Start */
+            expression_start: number;
+            /** Expression End */
+            expression_end: number;
+            /** Source Expression */
+            source_expression: string;
+            /** Expression Sha256 */
+            expression_sha256: string;
+            /** Source Tree */
+            source_tree: {
+                [key: string]: unknown;
+            };
+            /** Tree Sha256 */
+            tree_sha256: string;
+            /** Quote Covers Complete Expression */
+            quote_covers_complete_expression: boolean;
+            /**
+             * Semantic Completeness
+             * @constant
+             */
+            semantic_completeness: "NOT_ESTABLISHED_BY_SOURCE_REPRESENTATION";
+            /** Conversion */
+            conversion: {
+                [key: string]: unknown;
+            };
+        };
         /** EvalCase */
         EvalCase: {
             /**
@@ -2828,9 +2882,9 @@ export interface components {
              * Representation
              * @enum {string}
              */
-            representation: "LITERAL_NATIVE_SOURCE_TEXT" | "OMML_SOURCE_TREE_JSON" | "OMML_SOURCE_TREE_EXPRESSION_V1";
+            representation: "LITERAL_NATIVE_SOURCE_TEXT" | "OMML_SOURCE_TREE_JSON" | "OMML_SOURCE_TREE_EXPRESSION_V1" | "MIXED_NATIVE_MATH_SOURCE_V1";
             /** Math Sources */
-            math_sources?: components["schemas"]["NativeMathSourceView"][];
+            math_sources?: (components["schemas"]["NativeMathSourceView"] | components["schemas"]["EquationNativeMathSourceView"])[];
             /** Representation Complete */
             representation_complete: boolean;
             /** Coverage Gaps */
@@ -3826,6 +3880,32 @@ export interface components {
             /** Error Code */
             error_code: string | null;
         };
+        /** RuntimeCapabilities */
+        RuntimeCapabilities: {
+            /**
+             * Conversation
+             * @enum {string}
+             */
+            conversation: "LOCAL_RESEARCH" | "CONFIGURED" | "UNAVAILABLE";
+            /**
+             * Agent
+             * @enum {string}
+             */
+            agent: "LOCAL_RESEARCH" | "CONFIGURED" | "UNAVAILABLE";
+            /** Model Label */
+            model_label?: string | null;
+            /**
+             * Word Ingestion Profile
+             * @enum {string}
+             */
+            word_ingestion_profile: "docx-structure-v2" | "docx-structure-v3";
+            /**
+             * Semantic Certification
+             * @default NOT_CERTIFIED
+             * @constant
+             */
+            semantic_certification: "NOT_CERTIFIED";
+        };
         /** Scope */
         Scope: {
             /**
@@ -4486,6 +4566,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runtime_capabilities_v1_runtime_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeCapabilities"];
                 };
             };
         };

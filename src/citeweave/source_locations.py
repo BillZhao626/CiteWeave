@@ -12,6 +12,7 @@ NATIVE_REVISIONS = frozenset(
         "native-ooxml-source-locators-v1",
         "native-ooxml-source-locators-v2-segmented",
         "native-ooxml-source-locators-v3-local-property-definitions",
+        "native-ooxml-source-locators-v4-equation-native-v1",
     }
 )
 

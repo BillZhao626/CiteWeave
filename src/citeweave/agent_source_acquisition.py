@@ -70,7 +70,7 @@ def location_selection(catalogue, scope, alias, query):
 
 class SourceAcquisitionTools(RequiredEvidenceClosureTools):
     citations: dict[str, Citation]
-    tool_revision = "shared-source-acquisition-v1"
+    tool_revision = "shared-source-acquisition-v2"
     acquisition_revision = "published-locator-and-required-read-v1"
     read_tools = frozenset({"read_evidence_span", "read_source_location"})
     recoverable_tool_errors = frozenset(
@@ -215,6 +215,9 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
             except (CoreConflict, HTTPException) as exc:
                 self.citations = remembered_before
                 code = str(exc)
+                unobserved_selector = (
+                    isinstance(exc, CoreConflict) and code == "agent_source_alias_unobserved"
+                )
                 recoverable = code in {
                     "agent_context_atom_bound",
                     "agent_context_token_bound",
@@ -225,9 +228,17 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
                 result = ToolResult(
                     call_id=call["id"],
                     tool=name,
-                    status="ERROR" if recoverable else "DENIED",
-                    validation="source_unit_not_admitted" if recoverable else "scope_rejected",
-                    error_code=code if recoverable else "tool_scope_denied",
+                    status="INVALID_ARGUMENT"
+                    if unobserved_selector
+                    else "ERROR"
+                    if recoverable
+                    else "DENIED",
+                    validation="selector_not_observed"
+                    if unobserved_selector
+                    else "source_unit_not_admitted"
+                    if recoverable
+                    else "scope_rejected",
+                    error_code=code if unobserved_selector or recoverable else "tool_scope_denied",
                 )
             except TimeoutError:
                 self.citations = remembered_before

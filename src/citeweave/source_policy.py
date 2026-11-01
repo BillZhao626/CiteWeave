@@ -17,6 +17,7 @@ def public_source_policy_code(error):
     if isinstance(error, CoreConflict) and str(error) in {
         "source_external_model_not_authorized",
         "source_external_model_scope_invalid",
+        "source_local_model_not_authorized",
     }:
         return str(error)
     return None
@@ -67,3 +68,43 @@ def require_external_model_history(db, workspace, history):
     }
     versions.update(version for entry in history.state_projection for version in entry.scope.version_ids)
     require_external_model_versions(db, workspace, versions)
+
+
+def require_local_model_versions(db, workspace, version_ids):
+    """Local processing still requires current workspace/source authorization."""
+    try:
+        expected = {UUID(str(value)) for value in version_ids}
+    except (TypeError, ValueError, AttributeError):
+        raise CoreConflict("source_external_model_scope_invalid") from None
+    if not expected:
+        return
+    versions = list(
+        db.scalars(
+            select(VersionRow)
+            .join(KnowledgeBaseRow, VersionRow.kb_id == KnowledgeBaseRow.id)
+            .where(VersionRow.id.in_(expected), KnowledgeBaseRow.workspace_id == workspace)
+        )
+    )
+    if {v.id for v in versions} != expected:
+        raise CoreConflict("source_external_model_scope_invalid")
+    for version in versions:
+        if not isinstance(version.profile, dict):
+            raise CoreConflict("source_local_model_not_authorized")
+        policy = version.profile.get("source_policy")
+        if policy is not None:
+            allowed = isinstance(policy, dict) and policy.get("local_processing") is True
+        else:
+            allowed = external_model_allowed(version.profile)
+        if not allowed:
+            raise CoreConflict("source_local_model_not_authorized")
+
+
+def require_local_model_history(db, workspace, history):
+    versions = {
+        version
+        for group in (*history.selected, *history.candidates)
+        for source in group.sources
+        for version in source.request.scope.version_ids
+    }
+    versions.update(version for entry in history.state_projection for version in entry.scope.version_ids)
+    require_local_model_versions(db, workspace, versions)

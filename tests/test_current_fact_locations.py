@@ -94,6 +94,33 @@ def test_no_put_does_not_touch_unreferenced_current_facts_or_other_mentions():
     assert normalize_current_fact_locations(raw, "RFC 9293", enabled=True) == (raw, ())
 
 
+def test_v2_recovers_unwritten_unique_current_fact_without_creating_a_state_write():
+    # Shape observed in the real fact-return failure; the version fact was not put.
+    value = wire("TCP零窗口探测", 0)
+    value["facts"].append(
+        {"kind": "version", "value": "RFC 9293", "origin": {"type": "current", "occurrence": 1}}
+    )
+    question = "请将“TCP零窗口探测”记为本会话主题，后续只用RFC 9293。"
+    raw = json.dumps(value, ensure_ascii=False)
+    effective, audits = normalize_current_fact_locations(raw, question, enabled=True, include_unwritten=True)
+    expected = copy.deepcopy(value)
+    expected["facts"][1]["origin"]["occurrence"] = 0
+    assert json.loads(effective) == expected
+    assert json.loads(raw) == value and json.loads(effective)["put"] == value["put"]
+    assert len(audits) == 1 and audits[0].revision == "unique-current-fact-location-v2"
+    assert audits[0].path == "/facts/1/origin/occurrence"
+    with pytest.raises(CoreConflict, match="format_quote_occurrence"):
+        quote_span(question, "RFC 9293", 1)
+
+
+@pytest.mark.parametrize("question", ["RFC 9293 RFC 9293", "No such source"])
+def test_v2_does_not_guess_between_repeated_or_absent_unwritten_facts(question):
+    value = wire()
+    value["put"] = []
+    raw = json.dumps(value)
+    assert normalize_current_fact_locations(raw, question, enabled=True, include_unwritten=True) == (raw, ())
+
+
 def test_referenced_current_fact_does_not_change_unreferenced_current_fact():
     value = wire()
     value["facts"].append(copy.deepcopy(value["facts"][0]))

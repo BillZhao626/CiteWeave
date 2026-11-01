@@ -63,6 +63,29 @@
         }
       }
     },
+    "/v1/runtime-capabilities": {
+      "get": {
+        "summary": "Runtime Capabilities",
+        "operationId": "runtime_capabilities_v1_runtime_capabilities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeCapabilities"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/agent-runs": {
       "post": {
         "summary": "Start Agent",
@@ -640,7 +663,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[12]|xlsx-structure-v1|local-review-pdf-v1)$",
+              "pattern": "^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[123]|xlsx-structure-v1|local-review-pdf-v1)$",
               "default": "pdf-glyph160-e5small-bm25-rrf60-bgev2-v1",
               "title": "Ingestion Profile"
             }
@@ -6087,6 +6110,83 @@
         ],
         "title": "Duration"
       },
+      "EquationNativeMathSourceView": {
+        "properties": {
+          "representation": {
+            "type": "string",
+            "const": "EQUATION_NATIVE_MATHML_EXPRESSION_V1",
+            "title": "Representation"
+          },
+          "native_path": {
+            "type": "string",
+            "title": "Native Path"
+          },
+          "source_unit_path": {
+            "type": "string",
+            "title": "Source Unit Path"
+          },
+          "expression_start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expression Start"
+          },
+          "expression_end": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Expression End"
+          },
+          "source_expression": {
+            "type": "string",
+            "title": "Source Expression"
+          },
+          "expression_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expression Sha256"
+          },
+          "source_tree": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Source Tree"
+          },
+          "tree_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Tree Sha256"
+          },
+          "quote_covers_complete_expression": {
+            "type": "boolean",
+            "title": "Quote Covers Complete Expression"
+          },
+          "semantic_completeness": {
+            "type": "string",
+            "const": "NOT_ESTABLISHED_BY_SOURCE_REPRESENTATION",
+            "title": "Semantic Completeness"
+          },
+          "conversion": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Conversion"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "representation",
+          "native_path",
+          "source_unit_path",
+          "expression_start",
+          "expression_end",
+          "source_expression",
+          "expression_sha256",
+          "source_tree",
+          "tree_sha256",
+          "quote_covers_complete_expression",
+          "semantic_completeness",
+          "conversion"
+        ],
+        "title": "EquationNativeMathSourceView"
+      },
       "EvalCase": {
         "properties": {
           "eval_run_id": {
@@ -7828,13 +7928,21 @@
             "enum": [
               "LITERAL_NATIVE_SOURCE_TEXT",
               "OMML_SOURCE_TREE_JSON",
-              "OMML_SOURCE_TREE_EXPRESSION_V1"
+              "OMML_SOURCE_TREE_EXPRESSION_V1",
+              "MIXED_NATIVE_MATH_SOURCE_V1"
             ],
             "title": "Representation"
           },
           "math_sources": {
             "items": {
-              "$ref": "#/components/schemas/NativeMathSourceView"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NativeMathSourceView"
+                },
+                {
+                  "$ref": "#/components/schemas/EquationNativeMathSourceView"
+                }
+              ]
             },
             "type": "array",
             "title": "Math Sources"
@@ -10672,6 +10780,60 @@
           "error_code"
         ],
         "title": "RunSummary"
+      },
+      "RuntimeCapabilities": {
+        "properties": {
+          "conversation": {
+            "type": "string",
+            "enum": [
+              "LOCAL_RESEARCH",
+              "CONFIGURED",
+              "UNAVAILABLE"
+            ],
+            "title": "Conversation"
+          },
+          "agent": {
+            "type": "string",
+            "enum": [
+              "LOCAL_RESEARCH",
+              "CONFIGURED",
+              "UNAVAILABLE"
+            ],
+            "title": "Agent"
+          },
+          "model_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Label"
+          },
+          "word_ingestion_profile": {
+            "type": "string",
+            "enum": [
+              "docx-structure-v2",
+              "docx-structure-v3"
+            ],
+            "title": "Word Ingestion Profile"
+          },
+          "semantic_certification": {
+            "type": "string",
+            "const": "NOT_CERTIFIED",
+            "title": "Semantic Certification",
+            "default": "NOT_CERTIFIED"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation",
+          "agent",
+          "word_ingestion_profile"
+        ],
+        "title": "RuntimeCapabilities"
       },
       "Scope": {
         "properties": {

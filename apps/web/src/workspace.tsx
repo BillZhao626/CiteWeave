@@ -46,6 +46,10 @@ export function KnowledgeWorkspace() {
 }
 
 function Workspace({ id }: { id: string }) {
+  const capabilities = useQuery({
+    queryKey: ["runtime-capabilities"],
+    queryFn: async () => unwrap(await api.GET("/v1/runtime-capabilities")),
+  });
   const [params, setParams] = useSearchParams();
   const surface =
     params.get("ask") === "agent"
@@ -163,7 +167,7 @@ function Workspace({ id }: { id: string }) {
               ? {
                   ingestion_profile:
                     extension === "docx"
-                      ? ("docx-structure-v2" as const)
+                      ? (capabilities.data?.word_ingestion_profile ?? "docx-structure-v2")
                       : ("xlsx-structure-v1" as const),
                 }
               : localPdf
@@ -307,10 +311,17 @@ function Workspace({ id }: { id: string }) {
           }}
         >
           <option value="conversation">会话 · 多轮证据问答</option>
-          <option value="single">单轮 · 文档问答</option>
+          <option value="single">旧单轮 · 兼容问答</option>
           <option value="agent">Agent · 只读工具问答</option>
         </select>
       </label>
+      {capabilities.data?.model_label && (
+        <p className="source-note">
+          {surface === "single"
+            ? "旧单轮保留兼容行为。本地研究模型用于会话和 Agent。"
+            : `${capabilities.data.model_label}；回答与公式仍需按原文核查。`}
+        </p>
+      )}
       {(kb.error || docs.error) && (
         <p className="error" role="alert">
           {message(kb.error || docs.error)}

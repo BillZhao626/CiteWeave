@@ -76,16 +76,24 @@ export function NativeEvidence({ citation }: { citation: Citation }) {
                   : "当前引用只覆盖公式片段；下面另行展示同一来源中的完整结构，不改变原引用范围。"}
               </p>
               <p>
-                分子、分母、上下标及原字符按原结构保留；重复属性在此公式内定义并引用。
-                这是 Office 源结构，不代表已完成公式解释、计算或语义支持审核。
+                {source.representation === "EQUATION_NATIVE_MATHML_EXPRESSION_V1"
+                  ? "这是原始嵌入公式对象经本地格式解码为 MathML 的源表示，保留分组和上下标角色。"
+                  : "分子、分母、上下标及原字符按原结构保留；重复属性在此公式内定义并引用。"}
+                源表示不代表已完成公式解释、计算或语义支持审核。
               </p>
               <pre className="native-math-source">
                 {source.source_expression}
               </pre>
               <details>
-                <summary>完整 OMML 树与原属性</summary>
+                <summary>原始 Office 树与属性</summary>
                 <pre>{JSON.stringify(source.source_tree, null, 2)}</pre>
               </details>
+              {source.representation === "EQUATION_NATIVE_MATHML_EXPRESSION_V1" && (
+                <details>
+                  <summary>嵌入对象、转换方法与哈希</summary>
+                  <pre>{JSON.stringify(source.conversion, null, 2)}</pre>
+                </details>
+              )}
               <p>源表达式 SHA256 {source.expression_sha256}</p>
               <p>完整树 SHA256 {source.tree_sha256}</p>
             </details>

@@ -62,7 +62,8 @@ def load_navigation_catalogue(workspace, scope):
             eligible = []
             for node in rows:
                 if (
-                    node.kind not in {"section", "clause", "annex"}
+                    node.kind
+                    not in {"section", "clause", "annex", "native_section", "native_sheet", "native_part"}
                     or node.confidence != "VERIFIED_RULE"
                     or not node.content_ids
                 ):

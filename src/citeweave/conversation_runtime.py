@@ -85,6 +85,7 @@ class RuntimePolicy(DurableDTO):
     # Absent one, use the existing Interpreter seam through the paid gateway.
     reviewed_interpretation: InterpretationDraft | None = None
     history_query: HistoryQuery | None = None
+    answer_validation: str = Field(default="legacy", pattern="^(legacy|bounded-source-validation-v1)$")
 
 
 def generation_messages(context, prompt):
@@ -242,6 +243,33 @@ class RuntimeCalls:
             citation_presentation=citation_presentation,
         )
 
+    def validate_native_candidate(self, context, text):
+        from citeweave.answer_candidates import save_candidate_validation
+        from citeweave.candidate_validation import assess_candidate
+
+        checked = assess_candidate(
+            context.original_question, text, context.evidence.citations, allow_arithmetic_correction=True
+        )
+        identity = save_candidate_validation(
+            self.workspace,
+            "conversation",
+            self.run.id,
+            owner=self.run.owner,
+            fence=self.run.fence,
+            assessment=checked,
+        )
+        record_context_budget(
+            stage="candidate_validation",
+            validation_id=str(identity),
+            candidate_sha256=checked.candidate_sha256,
+            eligible=checked.eligible,
+            checks=[c.model_dump(mode="json") for c in checked.checks],
+            issues=[i.model_dump(mode="json") for i in checked.issues],
+            corrections=list(checked.corrections),
+            semantic_support=checked.semantic_support,
+        )
+        return checked
+
     async def _send(self, phase, body):
         from contextlib import aclosing
 
@@ -371,6 +399,9 @@ class ProductionRuntime:
             or request != policy.request
         ):
             raise CoreConflict("runtime_request_not_authorized")
+        from citeweave.answer_candidates import bind_validation_policy
+
+        bind_validation_policy(workspace, run, policy.answer_validation)
         from citeweave.source_policy import require_external_model_versions
 
         # The selected scope can enter the source catalogue/Interpreter request.
@@ -494,6 +525,10 @@ class ProductionGenerator:
         self.calls = calls
 
     def generate(self, context):
+        bounded_validation = (
+            getattr(getattr(self.calls, "policy", None), "answer_validation", "legacy")
+            == "bounded-source-validation-v1"
+        )
         name = settings().telecom_answer_prompt
         presentation = settings().conversation_citation_presentation
         recover_presentation = presentation in {
@@ -552,6 +587,12 @@ class ProductionGenerator:
                 value,
                 citation_presentation=presentation if recover_presentation else None,
             )
+        if bounded_validation:
+            assessment = self.calls.validate_native_candidate(context, value)
+            if not assessment.eligible:
+                raise CoreConflict("candidate_validation_blocked")
+            value = assessment.text
+            selected = validate_citations(value, context.evidence.citations)
         version = name + ":" + hashlib.sha256(prompt.encode()).hexdigest()[:16]
         usage = receipt.usage.model_dump(exclude_none=True) if receipt.usage else None
         if any(
@@ -591,29 +632,43 @@ class ProductionGenerator:
                 dict(raw_response=reviewed, receipt=review_receipt.model_dump(mode="json")),
             )
             try:
-                checked = bind_review(
-                    reviewed,
-                    question=context.original_question,
-                    draft=value,
-                    citations=tuple(context.evidence.citations),
-                )
+                if bounded_validation:
+                    from citeweave.candidate_validation import advisory_review
+
+                    advisory = advisory_review(reviewed)
+                    write_review_audit(
+                        context.run_id,
+                        "validation",
+                        dict(accepted=False, advisory_only=True, native_eligible=True, **advisory),
+                    )
+                    checked = None
+                else:
+                    checked = bind_review(
+                        reviewed,
+                        question=context.original_question,
+                        draft=value,
+                        citations=tuple(context.evidence.citations),
+                    )
             except ValueError as exc:
                 write_review_audit(context.run_id, "validation", dict(accepted=False, error_code=str(exc)))
                 raise CoreConflict(str(exc)) from None
-            write_review_audit(
-                context.run_id,
-                "validation",
-                dict(accepted=True, limitations=list(checked.limitations), **checked.proof),
-            )
-            record_context_budget(
-                stage="generation_review",
-                accepted=True,
-                limitations=list(checked.limitations),
-                **checked.proof,
-            )
-            value, selected = checked.text, checked.citations
+            if checked is not None:
+                write_review_audit(
+                    context.run_id,
+                    "validation",
+                    dict(accepted=True, limitations=list(checked.limitations), **checked.proof),
+                )
+                record_context_budget(
+                    stage="generation_review",
+                    accepted=True,
+                    limitations=list(checked.limitations),
+                    **checked.proof,
+                )
+                value, selected = checked.text, checked.citations
             version += "+" + review_revision()
             usage = summed_usage(receipt.usage, review_receipt.usage)
+        if bounded_validation:
+            version += "+bounded-source-validation-v1"
         return Answer(
             run_id=context.run_id,
             text=value,

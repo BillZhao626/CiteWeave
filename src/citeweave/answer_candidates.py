@@ -9,8 +9,13 @@ from fastapi import Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from citeweave.answer_candidate_models import NativeCandidateRow
+from citeweave.answer_candidate_models import (
+    CandidateValidationRow,
+    NativeCandidateRow,
+    RunValidationPolicyRow,
+)
 from citeweave.answering import citation_for, validate_citations
+from citeweave.candidate_validation import CandidateAssessment, assess_candidate
 from citeweave.catalog import fingerprint
 from citeweave.conversation_contract import Admission, CoreConflict, DurableDTO, Scope, require_owner
 from citeweave.db import transaction
@@ -54,6 +59,7 @@ class NativeCandidateView(DurableDTO):
     citation_status: Literal["BOUND_LABELS_ONLY", "NO_LABELS", "INVALID_LABELS"]
     publication: Literal["DIAGNOSTIC_ONLY_NOT_FINAL"] = "DIAGNOSTIC_ONLY_NOT_FINAL"
     semantic_support: Literal["NOT_ASSESSED"] = "NOT_ASSESSED"
+    validations: tuple[CandidateAssessment, ...] = ()
 
 
 class NativeCandidateReadback(DurableDTO):
@@ -298,9 +304,104 @@ def read_native_candidate(workspace, origin: Origin, run_id):
                 raw_output_sha256=payload.raw_output_sha256,
                 candidate_sha256=payload.candidate_sha256,
                 representation=payload.representation,
+                validations=read_candidate_validations(db, row, payload),
             )
         return NativeCandidateReadback(
             run_id=run_id, origin=origin, run_status=parent.status, candidate=candidate
+        )
+
+
+def read_candidate_validations(db, native, payload):
+    result = []
+    for row in db.scalars(
+        select(CandidateValidationRow)
+        .where(CandidateValidationRow.candidate_id == native.id)
+        .order_by(CandidateValidationRow.created_at)
+    ):
+        assessment = CandidateAssessment.model_validate(row.payload)
+        if (
+            fingerprint(row.payload) != row.payload_sha256
+            or assessment.text != row.text
+            or assessment.original_sha256 != payload.candidate_sha256
+            or assessment.candidate_sha256 != text_hash(row.text)
+        ):
+            raise CoreConflict("candidate_validation_receipt_identity")
+        expected = assess_candidate(
+            payload.original_question,
+            native.candidate_text,
+            payload.visible_citations,
+            allow_arithmetic_correction=bool(assessment.corrections),
+        )
+        if assessment != expected:
+            raise CoreConflict("candidate_validation_receipt_replay")
+        result.append(assessment)
+    return tuple(result)
+
+
+def save_candidate_validation(workspace, origin, run_id, *, owner, assessment, fence=None):
+    """Persist only a reproducible assessment of this Run's actual native receipt."""
+    with transaction() as db:
+        _parent(db, workspace, origin, run_id)
+        field = (
+            NativeCandidateRow.conversation_run_id
+            if origin == "conversation"
+            else NativeCandidateRow.agent_run_id
+        )
+        native = db.scalar(
+            select(NativeCandidateRow).where(field == run_id, NativeCandidateRow.workspace_id == workspace)
+        )
+        if native is None:
+            raise CoreConflict("candidate_validation_native_missing")
+        payload = _payload(native)
+        _visible(db, workspace, payload.scope, payload.visible_citations)
+        expected = assess_candidate(
+            payload.original_question,
+            native.candidate_text,
+            payload.visible_citations,
+            allow_arithmetic_correction=bool(assessment.corrections),
+        )
+        if assessment != expected:
+            raise CoreConflict("candidate_validation_not_reproducible")
+        identity = uuid5(native.id, assessment.revision)
+        value = assessment.model_dump(mode="json")
+        digest = fingerprint(value)
+        old = db.get(CandidateValidationRow, identity)
+        if old is not None:
+            if old.payload_sha256 != digest or old.payload != value:
+                raise CoreConflict("candidate_validation_identity_conflict")
+            return identity
+        _parent(db, workspace, origin, run_id, active=True, owner=owner, fence=fence)
+        db.add(
+            CandidateValidationRow(
+                id=identity,
+                candidate_id=native.id,
+                revision=assessment.revision,
+                owner=owner,
+                fence=fence,
+                native_sha256=payload.candidate_sha256,
+                text=assessment.text,
+                payload=value,
+                payload_sha256=digest,
+            )
+        )
+        return identity
+
+
+def bind_validation_policy(workspace, run, revision):
+    """Declare checks before generation; no budget, retry or publication grant."""
+    if revision == "legacy":
+        return
+    with transaction() as db:
+        _parent(db, workspace, "conversation", run.id, active=True, owner=run.owner, fence=run.fence)
+        old = db.get(RunValidationPolicyRow, run.id)
+        if old is not None:
+            if (old.revision, old.owner, old.fence) != (revision, run.owner, run.fence):
+                raise CoreConflict("run_validation_policy_conflict")
+            return
+        db.add(
+            RunValidationPolicyRow(
+                conversation_run_id=run.id, revision=revision, owner=run.owner, fence=run.fence
+            )
         )
 
 

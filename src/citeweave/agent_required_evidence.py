@@ -62,6 +62,7 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
     """Separate candidate. Existing tools and four-decision/six-call budgets only."""
 
     registry = REGISTRY
+    read_tools = frozenset({"read_evidence_span"})
     # Binding metadata stays v2; the changed acquisition policy has a distinct
     # candidate configuration identity from the actual A3 run.
     tool_revision = "source-bound-required-evidence-v3"
@@ -191,7 +192,7 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
         for receipt in self.receipts:
             result = receipt["result"]
             need = result["data"].get("evidence_need")
-            if result["status"] != "OK" or result["tool"] != "read_evidence_span" or not need:
+            if result["status"] != "OK" or result["tool"] not in self.read_tools or not need:
                 continue
             labels = groups.setdefault(need["id"], [])
             for row in result["data"].get("evidence", []):
@@ -220,7 +221,7 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
             reads = [
                 r["result"]
                 for r in self.receipts
-                if r["result"]["tool"] == "read_evidence_span"
+                if r["result"]["tool"] in self.read_tools
                 and r["result"]["status"] == "OK"
                 and r["result"]["data"].get("evidence_need", {}).get("id") == need["id"]
             ]
@@ -297,7 +298,7 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
         read_atoms: dict[str, set[str]] = {}
         for receipt in self.receipts:
             result = receipt["result"]
-            if result["status"] != "OK" or result["tool"] != "read_evidence_span":
+            if result["status"] != "OK" or result["tool"] not in self.read_tools:
                 continue
             for row in result["data"].get("evidence", []):
                 read_atoms.setdefault(row["document_version_id"], set()).add(row["evidence_id"])

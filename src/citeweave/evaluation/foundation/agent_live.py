@@ -15,6 +15,10 @@ def ref(identity, value):
 
 
 def verify_trace(raw):
+    if any(e["kind"] == "candidate_validation" for e in raw["trace"]):
+        from citeweave.evaluation.foundation.candidate_observation import verify_candidate_trace
+
+        return verify_candidate_trace(raw, verify_trace)
     if any(e["kind"].startswith("answer_review_") for e in raw["trace"]):
         from citeweave.grounded_answer_review import verify_agent_review_trace
 
@@ -217,6 +221,13 @@ def evaluate(raw, *, task_id, source_refs, elapsed_ms):
 
     if any(e["kind"] == "model_request" and e["body"]["tools"] == research_schemas() for e in view.trace):
         registry, catalogue = RESEARCH_REGISTRY, research_schemas()
+    from citeweave.agent_source_acquisition import SourceAcquisitionTools
+
+    if any(
+        e["kind"] == "model_request" and e["body"].get("tools") == SourceAcquisitionTools.schemas()
+        for e in view.trace
+    ):
+        registry, catalogue = SourceAcquisitionTools.registry, SourceAcquisitionTools.schemas()
     task = Task(
         id=task_id,
         family_id=task_id,

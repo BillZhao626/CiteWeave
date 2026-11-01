@@ -76,6 +76,28 @@ def physical_units(parent, row, atoms, *, hanging_lists=False):
         raise ValueError("explicit_hanging_list_geometry")
     if parent.confidence not in {"VERIFIED_RULE", "FALLBACK_PAGE"}:
         return []
+    # Native sources have canonical paragraph/cell positions, not PDF lines.
+    # Reuse their sealed block membership; never enter the page-break heuristic.
+    from citeweave.source_locations import NATIVE_REVISIONS, native_span_location
+
+    native = [
+        e
+        for e in parent.content_ids
+        if e in atoms and atoms[e].evidence.get("normalizer_revision") in NATIVE_REVISIONS
+    ]
+    if native:
+        if len(native) != len(parent.content_ids):
+            raise ValueError("navigation_native_membership_mixed")
+        groups = []
+        previous = None
+        for eid in parent.content_ids:
+            location = native_span_location(SimpleNamespace(**atoms[eid].evidence))
+            key = (location["part"], location["block_id"])
+            if key != previous:
+                groups.append([])
+            groups[-1].append(eid)
+            previous = key
+        return groups
     groups: list[list[str]] = []
     group: list[str] = []
     for ordinal, eid in enumerate(parent.content_ids):

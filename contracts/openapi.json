@@ -285,6 +285,59 @@
         }
       }
     },
+    "/v1/evaluation-workspace/quality-batches/{batch_id}/tasks/{task_id}/stage-observations": {
+      "get": {
+        "summary": "Evaluation Quality Stages",
+        "operationId": "evaluation_quality_stages_v1_evaluation_workspace_quality_batches__batch_id__tasks__task_id__stage_observations_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityStageFacts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "summary": "Live",
@@ -4053,6 +4106,158 @@
         "title": "CampaignView",
         "description": "Projection of a distinct execution manifest, never a second execution authority."
       },
+      "CandidateAssessment": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "const": "bounded-source-validation-v1",
+            "title": "Revision",
+            "default": "bounded-source-validation-v1"
+          },
+          "original_sha256": {
+            "type": "string",
+            "title": "Original Sha256"
+          },
+          "candidate_sha256": {
+            "type": "string",
+            "title": "Candidate Sha256"
+          },
+          "question_sha256": {
+            "type": "string",
+            "title": "Question Sha256"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateCheck"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "corrections": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Corrections",
+            "default": []
+          },
+          "eligible": {
+            "type": "boolean",
+            "title": "Eligible"
+          },
+          "semantic_support": {
+            "type": "string",
+            "const": "NOT_CERTIFIED",
+            "title": "Semantic Support",
+            "default": "NOT_CERTIFIED"
+          },
+          "review_role": {
+            "type": "string",
+            "const": "ADVISORY_NO_EDIT_OR_PUBLICATION_AUTHORITY",
+            "title": "Review Role",
+            "default": "ADVISORY_NO_EDIT_OR_PUBLICATION_AUTHORITY"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "original_sha256",
+          "candidate_sha256",
+          "question_sha256",
+          "text",
+          "checks",
+          "issues",
+          "eligible"
+        ],
+        "title": "CandidateAssessment"
+      },
+      "CandidateCheck": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL",
+              "NOT_APPLICABLE",
+              "UNKNOWN"
+            ],
+            "title": "Status"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "detail"
+        ],
+        "title": "CandidateCheck"
+      },
+      "CandidateIssue": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "BLOCKING",
+              "REVIEW_REQUIRED"
+            ],
+            "title": "Severity"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "excerpt",
+          "basis",
+          "start",
+          "end"
+        ],
+        "title": "CandidateIssue"
+      },
       "CaseRuntime": {
         "properties": {
           "phases": {
@@ -7509,6 +7714,14 @@
             "const": "NOT_ASSESSED",
             "title": "Semantic Support",
             "default": "NOT_ASSESSED"
+          },
+          "validations": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateAssessment"
+            },
+            "type": "array",
+            "title": "Validations",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -9255,6 +9468,115 @@
           "sha256"
         ],
         "title": "QualityEvidenceView"
+      },
+      "QualityStageFacts": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "const": "actual-stage-observations-v1",
+            "title": "Revision",
+            "default": "actual-stage-observations-v1"
+          },
+          "batch_id": {
+            "type": "string",
+            "title": "Batch Id"
+          },
+          "task_id": {
+            "type": "string",
+            "title": "Task Id"
+          },
+          "has_final_answer": {
+            "type": "boolean",
+            "title": "Has Final Answer"
+          },
+          "tool_outcomes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Tool Outcomes"
+          },
+          "observed_atom_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Atom Count"
+          },
+          "final_visible_atom_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Visible Atom Count"
+          },
+          "observed_not_retained_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Not Retained Count"
+          },
+          "review_draft_matches_actual_final": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Draft Matches Actual Final"
+          },
+          "finite_checks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Finite Checks"
+          },
+          "supporting_trace_hashes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supporting Trace Hashes"
+          },
+          "semantic_error_stage": {
+            "type": "string",
+            "const": "UNKNOWN_REQUIRES_CLAIM_AND_SOURCE_REVIEW",
+            "title": "Semantic Error Stage",
+            "default": "UNKNOWN_REQUIRES_CLAIM_AND_SOURCE_REVIEW"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "batch_id",
+          "task_id",
+          "has_final_answer",
+          "tool_outcomes",
+          "observed_atom_count",
+          "final_visible_atom_count",
+          "observed_not_retained_count",
+          "review_draft_matches_actual_final",
+          "finite_checks",
+          "supporting_trace_hashes"
+        ],
+        "title": "QualityStageFacts"
       },
       "QualityTaskDetail": {
         "properties": {

@@ -337,6 +337,23 @@ def verify_agent_review_trace(raw, native_verifier):
         raise ValueError("review_raw_wire_identity")
     validations = [e for e in view.trace if e["kind"] == "answer_review_validation"]
     if view.status == "COMPLETED":
+        if len(validations) == 1 and validations[0].get("advisory_only"):
+            from citeweave.candidate_validation import REVISION as CHECK_REVISION
+            from citeweave.candidate_validation import advisory_response
+
+            finite = [e for e in view.trace if e["kind"] in {"candidate_validation", "finite_check_replay"}]
+            if (
+                draft.get("validation_policy") != CHECK_REVISION
+                or len(finite) != 1
+                or not finite[0]["assessment"]["eligible"]
+                or finite[0]["assessment"]["text"] != view.final_answer
+                or view.final_answer != draft["draft"]
+            ):
+                raise ValueError("review_advisory_candidate_identity")
+            summary = advisory_response(response["response"])
+            if any(validations[0].get(k) != v for k, v in summary.items()):
+                raise ValueError("review_advisory_receipt_identity")
+            return view
         if len(validations) != 1 or not validations[0].get("accepted"):
             raise ValueError("review_validation_missing")
         choice = response["response"]["choices"][0]

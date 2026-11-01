@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/evaluation-workspace/quality-batches/{batch_id}/tasks/{task_id}/stage-observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluation Quality Stages */
+        get: operations["evaluation_quality_stages_v1_evaluation_workspace_quality_batches__batch_id__tasks__task_id__stage_observations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -1320,6 +1337,78 @@ export interface components {
              * @default []
              */
             blocks: string[];
+        };
+        /** CandidateAssessment */
+        CandidateAssessment: {
+            /**
+             * Revision
+             * @default bounded-source-validation-v1
+             * @constant
+             */
+            revision: "bounded-source-validation-v1";
+            /** Original Sha256 */
+            original_sha256: string;
+            /** Candidate Sha256 */
+            candidate_sha256: string;
+            /** Question Sha256 */
+            question_sha256: string;
+            /** Text */
+            text: string;
+            /** Checks */
+            checks: components["schemas"]["CandidateCheck"][];
+            /** Issues */
+            issues: components["schemas"]["CandidateIssue"][];
+            /**
+             * Corrections
+             * @default []
+             */
+            corrections: {
+                [key: string]: unknown;
+            }[];
+            /** Eligible */
+            eligible: boolean;
+            /**
+             * Semantic Support
+             * @default NOT_CERTIFIED
+             * @constant
+             */
+            semantic_support: "NOT_CERTIFIED";
+            /**
+             * Review Role
+             * @default ADVISORY_NO_EDIT_OR_PUBLICATION_AUTHORITY
+             * @constant
+             */
+            review_role: "ADVISORY_NO_EDIT_OR_PUBLICATION_AUTHORITY";
+        };
+        /** CandidateCheck */
+        CandidateCheck: {
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PASS" | "FAIL" | "NOT_APPLICABLE" | "UNKNOWN";
+            /** Detail */
+            detail: string;
+        };
+        /** CandidateIssue */
+        CandidateIssue: {
+            /** Code */
+            code: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "BLOCKING" | "REVIEW_REQUIRED";
+            /** Excerpt */
+            excerpt: string;
+            /** Basis */
+            basis: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
         };
         /** CaseRuntime */
         CaseRuntime: {
@@ -2685,6 +2774,11 @@ export interface components {
              * @constant
              */
             semantic_support: "NOT_ASSESSED";
+            /**
+             * Validations
+             * @default []
+             */
+            validations: components["schemas"]["CandidateAssessment"][];
         };
         /** NativeCoverageGap */
         NativeCoverageGap: {
@@ -3324,6 +3418,45 @@ export interface components {
             quote: string;
             /** Sha256 */
             sha256: string;
+        };
+        /** QualityStageFacts */
+        QualityStageFacts: {
+            /**
+             * Revision
+             * @default actual-stage-observations-v1
+             * @constant
+             */
+            revision: "actual-stage-observations-v1";
+            /** Batch Id */
+            batch_id: string;
+            /** Task Id */
+            task_id: string;
+            /** Has Final Answer */
+            has_final_answer: boolean;
+            /** Tool Outcomes */
+            tool_outcomes: {
+                [key: string]: number;
+            };
+            /** Observed Atom Count */
+            observed_atom_count: number | null;
+            /** Final Visible Atom Count */
+            final_visible_atom_count: number | null;
+            /** Observed Not Retained Count */
+            observed_not_retained_count: number | null;
+            /** Review Draft Matches Actual Final */
+            review_draft_matches_actual_final: boolean | null;
+            /** Finite Checks */
+            finite_checks: {
+                [key: string]: unknown;
+            }[];
+            /** Supporting Trace Hashes */
+            supporting_trace_hashes: string[];
+            /**
+             * Semantic Error Stage
+             * @default UNKNOWN_REQUIRES_CLAIM_AND_SOURCE_REVIEW
+             * @constant
+             */
+            semantic_error_stage: "UNKNOWN_REQUIRES_CLAIM_AND_SOURCE_REVIEW";
         };
         /** QualityTaskDetail */
         QualityTaskDetail: {
@@ -4493,6 +4626,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QualityTaskDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    evaluation_quality_stages_v1_evaluation_workspace_quality_batches__batch_id__tasks__task_id__stage_observations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityStageFacts"];
                 };
             };
             /** @description Validation Error */

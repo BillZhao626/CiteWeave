@@ -67,10 +67,28 @@ const comparisonReasons: Record<string, string> = {
 };
 
 function BatchSummary({ batch }: { batch: Batch }) {
+  // This identity is the explicitly frozen RFC governance task in the release
+  // contract. It is displayed separately; archived cohort totals never change.
+  const governance =
+    batch.scope === "FULL_COHORT" && batch.planned === 33
+      ? batch.tasks.find(
+          (task) => task.case_id === "cw-primary-tcp-version-source-identity",
+        )
+      : undefined;
+  const main = governance
+    ? batch.tasks.filter((task) => task.id !== governance.id)
+    : [];
   return (
     <article className="quality-batch-card" aria-label={`${batch.id} 批次摘要`}>
       <h3>{batch.id}</h3>
       <p className="quality-scope">{scope(batch)}</p>
+      {governance && (
+        <p>
+          发布合同口径：RFC 主任务{" "}
+          {main.filter((task) => task.verdict === "PASS").length}/32 完整 PASS ·
+          单列治理题 {governance.verdict}。下方保留原始33题归档分母。
+        </p>
+      )}
       <dl className="quality-counts">
         <div>
           <dt>完整答案 PASS</dt>
@@ -128,9 +146,7 @@ function BatchSummary({ batch }: { batch: Batch }) {
 
 export function QualityWorkspace({ data }: { data: Quality }) {
   const [batchId, setBatchId] = useState(
-    data.batches.find((batch) => batch.id === "quality50")?.id ??
-      data.batches[0]?.id ??
-      "",
+    data.comparisons[0]?.baseline_id ?? data.batches[0]?.id ?? "",
   );
   const [taskId, setTaskId] = useState("");
   const [comparisonId, setComparisonId] = useState(
@@ -169,6 +185,23 @@ export function QualityWorkspace({ data }: { data: Quality }) {
           },
         ),
       ),
+  });
+  const observations = useQuery({
+    queryKey: [
+      "quality-stage-observations",
+      batch?.id,
+      task?.id,
+      task?.detail.sha256,
+    ],
+    enabled: Boolean(batch && task && tab === "trace"),
+    queryFn: async () =>
+      unwrap(
+        await api.GET(
+          "/v1/evaluation-workspace/quality-batches/{batch_id}/tasks/{task_id}/stage-observations",
+          { params: { path: { batch_id: batch!.id, task_id: task!.id } } },
+        ),
+      ),
+    retry: false,
   });
   const filtered =
     batch?.tasks.filter(
@@ -516,12 +549,48 @@ export function QualityWorkspace({ data }: { data: Quality }) {
                 )}
                 {tab === "trace" && (
                   <>
-                    <h4>最早可证实的失败环节</h4>
+                    <h4>历史归因记录（AI 暂定，非人工认证）</h4>
                     <p>
                       {detail.data.earliest_failure ??
                         "MISSING · 未形成逐阶段责任判定"}
                     </p>
                     <p>{detail.data.reason}</p>
+                    {observations.data &&
+                      observations.data.batch_id === batch.id &&
+                      observations.data.task_id === task?.id && (
+                        <section aria-label="实际阶段观察">
+                          <h4>实际 Trace 中可直接核对的状态</h4>
+                          <p>
+                            最终答案：
+                            {observations.data.has_final_answer ? "有" : "无"} ·
+                            取得原子：
+                            {observations.data.observed_atom_count ??
+                              "UNKNOWN"}{" "}
+                            · 最终可见：
+                            {observations.data.final_visible_atom_count ??
+                              "UNKNOWN"}{" "}
+                            · 已取得但未保留：
+                            {observations.data.observed_not_retained_count ??
+                              "UNKNOWN"}
+                          </p>
+                          <p>
+                            这些是实际工具与工作集观察；是否缺少必要规则、模型是否误解及语义错误责任仍需对照原文判定。
+                          </p>
+                          <p>
+                            复核草稿与已交付正文：
+                            {observations.data
+                              .review_draft_matches_actual_final == null
+                              ? "UNKNOWN"
+                              : observations.data
+                                    .review_draft_matches_actual_final
+                                ? "相同"
+                                : "不同（不能仅凭变化判断对错）"}
+                          </p>
+                        </section>
+                      )}
+                    {observations.error && (
+                      <p>阶段观察不可用，保留原始 Trace 供核对。</p>
+                    )}
                     {detail.data.trace.map((stage, index) => (
                       <details key={`${stage.stage}-${index}`}>
                         <summary>{stage.stage}</summary>

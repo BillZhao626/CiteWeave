@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from citeweave.agent_acquisition import ContinuationOpportunity
 from citeweave.agent_contract import ToolResult
-from citeweave.agent_quotes import ExactQuote, validate_final
+from citeweave.agent_quotes import ExactQuote, NativeQuote, validate_final
 from citeweave.agent_research import ResearchV2Tools
 from citeweave.agent_tools import unique_object
 from citeweave.answering import REFUSAL, validate_citations
@@ -179,7 +179,7 @@ class ClosureFinal(BaseModel):
     model_config = ConfigDict(extra="forbid")
     answer: str = Field(min_length=1, max_length=20000)
     citations: list[str] | None = Field(default=None, max_length=100)
-    quotes: list[ExactQuote] = Field(default_factory=list, max_length=16)
+    quotes: list[ExactQuote | NativeQuote] = Field(default_factory=list, max_length=16)
 
 
 def validate_closure(raw, citations, *, exact_required=False, normalize=False, syntax_recovery=False):
@@ -326,7 +326,7 @@ class ClosureTools(ResearchV2Tools):
             read_units = [
                 (False, tuple(r["label"] for r in receipt["result"]["data"].get("evidence", [])))
                 for receipt in self.receipts
-                if receipt["result"]["tool"] == "read_evidence_span"
+                if receipt["result"]["tool"] in getattr(self, "read_tools", {"read_evidence_span"})
             ]
             # An explicit candidate may bind whole actual read groups to a
             # user requirement. No other profile changes its selection order.
@@ -414,6 +414,15 @@ class ClosureTools(ResearchV2Tools):
         }
         if preserve_metadata:
             metadata_fields |= {"pages", "document_id", "sequence", "status", "title", "license"}
+        if getattr(self, "tool_revision", None) == "shared-source-acquisition-v1":
+            metadata_fields |= {
+                "location_revision",
+                "sources",
+                "locations",
+                "next_offset",
+                "omitted",
+                "authority",
+            }
         result = dict(
             revision="receipt-working-set-v1",
             receipt_hash_revision="canonical-json-v1",

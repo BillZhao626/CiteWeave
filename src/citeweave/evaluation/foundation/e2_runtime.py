@@ -427,6 +427,7 @@ def execute_task(
     model_factory=RecordingGateway,
     reviewed_interpretation=None,
     capture_retrieval_performance=False,
+    answer_validation="legacy",
 ):
     """Run one frozen task exactly once; semantic failure remains in the result."""
     if (store.root / f"admission-{task.id}.json").exists():
@@ -497,6 +498,7 @@ def execute_task(
         history_statement_ms=limits.history_statement_ms,
         context_max_bytes=limits.context_max_bytes,
         reviewed_interpretation=reviewed_interpretation,
+        answer_validation=answer_validation,
     )
     model, branches, providers, retrieval = model_factory(), RecordingBranches(), [], []
     run = None

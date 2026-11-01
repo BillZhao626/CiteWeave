@@ -1,3 +1,59 @@
+# CURRENT — shared source and bounded candidate checks; final quality NOT_RUN (2026-11-01 Beijing)
+
+Owner's full remediation instruction supersedes the earlier read-only audit scope.
+Local source changes implement shared READY/scope-checked windows and published
+locator reads, native Office quotation positions, need-bound read retention,
+Alembic0020 immutable finite validation/correction receipts, predeclared publication
+checks and advisory-only optional review for the explicit bounded policy. Legacy
+policies/factories and all historical data remain unchanged. Existing prompt files
+are unchanged; new tool schemas/descriptions carry distinct configuration identity.
+The public qualification runner exposes `shared-source-v1` and
+`bounded-source-validation-v1`; neither supplies paid authority.
+
+The new checks are finite and NOT semantic certification. Unsupported claim or
+premise errors remain possible; a completed provider or eligible finite check is
+not a task PASS. Controlled arithmetic changes only an unquoted isolated result;
+reused results and other blocking issues leave the exact native text unmodified.
+Unknown Provider/review phases remain blocked against redispatch.
+
+Local evidence under `.runtime/remediation-20261101/`: full offline gates first
+passed2844backend/2Windows symlink SKIP/534integration excluded/95frontend; final
+run passed2845backend/2Windows symlink SKIP/534excluded/95frontend and includes
+the added dependent-result control. Forty final ownedSQL/runtime
+controls passed (plus separate38review/native/migration controls). Frozen G RFC9002
+source: authored actual locator reads21+25atoms; all46 retained in24058 conservative
+final request bytes, including duration intro/formula/multiplier/conditions;
+all27old restored tables exact. This is not autonomous Agent behavior, a new answer
+or a score gain. First hash-sort timeout and zero-read locator probe retained.
+
+Historical recheck:65actual q42/q50 finals,31oldPASS protected against the finite
+checker after fixing its chained-equation RHS-prefix false positive.221of222
+regenerated historical projection JSON files byte-exact; workspace defaults for
+newer instance/matched-task schema explain the remaining manifest identity change.
+No old score/Gold/Human/Run was overwritten. Existing Workspace now exposes actual
+stage observations and labels historical AI attribution provisional; browser
+verified98observed/36visible/62omitted, finite-check semanticUNKNOWN and0errors.
+The RFC32main and separate governance display preserves original33archive totals.
+
+Scheme A remains NOT_ACCEPTED: real Word locator probe shows an LDPC atom-bound
+rejection and a successful finer Polar unit; the actual source also has1904legacy
+Equation.3 objects (including LDPC core variables/formulas) that current OMML
+support does not decode. No complete formula values are inferred. No usable local
+generation endpoint was found. Eight source-bound candidate tasks/Gold review
+materials are prepared with exact canonical source identities, explicit gaps,
+AI_PROVISIONAL and HumanPENDING, not executed or certified. The three TS PDF glyph
+limitations and the separate RAN pending components remain unchanged.
+
+Champion q42main14/32+governancePASS; necessary75/96; reviewed support/severe formally
+UNMEASURED; HumanPENDING/TestNOT_RUN/NO_GO retained. New actual quality NOT_RUN.
+Root4454SHA2ddea3c960f5461b86c1c72a0b9a4818df8838e9259319f92a017ed6ce7ca270
+unchanged;0newrealProvider/Judge/answer/paidcost; no old E/F/G authority reused.
+New RFC paid qualification needs one fresh finite approval after the RC fingerprint
+is frozen.3GPP source representation/inference,Human/Test and formal Release remain
+separate blockers. No push/tag/release or production database migration occurred.
+ADR0120 governs the candidate. The unrelated untracked source-evidence report is
+preserved. Old CURRENT entries below are history, not current task authorization.
+
 # CURRENT — quality66 exact Agent acquisition attribution; no new answer or paid experiment (2026-10-29 Beijing)
 
 Owner's bounded architecture review continues; no new Prompt tuning or same-route

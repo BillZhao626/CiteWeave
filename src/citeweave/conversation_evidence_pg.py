@@ -24,6 +24,17 @@ class StructuralEvidenceRetriever:
         self.model = model
         self.branch_query = branch_query
 
+    def read(self, db, workspace, scope, version, atom, **window):
+        """The same authorized source capability used by the Agent span adapter."""
+        from citeweave.source_windows import read_source_window
+
+        return read_source_window(db, workspace, scope, version, atom, **window)
+
+    def read_location(self, db, workspace, scope, catalogue, alias):
+        from citeweave.source_windows import read_published_location
+
+        return read_published_location(db, workspace, scope, catalogue, alias)
+
     def retrieve(self, workspace, scope, query, *, lexical_hint=None, navigation=None):
         from citeweave.conversations import _scope
 

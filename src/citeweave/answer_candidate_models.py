@@ -33,3 +33,30 @@ class NativeCandidateRow(Base):
     payload: Mapped[dict] = mapped_column(JSONB)
     payload_sha256: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CandidateValidationRow(Base):
+    __tablename__ = "cw7_candidate_validations"
+    __table_args__ = (
+        UniqueConstraint("candidate_id", "revision"),
+        CheckConstraint("revision = 'bounded-source-validation-v1'", name="ck_candidate_validation_revision"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    candidate_id: Mapped[UUID] = mapped_column(ForeignKey("cw7_native_candidates.id"))
+    revision: Mapped[str] = mapped_column(String(80))
+    owner: Mapped[UUID] = mapped_column()
+    fence: Mapped[int | None] = mapped_column()
+    native_sha256: Mapped[str] = mapped_column(String(64))
+    text: Mapped[str] = mapped_column(Text)
+    payload: Mapped[dict] = mapped_column(JSONB)
+    payload_sha256: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RunValidationPolicyRow(Base):
+    __tablename__ = "cw7_run_validation_policies"
+    conversation_run_id: Mapped[UUID] = mapped_column(ForeignKey("cw5_runs.id"), primary_key=True)
+    revision: Mapped[str] = mapped_column(String(80))
+    owner: Mapped[UUID] = mapped_column()
+    fence: Mapped[int] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

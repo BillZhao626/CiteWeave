@@ -220,12 +220,15 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
                 closure
                 and result.status == "ERROR"
                 and result.error_code
-                in {
-                    "agent_context_atom_bound",
-                    "agent_context_token_bound",
-                    "agent_context_bytes_or_anchor_bound",
-                    "agent_context_serialization_bound",
-                }
+                in (
+                    {
+                        "agent_context_atom_bound",
+                        "agent_context_token_bound",
+                        "agent_context_bytes_or_anchor_bound",
+                        "agent_context_serialization_bound",
+                    }
+                    | getattr(tools, "recoverable_tool_errors", set())
+                )
                 and getattr(tools, "recovery_working_set", False)
             )
             if result.status in {"DENIED", "TIMEOUT", "ERROR"} and not recoverable_budget:

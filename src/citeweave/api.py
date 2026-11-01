@@ -144,6 +144,15 @@ def create_app(
             missing = code in {"evaluation_workspace_scope_mismatch", "evaluation_quality_not_found"}
             raise HTTPException(404 if missing else 503, code) from None
 
+    from citeweave.evaluation.foundation.quality_stage_facts import QualityStageFacts, stage_facts
+
+    @app.get(
+        "/v1/evaluation-workspace/quality-batches/{batch_id}/tasks/{task_id}/stage-observations",
+        response_model=QualityStageFacts,
+    )
+    def evaluation_quality_stages(batch_id: str, task_id: str, workspace=Depends(principal)):
+        return stage_facts(evaluation_quality_task(batch_id, task_id, workspace))
+
     @app.middleware("http")
     async def identity(request, call_next):
         request.state.request_id = str(uuid4())

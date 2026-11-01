@@ -419,6 +419,7 @@ def main():
             "bounded-v3",
             "bounded-v4",
             "required-evidence-v1",
+            "shared-source-v1",
         ),
         default="semantic-v1",
     )
@@ -482,6 +483,12 @@ def main():
     parser.add_argument("--route-coverage", action="store_true")
     parser.add_argument("--source-dependencies", action="store_true")
     parser.add_argument("--source-expressions", action="store_true")
+    parser.add_argument(
+        "--answer-validation",
+        choices=("legacy", "bounded-source-validation-v1"),
+        default="legacy",
+        help="Explicit finite checks/correction/publication policy; grants no Provider authority.",
+    )
     parser.add_argument("--state-writes", choices=("legacy-v1", "declared-facts-v1"), default="legacy-v1")
     parser.add_argument(
         "--clarification-profile",
@@ -498,6 +505,8 @@ def main():
     parser.add_argument("--binding-metadata", type=Path)
     parser.add_argument("--binding-corpus-sha256")
     args = parser.parse_args()
+    if args.agent_profile == "shared-source-v1" and args.profile != "navigation-v7":
+        raise ValueError("shared_source_agent_requires_same_authorized_navigation_profile")
     if args.interpretation_contract is not None and args.profile != "navigation-v7":
         raise ValueError("interpretation_override_requires_navigation_v7")
     if args.source_lists != "off" and args.profile != "navigation-v7":
@@ -867,6 +876,7 @@ def main():
                     input_reservation_per_phase=100000,
                     bounded_agent_reads=args.agent_profile == "bounded-v1",
                     agent_profile=args.agent_profile,
+                    answer_validation=args.answer_validation,
                     final_validation=args.final_validation,
                 )
                 if args.generation == "targeted":

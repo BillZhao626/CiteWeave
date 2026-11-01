@@ -73,7 +73,7 @@ class SyntheticSeparateReviewBudget:
         return dict(states={**self.native.summary()["states"], **self.review.summary()["states"]})
 
 
-def setup_case(tmp_path, monkeypatch, review_action="KEEP"):
+def setup_case(tmp_path, monkeypatch, review_action="KEEP", *, answer_validation=None, native=None):
     workspace, scope = metadata()
     fixture = Fixture(workspace, scope)
     fixture.persist()
@@ -88,7 +88,7 @@ def setup_case(tmp_path, monkeypatch, review_action="KEEP"):
         max_output_tokens=4096,
         max_yuan=Decimal("0.1"),
     )
-    draft = "The current synthetic condition was not supplied. [E1]"
+    draft = native or "The current synthetic condition was not supplied. [E1]"
     requests = []
     native_responses = [
         response(
@@ -137,6 +137,8 @@ def setup_case(tmp_path, monkeypatch, review_action="KEEP"):
                     ],
                 )
             value = response(content=json.dumps(result))
+            if review_action == "TRUNCATED":
+                value["choices"][0]["finish_reason"] = "length"
         return httpx.Response(200, json={**value, "usage": {"prompt_tokens": 100, "completion_tokens": 20}})
 
     class Tools:
@@ -166,6 +168,7 @@ def setup_case(tmp_path, monkeypatch, review_action="KEEP"):
         tools_factory=Tools,
         review_authorization=allowance,
         max_tasks=100,
+        answer_validation=answer_validation,
     )
     return service, workspace, request, fixture, requests, budget
 

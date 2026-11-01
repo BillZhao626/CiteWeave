@@ -1,0 +1,203 @@
+"""Real owned SQL and authored HTTP: shared native capability, not model quality."""
+
+import json
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import insert
+from structure_fixtures import FixtureTokenizer
+from test_conversation_postgres import isolated_pg as isolated_pg
+from test_conversation_postgres import metadata
+from test_conversation_postgres import pytestmark as pytestmark
+from test_e5b_a0 import call, response
+from test_grounded_agent_review_postgres import SyntheticSeparateReviewBudget
+from test_office_parsing import archive, docx_parts, xlsx_parts
+
+from citeweave.agent_contract import AgentRequest
+from citeweave.agent_service import AgentService, DeepSeekFunctions
+from citeweave.agent_source_acquisition import SourceAcquisitionTools
+from citeweave.answer_candidates import read_native_candidate
+from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
+from citeweave.db import transaction
+from citeweave.document_profiles import content_hash, document_profile
+from citeweave.domain import (
+    ChildSpanRow,
+    ChunkRow,
+    IndexRow,
+    RetrievalChildRow,
+    StructureArtifactRow,
+    StructureNodeRow,
+    VersionRow,
+)
+from citeweave.embeddings import E5
+from citeweave.evidence import Scope as EvidenceScope
+from citeweave.navigation_catalogue import load_navigation_catalogue
+from citeweave.office_parsing import parse_office
+from citeweave.office_structure import parse_office_structure
+from citeweave.retrieval import BM25Encoder
+from citeweave.settings import settings
+from citeweave.source_windows import read_published_location
+from citeweave.structure import build_children, seal
+
+
+def persist_native(tmp_path, kind="DOCX"):
+    workspace, scope = metadata()
+    body = (
+        '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Original rule</w:t></w:r></w:p>'
+        "<w:p><w:r><w:t>The original receiver retains the blue packet.</w:t></w:r></w:p>"
+        "<w:p><w:r><w:t>Only if confirmation is absent.</w:t></w:r></w:p>"
+    )
+    path = tmp_path / ("original.docx" if kind == "DOCX" else "original.xlsx")
+    path.write_bytes(archive(docx_parts(body) if kind == "DOCX" else xlsx_parts()))
+    result = parse_office(
+        path, EvidenceScope(workspace_id=workspace, kb_id=scope.kb_id, revision_id=scope.version_ids[0]), kind
+    )
+    profile = document_profile("docx-structure-v1" if kind == "DOCX" else "xlsx-structure-v1")
+    draft = build_children(parse_office_structure(result, profile), FixtureTokenizer())
+    for i, n in enumerate(draft["nodes"]):
+        n["details"]["artifact_order"] = i
+    for i, c in enumerate(draft["children"]):
+        c["details"]["artifact_order"] = i
+    seal(draft)
+    bm25 = vars(BM25Encoder.fit([c["retrieval_text"] for c in draft["children"]]))
+    name = "synthetic-native-" + uuid4().hex
+    with transaction() as db:
+        version = db.get(VersionRow, scope.version_ids[0])
+        version.profile, version.filename = profile, path.name
+        version.source_sha256, version.index_collection = result.blocks[0].source_sha256, name
+        version.chunk_count = len(draft["chunks"])
+        db.add(StructureArtifactRow(**draft["artifact"]))
+        db.flush()
+        db.execute(insert(ChunkRow), [{**c, "version_id": version.id} for c in draft["chunks"]])
+        db.execute(insert(StructureNodeRow), draft["nodes"])
+        for c in draft["children"]:
+            db.execute(insert(RetrievalChildRow), [{k: v for k, v in c.items() if k != "span_ids"}])
+            db.execute(
+                insert(ChildSpanRow),
+                [
+                    dict(child_id=c["id"], evidence_id=e, version_id=version.id, position=i)
+                    for i, e in enumerate(c["span_ids"])
+                ],
+            )
+        db.add(
+            IndexRow(
+                name=name,
+                workspace_id=workspace,
+                version_id=version.id,
+                state="PUBLISHED",
+                unit_kind="structural_child",
+                artifact_id=draft["artifact"]["id"],
+                index_profile_hash=content_hash(profile),
+                embedding_identity=E5,
+                bm25=bm25,
+                bm25_hash=content_hash(bm25),
+            )
+        )
+        db.flush()
+        db.get(StructureArtifactRow, UUID(draft["artifact"]["id"])).state = "PUBLISHED"
+    return workspace, scope, draft
+
+
+@pytest.mark.parametrize("kind", ["DOCX", "XLSX"])
+def test_actual_native_location_and_adjacent_read_are_identical_across_adapters(tmp_path, kind):
+    workspace, scope, draft = persist_native(tmp_path, kind)
+    catalogue = load_navigation_catalogue(workspace, scope)
+    assert catalogue.nodes and all(n.kind.startswith("native_") for n in catalogue.nodes)
+    retriever = StructuralEvidenceRetriever(model=None)
+    with transaction() as db:
+        normal, receipt = retriever.read_location(db, workspace, scope, catalogue, catalogue.nodes[0].alias)
+        shared, same = read_published_location(db, workspace, scope, catalogue, catalogue.nodes[0].alias)
+        assert [a.id for a in normal] == [a.id for a in shared] and receipt == same
+        version = db.get(VersionRow, scope.version_ids[0])
+        window, proof = retriever.read(db, workspace, scope, version, normal[0], adjacent_children=8)
+        assert normal[0].id in {a.id for a in window}
+        assert proof["page_semantics"] == "NOT_APPLICABLE"
+    assert receipt["physical_membership"] == "COMPLETE_PUBLISHED_SUBTREE"
+    assert all(not a.evidence["boxes"] for a in normal)
+
+
+def test_actual_local_loop_reads_native_source_without_any_external_provider(tmp_path):
+    workspace, scope, _ = persist_native(tmp_path)
+    request = AgentRequest(goal="Explain the receiver rule and its condition.", scope=scope)
+    raw_final = json.dumps(
+        dict(
+            answer="The original receiver retains the blue packet. [E2]",
+            quotes=[
+                dict(
+                    labels=["E2"],
+                    text="The original receiver retains the blue packet.",
+                    complete_sentence=True,
+                    page_kind="native_source",
+                )
+            ],
+        )
+    )
+    values = [
+        response(call(identity="list", name="list_source_locations", arguments={})),
+        response(
+            call(
+                identity="read",
+                name="read_source_location",
+                arguments=dict(location_ref="N1", need=dict(id="N1", user_excerpt="receiver rule")),
+            )
+        ),
+        response(content=raw_final),
+        response(content=raw_final),
+    ]
+    from citeweave.agent_contract import ToolResult
+    from citeweave.agent_runtime import run_loop
+    from citeweave.evaluation.foundation.required_observation import RequiredObservation
+
+    requests, trace = [], []
+
+    def decide(body, step):
+        requests.append(body)
+        return values[step]
+
+    tools = SourceAcquisitionTools(workspace, scope, StructuralEvidenceRetriever(model=None))
+    outcome = run_loop(request, tools, decide, trace.append, context_profile="a13-3072")
+    assert outcome.status == "COMPLETED", (outcome.error, trace[-2:])
+    assert len(requests) == 4 and outcome.answer == json.loads(raw_final)["answer"]
+    assert not outcome.citations[0].span.boxes
+    assert any(e["kind"] == "final_quote_validation" for e in trace)
+    replay = RequiredObservation(
+        workspace,
+        request,
+        SourceAcquisitionTools(workspace, scope, None).inventory,
+        tools_factory=SourceAcquisitionTools,
+    )
+    for receipt in tools.receipts:
+        replay.observe(receipt["proposal"], ToolResult.model_validate(receipt["result"]))
+    assert replay.coverage(tools.visible_labels) == tools.coverage()
+    assert all(len(json.dumps(body, ensure_ascii=False).encode("utf8")) + 2048 <= 32000 for body in requests)
+
+
+def test_native_local_only_policy_rejects_external_agent_before_any_dispatch(tmp_path, monkeypatch):
+    workspace, scope, _ = persist_native(tmp_path)
+    request = AgentRequest(goal="Explain the original rule", scope=scope)
+    calls = []
+
+    def never_send(http_request):
+        calls.append(http_request)
+        raise AssertionError("local_only_source_was_sent")
+
+    monkeypatch.setattr(settings(), "deepseek_api_key", SecretStr("synthetic-never-real"))
+    budget = SyntheticSeparateReviewBudget(tmp_path, uuid4()).native
+    service = AgentService(
+        retriever=StructuralEvidenceRetriever(model=None),
+        budget=budget,
+        source_identity="authored-native-source-denial",
+        max_tasks=10,
+        tools_factory=SourceAcquisitionTools,
+        context_profile="a13-3072",
+        answer_validation="bounded-source-validation-v1",
+        provider=DeepSeekFunctions(httpx.MockTransport(never_send)),
+    )
+    view, _ = service.submit(workspace, request, uuid4().hex)
+    service.execute(workspace, view.id)
+    final = service.read(workspace, view.id)
+    assert final.status == "FAILED" and final.error_code == "source_external_model_not_authorized"
+    assert not calls and not final.provider
+    assert read_native_candidate(workspace, "agent", final.id).candidate is None

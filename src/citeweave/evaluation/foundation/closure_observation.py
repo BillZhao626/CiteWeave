@@ -44,9 +44,18 @@ def verify_closure_trace(raw):
                 if "required_evidence_contract" in budget:
                     from citeweave.evaluation.foundation.required_observation import RequiredObservation
 
+                    options = {}
+                    if budget.get("source_acquisition_contract") == "shared-source-acquisition-v1":
+                        from citeweave.agent_source_acquisition import SourceAcquisitionTools
+
+                        options["tools_factory"] = SourceAcquisitionTools
                     required = RequiredObservation(
-                        inventory["scope"]["workspace_id"], view.request, tools.inventory
+                        inventory["scope"]["workspace_id"], view.request, tools.inventory, **options
                     )
+                    if options:
+                        tools.tool_revision = required.state.tool_revision
+                        tools.read_tools = required.state.read_tools
+                        tools.required_read_groups = required.state.required_read_groups
             if working is None or working["step"] != e["step"]:
                 raise ValueError("closure_working_set_missing")
             actual_bytes = len(serialize_request(body)) + 2048

@@ -81,6 +81,8 @@ class DeepSeekFunctions:
 
 
 class AgentService:
+    answer_validation = None
+
     def __init__(
         self,
         *,
@@ -94,12 +96,16 @@ class AgentService:
         context_profile=False,
         final_validation_cohort=None,
         review_authorization=None,
+        answer_validation=None,
     ):
         self.retriever, self.budget = retriever, budget
         self.provider = provider or DeepSeekFunctions()
         self.source_identity, self.max_tasks = source_identity, max_tasks
         self.identity_guard = identity_guard or (lambda: None)
         self.final_validation_cohort = final_validation_cohort
+        if answer_validation not in {None, "bounded-source-validation-v1"}:
+            raise ValueError("agent_answer_validation_policy_invalid")
+        self.answer_validation = answer_validation
         self.review_authorization = None
         if review_authorization is not None:
             from citeweave.grounded_answer_review import AgentReviewAuthorization
@@ -204,6 +210,8 @@ class AgentService:
                 mode="json"
             )
             self.configuration["answer_review_revision"] = review_revision()
+        if self.answer_validation is not None:
+            self.configuration["answer_validation"] = self.answer_validation
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
         require_owned_database(db.connection())
@@ -419,6 +427,33 @@ class AgentService:
                         c for c in tools.citations.values() if visible is None or c.label in visible
                     ),
                 )
+            if self.answer_validation is not None and outcome.status == "COMPLETED" and outcome.citations:
+                from citeweave.answer_candidates import save_candidate_validation
+                from citeweave.candidate_validation import assess_candidate
+
+                visible = getattr(tools, "visible_labels", None)
+                citations = tuple(
+                    c for c in tools.citations.values() if visible is None or c.label in visible
+                )
+                # The Agent's declared quotation protocol is immutable. Never edit
+                # its JSON/quote declarations as an arithmetic repair side effect.
+                checked = assess_candidate(request.goal, outcome.answer, citations)
+                validation_id = save_candidate_validation(
+                    workspace, "agent", identity, owner=owner, assessment=checked
+                )
+                record(
+                    dict(
+                        kind="candidate_validation",
+                        validation_id=str(validation_id),
+                        native_status=outcome.status,
+                        native_text=outcome.answer,
+                        native_citations=[c.model_dump(mode="json") for c in outcome.citations],
+                        visible_citations=[c.model_dump(mode="json") for c in citations],
+                        assessment=checked.model_dump(mode="json"),
+                    )
+                )
+                if not checked.eligible:
+                    outcome = LoopOutcome("FAILED", error="candidate_validation_blocked")
             if self.review_authorization is not None and outcome.status == "COMPLETED" and outcome.citations:
                 outcome = self.review_outcome(
                     workspace,
@@ -503,6 +538,7 @@ class AgentService:
                 native_status=outcome.status,
                 review_authorization=self.review_authorization.model_dump(mode="json"),
                 semantic_support="NOT_ASSESSED",
+                **({"validation_policy": self.answer_validation} if self.answer_validation else {}),
             )
         )
         response = self.decision(workspace, identity, owner, body, None, record, review=True)
@@ -515,7 +551,37 @@ class AgentService:
             or choices[0]["message"].get("tool_calls")
             or not isinstance(choices[0]["message"].get("content"), str)
         ):
+            if self.answer_validation is not None:
+                record(
+                    dict(
+                        kind="answer_review_validation",
+                        accepted=False,
+                        advisory_only=True,
+                        native_eligible=True,
+                        visible_answer=outcome.answer,
+                        status="PROTOCOL_REJECTED",
+                        error_code="generation_review_protocol_invalid",
+                        applied=False,
+                        authority="NONE",
+                    )
+                )
+                return outcome
             raise ValueError("generation_review_protocol_invalid")
+        if self.answer_validation is not None:
+            from citeweave.candidate_validation import advisory_review
+
+            advisory = advisory_review(choices[0]["message"]["content"])
+            record(
+                dict(
+                    kind="answer_review_validation",
+                    accepted=False,
+                    advisory_only=True,
+                    native_eligible=True,
+                    visible_answer=outcome.answer,
+                    **advisory,
+                )
+            )
+            return outcome
         try:
             checked = bind_review(
                 choices[0]["message"]["content"],

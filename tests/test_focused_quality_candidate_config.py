@@ -25,6 +25,9 @@ def test_required_source_agent_profile_is_explicit_and_preserves_defaults(monkey
     assert release_agent_tools({}) is SemanticClosureTools
     assert release_agent_tools({"agent_profile": "bounded-v3"}) is GuidedBoundedClosureTools
     assert release_agent_tools({"agent_profile": "required-evidence-v1"}) is RequiredEvidenceClosureTools
+    from citeweave.agent_source_acquisition import SourceAcquisitionTools
+
+    assert release_agent_tools({"agent_profile": "shared-source-v1"}) is SourceAcquisitionTools
     assert Settings(_env_file=None).structural_navigation_route_coverage is False
     assert Settings.model_fields["structural_navigation_source_dependencies"].default is False
 

@@ -65,6 +65,35 @@ function CandidateReader({ origin, runId }: Selection) {
           sha256: c.span.quote_sha256,
         }))}
       />
+      {(value.validations ?? []).map((check) => (
+        <details key={check.revision}>
+          <summary>
+            有限校验：{check.eligible ? "符合已声明检查" : "存在阻断问题"}
+          </summary>
+          <p>这不是语义正确认证；模型复核仅提供建议，没有改文或发布权限。</p>
+          <ul>
+            {check.checks.map((item) => (
+              <li key={item.name}>
+                {item.name} · {item.status} · {item.detail}
+              </li>
+            ))}
+          </ul>
+          {check.issues.map((item, index) => (
+            <p key={index}>
+              {item.code} · {item.excerpt} · {item.basis}
+            </p>
+          ))}
+          {check.corrections.length > 0 && (
+            <>
+              <p>
+                受控修正候选 ·
+                非最终答案。原生文本保持不变，仅修正可确定计算的结果字面值。
+              </p>
+              <pre>{check.text}</pre>
+            </>
+          )}
+        </details>
+      ))}
       <details>
         <summary>候选定位与校验信息</summary>
         <dl>

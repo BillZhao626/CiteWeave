@@ -181,6 +181,14 @@ class ReadOnlyTools:
                     validation="context_budget_rejected",
                     error_code=str(exc),
                 )
+            if str(exc) in {"source_native_location_unavailable", "agent_context_page_unproven"}:
+                return ToolResult(
+                    call_id=identity,
+                    tool=name,
+                    status="ERROR",
+                    validation="source_capability_unavailable",
+                    error_code=str(exc),
+                )
             return ToolResult(
                 call_id=identity,
                 tool=name,

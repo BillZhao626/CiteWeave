@@ -103,6 +103,7 @@ def release_agent_tools(options):
         SupersetBoundedClosureTools,
     )
     from citeweave.agent_required_evidence import RequiredEvidenceClosureTools
+    from citeweave.agent_source_acquisition import SourceAcquisitionTools
 
     profile = options.get("agent_profile") or (
         "bounded-v1" if options.get("bounded_agent_reads") else "semantic-v1"
@@ -114,6 +115,7 @@ def release_agent_tools(options):
         "bounded-v3": GuidedBoundedClosureTools,
         "bounded-v4": SupersetBoundedClosureTools,
         "required-evidence-v1": RequiredEvidenceClosureTools,
+        "shared-source-v1": SourceAcquisitionTools,
     }
     if profile not in factories:
         raise ValueError("release_agent_profile_invalid")
@@ -560,6 +562,12 @@ def campaign(
             tools=factory.__name__,
             bounded_forward_reads=bool(getattr(factory, "bounded_forward_reads", False)),
         )
+        validation_policy = options.get("answer_validation", "legacy")
+        if validation_policy not in {"legacy", "bounded-source-validation-v1"}:
+            raise ValueError("release_answer_validation_policy_invalid")
+        if validation_policy != "legacy":
+            frozen["defaults"]["answer_validation"] = validation_policy
+            frozen["agent"]["answer_validation"] = validation_policy
         if hasattr(release_budget, "authorization"):
             frozen["dispatch_authority"] = dict(
                 kind="FINITE_OWNER_AMENDMENT",
@@ -750,6 +758,9 @@ def campaign(
                         context_profile="a13-2048",
                         final_validation_cohort=final_cohort_id,
                         review_authorization=review_authorization,
+                        answer_validation=options.get("answer_validation")
+                        if options.get("answer_validation") != "legacy"
+                        else None,
                     )
                     agent_runtime = runtime
                     view, fresh = runtime.submit(workspace, request, store.root.name + "-" + arm + "-" + cid)
@@ -837,6 +848,7 @@ def campaign(
                             pilot=False,
                             guard=guard,
                             reviewed_interpretation=reused,
+                            answer_validation=options.get("answer_validation", "legacy"),
                             capture_retrieval_performance=release_budget is not None,
                             provider_factory=lambda: DeepSeekProvider(transport=RecordingTransport(group)),
                         )

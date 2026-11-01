@@ -38,6 +38,7 @@ const receipt = (run = "run-a"): Receipt => ({
     citation_status: "NO_LABELS",
     publication: "DIAGNOSTIC_ONLY_NOT_FINAL",
     semantic_support: "NOT_ASSESSED",
+    validations: [],
   },
 });
 function page(runId = "run-a") {
@@ -59,12 +60,10 @@ function open() {
 }
 
 it("reads only on explicit disclosure and never treats native text as a final", async () => {
-  const get = vi
-    .spyOn(api, "GET")
-    .mockResolvedValue({
-      data: receipt(),
-      response: new Response("", { status: 200 }),
-    } as never);
+  const get = vi.spyOn(api, "GET").mockResolvedValue({
+    data: receipt(),
+    response: new Response("", { status: 200 }),
+  } as never);
   const post = vi.spyOn(api, "POST");
   page();
   expect(get).not.toHaveBeenCalled();

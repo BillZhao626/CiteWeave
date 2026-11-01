@@ -14,7 +14,7 @@ class NavigationNode(DurableDTO):
     alias: str = Field(pattern=r"^N[1-9][0-9]{0,3}$")
     source_index: int = Field(ge=0)
     node_id: UUID
-    kind: Literal["section", "clause", "annex"]
+    kind: Literal["section", "clause", "annex", "native_section", "native_sheet", "native_part"]
     number: str | None
     title: str
     path: tuple[str, ...]

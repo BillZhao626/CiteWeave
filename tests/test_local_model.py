@@ -38,6 +38,27 @@ def test_main_local_agent_composition_constructs_the_real_retriever_and_tools_wi
     assert service.configuration["answer_validation"] == "bounded-source-validation-v1"
 
 
+def test_local_schema_constraint_is_the_existing_declared_schema_and_rejects_remote_refs():
+    import json
+
+    from citeweave.llm import ProviderError
+    from citeweave.local_model import interpretation_response_format
+
+    schema = {"type": "object", "properties": {"mode": {"enum": ["keep", "shift"]}}}
+    messages = [
+        {"role": "system", "content": "unchanged"},
+        {"role": "user", "content": json.dumps({"output_schema": schema})},
+    ]
+    before = json.dumps(messages)
+    assert interpretation_response_format(messages) == {"type": "json_object", "schema": schema}
+    assert json.dumps(messages) == before
+    messages[1]["content"] = json.dumps(
+        {"output_schema": {"type": "object", "$ref": "https://example.org/schema"}}
+    )
+    with pytest.raises(ProviderError, match="external_schema_ref"):
+        interpretation_response_format(messages)
+
+
 def authorization(**updates):
     return CallAuthorization(
         **dict(

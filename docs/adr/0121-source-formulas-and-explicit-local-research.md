@@ -57,3 +57,15 @@ rollback applies. Do not rewrite old canonical text, Gold, scores or source ACLs
 The local 4B model is an available resource, not evidence of sufficient technical
 reasoning. Exact product HTTP, autonomous Agent traces and final-source review
 must establish quality separately; Human, independent Test and Owner GO remain.
+
+The first actual local calls exposed two execution constraints: the formal Word
+Interpreter input exceeded the initial 12K model context before dispatch, and a
+vendor comparison completed inference but violated the existing interpretation
+schema. The local adapter now supplies that same already declared schema to
+llama.cpp's schema-constrained decoding, without changing messages or loosening
+the application validator. The explicit local resource manifest may select a
+larger supported context; the actual tokenizer plus output reserve still gates
+every send. The local wire envelope allows the duplicated decoder schema, not
+extra source selection. This only addresses protocol availability, not semantic
+reasoning. First outcomes remain failed and are never overwritten or retried.
+Implementation reference: [pinned llama.cpp b6096 server API](https://raw.githubusercontent.com/ggml-org/llama.cpp/b6096/tools/server/README.md).

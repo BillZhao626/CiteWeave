@@ -24,6 +24,31 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def interpretation_response_format(messages):
+    """Compile the already declared product schema; never infer a new contract."""
+    import json
+
+    try:
+        schema = json.loads(messages[1]["content"])["output_schema"]
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError):
+        raise ProviderError("local_interpretation_schema_unavailable") from None
+    if not isinstance(schema, dict) or schema.get("type") != "object":
+        raise ProviderError("local_interpretation_schema_invalid")
+
+    def check(value):
+        if isinstance(value, dict):
+            if "$ref" in value and not str(value["$ref"]).startswith("#/"):
+                raise ProviderError("local_interpretation_external_schema_ref")
+            for child in value.values():
+                check(child)
+        elif isinstance(value, list):
+            for child in value:
+                check(child)
+
+    check(schema)
+    return dict(type="json_object", schema=schema)
+
+
 class LocalModelSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     revision: Literal["llama-cpp-loopback-v1"]
@@ -113,7 +138,7 @@ class VerifiedLocalModel:
             or not 0 < body["max_tokens"] <= self.spec.max_output_tokens
         ):
             raise ProviderError("local_model_request_identity")
-        if len(serialize_request(body)) > 65536:
+        if len(serialize_request(body)) > 131072:
             raise ProviderError("local_model_request_byte_limit")
         if set(body) - {
             "model",

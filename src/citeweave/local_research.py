@@ -99,7 +99,7 @@ class LocalResearchRuntime:
             ),
             history_scan_limit=100,
             history_statement_ms=2000,
-            context_max_bytes=65536,
+            context_max_bytes=131072,  # Includes the explicit duplicate decoder schema; source caps unchanged.
             answer_validation="bounded-source-validation-v1",
             backend=PROVIDER,
             local_model_manifest_sha256=self.backend.identity,

@@ -70,7 +70,7 @@ def location_selection(catalogue, scope, alias, query):
 
 class SourceAcquisitionTools(RequiredEvidenceClosureTools):
     citations: dict[str, Citation]
-    tool_revision = "shared-source-acquisition-v2"
+    tool_revision = "shared-source-acquisition-v3"
     acquisition_revision = "published-locator-and-required-read-v1"
     read_tools = frozenset({"read_evidence_span", "read_source_location"})
     recoverable_tool_errors = frozenset(
@@ -168,6 +168,7 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
             )
 
     def prepare(self, body, request, step, record, profile, finalize=False):
+        self.constrain_selectors(body)
         marker, raw = body["messages"][2]["content"].split("\n", 1)
         budget = json.loads(raw)
         budget["source_acquisition_contract"] = self.tool_revision
@@ -175,6 +176,41 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
             marker + "\n" + json.dumps(budget, ensure_ascii=False, separators=(",", ":"))
         )
         return super().prepare(body, request, step, record, profile, finalize)
+
+    def constrain_selectors(self, body):
+        """Offer only observed selectors; no alias is assigned or source read here."""
+        aliases = [s["source_ref"] for s in self.inventory.sources.values()]
+        offered = sorted(self.offered_locations, key=lambda value: int(value[1:]))
+
+        def optional(values):
+            return (
+                {"anyOf": [{"type": "string", "enum": values}, {"type": "null"}], "default": None}
+                if values
+                else {"type": "null", "default": None}
+            )
+
+        tools = []
+        for tool in body.get("tools", []):
+            function = tool["function"]
+            properties = function["parameters"].get("properties", {})
+            if "source_ref" in properties:
+                nullable = any(p.get("type") == "null" for p in properties["source_ref"].get("anyOf", []))
+                if not nullable and not aliases:
+                    continue
+                properties["source_ref"] = (
+                    optional(aliases) if nullable else {"type": "string", "enum": aliases}
+                )
+            if function["name"] == "search_evidence":
+                properties["location_ref"] = optional(offered)
+                if not offered:
+                    properties["location_query"] = {"type": "null", "default": None}
+            if function["name"] == "read_source_location":
+                if not offered:
+                    continue
+                properties["location_ref"] = {"type": "string", "enum": offered}
+            tools.append(tool)
+        if "tools" in body:
+            body["tools"] = tools
 
     def execute(self, call):
         name = call["function"]["name"]

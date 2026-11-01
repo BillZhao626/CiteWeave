@@ -69,3 +69,13 @@ every send. The local wire envelope allows the duplicated decoder schema, not
 extra source selection. This only addresses protocol availability, not semantic
 reasoning. First outcomes remain failed and are never overwritten or retried.
 Implementation reference: [pinned llama.cpp b6096 server API](https://raw.githubusercontent.com/ggml-org/llama.cpp/b6096/tools/server/README.md).
+
+The first constrained Word response still fabricated history identities from a
+DocumentVersion UUID; the first local Agent guessed S1/S2/S3 without discovery.
+Bind the offered selector surface to actual state: an empty candidate history
+and working state allows zero relevant_sources; Agent source and locator enums
+come only from its observed inventory. The complete-source read tool is offered
+after a legal locator exists. This performs no source acquisition, alias guessing
+or semantic acceptance and does not expand ACLs or loop budgets. Execution still
+reauthorizes every tool read. v3 tool receipts distinguish this contract from the
+v1/v2 historical traces, whose replay readers remain supported.

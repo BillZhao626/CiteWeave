@@ -48,6 +48,7 @@ def verify_closure_trace(raw):
                     if budget.get("source_acquisition_contract") in {
                         "shared-source-acquisition-v1",
                         "shared-source-acquisition-v2",
+                        "shared-source-acquisition-v3",
                     }:
                         from citeweave.agent_source_acquisition import SourceAcquisitionTools
 

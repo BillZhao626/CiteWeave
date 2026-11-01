@@ -29,7 +29,8 @@ def interpretation_response_format(messages):
     import json
 
     try:
-        schema = json.loads(messages[1]["content"])["output_schema"]
+        payload = json.loads(messages[1]["content"])
+        schema = payload["output_schema"]
     except (KeyError, IndexError, TypeError, json.JSONDecodeError):
         raise ProviderError("local_interpretation_schema_unavailable") from None
     if not isinstance(schema, dict) or schema.get("type") != "object":
@@ -46,6 +47,16 @@ def interpretation_response_format(messages):
                 check(child)
 
     check(schema)
+    # A document version is not a historical acceptance/turn identity. With no
+    # offered history or state there are exactly zero legal relevant_sources.
+    history = payload.get("candidate_history")
+    if (
+        isinstance(history, dict)
+        and history.get("groups") == []
+        and history.get("working_state") == []
+        and "relevant_sources" in schema.get("properties", {})
+    ):
+        schema["properties"]["relevant_sources"]["maxItems"] = 0
     return dict(type="json_object", schema=schema)
 
 

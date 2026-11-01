@@ -52,6 +52,27 @@ def test_navigation_cannot_rebind_offered_source_to_a_new_scope():
         location_selection(catalogue(fixture), Scope(kb_id=scope.kb_id, version_ids=(uuid4(),)), "N1", "rule")
 
 
+def test_model_tool_schema_offers_only_observed_source_and_location_selectors():
+    scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
+    tools = SourceAcquisitionTools(uuid4(), scope, None)
+    static = tools.schemas()
+    body = {"tools": tools.schemas()}
+    tools.constrain_selectors(body)
+    functions = {t["function"]["name"]: t["function"] for t in body["tools"]}
+    assert "read_source_location" not in functions
+    assert functions["list_source_locations"]["parameters"]["properties"]["source_ref"]["type"] == "null"
+    assert tools.schemas() == static and not tools.inventory.sources and not tools.offered_locations
+    tools.inventory.add(str(scope.version_ids[0]), "original.docx", "a" * 64)
+    tools.offered_locations.add("N7")
+    body = {"tools": tools.schemas()}
+    tools.constrain_selectors(body)
+    functions = {t["function"]["name"]: t["function"] for t in body["tools"]}
+    assert functions["list_source_locations"]["parameters"]["properties"]["source_ref"]["anyOf"][0][
+        "enum"
+    ] == ["S1"]
+    assert functions["read_source_location"]["parameters"]["properties"]["location_ref"]["enum"] == ["N7"]
+
+
 def test_listing_invalid_arguments_and_replay_preserve_finite_call_identity(monkeypatch):
     scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
     fixture = Fixture(uuid4(), scope)

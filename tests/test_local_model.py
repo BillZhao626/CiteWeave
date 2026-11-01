@@ -59,6 +59,30 @@ def test_local_schema_constraint_is_the_existing_declared_schema_and_rejects_rem
         interpretation_response_format(messages)
 
 
+def test_empty_history_cannot_offer_document_uuids_as_historical_source_refs():
+    import json
+
+    from citeweave.local_model import interpretation_response_format
+
+    payload = dict(
+        output_schema={"type": "object", "properties": {"relevant_sources": {"type": "array"}}},
+        candidate_history={"groups": [], "working_state": []},
+    )
+    messages = [{"role": "system", "content": "unchanged"}, {"role": "user", "content": json.dumps(payload)}]
+    assert (
+        interpretation_response_format(messages)["schema"]["properties"]["relevant_sources"]["maxItems"] == 0
+    )
+    assert (
+        "maxItems"
+        not in json.loads(messages[1]["content"])["output_schema"]["properties"]["relevant_sources"]
+    )
+    payload["candidate_history"]["working_state"] = [{"actual": "state provenance"}]
+    messages[1]["content"] = json.dumps(payload)
+    assert (
+        "maxItems" not in interpretation_response_format(messages)["schema"]["properties"]["relevant_sources"]
+    )
+
+
 def authorization(**updates):
     return CallAuthorization(
         **dict(

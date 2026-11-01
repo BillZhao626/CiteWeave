@@ -417,6 +417,7 @@ class ClosureTools(ResearchV2Tools):
         if getattr(self, "tool_revision", None) in {
             "shared-source-acquisition-v1",
             "shared-source-acquisition-v2",
+            "shared-source-acquisition-v3",
         }:
             metadata_fields |= {
                 "location_revision",

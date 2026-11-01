@@ -36,6 +36,7 @@ def test_d6_full_real_tokenizer_boundary_l_minus_one_l_l_plus_one(accounting, mo
     monkeypatch.setattr(runtime, "settings", lambda: SimpleNamespace(deepseek_model="deepseek-flash"))
     for cap in (length - 1, length, length + 1):
         policy = SimpleNamespace(
+            backend="deepseek",
             phases=(PhasePlan(purpose="generation", input_tokens=cap, output_tokens=output),),
             context_max_bytes=100000,
         )

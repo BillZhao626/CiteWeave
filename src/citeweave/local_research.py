@@ -164,12 +164,13 @@ def build_agent(manifest):
     from citeweave.agent_service import AgentService
     from citeweave.agent_source_acquisition import SourceAcquisitionTools
     from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
+    from citeweave.model_client import ModelGateway
     from citeweave.settings import settings
 
     backend = backend_from(manifest)
     configure_research(settings())
     return AgentService(
-        retriever=StructuralEvidenceRetriever(),
+        retriever=StructuralEvidenceRetriever(model=ModelGateway()),
         budget=LocalAgentBudget(backend),
         source_identity=dict(
             kind="LOCAL_RESEARCH", model_sha256=backend.spec.model_sha256, backend_manifest=backend.identity

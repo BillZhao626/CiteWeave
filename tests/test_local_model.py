@@ -12,6 +12,32 @@ from citeweave.conversation_provider import CallAuthorization
 from citeweave.local_model import LocalAccounting, LocalLlamaFunctions, LocalLlamaProvider, LocalModelSpec
 
 
+def test_main_local_agent_composition_constructs_the_real_retriever_and_tools_without_transport(monkeypatch):
+    from types import SimpleNamespace
+
+    import citeweave.local_research as composition
+    import citeweave.settings as configuration
+    from citeweave.agent_source_acquisition import SourceAcquisitionTools
+    from citeweave.local_model import VerifiedLocalModel
+    from citeweave.model_client import ModelGateway
+
+    backend = object.__new__(VerifiedLocalModel)
+    backend.identity = "a" * 64
+    backend.spec = SimpleNamespace(
+        model="cw-local-qwen3-4b-q4km",
+        model_sha256="b" * 64,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=1),
+        max_requests=10,
+    )
+    monkeypatch.setattr(composition, "backend_from", lambda _: backend)
+    monkeypatch.setattr(configuration, "settings", lambda: configuration.Settings(_env_file=None))
+    service = composition.build_agent(Path("authored-manifest-not-read"))
+    assert isinstance(service.retriever.model, ModelGateway)
+    assert service.tools_factory is SourceAcquisitionTools
+    assert service.configuration["backend"] == "llama_cpp_local"
+    assert service.configuration["answer_validation"] == "bounded-source-validation-v1"
+
+
 def authorization(**updates):
     return CallAuthorization(
         **dict(

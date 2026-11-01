@@ -79,3 +79,11 @@ after a legal locator exists. This performs no source acquisition, alias guessin
 or semantic acceptance and does not expand ACLs or loop budgets. Execution still
 reauthorizes every tool read. v3 tool receipts distinguish this contract from the
 v1/v2 historical traces, whose replay readers remain supported.
+
+An actual RAN1 comparison passed interpretation and then failed with
+`reranker_token_accounting`. Exact zero-generation replay found an immutable
+Word unit containing only a tab: its measured BGE body count was zero. Reject
+zero-token units before BGE with an explicit `whole_unit_no_tokens` observation;
+preserve raw recall and stored source bytes. Keep the positive-body reranker
+contract and all permission/identity limits. This is a retrieval availability
+fix, not evidence of a correct technical final answer.

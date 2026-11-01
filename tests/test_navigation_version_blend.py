@@ -150,6 +150,37 @@ def test_same_version_outside_node_evidence_has_truthful_separate_trace(monkeypa
     assert not stages["generation_context"].complete
 
 
+def test_zero_token_unit_is_observed_but_cannot_abort_other_evidence(monkeypatch):
+    first, second, retriever, _, _, _ = fixture_retriever(monkeypatch)
+    model = retriever.model
+    original_call, original_rank = model.call, model.structural_rerank
+    ranked_inputs = []
+
+    def count(path, body):
+        response = original_call(path, body)
+        response["counts"] = [
+            0 if t == first.atom.text else n for t, n in zip(body["texts"], response["counts"], strict=True)
+        ]
+        return response
+
+    def rank(question, texts):
+        ranked_inputs.append(texts)
+        assert first.atom.text not in texts
+        return original_rank(question, texts)
+
+    model.call, model.structural_rerank = count, rank
+    before = first.atom.text, first.child["row"].retrieval_text
+    chunks, _ = retriever.retrieve("receiver message conditions", [str(first.version)])
+    assert [c.text for c in chunks] == [second.atom.text]
+    assert ranked_inputs == [[second.atom.text]]
+    observation = retriever.route_observations[0]
+    assert str(first.child_id) in observation["rrf_pool"]
+    rejected = [r for r in observation["unit_rejections"] if r["reason"] == "whole_unit_no_tokens"]
+    assert len(rejected) == 1 and rejected[0]["measured_context_tokens"] == 0
+    assert rejected[0]["evidence_ids"] == first.ids
+    assert (first.atom.text, first.child["row"].retrieval_text) == before
+
+
 @pytest.mark.parametrize(
     "tamper", ["version", "query_vector", "unknown_hit", "rank", "interleave", "canonical_anchor"]
 )

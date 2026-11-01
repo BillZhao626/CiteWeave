@@ -167,7 +167,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             eligible = []
             eligible_counts = []
             for unit, count in zip(units, counts, strict=True):
-                if count["bge"] <= 318:
+                if 0 < count["bge"] <= 318:
                     eligible.append(unit)
                     eligible_counts.append(count["bge"])
                 else:
@@ -176,7 +176,9 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                             unit_id=unit["unit_id"],
                             anchor_child_id=unit["anchor_child_id"],
                             evidence_ids=unit["evidence_ids"],
-                            reason="whole_unit_token_bound",
+                            reason=(
+                                "whole_unit_no_tokens" if count["bge"] == 0 else "whole_unit_token_bound"
+                            ),
                             measured_context_tokens=count["bge"],
                         )
                     )

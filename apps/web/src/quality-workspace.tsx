@@ -333,8 +333,9 @@ export function QualityWorkspace({ data }: { data: Quality }) {
             {candidate && <BatchSummary batch={candidate} />}
           </div>
           <p>
-            完整 PASS 变化 {signed(comparison.task_pass_delta)} · 必要方面 PASS
-            变化 {signed(comparison.aspect_pass_delta)} · 合法终态变化{" "}
+            原始归档分母的变化（治理题保留在原归档中）：完整 PASS 变化{" "}
+            {signed(comparison.task_pass_delta)} · 必要方面 PASS 变化{" "}
+            {signed(comparison.aspect_pass_delta)} · 合法终态变化{" "}
             {signed(comparison.legal_terminal_delta)}
           </p>
           <p className="quality-decision">晋级决定：{comparison.decision}</p>

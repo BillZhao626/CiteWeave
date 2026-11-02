@@ -23,7 +23,8 @@ from citeweave.local_model import VerifiedLocalModel
 from citeweave.settings import ROOT
 
 
-def test_populated_upgrade_local_identity_unknown_fence_and_refused_lossy_downgrade():
+@pytest.mark.parametrize("local_alias", ["cw-local-qwen3-4b-q4km", "cw-local-qwen3-8b-q4km"])
+def test_populated_upgrade_local_identity_unknown_fence_and_refused_lossy_downgrade(local_alias):
     with owned_database():
         cfg = Config(str(ROOT / "alembic.ini"))
         cfg.set_main_option("script_location", str(ROOT / "migrations"))
@@ -53,14 +54,14 @@ def test_populated_upgrade_local_identity_unknown_fence_and_refused_lossy_downgr
         local = object.__new__(VerifiedLocalModel)
         local.identity = "c" * 64
         local.spec = SimpleNamespace(
-            expires_at=datetime.now(timezone.utc) + timedelta(minutes=5), max_requests=3
+            model=local_alias, expires_at=datetime.now(timezone.utc) + timedelta(minutes=5), max_requests=3
         )
         grant = ledger.CallAuthorization(
             id=uuid4(),
             run_id=run.id,
             purpose="generation",
             provider="llama_cpp_local",
-            model="cw-local-qwen3-4b-q4km",
+            model=local_alias,
             price_revision="local-inference-zero-provider-fee-v1",
             prompt_revision="local:" + local.identity + ":authored-control",
             request_hash="b" * 64,
@@ -83,7 +84,7 @@ def test_populated_upgrade_local_identity_unknown_fence_and_refused_lossy_downgr
             ledger.begin_attempt(workspace, run, phase.id)
         with engine().connect() as db:
             original = db.scalar(text("SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM cw4_provider_phases p"))
-        with pytest.raises(RuntimeError, match="local_model_receipts_retained"):
+        with pytest.raises(RuntimeError, match="local_(model|comparison)_receipts_retained"):
             command.downgrade(cfg, "0020")
         with engine().connect() as db:
             assert (

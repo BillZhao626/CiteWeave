@@ -18,6 +18,7 @@ from citeweave.conversation_contract import Admission, CoreConflict, DurableDTO,
 from citeweave.costs import RATE_CARD, estimated_cost
 from citeweave.db import transaction
 from citeweave.domain import ProviderPhaseRow
+from citeweave.local_model_identity import LOCAL_MODELS
 from citeweave.provider_phases import KNOWN_NOT_EXECUTED
 from citeweave.runtime_reliability import classify, event
 
@@ -110,7 +111,7 @@ class CallAuthorization(DurableDTO):
     run_id: UUID
     purpose: Literal["interpretation", "generation", "generation_review"]
     provider: Literal["deepseek", "llama_cpp_local"]
-    model: Literal["deepseek-flash", "cw-local-qwen3-4b-q4km"]
+    model: Literal["deepseek-flash", "cw-local-qwen3-4b-q4km", "cw-local-qwen3-8b-q4km"]
     price_revision: Literal["deepseek-flash-CNY-2026-09-13", "local-inference-zero-provider-fee-v1"]
     prompt_revision: str = Field(min_length=1, max_length=160)
     request_hash: Hash
@@ -124,7 +125,7 @@ class CallAuthorization(DurableDTO):
     def single_review_send(self):
         if self.provider == "llama_cpp_local":
             if (
-                self.model != "cw-local-qwen3-4b-q4km"
+                self.model not in LOCAL_MODELS
                 or self.price_revision != "local-inference-zero-provider-fee-v1"
                 or self.max_yuan != 0
                 or self.max_attempts != 1
@@ -199,8 +200,10 @@ def prepare(workspace, supplied, authorization: CallAuthorization, *, local_poli
         if grant.provider == "llama_cpp_local":
             from citeweave.local_model import VerifiedLocalModel
 
-            if type(local_policy) is not VerifiedLocalModel or not grant.prompt_revision.startswith(
-                "local:" + local_policy.identity + ":"
+            if (
+                type(local_policy) is not VerifiedLocalModel
+                or grant.model != local_policy.spec.model
+                or not grant.prompt_revision.startswith("local:" + local_policy.identity + ":")
             ):
                 raise CoreConflict("local_model_policy_required")
         if not now < grant.expires_at <= run.deadline:

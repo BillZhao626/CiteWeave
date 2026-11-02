@@ -111,6 +111,12 @@ def create_app(
         from citeweave.conversation_api import UnavailableRuntime
 
         local = settings().local_research_manifest is not None
+        model_label = None
+        if local:
+            from citeweave.local_model_identity import MODEL_LABELS
+            from citeweave.local_research import backend_from
+
+            model_label = MODEL_LABELS[backend_from(settings().local_research_manifest).spec.model]
         return schemas.RuntimeCapabilities(
             conversation="UNAVAILABLE"
             if isinstance(conversation_runtime, UnavailableRuntime)
@@ -118,7 +124,7 @@ def create_app(
             if local
             else "CONFIGURED",
             agent="UNAVAILABLE" if agent_runtime is None else "LOCAL_RESEARCH" if local else "CONFIGURED",
-            model_label="本地 Qwen3 4B Instruct 2507 · Q4_K_M" if local else None,
+            model_label=model_label,
             word_ingestion_profile="docx-structure-v3" if equation_sources else "docx-structure-v2",
         )
 

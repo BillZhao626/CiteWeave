@@ -120,10 +120,11 @@ def test_paid_provider_cannot_acquire_zero_fee_or_local_identity(updates):
         authorization(**updates)
 
 
-def test_local_authorization_requires_all_four_bound_fields_and_single_send():
+@pytest.mark.parametrize("model", ["cw-local-qwen3-4b-q4km", "cw-local-qwen3-8b-q4km"])
+def test_local_authorization_requires_all_four_bound_fields_and_single_send(model):
     local = dict(
         provider="llama_cpp_local",
-        model="cw-local-qwen3-4b-q4km",
+        model=model,
         price_revision="local-inference-zero-provider-fee-v1",
         max_yuan=Decimal(0),
     )
@@ -131,6 +132,8 @@ def test_local_authorization_requires_all_four_bound_fields_and_single_send():
     for change in [dict(max_attempts=2), dict(max_yuan=Decimal("0.01")), dict(model="deepseek-flash")]:
         with pytest.raises(ValidationError):
             authorization(**(local | change))
+    with pytest.raises(ValidationError):
+        authorization(**(local | dict(provider="deepseek")))
 
 
 @pytest.mark.parametrize(
@@ -202,3 +205,38 @@ def test_local_phase_limit_is_explicit_finite_and_never_extends_the_run_deadline
     for invalid in [3073, True, 2048.5]:
         with pytest.raises(ValidationError):
             LocalModelSpec(**(fields | dict(max_output_tokens=invalid)))
+    assert LocalModelSpec(**(fields | dict(model="cw-local-qwen3-8b-q4km"))).model.endswith("8b-q4km")
+    with pytest.raises(ValidationError):
+        LocalModelSpec(**(fields | dict(model="unbound-local-model")))
+
+
+@pytest.mark.parametrize("expected", ["cw-local-qwen3-4b-q4km", "cw-local-qwen3-8b-q4km"])
+@pytest.mark.parametrize("response_matches", [False, True])
+def test_local_function_response_cannot_relabel_one_model_as_another(monkeypatch, expected, response_matches):
+    from types import SimpleNamespace
+
+    import httpx
+
+    from citeweave.agent_service import AgentTransportError
+    from citeweave.local_model import VerifiedLocalModel
+
+    backend = object.__new__(VerifiedLocalModel)
+    backend.spec = SimpleNamespace(model=expected, endpoint="http://127.0.0.1:1/v1/chat/completions")
+    monkeypatch.setattr(backend, "check_request", lambda body: None)
+    actual = expected if response_matches else "cw-local-qwen3-other"
+    original_client = httpx.Client
+    monkeypatch.setattr(
+        "citeweave.local_model.httpx.Client",
+        lambda **kw: original_client(
+            transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"model": actual})), **kw
+        ),
+    )
+    provider = LocalLlamaFunctions(backend)
+    sent = []
+    if response_matches:
+        assert provider.complete({}, before_send=lambda: sent.append(True), timeout=1)["model"] == expected
+    else:
+        with pytest.raises(AgentTransportError, match="response_identity"):
+            provider.complete({}, before_send=lambda: sent.append(True), timeout=1)
+        assert provider.last_wire_response is None
+    assert sent == [True]  # A model mismatch never authorizes an automatic resend.

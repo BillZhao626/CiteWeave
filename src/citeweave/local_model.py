@@ -14,10 +14,11 @@ import psutil
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from citeweave.llm import ProviderError
+from citeweave.local_model_identity import FOUR_B, LocalModelName
 from citeweave.provider_accounting import request_hash, serialize_request
 
 PROVIDER = "llama_cpp_local"
-MODEL = "cw-local-qwen3-4b-q4km"
+MODEL = FOUR_B  # Backward-compatible default; active identity always comes from the verified manifest.
 RATE_CARD = "local-inference-zero-provider-fee-v1"
 
 
@@ -87,7 +88,7 @@ class LocalModelSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     revision: Literal["llama-cpp-loopback-v1"]
     endpoint: str = Field(pattern=r"^http://127\.0\.0\.1:[1-9][0-9]{0,4}/v1/chat/completions$")
-    model: Literal["cw-local-qwen3-4b-q4km"]
+    model: LocalModelName
     model_file: Path
     model_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     executable: Path
@@ -330,7 +331,7 @@ class LocalLlamaProvider:
                         if not line.startswith("data: ") or line[6:] == "[DONE]":
                             continue
                         value = json.loads(line[6:])
-                        if value.get("model") != MODEL:
+                        if value.get("model") != self.backend.spec.model:
                             raise ProviderError("local_model_response_identity")
                         choices = value.get("choices", [])
                         text = choices[0].get("delta", {}).get("content", "") if choices else ""
@@ -376,7 +377,7 @@ class LocalLlamaFunctions:
                 if response.status_code != 200 or len(response.content) > 65536:
                     raise AgentTransportError("local_model_http_or_response_limit")
                 value = response.json()
-                if value.get("model") != MODEL:
+                if value.get("model") != self.backend.spec.model:
                     raise AgentTransportError("local_model_response_identity")
                 self.last_wire_response = response.content.decode("utf8")
                 return value

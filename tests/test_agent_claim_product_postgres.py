@@ -23,12 +23,14 @@ from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
 from citeweave.evaluation.foundation.closure_observation import verify_closure_trace
 from citeweave.llm import ProviderError
 from citeweave.local_model import MODEL, LocalLlamaFunctions, VerifiedLocalModel
+from citeweave.local_model_identity import EIGHT_B
 from citeweave.local_research import LocalAgentBudget
 
 
 @pytest.mark.parametrize("denied", [False, True])
+@pytest.mark.parametrize("local_alias", [MODEL, EIGHT_B])
 def test_real_source_claim_render_native_and_publisher_preserve_uncertified_semantics(
-    tmp_path, monkeypatch, denied
+    tmp_path, monkeypatch, denied, local_alias
 ):
     workspace, scope, _ = persist_native(tmp_path)
     if denied:
@@ -69,7 +71,8 @@ def test_real_source_claim_render_native_and_publisher_preserve_uncertified_sema
         else:
             result = response(content="READY_FOR_FINAL")
         return httpx.Response(
-            200, json={**result, "model": MODEL, "usage": {"prompt_tokens": 100, "completion_tokens": 30}}
+            200,
+            json={**result, "model": local_alias, "usage": {"prompt_tokens": 100, "completion_tokens": 30}},
         )
 
     client = httpx.Client
@@ -80,7 +83,7 @@ def test_real_source_claim_render_native_and_publisher_preserve_uncertified_sema
     backend = object.__new__(VerifiedLocalModel)
     backend.identity = uuid4().hex * 2
     backend.spec = SimpleNamespace(
-        model=MODEL,
+        model=local_alias,
         agent_final_schema="claim-blocks-v1",
         initial_source_catalogue=True,
         max_output_tokens=3072,
@@ -134,7 +137,7 @@ def test_real_source_claim_render_native_and_publisher_preserve_uncertified_sema
     assert "Only if confirmation is absent. [E3]" in actual.final_answer
     assert actual.semantic_support == "NOT_ASSESSED"
     assert len(observed) == 3 and all(p["state"] == "COMPLETED" for p in actual.provider)
-    assert all(p["provider"] == "llama_cpp_local" and p["model"] == MODEL for p in actual.provider)
+    assert all(p["provider"] == "llama_cpp_local" and p["model"] == local_alias for p in actual.provider)
     candidate = read_native_candidate(workspace, "agent", actual.id).candidate
     assert candidate and candidate.text == actual.final_answer
     assert candidate.publication == "DIAGNOSTIC_ONLY_NOT_FINAL"

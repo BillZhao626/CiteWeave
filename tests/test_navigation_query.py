@@ -144,6 +144,46 @@ def test_route_plan_must_match_actual_decision(setup):
         actual_retrieval_query(decision, pack)
 
 
+def test_native_original_query_receipt_is_bound_to_decision_and_exact_source_snapshot(setup):
+    from types import SimpleNamespace
+
+    from citeweave.retrieval_planning import NativeOriginalQueryRecall
+
+    fixture, _, _, _ = setup
+    _, _, decision, _ = resolved(setup)
+    entry = NativeOriginalQueryRecall(
+        navigation=decision.navigation, actual_query=decision.selected_query
+    ).model_dump(mode="json")
+    pack = SimpleNamespace(decisions=[entry])
+    assert actual_retrieval_query(decision, pack, snapshot=fixture.snapshot) == decision.selected_query
+    for change in (
+        dict(actual_query="different query"),
+        dict(source_scope_changed=True),
+        dict(navigation_authority="SELECTED_ROUTES"),
+        dict(extra="not allowed"),
+        dict(navigation={}),
+    ):
+        with pytest.raises(CoreConflict, match="navigation_query_plan_identity"):
+            actual_retrieval_query(
+                decision, SimpleNamespace(decisions=[entry | change]), snapshot=fixture.snapshot
+            )
+    for conflict in (
+        entry,
+        dict(reason="published_node_queries_v1"),
+        dict(reason="navigation_capacity_original_scope_v1"),
+        dict(reason="lexical_query_plan_v1"),
+    ):
+        with pytest.raises(CoreConflict, match="navigation_query_plan_identity"):
+            actual_retrieval_query(
+                decision, SimpleNamespace(decisions=[entry, conflict]), snapshot=fixture.snapshot
+            )
+    with pytest.raises(CoreConflict, match="navigation_query_plan_identity"):
+        actual_retrieval_query(decision, pack)
+    for change in (dict(workspace_id=str(uuid4())), dict(kb_id=str(uuid4())), dict(bindings=[])):
+        with pytest.raises(CoreConflict, match="navigation_query_plan_identity"):
+            actual_retrieval_query(decision, pack, snapshot=fixture.snapshot.model_copy(update=change))
+
+
 def test_cross_query_interleave_never_compares_raw_scores():
     assert interleave([["a", "b", "c"], ["c", "d", "a"], ["e"]]) == ["a", "c", "e", "b", "d"]
 

@@ -233,3 +233,113 @@ def test_native_local_only_policy_rejects_external_agent_before_any_dispatch(tmp
     assert final.status == "FAILED" and final.error_code == "source_external_model_not_authorized"
     assert not calls and not final.provider
     assert read_native_candidate(workspace, "agent", final.id).candidate is None
+
+
+def test_native_original_query_reaches_generation_and_durable_acceptance(tmp_path):
+    """Actual Normal orchestration/PG; authored models, not answer-quality evidence."""
+    from types import SimpleNamespace
+
+    from conversation_evidence_fixtures import FakeGenerator, FakeModel
+    from test_conversation_postgres import execution, finish_args
+
+    from citeweave import conversations as core
+    from citeweave.conversation_contract import Admission, StateSnapshot
+    from citeweave.conversation_evidence import produce
+    from citeweave.conversation_history import HistorySelection
+    from citeweave.conversation_interpretation import (
+        IntentFact,
+        InterpretationInput,
+        NavigationInterpretationDraft,
+        TextSpan,
+    )
+    from citeweave.index import child_payload
+    from citeweave.navigation_contract import NavigationRoute, NavigationSelection
+
+    workspace, scope, draft = persist_native(tmp_path)
+    catalogue = load_navigation_catalogue(workspace, scope)
+    conversation = core.create(workspace, "native-normal-source")
+    body = Admission(
+        question="Explain the original receiver rule and condition.", scope=scope, expected_head=None
+    )
+    run = core.admit(workspace, conversation.id, "native-original-recall", body, execution())
+    context = InterpretationInput(
+        conversation_id=conversation.id,
+        turn_id=run.turn_id,
+        request=body,
+        history=HistorySelection(head=None),
+    )
+    planned = NavigationInterpretationDraft(
+        topic_relation="shift",
+        dependency="none",
+        turn_task=IntentFact(
+            kind="task", value=body.question, span=TextSpan(start=0, end=len(body.question))
+        ),
+        lexical_hint="receiver rule",
+        navigation=NavigationSelection(
+            catalogue=catalogue,
+            routes=(NavigationRoute(alias=catalogue.nodes[0].alias, query="wrong advisory route"),),
+        ),
+    )
+    searches = []
+
+    def branch(binding, snapshot, name, query, cancelled, *, member_ids=None):
+        assert member_ids is None  # The predeclared native policy uses the full admitted scope.
+        searches.append(name)
+        return [
+            SimpleNamespace(
+                id=c["id"],
+                score=1.0,
+                payload=child_payload(
+                    c,
+                    {
+                        k: getattr(binding, k)
+                        for k in (
+                            "unit_kind",
+                            "artifact_id",
+                            "index_profile_hash",
+                            "embedding_identity",
+                            "bm25_hash",
+                        )
+                    },
+                    dict(
+                        workspace_id=snapshot.workspace_id,
+                        kb_id=snapshot.kb_id,
+                        version_id=binding.version_id,
+                    ),
+                ),
+            )
+            for c in draft["children"]
+        ]
+
+    generator = FakeGenerator()
+
+    class AuthoredNativeModel(FakeModel):
+        def structural_rerank(self, question, texts):
+            value = super().structural_rerank(question, texts)
+            counts = {c["retrieval_text"]: c["token_counts"]["bge"] for c in draft["children"]}
+            return value | {"body_tokens": [counts[t] for t in texts]}
+
+    result, decision = produce(
+        workspace,
+        run.id,
+        context,
+        draft=planned,
+        retriever=StructuralEvidenceRetriever(
+            model=AuthoredNativeModel(), branch_query=branch, navigation_policy="native-recall-first-v1"
+        ),
+        generator=generator,
+        max_input_bytes=131072,
+    )
+    assert len(generator.inputs) == 1 and searches
+    assert generator.inputs[0].retrieval_query == body.question
+    assert any(d.get("reason") == "native_original_query_recall_v1" for d in result.evidence_pack.decisions)
+    accepted = core.accept(
+        *finish_args((workspace, conversation.id, body), run),
+        result,
+        StateSnapshot(source_turn_id=run.turn_id, previous_snapshot_id=None),
+        delta=decision.delta,
+        interpretation=(context, planned),
+    )
+    truth = core.read_run(workspace, conversation.id, "native-original-recall")
+    assert truth.run.status == "ACCEPTED" and truth.accepted == accepted
+    assert truth.accepted.result.trace.selected_query == body.question

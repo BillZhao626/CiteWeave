@@ -140,14 +140,13 @@ class StructuralEvidenceRetriever:
         if retriever.pack is None:
             raise CoreConflict("structural_evidence_pack_required")
         if advisory is not None:
+            from citeweave.retrieval_planning import NativeOriginalQueryRecall
+
             retriever.pack.decisions.append(
-                dict(
-                    reason="native_original_query_recall_v1",
-                    navigation=advisory.model_dump(mode="json"),
+                NativeOriginalQueryRecall(
+                    navigation=advisory,
                     actual_query=query,
-                    navigation_authority="ADVISORY_NOT_SOURCE_EXCLUSION",
-                    source_scope_changed=False,
-                )
+                ).model_dump(mode="json")
             )
         if plan is not None:
             retriever.pack = retriever.pack.model_copy(
@@ -211,6 +210,13 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
         str(v.id): v
         for v in db.scalars(select(VersionRow).where(VersionRow.id.in_(context.request.scope.version_ids)))
     }
+    if any(d.get("reason") == "native_original_query_recall_v1" for d in result.evidence_pack.decisions):
+        from citeweave.document_profiles import native_office
+
+        if len(versions) != len(scope.version_ids) or not all(
+            native_office(v.profile) for v in versions.values()
+        ):
+            raise CoreConflict("documentary_native_recall_profile_conflict")
     for binding in snapshot.bindings:
         version = versions.get(binding.version_id)
         if not version or str(version.document_id) != binding.document_id:

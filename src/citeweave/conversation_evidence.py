@@ -315,7 +315,7 @@ def assemble(workspace, run_id, context, decision, evidence, *, max_input_bytes)
     assembled = GenerationContext(
         run_id=run_id,
         original_question=context.request.question,
-        retrieval_query=actual_retrieval_query(decision, evidence.pack),
+        retrieval_query=actual_retrieval_query(decision, evidence.pack, snapshot=evidence.snapshot),
         interpretation=decision,
         history=history,
         working_state=state,

@@ -26,3 +26,20 @@ selects the legacy navigation policy and disables native parent completion for
 new candidates. Preserve all old contexts/Run scores. Validate exact source and
 budget behavior, then new final answers against source; no gain is inferred
 from the retrieval contrast. The local-only source restrictions stay enforced.
+
+The first actual b3d10b1 batch exposed an incomplete Normal integration:
+actual_retrieval_query accepted only executed routes/capacity receipts, rejecting
+the advisory receipt before generation. Four Interpreter calls completed; no
+Generator was dispatched and no quality result is claimed. Preserve these
+UNKNOWN business runs and do not reissue their identities.
+
+A typed server receipt now binds the executed original query to the exact
+Interpreter navigation and frozen snapshot bindings/workspace/scope. Reject
+duplicate, conflicting route/capacity/lexical receipts and altered queries.
+Durable acceptance independently requires native source profiles and reconstructs
+the same assembly. This records a predeclared retrieval policy, not permission
+to ignore missing or mismatched route metadata. The legacy branch remains strict.
+A real owned-PG Normal produce/accept/readback control and a zero-Provider replay
+of saved actual Interpreter output verify complete 20-atom Polar rule retention
+through assembly and durable reconstruction. Authored control answers are never
+scored as generated product answers; semantic gain still requires a new run.

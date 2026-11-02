@@ -401,6 +401,21 @@ class AgentService:
             if event.get("kind") == "model_response":
                 native_final.clear()
                 native_final["phase_id"] = event["provider_phase_id"]
+                choices = event["response"].get("choices")
+                if isinstance(choices, list) and len(choices) == 1 and isinstance(choices[0], dict):
+                    choice = choices[0]
+                    message = choice.get("message")
+                    if (
+                        choice.get("finish_reason") in {"stop", "length"}
+                        and isinstance(message, dict)
+                        and message.get("role") == "assistant"
+                        and not message.get("tool_calls")
+                        and isinstance(message.get("content"), str)
+                        and message["content"]
+                    ):
+                        # Preserve a known truncated response before the loop
+                        # rejects it. Diagnostic capture never grants a Final.
+                        native_final["raw"] = message["content"]
             if event.get("kind") in {"acquisition_deferred", "acquisition_stop"}:
                 native_final.pop("raw", None)
             if event.get("kind") == "model_decision" and not event["raw_message"].get("tool_calls"):

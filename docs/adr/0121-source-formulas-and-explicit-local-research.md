@@ -153,3 +153,11 @@ required identities and zero defaults; keep the original runtime DTO, window
 bounds and dual-window rejection. Shared source acquisition records revisionv7.
 Check the entire offered tool set for such object-union siblings before any
 further local acceptance. Saved v6 refusal remains a failure, not a repaired Run.
+
+The actual v7 Agent lawfully searched8 atoms and read16, including native Polar
+sub-block formulas, then exhausted its2048-token final response and failed
+`agent_decision_incomplete`. Actual wire usage was42/114/108/2048 tokens; durable
+phase output_tokens is the reservation, not actual usage. Preserve a known
+stop/length, non-tool assistant response from the existing completed-phase
+event before loop validation. Incomplete text stays exact, diagnostic-only,
+unvalidated and never Final. The saved historical Run is not backfilled.

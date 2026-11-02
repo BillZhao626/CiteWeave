@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import httpx
+import pytest
 from test_conversation_postgres import isolated_pg as isolated_pg
 from test_conversation_postgres import pytestmark as pytestmark
 from test_grounded_agent_review_postgres import setup_case
@@ -17,7 +18,8 @@ from citeweave.answer_candidates import read_native_candidate
 from citeweave.db import transaction
 
 
-def test_local_agent_candidate_binds_post_adapter_wire_and_completed_phase(tmp_path, monkeypatch):
+@pytest.mark.parametrize("truncated", [False, True])
+def test_local_agent_candidate_binds_post_adapter_wire_and_completed_phase(tmp_path, monkeypatch, truncated):
     """Real Agent/PG/local adapter with authored HTTP, never a model-quality Run."""
     from citeweave.local_model import MODEL, LocalLlamaFunctions, VerifiedLocalModel
     from citeweave.local_research import LocalAgentBudget
@@ -28,6 +30,9 @@ def test_local_agent_candidate_binds_post_adapter_wire_and_completed_phase(tmp_p
 
     def respond(req):
         value = transport.handle_request(req).json()
+        if truncated and value["choices"][0]["finish_reason"] == "stop":
+            value["choices"][0]["finish_reason"] = "length"
+            value["choices"][0]["message"]["content"] = '{"answer":"unfinished'
         return httpx.Response(200, json={**value, "model": MODEL})
 
     monkeypatch.setattr(
@@ -39,7 +44,7 @@ def test_local_agent_candidate_binds_post_adapter_wire_and_completed_phase(tmp_p
     backend.spec = SimpleNamespace(
         model=MODEL,
         max_output_tokens=2048,
-        max_requests=4,
+        max_requests=8,  # Shared owned DB contains two authored four-phase Runs.
         phase_timeout_seconds=120,
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
         endpoint="http://127.0.0.1:1/v1/chat/completions",
@@ -58,7 +63,11 @@ def test_local_agent_candidate_binds_post_adapter_wire_and_completed_phase(tmp_p
     service.execute(workspace, view.id)
     actual = service.read(workspace, view.id)
     candidate = read_native_candidate(workspace, "agent", view.id).candidate
-    assert actual.status == "COMPLETED" and candidate is not None
+    assert actual.status == ("FAILED" if truncated else "COMPLETED")
+    assert candidate is not None, (actual.error_code, [(e["kind"], e.get("step")) for e in actual.trace])
+    if truncated:
+        assert actual.error_code == "agent_decision_incomplete" and actual.final_answer is None
+        assert candidate.text == '{"answer":"unfinished'
     assert candidate.publication == "DIAGNOSTIC_ONLY_NOT_FINAL"
     assert len(requests) == 4 and all(b["model"] == MODEL and "thinking" not in b for b in requests)
     with transaction() as db:

@@ -1,3 +1,51 @@
+# CURRENT — legal Agent acquisition demonstrated; final quality still NO_GO (2026-11-02 Beijing)
+
+Use `.runtime/remediation-20261101/REMEDIATION_STATUS.md`, the52-row closure matrix
+and `rc-current-local-identity.json` for the current candidate. Main/integration
+must have the same Git HEAD; record their raw CRLF/LF hashes separately. Do not
+change frozen bff42bb identity, its ended authority or saved quality scores.
+
+Frozen RFC remains13/32 vs Champion14/32;64/93 main aspects; governance noFinal;
+AI grouped67/79 is not formal Claim Support;3 AI blocking tasks. HumanPENDING,
+independentTestNOT_RUN, NO_GO. No fresh paid/Judge/retry authority exists.
+
+Actual701158a local cohort07 remains0/5,3 responses/2 noFinal. Later exact Agent
+runs stay separate:04d3654/08 fixes dropped query but translated need fails;
+3b296c1/09 lawfully searches7 then read decoder drops required identities;
+5902d0b/10 searches8 and reads16 including actual Polar sub-block formulas,
+but misses coding/bit-collection rules and exhausts2048-token final output.
+All12 additional local phases completed;0 newProviderUNKNOWN/paid/external.
+Final cohort10 fails agent_decision_incomplete, not a successful answer.
+
+Pinned b6096 decoder visits union alternatives without sibling requirements.
+Official converter over saved actual schemas confirms both defects. Complete
+search and read object alternatives; offer an actual short admitted goal as a
+literal need choice. Runtime ACL/need identity/window caps remain strict.
+Stop further tool-schema/description tuning. Diagnostic-only native capture
+also preserves known truncated non-tool output before loop rejection; its owned
+PG controls are authored HTTP, not another real model answer. No historic Run
+or candidate was backfilled. Do not raise output limits to relabel missing rules
+or an unfinished answer as success.
+
+Word93c463b4 remains READY with selected295 refs/179 units exact;1628 other gaps
+remain. Normal/Conversation and Agent have actual local routes; legacy Ask
+QueryRun has not gained that contract and remains PARTIALLY_FIXED. Formal Human,
+independentTest, fresh RFC qualification and Owner GO are outstanding. Source
+permissions do not allow external3GPP inference. CUA still reports Work-disabled;
+keep prior genuine browser receipts and do not replace UI acceptance with HTTP.
+
+All retired HTTP processes were idle and identity checked; their databases,
+UNKNOWN phases and retained dumps remain intact. Latest product snapshots are
+word10/vendor06/meeting05. New final product receipts and exact startup identity
+are recorded in the current local identity; no model is dispatched by startup.
+Current local generation manifest expires2026-11-03T06:19:46Z; never silently
+renew it or resend an UNKNOWN. Paid ledger still4454 rows/SHA2ddea3c9. No push,
+release, source redownload, Gold revision, old Docker cleanup or paid call.
+
+---
+
+## Previous snapshot (historical; does not override current status)
+
 # CURRENT — frozen RFC scored; new local product answers failed qualification (2026-11-02 Beijing)
 
 Inference code701158a is integrated in the main checkout and integration worktree.

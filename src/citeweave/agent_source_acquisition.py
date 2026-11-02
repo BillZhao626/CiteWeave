@@ -7,6 +7,7 @@ still consume the existing loop/tool allowance. No source is inferred from a nam
 import copy
 import json
 import time
+from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import Field, model_validator
@@ -43,6 +44,7 @@ class ListLocationsArguments(DurableDTO):
 class ReadLocationArguments(DurableDTO):
     location_ref: str = Field(pattern=r"^N[1-9][0-9]{0,3}$")
     need: EvidenceNeed
+    read_scope: Literal["subtree", "node"] = "subtree"
 
 
 def location_selection(catalogue, scope, alias, query):
@@ -71,7 +73,7 @@ def location_selection(catalogue, scope, alias, query):
 
 class SourceAcquisitionTools(RequiredEvidenceClosureTools):
     citations: dict[str, Citation]
-    tool_revision = "shared-source-acquisition-v7"
+    tool_revision = "shared-source-acquisition-v8"
     acquisition_revision = "published-locator-and-required-read-v1"
     read_tools = frozenset({"read_evidence_span", "read_source_location"})
     recoverable_tool_errors = frozenset(
@@ -101,8 +103,11 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
         ),
         "read_source_location": (
             ReadLocationArguments,
-            "Read the complete published subtree of an actually offered location_ref, including "
-            "conditions and child sections, without similarity/Top-K filtering. Declare the exact "
+            "Read an actually offered location_ref without similarity/Top-K filtering. "
+            "read_scope=subtree (default) includes child sections; read_scope=node reads all "
+            "of this section's own body, including its formulas and conditions, EXCLUDING "
+            "child sections. Use node for a section's introductory rules or after a subtree "
+            "budget error; it never proves child-section coverage. Declare the exact "
             "user need={id:N1,user_excerpt:EXACT_USER_SUBSTRING}. Existing bounds:64 atoms,6000 "
             "quote bytes,2048 E5 tokens,49 children and PDF three consecutive pages or one native "
             "package part. Oversized/unavailable units return ERROR; choose a finer offered "
@@ -186,7 +191,10 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
             raise CoreConflict("agent_source_alias_unobserved")
         reader = getattr(self.retriever, "read_location", read_published_location)
         with transaction() as db:
-            atoms, receipt = reader(db, self.workspace, self.scope, self.source_catalogue, args.location_ref)
+            options = {"read_scope": "node"} if args.read_scope == "node" else {}
+            atoms, receipt = reader(
+                db, self.workspace, self.scope, self.source_catalogue, args.location_ref, **options
+            )
             return dict(
                 evidence=[self.remember(citation_for(a, "E1", session=db)) for a in atoms],
                 context_window=receipt,
@@ -317,6 +325,22 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
                     if recoverable
                     else "scope_rejected",
                     error_code=code if unobserved_selector or recoverable else "tool_scope_denied",
+                    data={
+                        "read_recovery": {
+                            "location_ref": args.location_ref,
+                            "read_scope": "node",
+                            "meaning": "Read only this node's own body, excluding child sections; same bounds apply",
+                        }
+                    }
+                    if name == "read_source_location"
+                    and args.read_scope == "subtree"
+                    and code
+                    in {
+                        "agent_context_atom_bound",
+                        "agent_context_token_bound",
+                        "agent_context_bytes_or_anchor_bound",
+                    }
+                    else {},
                 )
             except TimeoutError:
                 self.citations = remembered_before

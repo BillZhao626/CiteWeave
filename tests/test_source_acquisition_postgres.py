@@ -42,13 +42,18 @@ from citeweave.source_windows import read_published_location
 from citeweave.structure import build_children, seal
 
 
-def persist_native(tmp_path, kind="DOCX"):
+def persist_native(tmp_path, kind="DOCX", *, nested=False):
     workspace, scope = metadata()
     body = (
         '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Original rule</w:t></w:r></w:p>'
         "<w:p><w:r><w:t>The original receiver retains the blue packet.</w:t></w:r></w:p>"
         "<w:p><w:r><w:t>Only if confirmation is absent.</w:t></w:r></w:p>"
     )
+    if nested:
+        body += (
+            '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Child rule</w:t></w:r></w:p>'
+            "<w:p><w:r><w:t>The child contains a separate exception.</w:t></w:r></w:p>"
+        )
     path = tmp_path / ("original.docx" if kind == "DOCX" else "original.xlsx")
     path.write_bytes(archive(docx_parts(body) if kind == "DOCX" else xlsx_parts()))
     result = parse_office(
@@ -116,6 +121,33 @@ def test_actual_native_location_and_adjacent_read_are_identical_across_adapters(
         assert proof["page_semantics"] == "NOT_APPLICABLE"
     assert receipt["physical_membership"] == "COMPLETE_PUBLISHED_SUBTREE"
     assert all(not a.evidence["boxes"] for a in normal)
+
+
+def test_actual_own_node_read_excludes_descendants_and_keeps_unchanged_whole_read(tmp_path):
+    workspace, scope, _ = persist_native(tmp_path, nested=True)
+    catalogue = load_navigation_catalogue(workspace, scope)
+    locator = next(n for n in catalogue.nodes if n.title == "Original rule")
+    retriever = StructuralEvidenceRetriever(model=None)
+    with transaction() as db:
+        whole, old_receipt = retriever.read_location(db, workspace, scope, catalogue, locator.alias)
+        own, receipt = retriever.read_location(
+            db, workspace, scope, catalogue, locator.alias, read_scope="node"
+        )
+        shared, same = read_published_location(
+            db, workspace, scope, catalogue, locator.alias, read_scope="node"
+        )
+    assert [a.id for a in own] == [a.id for a in shared] and receipt == same
+    assert any("separate exception" in a.text for a in whole)
+    assert not any("separate exception" in a.text for a in own)
+    assert [a.text for a in own] == [
+        "Original rule",
+        "The original receiver retains the blue packet.",
+        "Only if confirmation is absent.",
+    ]
+    assert old_receipt["revision"] == "complete-published-location-v1"
+    assert old_receipt["physical_membership"] == "COMPLETE_PUBLISHED_SUBTREE"
+    assert receipt["physical_membership"] == "COMPLETE_PUBLISHED_NODE_EXCLUDES_DESCENDANTS"
+    assert receipt["node_ids"] == [str(locator.node_id)] and not receipt["window_limited"]
 
 
 def test_actual_local_loop_reads_native_source_without_any_external_provider(tmp_path):

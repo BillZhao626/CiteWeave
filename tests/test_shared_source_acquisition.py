@@ -313,6 +313,16 @@ def test_location_subtree_keeps_formula_conditions_and_descendants_and_rejects_t
         content_ids_sha256=digest(nodes[0].content_ids),
     )
     assert location_members(nodes, locator)[0] == ["intro", "formula", "multiplier", "AND conditions"]
+    assert location_members(nodes, locator, read_scope="node") == (["intro", "formula"], [str(root)])
+    # Oversized descendants cannot make the explicitly requested own body inaccessible.
+    nodes[1].content_ids = [str(i) for i in range(65)]
+    with pytest.raises(CoreConflict, match="atom_bound"):
+        location_members(nodes, locator)
+    assert location_members(nodes, locator, read_scope="node")[0] == ["intro", "formula"]
+    with pytest.raises(CoreConflict, match="read_scope_invalid"):
+        location_members(nodes, locator, read_scope="guess")
     nodes[0].content_ids = ["intro"]
     with pytest.raises(CoreConflict, match="identity_conflict"):
         location_members(nodes, locator)
+    with pytest.raises(CoreConflict, match="identity_conflict"):
+        location_members(nodes, locator, read_scope="node")

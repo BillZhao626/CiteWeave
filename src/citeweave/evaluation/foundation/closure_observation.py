@@ -70,6 +70,7 @@ def verify_closure_trace(raw):
                         "shared-source-acquisition-v5",
                         "shared-source-acquisition-v6",
                         "shared-source-acquisition-v7",
+                        "shared-source-acquisition-v8",
                     }:
                         from citeweave.agent_source_acquisition import SourceAcquisitionTools
 

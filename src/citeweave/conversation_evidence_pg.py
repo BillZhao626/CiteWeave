@@ -30,10 +30,10 @@ class StructuralEvidenceRetriever:
 
         return read_source_window(db, workspace, scope, version, atom, **window)
 
-    def read_location(self, db, workspace, scope, catalogue, alias):
+    def read_location(self, db, workspace, scope, catalogue, alias, *, read_scope="subtree"):
         from citeweave.source_windows import read_published_location
 
-        return read_published_location(db, workspace, scope, catalogue, alias)
+        return read_published_location(db, workspace, scope, catalogue, alias, read_scope=read_scope)
 
     def retrieve(self, workspace, scope, query, *, lexical_hint=None, navigation=None):
         from citeweave.conversations import _scope

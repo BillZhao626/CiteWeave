@@ -61,7 +61,9 @@ def test_real_source_claim_render_native_and_publisher_preserve_uncertified_sema
                 call(
                     identity="authored-read",
                     name="read_source_location",
-                    arguments=dict(location_ref="N1", need=dict(id="N1", user_excerpt=request.goal)),
+                    arguments=dict(
+                        location_ref="N1", read_scope="node", need=dict(id="N1", user_excerpt=request.goal)
+                    ),
                 )
             )
         else:

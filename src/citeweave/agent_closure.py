@@ -422,9 +422,11 @@ class ClosureTools(ResearchV2Tools):
             "shared-source-acquisition-v5",
             "shared-source-acquisition-v6",
             "shared-source-acquisition-v7",
+            "shared-source-acquisition-v8",
         }:
             metadata_fields |= {
                 "location_revision",
+                "read_recovery",
                 "sources",
                 "locations",
                 "next_offset",

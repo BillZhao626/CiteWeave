@@ -24,8 +24,8 @@ from citeweave.schemas import QueryCreate
 from citeweave.structural_repository import StructuralRepository, capture
 
 
-def location_members(nodes, locator):
-    """Complete published subtree membership; no title/query-based body filtering."""
+def location_members(nodes, locator, *, read_scope="subtree"):
+    """Exact published node or subtree membership; no body similarity filtering."""
     from citeweave.evaluation.foundation.contracts import digest
     from citeweave.navigation_crossrefs import _under
 
@@ -39,7 +39,9 @@ def location_members(nodes, locator):
         or digest(root.content_ids) != locator.content_ids_sha256
     ):
         raise CoreConflict("source_location_identity_conflict")
-    subtree = [n for n in nodes if _under(n, str(root.id), by_id)]
+    if read_scope not in {"node", "subtree"}:
+        raise CoreConflict("source_location_read_scope_invalid")
+    subtree = [root] if read_scope == "node" else [n for n in nodes if _under(n, str(root.id), by_id)]
     if any(n.confidence != "VERIFIED_RULE" for n in subtree):
         raise CoreConflict("source_location_structure_unavailable")
     ids = list(dict.fromkeys(e for n in subtree for e in [*n.heading_ids, *n.content_ids]))
@@ -48,7 +50,7 @@ def location_members(nodes, locator):
     return ids, [str(n.id) for n in subtree]
 
 
-def read_published_location(db, workspace, scope, catalogue, alias):
+def read_published_location(db, workspace, scope, catalogue, alias, *, read_scope="subtree"):
     """Resolve an explicitly offered immutable unit in the same source authority.
 
     All source atoms or a typed rejection, never a clipped section advertised as
@@ -99,7 +101,7 @@ def read_published_location(db, workspace, scope, catalogue, alias):
     )
     if len(nodes) > 4096:
         raise CoreConflict("source_location_structure_unavailable")
-    ids, node_ids = location_members(nodes, locator)
+    ids, node_ids = location_members(nodes, locator, read_scope=read_scope)
     candidates = list(
         db.scalars(
             select(RetrievalChildRow)
@@ -146,13 +148,15 @@ def read_published_location(db, workspace, scope, catalogue, alias):
             raise CoreConflict("source_location_structure_unavailable")
         location = dict(page_radius=1, location_kind="pdf_bbox")
     return [atoms[e] for e in ordered], dict(
-        revision="complete-published-location-v1",
+        revision="complete-published-node-v1" if read_scope == "node" else "complete-published-location-v1",
         location_ref=alias,
         document_version_id=binding.version_id,
         artifact_id=binding.artifact_id,
         node_ids=node_ids,
         child_ids=[str(c.id) for c in candidates],
-        physical_membership="COMPLETE_PUBLISHED_SUBTREE",
+        physical_membership="COMPLETE_PUBLISHED_NODE_EXCLUDES_DESCENDANTS"
+        if read_scope == "node"
+        else "COMPLETE_PUBLISHED_SUBTREE",
         max_atoms=64,
         max_quote_bytes=6000,
         max_e5_tokens=2048,

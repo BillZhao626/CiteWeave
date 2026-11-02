@@ -1,5 +1,6 @@
 """Explicit A1.2 candidate: observed source aliases and reversible evidence reuse."""
 
+import copy
 import hashlib
 import json
 import re
@@ -55,10 +56,15 @@ class ResearchSearchArguments(SearchArguments):
 def _exclusive_read_window_schema(schema):
     # Missing window fields retain their existing zero defaults. anyOf also
     # permits both zero (one exact anchor); oneOf would reject that valid wire.
-    schema["anyOf"] = [
-        dict(type="object", properties={field: dict(type="integer", enum=[0])})
-        for field in ("adjacent_children", "forward_children")
-    ]
+    branches = []
+    for field in ("adjacent_children", "forward_children"):
+        branch = copy.deepcopy(schema)
+        branch["properties"][field] = dict(type="integer", enum=[0])
+        branches.append(branch)
+    # Union-only decoders ignore siblings. Preserve the full inherited identity
+    # contract in both alternatives, including NeedSpanArguments.need_id.
+    schema.clear()
+    schema["anyOf"] = branches
 
 
 class ResearchSpanArguments(ContextSpanArguments):

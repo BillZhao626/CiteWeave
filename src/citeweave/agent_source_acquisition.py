@@ -71,7 +71,7 @@ def location_selection(catalogue, scope, alias, query):
 
 class SourceAcquisitionTools(RequiredEvidenceClosureTools):
     citations: dict[str, Citation]
-    tool_revision = "shared-source-acquisition-v6"
+    tool_revision = "shared-source-acquisition-v7"
     acquisition_revision = "published-locator-and-required-read-v1"
     read_tools = frozenset({"read_evidence_span", "read_source_location"})
     recoverable_tool_errors = frozenset(

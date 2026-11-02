@@ -32,9 +32,12 @@ def proposal(args):
 @pytest.mark.parametrize("model", [ResearchSpanArguments, NeedSpanArguments])
 def test_typed_and_schema_windows_agree_for_every_original_bounded_integer_combination(model):
     schema = model.model_json_schema()
-    assert set(schema) >= {"type", "properties", "required", "additionalProperties", "anyOf"}
-    assert schema["additionalProperties"] is False
-    assert all(set(branch) == {"type", "properties"} for branch in schema["anyOf"])
+    assert set(schema) == {"anyOf"}
+    for branch in schema["anyOf"]:
+        assert branch["type"] == "object" and branch["additionalProperties"] is False
+        assert {"document_version_id", "evidence_id"} <= set(branch["required"])
+        if model is NeedSpanArguments:
+            assert "need_id" in branch["required"]
     base = arguments(**({"need_id": "N1"} if model is NeedSpanArguments else {}))
     # Independent finite evaluation of the emitted JSON Schema properties/enum:
     # an omitted property imposes no condition, matching the original zero default.
@@ -49,6 +52,7 @@ def test_typed_and_schema_windows_agree_for_every_original_bounded_integer_combi
                 all(
                     key not in value or value[key] in declaration["enum"]
                     for key, declaration in branch["properties"].items()
+                    if "enum" in declaration
                 )
                 for branch in schema["anyOf"]
             )
@@ -60,6 +64,16 @@ def test_typed_and_schema_windows_agree_for_every_original_bounded_integer_combi
             else:
                 with pytest.raises(ValidationError, match="agent_context_window_ambiguous"):
                     model.model_validate(value)
+
+
+def test_actual_partial_read_wire_is_excluded_by_every_decoder_branch():
+    # The real v6 local Agent returned only adjacent_children=0 after a legal
+    # search. The old decoder had dropped all three required identity fields.
+    partial = dict(adjacent_children=0)
+    schema = NeedSpanArguments.model_json_schema()
+    assert all(not set(branch["required"]) <= partial.keys() for branch in schema["anyOf"])
+    with pytest.raises(ValidationError):
+        NeedSpanArguments.model_validate(partial)
 
 
 @pytest.mark.parametrize(

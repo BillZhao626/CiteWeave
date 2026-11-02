@@ -144,3 +144,12 @@ Runtime binding and source/need identity checks remain mandatory. This narrow
 interface correction is distinct from changing a description; if lawful tool
 calls still yield no answer gain, stop tool-schema tuning and reassess task or
 model capability from the actual consumed evidence.
+
+The v6 task lawfully searched7 atoms, then exposed the same decoder-sibling
+defect in the existing mutually exclusive read-window schema: its compiled
+alternatives omitted document_version_id, evidence_id and need_id. Complete
+both window alternatives at the Pydantic schema hook, preserving all inherited
+required identities and zero defaults; keep the original runtime DTO, window
+bounds and dual-window rejection. Shared source acquisition records revisionv7.
+Check the entire offered tool set for such object-union siblings before any
+further local acceptance. Saved v6 refusal remains a failure, not a repaired Run.

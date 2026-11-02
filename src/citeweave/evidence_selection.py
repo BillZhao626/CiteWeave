@@ -139,10 +139,13 @@ def select_evidence(
     fallback_line_continuation=False,
     fallback_paragraph_completion=False,
     paragraph_budget_order=False,
+    native_parent_completion=False,
     seed_limit=None,
     seed_anchor_limit=None,
     capacity_profile="legacy-v1",
 ):
+    if type(native_parent_completion) is not bool:
+        raise ValueError("explicit_native_parent_completion_profile")
     if capacity_profile not in ("legacy-v1", "whole-rules-v1", "rule-extension-v1"):
         raise ValueError("navigation_capacity_profile_invalid")
     if capacity_profile == "whole-rules-v1" and (
@@ -382,6 +385,60 @@ def select_evidence(
             seen.add(str(parent.id))
             anchors.append(identity)
     if not degraded and parent_expansion:
+        if native_parent_completion and seeds:
+            # Complete the primary published node BEFORE optional neighbor
+            # prefixes spend the same old budget. Never clip its if/else body.
+            from citeweave.conversation_contract import CoreConflict
+            from citeweave.source_windows import node_owned_members
+
+            primary = seeds[0]
+            parent = children[primary]["parent"]
+            if getattr(parent, "kind", "").startswith("native_"):
+                audit = dict(
+                    reason="bounded_native_primary_parent_v1",
+                    seed_child_id=primary,
+                    parent_id=str(parent.id),
+                    physical_membership="OWN_NODE_EXCLUDES_DESCENDANTS",
+                    semantic_completeness="NOT_ASSESSED",
+                    retained=False,
+                )
+                try:
+                    incoming = node_owned_members(parent)
+                except CoreConflict as exc:
+                    audit["unavailable"] = str(exc)
+                else:
+                    if missing_atoms := set(incoming) - atoms.keys():
+                        atoms.update(repository.atoms(missing_atoms))
+                    original_parts = {native_part(atoms[i]) for i in children[primary]["span_ids"]}
+                    if {native_part(atoms[i]) for i in incoming} != original_parts:
+                        raise ValueError("native_parent_source_part_conflict")
+                    proposal, lineage = merge_atoms(selected, incoming, atoms)
+                    before = union_chars(atoms[i] for i in selected)
+                    after = union_chars(atoms[i] for i in proposal)
+                    proposed_origins = dict(origins)
+                    for eid in proposal:
+                        proposed_origins.setdefault(
+                            eid,
+                            dict(
+                                seed_child_id=primary,
+                                parent_id=str(parent.id),
+                                origin="sibling",
+                                cross_page=False,
+                                budget_before=before,
+                                budget_after=after,
+                            ),
+                        )
+                    admitted = (
+                        set(selected) <= set(proposal)
+                        and sum(len(atoms[i].text.encode("utf8")) for i in incoming) <= 6000
+                        and after - seed_chars <= min(seed_chars, 3200)
+                        and fits(proposal, proposed_origins)[0]
+                    )
+                    if admitted:
+                        selected, origins = proposal, proposed_origins
+                        decisions.extend(lineage)
+                    audit.update(retained=admitted, original_member_ids=incoming, cap_increased=False)
+                decisions.append(audit)
         neighbor_seeds = list(anchors)
         if fallback_line_continuation or fallback_paragraph_completion:
             neighbor_seeds.extend(i for i in seeds if i not in neighbor_seeds)

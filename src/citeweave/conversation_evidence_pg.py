@@ -20,9 +20,12 @@ class StructuralEvidenceRetriever:
     No QueryRun is fabricated and no v0.1 final is published before acceptance.
     """
 
-    def __init__(self, *, model, branch_query=qdrant_branch):
+    def __init__(self, *, model, branch_query=qdrant_branch, navigation_policy="selected-routes-v1"):
+        if navigation_policy not in {"selected-routes-v1", "native-recall-first-v1"}:
+            raise ValueError("navigation_policy_invalid")
         self.model = model
         self.branch_query = branch_query
+        self.navigation_policy = navigation_policy
 
     def read(self, db, workspace, scope, version, atom, **window):
         """The same authorized source capability used by the Agent span adapter."""
@@ -61,6 +64,26 @@ class StructuralEvidenceRetriever:
         with transaction() as db:
             _scope(db, workspace, scope, current=True)
             snapshot = capture(db, workspace, body, list(scope.version_ids), tokens)
+            from citeweave.document_profiles import native_office
+
+            native = self.navigation_policy == "native-recall-first-v1" and all(
+                native_office(db.get(VersionRow, v).profile) for v in scope.version_ids
+            )
+        advisory = None
+        if (
+            navigation is not None
+            and navigation.routes
+            and (
+                navigation.catalogue.scope != scope
+                or str(navigation.catalogue.workspace_id) != str(workspace)
+            )
+        ):
+            raise CoreConflict("navigation_retrieval_scope")
+        if self.navigation_policy == "native-recall-first-v1" and native:
+            if navigation is not None and navigation.catalogue.bindings != tuple(snapshot.bindings):
+                raise CoreConflict("navigation_snapshot_conflict")
+            advisory, navigation = navigation, None
+            actual_query, plan = query, None
         retriever: StructuralRetriever | NavigationRetriever
         if navigation is not None and navigation.routes:
             if not settings().structural_navigation_query:
@@ -116,6 +139,16 @@ class StructuralEvidenceRetriever:
             )
         if retriever.pack is None:
             raise CoreConflict("structural_evidence_pack_required")
+        if advisory is not None:
+            retriever.pack.decisions.append(
+                dict(
+                    reason="native_original_query_recall_v1",
+                    navigation=advisory.model_dump(mode="json"),
+                    actual_query=query,
+                    navigation_authority="ADVISORY_NOT_SOURCE_EXCLUSION",
+                    source_scope_changed=False,
+                )
+            )
         if plan is not None:
             retriever.pack = retriever.pack.model_copy(
                 update=dict(

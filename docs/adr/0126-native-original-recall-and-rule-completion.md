@@ -1,0 +1,28 @@
+# Original-query native recall and bounded primary-node completion
+
+Actual3dd16c66 reached generation with16 navigation-selected atoms and produced
+an uncited wrong Polar draft. Its accepted N1/N2/N3 navigation was advisory but
+replaced original-query recall, excluding the required bit-selection rule. A
+zero-Provider same-source contrast recovers33 original-query atoms, including
+the right rule, but optional parent prefixes stop after else. The complete
+published native node is20 atoms/1217 bytes, including all three branches.
+
+The explicitly composed local Normal runtime uses native-recall-first-v1 for
+all-native scopes. Retain the original user query and exact current scope;
+validate and record the model's navigation as advisory rather than allowing it
+to exclude original-query retrieval. Explicit Agent locator tools retain their
+selected-route contract. PDF and default compositions retain prior behavior.
+
+Before optional neighbors spend Pack budget, optionally admit the primary seed's
+complete verified native own-node membership, reusing the same bounded member
+helper as Agent node reads. Keep every admitted seed, original atoms, versions,
+offsets and lineage. No clipping, source inference or query/Gold-dependent rules.
+The old final token, character,96-atom and proportional expansion budgets still
+apply; a whole node that cannot fit remains unavailable, explicitly recorded.
+This physical completion does not certify semantic completeness or references.
+
+No migration, index/ranking-model/embedding change or new model call. Rollback
+selects the legacy navigation policy and disables native parent completion for
+new candidates. Preserve all old contexts/Run scores. Validate exact source and
+budget behavior, then new final answers against source; no gain is inferred
+from the retrieval contrast. The local-only source restrictions stay enforced.

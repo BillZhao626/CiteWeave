@@ -34,6 +34,7 @@ def configure_research(config):
     config.structural_rerank_pool_size = 60
     config.structural_fallback_paragraph_completion = True
     config.structural_paragraph_budget_order = True
+    config.structural_native_parent_completion = True
     for key in (
         "lexical_query",
         "navigation_query",
@@ -103,6 +104,7 @@ class LocalResearchRuntime:
             answer_validation="bounded-source-validation-v1",
             backend=PROVIDER,
             local_model_manifest_sha256=self.backend.identity,
+            navigation_policy="native-recall-first-v1",
         )
         runtime = ProductionRuntime(
             policy, LocalAccounting(self.backend), provider_factory=lambda: LocalLlamaProvider(self.backend)

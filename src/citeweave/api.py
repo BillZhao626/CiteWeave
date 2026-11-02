@@ -528,6 +528,6 @@ def create_app(
         def frontend(path: str):
             if path.startswith(("v1/", "health/")):
                 raise HTTPException(404, "route_not_found")
-            return FileResponse(settings().web_root / "index.html")
+            return FileResponse(settings().web_root / "index.html", headers={"Cache-Control": "no-store"})
 
     return app

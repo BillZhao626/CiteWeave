@@ -24,6 +24,16 @@ from citeweave.schemas import QueryCreate
 from citeweave.structural_repository import StructuralRepository, capture
 
 
+def node_owned_members(node):
+    """Bounded exact own membership; caller still verifies snapshot/ACL/locator."""
+    if node.confidence != "VERIFIED_RULE":
+        raise CoreConflict("source_location_structure_unavailable")
+    ids = list(dict.fromkeys([*node.heading_ids, *node.content_ids]))
+    if not ids or len(ids) > 64:
+        raise CoreConflict("agent_context_atom_bound")
+    return ids
+
+
 def location_members(nodes, locator, *, read_scope="subtree"):
     """Exact published node or subtree membership; no body similarity filtering."""
     from citeweave.evaluation.foundation.contracts import digest
@@ -44,7 +54,11 @@ def location_members(nodes, locator, *, read_scope="subtree"):
     subtree = [root] if read_scope == "node" else [n for n in nodes if _under(n, str(root.id), by_id)]
     if any(n.confidence != "VERIFIED_RULE" for n in subtree):
         raise CoreConflict("source_location_structure_unavailable")
-    ids = list(dict.fromkeys(e for n in subtree for e in [*n.heading_ids, *n.content_ids]))
+    ids = (
+        node_owned_members(root)
+        if read_scope == "node"
+        else list(dict.fromkeys(e for n in subtree for e in [*n.heading_ids, *n.content_ids]))
+    )
     if not ids or len(ids) > 64:
         raise CoreConflict("agent_context_atom_bound")
     return ids, [str(n.id) for n in subtree]

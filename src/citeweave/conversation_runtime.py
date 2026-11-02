@@ -89,6 +89,7 @@ class RuntimePolicy(DurableDTO):
     answer_validation: str = Field(default="legacy", pattern="^(legacy|bounded-source-validation-v1)$")
     backend: Literal["deepseek", "llama_cpp_local"] = "deepseek"
     local_model_manifest_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    navigation_policy: Literal["selected-routes-v1", "native-recall-first-v1"] = "selected-routes-v1"
 
 
 def generation_messages(context, prompt):
@@ -392,7 +393,10 @@ class RuntimeCalls:
 class ProductionRuntime:
     def __init__(self, policy, accounting, *, model=None, provider_factory=DeepSeekProvider):
         self.policy, self.accounting = policy, accounting
-        self.retriever = StructuralEvidenceRetriever(model=model or ModelGateway())
+        self.retriever = StructuralEvidenceRetriever(
+            model=model or ModelGateway(),
+            navigation_policy=getattr(policy, "navigation_policy", "selected-routes-v1"),
+        )
         self.provider_factory = provider_factory
         self.local_backend = None
         if policy.backend == "llama_cpp_local":

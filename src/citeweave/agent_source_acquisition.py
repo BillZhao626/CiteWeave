@@ -71,7 +71,7 @@ def location_selection(catalogue, scope, alias, query):
 
 class SourceAcquisitionTools(RequiredEvidenceClosureTools):
     citations: dict[str, Citation]
-    tool_revision = "shared-source-acquisition-v5"
+    tool_revision = "shared-source-acquisition-v6"
     acquisition_revision = "published-locator-and-required-read-v1"
     read_tools = frozenset({"read_evidence_span", "read_source_location"})
     recoverable_tool_errors = frozenset(
@@ -190,7 +190,7 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
             )
 
     def prepare(self, body, request, step, record, profile, finalize=False):
-        self.constrain_selectors(body)
+        self.constrain_selectors(body, goal=request.goal)
         marker, raw = body["messages"][2]["content"].split("\n", 1)
         budget = json.loads(raw)
         budget["source_acquisition_contract"] = self.tool_revision
@@ -199,7 +199,7 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
         )
         return super().prepare(body, request, step, record, profile, finalize)
 
-    def constrain_selectors(self, body):
+    def constrain_selectors(self, body, *, goal=None):
         """Offer only observed selectors; no alias is assigned or source read here."""
         aliases = [s["source_ref"] for s in self.inventory.sources.values()]
         offered = sorted(self.offered_locations, key=lambda value: int(value[1:]))
@@ -214,6 +214,12 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
         tools = []
         for tool in body.get("tools", []):
             function = tool["function"]
+            need = function["parameters"].get("$defs", {}).get("EvidenceNeed")
+            if need is not None and isinstance(goal, str) and 2 <= len(goal) <= 256:
+                # The exact admitted request is already known. Offer it as a
+                # legal literal, rather than asking the model to retype/translate
+                # it. This declares no source, read or semantic completeness.
+                need["properties"]["user_excerpt"]["enum"] = [goal]
             if function["name"] == "search_evidence":
                 branches = []
                 for branch in function["parameters"]["anyOf"]:

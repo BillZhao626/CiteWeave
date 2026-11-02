@@ -133,3 +133,14 @@ unknown-request fences and budgets do not change; previous v4 outcomes stay
 failed and immutable. This is a decoder-contract fix, not a prompt variant or
 evidence of autonomous semantic success. Reverting v5 restores the previous
 schema; no migration or source/index rewrite is needed.
+
+The actual v5 task then supplied both query and scoped need, confirming the
+decoder correction, but translated the literal Chinese user excerpt into
+English twice and acquired no evidence. v6 offers the exact admitted full goal
+as the need's literal enum when it fits the existing2–256-character field.
+The model must select that value; the application creates no need or read.
+Longer goals retain the original bounded substring contract without clipping.
+Runtime binding and source/need identity checks remain mandatory. This narrow
+interface correction is distinct from changing a description; if lawful tool
+calls still yield no answer gain, stop tool-schema tuning and reassess task or
+model capability from the actual consumed evidence.

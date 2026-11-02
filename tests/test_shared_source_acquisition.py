@@ -130,6 +130,40 @@ def test_listing_invalid_arguments_and_replay_preserve_finite_call_identity(monk
     assert len(calls) == 1
 
 
+def test_short_admitted_request_is_offered_verbatim_without_creating_a_need():
+    tools = SourceAcquisitionTools(uuid4(), Scope(kb_id=uuid4(), version_ids=(uuid4(),)), None)
+    goal = "解释Polar编码与rate matching的条件；不能猜测缺失公式。"
+    body = {"tools": tools.schemas()}
+    tools.constrain_selectors(body, goal=goal)
+    for tool in body["tools"]:
+        need = tool["function"]["parameters"].get("$defs", {}).get("EvidenceNeed")
+        if need is not None:
+            assert need["properties"]["user_excerpt"]["enum"] == [goal]
+    assert not tools.evidence_needs and not tools.inventory.sources
+    assert all(
+        "enum"
+        not in t["function"]["parameters"]
+        .get("$defs", {})
+        .get("EvidenceNeed", {})
+        .get("properties", {})
+        .get("user_excerpt", {})
+        for t in tools.schemas()
+    )
+    # Long requests keep the existing bounded substring contract. Never clip or
+    # invent a need to make a request fit the shorter field.
+    long_body = {"tools": tools.schemas()}
+    tools.constrain_selectors(long_body, goal=goal * 20)
+    need = long_body["tools"][0]["function"]["parameters"]["$defs"]["EvidenceNeed"]
+    assert "enum" not in need["properties"]["user_excerpt"]
+    tools.goal = goal
+    translated = tools.registry["search_evidence"][0](
+        query="Polar coding", need=dict(id="N1", user_excerpt="Polar coding")
+    )
+    with pytest.raises(ValueError, match="agent_need_user_or_source_unbound"):
+        tools.bind_need(translated)
+    assert not tools.evidence_needs
+
+
 def test_first_unobserved_source_selector_is_argument_error_and_never_guessed(monkeypatch):
     scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
     fixture = Fixture(uuid4(), scope)

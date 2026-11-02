@@ -548,6 +548,8 @@ class ClosureTools(ResearchV2Tools):
         body["tool_choice"] = "none" if self.final_phase else "auto"
         if self.final_phase:
             body["response_format"] = {"type": "json_object"}
+        if adapter := getattr(self, "request_adapter", None):
+            body = adapter(body)
         original_bytes = len(serialize_request(body)) + 2048
         # Simple cases verify JSON+native history. Larger cases use an explicit new
         # evidence phase, without inventing assistant/tool messages.

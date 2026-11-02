@@ -132,7 +132,19 @@ def verify_closure_trace(raw):
                     or working.get("required_evidence_coverage") != expected_coverage
                 ):
                     raise ValueError("closure_need_coverage_identity")
-            if working["final_phase"] != (body.get("response_format") == {"type": "json_object"}):
+            final_format = body.get("response_format") == {"type": "json_object"}
+            if isinstance(body.get("response_format"), dict) and "schema" in body["response_format"]:
+                from citeweave.local_model import closure_output_schema
+
+                budget = json.loads(body["messages"][2]["content"].split("\n", 1)[1])
+                final_format = (
+                    p.get("provider") == "llama_cpp_local"
+                    and body.get("tool_choice") == "none"
+                    and "tools" not in body
+                    and body["response_format"]
+                    == dict(type="json_object", schema=closure_output_schema(budget["exact_quote_required"]))
+                )
+            if working["final_phase"] != final_format:
                 raise ValueError("closure_json_phase")
         elif e["kind"] == "model_response":
             p = phases[e["provider_phase_id"]]

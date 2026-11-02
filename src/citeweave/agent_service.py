@@ -224,6 +224,7 @@ class AgentService:
                 max_yuan="0",
                 timeout_seconds=480,
                 provider_timeout_seconds=self.local_backend.spec.phase_timeout_seconds,
+                final_output_contract=getattr(self.local_backend.spec, "agent_final_schema", "legacy"),
             )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
@@ -321,6 +322,10 @@ class AgentService:
                     dict(
                         id=str(p.id),
                         phase=p.phase,
+                        provider=p.provider,
+                        model=p.model,
+                        price_revision=p.price_revision,
+                        prompt_revision=p.prompt_revision,
                         authorization_id=str(p.authorization_id),
                         input_tokens=p.input_tokens,
                         output_tokens=p.output_tokens,
@@ -428,6 +433,9 @@ class AgentService:
                 row.stage = event["kind"]
 
         tools = (self.tools_factory or ReadOnlyTools)(workspace, request.scope, self.retriever)
+        if self.local_backend is not None:
+            # Fit and record the actual wire, including the local decoder schema.
+            tools.request_adapter = self.local_backend.agent_request
 
         def decide(body, step):
             return self.decision(workspace, identity, owner, body, step, record)
@@ -679,8 +687,7 @@ class AgentService:
     def decision(self, workspace, identity, owner, body, step, record, *, review=False):
         self.identity_guard()
         if self.local_backend is not None:
-            body = {k: v for k, v in body.items() if k != "thinking"}
-            body["model"] = self.local_backend.spec.model
+            body = self.local_backend.agent_request(body)
         wire, h = serialize_request(body), request_hash(body)
         inputs = len(wire) + 2048
         if self.local_backend is not None:

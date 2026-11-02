@@ -178,7 +178,9 @@ def build_agent(manifest):
         provider=LocalLlamaFunctions(backend),
         identity_guard=backend.verify,
         tools_factory=SourceAcquisitionTools,
-        context_profile="a13-2048",
+        context_profile="a13-3072"
+        if getattr(backend.spec, "max_output_tokens", 2048) >= 3072
+        else "a13-2048",
         max_tasks=8,
         answer_validation="bounded-source-validation-v1",
     )

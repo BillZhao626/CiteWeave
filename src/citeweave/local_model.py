@@ -60,6 +60,21 @@ def interpretation_response_format(messages):
     return dict(type="json_object", schema=schema)
 
 
+def closure_output_schema(exact_required):
+    """Use an existing legal output representation, without duplicate arrays."""
+    from citeweave.agent_closure import ClosureFinal
+
+    schema = ClosureFinal.model_json_schema()
+    schema["properties"].pop("citations")  # Inline labels already bind citations.
+    if exact_required:
+        schema["required"].append("quotes")
+        schema["properties"]["quotes"]["minItems"] = 1
+    else:
+        schema["properties"].pop("quotes")
+        schema.pop("$defs", None)
+    return schema
+
+
 class LocalModelSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     revision: Literal["llama-cpp-loopback-v1"]
@@ -75,7 +90,8 @@ class LocalModelSpec(BaseModel):
     expires_at: AwareDatetime
     max_requests: int = Field(gt=0, le=128)
     context_tokens: int = Field(ge=4096, le=32768)
-    max_output_tokens: int = Field(gt=0, le=2048)
+    max_output_tokens: int = Field(gt=0, le=3072, strict=True)
+    agent_final_schema: Literal["legacy", "closure-v1"] = "legacy"
     phase_timeout_seconds: int = Field(default=120, ge=30, le=360, strict=True)
 
 
@@ -167,9 +183,34 @@ class VerifiedLocalModel:
         }:
             raise ProviderError("local_model_request_fields")
 
+    def agent_request(self, body):
+        body = {k: v for k, v in body.items() if k != "thinking"}
+        body["model"] = self.spec.model
+        if (
+            getattr(self.spec, "agent_final_schema", "legacy") == "closure-v1"
+            and body.get("tool_choice") == "none"
+            and body.get("response_format", {}).get("type") == "json_object"
+        ):
+            try:
+                marker, raw = body["messages"][2]["content"].split("\n", 1)
+                budget = json.loads(raw)
+                if (
+                    marker != "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_A13"
+                    or budget["final_phase"] is not True
+                    or type(budget["exact_quote_required"]) is not bool
+                    or "tools" in body
+                ):
+                    raise ValueError
+            except (KeyError, IndexError, TypeError, ValueError):
+                raise ProviderError("local_agent_final_contract_unbound") from None
+            body["response_format"] = dict(
+                type="json_object", schema=closure_output_schema(budget["exact_quote_required"])
+            )
+        return body
+
     def measure(self, body):
         self.check_request(body)
-        template = {k: body[k] for k in ("messages", "tools", "tool_choice") if k in body}
+        template = {k: body[k] for k in ("messages", "tools", "tool_choice", "response_format") if k in body}
         with httpx.Client(trust_env=False, follow_redirects=False, timeout=5) as client:
             response = client.post(self.base + "/apply-template", json=template)
             if response.status_code != 200 or len(response.content) > 128000:

@@ -196,3 +196,9 @@ def test_local_phase_limit_is_explicit_finite_and_never_extends_the_run_deadline
     for invalid in [0, 361, True, 120.5]:
         with pytest.raises(ValidationError):
             LocalModelSpec(**fields, phase_timeout_seconds=invalid)
+    assert backend.spec.agent_final_schema == "legacy"
+    explicit = LocalModelSpec(**(fields | dict(max_output_tokens=3072, agent_final_schema="closure-v1")))
+    assert explicit.max_output_tokens == 3072
+    for invalid in [3073, True, 2048.5]:
+        with pytest.raises(ValidationError):
+            LocalModelSpec(**(fields | dict(max_output_tokens=invalid)))

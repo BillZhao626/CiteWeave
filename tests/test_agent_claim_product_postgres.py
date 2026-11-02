@@ -27,10 +27,10 @@ from citeweave.local_model_identity import EIGHT_B
 from citeweave.local_research import LocalAgentBudget
 
 
-@pytest.mark.parametrize("denied", [False, True])
+@pytest.mark.parametrize("denied,stop_signal", [(False, "ready"), (False, "repeat"), (True, "ready")])
 @pytest.mark.parametrize("local_alias", [MODEL, EIGHT_B])
 def test_real_source_claim_render_native_and_publisher_preserve_uncertified_semantics(
-    tmp_path, monkeypatch, denied, local_alias
+    tmp_path, monkeypatch, denied, stop_signal, local_alias
 ):
     workspace, scope, _ = persist_native(tmp_path)
     if denied:
@@ -57,11 +57,11 @@ def test_real_source_claim_render_native_and_publisher_preserve_uncertified_sema
                     )
                 )
             )
-        elif len(observed) == 1:
+        elif len(observed) == 1 or stop_signal == "repeat":
             assert "read_source_location" in {t["function"]["name"] for t in body["tools"]}
             result = response(
                 call(
-                    identity="authored-read",
+                    identity="authored-read-" + str(len(observed)),
                     name="read_source_location",
                     arguments=dict(
                         location_ref="N1", read_scope="node", need=dict(id="N1", user_excerpt=request.goal)
@@ -137,6 +137,9 @@ def test_real_source_claim_render_native_and_publisher_preserve_uncertified_sema
     assert "Only if confirmation is absent. [E3]" in actual.final_answer
     assert actual.semantic_support == "NOT_ASSESSED"
     assert len(observed) == 3 and all(p["state"] == "COMPLETED" for p in actual.provider)
+    no_progress = [e for e in actual.trace if e["kind"] == "acquisition_no_progress"]
+    assert len(no_progress) == (1 if stop_signal == "repeat" else 0)
+    assert observed[-1]["tool_choice"] == "none" and "tools" not in observed[-1]
     assert all(p["provider"] == "llama_cpp_local" and p["model"] == local_alias for p in actual.provider)
     candidate = read_native_candidate(workspace, "agent", actual.id).candidate
     assert candidate and candidate.text == actual.final_answer

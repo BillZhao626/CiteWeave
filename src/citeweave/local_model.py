@@ -59,6 +59,11 @@ def interpretation_response_format(messages):
         and "relevant_sources" in schema.get("properties", {})
     ):
         schema["properties"]["relevant_sources"]["maxItems"] = 0
+        dependency = schema["properties"].get("dependency", {})
+        if dependency.get("enum") == ["none", "required", "unresolved"]:
+            # Source cross-references are not conversation history. Keep the
+            # unresolved clarification branch; no inherited rewrite is possible.
+            dependency["enum"] = ["none", "unresolved"]
     return dict(type="json_object", schema=schema)
 
 

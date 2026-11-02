@@ -75,6 +75,7 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
     citations: dict[str, Citation]
     tool_revision = "shared-source-acquisition-v8"
     acquisition_revision = "published-locator-and-required-read-v1"
+    finalize_on_replay = True
     read_tools = frozenset({"read_evidence_span", "read_source_location"})
     recoverable_tool_errors = frozenset(
         {

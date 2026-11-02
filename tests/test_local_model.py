@@ -66,7 +66,13 @@ def test_empty_history_cannot_offer_document_uuids_as_historical_source_refs():
     from citeweave.local_model import interpretation_response_format
 
     payload = dict(
-        output_schema={"type": "object", "properties": {"relevant_sources": {"type": "array"}}},
+        output_schema={
+            "type": "object",
+            "properties": {
+                "relevant_sources": {"type": "array"},
+                "dependency": {"enum": ["none", "required", "unresolved"]},
+            },
+        },
         candidate_history={"groups": [], "working_state": []},
     )
     messages = [{"role": "system", "content": "unchanged"}, {"role": "user", "content": json.dumps(payload)}]
@@ -77,10 +83,22 @@ def test_empty_history_cannot_offer_document_uuids_as_historical_source_refs():
         "maxItems"
         not in json.loads(messages[1]["content"])["output_schema"]["properties"]["relevant_sources"]
     )
+    assert interpretation_response_format(messages)["schema"]["properties"]["dependency"]["enum"] == [
+        "none",
+        "unresolved",
+    ]
+    assert json.loads(messages[1]["content"])["output_schema"]["properties"]["dependency"]["enum"] == [
+        "none",
+        "required",
+        "unresolved",
+    ]
     payload["candidate_history"]["working_state"] = [{"actual": "state provenance"}]
     messages[1]["content"] = json.dumps(payload)
     assert (
         "maxItems" not in interpretation_response_format(messages)["schema"]["properties"]["relevant_sources"]
+    )
+    assert (
+        "required" in interpretation_response_format(messages)["schema"]["properties"]["dependency"]["enum"]
     )
 
 

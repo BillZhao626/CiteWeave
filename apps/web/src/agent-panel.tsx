@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, message, unwrap, type Citation, type Doc } from "./api";
 import { Button } from "./components/ui/button";
 import { CitationText } from "./citation-text";
@@ -24,8 +24,10 @@ export function AgentPanel({
   kbId: string;
   docs: Doc[];
   selected: Citation | null;
-  onSelect: (c: Citation) => void;
+  onSelect: (c: Citation | null) => void;
 }) {
+  const queryClient = useQueryClient();
+  const [existingId, setExistingId] = useState("");
   const [goal, setGoal] = useState(
     () => readPendingAgent(kbId)?.body.goal ?? "",
   );
@@ -43,16 +45,32 @@ export function AgentPanel({
       )
       .map(({ version: v }) => v.id),
   );
+  async function readRun(id: string): Promise<AgentView> {
+    const view = unwrap(
+      await api.GET("/v1/agent-runs/{run_id}", {
+        params: { path: { run_id: id } },
+      }),
+    );
+    if (view.request.scope.kb_id !== kbId) {
+      throw new Error("该运行不属于当前知识库");
+    }
+    return view;
+  }
   const run = useQuery({
     queryKey: ["agent", runId],
     enabled: !!runId,
-    queryFn: async () =>
-      unwrap(
-        await api.GET("/v1/agent-runs/{run_id}", {
-          params: { path: { run_id: runId } },
-        }),
-      ),
+    queryFn: () => readRun(runId),
     refetchInterval: (q) => (q.state.data?.status === "RUNNING" ? 1000 : false),
+  });
+  const openExisting = useMutation({
+    retry: false,
+    mutationFn: () => readRun(existingId.trim()),
+    onSuccess: (view) => {
+      onSelect(null);
+      queryClient.setQueryData(["agent", view.id], view);
+      setRunId(view.id);
+      sessionStorage.setItem(`cw-agent:${kbId}`, view.id);
+    },
   });
   const start = useMutation({
     retry: false,
@@ -71,6 +89,7 @@ export function AgentPanel({
       );
     },
     onSuccess: (view: AgentView) => {
+      onSelect(null);
       setRunId(view.id);
       sessionStorage.setItem(`cw-agent:${kbId}`, view.id);
       setOperation(null);
@@ -90,6 +109,13 @@ export function AgentPanel({
     },
   });
   const view = run.data;
+  const recordedModels = [
+    ...new Set(
+      (view?.provider ?? [])
+        .map((phase) => phase.model)
+        .filter((model): model is string => typeof model === "string"),
+    ),
+  ];
   const busy = start.isPending || view?.status === "RUNNING";
   return (
     <section className="chat-panel agent-panel" aria-label="只读 Agent">
@@ -104,6 +130,38 @@ export function AgentPanel({
         默认关闭。可在授权文档内检索、查看元数据和读取精确证据；运行需要单独配置有界授权。
         自主多文档研究的完整性与来源支持仍需验证。
       </p>
+      <details>
+        <summary>打开已有 Agent 运行</summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            openExisting.mutate();
+          }}
+        >
+          <label htmlFor="existing-agent-run">运行 ID</label>
+          <input
+            id="existing-agent-run"
+            value={existingId}
+            onChange={(e) => setExistingId(e.target.value)}
+            maxLength={36}
+            disabled={busy || !!operation || openExisting.isPending}
+          />
+          <Button
+            type="submit"
+            disabled={
+              busy ||
+              !!operation ||
+              openExisting.isPending ||
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+                existingId.trim(),
+              )
+            }
+          >
+            打开运行记录
+          </Button>
+          <p className="muted">仅读取已有结果；未确认请求会继续保留。</p>
+        </form>
+      </details>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -125,14 +183,20 @@ export function AgentPanel({
           {operation ? "读取同一请求" : "运行只读 Agent"}
         </Button>
       </form>
-      {(start.error || run.error || stop.error) && (
+      {(start.error || run.error || stop.error || openExisting.error) && (
         <p role="alert" className="error">
-          {message(start.error || run.error || stop.error)}
+          {message(
+            start.error || run.error || stop.error || openExisting.error,
+          )}
         </p>
       )}
       {view && (
         <>
           <p className="question-bubble">{view.request.goal}</p>
+          <p className="muted">
+            本次运行模型：
+            {recordedModels.length ? recordedModels.join(" / ") : "未记录"}
+          </p>
           {view.error_code && <p role="alert">{view.error_code}</p>}
           <NativeCandidateInspector origin="agent" runId={view.id} />
           {view.final_answer && (

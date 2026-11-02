@@ -201,6 +201,8 @@ class AgentService:
                         )
                     if acquisition := getattr(tools_factory, "acquisition_revision", None):
                         self.configuration["acquisition_policy"] = acquisition
+                    if getattr(tools_factory, "finalize_on_replay", False):
+                        self.configuration["no_progress_policy"] = "bounded-final-after-read-only-replay-v1"
                     if bootstrap := getattr(tools_factory, "bootstrap_revision", None):
                         self.configuration["initial_source_catalogue"] = bootstrap
                     if getattr(tools_factory, "read_first_working_set", False):

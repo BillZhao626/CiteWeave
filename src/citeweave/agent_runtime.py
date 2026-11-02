@@ -34,7 +34,7 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
         ),
         dict(role="user", content=json.dumps(request.model_dump(mode="json"), ensure_ascii=False)),
     ]
-    seen_ids, repeats, tool_count = set(), 0, 0
+    seen_ids, tool_count = set(), 0
     for step in range(max_decisions):
         visible = messages
         if context_profile:
@@ -213,9 +213,28 @@ def run_loop(request, tools, decision, record, *, max_decisions=4, max_tools=6, 
                     elapsed_ms=(time.perf_counter() - started) * 1000,
                 )
             )
-            repeats += result.status == "REPLAY"
-            if repeats:
-                return LoopOutcome("LIMIT", error="agent_repeated_call")
+            if result.status == "REPLAY":
+                if (
+                    closure
+                    and getattr(tools, "finalize_on_replay", False)
+                    and step + 1 < max_decisions
+                    and result.side_effect == "READ_ONLY"
+                ):
+                    # Successful cached reads do not access a source again.
+                    # Stop acquisition; use only an already-budgeted final slot.
+                    finalize = True
+                    record(
+                        dict(
+                            kind="acquisition_no_progress",
+                            step=step,
+                            cause="successful_read_only_replay",
+                            decision="FINALIZE_WITH_RETAINED_EVIDENCE",
+                            additional_decision_budget=0,
+                            semantic_support="NOT_ASSESSED",
+                        )
+                    )
+                else:
+                    return LoopOutcome("LIMIT", error="agent_repeated_call")
             recoverable_budget = (
                 closure
                 and result.status == "ERROR"

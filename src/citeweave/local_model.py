@@ -1,5 +1,6 @@
 """A verified local llama.cpp process; no external fallback or provider keys."""
 
+import copy
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -67,8 +68,15 @@ def closure_output_schema(exact_required):
     schema = ClosureFinal.model_json_schema()
     schema["properties"].pop("citations")  # Inline labels already bind citations.
     if exact_required:
+        from citeweave.answering import REFUSAL
+
+        definitions = schema.pop("$defs")
+        refusal = copy.deepcopy(schema)
+        refusal["properties"]["answer"] = {"const": REFUSAL}
+        refusal["properties"].pop("quotes")
         schema["required"].append("quotes")
         schema["properties"]["quotes"]["minItems"] = 1
+        return {"$defs": definitions, "anyOf": [refusal, schema]}
     else:
         schema["properties"].pop("quotes")
         schema.pop("$defs", None)
@@ -91,7 +99,8 @@ class LocalModelSpec(BaseModel):
     max_requests: int = Field(gt=0, le=128)
     context_tokens: int = Field(ge=4096, le=32768)
     max_output_tokens: int = Field(gt=0, le=3072, strict=True)
-    agent_final_schema: Literal["legacy", "closure-v1"] = "legacy"
+    agent_final_schema: Literal["legacy", "closure-v1", "claim-blocks-v1"] = "legacy"
+    initial_source_catalogue: bool = Field(default=False, strict=True)
     phase_timeout_seconds: int = Field(default=120, ge=30, le=360, strict=True)
 
 
@@ -187,7 +196,7 @@ class VerifiedLocalModel:
         body = {k: v for k, v in body.items() if k != "thinking"}
         body["model"] = self.spec.model
         if (
-            getattr(self.spec, "agent_final_schema", "legacy") == "closure-v1"
+            getattr(self.spec, "agent_final_schema", "legacy") in {"closure-v1", "claim-blocks-v1"}
             and body.get("tool_choice") == "none"
             and body.get("response_format", {}).get("type") == "json_object"
         ):
@@ -203,9 +212,15 @@ class VerifiedLocalModel:
                     raise ValueError
             except (KeyError, IndexError, TypeError, ValueError):
                 raise ProviderError("local_agent_final_contract_unbound") from None
-            body["response_format"] = dict(
-                type="json_object", schema=closure_output_schema(budget["exact_quote_required"])
-            )
+            if self.spec.agent_final_schema == "claim-blocks-v1":
+                from citeweave.agent_claim_blocks import claim_output_schema
+
+                schema = claim_output_schema(
+                    budget.get("visible_evidence_labels"), budget["exact_quote_required"]
+                )
+            else:
+                schema = closure_output_schema(budget["exact_quote_required"])
+            body["response_format"] = dict(type="json_object", schema=schema)
         return body
 
     def measure(self, body):

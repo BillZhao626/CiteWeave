@@ -383,5 +383,10 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
         return body
 
     def final_answer(self, raw):
+        representation = None
+        if getattr(self, "final_output_contract", None) == "claim-blocks-v1":
+            from citeweave.agent_claim_blocks import render_claim_input
+
+            raw, representation = render_claim_input(raw, self.visible_labels)
         answer, proof = super().final_answer(raw)
-        return answer, {**proof, "required_evidence_coverage": self.coverage()}
+        return answer, {**proof, **(representation or {}), "required_evidence_coverage": self.coverage()}

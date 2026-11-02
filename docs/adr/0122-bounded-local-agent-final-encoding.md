@@ -27,3 +27,22 @@ Rollback selects legacy in a new explicit manifest and the prior output profile;
 do not rewrite old manifests, phases or Run results. No migration is required.
 Offline schema/citation/quote/budget controls prove encoding boundaries only;
 new real local Runs and source-based evaluation must establish final quality.
+
+The actual5594331 task ended valid JSON in1061 tokens, but generated bare E-label
+prose and failed citation validation. JSON completion was not an answer gain.
+The next explicit local contract is claim-blocks-v1: the model declares each
+claim's unchanged text and visible source labels; application rendering appends
+those labels, then the existing citation, quote, candidate and Publisher checks
+run. Unsupported labels, conflicting inline labels and malformed JSON remain
+rejected. Claim binding proves identity only; semantic support stays unverified.
+Exact-quote contracts retain a legal refusal branch, avoiding forced fabrication.
+
+The same trace first filtered section paths with a whole document/version name,
+obtaining no locators. Reuse the existing authorized published catalogue before
+the first decision: offer up to16 paths matching literal user terms in original
+catalogue order (or its first page). This is bounded application metadata, not
+body evidence or a model tool call. Source aliases come from actual bindings;
+reads still reauthorize and retain all previous limits. Bootstrap, its hash and
+the exact model-visible metadata are recorded and replayed in existing Core.
+The explicit initial_source_catalogue flag defaults false, is active only in
+the local claim-block composition, and has no index/migration impact.

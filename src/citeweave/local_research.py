@@ -169,6 +169,15 @@ def build_agent(manifest):
 
     backend = backend_from(manifest)
     configure_research(settings())
+    tools_factory = SourceAcquisitionTools
+    if getattr(backend.spec, "agent_final_schema", "legacy") == "claim-blocks-v1":
+        from citeweave.agent_source_bootstrap import CataloguedClaimSourceTools, ClaimBlockSourceTools
+
+        tools_factory = (
+            CataloguedClaimSourceTools if backend.spec.initial_source_catalogue else ClaimBlockSourceTools
+        )
+    elif getattr(backend.spec, "initial_source_catalogue", False):
+        raise ValueError("local_catalogue_requires_declared_claim_output")
     return AgentService(
         retriever=StructuralEvidenceRetriever(model=ModelGateway()),
         budget=LocalAgentBudget(backend),
@@ -177,7 +186,7 @@ def build_agent(manifest):
         ),
         provider=LocalLlamaFunctions(backend),
         identity_guard=backend.verify,
-        tools_factory=SourceAcquisitionTools,
+        tools_factory=tools_factory,
         context_profile="a13-3072"
         if getattr(backend.spec, "max_output_tokens", 2048) >= 3072
         else "a13-2048",

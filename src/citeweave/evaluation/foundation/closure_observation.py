@@ -13,6 +13,7 @@ from citeweave.agent_closure import (
 from citeweave.agent_contract import AgentView, ToolResult
 from citeweave.agent_research import EvidenceReuse
 from citeweave.agent_tools import ReadOnlyTools, excerpt
+from citeweave.catalog import fingerprint
 from citeweave.provider_accounting import serialize_request
 
 
@@ -24,9 +25,25 @@ def verify_closure_trace(raw):
         raise ValueError("closure_request_membership")
     receipts: list[dict] = []
     responses, working, tools, decoder = {}, None, None, EvidenceReuse()
-    required = None
+    required, initial_catalogue = None, None
     for e in view.trace:
-        if e["kind"] == "evidence_working_set":
+        if e["kind"] == "source_catalogue_observed":
+            if (
+                initial_catalogue is not None
+                or tools is not None
+                or fingerprint(e["data"]) != e["data_sha256"]
+            ):
+                raise ValueError("closure_initial_catalogue_identity")
+            initial_catalogue = e["data"]
+            if (
+                initial_catalogue.get("revision") != "published-initial-literal-locator-metadata-v1"
+                or {s["document_version_id"] for s in initial_catalogue["sources"]}
+                != {str(v) for v in view.request.scope.version_ids}
+                or len(initial_catalogue["locations"]) > 16
+                or len(json.dumps(initial_catalogue, ensure_ascii=False).encode("utf8")) > 12000
+            ):
+                raise ValueError("closure_initial_catalogue_scope")
+        elif e["kind"] == "evidence_working_set":
             working = e
         elif e["kind"] == "model_request":
             p = phases[e["provider_phase_id"]]
@@ -61,9 +78,14 @@ def verify_closure_trace(raw):
                         inventory["scope"]["workspace_id"], view.request, tools.inventory, **options
                     )
                     if options:
+                        if initial_catalogue is not None:
+                            required.state.observe_location_data(initial_catalogue)
                         tools.tool_revision = required.state.tool_revision
                         tools.read_tools = required.state.read_tools
                         tools.required_read_groups = required.state.required_read_groups
+            budget = json.loads(body["messages"][2]["content"].split("\n", 1)[1])
+            if budget.get("initial_source_catalogue") != initial_catalogue:
+                raise ValueError("closure_initial_catalogue_visibility")
             if working is None or working["step"] != e["step"]:
                 raise ValueError("closure_working_set_missing")
             actual_bytes = len(serialize_request(body)) + 2048
@@ -134,6 +156,7 @@ def verify_closure_trace(raw):
                     raise ValueError("closure_need_coverage_identity")
             final_format = body.get("response_format") == {"type": "json_object"}
             if isinstance(body.get("response_format"), dict) and "schema" in body["response_format"]:
+                from citeweave.agent_claim_blocks import claim_output_schema
                 from citeweave.local_model import closure_output_schema
 
                 budget = json.loads(body["messages"][2]["content"].split("\n", 1)[1])
@@ -142,7 +165,17 @@ def verify_closure_trace(raw):
                     and body.get("tool_choice") == "none"
                     and "tools" not in body
                     and body["response_format"]
-                    == dict(type="json_object", schema=closure_output_schema(budget["exact_quote_required"]))
+                    in (
+                        dict(
+                            type="json_object", schema=closure_output_schema(budget["exact_quote_required"])
+                        ),
+                        dict(
+                            type="json_object",
+                            schema=claim_output_schema(
+                                list(working["visible_labels"]), budget["exact_quote_required"]
+                            ),
+                        ),
+                    )
                 )
             if working["final_phase"] != final_format:
                 raise ValueError("closure_json_phase")
@@ -198,6 +231,13 @@ def verify_closure_trace(raw):
         normalization = validation["proof"].get("normalization_revision")
         if normalization not in {None, "observed-citation-presentation-v1"}:
             raise ValueError("closure_normalization_revision")
+        representation = None
+        if validation["proof"].get("output_representation") is not None:
+            from citeweave.agent_claim_blocks import REVISION, render_claim_input
+
+            if validation["proof"]["output_representation"] != REVISION:
+                raise ValueError("closure_output_representation")
+            final_raw, representation = render_claim_input(final_raw, labels)
         answer, proof = validate_closure(
             final_raw,
             view.citations,
@@ -205,6 +245,7 @@ def verify_closure_trace(raw):
             normalize=normalization == "observed-citation-presentation-v1",
             syntax_recovery=validation["proof"].get("syntax_recovery") is not None,
         )
+        proof.update(representation or {})
         if required is not None:
             proof["required_evidence_coverage"] = required.coverage(labels)
         if (

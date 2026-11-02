@@ -144,7 +144,10 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
     def observe_locations(self, result):
         if result.status != "OK":
             return
-        for source in result.data["sources"]:
+        self.observe_location_data(result.data)
+
+    def observe_location_data(self, data):
+        for source in data["sources"]:
             if source["document_version_id"] not in {str(v) for v in self.scope.version_ids}:
                 raise CoreConflict("source_location_scope_denied")
             self.inventory.add(
@@ -153,7 +156,7 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
                 source["source_sha256"],
                 source["document_id"],
             )
-        for location in result.data["locations"]:
+        for location in data["locations"]:
             if location["document_version_id"] not in self.inventory.sources:
                 raise CoreConflict("source_location_scope_denied")
             self.offered_locations.add(location["location_ref"])

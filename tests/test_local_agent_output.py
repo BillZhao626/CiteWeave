@@ -61,9 +61,11 @@ def test_plain_final_uses_existing_answer_only_representation_and_keeps_citation
 
 def test_verbatim_final_keeps_the_exact_existing_quote_contract():
     schema = backend().agent_request(final_body(True))["response_format"]["schema"]
-    assert set(schema["required"]) == {"answer", "quotes"}
-    assert schema["properties"]["quotes"]["minItems"] == 1
-    assert "citations" not in schema["properties"]
+    refusal, quoted = schema["anyOf"]
+    assert refusal["properties"]["answer"]["const"] == "证据不足，无法回答。"
+    assert set(quoted["required"]) == {"answer", "quotes"}
+    assert quoted["properties"]["quotes"]["minItems"] == 1
+    assert "citations" not in quoted["properties"]
     assert schema["$defs"]["NativeQuote"]["properties"]["pages"]["maxItems"] == 0
     with pytest.raises(ValueError, match="VERBATIM_QUOTE_INVALID"):
         validate_closure('{"answer":"Supported. [E1]"}', (citation(),), exact_required=True)

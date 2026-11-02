@@ -201,6 +201,8 @@ class AgentService:
                         )
                     if acquisition := getattr(tools_factory, "acquisition_revision", None):
                         self.configuration["acquisition_policy"] = acquisition
+                    if bootstrap := getattr(tools_factory, "bootstrap_revision", None):
+                        self.configuration["initial_source_catalogue"] = bootstrap
                     if getattr(tools_factory, "read_first_working_set", False):
                         self.configuration["working_set_selection"] = "read-first-ordered-groups-v1"
                     if getattr(tools_factory, "observed_superset_fit", False):
@@ -436,11 +438,22 @@ class AgentService:
         if self.local_backend is not None:
             # Fit and record the actual wire, including the local decoder schema.
             tools.request_adapter = self.local_backend.agent_request
+            tools.final_output_contract = getattr(self.local_backend.spec, "agent_final_schema", "legacy")
 
         def decide(body, step):
             return self.decision(workspace, identity, owner, body, step, record)
 
         try:
+            if bootstrap := getattr(tools, "bootstrap_catalogue", None):
+                data = bootstrap(request.goal)
+                record(
+                    dict(
+                        kind="source_catalogue_observed",
+                        data=data,
+                        data_sha256=fingerprint(data),
+                        ownership="APPLICATION_METADATA_NOT_MODEL_TOOL_CALL",
+                    )
+                )
             outcome = run_loop(
                 request,
                 tools,

@@ -542,6 +542,8 @@ class ClosureTools(ResearchV2Tools):
             final_phase=self.final_phase,
             exact_quote_required=affirmative_quote_claim(request.goal),
         )
+        if getattr(self, "request_adapter", None):
+            budget["visible_evidence_labels"] = sorted(c.label for c in self.citations.values())
         body["messages"][2]["content"] = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_A13\n" + json.dumps(
             budget, separators=(",", ":")
         )
@@ -590,6 +592,12 @@ class ClosureTools(ResearchV2Tools):
             self.visible_labels = {r["label"] for r in projection["evidence"]}
         else:
             self.visible_labels = {c.label for c in self.citations.values()}
+        if adapter := getattr(self, "request_adapter", None):
+            marker, raw = body["messages"][2]["content"].split("\n", 1)
+            actual_budget = json.loads(raw)
+            actual_budget["visible_evidence_labels"] = sorted(self.visible_labels)
+            body["messages"][2]["content"] = marker + "\n" + json.dumps(actual_budget, separators=(",", ":"))
+            body = adapter(body)
         record(
             dict(
                 kind="evidence_working_set",

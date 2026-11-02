@@ -49,6 +49,7 @@ def verify_closure_trace(raw):
                         "shared-source-acquisition-v1",
                         "shared-source-acquisition-v2",
                         "shared-source-acquisition-v3",
+                        "shared-source-acquisition-v4",
                     }:
                         from citeweave.agent_source_acquisition import SourceAcquisitionTools
 

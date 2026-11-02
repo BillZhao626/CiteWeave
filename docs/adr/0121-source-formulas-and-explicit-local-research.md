@@ -104,3 +104,19 @@ unused proposed routes and actual fallback separately. Do not search a clipped
 prefix, raise membership caps or catch identity/ACL failures. Default-disabled
 behavior and old route receipts remain unchanged. Final completeness still
 requires source-based evaluation; fallback availability alone earns no PASS.
+
+The actual local Agent completed four model phases but then lost its diagnostic
+candidate: `decide` captured the pre-adapter DeepSeek body while the immutable
+phase correctly hashed the local model body. Preserve the native request from
+the existing post-adapter `model_request` event instead. Keep exact phase/hash,
+source authorization and diagnostic-only candidate checks; do not weaken them
+or publish a refused answer to hide this failure. Owned PostgreSQL plus the real
+local transport adapter with authored HTTP verifies the adapted wire and one
+candidate bound to its completed phase; this is not a semantic quality result.
+
+The same actual Agent twice omitted `need` from a scoped search. The v4 offered
+tool schema now declares the runtime's existing conditional requirement: a
+non-null `source_ref` needs an explicit literal user need. Broad unscoped
+discovery remains legal. No need/source is inferred, no ACL/loop/output limit
+changes, and v1–v3 historical receipts remain readable. This contract correction
+does not prove autonomous acquisition until another genuine task is observed.

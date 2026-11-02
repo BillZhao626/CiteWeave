@@ -391,9 +391,13 @@ class AgentService:
             self._row(db, workspace, identity, active=True, owner=owner)
             row.stage = "deciding"
 
-        native_final = {}
+        native_final, last_request = {}, {}
 
         def record(event):
+            if event.get("kind") == "model_request":
+                # The adapter may replace the model/remove provider-only fields.
+                # Preserve the exact request admitted by the durable phase.
+                last_request["body"] = json.loads(serialize_request(event["body"]))
             if event.get("kind") == "model_response":
                 native_final.clear()
                 native_final["phase_id"] = event["provider_phase_id"]
@@ -409,10 +413,8 @@ class AgentService:
                 row.stage = event["kind"]
 
         tools = (self.tools_factory or ReadOnlyTools)(workspace, request.scope, self.retriever)
-        last_request = {}
 
         def decide(body, step):
-            last_request["body"] = json.loads(serialize_request(body))
             return self.decision(workspace, identity, owner, body, step, record)
 
         try:

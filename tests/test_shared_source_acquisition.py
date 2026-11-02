@@ -73,6 +73,22 @@ def test_model_tool_schema_offers_only_observed_source_and_location_selectors():
     assert functions["read_source_location"]["parameters"]["properties"]["location_ref"]["enum"] == ["N7"]
 
 
+def test_scoped_search_schema_declares_runtime_need_requirement_without_inventing_a_need():
+    from citeweave.agent_required_evidence import NeedSearchArguments
+
+    tools = SourceAcquisitionTools(uuid4(), Scope(kb_id=uuid4(), version_ids=(uuid4(),)), None)
+    schema = next(t["function"] for t in tools.schemas() if t["function"]["name"] == "search_evidence")
+    assert schema["parameters"]["anyOf"] == [
+        {"properties": {"source_ref": {"type": "null"}}},
+        {"required": ["need"], "properties": {"need": {"type": "object"}}},
+    ]
+    assert "non-null source_ref REQUIRES" in schema["description"]
+    assert tools.bind_need(NeedSearchArguments(query="discover")) is None
+    with pytest.raises(ValueError, match="agent_scoped_search_need_required"):
+        tools.bind_need(NeedSearchArguments(query="rule", source_ref="S1"))
+    assert not tools.evidence_needs  # No need or user excerpt is manufactured by the adapter.
+
+
 def test_listing_invalid_arguments_and_replay_preserve_finite_call_identity(monkeypatch):
     scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
     fixture = Fixture(uuid4(), scope)

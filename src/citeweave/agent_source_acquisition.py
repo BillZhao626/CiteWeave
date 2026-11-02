@@ -8,7 +8,7 @@ import json
 import time
 
 from fastapi import HTTPException
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from citeweave.agent_contract import ToolResult
 from citeweave.agent_required_evidence import EvidenceNeed, NeedSearchArguments, RequiredEvidenceClosureTools
@@ -23,6 +23,14 @@ from citeweave.trace import bounded_stage
 
 
 class LocationSearchArguments(NeedSearchArguments):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "anyOf": [
+                {"properties": {"source_ref": {"type": "null"}}},
+                {"required": ["need"], "properties": {"need": {"type": "object"}}},
+            ]
+        }
+    )
     location_ref: str | None = Field(default=None, pattern=r"^N[1-9][0-9]{0,3}$")
     location_query: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"^[\x20-\x7e]+$")
 
@@ -70,7 +78,7 @@ def location_selection(catalogue, scope, alias, query):
 
 class SourceAcquisitionTools(RequiredEvidenceClosureTools):
     citations: dict[str, Citation]
-    tool_revision = "shared-source-acquisition-v3"
+    tool_revision = "shared-source-acquisition-v4"
     acquisition_revision = "published-locator-and-required-read-v1"
     read_tools = frozenset({"read_evidence_span", "read_source_location"})
     recoverable_tool_errors = frozenset(
@@ -87,7 +95,8 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
             LocationSearchArguments,
             "Search current authorized sources. Optional location_ref and short ASCII location_query "
             "must use a locator actually returned by list_source_locations. It invokes the same "
-            "published source navigation as Normal RAG. Need/source bindings still apply; titles "
+            "published source navigation as Normal RAG. A non-null source_ref REQUIRES "
+            "need={id:N1,user_excerpt:EXACT_USER_SUBSTRING}; unscoped discovery may omit need. Titles "
             "are untrusted metadata, never proof of support or completeness.",
         ),
         "list_source_locations": (

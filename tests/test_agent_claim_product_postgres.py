@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from test_conversation_postgres import isolated_pg as isolated_pg
 from test_conversation_postgres import pytestmark as pytestmark
 from test_e5b_a0 import call, response
@@ -20,6 +21,7 @@ from citeweave.answer_candidates import read_native_candidate
 from citeweave.conversation_contract import CoreConflict
 from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
 from citeweave.evaluation.foundation.closure_observation import verify_closure_trace
+from citeweave.llm import ProviderError
 from citeweave.local_model import MODEL, LocalLlamaFunctions, VerifiedLocalModel
 from citeweave.local_research import LocalAgentBudget
 
@@ -74,7 +76,7 @@ def test_real_source_claim_render_native_and_publisher_preserve_uncertified_sema
         lambda **kw: client(transport=httpx.MockTransport(handler), **kw),
     )
     backend = object.__new__(VerifiedLocalModel)
-    backend.identity = "e" * 64
+    backend.identity = uuid4().hex * 2
     backend.spec = SimpleNamespace(
         model=MODEL,
         agent_final_schema="claim-blocks-v1",
@@ -95,11 +97,31 @@ def test_real_source_claim_render_native_and_publisher_preserve_uncertified_sema
         tools_factory=CataloguedClaimSourceTools,
         context_profile="a13-3072",
         answer_validation="bounded-source-validation-v1",
+        max_tasks=1,
+    )
+    old_backend = copy.copy(backend)
+    old_backend.identity = uuid4().hex * 2
+
+    def unavailable_old_resource():
+        raise ProviderError("local_model_identity_or_expiry")
+
+    historical = AgentService(
+        retriever=StructuralEvidenceRetriever(model=None),
+        budget=LocalAgentBudget(old_backend),
+        source_identity="AUTHORED_OLD_MANIFEST_NO_MODEL_CALL",
+        provider=LocalLlamaFunctions(old_backend),
+        identity_guard=unavailable_old_resource,
         max_tasks=100,
     )
+    past, _ = historical.submit(workspace, request, uuid4().hex)
+    historical.execute(workspace, past.id)
+    assert historical.read(workspace, past.id).status == "FAILED" and not observed
     admitted, _ = service.submit(workspace, request, uuid4().hex)
     service.execute(workspace, admitted.id)
     actual = service.read(workspace, admitted.id)
+    with pytest.raises(HTTPException) as full:
+        service.submit(workspace, request, uuid4().hex)
+    assert full.value.status_code == 429  # Current manifest still has exactly one slot.
     if denied:
         assert actual.status == "FAILED" and actual.final_answer is None
         assert not observed and not actual.provider

@@ -274,7 +274,14 @@ class AgentService:
                     raise HTTPException(409, "agent_idempotency_conflict")
                 identity, fresh = old.id, False
             else:
-                count = db.scalar(select(func.count()).select_from(AgentRunRow))
+                task_count = select(func.count()).select_from(AgentRunRow)
+                if self.local_backend is not None:
+                    task_count = task_count.where(
+                        AgentRunRow.configuration["backend"].astext == "llama_cpp_local",
+                        AgentRunRow.configuration["local_model_manifest_sha256"].astext
+                        == self.local_backend.identity,
+                    )
+                count = db.scalar(task_count)
                 if count >= self.max_tasks:
                     raise HTTPException(429, "agent_task_limit")
                 now = db.scalar(select(func.clock_timestamp()))

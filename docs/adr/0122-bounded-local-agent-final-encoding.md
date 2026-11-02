@@ -46,3 +46,10 @@ reads still reauthorize and retain all previous limits. Bootstrap, its hash and
 the exact model-visible metadata are recorded and replayed in existing Core.
 The explicit initial_source_catalogue flag defaults false, is active only in
 the local claim-block composition, and has no index/migration impact.
+
+The first8178357 admission performed zero model calls: the local eight-task
+guard counted all historical database Runs, including earlier manifests. Scope
+that task counter to the current verified local manifest; retain its task and
+phase caps, active/UNKNOWN fences and idempotency. Paid campaign counting is
+unchanged. Owned SQL controls cover both preserved historical rows and rejection
+of an additional current-manifest task. Do not delete history to free capacity.

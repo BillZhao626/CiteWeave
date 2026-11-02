@@ -1,3 +1,53 @@
+# CURRENT — frozen RFC scored; new local product answers failed qualification (2026-11-02 Beijing)
+
+Inference code701158a is integrated in the main checkout and integration worktree.
+The actual new local services loaded equivalent fce0b84 before branch alignment;
+raw CRLF/LF checkout differences are recorded separately in rc-local-identity.json.
+Actual request/Prompt/source hashes belong to the frozen integration Runs. Do not
+relabel them as bff42bb results or as a new formal release.
+
+Frozen bff42bb RFC: main13/32 vs Champion14/32; main aspects64/93; original33
+archive64/96 vs75/96; grouped AI support67/79 is NOT formal atomic support;
+3 AI blocking tasks;30/32 main responses including one unnecessary clarification.
+Governance separately has noFinal due0-call plan versus Interpreter requirement.
+All85 original requests completed. No new paid/Judge/retry authority is available.
+Human PENDING, independentTest NOT_RUN, formalSupport UNMEASURED, NO_GO.
+
+Actual local cohort07:5of8 planned tasks attempted,0 completePASS,3 final refusals
+or refusal-containing responses,2 noFinal;11 local model phases COMPLETED,0 new
+ProviderUNKNOWN,0 source external/paid. Old UNKNOWNs block task0/vendor and the
+combined-turn prerequisites; never repeat them or invent accepted history.
+Meeting frontmatter missed context; LDPC Interpreter produced malformed multiJSON;
+Polar bit-selection lacked branches; K/N/E roles were consumed but falsely denied;
+Agent still generated invalid parameters. Stop same tool-description tuning.
+
+Agent native request capture now uses its admitted post-adapter event; an actual
+local Run verifies candidate/phase/hash identity. This preservation gain does not
+make its refused answer correct. Typed optional navigation-capacity fallback and
+zero-token filtering fix availability only. Word295 required refs/179 units are
+published/exact in actual new93c463b4;1628 other gaps remain; source readiness is
+not technical quality. No larger model/source expansion or paid rerun was started.
+
+Current gates2911 backendPASS/2Windows symlinkSKIP/536integration excluded,
+95frontendPASS; canonicalmypy14/contracts/lint/code-format/buildPASS;12 final owned
+PG/authored HTTP controlsPASS, not real model quality. Extra all-directory format
+finds one preexisting M1_API_USAGE.md Markdown-code example issue; untouched.
+CUA currently returns Work local-browser-disabled despite prior Owner permission.
+Previous actual screenshots remain; current API checks do not certify the UI.
+
+Default Normal/multi-turn uses Conversation and local Agent uses shared source
+acquisition. Legacy Ask QueryRun has no local backend/new candidate contract;
+F31 remains PARTIALLY_FIXED and is not silently counted as a completed path.
+
+Continue from .runtime/remediation-20261101/REMEDIATION_STATUS.md, result.json,
+defect-closure-matrix.json(all52 rows),rc-local-identity.json and
+local-technical-tasks-07/quality-assessment.json plus its exact saved inputs,
+contexts, native candidates, traces and phases. Latest product snapshots retained;
+old UNKNOWN databases/ledger remain unchanged. Local product ports15225–15227,
+read-only frozen RFC review15228. Unrelated untracked report is preserved.
+
+---
+
 # CURRENT — shared source and bounded candidate checks; final quality NOT_RUN (2026-11-01 Beijing)
 
 Owner's full remediation instruction supersedes the earlier read-only audit scope.

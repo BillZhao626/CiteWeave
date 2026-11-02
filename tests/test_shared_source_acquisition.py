@@ -61,6 +61,9 @@ def test_model_tool_schema_offers_only_observed_source_and_location_selectors():
     functions = {t["function"]["name"]: t["function"] for t in body["tools"]}
     assert "read_source_location" not in functions
     assert functions["list_source_locations"]["parameters"]["properties"]["source_ref"]["type"] == "null"
+    search = functions["search_evidence"]["parameters"]
+    assert len(search["anyOf"]) == 1
+    assert search["anyOf"][0]["properties"]["source_ref"]["type"] == "null"
     assert tools.schemas() == static and not tools.inventory.sources and not tools.offered_locations
     tools.inventory.add(str(scope.version_ids[0]), "original.docx", "a" * 64)
     tools.offered_locations.add("N7")
@@ -71,6 +74,12 @@ def test_model_tool_schema_offers_only_observed_source_and_location_selectors():
         "enum"
     ] == ["S1"]
     assert functions["read_source_location"]["parameters"]["properties"]["location_ref"]["enum"] == ["N7"]
+    discovery, scoped = functions["search_evidence"]["parameters"]["anyOf"]
+    assert discovery["properties"]["source_ref"]["type"] == "null"
+    assert scoped["properties"]["source_ref"]["enum"] == ["S1"]
+    assert all(
+        branch["properties"]["location_ref"]["anyOf"][0]["enum"] == ["N7"] for branch in (discovery, scoped)
+    )
 
 
 def test_scoped_search_schema_declares_runtime_need_requirement_without_inventing_a_need():
@@ -78,10 +87,22 @@ def test_scoped_search_schema_declares_runtime_need_requirement_without_inventin
 
     tools = SourceAcquisitionTools(uuid4(), Scope(kb_id=uuid4(), version_ids=(uuid4(),)), None)
     schema = next(t["function"] for t in tools.schemas() if t["function"]["name"] == "search_evidence")
-    assert schema["parameters"]["anyOf"] == [
-        {"properties": {"source_ref": {"type": "null"}}},
-        {"required": ["need"], "properties": {"need": {"type": "object"}}},
-    ]
+    parameters = schema["parameters"]
+    # Both alternatives must be standalone complete objects. The pinned local
+    # decoder drops union siblings; the actual v4 Agent omitted query entirely.
+    assert set(parameters) == {"$defs", "anyOf"}
+    discovery, scoped = parameters["anyOf"]
+    for branch in (discovery, scoped):
+        assert branch["type"] == "object" and branch["additionalProperties"] is False
+        assert "query" in branch["required"]
+        assert {"query", "source_ref", "need", "location_ref", "location_query"} <= branch[
+            "properties"
+        ].keys()
+    assert discovery["properties"]["source_ref"]["type"] == "null"
+    assert set(scoped["required"]) >= {"query", "source_ref", "need"}
+    assert scoped["properties"]["source_ref"]["type"] == "string"
+    assert scoped["properties"]["need"] == {"$ref": "#/$defs/EvidenceNeed"}
+    assert parameters["$defs"]["EvidenceNeed"]["additionalProperties"] is False
     assert "non-null source_ref REQUIRES" in schema["description"]
     assert tools.bind_need(NeedSearchArguments(query="discover")) is None
     with pytest.raises(ValueError, match="agent_scoped_search_need_required"):

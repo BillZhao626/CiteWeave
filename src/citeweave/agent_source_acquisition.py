@@ -4,11 +4,12 @@ Metadata offers locators, never evidence or semantic support. All native actions
 still consume the existing loop/tool allowance. No source is inferred from a name.
 """
 
+import copy
 import json
 import time
 
 from fastapi import HTTPException
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import Field, model_validator
 
 from citeweave.agent_contract import ToolResult
 from citeweave.agent_required_evidence import EvidenceNeed, NeedSearchArguments, RequiredEvidenceClosureTools
@@ -23,14 +24,6 @@ from citeweave.trace import bounded_stage
 
 
 class LocationSearchArguments(NeedSearchArguments):
-    model_config = ConfigDict(
-        json_schema_extra={
-            "anyOf": [
-                {"properties": {"source_ref": {"type": "null"}}},
-                {"required": ["need"], "properties": {"need": {"type": "object"}}},
-            ]
-        }
-    )
     location_ref: str | None = Field(default=None, pattern=r"^N[1-9][0-9]{0,3}$")
     location_query: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"^[\x20-\x7e]+$")
 
@@ -78,7 +71,7 @@ def location_selection(catalogue, scope, alias, query):
 
 class SourceAcquisitionTools(RequiredEvidenceClosureTools):
     citations: dict[str, Citation]
-    tool_revision = "shared-source-acquisition-v4"
+    tool_revision = "shared-source-acquisition-v5"
     acquisition_revision = "published-locator-and-required-read-v1"
     read_tools = frozenset({"read_evidence_span", "read_source_location"})
     recoverable_tool_errors = frozenset(
@@ -120,7 +113,27 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
 
     @classmethod
     def schemas(cls):
-        return tool_schemas(cls.registry)
+        schemas = tool_schemas(cls.registry)
+        for tool in schemas:
+            function = tool["function"]
+            if function["name"] != "search_evidence":
+                continue
+            base = function["parameters"]
+            definitions = base.pop("$defs", {})
+            discovery, scoped = copy.deepcopy(base), copy.deepcopy(base)
+            discovery["properties"]["source_ref"] = {"type": "null", "default": None}
+            for field in ("source_ref", "need"):
+                scoped["properties"][field] = next(
+                    alternative
+                    for alternative in scoped["properties"][field]["anyOf"]
+                    if alternative.get("type") != "null"
+                )
+            scoped["required"] = list(dict.fromkeys([*scoped["required"], "source_ref", "need"]))
+            # llama.cpp b6096 visits union alternatives without their siblings.
+            # Each branch must therefore carry the entire object contract,
+            # including query, extra-field rejection and all selector fields.
+            function["parameters"] = {"$defs": definitions, "anyOf": [discovery, scoped]}
+        return schemas
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -201,6 +214,21 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
         tools = []
         for tool in body.get("tools", []):
             function = tool["function"]
+            if function["name"] == "search_evidence":
+                branches = []
+                for branch in function["parameters"]["anyOf"]:
+                    properties = branch["properties"]
+                    if properties["source_ref"].get("type") != "null":
+                        if not aliases:
+                            continue
+                        properties["source_ref"] = {"type": "string", "enum": aliases}
+                    properties["location_ref"] = optional(offered)
+                    if not offered:
+                        properties["location_query"] = {"type": "null", "default": None}
+                    branches.append(branch)
+                function["parameters"]["anyOf"] = branches
+                tools.append(tool)
+                continue
             properties = function["parameters"].get("properties", {})
             if "source_ref" in properties:
                 nullable = any(p.get("type") == "null" for p in properties["source_ref"].get("anyOf", []))
@@ -209,10 +237,6 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
                 properties["source_ref"] = (
                     optional(aliases) if nullable else {"type": "string", "enum": aliases}
                 )
-            if function["name"] == "search_evidence":
-                properties["location_ref"] = optional(offered)
-                if not offered:
-                    properties["location_query"] = {"type": "null", "default": None}
             if function["name"] == "read_source_location":
                 if not offered:
                     continue

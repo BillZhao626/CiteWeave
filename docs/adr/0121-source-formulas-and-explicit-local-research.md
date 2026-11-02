@@ -120,3 +120,16 @@ non-null `source_ref` needs an explicit literal user need. Broad unscoped
 discovery remains legal. No need/source is inferred, no ACL/loop/output limit
 changes, and v1–v3 historical receipts remain readable. This contract correction
 does not prove autonomous acquisition until another genuine task is observed.
+
+The following real v4 task exposed a decoder compatibility defect: b6096's
+`common/json-schema-to-grammar.cpp` visits `anyOf` alternatives without sibling
+`properties`/`required`. The official pinned Python converter reproduces loss
+of the required `query` from the exact saved wire. Do not attribute that entire
+failure to model capability. v5 describes discovery and scoped search as two
+complete object alternatives, each retaining query and extra-field rejection;
+scoped search additionally requires the observed source and typed literal need.
+State-bound enums are applied inside each branch. Runtime validation, ACL,
+unknown-request fences and budgets do not change; previous v4 outcomes stay
+failed and immutable. This is a decoder-contract fix, not a prompt variant or
+evidence of autonomous semantic success. Reverting v5 restores the previous
+schema; no migration or source/index rewrite is needed.

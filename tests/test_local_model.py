@@ -258,3 +258,38 @@ def test_local_function_response_cannot_relabel_one_model_as_another(monkeypatch
             provider.complete({}, before_send=lambda: sent.append(True), timeout=1)
         assert provider.last_wire_response is None
     assert sent == [True]  # A model mismatch never authorizes an automatic resend.
+
+
+def test_explicit_qwen_sampler_is_frozen_before_hashing_without_changing_legacy_wire():
+    from types import SimpleNamespace
+
+    from citeweave.llm import ProviderError
+    from citeweave.local_model import QWEN3_NONTHINKING_SAMPLER, VerifiedLocalModel
+    from citeweave.provider_accounting import request_hash
+
+    backend = object.__new__(VerifiedLocalModel)
+    backend.spec = SimpleNamespace(model="cw-local-qwen3-8b-q4km", max_output_tokens=3072)
+    backend.verify = lambda: None
+    original = dict(
+        model=backend.spec.model,
+        max_tokens=3072,
+        stream=False,
+        messages=[dict(role="user", content="unchanged actual source")],
+    )
+    assert backend.sampling_request(original) == original
+    backend.check_request(original)
+    backend.spec.sampling_profile = "qwen3-nonthinking-v1"
+    prepared = backend.sampling_request(original)
+    backend.check_request(prepared)
+    assert prepared == original | QWEN3_NONTHINKING_SAMPLER
+    assert request_hash(prepared) != request_hash(original)
+    assert prepared["messages"] == original["messages"] and "temperature" not in original
+    assert backend.sampling_request(prepared) == prepared
+    for change in [dict(temperature=0), dict(seed=1), dict(top_p=0.95), dict(presence_penalty=0)]:
+        with pytest.raises(ProviderError, match="local_model_sampling_identity"):
+            backend.check_request(prepared | change)
+    with pytest.raises(ProviderError, match="local_model_sampling_identity"):
+        backend.check_request(original)
+    backend.spec.sampling_profile = "server-default"
+    with pytest.raises(ProviderError, match="local_model_request_fields"):
+        backend.check_request(prepared)

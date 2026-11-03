@@ -19,7 +19,10 @@ from citeweave.db import transaction
 
 
 @pytest.mark.parametrize("truncated", [False, True])
-def test_local_agent_candidate_binds_post_adapter_wire_and_completed_phase(tmp_path, monkeypatch, truncated):
+@pytest.mark.parametrize("sampler", ["server-default", "qwen3-nonthinking-v1"])
+def test_local_agent_candidate_binds_post_adapter_wire_and_completed_phase(
+    tmp_path, monkeypatch, truncated, sampler
+):
     """Real Agent/PG/local adapter with authored HTTP, never a model-quality Run."""
     from citeweave.local_model import MODEL, LocalLlamaFunctions, VerifiedLocalModel
     from citeweave.local_research import LocalAgentBudget
@@ -40,7 +43,7 @@ def test_local_agent_candidate_binds_post_adapter_wire_and_completed_phase(tmp_p
         lambda **kwargs: client(transport=httpx.MockTransport(respond), **kwargs),
     )
     backend = object.__new__(VerifiedLocalModel)
-    backend.identity = "c" * 64
+    backend.identity = ("c" if sampler == "server-default" else "d") * 64
     backend.spec = SimpleNamespace(
         model=MODEL,
         max_output_tokens=2048,
@@ -48,6 +51,7 @@ def test_local_agent_candidate_binds_post_adapter_wire_and_completed_phase(tmp_p
         phase_timeout_seconds=120,
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
         endpoint="http://127.0.0.1:1/v1/chat/completions",
+        sampling_profile=sampler,
     )
     monkeypatch.setattr(backend, "verify", lambda: None)
     monkeypatch.setattr(backend, "measure", lambda body: {"input_tokens": 100})
@@ -70,6 +74,10 @@ def test_local_agent_candidate_binds_post_adapter_wire_and_completed_phase(tmp_p
         assert candidate.text == '{"answer":"unfinished'
     assert candidate.publication == "DIAGNOSTIC_ONLY_NOT_FINAL"
     assert len(requests) == 4 and all(b["model"] == MODEL and "thinking" not in b for b in requests)
+    params = backend.sampling_parameters()
+    assert all(all(b.get(k) == v for k, v in params.items()) for b in requests)
+    if sampler == "server-default":
+        assert all("temperature" not in b and "seed" not in b for b in requests)
     with transaction() as db:
         row = db.get(NativeCandidateRow, candidate.id)
         assert json.loads(row.request_wire) == requests[-1]

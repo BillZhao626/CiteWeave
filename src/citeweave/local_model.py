@@ -20,6 +20,9 @@ from citeweave.provider_accounting import request_hash, serialize_request
 PROVIDER = "llama_cpp_local"
 MODEL = FOUR_B  # Backward-compatible default; active identity always comes from the verified manifest.
 RATE_CARD = "local-inference-zero-provider-fee-v1"
+QWEN3_NONTHINKING_SAMPLER = dict(
+    temperature=0.7, top_p=0.8, top_k=20, min_p=0.0, presence_penalty=1.5, seed=0
+)
 
 
 def sha(data):
@@ -108,6 +111,7 @@ class LocalModelSpec(BaseModel):
     agent_final_schema: Literal["legacy", "closure-v1", "claim-blocks-v1"] = "legacy"
     initial_source_catalogue: bool = Field(default=False, strict=True)
     phase_timeout_seconds: int = Field(default=120, ge=30, le=360, strict=True)
+    sampling_profile: Literal["server-default", "qwen3-nonthinking-v1"] = "server-default"
 
 
 class VerifiedLocalModel:
@@ -186,6 +190,9 @@ class VerifiedLocalModel:
             raise ProviderError("local_model_request_identity")
         if len(serialize_request(body)) > 131072:
             raise ProviderError("local_model_request_byte_limit")
+        sampler = self.sampling_parameters()
+        if any(body.get(k) != v for k, v in sampler.items()):
+            raise ProviderError("local_model_sampling_identity")
         if set(body) - {
             "model",
             "messages",
@@ -195,8 +202,19 @@ class VerifiedLocalModel:
             "tools",
             "tool_choice",
             "response_format",
+            *sampler,
         }:
             raise ProviderError("local_model_request_fields")
+
+    def sampling_parameters(self):
+        if getattr(self.spec, "sampling_profile", "server-default") == "qwen3-nonthinking-v1":
+            return dict(QWEN3_NONTHINKING_SAMPLER)
+        return {}
+
+    def sampling_request(self, body):
+        # Applied BEFORE measurement, admission and immutable wire hashing in
+        # both product paths. Old manifests keep their exact server-default wire.
+        return {**body, **self.sampling_parameters()}
 
     def agent_request(self, body):
         body = {k: v for k, v in body.items() if k != "thinking"}
@@ -227,7 +245,7 @@ class VerifiedLocalModel:
             else:
                 schema = closure_output_schema(budget["exact_quote_required"])
             body["response_format"] = dict(type="json_object", schema=schema)
-        return body
+        return self.sampling_request(body)
 
     def measure(self, body):
         self.check_request(body)

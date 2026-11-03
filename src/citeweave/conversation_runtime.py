@@ -192,6 +192,7 @@ class RuntimeCalls:
                 from citeweave.local_model import interpretation_response_format
 
                 body["response_format"] = interpretation_response_format(messages)
+            body = self.local_backend.sampling_request(body)
         wire_bytes = len(serialize_request(body))
         record_context_budget(
             stage=purpose + "_wire",

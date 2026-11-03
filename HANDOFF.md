@@ -1,4 +1,61 @@
-# CURRENT — legal Agent acquisition demonstrated; final quality still NO_GO (2026-11-02 Beijing)
+# CURRENT — one actual LDPC Final gain, product quality still NO_GO (2026-11-03 Beijing)
+
+Inference code `f4adaa442c44d2e488387d1055d01299d6b28cca`; main/integration
+source files match exactly after accounting for recorded CRLF/LF differences.
+Later navigation-only commits are source-equivalent, not new inference results.
+Use `.runtime/remediation-20261101/REMEDIATION_STATUS.md`,52-row matrix,
+`rc-native-citations-identity.json` and `result.json`. Three full actual Finals
+and all their original cited spans are in the existing status file; no new audit.
+
+Actual LDPC `eb6c42fa-c959-4ac9-b904-bc250c678c0b`: AI strict1/1, necessary3/3,
+six reviewed key groups6/6, NOT formal atomic Support/Human/Test. Same actual
+generation wire and exact native bytes as381a47e; only bounded complete visible
+native paragraph references changed. Original condition/subject spans now support
+the correct formula and both CRC branches. PG candidate save/read, predeclared
+finite validation, Publisher, real Final, IAB citation/original Equation object
+and existing Evaluation Core all traversed. No reasoning gain or generalization.
+
+Do not combine candidates: d96 five0/5;8a sampler two0/2 (Agent647 tokens stop,
+legal Final but missing rules);381 source context three0/3 strict (LDPC content
+complete/ref partial, meeting consumes#125v0.8 but answers#126, Polar uncited
+draft omits E<N and correctly has noFinal);f4 only one LDPC1/1. All raw/scores
+unchanged. Actual negative controls confirm the reference option cannot fix the
+meeting semantics or resurrect the Polar draft. Stop tool/schema/description,
+seed, output-cap or general Prompt tuning. Current8B not qualified for complete
+Polar/RAN1; model/resource decision needs a bounded source-bound real control.
+
+RFC remains Champion14/32 vs bff13/32, main64/93/archive64/96, governance noFinal,
+AI grouped67/79 NOT formal Support,3 AI blocking tasks. No fresh paid authority;
+old85 calls/20yuan ended. Current RFC is NOT_RUN. Human PENDING, independent
+Test NOT_RUN, formal Support UNMEASURED, all original gates and Owner GO remain.
+Eight bottlenecks: P0-4/P1-3 OPEN, other six PARTIALLY_FIXED.52 original findings:
+2 fixed/25 partial/6 open/18 inapplicable audit hypotheses-assets/1 external block.
+Legacy Ask QueryRun not proven to share the new local contract; F31 still partial.
+
+Full offline2949P/2 Windows symlink SKIP/548 integration deselected;98 frontend,
+lint/format/contracts/types/build PASS; mypy14+changed5 PASS;25 owned PG authored
+controls PASS. Engineering tests are not answer quality. No new migration here.
+`current-candidate-verified-final-native.json`:392 source files exact, original
+RFC/Gold/Champion exact, journal4454/SHA2ddea3c9 exact,29 retired DB Provider row
+hashes exact, old UNKNOWN/unownedDB OID5490780 retained;41 containers/39 old
+stopped. No index cleanup, redownload, historical writes or paid/source outbound.
+
+IAB NOW WORKS; use Codex built-in browser only, no native computer use. Current
+word22 product `http://127.0.0.1:15225/` retained. Existing Conversation
+`168c7d22-302e-4621-aa85-a30c69daf498`, Run above. E20 opens original
+`/document/body/p[380]/r[3]/object[1]`, version93c463b4;1628 other gaps disclosed.
+Core `.runtime/evaluation/e3/local-native-quality-02` in integration has four
+distinct partial batches, current1/1 alongside HumanPending/SupportMissing/NO_GO.
+Browser receipts `browser-product-closure-01/current-*.png/txt`,0 console errors.
+Private word22 dump and all prior DBs preserved. Two current local model calls
+both COMPLETE,0ProviderUNKNOWN/paid/external; manifest request cap2 exhausted,
+expiry2026-11-03T06:19:46Z unchanged. Never silently renew or resend UNKNOWN.
+Generation PID24336/GPUretrievalPID38004 remain; ownedPG51970/Q57846. Inspect
+actual process ownership before any action. No push/tag/release. Goal not done.
+
+---
+
+# PREVIOUS — legal Agent acquisition demonstrated; final quality still NO_GO (2026-11-02 Beijing)
 
 Use `.runtime/remediation-20261101/REMEDIATION_STATUS.md`, the52-row closure matrix
 and `rc-current-local-identity.json` for the current candidate. Main/integration

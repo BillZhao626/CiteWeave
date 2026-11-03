@@ -21,6 +21,7 @@ from citeweave.db import transaction
 from citeweave.navigation_catalogue import load_navigation_catalogue
 from citeweave.navigation_contract import NavigationRoute, NavigationSelection
 from citeweave.schemas import Citation
+from citeweave.source_metadata import source_registration
 from citeweave.trace import bounded_stage
 
 
@@ -404,6 +405,7 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
                     document_id=b.document_id,
                     filename=b.filename,
                     source_sha256=b.source_sha256,
+                    **source_registration(b),
                 )
                 for b in catalogue.bindings
             ],

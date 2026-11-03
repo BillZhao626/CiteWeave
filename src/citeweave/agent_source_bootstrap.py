@@ -6,6 +6,7 @@ import re
 from citeweave.agent_source_acquisition import SourceAcquisitionTools
 from citeweave.conversation_contract import CoreConflict
 from citeweave.navigation_catalogue import load_navigation_catalogue
+from citeweave.source_metadata import source_registration
 
 
 class ClaimBlockSourceTools(SourceAcquisitionTools):
@@ -28,6 +29,7 @@ class CataloguedClaimSourceTools(ClaimBlockSourceTools):
                     document_id=b.document_id,
                     filename=b.filename,
                     source_sha256=b.source_sha256,
+                    **source_registration(b),
                 )
                 for b in catalogue.bindings
             ],

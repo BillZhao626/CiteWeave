@@ -24,6 +24,7 @@ from citeweave.embeddings import E5
 from citeweave.evaluation.foundation.performance_observation import measured
 from citeweave.evidence import Block, EvidenceSpan, resolve_span
 from citeweave.query_evidence import StructuralBinding, StructuralSnapshot
+from citeweave.source_metadata import normalize_source_metadata
 from citeweave.tokenization import TOKENIZERS
 
 ATOM_READ_LIMIT = 2000
@@ -84,6 +85,7 @@ def capture(db, workspace, body, versions, query_tokens):
                 bm25_hash=i.bm25_hash,
                 embedding_identity=i.embedding_identity,
                 tokenizers=a.tokenizers,
+                source_metadata=normalize_source_metadata(v.source_metadata),
             )
         )
     mode = body.evidence_mode
@@ -148,6 +150,10 @@ class StructuralRepository:
                     or artifact.membership_hash != b.membership_hash
                     or artifact.canonical_sha != b.canonical_sha
                     or version.source_sha256 != b.source_sha256
+                    or (
+                        b.source_metadata is not None
+                        and normalize_source_metadata(version.source_metadata) != b.source_metadata
+                    )
                 ):
                     raise ValueError("structural_snapshot_mismatch")
                 result[b.version_id] = index.bm25

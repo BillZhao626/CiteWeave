@@ -27,6 +27,24 @@ def test_classified_source_needs_a_manifest_and_explicit_registration():
     assert not external_model_allowed({"source_format": "DOCX", "provider_outbound": False})
 
 
+def test_catalogue_status_is_registered_data_and_preserves_old_payloads():
+    old = dict(
+        kind="MEETING_RECORD",
+        version_label="R1-original",
+        publisher="Original publisher",
+        source_manifest_sha256="a" * 64,
+        source_url=None,
+        registration="SOURCE_MANIFEST_REGISTERED_NOT_HUMAN_GOLD",
+    )
+    assert normalize_source_metadata(old) == old
+    with pytest.raises(ValidationError, match="source_authority_requires_registered_manifest"):
+        SourceMetadata(catalogue_status="approved")
+    registered = normalize_source_metadata(old | {"catalogue_status": "approved"})
+    assert registered == old | {"catalogue_status": "approved"}
+    assert registered["kind"] == "MEETING_RECORD"  # No promotion to a technical conclusion.
+    assert not external_model_allowed({"source_format": "DOCX", "provider_outbound": False})
+
+
 @pytest.mark.parametrize(
     "url", ["file:///private", "https://name:password@example.invalid", "http://example.invalid"]
 )

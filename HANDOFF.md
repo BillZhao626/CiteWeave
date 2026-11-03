@@ -1,4 +1,62 @@
-# CURRENT — one actual LDPC Final gain, product quality still NO_GO (2026-11-03 Beijing)
+# CURRENT — v0.3.0 quality convergence, registered-input boundary repaired (2026-11-04 Beijing)
+
+New persistent Goal ACTIVE in the independent current-checkout branch
+`codex/v03-quality-convergence-20261103`, created from5fccd21. Do not restore the
+old quality64–66 worktrees. The old integration checkout remains5fccd21 and is
+intentionally not overwritten by this new mainline. Current stage authority:
+`.runtime/v030-quality-convergence-20261103/STATUS.md`,candidate.json and
+`docs/V030_QUALITY_CONVERGENCE.md`; original audit/52-row matrix/history remain.
+
+Actual source/PG tracing confirms two metadata losses: immutable Version
+registration was absent from model input, and retained RAN1 import preflight's
+catalogue_status=approved was never stored in that Version. Same source bytes
+and original manifest identities verified. Optional capture/projection now
+carries registered kind/version/publisher/status through Normal/Interpreter/
+Agent; four duplicate sources serializers share one pure helper. Full hashes/URL
+remain in the snapshot. New optional catalogue_status requires registration;
+old serialized identities stay exact. No old Version/Run is enriched. A real
+new status-bearing source still needs a new immutable version from retained bytes.
+
+Actual selected-seed zero-model replay first reproduces three saved Pack bytes.
+Final bounded projection retains Polar's20 rule atoms, LDPC source/formula/CRC
+branches and the RAN1 opening title; tokens2031/1681/2029 under original2048.
+Polar's optional opening units are absent, meeting whole-node coverage remains
+unproven. Initial full-metadata rule-loss failure and harness failures preserved.
+Agent search metadata uses immutable version IDs, never per-Pack source aliases.
+This is a component/input fix, not autonomous retrieval or answer-quality gain.
+
+Full engineering:2957backendPASS/2Windows symlinkSKIP/552integration excluded,
+98frontendPASS; lint/format/contracts/typecheck/buildPASS; mypy14+11PASS.
+51real owned-PG/authored HTTP controlsPASS, including current production runtime,
+public readback, metadata/search observations, migration/immutability checks.
+One stale0019 test-head expectation was corrected to actual Alembic head0022;
+initial port/timeouts and test failures remain recorded. No new SQL migration.
+Only generated web contract files changed; React pages/styles/components untouched.
+
+No new model calls/scores/paid authority. Champion14/32 vs bff13/32; current RFC
+NOT_RUN; f4LDPC1/1 only; Polar/RAN1/Agent failures remain. Six bottlenecks partial,
+P0-4/P1-3OPEN; original52 statuses unchanged. HumanPENDING/TestNOT_RUN/formal
+SupportUNMEASURED/NO_GO. Owner review has four separate complete actual examples,
+exact model inputs/native output/finals/traces, full MD/JSON and verified hashes.
+
+At recovery, old model/product PIDs and both owned containers were stopped.
+Only exact-owned PG was started for reads/new owned test DBs; its dynamic port
+became65271, not51970. Original39 historical containers stayed stopped. See final
+custody receipt for exact exit state, old29 DB phase hashes, UNKNOWN5490780,
+source/Gold/RFC/ledger4454 preservation. Never use an old .env port blindly.
+
+`bounded-local-request-PREPARED.json` is a NEW, UNAUTHORIZED, one-RAN1-task/two
+single-send local-phase proposal using a newly registered source version and
+fresh owned process/manifest. Old exhausted/expired grants remain unusable.
+Do not repeat Polar/Agent on the same8B route. Official14B Q4_K_M is9,001,752,960B
+at pinned530227a/Apache2; current16GB RAM/8GB VRAM has no verified fit. A larger
+compliant local resource/configuration, new RFC authority after freeze, UI branch
+handoff and formal Human/Test/Owner GO remain external requirements. No push/tag/
+release, restricted body outbound, historical index cleanup or new UI acceptance.
+
+---
+
+# PREVIOUS — one actual LDPC Final gain, product quality still NO_GO (2026-11-03 Beijing)
 
 Inference code `f4adaa442c44d2e488387d1055d01299d6b28cca`; main/integration
 source files match exactly after accounting for recorded CRLF/LF differences.

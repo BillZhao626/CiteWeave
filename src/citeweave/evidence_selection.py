@@ -6,6 +6,7 @@ from fractions import Fraction
 from hashlib import sha256
 
 from citeweave.query_evidence import EvidencePack, PackSpan, SourceCoverage
+from citeweave.source_metadata import prompt_source
 from citeweave.trace import network_timeout
 
 
@@ -258,9 +259,7 @@ def select_evidence(
         selected_docs = {source_lookup[v].document_id for v in versions}
         missing = [d for d in requested if d not in selected_docs]
         value = dict(
-            sources=[
-                {"source": labels[v], "title": source_lookup[v].filename, "version": v} for v in versions
-            ],
+            sources=[prompt_source(source_lookup[v], labels[v]) for v in versions],
             source_gaps=missing,
             evidence=[
                 {"label": "E" + str(n), "source": labels[str(atoms[i].version_id)], "text": atoms[i].text}

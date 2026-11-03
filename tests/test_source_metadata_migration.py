@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from test_conversation_postgres import pytestmark as pytestmark
@@ -54,7 +55,10 @@ def test_populated_0015_registration_upgrade_is_repeatable_and_immutable():
             )
             assert all(after[key] == value for key, value in before.items())
             assert after["source_metadata"] == {}
-            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0019"
+            assert (
+                db.scalar(text("SELECT version_num FROM alembic_version"))
+                == ScriptDirectory.from_config(cfg).get_current_head()
+            )
         with pytest.raises(IntegrityError, match="version_source_metadata_immutable"):
             with engine().begin() as db:
                 db.execute(

@@ -2,7 +2,9 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
+
+from citeweave.source_metadata import normalize_source_metadata
 
 
 class Typed(BaseModel):
@@ -24,6 +26,21 @@ class StructuralBinding(Typed):
     bm25_hash: str
     embedding_identity: dict
     tokenizers: dict
+    # None means a historical snapshot did not capture registration. {} means
+    # the current immutable version explicitly has no classified registration.
+    source_metadata: dict | None = None
+
+    @field_validator("source_metadata")
+    @classmethod
+    def registered_metadata(cls, value):
+        return None if value is None else normalize_source_metadata(value)
+
+    @model_serializer(mode="wrap")
+    def captured_registration(self, handler):
+        value = handler(self)
+        if self.source_metadata is None:
+            value.pop("source_metadata", None)
+        return value
 
 
 class StructuralSnapshot(Typed):

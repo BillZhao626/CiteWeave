@@ -18,6 +18,7 @@ from citeweave.evaluation.foundation.contracts import digest
 from citeweave.evidence import digest as text_digest
 from citeweave.evidence_selection import union_chars
 from citeweave.query_evidence import PackSpan, SourceCoverage
+from citeweave.source_metadata import prompt_source
 from citeweave.structural_repository import ATOM_READ_LIMIT
 from citeweave.tokenization import GatewayTokenizer
 
@@ -372,7 +373,7 @@ def _encoded(snapshot, spans, quotes, missing):
     labels = {v: f"S{i}" for i, v in enumerate(versions, 1)}
     return json.dumps(
         dict(
-            sources=[dict(source=labels[v], title=bindings[v].filename, version=v) for v in versions],
+            sources=[prompt_source(bindings[v], labels[v]) for v in versions],
             source_gaps=missing,
             evidence=[
                 dict(label=s.label, source=labels[s.version_id], text=quotes[s.evidence_id]) for s in spans

@@ -9,6 +9,7 @@ from citeweave.db import transaction
 from citeweave.domain import VersionRow
 from citeweave.navigation_retrieval import NavigationCapacityUnavailable, NavigationRetriever
 from citeweave.schemas import QueryCreate
+from citeweave.source_metadata import normalize_source_metadata
 from citeweave.structural_repository import StructuralRepository, capture
 from citeweave.structural_retrieval import StructuralRetriever, qdrant_branch
 
@@ -221,6 +222,10 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
         version = versions.get(binding.version_id)
         if not version or str(version.document_id) != binding.document_id:
             raise CoreConflict("documentary_document_identity_conflict")
+        if binding.source_metadata is None and normalize_source_metadata(version.source_metadata):
+            # Old snapshots remain readable, but cannot be submitted as new
+            # acceptances that omit an existing immutable registration.
+            raise CoreConflict("documentary_source_metadata_required")
     repository = StructuralRepository(snapshot, session=db)
     repository.builds()
     atoms = repository.atoms({s.evidence_id for s in result.evidence_pack.spans})

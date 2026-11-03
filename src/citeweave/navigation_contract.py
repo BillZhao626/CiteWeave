@@ -8,6 +8,7 @@ from pydantic import Field, model_validator
 from citeweave.conversation_contract import DurableDTO, Scope
 from citeweave.evaluation.foundation.contracts import digest
 from citeweave.query_evidence import StructuralBinding
+from citeweave.source_metadata import source_registration
 
 
 class NavigationNode(DurableDTO):
@@ -54,7 +55,12 @@ class NavigationCatalogue(DurableDTO):
             authority=self.authority,
             catalogue_sha256=digest(self),
             sources=[
-                dict(source_index=i, filename=b.filename, document_version_id=b.version_id)
+                dict(
+                    source_index=i,
+                    filename=b.filename,
+                    document_version_id=b.version_id,
+                    **source_registration(b),
+                )
                 for i, b in enumerate(self.bindings)
             ],
             columns=["alias", "source_index", "section_path"],

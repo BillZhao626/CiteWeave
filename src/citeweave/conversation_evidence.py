@@ -37,6 +37,7 @@ from citeweave.conversation_interpretation import (
 )
 from citeweave.query_evidence import EvidencePack, StructuralSnapshot
 from citeweave.schemas import Answer, Citation
+from citeweave.source_metadata import prompt_source
 from citeweave.trace import bounded_stage
 
 
@@ -222,7 +223,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     # Verify the exact evidence text/labels seen by generation; a typed pack alone
     # does not establish correspondence between prompt_json and immutable spans.
     expected = dict(
-        sources=[dict(source=labels[v], title=bindings[v].filename, version=v) for v in versions],
+        sources=[prompt_source(bindings[v], labels[v]) for v in versions],
         source_gaps=pack.source_coverage.missing,
         evidence=[
             dict(label=c.label, source=labels[str(c.document_version_id)], text=c.span.quote)
@@ -316,7 +317,7 @@ def _validate_rule_extension_base(pack, citations, bindings):
     labels = {v: f"S{i}" for i, v in enumerate(versions, 1)}
     selected_docs = {bindings[v].document_id for v in versions}
     base_prompt = dict(
-        sources=[dict(source=labels[v], title=bindings[v].filename, version=v) for v in versions],
+        sources=[prompt_source(bindings[v], labels[v]) for v in versions],
         source_gaps=[d for d in pack.source_coverage.requested if d not in selected_docs],
         evidence=[
             dict(

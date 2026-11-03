@@ -14,6 +14,7 @@ from citeweave.conversations import _scope
 from citeweave.db import transaction
 from citeweave.domain import ChunkRow, DocumentRow, VersionRow
 from citeweave.evidence import Block, EvidenceSpan, resolve_span
+from citeweave.source_metadata import normalize_source_metadata
 from citeweave.trace import bounded_stage
 
 REGISTRY = {
@@ -121,6 +122,17 @@ class ReadOnlyTools:
                         evidence_pack=material.pack.model_dump(mode="json"),
                         snapshot=material.snapshot.model_dump(mode="json"),
                     )
+                    sources = [
+                        dict(
+                            document_version_id=s["version"],
+                            filename=s["title"],
+                            source_metadata=s["source_metadata"],
+                        )
+                        for s in json.loads(material.pack.prompt_json)["sources"]
+                        if "source_metadata" in s
+                    ]
+                    if sources:
+                        data["sources"] = sources
                 else:
                     if args.document_version_id not in self.scope.version_ids:
                         raise CoreConflict("agent_version_denied")
@@ -155,6 +167,7 @@ class ReadOnlyTools:
                                 sequence=v.sequence,
                                 license=v.license,
                                 pages=v.page_count,
+                                source_metadata=normalize_source_metadata(v.source_metadata),
                             )
             if time.monotonic() - started > self.timeout:
                 raise TimeoutError()

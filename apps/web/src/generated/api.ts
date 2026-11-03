@@ -4027,6 +4027,8 @@ export interface components {
              * @enum {string}
              */
             registration: "UNCLASSIFIED" | "SOURCE_MANIFEST_REGISTERED_NOT_HUMAN_GOLD";
+            /** Catalogue Status */
+            catalogue_status?: string | null;
         };
         /** SourceRef */
         SourceRef: {
@@ -4126,6 +4128,10 @@ export interface components {
             tokenizers: {
                 [key: string]: unknown;
             };
+            /** Source Metadata */
+            source_metadata?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** StructuralCandidate */
         StructuralCandidate: {

@@ -11181,6 +11181,19 @@
             ],
             "title": "Registration",
             "default": "UNCLASSIFIED"
+          },
+          "catalogue_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalogue Status"
           }
         },
         "additionalProperties": false,
@@ -11390,6 +11403,18 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Tokenizers"
+          },
+          "source_metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Metadata"
           }
         },
         "additionalProperties": false,

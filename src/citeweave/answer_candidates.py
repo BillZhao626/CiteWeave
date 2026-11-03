@@ -152,13 +152,20 @@ def _representation(parent, origin, raw, text, citations, profile):
     if origin == "conversation":
         from citeweave.citation_normalization import normalize_observed_citations
 
-        if profile not in {"observed-groups-v1", "observed-groups-and-ranges-v2", "observed-expressions-v3"}:
+        if profile not in {
+            "observed-groups-v1",
+            "observed-groups-and-ranges-v2",
+            "observed-expressions-v3",
+            "observed-native-passages-v4",
+        }:
             raise CoreConflict("native_candidate_representation_unbound")
         actual, _ = normalize_observed_citations(
             raw,
             citations,
-            ranges=profile in {"observed-groups-and-ranges-v2", "observed-expressions-v3"},
-            expressions=profile == "observed-expressions-v3",
+            ranges=profile
+            in {"observed-groups-and-ranges-v2", "observed-expressions-v3", "observed-native-passages-v4"},
+            expressions=profile in {"observed-expressions-v3", "observed-native-passages-v4"},
+            native_passages=profile == "observed-native-passages-v4",
         )
         if actual != text:
             raise CoreConflict("native_candidate_representation_unbound")

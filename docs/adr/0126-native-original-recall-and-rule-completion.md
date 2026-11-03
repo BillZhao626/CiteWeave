@@ -77,3 +77,25 @@ Assembly and durable reconstruction pass. The initial stronger all-context byte
 equality assertion failed and is preserved: identity deliberately changes optional
 context. No model-quality gain is inferred. Rollback disables the identity option
 and native completer for a newly frozen candidate; no migration/reindex/backfill.
+
+Actual381a47e LDPC answered the formula and both CRC branches correctly, but
+cited fragments of split paragraphs without their visible subject/condition.
+Its complete original context already contained all required rules. The local
+Normal composition may explicitly select observed-native-passages-v4, declared
+before generation. After existing citation-syntax normalization it can append
+only already visible labels from complete, canonical-hash-verified, consecutive
+native paragraphs in the same source version/part/container. At most24 labels
+and4096 UTF-8 bytes per physical passage,128 visible labels and8192 rendered
+characters; completion that does not fit is omitted, not a publication fallback.
+Uncited drafts and unknown labels remain invalid. All factual text stays exact.
+
+This changes reference granularity, not claim truth or semantic support. It must
+record added immutable identities with NOT_ASSESSED semantics. PostgreSQL native
+candidate save/read reconstructs the same rendering solely from its existing
+visible-citations payload; historical payload serialization remains unchanged.
+No source fetch, new offset, reviewer, migration or historical backfill. Old
+profiles/default production remain unchanged. Rollback selects v3 for future
+runs. A saved-actual zero-Provider control proves reconstruction and unchanged
+facts only; a newly identified actual run and source assessment are required
+before claiming any final-answer gain. Meeting/Polar source misinterpretation
+remains open and cannot be repaired by this presentation option.

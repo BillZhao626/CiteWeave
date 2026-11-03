@@ -598,6 +598,7 @@ class ProductionGenerator:
             "observed-groups-v1",
             "observed-groups-and-ranges-v2",
             "observed-expressions-v3",
+            "observed-native-passages-v4",
         }
         if recover_presentation:
             from citeweave.generation_context import context_diagnostics_active
@@ -608,6 +609,14 @@ class ProductionGenerator:
                 raise CoreConflict("generation_citation_normalization_audit_required")
         prompt = (ROOT / "prompts" / f"{name}.txt").read_text(encoding="utf-8")
         messages = generation_messages(context, prompt)
+        if presentation == "observed-native-passages-v4":
+            record_context_budget(
+                stage="answer_representation_policy",
+                profile=presentation,
+                declared_before_provider=True,
+                authority="VISIBLE_PHYSICAL_CONTEXT_ONLY",
+                semantic_support="NOT_ASSESSED",
+            )
         value, receipt = self.calls.call("generation", messages)
         raw_draft = value
         try:
@@ -620,12 +629,20 @@ class ProductionGenerator:
                 value, changes = normalize_observed_citations(
                     value,
                     context.evidence.citations,
-                    ranges=presentation in {"observed-groups-and-ranges-v2", "observed-expressions-v3"},
-                    expressions=presentation == "observed-expressions-v3",
+                    ranges=presentation
+                    in {
+                        "observed-groups-and-ranges-v2",
+                        "observed-expressions-v3",
+                        "observed-native-passages-v4",
+                    },
+                    expressions=presentation in {"observed-expressions-v3", "observed-native-passages-v4"},
+                    native_passages=presentation == "observed-native-passages-v4",
                 )
                 record_context_budget(
                     stage="answer_representation",
-                    revision="observed-citation-presentation-v3"
+                    revision="observed-native-passages-v4"
+                    if presentation == "observed-native-passages-v4"
+                    else "observed-citation-presentation-v3"
                     if presentation == "observed-expressions-v3"
                     else "observed-citation-presentation-v2"
                     if presentation == "observed-groups-and-ranges-v2"

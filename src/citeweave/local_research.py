@@ -28,7 +28,7 @@ def configure_research(config):
     """One server composition; no per-question or Gold-dependent configuration."""
     config.interpretation_contract = "relevance-v10"
     config.telecom_answer_prompt = "answer-evidence-first-v1"
-    config.conversation_citation_presentation = "observed-expressions-v3"
+    config.conversation_citation_presentation = "observed-native-passages-v4"
     config.conversation_clarification_profile = "control-payload-v1"
     config.interpretation_history_input = "audit-and-signals-v1"
     config.structural_rerank_pool_size = 60

@@ -332,6 +332,7 @@ class StructuralRetriever:
                     fallback_paragraph_completion=settings().structural_fallback_paragraph_completion,
                     paragraph_budget_order=settings().structural_paragraph_budget_order,
                     native_parent_completion=settings().structural_native_parent_completion,
+                    native_source_identity=settings().structural_native_source_identity,
                 )
             self.binding_remaining = 2 - binding_spent - (time.monotonic() - binding_started)
             return chunks, [c.model_dump(mode="json") for c in candidates.values()]

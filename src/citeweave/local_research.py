@@ -35,6 +35,7 @@ def configure_research(config):
     config.structural_fallback_paragraph_completion = True
     config.structural_paragraph_budget_order = True
     config.structural_native_parent_completion = True
+    config.structural_native_source_identity = True
     for key in (
         "lexical_query",
         "navigation_query",

@@ -66,7 +66,7 @@ def interval(atom):
 
 
 def union_chars(atoms):
-    groups = {}
+    groups: dict[tuple[str, str], list[tuple[int, int]]] = {}
     for atom in atoms:
         key, start, end = interval(atom)
         groups.setdefault(key, []).append((start, end))
@@ -140,12 +140,15 @@ def select_evidence(
     fallback_paragraph_completion=False,
     paragraph_budget_order=False,
     native_parent_completion=False,
+    native_source_identity=False,
     seed_limit=None,
     seed_anchor_limit=None,
     capacity_profile="legacy-v1",
 ):
     if type(native_parent_completion) is not bool:
         raise ValueError("explicit_native_parent_completion_profile")
+    if type(native_source_identity) is not bool or native_source_identity and capacity_profile != "legacy-v1":
+        raise ValueError("explicit_native_source_identity_profile")
     if capacity_profile not in ("legacy-v1", "whole-rules-v1", "rule-extension-v1"):
         raise ValueError("navigation_capacity_profile_invalid")
     if capacity_profile == "whole-rules-v1" and (
@@ -177,6 +180,7 @@ def select_evidence(
     if set(atoms) != atom_ids:
         raise ValueError("seed_atom_membership_mismatch")
     selected, seeds, origins, decisions, seed_tokens = [], [], {}, [], 0
+    physical_anchors: list[str] = []
     if declaration:
         decisions.append(declaration)
     base = None
@@ -229,7 +233,7 @@ def select_evidence(
     source_lookup = {b.version_id: b for b in snapshot.bindings}
     eligible = list(dict.fromkeys(candidates[i].document_id for i in ordered[:12]))
     requested = snapshot.requested_documents or (eligible if snapshot.evidence_mode == "compare" else [])
-    parent_priority = {}
+    parent_priority: dict[str, int] = {}
     if base:
         for span in base.spans:
             parent_priority.setdefault(span.parent_id, len(parent_priority))
@@ -377,7 +381,7 @@ def select_evidence(
     seed_chars, seed_spans = union_chars(atoms[i] for i in selected), len(selected)
     seed_ids = list(selected)
     # One anchor per Parent; round-robin headings, previous, next, at most three Parents.
-    anchors = []
+    anchors: list[str] = []
     seen = set()
     for identity in seeds:
         parent = children[identity]["parent"]
@@ -389,7 +393,7 @@ def select_evidence(
             # Complete the primary published node BEFORE optional neighbor
             # prefixes spend the same old budget. Never clip its if/else body.
             from citeweave.conversation_contract import CoreConflict
-            from citeweave.source_windows import node_owned_members
+            from citeweave.source_windows import first_closed_control_prefix, node_owned_members
 
             primary = seeds[0]
             parent = children[primary]["parent"]
@@ -412,33 +416,110 @@ def select_evidence(
                     original_parts = {native_part(atoms[i]) for i in children[primary]["span_ids"]}
                     if {native_part(atoms[i]) for i in incoming} != original_parts:
                         raise ValueError("native_parent_source_part_conflict")
-                    proposal, lineage = merge_atoms(selected, incoming, atoms)
                     before = union_chars(atoms[i] for i in selected)
-                    after = union_chars(atoms[i] for i in proposal)
-                    proposed_origins = dict(origins)
-                    for eid in proposal:
-                        proposed_origins.setdefault(
-                            eid,
-                            dict(
-                                seed_child_id=primary,
-                                parent_id=str(parent.id),
-                                origin="sibling",
-                                cross_page=False,
-                                budget_before=before,
-                                budget_after=after,
-                            ),
+
+                    def native_proposal(members):
+                        proposal, lineage = merge_atoms(selected, members, atoms)
+                        after = union_chars(atoms[i] for i in proposal)
+                        proposed_origins = dict(origins)
+                        for eid in proposal:
+                            proposed_origins.setdefault(
+                                eid,
+                                dict(
+                                    seed_child_id=primary,
+                                    parent_id=str(parent.id),
+                                    origin="sibling",
+                                    cross_page=False,
+                                    budget_before=before,
+                                    budget_after=after,
+                                ),
+                            )
+                        admitted = (
+                            set(selected) <= set(proposal)
+                            and sum(len(atoms[i].text.encode("utf8")) for i in members) <= 6000
+                            and after - seed_chars <= min(seed_chars, 3200)
+                            and fits(proposal, proposed_origins)[0]
                         )
-                    admitted = (
-                        set(selected) <= set(proposal)
-                        and sum(len(atoms[i].text.encode("utf8")) for i in incoming) <= 6000
-                        and after - seed_chars <= min(seed_chars, 3200)
-                        and fits(proposal, proposed_origins)[0]
-                    )
+                        return proposal, lineage, proposed_origins, admitted
+
+                    proposal, lineage, proposed_origins, admitted = native_proposal(incoming)
+                    if not admitted:
+                        unit = first_closed_control_prefix(incoming, atoms)
+                        if unit and len(unit) < len(incoming):
+                            proposal, lineage, proposed_origins, admitted = native_proposal(unit)
+                            if admitted:
+                                incoming = unit
+                                audit["physical_membership"] = "FIRST_CLOSED_CONTROL_UNIT_WITH_SOURCE_INTRO"
                     if admitted:
                         selected, origins = proposal, proposed_origins
                         decisions.extend(lineage)
                     audit.update(retained=admitted, original_member_ids=incoming, cap_increased=False)
                 decisions.append(audit)
+        if native_source_identity and any(
+            getattr(children[i]["parent"], "kind", "").startswith("native_") for i in seeds
+        ):
+            from citeweave.source_windows import first_source_units
+
+            for anchor, child in repository.frontmatter_children().items():
+                if len(set(seeds + physical_anchors + [anchor])) > 6:
+                    break
+                parent = child["parent"]
+                members = list(dict.fromkeys(parent.content_ids))
+                scan = members[:16]
+                if missing_atoms := set(scan) - atoms.keys():
+                    atoms.update(repository.atoms(missing_atoms))
+                incoming = first_source_units(members, atoms)
+                if not incoming:
+                    continue
+                parts = {native_part(atoms[i]) for i in incoming}
+                if None in parts or len(parts) != 1:
+                    raise ValueError("native_frontmatter_source_part_conflict")
+                all_children[anchor] = child
+                previous_priority = parent_priority.get(str(parent.id))
+                parent_priority[str(parent.id)] = -1
+                before = union_chars(atoms[i] for i in selected)
+                proposal, lineage = merge_atoms(selected, incoming, atoms)
+                after = union_chars(atoms[i] for i in proposal)
+                proposed_origins = dict(origins)
+                for eid in proposal:
+                    proposed_origins.setdefault(
+                        eid,
+                        dict(
+                            seed_child_id=anchor,
+                            parent_id=str(parent.id),
+                            origin="sibling",
+                            cross_page=False,
+                            budget_before=before,
+                            budget_after=after,
+                        ),
+                    )
+                if not (
+                    set(selected) <= set(proposal)
+                    and after - seed_chars <= min(seed_chars, 3200)
+                    and fits(proposal, proposed_origins)[0]
+                ):
+                    decisions.append(
+                        dict(reason="native_frontmatter_not_admitted_v1", anchor_child_id=anchor)
+                    )
+                    if previous_priority is None:
+                        parent_priority.pop(str(parent.id))
+                    else:
+                        parent_priority[str(parent.id)] = previous_priority
+                    continue
+                selected, origins = proposal, proposed_origins
+                decisions.extend(lineage)
+                if anchor not in seeds:
+                    physical_anchors.append(anchor)
+                decisions.append(
+                    dict(
+                        reason="native_frontmatter_read_v1",
+                        anchor_child_id=anchor,
+                        parent_id=str(parent.id),
+                        original_member_ids=incoming,
+                        role="PHYSICAL_OPENING_SOURCE_UNITS_NOT_RANKED_OR_SEMANTIC_PROOF",
+                        cap_increased=False,
+                    )
+                )
         neighbor_seeds = list(anchors)
         if fallback_line_continuation or fallback_paragraph_completion:
             neighbor_seeds.extend(i for i in seeds if i not in neighbor_seeds)
@@ -685,7 +766,7 @@ def select_evidence(
     pack = EvidencePack(
         evidence_mode=snapshot.evidence_mode,
         spans=spans,
-        seed_child_ids=seeds,
+        seed_child_ids=seeds + physical_anchors,
         source_coverage=SourceCoverage(
             requested=requested,
             eligible=eligible,

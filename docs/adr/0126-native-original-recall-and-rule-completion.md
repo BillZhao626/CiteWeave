@@ -43,3 +43,37 @@ A real owned-PG Normal produce/accept/readback control and a zero-Provider repla
 of saved actual Interpreter output verify complete 20-atom Polar rule retention
 through assembly and durable reconstruction. Authored control answers are never
 scored as generated product answers; semantic gain still requires a new run.
+
+Actual d96ba18 exposed two different physical context losses: LDPC's 58-atom
+own-node could not fit, so the old optional prefix stopped at L=24 before the C
+formula/end-if; the meeting report's opening title was absent while an embedded
+letter's heading was present. Do not solve either by changing Gold or by adding
+unbounded context.
+
+When a whole primary native node cannot fit, the same opt-in completer may admit
+its first balanced literal if/for block with preceding original introduction.
+Matching end-if/end-for proves physical closure only; no condition, variable or
+semantic completeness is inferred. Malformed, unclosed or oversized blocks stay
+unavailable. It never clips atoms or changes source offsets.
+
+A separate default-off native source identity option can retain up to three
+complete opening units of the first published native part, for at most two scoped
+sources. Scan at most16 atoms, retain at most600 UTF-8 bytes per source and keep
+at most6 total physical anchors. Record explicit unranked source-read anchors in
+the existing pack anchor list; original ranked candidates/seeds remain unchanged.
+Admit after the primary rule and before optional neighbors, within the existing
+96-atom/2048-token/6400-character/proportional expansion bounds. A header that
+cannot fit never evicts the already admitted rule. Durable acceptance rechecks
+these exact opening units and closed control prefix against immutable SQL truth.
+This is source presentation, not a verified document-title classifier or semantic
+validator. It does not infer catalogue status from the document body.
+
+Saved actual full-path zero-Provider controls: Polar retains all20 rule atoms and
+all original seeds; disabling identity yields the original prompt byte-for-byte.
+With identity enabled, three optional noise atoms are replaced by original opening
+units (2033 tokens). LDPC now includes L=0, C=ceil(B/(Kcb-L)) and matching end-if
+(1613 tokens). Meeting includes the original RAN1#125 v0.8.0 title (2021 tokens).
+Assembly and durable reconstruction pass. The initial stronger all-context byte
+equality assertion failed and is preserved: identity deliberately changes optional
+context. No model-quality gain is inferred. Rollback disables the identity option
+and native completer for a newly frozen candidate; no migration/reindex/backfill.

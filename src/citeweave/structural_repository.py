@@ -171,7 +171,7 @@ class StructuralRepository:
                 .scalars()
                 .all()
             )
-            groups = {str(c.id): [] for c in rows}
+            groups: dict[str, list[ChildSpanRow]] = {str(c.id): [] for c in rows}
             for m in members:
                 groups[str(m.child_id)].append(m)
             nodes, pending = {}, {c.parent_node_id for c in rows}
@@ -243,6 +243,39 @@ class StructuralRepository:
                 raise ValueError("child_scope_mismatch")
         return result
 
+    def frontmatter_children(self):
+        """Two authorized first native parts; no title inference or source expansion."""
+        result = {}
+        with self._read() as db:
+            for binding in self.snapshot.bindings[:2]:
+                parts = list(
+                    db.scalars(
+                        select(StructureNodeRow)
+                        .where(
+                            StructureNodeRow.artifact_id == UUID(binding.artifact_id),
+                            StructureNodeRow.kind == "native_part",
+                        )
+                        .order_by(StructureNodeRow.details["artifact_order"].as_integer())
+                        .limit(32)
+                    )
+                )
+                part = next((p for p in parts if p.content_ids), None)
+                if part is None or part.confidence != "VERIFIED_RULE":
+                    continue
+                child = db.scalar(
+                    select(RetrievalChildRow.id)
+                    .where(
+                        RetrievalChildRow.artifact_id == part.artifact_id,
+                        RetrievalChildRow.parent_node_id == part.id,
+                        RetrievalChildRow.version_id == UUID(binding.version_id),
+                    )
+                    .order_by(RetrievalChildRow.ordinal)
+                    .limit(1)
+                )
+                if child is not None:
+                    result.update(self.children({str(child)}))
+        return result
+
     def atoms(self, identities, *, direct_json=False):
         if type(direct_json) is not bool:
             raise ValueError("explicit_atom_json_profile")
@@ -309,7 +342,7 @@ class StructuralRepository:
     def neighbors(self, seeds, radius=1):
         if type(radius) is not int or not 1 <= radius <= 8 or len(seeds) > 6:
             raise ValueError("neighbor_read_bound")
-        identities = []
+        identities: list[str] = []
         with self._read() as db:
             for seed in seeds:
                 c = seed["row"]

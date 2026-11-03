@@ -42,7 +42,7 @@ from citeweave.source_windows import read_published_location
 from citeweave.structure import build_children, seal
 
 
-def persist_native(tmp_path, kind="DOCX", *, nested=False):
+def persist_native(tmp_path, kind="DOCX", *, nested=False, frontmatter=False):
     workspace, scope = metadata()
     body = (
         '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Original rule</w:t></w:r></w:p>'
@@ -54,6 +54,12 @@ def persist_native(tmp_path, kind="DOCX", *, nested=False):
             '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Child rule</w:t></w:r></w:p>'
             "<w:p><w:r><w:t>The child contains a separate exception.</w:t></w:r></w:p>"
         )
+    if frontmatter:
+        body = (
+            "<w:p><w:r><w:t>Source: Original Author</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>Title: Draft Original Report v0.8</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>For comments</w:t></w:r></w:p>"
+        ) + body
     path = tmp_path / ("original.docx" if kind == "DOCX" else "original.xlsx")
     path.write_bytes(archive(docx_parts(body) if kind == "DOCX" else xlsx_parts()))
     result = parse_office(
@@ -235,7 +241,7 @@ def test_native_local_only_policy_rejects_external_agent_before_any_dispatch(tmp
     assert read_native_candidate(workspace, "agent", final.id).candidate is None
 
 
-def test_native_original_query_reaches_generation_and_durable_acceptance(tmp_path):
+def test_native_original_query_reaches_generation_and_durable_acceptance(tmp_path, monkeypatch):
     """Actual Normal orchestration/PG; authored models, not answer-quality evidence."""
     from types import SimpleNamespace
 
@@ -243,7 +249,8 @@ def test_native_original_query_reaches_generation_and_durable_acceptance(tmp_pat
     from test_conversation_postgres import execution, finish_args
 
     from citeweave import conversations as core
-    from citeweave.conversation_contract import Admission, StateSnapshot
+    from citeweave.catalog import fingerprint
+    from citeweave.conversation_contract import Admission, CoreConflict, StateSnapshot
     from citeweave.conversation_evidence import produce
     from citeweave.conversation_history import HistorySelection
     from citeweave.conversation_interpretation import (
@@ -255,7 +262,9 @@ def test_native_original_query_reaches_generation_and_durable_acceptance(tmp_pat
     from citeweave.index import child_payload
     from citeweave.navigation_contract import NavigationRoute, NavigationSelection
 
-    workspace, scope, draft = persist_native(tmp_path)
+    monkeypatch.setattr(settings(), "structural_native_source_identity", True)
+    monkeypatch.setattr(settings(), "structural_native_parent_completion", True)
+    workspace, scope, draft = persist_native(tmp_path, frontmatter=True)
     catalogue = load_navigation_catalogue(workspace, scope)
     conversation = core.create(workspace, "native-normal-source")
     body = Admission(
@@ -281,10 +290,14 @@ def test_native_original_query_reaches_generation_and_durable_acceptance(tmp_pat
         ),
     )
     searches = []
+    original_ranked_ids = set()
 
     def branch(binding, snapshot, name, query, cancelled, *, member_ids=None):
         assert member_ids is None  # The predeclared native policy uses the full admitted scope.
         searches.append(name)
+        part_ids = {n["id"] for n in draft["nodes"] if n["kind"] == "native_part"}
+        ranked = [c for c in draft["children"] if c["parent_node_id"] not in part_ids]
+        original_ranked_ids.update(c["id"] for c in ranked)
         return [
             SimpleNamespace(
                 id=c["id"],
@@ -308,7 +321,7 @@ def test_native_original_query_reaches_generation_and_durable_acceptance(tmp_pat
                     ),
                 ),
             )
-            for c in draft["children"]
+            for c in ranked
         ]
 
     generator = FakeGenerator()
@@ -333,6 +346,31 @@ def test_native_original_query_reaches_generation_and_durable_acceptance(tmp_pat
     assert len(generator.inputs) == 1 and searches
     assert generator.inputs[0].retrieval_query == body.question
     assert any(d.get("reason") == "native_original_query_recall_v1" for d in result.evidence_pack.decisions)
+    header = next(
+        d for d in result.evidence_pack.decisions if d.get("reason") == "native_frontmatter_read_v1"
+    )
+    assert header["anchor_child_id"] not in original_ranked_ids
+    assert "Draft Original Report" in generator.inputs[0].evidence.pack.prompt_json
+    altered = result.model_copy(deep=True)
+    receipt = next(
+        d for d in altered.evidence_pack.decisions if d.get("reason") == "native_frontmatter_read_v1"
+    )
+    receipt["original_member_ids"] = receipt["original_member_ids"][:1]
+    altered = altered.model_copy(
+        update={
+            "trace": altered.trace.model_copy(
+                update={"evidence_identity": fingerprint(altered.evidence_pack.model_dump(mode="json"))}
+            )
+        }
+    )
+    with pytest.raises(CoreConflict, match="documentary_native_frontmatter_identity"):
+        core.accept(
+            *finish_args((workspace, conversation.id, body), run),
+            altered,
+            StateSnapshot(source_turn_id=run.turn_id, previous_snapshot_id=None),
+            delta=decision.delta,
+            interpretation=(context, planned),
+        )
     accepted = core.accept(
         *finish_args((workspace, conversation.id, body), run),
         result,

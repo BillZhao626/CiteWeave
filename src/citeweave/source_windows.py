@@ -24,6 +24,45 @@ from citeweave.schemas import QueryCreate
 from citeweave.structural_repository import StructuralRepository, capture
 
 
+def first_closed_control_prefix(member_ids, atoms):
+    """Physical if/for closure, not interpretation of its conditions or truth."""
+    stack = []
+    started = False
+    for i, eid in enumerate(member_ids[:64]):
+        text = " ".join(atoms[eid].text.split()).rstrip(";.")
+        opening = (
+            "if" if text == "if" or text.startswith("if ") else "for" if text.startswith("for ") else None
+        )
+        closing = {"end if": "if", "endif": "if", "end for": "for", "endfor": "for"}.get(text)
+        if opening:
+            started = True
+            stack.append(opening)
+            if len(stack) > 16:
+                return []
+        elif closing:
+            if not stack or stack.pop() != closing:
+                return []
+            if started and not stack:
+                return list(member_ids[: i + 1])
+    return []
+
+
+def first_source_units(member_ids, atoms):
+    """At most three complete opening source units, never a clipped last unit."""
+    groups: list[tuple[str, list[str]]] = []
+    for eid in member_ids[:16]:
+        key = atoms[eid].evidence["block_id"]
+        if not groups or groups[-1][0] != key:
+            groups.append((key, []))
+        groups[-1][1].append(eid)
+    if len(member_ids) > 16:
+        groups = groups[:-1]  # A following atom may continue this unit.
+    selected = [eid for _, ids in groups[:3] for eid in ids]
+    if sum(len(atoms[e].text.encode("utf8")) for e in selected) > 600:
+        return []
+    return selected
+
+
 def node_owned_members(node):
     """Bounded exact own membership; caller still verifies snapshot/ACL/locator."""
     if node.confidence != "VERIFIED_RULE":

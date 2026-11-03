@@ -238,6 +238,32 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     # Verify lineage against the same immutable artifact, without selecting or
     # reranking again. Pack contents cannot point to an unrelated frozen span.
     children = repository.children(set(result.evidence_pack.seed_child_ids))
+    from citeweave.source_windows import first_closed_control_prefix, first_source_units, node_owned_members
+
+    headers = [d for d in result.evidence_pack.decisions if d.get("reason") == "native_frontmatter_read_v1"]
+    if headers:
+        offered = repository.frontmatter_children()
+        for receipt in headers:
+            child = offered.get(receipt["anchor_child_id"])
+            if child is None or str(child["parent"].id) != receipt["parent_id"]:
+                raise CoreConflict("documentary_native_frontmatter_identity")
+            ids = list(dict.fromkeys(child["parent"].content_ids))
+            source = repository.atoms(set(ids[:16]))
+            if first_source_units(ids, source) != receipt["original_member_ids"]:
+                raise CoreConflict("documentary_native_frontmatter_identity")
+    for receipt in result.evidence_pack.decisions:
+        if (
+            receipt.get("reason") == "bounded_native_primary_parent_v1"
+            and receipt.get("retained")
+            and receipt.get("physical_membership") == "FIRST_CLOSED_CONTROL_UNIT_WITH_SOURCE_INTRO"
+        ):
+            child = children.get(receipt.get("seed_child_id"))
+            if child is None or str(child["parent"].id) != receipt.get("parent_id"):
+                raise CoreConflict("documentary_native_control_identity")
+            ids = node_owned_members(child["parent"])
+            source = repository.atoms(set(ids))
+            if first_closed_control_prefix(ids, source) != receipt.get("original_member_ids"):
+                raise CoreConflict("documentary_native_control_identity")
     if any(
         s.seed_child_id not in children
         or str(children[s.seed_child_id]["row"].parent_node_id) != s.parent_id

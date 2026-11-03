@@ -104,6 +104,31 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     from citeweave.navigation_units import EXPRESSION_REVISION
     from citeweave.settings import settings
 
+    frontmatter = [d for d in pack.decisions if d.get("reason") == "native_frontmatter_read_v1"]
+    if frontmatter:
+        spans = {s.evidence_id: s for s in pack.spans}
+        if not settings().structural_native_source_identity or len(frontmatter) > 2:
+            raise CoreConflict("documentary_native_frontmatter_not_enabled")
+        anchors = []
+        for receipt in frontmatter:
+            ids = receipt.get("original_member_ids")
+            anchor = receipt.get("anchor_child_id")
+            if (
+                set(receipt)
+                != {"reason", "anchor_child_id", "parent_id", "original_member_ids", "role", "cap_increased"}
+                or receipt.get("cap_increased") is not False
+                or receipt.get("role") != "PHYSICAL_OPENING_SOURCE_UNITS_NOT_RANKED_OR_SEMANTIC_PROOF"
+                or not isinstance(ids, list)
+                or any(not isinstance(e, str) for e in ids)
+                or not 0 < len(ids) <= 16
+                or len(set(ids)) != len(ids)
+                or anchor not in pack.seed_child_ids
+                or anchor in anchors
+                or any(e not in spans or spans[e].parent_id != receipt.get("parent_id") for e in ids)
+            ):
+                raise CoreConflict("documentary_native_frontmatter_identity")
+            anchors.append(anchor)
+
     final_token_limit, serialized_limit = 2048, 6400
     expressions = [d for d in pack.decisions if d.get("reason") == EXPRESSION_REVISION]
     if expressions and (not settings().structural_navigation_source_expressions or len(expressions) != 1):

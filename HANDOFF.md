@@ -1,4 +1,25 @@
-# CURRENT — migration and committed metadata gates verified, no inference change (2026-11-04 Beijing)
+# CURRENT — Goal blocked on independent authority/resources, not completed (2026-11-04 Beijing)
+
+After the original execution and two automatic Goal continuations, the same
+required external conditions remain unfulfilled: no fresh local-inference
+approval, no qualified alternative local resource/configuration, no new paid
+RFC authority or formal Human/Test/Release authority, and no independent UI
+worktree handoff. The existing one-task/two-call RAN1 proposal remains
+PREPARED_NOT_AUTHORIZED with SHA6e81223c; automatic wakeups are not consent.
+All legal current engineering work is committed and verified. Current Git tree
+has only the preserved unrelated report;394 inference files remain e54abed.
+No process/job is being awaited:41containers stopped and original model/product
+PIDs absent. Do not restart or generate by interpreting this as a live wait.
+
+The persistent Goal is BLOCKED, never complete. The full objective and original
+quality contract remain intact. Revalidate from
+`.runtime/v030-quality-convergence-20261104-migrations/blocked-audit.json` and the
+existing stage receipts when fresh Owner input/resources arrive. No new model
+score, historical rewrite, paid dispatch or source outbound occurred.
+
+---
+
+# PREVIOUS — migration and committed metadata gates verified, no inference change (2026-11-04 Beijing)
 
 Continuation after e54abed: four additional migration checks still expected
 0018/0019 after upgrading to head0022. All four failures were reproduced in

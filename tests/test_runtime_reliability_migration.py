@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from test_conversation_postgres import pytestmark as pytestmark
 
@@ -64,4 +65,7 @@ def test_populated_0012_upgrade_preserves_rows_and_grant_capacity():
             assert db.scalar(text("SELECT transport_attempt FROM cw4_provider_phases")) == 0
             assert db.scalar(text("SELECT execution_started_at FROM cw5_runs")) is None
             assert db.scalar(text("SELECT count(*) FROM cw5_run_events")) == 0
-            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0018"
+            assert (
+                db.scalar(text("SELECT version_num FROM alembic_version"))
+                == ScriptDirectory.from_config(cfg).get_current_head()
+            )

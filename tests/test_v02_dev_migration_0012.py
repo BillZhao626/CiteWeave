@@ -12,6 +12,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import func, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from test_conversation_postgres import metadata
@@ -139,12 +140,13 @@ def terminal(state):
 
 def test_fresh_head_repeat_and_unsupported_downgrade(fresh_0011):
     cfg, _, _ = fresh_0011
+    head = ScriptDirectory.from_config(cfg).get_current_head()
     with transaction() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0018"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == head
     with pytest.raises(RuntimeError, match="use_fix_forward"):
         command.downgrade(cfg, "0011")
     with transaction() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0018"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == head
         assert db.scalar(text("SELECT count(*) FROM cw2_eval_cases")) >= 1
 
 

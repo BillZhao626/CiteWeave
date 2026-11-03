@@ -1,14 +1,16 @@
 # 架构与职责
 
-本页描述 `main` 的当前实现。最新正式发布为 `v0.2.0`；发布后的改进尚未形成新版本。API 与包元数据保持 `0.2.0`。安装见[快速开始](QUICKSTART.md)，路由与类型见[API](API.md)。
+本页描述当前仓库的 `0.3.0-rc.1` 研发实现。包元数据为 `0.3.0rc1`，API/Web显示
+`0.3.0-rc.1`；仓库保留 v0.2.0 正式发布记录，当前候选仍未通过 v0.3 正式发布门禁。
+安装见[快速开始](QUICKSTART.md)，路由与类型见[API](API.md)，当前质量与授权边界见
+[质量收敛主线](V030_QUALITY_CONVERGENCE.md)。配置存在、来源READY和工程测试通过
+分别证明不同的行为，不构成完整答案、Human或独立Test认证。
 
-当前本地 E5-B 分支增加默认不可用、显式注入的只读 A0 Agent：原生 Function
-Calling、有界工具循环、PostgreSQL run/Trace 与既有 ProviderPhase 账本、稳定键恢复
-和过期安全终止。三个工具仅搜索、读取授权不可变元数据和精确证据 span；不增加写入
-能力或新基础设施。Alembic0015仅在隔离拥有环境验证，未迁移业务库。真实六任务中的
-五个原生响应 envelope 失败保留，修复后的完整多步原生最终答案尚未验证；见
-[ADR0044](adr/0044-a0-read-only-agent-and-e5b-quality-controls.md) 与
-[实际结果/边界](EVALUATION_E5B_A0_REPORT.md)。此本地候选不代表 `main` 已发布该功能。
+只读研究 Agent 使用原生 Function Calling、有界工具循环与工作集，复用
+PostgreSQL Run/Trace、ProviderPhase和授权不可变来源。显式本地研究配置提供已发布
+locator搜索/读取及原生Office来源位置；它仍需自主选择正确规则。默认无授权后端时
+执行不可用。早期三个工具与六任务结果属于[历史A0记录](EVALUATION_E5B_A0_REPORT.md)，
+不作为当前能力或质量结论。
 
 ## 查询与会话
 
@@ -38,6 +40,17 @@ Conversation 保存 workspace、固定文档范围及已接受 head；Turn 保�
 
 会话 SSE 是一次有界持久快照；UI 通过 Run/result GET 读回恢复状态。旧单轮查询 API 的 SSE 仍区分 provisional delta 与校验后的 final；流已返回 HTTP 200 并不保证后续生成成功。
 
+| 入口 | 当前职责与边界 |
+| --- | --- |
+| 旧Ask `/v1/queries` | 独立QueryRun与旧生成/引用合同；尚未证明等价接入全部本地研究能力 |
+| Conversation 单轮/多轮 | scope与已接受history/state→解释→当前检索→生成→原子Acceptance |
+| Agent `/v1/agent-runs` | 独立自主工具循环；共享来源读取、scope及ProviderPhase，不继承Conversation的head/state协议 |
+
+显式本地研究组合使用同一来源获取接口与不可变版本。Normal的原始问题召回和Agent
+显式locator规划有各自的执行合同，不能由底层共用Retriever推定能力等价。
+`/v1/runtime-capabilities`描述已配置的后端组合，不证明有效授权、活跃进程或模型质量；
+执行前还会检查manifest、期限、进程及资源身份。
+
 ### History、State 与当前 Evidence
 
 生产历史读取仅投影已接受身份、原始请求、scope、关系与版本化 State，不把旧 answer、Citation、EvidencePack 或 PDF geometry 带入解释输入。完整持久结果仍保留，投影不截断问题或改写已接受记录。
@@ -54,11 +67,33 @@ Conversation 保存 workspace、固定文档范围及已接受 head；Turn 保�
 
 生成结果先校验引用标签，再在 Acceptance 事务内核对授权版本、EvidencePack、原文区间与来源身份。PDF.js 使用已保存的页码与几何位置定位原始 PDF。旧 Run 保留其配置和证据身份，不通过重新解析覆盖旧 span。物理引用校验不独立证明自然语言答案的语义支持。
 
+Office来源使用package/part/path及canonical字符跨度定位，不伪造PDF页码；支持范围和
+公式缺口随来源版本保存。原生Word公式与选定Equation对象读取不表示兼容整本3GPP的
+所有格式。完整规则/条件能否进入预算内的实际模型输入，需要按保存的请求验证。
+
+PG保存的不可变Version登记信息进入snapshot，再由同一来源表投影用于Normal、解释
+与Agent。模型可见kind、版本、发布方、登记及已显式捕获的catalogue_status；完整URL/
+manifest哈希留在快照。旧版本没有的登记字段保持缺失，不能回填旧身份；`approved`
+等目录状态不自动证明技术共识，也不授予原文外发权限。见
+[ADR0127](adr/0127-registered-source-metadata-in-model-input.md)。
+
+## 原生候选、有限校验与发布
+
+Conversation/Agent的原生模型候选可独立保存在PG，绑定实际请求/响应与可见引用；
+诊断GET不是Final发布接口。显式 `bounded-source-validation-v1` 策略记录有限引用、
+字面算术及受限修正检查，Publisher按预声明资格、来源权限和当前owner/fence提交。
+这些检查仍标记语义支持未认证，不能以eligible推定答案正确。
+
+可选grounded review是另一次独立授权的有界调用。原生候选保全、已报告编辑核对、
+有限校验和事务发布各有责任；不能通过增加Review层数、放宽解析或默认回退来发布
+未经验证的草稿。对应取舍见[ADR0119](adr/0119-native-candidate-retention-before-review.md)
+和[ADR0120](adr/0120-shared-source-acquisition-and-bounded-candidate-validation.md)。
+
 ## 摄取与索引发布
 
 ```mermaid
 flowchart LR
-    Upload[PDF Upload] --> API[FastAPI]
+    Upload[PDF / DOCX / XLSX Upload] --> API[FastAPI]
     API --> Blob[LocalBlobStore]
     API --> Job[PostgreSQL Job / DocumentVersion]
     Job --> Redis[Redis]
@@ -68,7 +103,7 @@ flowchart LR
     Parse --> Encode[Encode / Index]
     Encode --> QD[(Qdrant)]
     QD --> Ready[PostgreSQL READY commit]
-    Blob --> View[Evidence / original PDF]
+    Blob --> View[Evidence / immutable original source]
 ```
 
 逻辑 Document 与不可变 DocumentVersion 分开。摄取 Job 先写入 PostgreSQL，再经 Redis 通知 Celery；worker 解析、分块、编码和写索引，并以持久尝试身份隔离外部写入。只有 durable READY 提交完成后，查询才可使用该版本索引。失效尝试不能发布为当前有效版本。
@@ -79,7 +114,7 @@ flowchart LR
 | Qdrant | 带类型、版本及尝试约束的可重建 Dense/BM25 索引 |
 | Redis | 可恢复的 Celery 任务通知传输 |
 | Celery | 异步解析、编码、写索引；状态回写 PostgreSQL |
-| LocalBlobStore | 内容寻址原始 PDF 与 canonical artifacts |
+| LocalBlobStore | 内容寻址原始来源与 canonical artifacts |
 | 本地 E5/BGE gateway | 编码与精排；独立于计费生成提供商 |
 
 同步 Conversation 查询不使用 Redis/Celery。当前实现使用 LocalBlobStore；没有部署云对象存储。
@@ -101,7 +136,23 @@ Acceptance 将已有 SQLAlchemy Session 传给证据与 Citation 读取，避免
 - Context Inspector 将持久查询、使用来源与当前证据和可选观察细节分开。细节仅在本地记录与 durable provider phase 请求／响应哈希、当前 request/scope/head、各源 Acceptance/Admission 及解释指纹一致时展示；缺失或不一致分别标注 `NOT_RECORDED` / `UNVERIFIABLE`，不会推测为空输入。候选分支与近期归属仅来自本地观察，未作为独立持久事实保存。
 - Operations 使用有界认证读取及可用的服务探测，展示当时可观察状态；不会进行 LLM 健康调用。检查页面不授予执行权限，也不自动恢复或重派。
 
-默认 Conversation runtime 未配置执行授权。真实生成需要服务器端精确 policy、校验过的官方离线 tokenizer、有限调用/token/CNY/期限额度、本地模型与提供商 Key。配置缺失、过期或身份不符均 fail-closed。`/health/ready` 只表示持久 API 可读与启动迁移完成。
+默认 Conversation runtime 未配置执行授权。真实生成需要服务器端精确policy、校验过的
+tokenizer及有限调用/token/费用/期限额度。本地后端要求有效manifest、权重/执行器和进程
+身份；外部后端要求对应Key与来源外发许可，不把两种授权混用。配置缺失、过期或身份
+不符均fail-closed。`/health/ready`只表示持久API可读与启动迁移完成。
+
+## Evaluation Core与发布决策
+
+复用既有Evaluation Core与Workspace，保留dataset、问题、source/version、Gold/rubric、
+模型和配置身份以及append-only评分。比较使用匹配任务与明确分母，RFC主32题和治理题
+分别报告；历史版本与新候选不能拼接最好答案。实际Trace的stage observations用于归因，
+缺失观察保持UNKNOWN，不把召回、Final交付、完整答案、必要方面、Claim Support和
+严重错误合为一项成功指标，也不自动推断生成阶段的语义原因。
+
+正式发布仍要求主32题至少27完整PASS、必要方面≥85%、已审核关键Claim Support≥90%、
+阻断严重错误0，另满足既定可靠性、Human、独立Test和Owner GO。当前工程候选和单题
+AI开发预审不构成这些正式认证；最新实际分数与缺口以[质量收敛主线](V030_QUALITY_CONVERGENCE.md)
+及其引用的原始实际证据为准。
 
 ## 实现入口与历史记录
 

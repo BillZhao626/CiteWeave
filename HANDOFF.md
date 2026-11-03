@@ -1,4 +1,39 @@
-# CURRENT — v0.3.0 quality convergence, registered-input boundary repaired (2026-11-04 Beijing)
+# CURRENT — migration and committed metadata gates verified, no inference change (2026-11-04 Beijing)
+
+Continuation after e54abed: four additional migration checks still expected
+0018/0019 after upgrading to head0022. All four failures were reproduced in
+fresh owned databases; only stale head assertions changed, preserving old rows,
+budget/identity constraints and refused lossy rollback. Expanded pure-PG batch
+passes103 checks, not new model quality or independentTest.
+
+Important correction: the prior full-gates log was generated before the final
+navigation documents were committed. Those documents then used an unqualified
+release label, causing the real metadata guard to fail on HANDOFF.md. Preserve
+the old receipt, but do not claim that it passed for the final e54abed public
+documents. Labels now use the actual candidate identity/milestone family; the
+guard and its allowlists were not loosened. Full gates were rerun, followed by
+post-navigation and post-commit metadata checks. Architecture navigation now
+matches current package/API versions, product paths and source/candidate/Core
+boundaries; old quality results and original52 statuses remain unchanged.
+
+Current supplementary receipt:
+`.runtime/v030-quality-convergence-20261104-migrations/STATUS.md` and result.json.
+All394 inference/config/contract byte hashes remain those of e54abed. Later
+test/docs-only commits create no new inference candidate or score. The preceding
+stage still supplies the exact original actual-answer packets and prepared new
+local request; that request remains NOT_AUTHORIZED. Do not repeat the permission
+question or dispatch merely because an automatic Goal continuation arrived.
+
+103owned PG checks and the earlier51 controls are different validation scopes,
+not an additive answer metric.42DB identities/29old phase hashes/UNKNOWN5490780/
+ledger4454/source394/audit52/unrelated report remain exact; all41 containers
+restored stopped, old39never started, no Qdrant/model/provider/source outbound.
+RFC14/32Champion vs13/32bff/currentNOT_RUN; HumanPENDING/TestNOT_RUN/NO_GO.
+Separate UI branch has not been handed over. Goal ACTIVE, not completed.
+
+---
+
+# PREVIOUS — v0.3 quality convergence, registered-input boundary repaired (2026-11-04 Beijing)
 
 New persistent Goal ACTIVE in the independent current-checkout branch
 `codex/v03-quality-convergence-20261103`, created from5fccd21. Do not restore the

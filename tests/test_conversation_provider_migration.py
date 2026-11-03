@@ -7,6 +7,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from test_conversation_postgres import execution, metadata
@@ -150,7 +151,10 @@ def test_populated_0009_upgrade_repeat_constraints_and_legacy_readers():
                 )
                 assert all(current[key] == value for key, value in old.items())
                 assert row.conversation_run_id is None and row.authorization_id is None
-            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0019"
+            assert (
+                db.scalar(text("SELECT version_num FROM alembic_version"))
+                == ScriptDirectory.from_config(cfg).get_current_head()
+            )
         # Audit DB constraint itself, rather than only the service's input checks.
         from test_conversation_provider_postgres import authorization
 

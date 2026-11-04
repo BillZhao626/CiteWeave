@@ -138,7 +138,9 @@ def test_paid_provider_cannot_acquire_zero_fee_or_local_identity(updates):
         authorization(**updates)
 
 
-@pytest.mark.parametrize("model", ["cw-local-qwen3-4b-q4km", "cw-local-qwen3-8b-q4km"])
+@pytest.mark.parametrize(
+    "model", ["cw-local-qwen3-4b-q4km", "cw-local-qwen3-8b-q4km", "cw-local-qwen3-14b-q4km"]
+)
 def test_local_authorization_requires_all_four_bound_fields_and_single_send(model):
     local = dict(
         provider="llama_cpp_local",

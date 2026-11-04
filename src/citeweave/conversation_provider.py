@@ -111,7 +111,9 @@ class CallAuthorization(DurableDTO):
     run_id: UUID
     purpose: Literal["interpretation", "generation", "generation_review"]
     provider: Literal["deepseek", "llama_cpp_local"]
-    model: Literal["deepseek-flash", "cw-local-qwen3-4b-q4km", "cw-local-qwen3-8b-q4km"]
+    model: Literal[
+        "deepseek-flash", "cw-local-qwen3-4b-q4km", "cw-local-qwen3-8b-q4km", "cw-local-qwen3-14b-q4km"
+    ]
     price_revision: Literal["deepseek-flash-CNY-2026-09-13", "local-inference-zero-provider-fee-v1"]
     prompt_revision: str = Field(min_length=1, max_length=160)
     request_hash: Hash

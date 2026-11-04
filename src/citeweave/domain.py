@@ -363,7 +363,7 @@ class ProviderPhaseRow(Stamp, Base):
         ),
         CheckConstraint(
             "provider IS DISTINCT FROM 'llama_cpp_local' OR (model IS NOT NULL AND "
-            "model IN ('cw-local-qwen3-4b-q4km','cw-local-qwen3-8b-q4km') AND "
+            "model IN ('cw-local-qwen3-4b-q4km','cw-local-qwen3-8b-q4km','cw-local-qwen3-14b-q4km') AND "
             "price_revision IS NOT NULL AND price_revision='local-inference-zero-provider-fee-v1' AND reserved_yuan=0 AND "
             "(estimated_yuan IS NULL OR estimated_yuan=0) AND transport_limit=1 AND "
             "(conversation_run_id IS NOT NULL OR agent_run_id IS NOT NULL) AND "

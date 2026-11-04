@@ -23,7 +23,9 @@ from citeweave.local_model import VerifiedLocalModel
 from citeweave.settings import ROOT
 
 
-@pytest.mark.parametrize("local_alias", ["cw-local-qwen3-4b-q4km", "cw-local-qwen3-8b-q4km"])
+@pytest.mark.parametrize(
+    "local_alias", ["cw-local-qwen3-4b-q4km", "cw-local-qwen3-8b-q4km", "cw-local-qwen3-14b-q4km"]
+)
 def test_populated_upgrade_local_identity_unknown_fence_and_refused_lossy_downgrade(local_alias):
     with owned_database():
         cfg = Config(str(ROOT / "alembic.ini"))

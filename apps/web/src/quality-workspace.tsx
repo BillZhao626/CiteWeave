@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, message, unwrap } from "./api";
 import type { components } from "./generated/api";
@@ -27,6 +27,31 @@ function scope(batch: Batch) {
   return batch.scope === "FULL_COHORT"
     ? "完整 Development / Regression 批次"
     : "局部实验 · 不并入完整批次";
+}
+
+function taskTitle(caseId: string) {
+  const subjects: [RegExp, string][] = [
+    [/goaway/, "HTTP/3 · GOAWAY 与重试"],
+    [/persistent-congestion/, "QUIC · 持续拥塞"],
+    [/pto/, "QUIC · PTO 与探测"],
+    [/effective-mss/, "TCP · 有效 MSS"],
+    [/version-source-identity/, "RFC · 版本与引用身份"],
+    [/connect/, "HTTP/3 · CONNECT 连接语义"],
+    [/ldpc/, "3GPP · LDPC 分块与公式"],
+    [/polar/, "3GPP · Polar 编码规则"],
+    [/ran1/, "RAN1 · 来源与共识状态"],
+    [/cache/, "HTTP Cache · 缓存条件"],
+    [/mqtt/, "MQTT · 消息交付与配额"],
+    [/0rtt/, "QUIC / HTTP/3 · 0-RTT"],
+    [/path-validation/, "QUIC · 路径验证"],
+    [/rtt/, "QUIC · RTT 采样"],
+    [/stream/, "流顺序与状态"],
+    [/settings/, "HTTP/3 · SETTINGS"],
+  ];
+  return (
+    subjects.find(([pattern]) => pattern.test(caseId))?.[1] ??
+    caseId.replace(/^cw-(primary|transfer)-/, "").replaceAll("-", " ")
+  );
 }
 
 function signed(value: number | null | undefined) {
@@ -81,6 +106,9 @@ function BatchSummary({ batch }: { batch: Batch }) {
   return (
     <article className="quality-batch-card" aria-label={`${batch.id} 批次摘要`}>
       <h3>{batch.id}</h3>
+      <span className="quality-origin">
+        {batch.assessment_origin} · {scope(batch)}
+      </span>
       <p className="quality-scope">{scope(batch)}</p>
       {governance && (
         <p>
@@ -93,64 +121,100 @@ function BatchSummary({ batch }: { batch: Batch }) {
         <div>
           <dt>完整答案 PASS</dt>
           <dd>
-            {count(batch, "PASS")}/{batch.planned}
+            {governance
+              ? main.filter((item) => item.verdict === "PASS").length
+              : count(batch, "PASS")}
+            /{governance ? main.length : batch.planned}
           </dd>
         </div>
         <div>
-          <dt>必要方面 PASS</dt>
+          <dt>必要方面 PASS{governance ? " · 原归档口径" : ""}</dt>
           <dd>
             {batch.aspect_counts.PASS ?? 0}/{batch.aspect_denominator}
           </dd>
         </div>
         <div>
-          <dt>合法终态</dt>
+          <dt>Final 交付{governance ? " · 原归档口径" : ""}</dt>
           <dd>
-            {batch.legal_terminals}/{batch.planned}
+            {batch.final_answers}/{batch.planned}
           </dd>
         </div>
+        <div>
+          <dt>正式 Claim Support</dt>
+          <dd className="metric-unknown">
+            {batch.claim_support.comparable
+              ? "查看审核明细"
+              : "未认证 / UNMEASURED"}
+          </dd>
+        </div>
+        <div>
+          <dt>AI 标记严重错误 · 未统一 Human 裁定</dt>
+          <dd
+            className={
+              batch.serious_error_count == null ? "metric-unknown" : ""
+            }
+          >
+            {batch.serious_error_count ?? "MISSING"}
+          </dd>
+        </div>
+        <div>
+          <dt>发布判定</dt>
+          <dd className="metric-unknown">{batch.release}</dd>
+        </div>
       </dl>
-      <p>
-        PARTIAL {count(batch, "PARTIAL")} · FAIL {count(batch, "FAIL")} · UNSURE{" "}
-        {count(batch, "UNSURE")} · 缺失评估 {batch.missing_assessments}
+      <p className="quality-assurance">
+        Human {batch.human_status} · Independent Test {batch.independent_test}
       </p>
-      <p>
-        实际最终答案 {batch.final_answers}/{batch.planned} · 未完成项保留在分母
-      </p>
-      <p>
-        必要方面：
-        {Object.entries(batch.aspect_counts)
-          .map(([name, value]) => `${name} ${value}`)
-          .join(" · ")}
-      </p>
-      <p>
-        AI 已标记严重错误：{batch.serious_error_count ?? "MISSING"} · 未统一
-        Human 裁定
-      </p>
-      <p>
-        Human {batch.human_status} · Judge {batch.judge_status} · Test{" "}
-        {batch.independent_test}
-      </p>
-      <p>Claim Support：{batch.claim_support.scope}</p>
-      <p>
-        {Object.entries(batch.claim_support.counts ?? {})
-          .map(([name, value]) => `${name} ${value}`)
-          .join(" · ") || "MISSING"}
-        {" · 分母 "}
-        {batch.claim_support.denominator ?? "MISSING"}
-        {" · 不具备可比较的正式语义支持率"}
-      </p>
+      <details className="quality-archive-details">
+        <summary>查看归档口径与评估明细</summary>
+        <p>
+          原归档完整 PASS {count(batch, "PASS")}/{batch.planned} · 合法终态{" "}
+          {batch.legal_terminals}/{batch.planned} · PARTIAL{" "}
+          {count(batch, "PARTIAL")} · FAIL {count(batch, "FAIL")} · UNSURE{" "}
+          {count(batch, "UNSURE")} · 缺失评估 {batch.missing_assessments}
+        </p>
+        <p>
+          实际最终答案 {batch.final_answers}/{batch.planned} ·
+          未完成项保留在分母
+        </p>
+        <p>
+          必要方面：
+          {Object.entries(batch.aspect_counts)
+            .map(([name, value]) => `${name} ${value}`)
+            .join(" · ")}
+        </p>
+        <p>
+          AI 已标记严重错误：{batch.serious_error_count ?? "MISSING"} · 未统一
+          Human 裁定
+        </p>
+        <p>
+          Human {batch.human_status} · Judge {batch.judge_status} · Test{" "}
+          {batch.independent_test}
+        </p>
+        <p>Claim Support：{batch.claim_support.scope}</p>
+        <p>
+          {Object.entries(batch.claim_support.counts ?? {})
+            .map(([name, value]) => `${name} ${value}`)
+            .join(" · ") || "MISSING"}
+          {" · 分母 "}
+          {batch.claim_support.denominator ?? "MISSING"}
+          {" · 不具备可比较的正式语义支持率"}
+        </p>
+      </details>
       <p className="quality-release">Release {batch.release}</p>
     </article>
   );
 }
 
 export function QualityWorkspace({ data }: { data: Quality }) {
+  const initialComparison = data.comparisons.at(-1);
+  const materialId = useId();
   const [batchId, setBatchId] = useState(
-    data.comparisons[0]?.baseline_id ?? data.batches[0]?.id ?? "",
+    initialComparison?.baseline_id ?? data.batches[0]?.id ?? "",
   );
   const [taskId, setTaskId] = useState("");
   const [comparisonId, setComparisonId] = useState(
-    data.comparisons[0]?.id ?? "",
+    initialComparison?.id ?? "",
   );
   const [verdict, setVerdict] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -207,7 +271,7 @@ export function QualityWorkspace({ data }: { data: Quality }) {
     batch?.tasks.filter(
       (item) =>
         (verdict === "ALL" || item.verdict === verdict) &&
-        `${item.id} ${item.case_id}`
+        `${item.id} ${item.case_id} ${taskTitle(item.case_id)}`
           .toLowerCase()
           .includes(search.toLowerCase()),
     ) ?? [];
@@ -318,81 +382,87 @@ export function QualityWorkspace({ data }: { data: Quality }) {
           </select>
         </label>
       </div>
-      {comparison && (
-        <article className="quality-comparison" aria-label="质量候选对比">
-          <h3>
-            {comparison.baseline_id} vs {comparison.candidate_id}
-          </h3>
-          <p>
-            {comparison.comparison_kind} · 完整批次可比{" "}
-            {String(comparison.comparable)} · 因果可比{" "}
-            {String(comparison.causal_comparable)}
-          </p>
-          <div className="quality-comparison-cards">
-            {baseline && <BatchSummary batch={baseline} />}
-            {candidate && <BatchSummary batch={candidate} />}
-          </div>
-          <p>
-            原始归档分母的变化（治理题保留在原归档中）：完整 PASS 变化{" "}
-            {signed(comparison.task_pass_delta)} · 必要方面 PASS 变化{" "}
-            {signed(comparison.aspect_pass_delta)} · 合法终态变化{" "}
-            {signed(comparison.legal_terminal_delta)}
-          </p>
-          <p className="quality-decision">晋级决定：{comparison.decision}</p>
-          {comparison.decision === "REJECTED" && (
-            <p>本次拒绝晋级，保留 {comparison.baseline_id} 基线。</p>
-          )}
-          <ul>
-            {comparison.reasons.map((reason, index) => (
-              <li key={index}>
-                {comparisonReasons[reason] ?? reason}
-                <small className="quality-reason-code">
-                  {comparisonReasons[reason] ? reason : ""}
-                </small>
-              </li>
-            ))}
-          </ul>
-          <div className="quality-delta-grid">
-            <section aria-label="新增 PASS 任务">
-              <h4>新增 PASS（{comparison.new_pass.length}）</h4>
-              {matchedPairs.length
-                ? gainedPairs.map((pair) => (
-                    <div
-                      className="quality-case-links"
-                      key={pair.baseline_task_id}
-                    >
-                      {matchedLinks(pair)}
-                    </div>
-                  ))
-                : comparison.new_pass.map((id) => (
-                    <div className="quality-case-links" key={id}>
-                      {caseLinks(id)}
-                    </div>
-                  ))}
-              {!comparison.new_pass.length && <p>无已记录新增 PASS。</p>}
-            </section>
-            <section aria-label="失去 PASS 任务">
-              <h4>失去 PASS（{comparison.lost_pass.length}）</h4>
-              {matchedPairs.length
-                ? lostPairs.map((pair) => (
-                    <div
-                      className="quality-case-links"
-                      key={pair.baseline_task_id}
-                    >
-                      {matchedLinks(pair)}
-                    </div>
-                  ))
-                : comparison.lost_pass.map((id) => (
-                    <div className="quality-case-links" key={id}>
-                      {caseLinks(id)}
-                    </div>
-                  ))}
-              {!comparison.lost_pass.length && <p>无已记录失去 PASS。</p>}
-            </section>
-          </div>
-        </article>
-      )}
       <BatchSummary batch={batch} />
+      {comparison && (
+        <details className="quality-comparison-disclosure">
+          <summary>
+            版本变化与同题对比 · {comparison.baseline_id} →{" "}
+            {comparison.candidate_id}
+          </summary>
+          <article className="quality-comparison" aria-label="质量候选对比">
+            <h3>
+              {comparison.baseline_id} vs {comparison.candidate_id}
+            </h3>
+            <p>
+              {comparison.comparison_kind} · 完整批次可比{" "}
+              {String(comparison.comparable)} · 因果可比{" "}
+              {String(comparison.causal_comparable)}
+            </p>
+            <div className="quality-comparison-cards">
+              {baseline && <BatchSummary batch={baseline} />}
+              {candidate && <BatchSummary batch={candidate} />}
+            </div>
+            <p>
+              原始归档分母的变化（治理题保留在原归档中）：完整 PASS 变化{" "}
+              {signed(comparison.task_pass_delta)} · 必要方面 PASS 变化{" "}
+              {signed(comparison.aspect_pass_delta)} · 合法终态变化{" "}
+              {signed(comparison.legal_terminal_delta)}
+            </p>
+            <p className="quality-decision">晋级决定：{comparison.decision}</p>
+            {comparison.decision === "REJECTED" && (
+              <p>本次拒绝晋级，保留 {comparison.baseline_id} 基线。</p>
+            )}
+            <ul>
+              {comparison.reasons.map((reason, index) => (
+                <li key={index}>
+                  {comparisonReasons[reason] ?? reason}
+                  <small className="quality-reason-code">
+                    {comparisonReasons[reason] ? reason : ""}
+                  </small>
+                </li>
+              ))}
+            </ul>
+            <div className="quality-delta-grid">
+              <section aria-label="新增 PASS 任务">
+                <h4>新增 PASS（{comparison.new_pass.length}）</h4>
+                {matchedPairs.length
+                  ? gainedPairs.map((pair) => (
+                      <div
+                        className="quality-case-links"
+                        key={pair.baseline_task_id}
+                      >
+                        {matchedLinks(pair)}
+                      </div>
+                    ))
+                  : comparison.new_pass.map((id) => (
+                      <div className="quality-case-links" key={id}>
+                        {caseLinks(id)}
+                      </div>
+                    ))}
+                {!comparison.new_pass.length && <p>无已记录新增 PASS。</p>}
+              </section>
+              <section aria-label="失去 PASS 任务">
+                <h4>失去 PASS（{comparison.lost_pass.length}）</h4>
+                {matchedPairs.length
+                  ? lostPairs.map((pair) => (
+                      <div
+                        className="quality-case-links"
+                        key={pair.baseline_task_id}
+                      >
+                        {matchedLinks(pair)}
+                      </div>
+                    ))
+                  : comparison.lost_pass.map((id) => (
+                      <div className="quality-case-links" key={id}>
+                        {caseLinks(id)}
+                      </div>
+                    ))}
+                {!comparison.lost_pass.length && <p>无已记录失去 PASS。</p>}
+              </section>
+            </div>
+          </article>
+        </details>
+      )}
       <div className="quality-filters">
         <label>
           完整任务判定
@@ -416,7 +486,7 @@ export function QualityWorkspace({ data }: { data: Quality }) {
             aria-label="质量任务搜索"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="任务 ID / case ID"
+            placeholder="搜索任务主题或身份"
           />
         </label>
       </div>
@@ -432,7 +502,8 @@ export function QualityWorkspace({ data }: { data: Quality }) {
                 className={task?.id === item.id ? "selected" : ""}
                 onClick={() => choose(batch, item)}
               >
-                <strong>{item.case_id}</strong>
+                <strong>{taskTitle(item.case_id)}</strong>
+                <small className="quality-case-identity">{item.case_id}</small>
                 {item.instance && <small>实例 {item.instance}</small>}
                 <span>
                   {item.verdict} · {item.runtime_status}
@@ -471,14 +542,24 @@ export function QualityWorkspace({ data }: { data: Quality }) {
                   <button
                     key={key}
                     role="tab"
+                    id={`${materialId}-${key}`}
+                    aria-controls={materialId}
+                    tabIndex={tab === key ? 0 : -1}
                     aria-selected={tab === key}
                     onClick={() => setTab(key)}
+                    onKeyDown={event => {
+                      const position = tabs.findIndex(([item]) => item === key);
+                      const next = event.key === "ArrowRight" ? (position + 1) % tabs.length : event.key === "ArrowLeft" ? (position + tabs.length - 1) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+                      if(next < 0) return;
+                      event.preventDefault(); setTab(tabs[next][0]);
+                      document.getElementById(`${materialId}-${tabs[next][0]}`)?.focus();
+                    }}
                   >
                     {label}
                   </button>
                 ))}
               </div>
-              <div role="tabpanel">
+              <div id={materialId} role="tabpanel" aria-labelledby={`${materialId}-${tab}`}>
                 {tab === "answer" && (
                   <>
                     <h4>实际最终答案</h4>

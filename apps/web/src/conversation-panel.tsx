@@ -1,7 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Citation, Doc } from "./api";
 import { Button } from "./components/ui/button";
-import { CitationText } from "./citation-text";
+import { ResearchAnswer } from "./research-answer";
+import { EvidenceDrawer } from "./evidence-drawer";
 import { PdfEvidence } from "./pdf-evidence";
 import {
   ConversationSession,
@@ -53,7 +54,7 @@ export function AcceptedAnswer({
     <div>
       <strong>文档答案</strong>
       <div className="answer-text">
-        <CitationText
+        <ResearchAnswer
           text={result.text}
           citations={result.citations}
           selected={selected}
@@ -61,22 +62,25 @@ export function AcceptedAnswer({
         />
       </div>
       <CitationStatus hasCitations={result.citations.length > 0} />
-      <div className="citation-cards">
-        {result.citations.map((citation) => (
-          <button
-            key={`${citation.document_version_id}:${citation.evidence_id}:${citation.label}`}
-            className="citation-card"
-            onClick={() => onSelect(citation)}
-          >
-            <span className="citation-index">{citation.label}</span>
-            <div>
-              <strong>{citation.filename}</strong>
-              <p>{citation.span.quote}</p>
-              <small>{sourceLocation(citation)} · 查看原文 ↗</small>
-            </div>
-          </button>
-        ))}
-      </div>
+      <details className="source-cards-disclosure">
+        <summary>查看全部来源 · {result.citations.length} 个引用</summary>
+        <div className="citation-cards">
+          {result.citations.map((citation) => (
+            <button
+              key={`${citation.document_version_id}:${citation.evidence_id}:${citation.label}`}
+              className="citation-card"
+              onClick={() => onSelect(citation)}
+            >
+              <span className="citation-index">{citation.label}</span>
+              <div>
+                <strong>{citation.filename}</strong>
+                <p>{citation.span.quote}</p>
+                <small>{sourceLocation(citation)} · 查看原文 ↗</small>
+              </div>
+            </button>
+          ))}
+        </div>
+      </details>
       <details className="source-details">
         <summary>答案的文档身份</summary>
         {result.documents.map((doc) => (
@@ -349,12 +353,14 @@ export function ConversationPanel({
   selected,
   onSelect,
   session: suppliedSession,
+  initialQuestion = "",
 }: {
   kbId: string;
   docs: Doc[];
   selected: Citation | null;
   onSelect: (citation: Citation | null) => void;
   session?: ConversationSession;
+  initialQuestion?: string;
 }) {
   const [session] = useState(
     () =>
@@ -365,7 +371,7 @@ export function ConversationPanel({
       }),
   );
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
   const [existingConversation, setExistingConversation] = useState("");
   const [existingRuns, setExistingRuns] = useState("");
   const [focusedRunId, setFocusedRunId] = useState<string | null>(null);
@@ -728,7 +734,10 @@ export function ConversationPanel({
                 {view === "answer" ? (
                   <>
                     {focusedTrace && (
-                      <ContextEvidenceSummary trace={focusedTrace} />
+                      <details className="source-details">
+                        <summary>本轮证据与上下文</summary>
+                        <ContextEvidenceSummary trace={focusedTrace} />
+                      </details>
                     )}
                     <AcceptedAnswer
                       run={run}
@@ -782,18 +791,15 @@ export function ConversationPanel({
         )}
       </div>
       {selected && (
-        <aside className="evidence-panel" aria-label="会话原文证据">
-          <div className="section-heading">
-            <h3>原文证据 · {selected.label}</h3>
-            <button className="text-button" onClick={() => onSelect(null)}>
-              关闭证据
-            </button>
-          </div>
+        <EvidenceDrawer
+          label={`会话原文证据 · ${selected.label}`}
+          onClose={() => onSelect(null)}
+        >
           <PdfEvidence
             key={`${selected.document_version_id}:${selected.evidence_id}:${selected.span.start_offset}:${selected.span.end_offset}`}
             citation={selected}
           />
-        </aside>
+        </EvidenceDrawer>
       )}
     </>
   );

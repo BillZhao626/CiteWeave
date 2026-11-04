@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, message, unwrap, type Citation, type Doc } from "./api";
 import { Button } from "./components/ui/button";
-import { CitationText } from "./citation-text";
+import { ResearchAnswer } from "./research-answer";
+import { EvidenceDrawer } from "./evidence-drawer";
+import { AgentActivity } from "./agent-activity";
 import { PdfEvidence } from "./pdf-evidence";
 import "./agent.css";
 import { NativeCandidateInspector } from "./native-candidate";
@@ -162,27 +164,29 @@ export function AgentPanel({
           <p className="muted">仅读取已有结果；未确认请求会继续保留。</p>
         </form>
       </details>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          start.mutate();
-        }}
-      >
-        <label htmlFor="agent-goal">用户目标</label>
-        <textarea
-          id="agent-goal"
-          value={goal}
-          maxLength={2000}
-          disabled={busy || !!operation}
-          onChange={(e) => setGoal(e.target.value)}
-        />
-        <Button
-          type="submit"
-          disabled={busy || !goal.trim() || !versions.length}
+      {(!view || operation) && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            start.mutate();
+          }}
         >
-          {operation ? "读取同一请求" : "运行只读 Agent"}
-        </Button>
-      </form>
+          <label htmlFor="agent-goal">用户目标</label>
+          <textarea
+            id="agent-goal"
+            value={goal}
+            maxLength={2000}
+            disabled={busy || !!operation}
+            onChange={(e) => setGoal(e.target.value)}
+          />
+          <Button
+            type="submit"
+            disabled={busy || !goal.trim() || !versions.length}
+          >
+            {operation ? "读取同一请求" : "运行只读 Agent"}
+          </Button>
+        </form>
+      )}
       {(start.error || run.error || stop.error || openExisting.error) && (
         <p role="alert" className="error">
           {message(
@@ -198,10 +202,16 @@ export function AgentPanel({
             {recordedModels.length ? recordedModels.join(" / ") : "未记录"}
           </p>
           {view.error_code && <p role="alert">{view.error_code}</p>}
+          {view.status !== "RUNNING" && !view.final_answer && (
+            <p className="agent-no-final" role="status">
+              本次任务没有交付
+              Final。已保留实际工具活动，可展开记录核查失败原因。
+            </p>
+          )}
           <NativeCandidateInspector origin="agent" runId={view.id} />
           {view.final_answer && (
             <div className="answer-text">
-              <CitationText
+              <ResearchAnswer
                 text={view.final_answer}
                 citations={view.citations ?? []}
                 selected={selected}
@@ -226,20 +236,14 @@ export function AgentPanel({
             (view.citations ?? []).some(
               (c) => c.evidence_id === selected.evidence_id,
             ) && (
-              <aside aria-label="Agent 原文证据">
-                <h4>原文证据 · {selected.label}</h4>
+              <EvidenceDrawer
+                label={`Agent 原文证据 · ${selected.label}`}
+                onClose={() => onSelect(null)}
+              >
                 <PdfEvidence key={selected.evidence_id} citation={selected} />
-              </aside>
+              </EvidenceDrawer>
             )}
-          <ol>
-            {view.trace
-              .filter((e) => e.kind === "tool_result")
-              .map((e, i) => (
-                <li key={i}>
-                  <pre>{JSON.stringify(e.result, null, 2)}</pre>
-                </li>
-              ))}
-          </ol>
+          <AgentActivity trace={view.trace} />
           <details>
             <summary>完整 Trace · {view.id}</summary>
             <pre>{JSON.stringify(view, null, 2)}</pre>

@@ -30,8 +30,21 @@ export function QualityAnswer({
       : undefined;
 
   useEffect(() => {
-    if (selected) panel.current?.focus();
-  }, [selection, selected]);
+    if (!selected) return;
+    panel.current?.focus({ preventScroll: true });
+    const returnTo = trigger.current;
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSelection(null);
+      }
+    }
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+    };
+  }, [selected]);
 
   return (
     <>

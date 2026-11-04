@@ -5,7 +5,7 @@
 }
 .conversation-controls {
   padding: 16px 22px;
-  border-bottom: 1px solid #dce5df;
+  border-bottom: 1px solid var(--cw-border);
 }
 .conversation-controls p {
   margin: 8px 0;
@@ -39,7 +39,7 @@
   min-height: 200px;
 }
 .conversation-turn + .conversation-turn {
-  border-top: 1px solid #dce5df;
+  border-top: 1px solid var(--cw-border);
   margin-top: 20px;
   padding-top: 20px;
 }
@@ -130,12 +130,12 @@
 .trace-durations td {
   text-align: left;
   padding: 7px 10px;
-  border-bottom: 1px solid #dce5df;
+  border-bottom: 1px solid var(--cw-border);
 }
 .job-timeline {
   list-style: none;
   padding: 0;
-  border-left: 2px solid #dce5df;
+  border-left: 2px solid var(--cw-border);
 }
 .job-timeline li {
   display: flex;
@@ -144,6 +144,6 @@
   padding: 10px 16px;
 }
 .job-timeline time {
-  color: #65766c;
+  color: var(--cw-muted);
   font-size: 12px;
 }

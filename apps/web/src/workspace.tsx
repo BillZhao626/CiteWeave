@@ -8,7 +8,6 @@ import {
   LoaderCircle,
   Upload,
   Search,
-  X,
   Quote,
 } from "lucide-react";
 import { Button } from "./components/ui/button";
@@ -24,7 +23,8 @@ import {
 import { readAnswer } from "./stream";
 import { generationLabel, sectionPath } from "./product-facts";
 import { PdfEvidence } from "./pdf-evidence";
-import { CitationText } from "./citation-text";
+import { EvidenceDrawer } from "./evidence-drawer";
+import { ResearchAnswer } from "./research-answer";
 import { ConversationPanel } from "./conversation-panel";
 import { AgentPanel } from "./agent-panel";
 import { pageCountLabel, sourceLocation } from "./source-location";
@@ -167,7 +167,8 @@ function Workspace({ id }: { id: string }) {
               ? {
                   ingestion_profile:
                     extension === "docx"
-                      ? (capabilities.data?.word_ingestion_profile ?? "docx-structure-v2")
+                      ? (capabilities.data?.word_ingestion_profile ??
+                        "docx-structure-v2")
                       : ("xlsx-structure-v1" as const),
                 }
               : localPdf
@@ -267,7 +268,7 @@ function Workspace({ id }: { id: string }) {
   };
   function answerContent(value: Answer) {
     return (
-      <CitationText
+      <ResearchAnswer
         text={value.text}
         citations={value.citations}
         selected={selected}
@@ -280,7 +281,12 @@ function Workspace({ id }: { id: string }) {
       <div className="workspace-title">
         <div>
           <p className="eyebrow">ASK / EVIDENCE WORKSPACE</p>
-          <h1>{kb.data?.name ?? "正在打开…"}</h1>
+          <h1>
+            研究工作区
+            <span className="workspace-kb-name">
+              {kb.data?.name ?? "正在打开…"}
+            </span>
+          </h1>
           <p className="muted">
             {kb.data?.description || "从文档获取答案，用原文验证答案。"}
           </p>
@@ -294,7 +300,7 @@ function Workspace({ id }: { id: string }) {
         <span>→</span>
         <span>02 引用 / Evidence</span>
         <span>→</span>
-        <span>03 PDF 原文</span>
+        <span>03 原始来源</span>
         {surface === "single" && runId && (
           <Link to={`/runs/${runId}`}>运行记录 / Trace ↗</Link>
         )}
@@ -429,6 +435,7 @@ function Workspace({ id }: { id: string }) {
           />
         ) : surface === "conversation" ? (
           <ConversationPanel
+            initialQuestion={params.get("q") ?? ""}
             kbId={id}
             docs={docs.data ?? []}
             selected={selected}
@@ -702,20 +709,10 @@ function Workspace({ id }: { id: string }) {
           </div>
         )}
         {surface === "single" && selected && (
-          <aside className="evidence-panel">
-            <div className="section-heading">
-              <h3>
-                原文证据{" "}
-                <span className="citation-index">{selected.label}</span>
-              </h3>
-              <button
-                aria-label="关闭证据"
-                className="icon-button"
-                onClick={() => setSelected(null)}
-              >
-                <X size={18} />
-              </button>
-            </div>
+          <EvidenceDrawer
+            label={`原文证据 · ${selected.label}`}
+            onClose={() => setSelected(null)}
+          >
             {evidence.isPending && (
               <p className="muted padded">正在验证来源…</p>
             )}
@@ -742,7 +739,7 @@ function Workspace({ id }: { id: string }) {
                 citation={evidence.data}
               />
             )}
-          </aside>
+          </EvidenceDrawer>
         )}
       </div>
     </section>

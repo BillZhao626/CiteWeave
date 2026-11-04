@@ -1,7 +1,7 @@
 .benchmark-page {
   max-width: 1510px;
   padding: 28px 34px;
-  color: #213e35;
+  color: var(--cw-accent);
 }
 .bench-header {
   display: flex;
@@ -17,19 +17,19 @@
   margin: 9px 0;
 }
 .bench-header p {
-  color: #6c7e75;
+  color: var(--cw-muted);
   font-size: 13px;
 }
 .bench-date {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid #d8e1dc;
+  border: 1px solid var(--cw-border);
   border-radius: 5px;
   padding: 8px 10px;
   white-space: nowrap;
   font-size: 12px;
-  color: #527565;
+  color: var(--cw-muted);
 }
 .bench-context {
   display: flex;
@@ -37,11 +37,11 @@
   align-items: center;
   padding: 13px 0;
   font-size: 12px;
-  border-top: 1px solid #d8e3dc;
-  border-bottom: 1px solid #d8e3dc;
+  border-top: 1px solid var(--cw-border);
+  border-bottom: 1px solid var(--cw-border);
 }
 .bench-context > span + span {
-  border-left: 1px solid #d8e3dc;
+  border-left: 1px solid var(--cw-border);
   padding-left: 20px;
 }
 .bench-context a {
@@ -49,7 +49,7 @@
   align-items: center;
   gap: 7px;
   margin-left: auto;
-  color: #26765b;
+  color: var(--cw-accent);
   font-weight: 600;
 }
 .bench-tabs {
@@ -64,18 +64,18 @@
   border-radius: 0;
   background: transparent;
   padding: 11px 0;
-  color: #7a887f;
+  color: var(--cw-muted);
   font-size: 13px;
   cursor: pointer;
 }
 .bench-tabs button[aria-selected="true"] {
-  color: #25664f;
-  border-bottom-color: #25664f;
+  color: var(--cw-accent);
+  border-bottom-color: var(--cw-border-strong);
   font-weight: 650;
 }
 .bench-chart-panel {
-  background: #fff;
-  border: 1px solid #dce5de;
+  background: var(--cw-surface);
+  border: 1px solid var(--cw-border);
   padding: 23px 27px 0;
   border-radius: 9px;
 }
@@ -91,7 +91,7 @@
   margin-bottom: 6px;
 }
 .bench-panel-heading p {
-  color: #7c877f;
+  color: var(--cw-muted);
   font-size: 12px;
 }
 .bench-legend {
@@ -111,16 +111,16 @@
   border-radius: 2px;
 }
 .benchmark-page .before {
-  background: #a9bdb1;
+  background: var(--cw-elevated);
 }
 .benchmark-page .after {
-  background: #216b52;
+  background: var(--cw-primary);
 }
 .bench-chart-scale {
   display: flex;
   justify-content: space-between;
   margin: 0 160px 4px 139px;
-  color: #98a59d;
+  color: var(--cw-muted);
   font-size: 10px;
 }
 .bench-success-group {
@@ -129,10 +129,10 @@
   align-items: center;
   gap: 13px;
   padding: 9px 0;
-  border-bottom: 1px solid #f0f3ef;
+  border-bottom: 1px solid var(--cw-border);
 }
 .bench-success-group.bench-focus {
-  background: #f3f8f3;
+  background: var(--cw-soft);
   margin: 0 -13px;
   padding: 13px;
   border: 0;
@@ -155,11 +155,11 @@
   font-size: 11px;
 }
 .bench-bar-row > span {
-  color: #8e9b92;
+  color: var(--cw-muted);
 }
 .bench-bar-track {
   height: 13px;
-  background: #f2f5f2;
+  background: var(--cw-soft);
   border-radius: 2px;
 }
 .bench-bar {
@@ -174,28 +174,28 @@
 .bench-bar-row small {
   font-size: 10px;
   font-weight: 400;
-  color: #98a198;
+  color: var(--cw-muted);
 }
 .bench-level-note {
   font-size: 11px;
-  color: #839389;
+  color: var(--cw-muted);
 }
 .bench-level-note.warning {
-  color: #aa7950;
+  color: var(--cw-warning);
 }
 .bench-causal {
   display: flex;
   gap: 12px;
   align-items: center;
-  border-top: 1px solid #edf1ec;
-  background: #f6f9f5;
+  border-top: 1px solid var(--cw-border);
+  background: var(--cw-soft);
   margin: 15px -27px 0;
   padding: 15px 27px;
   border-radius: 0 0 8px 8px;
   font-size: 12px;
 }
 .bench-causal > svg {
-  color: #9cae9f;
+  color: var(--cw-muted);
   flex: none;
 }
 .bench-causal > strong {
@@ -216,11 +216,11 @@
 }
 .bench-c5-label p {
   font-size: 11px;
-  color: #789183;
+  color: var(--cw-muted);
 }
 .bench-comparison {
   padding-left: 25px;
-  border-left: 1px solid #dce5dd;
+  border-left: 1px solid var(--cw-border);
 }
 .bench-comparison-heading {
   display: flex;
@@ -233,7 +233,7 @@
   font-weight: 650;
 }
 .bench-comparison-heading > span {
-  color: #8b9a90;
+  color: var(--cw-muted);
   font-size: 10px;
 }
 .bench-mini-row {
@@ -244,7 +244,7 @@
 }
 .bench-mini-row > span {
   font-size: 11px;
-  color: #93a094;
+  color: var(--cw-muted);
   flex: none;
 }
 .bench-mini-row i {
@@ -257,26 +257,26 @@
   font-variant-numeric: tabular-nums;
 }
 .bench-change {
-  color: #216b52;
+  color: var(--cw-accent);
   font-size: 29px;
   font-weight: 400;
   margin-top: 13px;
 }
 .bench-change small {
   font-size: 11px;
-  color: #8b9a90;
+  color: var(--cw-muted);
   margin-left: 12px;
 }
 .bench-scope {
   font-size: 11px;
   line-height: 1.8;
-  color: #829184;
+  color: var(--cw-muted);
   padding: 11px 0 17px;
-  border-top: 1px solid #dce5dd;
+  border-top: 1px solid var(--cw-border);
 }
 .bench-details {
   font-size: 12px;
-  color: #6d8071;
+  color: var(--cw-muted);
 }
 .bench-details summary {
   cursor: pointer;
@@ -288,8 +288,8 @@
   grid-template-columns: 1fr 1fr;
   gap: 45px;
   padding: 22px;
-  background: #fff;
-  border: 1px solid #dce5dd;
+  background: var(--cw-surface);
+  border: 1px solid var(--cw-border);
   border-radius: 8px;
   line-height: 1.8;
 }
@@ -297,13 +297,13 @@
   font-size: 15px;
   font-weight: 650;
   margin-bottom: 13px;
-  color: #2a5e43;
+  color: var(--cw-accent);
 }
 .bench-detail-grid p {
   margin: 10px 0;
 }
 .bench-detail-grid small {
-  color: #8c9b8d;
+  color: var(--cw-muted);
   font-size: 11px;
 }
 .bench-table {
@@ -314,15 +314,15 @@
   margin: 20px 0;
 }
 .bench-table th {
-  color: #759181;
+  color: var(--cw-muted);
   font-size: 11px;
   font-weight: 500;
   padding: 12px 15px;
-  background: #f3f7f1;
+  background: var(--cw-soft);
 }
 .bench-table td {
   padding: 13px 15px;
-  border-bottom: 1px solid #e7eee7;
+  border-bottom: 1px solid var(--cw-border);
   font-variant-numeric: tabular-nums;
 }
 .bench-table strong {
@@ -333,13 +333,13 @@
   align-items: center;
   gap: 15px;
   margin: 30px 0;
-  color: #367052;
+  color: var(--cw-accent);
 }
 .bench-qdrant-path span {
   padding: 16px 20px;
-  border: 1px solid #dce6da;
+  border: 1px solid var(--cw-border);
   border-radius: 5px;
-  background: #f5f8f2;
+  background: var(--cw-soft);
   font-size: 13px;
 }
 @media (max-width: 1200px) {

@@ -1,4 +1,52 @@
-# CURRENT — UI locally integrated, full offline gates pass; final browser incomplete (2026-11-04 Beijing)
+# CURRENT — new recovery authority active; actual wrong Final retained, stronger local comparison underway (2026-11-05 Beijing)
+
+Read `.runtime/v030-recovery-20261105/STATUS.md`,authority.json and journals first.
+This is a NEW Owner-triggered persistent Goal and fresh bounded authority, not an
+automatic resumption of an expired grant. Complete Owner request SHA0eb6cfbe is
+retained in that ignored stage. Local160; separate public-RFC paidCNY40/160requests/
+12Minput/300koutput/concurrency2 through2026-11-11T17:03:20Z. Reserve final full-cohort
+capacity. No restricted3GPP outbound, formalHuman/Test proxy or external Release.
+
+Branch `codex/v030-real-quality-recovery-20261105`; dd65fff preserves native BODY/
+HEADER parts inside the existing evidence envelope. Actual same-source RAN1 Run
+e2b91f54-5f47-4542-925f-df3f1539b391 reached ACCEPTED/Final1, but STILL answers#126
+and uses document ID as report version: strict0/1, necessary1/3 AI, seriousAI1.
+Formal support/severe remain UNMEASURED. Existing Core records wrongFinal and
+HumanMISSING; never call valid citations or delivery a semantic quality gain.
+New fixed42-quote8B/4B with/withoutpart diagnostics fail; a second4B literal-opening
+field diagnostic also fails. Do not integrate its failed prototype or continue
+small-model expression/schema/seed/output/Prompt tuning. Six newlocal requests
+COMPLETED/0UNKNOWN/0paid; read the journal rather than assuming later counts.
+
+9c28cf3/ADR0130/Alembic0023 adds a DISTINCT14B local identity with old rows, fees,
+UNKNOWN and downgrade protections. Official Apache2 fixed9GB weight acquisition
+is resource-preflighted, not yet loaded/quality-qualified. Correct official40-layer
+architecture is used; the earlier48-layer non-admitted estimate is preserved.
+One inbound read timeout led to a validated206 byte-range resume; no LLM retry.
+New ignored model directory, old caches intact. Follow download receipt/logs before
+loading or declaring availability. Model/retrieval processes were stopped only
+after terminal requests and exact PID/exe/create/command checks.
+
+Full offline check passed2973backend/2WindowsSKIP/553integrationExcluded,103frontend,
+lint/format/contracts/type/build; mypy14 and3real owned-PG local-identity controls
+pass. Initial formatting failure preserved, corrected before the actual full gate.
+Later navigation gets separate metadata checks. No new RFC or overall SchemeA score.
+
+IAB now WORKS in this session, tab1 at15335. Read-only actual review is running from
+a fresh owned DB copy, with wrong newFinal, immutable source and three Core batches.
+Correct authentication path is allowed; user login requested asynchronously without
+printing token. Do not bypass authentication or call this completed browser acceptance.
+Old8B product service was gracefully dumped and its own DB removed; read current
+`actual-review/receipt.json`. Owned PG59278/Q59302 remain; other40containers stopped,
+old RAGFlow/volumes/original42DB and UNKNOWN5490780 preserved. No global prune/reset.
+
+RFC Champion14/32 vs bff13/32/currentNOT_RUN, original52/eight-bottleneck statuses,
+HumanPENDING/independentTestNOT_RUN/NO_GO remain. Continue actual quality work and
+single-candidate RFC/SchemeA/product qualification; this Goal is NOT complete.
+
+---
+
+# PREVIOUS — UI locally integrated, full offline gates pass; final browser incomplete (2026-11-04 Beijing)
 
 Mainline reviewed frozen frontendfafc402 and final handoff738a651, with source
 scope/API/citation/publication checks. Implementation merged viaa72b5e6; the

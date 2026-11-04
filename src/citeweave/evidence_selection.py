@@ -7,6 +7,7 @@ from hashlib import sha256
 
 from citeweave.query_evidence import EvidencePack, PackSpan, SourceCoverage
 from citeweave.source_metadata import prompt_source
+from citeweave.source_parts import PART_IDENTITY_RECEIPT, prompt_source_parts
 from citeweave.trace import network_timeout
 
 
@@ -266,6 +267,18 @@ def select_evidence(
                 for n, i in enumerate(ids, 1)
             ],
         )
+        if native_source_identity:
+            value.update(
+                prompt_source_parts(
+                    (
+                        f"E{n}",
+                        labels[str(atoms[i].version_id)],
+                        atoms[i].evidence["block_id"],
+                        atoms[i].evidence.get("normalizer_revision", ""),
+                    )
+                    for n, i in enumerate(ids, 1)
+                )
+            )
         return ids, json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
     def fits(ids, provenance, seed=False):
@@ -739,6 +752,8 @@ def select_evidence(
                     )
                 )
     selected, encoded = serialize(selected, origins)
+    if "source_parts" in json.loads(encoded):
+        decisions.append(dict(PART_IDENTITY_RECEIPT))
     total_tokens = tokenizer.count([encoded])[0]["bge"]
     if len(encoded) > serialized_limit or total_tokens > final_token_limit or len(selected) > 96:
         raise ValueError("evidence_pack_budget")

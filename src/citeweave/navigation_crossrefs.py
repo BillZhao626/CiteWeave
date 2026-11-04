@@ -19,6 +19,7 @@ from citeweave.evidence import digest as text_digest
 from citeweave.evidence_selection import union_chars
 from citeweave.query_evidence import PackSpan, SourceCoverage
 from citeweave.source_metadata import prompt_source
+from citeweave.source_parts import PART_IDENTITY_REVISION, prompt_source_parts
 from citeweave.structural_repository import ATOM_READ_LIMIT
 from citeweave.tokenization import GatewayTokenizer
 
@@ -367,7 +368,7 @@ def acquire_dependencies(repository, selection, units, original_atoms):
     )
 
 
-def _encoded(snapshot, spans, quotes, missing):
+def _encoded(snapshot, spans, quotes, missing, parts=None):
     bindings = {b.version_id: b for b in snapshot.bindings}
     versions = list(dict.fromkeys(s.version_id for s in spans))
     labels = {v: f"S{i}" for i, v in enumerate(versions, 1)}
@@ -378,6 +379,7 @@ def _encoded(snapshot, spans, quotes, missing):
             evidence=[
                 dict(label=s.label, source=labels[s.version_id], text=quotes[s.evidence_id]) for s in spans
             ],
+            **(parts or {}),
         ),
         ensure_ascii=False,
         separators=(",", ":"),
@@ -452,7 +454,20 @@ def _append_source_dependencies(retriever, chunks, units, atoms, *, counter=None
                 )
     selected_docs = list(dict.fromkeys(s.document_id for s in spans))
     missing = [d for d in base.source_coverage.requested if d not in selected_docs]
-    encoded = _encoded(repository.snapshot, spans, {e: r.text for e, r in material.items()}, missing)
+    parts = None
+    if any(d.get("reason") == PART_IDENTITY_REVISION for d in base.decisions):
+        versions = list(dict.fromkeys(s.version_id for s in spans))
+        labels = {v: f"S{i}" for i, v in enumerate(versions, 1)}
+        parts = prompt_source_parts(
+            (
+                s.label,
+                labels[s.version_id],
+                material[s.evidence_id].evidence["block_id"],
+                material[s.evidence_id].evidence.get("normalizer_revision", ""),
+            )
+            for s in spans
+        )
+    encoded = _encoded(repository.snapshot, spans, {e: r.text for e, r in material.items()}, missing, parts)
     if len(encoded) > envelope["serialized_character_limit"]:
         raise DependencyBudgetRejected(
             "dependency_serialized_character_limit", len(encoded), envelope["serialized_character_limit"]
@@ -622,7 +637,15 @@ def dependency_base(material):
     if sum(len(quotes[e]) for e in ids) > dependency_envelope()["added_quote_character_limit"]:
         raise ValueError("dependency_added_quote_limit")
     coverage = SourceCoverage.model_validate(base["source_coverage"])
-    encoded = _encoded(material.snapshot, pack.spans[:n], quotes, coverage.missing)
+    parts = None
+    if any(d.get("reason") == PART_IDENTITY_REVISION for d in pack.decisions[: base["decision_count"]]):
+        versions = list(dict.fromkeys(s.version_id for s in pack.spans[:n]))
+        labels = {v: f"S{i}" for i, v in enumerate(versions, 1)}
+        parts = prompt_source_parts(
+            (c.label, labels[str(c.document_version_id)], c.span.block_id, c.span.normalizer_revision)
+            for c in material.citations[:n]
+        )
+    encoded = _encoded(material.snapshot, pack.spans[:n], quotes, coverage.missing, parts)
     if text_digest(encoded) != base["prompt_sha256"] or len(encoded) != base["metrics"]["serialized_chars"]:
         raise ValueError("dependency_base_content_changed")
     return material.model_copy(

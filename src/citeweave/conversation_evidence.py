@@ -38,6 +38,7 @@ from citeweave.conversation_interpretation import (
 from citeweave.query_evidence import EvidencePack, StructuralSnapshot
 from citeweave.schemas import Answer, Citation
 from citeweave.source_metadata import prompt_source
+from citeweave.source_parts import PART_IDENTITY_RECEIPT, PART_IDENTITY_REVISION, prompt_source_parts
 from citeweave.trace import bounded_stage
 
 
@@ -230,6 +231,16 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
             for c in citations
         ],
     )
+    part_receipts = [d for d in pack.decisions if d.get("reason") == PART_IDENTITY_REVISION]
+    if part_receipts:
+        if part_receipts != [PART_IDENTITY_RECEIPT] or not settings().structural_native_source_identity:
+            raise CoreConflict("documentary_part_identity_receipt")
+        expected.update(
+            prompt_source_parts(
+                (c.label, labels[str(c.document_version_id)], c.span.block_id, c.span.normalizer_revision)
+                for c in citations
+            )
+        )
     if json.loads(pack.prompt_json) != expected:
         raise CoreConflict("documentary_pack_content_conflict")
     if capacity and declaration["profile"] == "rule-extension-v1":
@@ -326,6 +337,18 @@ def _validate_rule_extension_base(pack, citations, bindings):
             for i, eid in enumerate(ids, 1)
         ],
     )
+    if any(d.get("reason") == PART_IDENTITY_REVISION for d in pack.decisions):
+        base_prompt.update(
+            prompt_source_parts(
+                (
+                    f"E{i}",
+                    labels[str(by_id[eid].document_version_id)],
+                    by_id[eid].span.block_id,
+                    by_id[eid].span.normalizer_revision,
+                )
+                for i, eid in enumerate(ids, 1)
+            )
+        )
     encoded = json.dumps(base_prompt, ensure_ascii=False, separators=(",", ":"))
     if digest(encoded) != base["base_prompt_sha256"] or len(encoded) > 6400:
         raise CoreConflict("documentary_rule_extension_base_invalid")

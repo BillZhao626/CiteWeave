@@ -1,4 +1,69 @@
-# CURRENT — Goal blocked on independent authority/resources, not completed (2026-11-04 Beijing)
+# CURRENT — authorized RAN1 control failed; finite grant exhausted, Goal active (2026-11-04 Beijing)
+
+Owner explicitly replied “授权这一次本地对照” to fresh request SHA6e81223c.
+This is a new authority event, never renewal of an old manifest. Effective
+inference remains e54abed, all394 source/config/contract byte hashes exact;
+execution source HEADbf67de6. One Normal task only;2/2 single-send local
+requests used and COMPLETED,0ProviderUNKNOWN/0paid/0source outbound, no
+retry/Review/Agent/Judge. Original expiry2026-11-05T02:12:42Z unchanged.
+
+Actual new Run eb692073-4bb9-4f53-8d44-6ba9653e84f0 is businessUNKNOWN with
+generation_citation_invalid and noFinal. Strict0/1,Final0/1,necessary0/3
+with3MISSING; formal ClaimSupport/severe-error rate UNMEASURED. Native draft
+still confuses the report meeting with the Word header and uses registered
+document ID as report version. It uses bare bold E labels, no bracketed
+citations; do not relax validation to publish this incorrect draft. Old381
+same-task FAIL/Final1 remains unchanged. Observed PASS delta0/Final delta-1;
+not causal, not eligible, no quality-gain claim.
+
+Same retained DOCX established new immutable registered Versionf0a3a90e,
+actual upload/PG/native parsing/E5/Qdrant/READY traversed.9739 original atoms
+and offsets exact; correct body title and registered approved status both
+entered the generation wire. Acquisition of this metadata is verified in
+the public entry. Compressed evidence omits DOCX body/header part identity;
+current8B plus representation is unqualified, but capacity versus expression
+is not isolated by this control. Stop same8B/schema/seed/output/Prompt/review
+microtuning. No stronger qualified legal local configuration is currently
+verified; do not infer larger-model availability from downloadable metadata
+or move restricted bodies to an external provider.
+
+Private authority and actual evidence:
+`.runtime/v030-ran1-authorized-20261104/STATUS.md`,quality-assessment.json,
+resource-decision.json,core-verification.json,custody.json and
+`owner-review/owner-review.md` with same-receipt full JSON,hash manifest and
+portable ZIP. Complete old/new output, both actual inputs/contexts/traces and
+missing assessments are included. Interpretation wire is reconstructed from
+saved actual messages/unchanged adapter with exact phase request SHA;
+generation wire is immutable PG actual capture. Never mix these provenance
+claims or substitute native draft for missingFinal.
+
+Existing Core same-workspace RAN1 comparison and real IAB old/new/context/
+NO_GO display verified,0console. Formal HUMAN scores remain MISSING; no new
+frontend-branch acceptance. Two full actual-product PG dumps retained; exact
+own product and read-only DBs removed, new1612point index hash-verified and
+removed. Original42DB identities/29phase row hashes/UNKNOWN5490780/ledger4454/
+audit52/Gold/Champion/source394 and old41container states/mounts preserved.
+Separate UI chat created its own cw-ui-review container/volume concurrently;
+preserved rather than failing a global resource-count assumption or deleting
+it. The earlier global-count assertion failure and actual snapshot remain.
+Owned generation/retrieval processes stopped after identity checks.
+
+UI worktree `codex/v030-ui-modernization` is active frombf67de6, no frozen
+handoff yet. This mainline did not alter its React pages/styles/components or
+change any API contract during the run. Review its tests/diff/real browser
+evidence after handoff, integrate safely, then freeze a unified candidate.
+Latest full engineering gates remain2957backend/2WindowsSKIP/552excluded,
+98frontend/mypy14+11;103owned-PG checks are separate authored controls.
+
+Goal ACTIVE after fresh input, never complete. RFC14/32Champion vs13/32bff,
+newRFCNOT_RUN; Polar/Agent previous failures, sixPARTIAL/twoOPEN and original52
+statuses unchanged. HumanPENDING/TestNOT_RUN/SupportUNMEASURED/NO_GO. Further
+local inference, new paidRFC, restricted outbound, formal Human/Test and
+Release are not authorized by this exhausted control. No push/tag/release.
+
+---
+
+# PREVIOUS — Goal blocked on independent authority/resources, not completed (2026-11-04 Beijing)
 
 After the original execution and two automatic Goal continuations, the same
 required external conditions remain unfulfilled: no fresh local-inference

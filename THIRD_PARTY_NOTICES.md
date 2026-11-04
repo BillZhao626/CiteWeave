@@ -37,3 +37,10 @@ MQTT 来源：**MQTT Version 5.0**, edited by Andrew Banks, Ed Briggs, Ken Borge
 | KaTeX | 保留 npm 包 MIT 许可及所附字体声明；公式 CSS/字体随按需答案资源构建，不请求远程字体 |
 
 `python scripts/prepare_web.py` 从实际安装的 npm 包生成 `apps/web/public/THIRD_PARTY_NOTICES.txt`，并将其随前端构建发布。生成目录与依赖缓存不提交 Git。构建者另行分发容器、模型或依赖二进制时，须遵守对应上游条款；源码 MIT 不替代这些义务。
+
+`remark-math@6.0.0` 与 `rehype-katex@7.0.1` 的 npm 归档没有附带完整许可文件。
+构建脚本补入 [`scripts/licenses/remark-math-MIT.txt`](scripts/licenses/remark-math-MIT.txt)，
+分别核对 npm registry 的 gitHead：
+[`d5d0660b`](https://github.com/remarkjs/remark-math/blob/d5d0660b150810a535bbb07eac6cc96a4510aa24/license) 与
+[`88a9497e`](https://github.com/remarkjs/remark-math/blob/88a9497e1ede93b958237c85edbf5651faeca7af/license)。
+补充文本受SHA校验并绑定确切包版本；构建时不联网获取许可，也不为其他版本推断许可。

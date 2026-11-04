@@ -64,6 +64,10 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 打开[工作台](http://127.0.0.1:18080/)，使用本机 `.env` 的 `CW_ADMIN_TOKEN` 登录。不要把 token 发送到 issue、日志或前端构建变量。新安装是空知识库；创建知识库、上传 `apps/web/public/original-handbook.pdf`，等待 READY 后可检查文档、结构和原文。
 
+当前前端候选首页用于提出研究问题，知识库管理位于 `/library`。首页进入工作区只携带
+可编辑草稿，不自动调用模型；发送前确认文档范围。深浅主题和答案公式阅读已集成，
+统一候选的最终浏览器验收仍待完成，不能据此认为质量发布门槛已通过。
+
 真实生成使用自己的 `DEEPSEEK_API_KEY`，在启动终端配置后执行：
 
 ```powershell

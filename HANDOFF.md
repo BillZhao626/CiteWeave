@@ -1,4 +1,60 @@
-# CURRENT — authorized RAN1 control failed; finite grant exhausted, Goal active (2026-11-04 Beijing)
+# CURRENT — UI locally integrated, full offline gates pass; final browser incomplete (2026-11-04 Beijing)
+
+Mainline reviewed frozen frontendfafc402 and final handoff738a651, with source
+scope/API/citation/publication checks. Implementation merged viaa72b5e6; the
+original frontend worktree and its review services are preserved. No backend
+API/schema/runtime/Prompt/model/sampler/authorization change.327 previously
+frozen backend/contract bytes remain exact to actuale54.19 existing frontend
+files changed plus new presentation files: old394 full-tree identity is NOT
+claimed for this integrated tree; no new model score is created by the UI.
+
+All115 new locked packages inspected. Two direct math renderer npm archives
+omit full monorepo license text; build fix831b2b5 preserves the exact upstream
+MIT text pinned to each version's registry gitHead with a hash check. Original
+installed notices remain; no build-time network/fallback for other versions.
+Five focused license/publication controls pass. The initial offline install
+lacked cached registry policy metadata; normal frozen-lock install passed
+all417 supply-policy entries, with no policy bypass or lockfile change.
+
+Mainline full offline gates at sourcea72b5e6:2960backendPASS,2Windows symlink
+SKIP,552integration checks deselected,103frontendPASS,lint/format/contracts/
+typecheck/buildPASS; configured14-file mypyPASS. Existing dependency warnings
+and main-bundle warning remain. Later navigation/docs have separate final
+metadata/link/18guard checks; they are not covered by a claim that the earlier
+full-gate log ran after those documents. This is not independentTest or final
+service/worker-loss/quality qualification.
+
+Final UI Owner packet142files/128actualAPI packets, full readableMD/JSON/hash/
+portableZIP independently verified. Frozen local ZIP copy and review records:
+`.runtime/v030-mainline-integration-20261104/`; read STATUS.md and result.json.
+The source UI packet remains at `.runtime/v030-ui-review/owner-review/`.
+All restricted snippets stay Git-ignored/local; no export/publication authority.
+
+Owner explicitly enabled/requested the ChatGPT built-in browser. Mainline
+re-tested the IAB entry and refreshed its tool session; still returned
+"Local browser use is disabled in Work settings". No native/external/CLI
+automation bypass. Light/narrow/evidence/navigation and remaining production
+comparison/runtime checks plus final screenshot set remain INCOMPLETE.
+Historical browser observations/screens remain historical, never promoted to
+the merged candidate's final acceptance. Do not freeze a qualified unifiedRC.
+
+RAN1 actualeb692073 remains strict0/1,Final0/1,necessary0/3with3MISSING; current
+8B plus expression unqualified, capacity versus expression not causally
+isolated. The exact52 quotes are preserved; Normal projection drops DOCX part
+identity, Agent excerpt already retains block_id. No further field/profile/
+seed/output/Schema/Prompt/review tuning or source reimport from this case.
+Grant2/2 exhausted, original expiry unchanged; no new model/paid/body outbound.
+
+RFC14/32Champion vs13/32bff/currentNOT_RUN, LDPC oldAI1/1 only, Polar/Agent
+prior failures, sixPARTIAL/twoOPEN, original52 statuses, HumanPENDING/
+TestNOT_RUN/SupportUNMEASURED/NO_GO unchanged. Goal ACTIVE, never complete.
+Remaining dependencies are verified browser access, a qualified legal stronger
+local configuration and bounded authority, new RFC authority, formal Claim/
+Human/independentTest/reliability acceptance and OwnerGO. No push/tag/release.
+
+---
+
+# PREVIOUS — authorized RAN1 control failed; finite grant exhausted, Goal active (2026-11-04 Beijing)
 
 Owner explicitly replied “授权这一次本地对照” to fresh request SHA6e81223c.
 This is a new authority event, never renewal of an old manifest. Effective

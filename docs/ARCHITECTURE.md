@@ -46,6 +46,11 @@ Conversation 保存 workspace、固定文档范围及已接受 head；Turn 保�
 | Conversation 单轮/多轮 | scope与已接受history/state→解释→当前检索→生成→原子Acceptance |
 | Agent `/v1/agent-runs` | 独立自主工具循环；共享来源读取、scope及ProviderPhase，不继承Conversation的head/state协议 |
 
+当前前端候选的 `/` 是研究入口，`/library` 保留知识库管理；首页只把草拟问题带到
+现有知识库工作区，仍由用户确认范围并发送。答案阅读按需加载Markdown/公式，
+原始逐字输出可展开；引用继续绑定原Run和不可变span。此展示整合不改变后端执行、
+评分、授权或发布规则，最终浏览器验收仍未完成。
+
 显式本地研究组合使用同一来源获取接口与不可变版本。Normal的原始问题召回和Agent
 显式locator规划有各自的执行合同，不能由底层共用Retriever推定能力等价。
 `/v1/runtime-capabilities`描述已配置的后端组合，不证明有效授权、活跃进程或模型质量；

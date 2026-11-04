@@ -12,6 +12,11 @@ RFC新候选仍未测。
 该后续迁移阶段的394份推理/配置/契约字节与e54abed相同，不产生新模型成绩。
 再后的新授权真实RAN1对照见 `.runtime/v030-ran1-authorized-20261104/STATUS.md`、
 完整 `owner-review/owner-review.md` 及同收据JSON/hash/portableZIP。
+前端已由主线审查并本地整合，阶段见 `.runtime/v030-mainline-integration-20261104/`。
+整合后完整离线门禁2960backend PASS、2Windows SKIP、552integration未运行、
+103frontend PASS、lint/format/contracts/typecheck/build和mypy14 PASS；最终浏览器仍
+未完成，未冻结合格统一RC。后端327冻结文件与实际e54保持一致；19份既有前端文件
+发生变化，不能声称整合后的394文件仍全字节相同，也不产生新推理成绩。
 
 ## 中文质量成绩单
 
@@ -132,13 +137,20 @@ Goal只有在用户规定的全部正式条件达到后才complete；权限/资�
 ## 前端所有权与兼容交接
 
 UI现代化由另一份独立对话/分支/worktree负责。本主线不修改React页面、
-样式或组件；当前尚未观察到可验收的UI分支/提交，不替其创建或覆盖工作树。
+样式或组件的并行开发工作树；其实现fafc402/最终交接738a651已提交，主线审查后
+经a72b5e6本地整合，原工作树保留。128份实际材料与全量复核包已逐字/hash验证。
 本次仅后端 `StructuralBinding.source_metadata` 可选字段以及Pydantic模型中的
 可选 `SourceMetadata.catalogue_status`、两份OpenAPI和
 `apps/web/src/generated/api.ts` 发生契约变化。
 新增字段不改变现有请求、required字段、响应状态、SSE事件或引用定位合同；
 确认现有Web读取可接受该字段后生成契约。前端整合时从最终后端重新生成，
-审查UI分支差异、测试与真实浏览器证据，再冻结统一RC。
+审查UI分支差异、测试与真实浏览器证据，再冻结统一RC。当前完整工程回归通过，
+但Owner启用内置浏览器后，工具重新初始化仍报告Work禁用；Light、窄屏、剩余真实
+页面与最终截图未标为通过。不能用HTTP或旧截图代替此门禁。
+
+主线还修复了新增依赖许可交付缺口：115个新增锁定包中，两个数学渲染包缺少完整
+monorepo许可，现按各版本固定gitHead与SHA补入离线notice构建，其余原许可保持。
+实现集成净增代码与样式，不宣称全仓净减行或维护成本已经下降。
 
 ## 外部授权和资源
 

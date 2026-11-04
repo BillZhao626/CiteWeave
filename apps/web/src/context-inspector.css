@@ -17,7 +17,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  color: #587265;
+  color: var(--cw-muted);
   font-size: 12px;
 }
 .context-select {
@@ -30,15 +30,15 @@
   max-width: 800px;
   flex: 1;
   padding: 10px 14px;
-  border: 1px solid #dce5dc;
+  border: 1px solid var(--cw-border);
   border-radius: 7px;
-  background: white;
+  background: var(--cw-surface);
   font-size: 13px;
 }
 .context-select > a {
   margin-left: auto;
   font-size: 12px;
-  color: #356647;
+  color: var(--cw-accent);
 }
 .context-shell {
   display: grid;
@@ -46,16 +46,16 @@
   gap: 22px;
 }
 .context-conversation {
-  border: 1px solid #dfe6dc;
+  border: 1px solid var(--cw-border);
   border-radius: 10px;
   padding: 22px 16px;
-  background: #f7f9f3;
+  background: var(--cw-soft);
   align-self: start;
 }
 .context-conversation-id {
   overflow-wrap: anywhere;
   font: 11px monospace;
-  color: #72816e;
+  color: var(--cw-muted);
   margin: 14px 0 24px;
 }
 .context-conversation nav button {
@@ -70,12 +70,12 @@
   margin-bottom: 12px;
 }
 .context-conversation nav button[aria-current] {
-  background: #e4eee1;
-  border-color: #bfd1ba;
+  background: var(--cw-soft);
+  border-color: var(--cw-border);
 }
 .context-conversation nav button > span {
   font-size: 11px;
-  color: #657b61;
+  color: var(--cw-muted);
 }
 .context-conversation nav button strong {
   font-size: 13px;
@@ -84,17 +84,17 @@
 .context-conversation nav button small {
   grid-column: 2;
   font-size: 11px;
-  color: #597151;
+  color: var(--cw-muted);
 }
 .context-run-identity {
-  border-top: 1px solid #dfe6dc;
+  border-top: 1px solid var(--cw-border);
   padding-top: 18px;
   margin-top: 30px;
   display: grid;
   gap: 8px;
 }
 .context-run-identity small {
-  color: #71806d;
+  color: var(--cw-muted);
 }
 .context-run-identity code {
   font-size: 10px;
@@ -108,7 +108,7 @@
   gap: 20px;
   justify-content: space-between;
   margin-bottom: 20px;
-  color: #41674d;
+  color: var(--cw-accent);
 }
 .context-purpose > span {
   display: flex;
@@ -117,9 +117,9 @@
   font-size: 13px;
 }
 .context-request {
-  border: 1px solid #d3e0cc;
+  border: 1px solid var(--cw-border);
   border-radius: 10px;
-  background: white;
+  background: var(--cw-surface);
   padding: 24px;
   display: grid;
   grid-template-columns: 1fr auto;
@@ -132,8 +132,8 @@
 }
 .context-badge {
   align-self: start;
-  background: #e7f1e3;
-  color: #315e3e;
+  background: var(--cw-soft);
+  color: var(--cw-accent);
   border-radius: 5px;
   padding: 7px 10px;
   font-size: 11px;
@@ -141,7 +141,7 @@
 }
 .context-resolution {
   grid-column: 1/-1;
-  border-top: 1px solid #e3e9df;
+  border-top: 1px solid var(--cw-border);
   padding-top: 18px;
 }
 .context-resolution > p {
@@ -153,31 +153,31 @@
   margin: 12px 0;
 }
 .context-resolution mark {
-  background: #f4ebd6;
-  color: #6c5824;
+  background: var(--cw-warning-soft);
+  color: var(--cw-accent);
   padding: 4px 8px;
   border-radius: 4px;
 }
 .context-resolution > p > small {
-  color: #76816f;
+  color: var(--cw-muted);
   font-size: 11px;
 }
 .context-decision {
   display: flex;
   gap: 22px;
   font-size: 12px;
-  color: #5d7856;
+  color: var(--cw-muted);
   margin: 14px 0;
 }
 .context-query {
-  background: #f7f9f3;
+  background: var(--cw-soft);
   border-radius: 6px;
   padding: 12px 16px;
 }
 .context-query small {
   font-size: 10px;
   letter-spacing: 1px;
-  color: #72816d;
+  color: var(--cw-muted);
 }
 .context-query p {
   white-space: pre-wrap;
@@ -197,8 +197,8 @@
   align-content: start;
 }
 .context-card {
-  border: 1px solid #dfe6dc;
-  background: #fff;
+  border: 1px solid var(--cw-border);
+  background: var(--cw-surface);
   border-radius: 9px;
   padding: 20px 24px;
   min-width: 0;
@@ -213,21 +213,21 @@
   margin: 10px 0 16px;
 }
 .context-count {
-  background: #edf3e8;
+  background: var(--cw-soft);
   border-radius: 20px;
   min-width: 27px;
   height: 27px;
   display: grid;
   place-items: center;
   font-size: 12px;
-  color: #476d45;
+  color: var(--cw-accent);
 }
 .context-card p {
   line-height: 1.7;
   font-size: 13px;
 }
 .context-history-item {
-  border-left: 3px solid #87a779;
+  border-left: 3px solid var(--cw-border-strong);
   padding-left: 14px;
 }
 .context-history-item p {
@@ -237,18 +237,18 @@
 .context-history-item small {
   display: block;
   font-size: 11px;
-  color: #73806c;
+  color: var(--cw-muted);
   margin-top: 8px;
 }
 .context-selection {
   font-size: 11px;
-  color: #477545;
-  background: #edf5e6;
+  color: var(--cw-accent);
+  background: var(--cw-soft);
   border-radius: 4px;
   padding: 4px 8px;
 }
 .context-note {
-  color: #7b8775;
+  color: var(--cw-muted);
   font-size: 11px !important;
   margin: 14px 0 0;
 }
@@ -262,7 +262,7 @@
 .context-recent-item span,
 .context-recent-item small {
   font-size: 11px;
-  color: #74856b;
+  color: var(--cw-muted);
 }
 .context-recent-item strong {
   font-size: 12px;
@@ -278,17 +278,17 @@
 .context-card li small {
   display: block;
   font-size: 11px;
-  color: #7a8774;
+  color: var(--cw-muted);
 }
 .context-evidence {
-  background: #fbfcf7;
+  background: var(--cw-surface);
   align-self: start;
 }
 .context-evidence-stats {
   display: flex;
   justify-content: space-between;
-  border-top: 1px solid #e0e8d9;
-  border-bottom: 1px solid #e0e8d9;
+  border-top: 1px solid var(--cw-border);
+  border-bottom: 1px solid var(--cw-border);
   padding: 18px 0;
   margin: 20px 0;
 }
@@ -296,18 +296,18 @@
   display: block;
   font-size: 29px;
   line-height: 1.2;
-  color: #376547;
+  color: var(--cw-accent);
 }
 .context-evidence-stats small {
   font-size: 10px;
-  color: #77826f;
+  color: var(--cw-muted);
 }
 .context-evidence-rule {
-  color: #57764b;
+  color: var(--cw-accent);
   line-height: 1.9 !important;
 }
 .context-source-versions {
-  border-top: 1px solid #e0e8d9;
+  border-top: 1px solid var(--cw-border);
   margin-top: 20px;
   padding-top: 8px;
 }
@@ -318,19 +318,19 @@
 .context-source-versions small {
   overflow-wrap: anywhere;
   font-size: 10px;
-  color: #77826f;
+  color: var(--cw-muted);
   margin-top: 7px;
 }
 .context-current-citations blockquote {
   margin: 18px 0;
   padding: 12px 14px;
-  background: #f0f5e9;
-  border-left: 2px solid #acc098;
+  background: var(--cw-soft);
+  border-left: 2px solid var(--cw-border-strong);
   border-radius: 3px;
 }
 .context-current-citations blockquote > span {
   font-size: 11px;
-  color: #56784b;
+  color: var(--cw-accent);
 }
 .context-current-citations blockquote p {
   font-size: 13px;
@@ -338,24 +338,24 @@
 }
 .context-current-citations blockquote > small {
   font-size: 10px;
-  color: #7a8770;
+  color: var(--cw-muted);
 }
 .context-evidence details {
   font-size: 11px;
   margin-top: 20px;
-  color: #728267;
+  color: var(--cw-muted);
 }
 .context-evidence details p {
   font: 10px monospace;
   overflow-wrap: anywhere;
 }
 .context-observation-foot {
-  color: #7b8775;
+  color: var(--cw-muted);
   font-size: 10px;
   margin-top: 18px;
 }
 .context-view-link {
-  color: #4e754a;
+  color: var(--cw-accent);
   font-size: 12px;
   margin-left: auto;
   padding: 8px 14px;

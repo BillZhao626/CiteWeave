@@ -18,7 +18,22 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { BookOpen, Plus, ArrowUpRight, Layers, LogOut } from "lucide-react";
+import {
+  BookOpen,
+  Plus,
+  ArrowUpRight,
+  Layers,
+  LogOut,
+  ScanLine,
+  Files,
+  Activity,
+  ChartNoAxesCombined,
+  Settings2,
+  Menu,
+  X,
+} from "lucide-react";
+import { ThemeToggle } from "./theme";
+import { ResearchHome } from "./research-home";
 import { Button } from "./components/ui/button";
 import { api, listKBs, message, unwrap, ApiError } from "./api";
 import { KnowledgeWorkspace } from "./workspace";
@@ -39,6 +54,7 @@ import "./index.css";
 import "./product-polish.css";
 import "./product-inspectors.css";
 import "./workspace-product.css";
+import "./research.css";
 
 const client = new QueryClient({
   defaultOptions: {
@@ -124,12 +140,32 @@ function Login() {
 
 function Layout() {
   const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
   const kbs = useQuery({ queryKey: ["kbs"], queryFn: listKBs }),
     cache = useQueryClient();
+  const closeMenu = () => setMenuOpen(false);
+  const workspace = location.pathname.startsWith("/kb/");
+  const title = workspace
+    ? "研究工作区"
+    : location.pathname.startsWith("/evaluation")
+      ? "质量中心"
+      : location.pathname.startsWith("/documents") ||
+          location.pathname.startsWith("/versions")
+        ? "来源资料"
+        : location.pathname.startsWith("/runs")
+          ? "研究记录"
+          : location.pathname === "/"
+            ? "开始研究"
+            : "工作空间";
   if (kbs.error instanceof ApiError && kbs.error.status === 401)
     return <Login />;
   if (kbs.isPending)
-    return <div className="loading-screen">正在连接工作空间…</div>;
+    return (
+      <div className="loading-screen" role="status">
+        <Layers />
+        <p>正在连接研究工作区…</p>
+      </div>
+    );
   if (kbs.error)
     return (
       <div className="loading-screen">
@@ -139,62 +175,99 @@ function Layout() {
     );
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <Link to="/" className="brand">
-          <Layers /> CiteWeave
+      <a className="skip-link" href="#workspace-content">
+        跳到主要内容
+      </a>
+      {menuOpen && (
+        <button
+          className="nav-backdrop"
+          aria-label="关闭导航"
+          onClick={closeMenu}
+        />
+      )}
+      <aside
+        className={`sidebar ${menuOpen ? "is-open" : ""}`}
+        aria-label="工作区导航"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            closeMenu();
+            document.getElementById("navigation-toggle")?.focus();
+          }
+        }}
+      >
+        <Link to="/" className="brand" onClick={closeMenu}>
+          <Layers />
+          CiteWeave
+          <span className="brand-signal" />
         </Link>
-        <p className="workspace-label">EVIDENCE WORKSPACE</p>
-        <NavLink to="/" end className="nav-item">
-          <BookOpen size={17} /> 知识库
-        </NavLink>
-        <nav className="ops-nav" aria-label="产品导航">
-          <NavLink className="nav-item" to="/documents">
-            文档 / 结构
-          </NavLink>
-          <NavLink className="nav-item" to="/runs">
-            运行 / Trace
-          </NavLink>
+        <p className="workspace-label">RESEARCH WORKSPACE</p>
+        <nav className="primary-nav" aria-label="产品导航" onClick={closeMenu}>
           <NavLink
-            className={({ isActive }) =>
-              isActive || location.pathname === "/runtime/reliability"
-                ? "nav-item active"
-                : "nav-item"
-            }
-            to="/runtime/publication"
+            to="/"
+            end
+            className={workspace ? "nav-item active" : "nav-item"}
           >
-            发布 / 可靠性
+            <ScanLine size={18} />
+            开始研究<span className="nav-shortcut">Ask</span>
           </NavLink>
-        </nav>
-        <nav className="ops-nav secondary-nav" aria-label="开发与管理">
-          <NavLink className="nav-item" to="/evaluation-workspace">
-            评测工作台
+          <NavLink to="/library" className="nav-item">
+            <BookOpen size={18} />
+            知识库
           </NavLink>
-          <NavLink className="nav-item" to="/evaluations">
-            评测
+          <NavLink to="/documents" className="nav-item">
+            <Files size={18} />
+            来源资料
           </NavLink>
-          <NavLink className="nav-item" to="/system">
-            系统与任务
+          <NavLink to="/runs?view=conversation" className="nav-item">
+            <Activity size={18} />
+            研究记录
           </NavLink>
-          <NavLink className="nav-item" to="/benchmark">
-            性能基准
+          <NavLink to="/evaluation-workspace" className="nav-item">
+            <ChartNoAxesCombined size={18} />
+            质量中心
           </NavLink>
         </nav>
         <div className="side-label">
-          我的知识库 <span>{kbs.data.length}</span>
+          研究空间<span>{kbs.data.length}</span>
         </div>
-        <nav className="kb-nav">
+        <nav className="kb-nav" aria-label="我的知识库" onClick={closeMenu}>
           {kbs.data.map((kb) => (
             <NavLink className="nav-item" key={kb.id} to={`/kb/${kb.id}`}>
               <span className="nav-dot" />
-              {kb.name}
+              <span>{kb.name}</span>
             </NavLink>
           ))}
         </nav>
+        <details className="developer-navigation">
+          <summary>
+            <Settings2 size={15} />
+            开发与诊断
+          </summary>
+          <nav aria-label="开发与管理" onClick={closeMenu}>
+            <NavLink className="nav-item" to="/runtime/publication">
+              发布 / 可靠性
+            </NavLink>
+            <NavLink className="nav-item" to="/evaluations">
+              评测记录
+            </NavLink>
+            <NavLink className="nav-item" to="/system">
+              系统与任务
+            </NavLink>
+            <NavLink className="nav-item" to="/benchmark">
+              性能基准
+            </NavLink>
+          </nav>
+        </details>
         <div className="side-bottom">
-          <p>
-            <span className="online-dot" /> 本地工作空间
-          </p>
-          <small>v{candidateVersion} · Local candidate</small>
+          <div className="workspace-identity">
+            <span className="local-workspace-icon">
+              <Layers size={17} />
+            </span>
+            <div>
+              <p>本地研究工作区</p>
+              <small>v{candidateVersion} · Local candidate</small>
+            </div>
+          </div>
           <button
             className="text-button"
             onClick={async () => {
@@ -212,13 +285,28 @@ function Layout() {
       </aside>
       <div className="main">
         <header className="topbar">
-          <span>
-            知识与证据 <span className="topbar-divider">/</span> Ask. Trace.
-            Verify.
-          </span>
-          <span className="chip">LOCAL CANDIDATE · v{candidateVersion}</span>
+          <div className="topbar-location">
+            <button
+              id="navigation-toggle"
+              className="icon-button mobile-menu"
+              aria-label={menuOpen ? "关闭工作区导航" : "打开工作区导航"}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(!menuOpen)}
+            >
+              {menuOpen ? <X size={19} /> : <Menu size={19} />}
+            </button>
+            <span className="topbar-project">Workspace</span>
+            <span className="topbar-divider">/</span>
+            <span>{title}</span>
+          </div>
+          <div className="topbar-actions">
+            <span className="chip">LOCAL CANDIDATE</span>
+            <ThemeToggle />
+          </div>
         </header>
-        <Outlet />
+        <main id="workspace-content" tabIndex={-1}>
+          <Outlet />
+        </main>
       </div>
     </div>
   );
@@ -340,7 +428,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route index element={<Library />} />
+            <Route index element={<ResearchHome />} />
+            <Route path="library" element={<Library />} />
             <Route path="kb/:id" element={<KnowledgeWorkspace />} />
             <Route path="documents" element={<DocumentsPage />} />
             <Route path="versions/:id/structure" element={<StructureView />} />

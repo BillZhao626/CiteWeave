@@ -33,5 +33,7 @@ MQTT 来源：**MQTT Version 5.0**, edited by Andrew Banks, Ed Briggs, Ken Borge
 | PyTorch / CUDA | PyTorch 与 NVIDIA 各自条款；锁定 wheel 不等于将全部组件授权为 MIT |
 | PDF.js | [Apache-2.0](https://github.com/mozilla/pdf.js/blob/master/LICENSE) 及字体 / wasm 附带声明；`prepare_web.py` 复制时保留 LICENSE 与资产目录 |
 | shadcn/ui | 保留 [SHADCN-LICENSE.md](apps/web/SHADCN-LICENSE.md) |
+| react-markdown / remark-gfm / remark-math / rehype-katex | 保留各 npm 包 MIT 许可；用于按需渲染已保存答案，不复制上游产品界面 |
+| KaTeX | 保留 npm 包 MIT 许可及所附字体声明；公式 CSS/字体随按需答案资源构建，不请求远程字体 |
 
 `python scripts/prepare_web.py` 从实际安装的 npm 包生成 `apps/web/public/THIRD_PARTY_NOTICES.txt`，并将其随前端构建发布。生成目录与依赖缓存不提交 Git。构建者另行分发容器、模型或依赖二进制时，须遵守对应上游条款；源码 MIT 不替代这些义务。

@@ -13,8 +13,8 @@
 .native-evidence blockquote {
   margin: 18px 0;
   padding: 16px;
-  border-left: 3px solid #44765f;
-  background: #f2f7f3;
+  border-left: 3px solid var(--cw-border-strong);
+  background: var(--cw-soft);
   white-space: pre-wrap;
 }
 .native-evidence code {
@@ -23,7 +23,7 @@
 }
 .native-evidence details {
   margin-top: 16px;
-  border-top: 1px solid #dce7df;
+  border-top: 1px solid var(--cw-border);
   padding-top: 12px;
 }
 .native-evidence pre {
@@ -36,6 +36,6 @@
 }
 .native-gap {
   padding: 12px;
-  border: 1px solid #d7bc82;
-  background: #fff9e9;
+  border: 1px solid var(--cw-warning);
+  background: var(--cw-soft);
 }

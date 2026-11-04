@@ -5,6 +5,14 @@ import json
 
 from citeweave.settings import ROOT
 
+# These two published npm archives omit their monorepo's license file. Preserve
+# the license from each release's registry gitHead, without network at build time.
+SUPPLEMENTAL_LICENSES = {
+    "remark-math@6.0.0": "d5d0660b150810a535bbb07eac6cc96a4510aa24",
+    "rehype-katex@7.0.1": "88a9497e1ede93b958237c85edbf5651faeca7af",
+}
+SUPPLEMENTAL_SHA256 = "87fe7ffe657580b2df32d527dcd4aeb7c5739204d5ca623f3b2e2ad3cd8279d5"
+
 
 def prepare():
     store = ROOT / "apps/web/node_modules/.pnpm"
@@ -24,11 +32,28 @@ def prepare():
                 key = hashlib.sha256(raw).hexdigest()
                 texts[key] = raw.decode("utf-8", errors="replace")
                 references.append(key)
+        license_source = None
+        if not references and identity in SUPPLEMENTAL_LICENSES:
+            if package.get("license") != "MIT":
+                raise ValueError("supplemental_frontend_license_identity")
+            raw = (ROOT / "scripts/licenses/remark-math-MIT.txt").read_bytes()
+            # Git checkouts may normalize text line endings on Windows.
+            raw = raw.replace(b"\r\n", b"\n")
+            key = hashlib.sha256(raw).hexdigest()
+            if key != SUPPLEMENTAL_SHA256:
+                raise ValueError("supplemental_frontend_license_hash")
+            texts[key] = raw.decode("utf-8")
+            references.append(key)
+            license_source = (
+                "https://github.com/remarkjs/remark-math/blob/" + SUPPLEMENTAL_LICENSES[identity] + "/license"
+            )
         packages[identity] = dict(
             license=package.get("license") or package.get("licenses"),
             source=package.get("repository") or package.get("homepage"),
             texts=references,
         )
+        if license_source is not None:
+            packages[identity]["license_source"] = license_source
     lines = [
         "CiteWeave frontend third-party notices",
         "",

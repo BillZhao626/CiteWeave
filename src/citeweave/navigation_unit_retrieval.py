@@ -17,6 +17,7 @@ from citeweave.navigation_units import (
     route_units,
     unit_children,
 )
+from citeweave.settings import settings
 from citeweave.structural_repository import ATOM_READ_LIMIT
 from citeweave.trace import bounded_stage, stage
 
@@ -147,7 +148,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
     rankings, all_units = [], {}
     components = binding_components_ms or {}
     with (
-        bounded_stage(10),
+        bounded_stage(settings().structural_rerank_timeout_seconds),
         stage(
             "navigation_unit_bge",
             pair_limit=60,

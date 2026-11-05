@@ -44,3 +44,16 @@ BGE bound (normal structural retrieval already used the new setting). Actual
 zero-LLM CPU replay took10.3/11.7/11.6 seconds for its three batches and36.1 seconds
 overall. Navigation now consumes the same explicit retrieval/BGE timeout fields,
 with default25/10 unchanged. It selects no extra evidence or different ranking.
+
+The first exact selected-route replay then proved that the derived-unit branch
+had a second independent10-second BGE guard. It now uses the same explicit BGE
+setting as the classic path. A simulated11-second call verifies the selected
+45-second allowance and rejection at both the default10-second and a shorter
+outer deadline. The failed replay remains retained; a new replay is required
+before any fresh paid regression.
+
+The second exact selected-route replay completed two batches in14.4/18.2s,
+then exhausted the shared45s allowance during batch three. The owned CPU
+configuration therefore selects90s for the complete bounded BGE stage, still
+inside the120s retrieval deadline and with60s per HTTP read. Defaults and
+maximum schema bounds are unchanged. Both failed replays remain retained.

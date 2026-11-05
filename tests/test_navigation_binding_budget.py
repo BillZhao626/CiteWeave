@@ -1,5 +1,6 @@
 """Authored budget attribution controls; no models, databases or answer-quality claims."""
 
+from contextlib import nullcontext
 from types import SimpleNamespace as NS
 
 import pytest
@@ -125,3 +126,30 @@ def test_longer_local_binding_never_extends_outer_run_deadline(monkeypatch):
             network_timeout(2)
     finally:
         stage_deadline.reset(token)
+
+
+@pytest.mark.parametrize("rerank_limit,outer,passes", [(10, 120, False), (45, 120, True), (45, 8, False)])
+def test_unit_rerank_can_finish_after_ten_seconds_only_within_declared_deadlines(
+    monkeypatch, rerank_limit, outer, passes
+):
+    import citeweave.trace as trace
+
+    first, _, retriever, _, _, _ = fixture_retriever(monkeypatch)
+    monkeypatch.setattr(units, "settings", lambda: NS(structural_rerank_timeout_seconds=rerank_limit))
+    monkeypatch.setattr(navigation, "settings", lambda: NS(structural_retrieval_timeout_seconds=120))
+    now = [100.0]
+    monkeypatch.setattr(trace, "time", NS(monotonic=lambda: now[0]))
+    original_rank = retriever.model.structural_rerank
+    remaining = []
+
+    def slow_rank(*args):
+        now[0] += 11
+        remaining.append(network_timeout(90))
+        return original_rank(*args)
+
+    retriever.model.structural_rerank = slow_rank
+    expected = nullcontext() if passes else pytest.raises(TimeoutError, match="stage_deadline_exhausted")
+    with expected, bounded_stage(outer):
+        chunks, _ = retriever.retrieve("receiver message conditions", [str(first.version)])
+        if passes:
+            assert chunks and remaining == [34]

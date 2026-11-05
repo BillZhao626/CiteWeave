@@ -27,9 +27,9 @@ from citeweave.local_research import LocalResearchRuntime
 def test_only_registered_single_native_headless_identity_uses_predeclared_intent(
     monkeypatch, change, expected
 ):
-    from citeweave import conversations, db, document_profiles
-    from citeweave import conversation_runtime as runtime
     import citeweave.local_research as local
+    from citeweave import conversation_runtime as runtime
+    from citeweave import conversations, db, document_profiles
 
     request = Admission(
         question=change.get("question", QUESTION),

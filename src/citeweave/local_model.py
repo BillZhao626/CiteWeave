@@ -112,6 +112,7 @@ class LocalModelSpec(BaseModel):
     initial_source_catalogue: bool = Field(default=False, strict=True)
     phase_timeout_seconds: int = Field(default=120, ge=30, le=1800, strict=True)
     run_timeout_seconds: int = Field(default=480, ge=30, le=7200, strict=True)
+    response_projection: Literal["server-native", "qwen3-envelope-v1"] = "server-native"
     sampling_profile: Literal["server-default", "qwen3-nonthinking-v1"] = "server-default"
 
 
@@ -404,6 +405,10 @@ class LocalLlamaFunctions:
                 if value.get("model") != self.backend.spec.model:
                     raise AgentTransportError("local_model_response_identity")
                 self.last_wire_response = response.content.decode("utf8")
+                if self.backend.spec.response_projection == "qwen3-envelope-v1":
+                    from citeweave.local_tool_envelope import project_response
+
+                    value = project_response(value, body, self.last_wire_response)
                 return value
         except (httpx.HTTPError, json.JSONDecodeError):
             raise AgentTransportError("local_model_transport_unknown") from None

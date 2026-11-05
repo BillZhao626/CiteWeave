@@ -246,7 +246,9 @@ def test_local_function_response_cannot_relabel_one_model_as_another(monkeypatch
     from citeweave.local_model import VerifiedLocalModel
 
     backend = object.__new__(VerifiedLocalModel)
-    backend.spec = SimpleNamespace(model=expected, endpoint="http://127.0.0.1:1/v1/chat/completions")
+    backend.spec = SimpleNamespace(
+        model=expected, endpoint="http://127.0.0.1:1/v1/chat/completions", response_projection="server-native"
+    )
     monkeypatch.setattr(backend, "check_request", lambda body: None)
     actual = expected if response_matches else "cw-local-qwen3-other"
     original_client = httpx.Client

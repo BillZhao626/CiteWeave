@@ -87,6 +87,16 @@ def test_decoder_cannot_be_activated_by_an_unbound_or_tool_phase():
     assert backend().agent_request(body)["response_format"] == {"type": "json_object"}
 
 
+def test_explicit_text_mode_override_is_measured_wire_and_does_not_change_agent_mode():
+    local = backend()
+    original = final_body()
+    local.spec.text_non_thinking = True
+    actual = local.normal_request(original)
+    assert actual["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "chat_template_kwargs" not in original
+    assert "chat_template_kwargs" not in local.agent_request(original)
+
+
 @pytest.mark.parametrize("profile", ["a13-3072", "a13-4096", "a13-6144", "a13-8192"])
 def test_working_set_accounts_for_the_actual_local_schema_before_the_model_request(profile):
     scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
@@ -107,3 +117,49 @@ def test_working_set_accounts_for_the_actual_local_schema_before_the_model_reque
     assert event["actual_conservative_bytes"] <= event["hard_limit"] - event["required_headroom"]
     assert actual["max_tokens"] == body["max_tokens"]
     assert not tools.citations and not tools.receipts  # Decoder declaration performs no source read.
+
+
+def test_explicit_read_floor_offers_only_actual_read_capabilities_inside_the_same_budget():
+    from citeweave.agent_tools import excerpt
+
+    c = citation()
+    scope = Scope(kb_id=c.span.scope.kb_id, version_ids=(c.document_version_id,))
+    tools = SourceAcquisitionTools(c.span.scope.workspace_id, scope, None)
+    tools.request_adapter = backend().agent_request
+    tools.require_read_before_final = True
+    tools.inventory.add(str(c.document_version_id), c.filename, c.span.source_sha256)
+    tools.offered_locations.add("N7")
+    tools.citations[str(c.evidence_id)] = c
+    goal = "Read the governing rule and its actual conditions."
+    need = dict(id="N1", user_excerpt=goal, document_version_id=str(c.document_version_id), source_ref="S1")
+    tools.evidence_needs["N1"] = need
+    request = AgentRequest(goal=goal, scope=scope)
+
+    def prepare(step):
+        value = final_body()
+        value["tool_choice"] = "auto"
+        value["messages"][2] = budget_message(step, 1, 4, 6, profile="a13-3072")
+        value["messages"].append(tools.inventory_message())
+        value["tools"] = tools.schemas()
+        events = []
+        actual = tools.prepare(value, request, step, events.append, "a13-3072")
+        event = next(e for e in events if e["kind"] == "evidence_working_set")
+        assert event["actual_conservative_bytes"] == len(serialize_request(actual)) + 2048
+        return actual
+
+    actual = prepare(1)
+    assert actual["tool_choice"] == "required"
+    assert {t["function"]["name"] for t in actual["tools"]} == {"read_evidence_span", "read_source_location"}
+    location = next(t for t in actual["tools"] if t["function"]["name"] == "read_source_location")
+    assert location["function"]["parameters"]["properties"]["location_ref"]["enum"] == ["N7"]
+    tools.receipts.append(
+        dict(
+            result=dict(
+                status="OK", tool="read_evidence_span", data=dict(evidence_need=need, evidence=[excerpt(c)])
+            )
+        )
+    )
+    assert prepare(2)["tool_choice"] == "auto"
+    # A missing read never creates an extra decision beyond the finite final slot.
+    tools.receipts.clear()
+    assert prepare(3)["tool_choice"] == "none"

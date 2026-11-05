@@ -19,7 +19,7 @@ from citeweave.candidate_validation import CandidateAssessment, assess_candidate
 from citeweave.catalog import fingerprint
 from citeweave.conversation_contract import Admission, CoreConflict, DurableDTO, Scope, require_owner
 from citeweave.db import transaction
-from citeweave.domain import ChunkRow, ProviderPhaseRow
+from citeweave.domain import ChunkRow, ProviderPhaseRow, VersionRow
 from citeweave.provider_accounting import request_hash, serialize_request
 from citeweave.schemas import Citation
 
@@ -318,6 +318,16 @@ def read_native_candidate(workspace, origin: Origin, run_id):
         )
 
 
+def _identity_sources(db, payload, assessment):
+    from citeweave.source_identity import CORRECTION
+
+    if not any(c.get("kind") == CORRECTION for c in assessment.corrections):
+        return None
+    # The correction is reconstructed from the authorized immutable versions,
+    # never from a caller-supplied metadata copy in the correction receipt.
+    return {str(v): db.get(VersionRow, v).source_metadata for v in payload.scope.version_ids}
+
+
 def read_candidate_validations(db, native, payload):
     result = []
     for row in db.scalars(
@@ -338,6 +348,7 @@ def read_candidate_validations(db, native, payload):
             native.candidate_text,
             payload.visible_citations,
             allow_arithmetic_correction=bool(assessment.corrections),
+            registered_sources=_identity_sources(db, payload, assessment),
         )
         if assessment != expected:
             raise CoreConflict("candidate_validation_receipt_replay")
@@ -366,6 +377,7 @@ def save_candidate_validation(workspace, origin, run_id, *, owner, assessment, f
             native.candidate_text,
             payload.visible_citations,
             allow_arithmetic_correction=bool(assessment.corrections),
+            registered_sources=_identity_sources(db, payload, assessment),
         )
         if assessment != expected:
             raise CoreConflict("candidate_validation_not_reproducible")

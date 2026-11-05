@@ -230,6 +230,7 @@ class AgentService:
                 provider_timeout_seconds=self.local_backend.spec.phase_timeout_seconds,
                 tool_timeout_seconds=getattr(self.local_backend.spec, "tool_timeout_seconds", 8),
                 final_output_contract=getattr(self.local_backend.spec, "agent_final_schema", "legacy"),
+                read_before_final=getattr(self.local_backend.spec, "agent_read_before_final", False),
             )
 
     def _row(self, db, workspace, identity, *, active=False, owner=None):
@@ -454,6 +455,7 @@ class AgentService:
             # Fit and record the actual wire, including the local decoder schema.
             tools.request_adapter = self.local_backend.agent_request
             tools.final_output_contract = getattr(self.local_backend.spec, "agent_final_schema", "legacy")
+            tools.require_read_before_final = self.configuration["read_before_final"]
 
         def decide(body, step):
             return self.decision(workspace, identity, owner, body, step, record)

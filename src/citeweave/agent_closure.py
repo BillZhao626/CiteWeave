@@ -550,6 +550,20 @@ class ClosureTools(ResearchV2Tools):
             budget, separators=(",", ":")
         )
         body["tool_choice"] = "none" if self.final_phase else "auto"
+        if not self.final_phase and getattr(self, "pending_read_call", False):
+            readers = [
+                t
+                for t in body.get("tools", [])
+                if t["function"]["name"] in self.read_tools
+                and (t["function"]["name"] != "read_evidence_span" or self.citations)
+            ]
+            if readers:
+                body["tools"] = readers
+                body["tool_choice"] = "required"
+                budget["acquisition_action_constraint"] = "ACTUAL_READ_FOR_BOUND_SEARCH_ONLY_NEED"
+                body["messages"][2]["content"] = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_A13\n" + json.dumps(
+                    budget, separators=(",", ":")
+                )
         if self.final_phase:
             body["response_format"] = {"type": "json_object"}
         if adapter := getattr(self, "request_adapter", None):

@@ -91,13 +91,33 @@ class RuntimePolicy(DurableDTO):
     backend: Literal["deepseek", "llama_cpp_local"] = "deepseek"
     local_model_manifest_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     generation_reasoning_effort: Literal["low", "high", "max"] | None = None
+    source_identity_resolution: bool = False
     navigation_policy: Literal["selected-routes-v1", "native-recall-first-v1"] = "selected-routes-v1"
 
 
-def generation_messages(context, prompt):
+def generation_messages(context, prompt, *, source_identity=False):
+    content = generation_user_content(context)
+    if source_identity:
+        from citeweave.source_identity import identity_facts
+
+        projected = identity_facts(
+            context.evidence.citations,
+            {b.version_id: b.source_metadata for b in context.evidence.snapshot.bindings},
+        )
+        if projected:
+            facts, metadata = projected
+            content += "\n" + json.dumps(
+                dict(
+                    source_identity_facts=[f.model_dump(mode="json") for f in facts],
+                    registered_source_metadata=metadata,
+                    authority="LITERAL_BODY_IDENTITY_SEPARATE_FROM_SOURCE_REGISTRATION_NOT_TECHNICAL_SUPPORT",
+                ),
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
     return [
         {"role": "system", "content": prompt},
-        {"role": "user", "content": generation_user_content(context)},
+        {"role": "user", "content": content},
     ]
 
 
@@ -200,7 +220,7 @@ class RuntimeCalls:
                 from citeweave.local_model import interpretation_response_format
 
                 body["response_format"] = interpretation_response_format(messages)
-            body = self.local_backend.sampling_request(body)
+            body = self.local_backend.normal_request(body)
         wire_bytes = len(serialize_request(body))
         record_context_budget(
             stage=purpose + "_wire",
@@ -292,7 +312,13 @@ class RuntimeCalls:
         from citeweave.candidate_validation import assess_candidate
 
         checked = assess_candidate(
-            context.original_question, text, context.evidence.citations, allow_arithmetic_correction=True
+            context.original_question,
+            text,
+            context.evidence.citations,
+            allow_arithmetic_correction=True,
+            registered_sources={b.version_id: b.source_metadata for b in context.evidence.snapshot.bindings}
+            if getattr(self.policy, "source_identity_resolution", False)
+            else None,
         )
         identity = save_candidate_validation(
             self.workspace,
@@ -616,7 +642,25 @@ class ProductionGenerator:
             if not context_diagnostics_active():
                 raise CoreConflict("generation_citation_normalization_audit_required")
         prompt = (ROOT / "prompts" / f"{name}.txt").read_text(encoding="utf-8")
-        messages = generation_messages(context, prompt)
+        source_identity = bounded_validation and getattr(
+            getattr(self.calls, "policy", None), "source_identity_resolution", False
+        )
+        messages = generation_messages(context, prompt, source_identity=source_identity)
+        identity_lookup = None
+        if source_identity:
+            from citeweave.source_identity import resolve_identity
+
+            identity_lookup = resolve_identity(
+                context.original_question,
+                context.evidence.citations,
+                {b.version_id: b.source_metadata for b in context.evidence.snapshot.bindings},
+            )
+            record_context_budget(
+                stage="source_identity_resolution_policy",
+                declared_before_provider=True,
+                applicable=identity_lookup is not None,
+                authority="LITERAL_SOURCE_IDENTITY_ONLY",
+            )
         if presentation == "observed-native-passages-v4":
             record_context_budget(
                 stage="answer_representation_policy",
@@ -628,7 +672,7 @@ class ProductionGenerator:
         value, receipt = self.calls.call("generation", messages)
         raw_draft = value
         try:
-            if recover_presentation:
+            if recover_presentation and identity_lookup is None:
                 import json
 
                 from citeweave.citation_normalization import normalize_observed_citations
@@ -661,7 +705,9 @@ class ProductionGenerator:
                     transformations_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
                     accepted=True,
                 )
-            selected = validate_citations(value, context.evidence.citations)
+            selected = (
+                validate_citations(value, context.evidence.citations) if identity_lookup is None else []
+            )
         except ValueError as exc:
             if retain := getattr(self.calls, "retain_native_candidate", None):
                 retain(context, raw_draft, raw_draft)
@@ -673,7 +719,9 @@ class ProductionGenerator:
                 context,
                 raw_draft,
                 value,
-                citation_presentation=presentation if recover_presentation else None,
+                citation_presentation=presentation
+                if recover_presentation and identity_lookup is None
+                else None,
             )
         if bounded_validation:
             assessment = self.calls.validate_native_candidate(context, value)

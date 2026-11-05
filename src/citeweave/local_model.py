@@ -114,6 +114,9 @@ class LocalModelSpec(BaseModel):
     run_timeout_seconds: int = Field(default=480, ge=30, le=7200, strict=True)
     tool_timeout_seconds: int = Field(default=8, ge=1, le=120, strict=True)
     response_projection: Literal["server-native", "qwen3-envelope-v1"] = "server-native"
+    source_identity_resolution: bool = Field(default=False, strict=True)
+    agent_read_before_final: bool = Field(default=False, strict=True)
+    text_non_thinking: bool = Field(default=False, strict=True)
     sampling_profile: Literal["server-default", "qwen3-nonthinking-v1"] = "server-default"
 
 
@@ -196,6 +199,12 @@ class VerifiedLocalModel:
         sampler = self.sampling_parameters()
         if any(body.get(k) != v for k, v in sampler.items()):
             raise ProviderError("local_model_sampling_identity")
+        if "chat_template_kwargs" in body and (
+            not self.spec.text_non_thinking
+            or body["chat_template_kwargs"] != {"enable_thinking": False}
+            or type(body["chat_template_kwargs"]["enable_thinking"]) is not bool
+        ):
+            raise ProviderError("local_model_template_override_unbound")
         if set(body) - {
             "model",
             "messages",
@@ -205,6 +214,7 @@ class VerifiedLocalModel:
             "tools",
             "tool_choice",
             "response_format",
+            "chat_template_kwargs",
             *sampler,
         }:
             raise ProviderError("local_model_request_fields")
@@ -218,6 +228,12 @@ class VerifiedLocalModel:
         # Applied BEFORE measurement, admission and immutable wire hashing in
         # both product paths. Old manifests keep their exact server-default wire.
         return {**body, **self.sampling_parameters()}
+
+    def normal_request(self, body):
+        body = self.sampling_request(body)
+        if getattr(self.spec, "text_non_thinking", False):
+            body["chat_template_kwargs"] = {"enable_thinking": False}
+        return body
 
     def agent_request(self, body):
         body = {k: v for k, v in body.items() if k != "thinking"}
@@ -252,7 +268,11 @@ class VerifiedLocalModel:
 
     def measure(self, body):
         self.check_request(body)
-        template = {k: body[k] for k in ("messages", "tools", "tool_choice", "response_format") if k in body}
+        template = {
+            k: body[k]
+            for k in ("messages", "tools", "tool_choice", "response_format", "chat_template_kwargs")
+            if k in body
+        }
         with httpx.Client(trust_env=False, follow_redirects=False, timeout=5) as client:
             response = client.post(self.base + "/apply-template", json=template)
             if response.status_code != 200 or len(response.content) > 128000:

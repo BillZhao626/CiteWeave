@@ -204,6 +204,9 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
 
     def prepare(self, body, request, step, record, profile, finalize=False):
         self.constrain_selectors(body, goal=request.goal)
+        self.pending_read_call = getattr(self, "require_read_before_final", False) and any(
+            n["acquisition_state"] == "SEARCH_ONLY_NEEDS_CORRECT_RULE_READ" for n in self.coverage()["needs"]
+        )
         marker, raw = body["messages"][2]["content"].split("\n", 1)
         budget = json.loads(raw)
         budget["source_acquisition_contract"] = self.tool_revision

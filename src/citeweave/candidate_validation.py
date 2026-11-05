@@ -72,9 +72,33 @@ def literal_value(expression):
     return _calculate(tree.value, {}).value
 
 
-def assess_candidate(question, draft, citations, *, allow_arithmetic_correction=False):
+def assess_candidate(
+    question, draft, citations, *, allow_arithmetic_correction=False, registered_sources=None
+):
     checks, issues, corrections = [], [], []
     text = draft
+    if registered_sources is not None:
+        from citeweave.source_identity import CORRECTION, resolve_identity
+
+        resolved = resolve_identity(question, citations, registered_sources)
+        if resolved is not None:
+            text, proof = resolved
+            corrections.append(
+                dict(
+                    kind=CORRECTION,
+                    applied=text != draft,
+                    before_sha256=text_hash(draft),
+                    after_sha256=text_hash(text),
+                    proof=proof,
+                )
+            )
+            checks.append(
+                CandidateCheck(
+                    name="literal_source_identity",
+                    status="PASS",
+                    detail="Typed literal identity and immutable registration only; no technical proposal status inferred",
+                )
+            )
     try:
         selected = validate_citations(text, citations)
         if text != REFUSAL and not selected:

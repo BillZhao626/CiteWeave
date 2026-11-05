@@ -111,13 +111,13 @@ class FakeGenerator:
 
 
 class Fixture:
-    def __init__(self, workspace, scope, document=None, *, source_sha256="0" * 64):
+    def __init__(self, workspace, scope, document=None, *, source_sha256="0" * 64, block=None):
         self.workspace, self.scope = workspace, scope
         self.document = document or uuid4()
         self.artifact, self.parent_id, self.child_id = uuid4(), uuid4(), uuid4()
         self.version = scope.version_ids[0]
         self.profile = document_profile("telecom-protocol-pdf-v1")
-        block = Block(
+        block = block or Block(
             scope=Scope(workspace_id=workspace, kb_id=scope.kb_id, revision_id=self.version),
             source_sha256=source_sha256,
             block_id="original-synthetic",

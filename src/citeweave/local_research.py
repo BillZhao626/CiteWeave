@@ -108,6 +108,7 @@ class LocalResearchRuntime:
             answer_validation="bounded-source-validation-v1",
             backend=PROVIDER,
             local_model_manifest_sha256=self.backend.identity,
+            source_identity_resolution=self.backend.spec.source_identity_resolution,
             navigation_policy="native-recall-first-v1",
         )
         runtime = ProductionRuntime(

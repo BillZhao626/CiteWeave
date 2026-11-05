@@ -226,7 +226,7 @@ class AgentService:
                 local_model_manifest_sha256=self.local_backend.identity,
                 price_revision="local-inference-zero-provider-fee-v1",
                 max_yuan="0",
-                timeout_seconds=480,
+                timeout_seconds=getattr(self.local_backend.spec, "run_timeout_seconds", 480),
                 provider_timeout_seconds=self.local_backend.spec.phase_timeout_seconds,
                 final_output_contract=getattr(self.local_backend.spec, "agent_final_schema", "legacy"),
             )
@@ -295,7 +295,7 @@ class AgentService:
                     configuration=self.configuration,
                     owner=uuid4(),
                     deadline=min(
-                        now + timedelta(seconds=480 if self.local_backend is not None else 90),
+                        now + timedelta(seconds=self.configuration["timeout_seconds"]),
                         getattr(self.budget, "dispatch_limits", self.budget.grant).expires_at,
                     ),
                     max_yuan=Decimal(self.configuration["max_yuan"]),

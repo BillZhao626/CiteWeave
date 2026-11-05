@@ -107,10 +107,11 @@ class LocalModelSpec(BaseModel):
     expires_at: AwareDatetime
     max_requests: int = Field(gt=0, le=128)
     context_tokens: int = Field(ge=4096, le=32768)
-    max_output_tokens: int = Field(gt=0, le=3072, strict=True)
+    max_output_tokens: int = Field(gt=0, le=8192, strict=True)
     agent_final_schema: Literal["legacy", "closure-v1", "claim-blocks-v1"] = "legacy"
     initial_source_catalogue: bool = Field(default=False, strict=True)
-    phase_timeout_seconds: int = Field(default=120, ge=30, le=360, strict=True)
+    phase_timeout_seconds: int = Field(default=120, ge=30, le=1800, strict=True)
+    run_timeout_seconds: int = Field(default=480, ge=30, le=7200, strict=True)
     sampling_profile: Literal["server-default", "qwen3-nonthinking-v1"] = "server-default"
 
 

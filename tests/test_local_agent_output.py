@@ -87,20 +87,23 @@ def test_decoder_cannot_be_activated_by_an_unbound_or_tool_phase():
     assert backend().agent_request(body)["response_format"] == {"type": "json_object"}
 
 
-def test_working_set_accounts_for_the_actual_local_schema_before_the_model_request():
+@pytest.mark.parametrize("profile", ["a13-3072", "a13-4096", "a13-6144", "a13-8192"])
+def test_working_set_accounts_for_the_actual_local_schema_before_the_model_request(profile):
     scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
     tools = SourceAcquisitionTools(uuid4(), scope, None)
     tools.request_adapter = backend().agent_request
     request = AgentRequest(goal="Explain the original rule.", scope=scope)
     body = final_body()
-    body["messages"][2] = budget_message(3, 0, 4, 6, profile="a13-3072")
+    body["max_tokens"] = int(profile.rsplit("-", 1)[1])
+    body["messages"][2] = budget_message(3, 0, 4, 6, profile=profile)
     body["messages"].append(tools.inventory_message())
     body["tools"] = tools.schemas()
     events = []
-    actual = tools.prepare(body, request, 3, events.append, "a13-3072")
+    actual = tools.prepare(body, request, 3, events.append, profile)
     assert actual["model"] == MODEL and "thinking" not in actual and "tools" not in actual
     assert actual["response_format"]["schema"] == closure_output_schema(False)
     event = next(e for e in events if e["kind"] == "evidence_working_set")
     assert event["actual_conservative_bytes"] == len(serialize_request(actual)) + 2048
     assert event["actual_conservative_bytes"] <= event["hard_limit"] - event["required_headroom"]
+    assert actual["max_tokens"] == body["max_tokens"]
     assert not tools.citations and not tools.receipts  # Decoder declaration performs no source read.

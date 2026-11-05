@@ -19,7 +19,7 @@ BUDGET_MARKER = "CITEWEAVE_TRUSTED_RUNTIME_BUDGET_V1\n"
 
 
 def context_revision(profile):
-    if profile in ("a13-2048", "a13-3072", "a13-large-3072"):
+    if profile in ("a13-2048", "a13-3072", "a13-large-3072", "a13-4096", "a13-6144", "a13-8192"):
         return "agent-a13-v1"
     if profile is True:
         return "agent-a11-v1"

@@ -1,0 +1,25 @@
+# ADR 0131: Bounded local output and runtime capacity
+
+Status: Accepted for local Development; no release qualification.
+
+The saved Polar Agent run exhausted its 2048 output tokens before producing a
+Final. The Owner permits bounded increases within the existing local grant.
+This differs from the RAN1 identity failures, whose completed outputs were not
+truncated and do not justify increasing their output cap.
+
+Local manifests may explicitly reserve up to 8192 output tokens, 1800 seconds
+per phase, and 7200 seconds per run. Defaults remain 120/480 seconds; existing
+manifest bytes and historical identities remain unchanged. Agent output
+profiles expose 4096/6144/8192 without changing evidence read bounds, decision
+or tool counts. Normal and Agent take the declared run deadline, bounded by
+grant expiry. The actual local chat template/tokenizer still rejects a request
+unless its input plus full output reservation fits the actual model context.
+
+The first new Polar experiment reserves 4096 output tokens in a 12288-token
+model context. Its phase timeout is based on the observed 14B decoding latency;
+actual memory, timing, completion, necessary evidence and semantics are assessed
+separately. A larger cap is neither answer quality nor permission for retries.
+
+Alternatives: retain 2048 (known truncation), or unbounded output/time (rejected).
+No durable schema changes or data migration are required. No paid scope,
+authority ceiling, UNKNOWN replay rule or publication validation is changed.

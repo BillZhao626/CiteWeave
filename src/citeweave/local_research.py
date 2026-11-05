@@ -70,7 +70,10 @@ class LocalResearchRuntime:
         self.backend.verify()
         return Execution(
             owner=uuid4(),
-            deadline=min(datetime.now(timezone.utc) + timedelta(seconds=480), self.backend.spec.expires_at),
+            deadline=min(
+                datetime.now(timezone.utc) + timedelta(seconds=self.backend.spec.run_timeout_seconds),
+                self.backend.spec.expires_at,
+            ),
         )
 
     def execute(self, workspace, run):
@@ -190,9 +193,14 @@ def build_agent(manifest):
         provider=LocalLlamaFunctions(backend),
         identity_guard=backend.verify,
         tools_factory=tools_factory,
-        context_profile="a13-3072"
-        if getattr(backend.spec, "max_output_tokens", 2048) >= 3072
-        else "a13-2048",
+        context_profile="a13-"
+        + str(
+            max(
+                n
+                for n in (2048, 3072, 4096, 6144, 8192)
+                if n <= getattr(backend.spec, "max_output_tokens", 2048)
+            )
+        ),
         max_tasks=8,
         answer_validation="bounded-source-validation-v1",
     )

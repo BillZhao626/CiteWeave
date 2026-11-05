@@ -82,6 +82,29 @@ class LocalResearchRuntime:
         from citeweave.generation_context import observe_context_budget
 
         request, _ = conversations.execution_input(workspace, run)
+        reviewed = None
+        if (
+            self.backend.spec.source_identity_resolution
+            and request.expected_head is None
+            and len(request.scope.version_ids) == 1
+        ):
+            from citeweave.conversation_interpretation import InterpretationDraft
+            from citeweave.db import transaction
+            from citeweave.document_profiles import native_office
+            from citeweave.domain import VersionRow
+            from citeweave.source_identity import identity_query
+
+            with transaction() as db:
+                version = db.get(VersionRow, request.scope.version_ids[0])
+                if (
+                    version is not None
+                    and version.status == "READY"
+                    and native_office(version.profile)
+                    and version.source_metadata.get("kind") == "MEETING_RECORD"
+                    and identity_query(request.question) is not None
+                ):
+                    reviewed = InterpretationDraft(topic_relation="shift", dependency="none")
+        purposes = ("generation",) if reviewed is not None else ("interpretation", "generation")
         policy = RuntimePolicy(
             workspace_id=workspace,
             conversation_id=run.conversation_id,
@@ -89,9 +112,9 @@ class LocalResearchRuntime:
             execution_deadline=run.deadline,
             authorization_id=uuid5(NAMESPACE_URL, self.backend.identity + str(run.id)),
             authorization_deadline=run.deadline,
-            max_calls=2,
-            max_input_tokens=64000,
-            max_output_tokens=self.backend.spec.max_output_tokens * 2,
+            max_calls=len(purposes),
+            max_input_tokens=32000 * len(purposes),
+            max_output_tokens=self.backend.spec.max_output_tokens * len(purposes),
             max_yuan=Decimal(0),
             phases=tuple(
                 PhasePlan(
@@ -100,7 +123,7 @@ class LocalResearchRuntime:
                     output_tokens=self.backend.spec.max_output_tokens,
                     max_attempts=1,
                 )
-                for p in ("interpretation", "generation")
+                for p in purposes
             ),
             history_scan_limit=100,
             history_statement_ms=2000,
@@ -109,6 +132,7 @@ class LocalResearchRuntime:
             backend=PROVIDER,
             local_model_manifest_sha256=self.backend.identity,
             source_identity_resolution=self.backend.spec.source_identity_resolution,
+            reviewed_interpretation=reviewed,
             navigation_policy="native-recall-first-v1",
         )
         runtime = ProductionRuntime(

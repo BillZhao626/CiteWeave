@@ -99,6 +99,8 @@ def identity_facts(citations, registered_sources):
 
 def identity_query(question):
     """Conservative typed lookup intent; mixed technical tasks stay generative."""
+    if re.search(r"上次|之前|上文|前面|刚才|\b(?:previous|earlier)\b", question, re.I):
+        return None
     clauses = [c.strip() for c in re.split(r"[。！？?;；\n]+|\.(?=\s+[A-Z])", question) if c.strip()]
     identity, implication = False, False
     for clause in clauses:

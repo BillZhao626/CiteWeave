@@ -38,3 +38,9 @@ retained. Gateway reads may explicitly use1..120 seconds (default15), structural
 retrieval1..120 (default25), and BGE1..90 (default10). The CPU follow-up selects
 60/120/45 respectively. TLS verification, connect limits, absolute stage/Run
 deadlines, bounded attempts, ranking and token/scope checks stay unchanged.
+
+The actual frozen RFC attempts exposed an additional old10-second navigation
+BGE bound (normal structural retrieval already used the new setting). Actual
+zero-LLM CPU replay took10.3/11.7/11.6 seconds for its three batches and36.1 seconds
+overall. Navigation now consumes the same explicit retrieval/BGE timeout fields,
+with default25/10 unchanged. It selects no extra evidence or different ranking.

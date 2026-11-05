@@ -46,3 +46,12 @@ verified this closes the thinking prefix; the full kwargs are included in the
 tokenizer template input. Agent requests keep their separately declared mode.
 This prevents local streamed reasoning from being treated as Normal answer text;
 it is a transport contract correction, not a new semantic model comparison.
+
+Actual first product Run f388d028 completed its14B interpretation with
+topic_relation=return despite empty accepted history, so no generation occurred.
+For the already recognized identity lookup only, a first/headless request scoped
+to one READY native meeting record now uses the existing server-declared
+InterpretationDraft/use-original seam. It performs no model routing call and
+preserves the exact question/scope. Deictic, mixed and accepted-history requests
+stay on the existing route. This removes an unnecessary guessing dependency;
+it does not repair or reauthorize the completed bad interpretation.

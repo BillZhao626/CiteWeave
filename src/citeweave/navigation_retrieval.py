@@ -201,7 +201,10 @@ class NavigationRetriever:
             raise ValueError("query_snapshot_versions_mismatch")
         if not self.selection.routes:
             raise ValueError("navigation_routes_required")
-        with bounded_stage(25), stage("navigation_retrieval", revision="published-node-queries-v1"):
+        with (
+            bounded_stage(settings().structural_retrieval_timeout_seconds),
+            stage("navigation_retrieval", revision="published-node-queries-v1"),
+        ):
             started = time.monotonic()
             builds = self.repository.builds()
             membership = node_members(self.snapshot, self.selection)
@@ -362,7 +365,10 @@ class NavigationRetriever:
                     raise ValueError("child_text_membership_mismatch")
             binding_spent += time.monotonic() - started
             rankings: list[list[str]] = []
-            with bounded_stage(10), stage("navigation_bge", pair_limit=60):
+            with (
+                bounded_stage(settings().structural_rerank_timeout_seconds),
+                stage("navigation_bge", pair_limit=60),
+            ):
                 for obs, ids in zip(self.route_observations, pools, strict=True):
                     if not ids:
                         rankings.append([])

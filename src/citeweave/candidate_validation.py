@@ -1,4 +1,4 @@
-"""Finite objective answer checks and auditable arithmetic-only corrections.
+"""Finite objective answer checks and auditable literal-source corrections.
 
 No case IDs, Gold, filenames, model calls or inferred domain rules. Eligibility
 means these declared checks passed, not general semantic support certification.

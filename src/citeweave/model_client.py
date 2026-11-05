@@ -36,6 +36,7 @@ class ModelGateway:
 
     def call(self, route, body):
         config = settings()
+        read_limit = config.model_read_timeout_seconds
         try:
             permit = self.circuit.change("acquire")
         except CircuitOpen:
@@ -44,7 +45,7 @@ class ModelGateway:
         try:
             with httpx.Client(
                 transport=self.transport,
-                timeout=httpx.Timeout(15, connect=3),
+                timeout=httpx.Timeout(read_limit, connect=min(3, read_limit)),
                 trust_env=False,
                 verify=TLS_CONTEXT,
             ) as client:
@@ -65,12 +66,14 @@ class ModelGateway:
                         response = client.post(
                             config.model_url + route,
                             json=body,
-                            timeout=httpx.Timeout(network_timeout(15), connect=min(3, network_timeout(15))),
+                            timeout=httpx.Timeout(
+                                network_timeout(read_limit), connect=min(3, network_timeout(read_limit))
+                            ),
                             headers={"Authorization": "Bearer " + config.gateway_token()},
                         )
                         item["http_status"] = response.status_code
                         if response.status_code == 200:
-                            network_timeout(15)
+                            network_timeout(read_limit)
                             result = response.json()
                             succeeded = True
                             item["status"] = "COMPLETED"
@@ -117,7 +120,7 @@ class ModelGateway:
                         raise GatewayError(item["error_code"])
                     delay = config.retry_backoff_seconds * (attempt + 1)
                     if stage_deadline.get():
-                        delay = min(delay, network_timeout(15))
+                        delay = min(delay, network_timeout(read_limit))
                     if trace:
                         if trace.cancelled.wait(delay):
                             raise GatewayError("client_cancelled")

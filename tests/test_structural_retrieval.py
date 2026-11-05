@@ -136,11 +136,16 @@ def test_absolute_deadline_rejects_late_results_and_cancels_queued_branches():
     assert len(started) <= 4
 
 
-def test_reranker_retries_share_absolute_deadline(monkeypatch):
+@pytest.mark.parametrize("read_limit", [15, 60])
+def test_reranker_retries_share_absolute_deadline(monkeypatch, read_limit):
     from citeweave.settings import Settings
 
     monkeypatch.setattr(
-        model_client, "settings", lambda: Settings(model_attempts=2, retry_backoff_seconds=0.001)
+        model_client,
+        "settings",
+        lambda: Settings(
+            model_attempts=2, retry_backoff_seconds=0.001, model_read_timeout_seconds=read_limit
+        ),
     )
     calls = []
 

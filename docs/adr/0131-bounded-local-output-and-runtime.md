@@ -31,3 +31,10 @@ manifests may therefore declare a tool timeout of 1..120 seconds (default 8),
 included in the Agent configuration identity. The first correction selects 45.
 Inner source/model bounds, ranking, scopes and tool counts are unchanged; this
 replay does not establish autonomous evidence acquisition or semantic quality.
+
+The first public-RFC rebuild on the same CPU gateway failed during indexing
+with GatewayError after25.6 seconds; the attempt and partial private index are
+retained. Gateway reads may explicitly use1..120 seconds (default15), structural
+retrieval1..120 (default25), and BGE1..90 (default10). The CPU follow-up selects
+60/120/45 respectively. TLS verification, connect limits, absolute stage/Run
+deadlines, bounded attempts, ranking and token/scope checks stay unchanged.

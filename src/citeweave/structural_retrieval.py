@@ -148,7 +148,7 @@ class StructuralRetriever:
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:
             raise ValueError("query_snapshot_versions_mismatch")
-        with bounded_stage(25), stage("structural_retrieval"):
+        with bounded_stage(settings().structural_retrieval_timeout_seconds), stage("structural_retrieval"):
             binding_started = time.monotonic()
             builds = self.repository.builds()
             binding_spent = time.monotonic() - binding_started
@@ -242,7 +242,10 @@ class StructuralRetriever:
                         raise ValueError("child_text_membership_mismatch")
                 binding_spent += time.monotonic() - binding_started
                 try:
-                    with bounded_stage(10), stage("structural_bge", input_count=len(ordered)) as info:
+                    with (
+                        bounded_stage(settings().structural_rerank_timeout_seconds),
+                        stage("structural_bge", input_count=len(ordered)) as info,
+                    ):
                         responses = []
                         # Preserve the gateway's <=20 pair contract, total deadline,
                         # exact texts and global score order. No Gold enters selection.

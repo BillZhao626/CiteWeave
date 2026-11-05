@@ -228,6 +228,7 @@ class AgentService:
                 max_yuan="0",
                 timeout_seconds=getattr(self.local_backend.spec, "run_timeout_seconds", 480),
                 provider_timeout_seconds=self.local_backend.spec.phase_timeout_seconds,
+                tool_timeout_seconds=getattr(self.local_backend.spec, "tool_timeout_seconds", 8),
                 final_output_contract=getattr(self.local_backend.spec, "agent_final_schema", "legacy"),
             )
 
@@ -443,7 +444,12 @@ class AgentService:
                 row.trace = row.trace + [event]
                 row.stage = event["kind"]
 
-        tools = (self.tools_factory or ReadOnlyTools)(workspace, request.scope, self.retriever)
+        tool_options = (
+            dict(timeout=self.configuration["tool_timeout_seconds"]) if self.local_backend is not None else {}
+        )
+        tools = (self.tools_factory or ReadOnlyTools)(
+            workspace, request.scope, self.retriever, **tool_options
+        )
         if self.local_backend is not None:
             # Fit and record the actual wire, including the local decoder schema.
             tools.request_adapter = self.local_backend.agent_request

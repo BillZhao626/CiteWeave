@@ -23,3 +23,11 @@ separately. A larger cap is neither answer quality nor permission for retries.
 Alternatives: retain 2048 (known truncation), or unbounded output/time (rejected).
 No durable schema changes or data migration are required. No paid scope,
 authority ceiling, UNKNOWN replay rule or publication validation is changed.
+
+Follow-up: the actual Agent search timed out at its inherited 8-second tool
+limit. An exact, zero-provider replay took 10.8 seconds on the CPU gateway and
+returned nine physically valid atoms, with explicit reranker degradation. Local
+manifests may therefore declare a tool timeout of 1..120 seconds (default 8),
+included in the Agent configuration identity. The first correction selects 45.
+Inner source/model bounds, ranking, scopes and tool counts are unchanged; this
+replay does not establish autonomous evidence acquisition or semantic quality.

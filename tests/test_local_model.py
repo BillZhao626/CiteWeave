@@ -213,6 +213,11 @@ def test_local_phase_limit_is_explicit_finite_and_never_extends_the_run_deadline
     backend = object.__new__(VerifiedLocalModel)
     backend.spec = LocalModelSpec(**fields)
     assert backend.phase_timeout(450) == 120  # Old immutable manifests keep their limit.
+    assert backend.spec.tool_timeout_seconds == 8
+    assert LocalModelSpec(**fields, tool_timeout_seconds=45).tool_timeout_seconds == 45
+    for invalid in (0, 121, True):
+        with pytest.raises(ValidationError):
+            LocalModelSpec(**fields, tool_timeout_seconds=invalid)
     backend.spec = LocalModelSpec(**fields, phase_timeout_seconds=360)
     assert backend.phase_timeout(450) == 360
     assert backend.phase_timeout(74) == 74

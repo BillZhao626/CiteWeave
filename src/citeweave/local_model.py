@@ -112,6 +112,7 @@ class LocalModelSpec(BaseModel):
     initial_source_catalogue: bool = Field(default=False, strict=True)
     phase_timeout_seconds: int = Field(default=120, ge=30, le=1800, strict=True)
     run_timeout_seconds: int = Field(default=480, ge=30, le=7200, strict=True)
+    tool_timeout_seconds: int = Field(default=8, ge=1, le=120, strict=True)
     response_projection: Literal["server-native", "qwen3-envelope-v1"] = "server-native"
     sampling_profile: Literal["server-default", "qwen3-nonthinking-v1"] = "server-default"
 

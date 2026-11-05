@@ -51,6 +51,20 @@ def validate_json_request(body):
     validate_request({k: v for k, v in body.items() if k != "response_format"})
 
 
+def validate_thinking_request(body):
+    """Explicit text-only thinking; tools/JSON and history extensions stay denied."""
+    if body.get("thinking") == {"type": "disabled"}:
+        return validate_request(body)
+    if body.get("thinking") != {"type": "enabled"} or body.get("reasoning_effort") not in {
+        "low",
+        "high",
+        "max",
+    }:
+        raise ValueError("provider_thinking_contract_unsupported")
+    text = {k: v for k, v in body.items() if k != "reasoning_effort"}
+    validate_request(text | dict(thinking={"type": "disabled"}))
+
+
 class DeepSeekAccounting:
     identity = ACCOUNTING_REVISION
 
@@ -111,6 +125,28 @@ class ConservativeTextAccounting(DeepSeekAccounting):
             actual_request_utf8_bytes=wire_bytes,
             framing_allowance=2048,
             kind="conservative_wire_byte_reservation_not_exact_updated_alias_tokenization",
+        )
+
+
+class ConservativeThinkingAccounting(ConservativeTextAccounting):
+    """Actual thinking wire plus headroom; never claims exact thinking framing."""
+
+    identity = "deepseek-thinking-text-wire-bytes-plus-2048-v1"
+
+    def measure(self, body):
+        validate_thinking_request(body)
+        text = {k: v for k, v in body.items() if k != "reasoning_effort"}
+        text["thinking"] = {"type": "disabled"}
+        observed = super().measure(text)
+        reserved = max(observed["input_tokens"], len(serialize_request(body)) + 2048)
+        if reserved + body["max_tokens"] > 1_000_000:
+            raise ValueError("provider_context_overflow")
+        return dict(
+            observed,
+            request_hash=request_hash(body),
+            input_tokens=reserved,
+            actual_request_utf8_bytes=len(serialize_request(body)),
+            kind="conservative_wire_byte_reservation_not_exact_thinking_tokenization",
         )
 
 

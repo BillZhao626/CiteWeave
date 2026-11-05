@@ -40,7 +40,7 @@ def completion_payload(messages, model, max_tokens=1024):
 
 class DeepSeekProvider:
     def __init__(self, transport=None, circuit=None, *, request_profile="text-pair-v1"):
-        if request_profile not in {"text-pair-v1", "native-json-object-v1"}:
+        if request_profile not in {"text-pair-v1", "native-json-object-v1", "thinking-text-pair-v1"}:
             raise ValueError("provider_request_profile_unsupported")
         self.transport = transport
         self.request_profile = request_profile
@@ -66,11 +66,14 @@ class DeepSeekProvider:
                 serialize_request,
                 validate_json_request,
                 validate_request,
+                validate_thinking_request,
             )
 
-            validator = (
-                validate_json_request if self.request_profile == "native-json-object-v1" else validate_request
-            )
+            validator = {
+                "native-json-object-v1": validate_json_request,
+                "thinking-text-pair-v1": validate_thinking_request,
+                "text-pair-v1": validate_request,
+            }[self.request_profile]
             validator(body)
             if attempts != 1 or body["model"] != config.deepseek_model:
                 raise ProviderError("provider_request_identity_conflict")

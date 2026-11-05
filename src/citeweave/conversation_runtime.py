@@ -57,6 +57,7 @@ class PhasePlan(DurableDTO):
     output_tokens: int = Field(gt=0, strict=True)
     request_hash: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
     max_attempts: int = Field(default=1, ge=1, le=3, strict=True)
+    timeout_seconds: int = Field(default=35, ge=1, le=600, strict=True)
 
     @model_validator(mode="after")
     def single_review_send(self):
@@ -89,6 +90,7 @@ class RuntimePolicy(DurableDTO):
     answer_validation: str = Field(default="legacy", pattern="^(legacy|bounded-source-validation-v1)$")
     backend: Literal["deepseek", "llama_cpp_local"] = "deepseek"
     local_model_manifest_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    generation_reasoning_effort: Literal["low", "high", "max"] | None = None
     navigation_policy: Literal["selected-routes-v1", "native-recall-first-v1"] = "selected-routes-v1"
 
 
@@ -185,6 +187,12 @@ class RuntimeCalls:
             raise CoreConflict("provider_phase_not_authorized")
         plan = plans[0]
         body = completion_payload(messages, settings().deepseek_model, plan.output_tokens)
+        if purpose == "generation" and getattr(self.policy, "generation_reasoning_effort", None) is not None:
+            if self.local_backend is not None:
+                raise CoreConflict("remote_thinking_profile_not_local")
+            body.update(
+                thinking={"type": "enabled"}, reasoning_effort=self.policy.generation_reasoning_effort
+            )
         if self.local_backend is not None:
             body["model"] = self.local_backend.spec.model
             body.pop("thinking")
@@ -257,7 +265,7 @@ class RuntimeCalls:
         )
         if phase.state != "PREPARED":
             raise CoreConflict("provider_phase_not_dispatchable")
-        value, receipt = asyncio.run(self._send(phase, body))
+        value, receipt = asyncio.run(self._send(phase, body, timeout_seconds=plan.timeout_seconds))
         self.completed_requests[purpose] = (phase.id, json.loads(serialize_request(body)))
         return value, receipt
 
@@ -306,7 +314,7 @@ class RuntimeCalls:
         )
         return checked
 
-    async def _send(self, phase, body):
+    async def _send(self, phase, body, *, timeout_seconds=35):
         from contextlib import aclosing
 
         while True:
@@ -326,7 +334,7 @@ class RuntimeCalls:
                 timeout = (
                     self.local_backend.phase_timeout(remaining)
                     if self.local_backend is not None
-                    else min(35, remaining)
+                    else min(timeout_seconds, remaining)
                 )
                 async with asyncio.timeout(timeout):
                     async with aclosing(provider.stream_request(body, before_send=before_send)) as stream:

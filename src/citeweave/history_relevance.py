@@ -112,9 +112,9 @@ class NavigationFallbackReceipt(DurableDTO):
     original_raw_sha256: str
     original_validation_errors: tuple[dict, ...]
     rejected_navigation_queries: tuple[NavigationRoute, ...]
-    application_fallback: Literal["independent-original-question-same-scope-v1"] = (
-        "independent-original-question-same-scope-v1"
-    )
+    application_fallback: Literal[
+        "independent-original-question-same-scope-v1", "offered-source-balanced-routes-v1"
+    ] = "independent-original-question-same-scope-v1"
     application_wire: RelevanceRouteOnlyDraft
 
 
@@ -170,7 +170,27 @@ def independent_navigation_fallback(raw, original_raw, error, *, navigation):
         or any(f.origin.type != "current" for f in wire.facts)
     ):
         raise CoreConflict("interpretation_format_schema") from error
+    profile = "independent-original-question-same-scope-v1"
+    if settings().interpretation_source_balanced_routes:
+        by_alias = {node.alias: node.source_index for node in navigation.nodes}
+        # Select only verbatim, fully validated proposals. Keep the first route
+        # for every proposed source, then different locators in proposal order.
+        per_source = {}
+        per_locator = {}
+        for route in routes:
+            per_source.setdefault(by_alias[route.alias], route)
+            per_locator.setdefault(route.alias, route)
+        if len(per_source) <= 3:
+            chosen = list(per_source.values())
+            for route in per_locator.values():
+                if route not in chosen and len(chosen) < 3:
+                    chosen.append(route)
+            wire = RelevanceRouteOnlyDraft.model_validate(
+                dict(value, navigation_queries=[r.model_dump() for r in chosen])
+            )
+            profile = "offered-source-balanced-routes-v1"
     return wire, NavigationFallbackReceipt(
+        application_fallback=profile,
         original_raw_sha256=sha256(original_raw.encode("utf-8")).hexdigest(),
         original_validation_errors=tuple(errors),
         rejected_navigation_queries=routes,

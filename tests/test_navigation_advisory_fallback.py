@@ -249,3 +249,20 @@ def test_receipt_preserves_original_raw_and_explicit_application_fallback(setup,
     assert saved["relevance_decision"]["provider_wire_status"] == "REJECTED_NAVIGATION_ADVISORY_COUNT"
     assert len(saved["relevance_decision"]["rejected_navigation_queries"]) == 4
     assert saved["relevance_decision"]["application_wire"]["navigation_queries"] == []
+
+
+def test_new_route_profile_retains_a_verified_locator_and_records_the_rejected_proposal(setup, monkeypatch):
+    monkeypatch.setattr(settings(), "interpretation_source_balanced_routes", True)
+    context, _, _, original = setup
+    final, draft, receipt = resolve(setup)
+    decision = interpret(final, draft=draft)
+    assert decision.selected_query == context.request.question
+    assert decision.scope == context.request.scope
+    assert [r.query for r in decision.navigation.routes] == ["rule condition 0"]
+    assert receipt.application_fallback == "offered-source-balanced-routes-v1"
+    assert [r.query for r in receipt.rejected_navigation_queries] == [
+        r["query"] for r in original["navigation_queries"]
+    ]
+    original["navigation_queries"][-1]["alias"] = "N9999"
+    with pytest.raises(CoreConflict, match="interpretation_format_schema"):
+        resolve(setup)

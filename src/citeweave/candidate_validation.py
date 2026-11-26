@@ -126,11 +126,18 @@ def assess_candidate(
         )
     replacements = []
     arithmetic_count = 0
-    for match in EQUATION.finditer(text):
-        # A number at the start of the RHS is not its value. In a valid chain
-        # `(40+20+25)*3 = 85*3 = 255`, comparing 255 with the prefix 85 would
-        # reject a correct answer (or, worse, rewrite the wrong token).
-        if re.match(r"[ \t]*[+*×/÷−-]", text[match.end() :]):
+    # In a chain, the RHS may begin the next complete LHS. Consuming even
+    # its first operand here would let a later match validate a suffix alone.
+    cursor = 0
+    while match := EQUATION.search(text, cursor):
+        cursor = match.end()
+        if re.match(r"[ \t]*[+*×/÷−-]", text[cursor:]):
+            cursor = match.start("result")
+            continue
+        prefix = text[text.rfind("\n", 0, match.start()) + 1 : match.start()].rstrip()
+        # Do not infer the value of a partial expression after a variable,
+        # call, or grouped operand the finite literal grammar did not parse.
+        if re.search(r"[\w)\]]\s*[+*×/÷−-]$", prefix):
             continue
         try:
             actual = literal_value(match["expression"])

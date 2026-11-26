@@ -111,3 +111,18 @@ def test_saved_real_e_g_drafts_keep_stage_annotations_separate_from_product_scor
     assert not results["cw-primary-quic-persistent-congestion"].eligible
     assert results["cw-primary-h3-goaway-retry"].eligible
     assert path.read_bytes() == old
+
+
+def test_chained_rhs_stays_whole_after_unsupported_nested_lhs():
+    draft = "P = (40 + max(4×5, 1))×1 + 25×1 = 40 + 20 + 25 = 85 ms [E1]"
+    good = assess_candidate("Compute.", draft, [citation()], allow_arithmetic_correction=True)
+    assert good.eligible and good.text == draft and not good.corrections
+    bad = assess_candidate("Compute.", draft.replace("85 ms", "86 ms"), [citation()])
+    assert not bad.eligible
+    assert bad.issues[0].excerpt == "40 + 20 + 25 = 86 ms"
+
+
+def test_suffix_after_an_unsupported_variable_cannot_rewrite_a_result():
+    draft = "adjustment × 2 + 3 = 13 [E1]"
+    checked = assess_candidate("Compute.", draft, [citation()], allow_arithmetic_correction=True)
+    assert checked.eligible and checked.text == draft and not checked.corrections

@@ -428,6 +428,7 @@ class NavigationRetriever:
                     fallback_line_continuation=settings().structural_fallback_line_continuation,
                     fallback_paragraph_completion=settings().structural_fallback_paragraph_completion,
                     paragraph_budget_order=settings().structural_paragraph_budget_order,
+                    fallback_open_boundary_completion=settings().structural_fallback_open_boundary_completion,
                 )
             self.candidates = [
                 NavigationCandidate(

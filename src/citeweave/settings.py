@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     structural_fallback_line_continuation: bool = False
     structural_fallback_paragraph_completion: bool = False
     structural_paragraph_budget_order: bool = False
+    structural_fallback_open_boundary_completion: bool = False
     structural_native_parent_completion: bool = False
     structural_native_source_identity: bool = False
     structural_lexical_query: bool = False

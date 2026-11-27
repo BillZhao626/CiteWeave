@@ -247,6 +247,7 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     # Verify lineage against the same immutable artifact, without selecting or
     # reranking again. Pack contents cannot point to an unrelated frozen span.
     children = repository.children(set(result.evidence_pack.seed_child_ids))
+    from citeweave.fallback_paragraph import FRAGMENT_REVISION, MAX_CHILDREN, open_boundary_completion
     from citeweave.source_windows import first_closed_control_prefix, first_source_units, node_owned_members
 
     headers = [d for d in result.evidence_pack.decisions if d.get("reason") == "native_frontmatter_read_v1"]
@@ -261,6 +262,16 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
             if first_source_units(ids, source) != receipt["original_member_ids"]:
                 raise CoreConflict("documentary_native_frontmatter_identity")
     for receipt in result.evidence_pack.decisions:
+        if receipt.get("reason") == FRAGMENT_REVISION:
+            child = children.get(receipt.get("seed_child_id"))
+            if child is None:
+                raise CoreConflict("documentary_open_boundary_completion_anchor")
+            adjacent = repository.neighbors([child], radius=MAX_CHILDREN)
+            fragment_atoms = repository.atoms(
+                {eid for part in (child, *adjacent.values()) for eid in part["span_ids"]}
+            )
+            if open_boundary_completion(child, adjacent, fragment_atoms) != receipt.get("evidence_ids"):
+                raise CoreConflict("documentary_open_boundary_completion_proof_conflict")
         if (
             receipt.get("reason") == "bounded_native_primary_parent_v1"
             and receipt.get("retained")

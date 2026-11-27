@@ -141,6 +141,7 @@ def select_evidence(
     fallback_line_continuation=False,
     fallback_paragraph_completion=False,
     paragraph_budget_order=False,
+    fallback_open_boundary_completion=False,
     native_parent_completion=False,
     native_source_identity=False,
     seed_limit=None,
@@ -149,6 +150,10 @@ def select_evidence(
 ):
     if type(native_parent_completion) is not bool:
         raise ValueError("explicit_native_parent_completion_profile")
+    if type(fallback_open_boundary_completion) is not bool or (
+        fallback_open_boundary_completion and not (fallback_paragraph_completion and paragraph_budget_order)
+    ):
+        raise ValueError("open_boundary_completion_requires_paragraph_budget_order")
     if type(native_source_identity) is not bool or native_source_identity and capacity_profile != "legacy-v1":
         raise ValueError("explicit_native_source_identity_profile")
     if capacity_profile not in ("legacy-v1", "whole-rules-v1", "rule-extension-v1"):
@@ -653,7 +658,11 @@ def select_evidence(
                         )
         if fallback_line_continuation or fallback_paragraph_completion:
             from citeweave.fallback_continuation import fallback_continuation
-            from citeweave.fallback_paragraph import paragraph_completion
+            from citeweave.fallback_paragraph import (
+                FRAGMENT_REVISION,
+                open_boundary_completion,
+                paragraph_completion,
+            )
 
             completion_seeds = [
                 i for i in seeds if all(page(atoms[eid]) is not None for eid in children[i]["span_ids"])
@@ -663,6 +672,7 @@ def select_evidence(
                     decisions.append(
                         dict(seed_child_id=identity, reason="native_physical_fallback_not_applicable")
                     )
+            closures: dict[str, list[str]] = {}
             if paragraph_budget_order and fallback_paragraph_completion:
                 # Prefer completing groups already most represented by ranked
                 # seeds, then incremental cost and seed rank. No query/Gold.
@@ -680,6 +690,23 @@ def select_evidence(
                         seeds.index(i),
                     )
                 )
+                if fallback_open_boundary_completion:
+                    first = next(iter(seeds), None)
+                    interrupted_first = bool(
+                        first in completion_seeds
+                        and len(first_ids := children[first]["span_ids"]) == 1
+                        and atoms[first_ids[0]].text.lstrip()[:1].islower()
+                    )
+                    closures = {
+                        identity: ids
+                        for identity in seeds
+                        if identity in completion_seeds
+                        and (not groups[identity] or (identity == first and interrupted_first))
+                        and (ids := open_boundary_completion(children[identity], neighbors, atoms))
+                        and not set(ids) <= set(seed_ids)
+                    }
+                    if interrupted_first and first in closures:
+                        completion_seeds = [first, *(i for i in completion_seeds if i != first)]
                 decisions.append(
                     dict(
                         reason="whole_group_seed_density_order",
@@ -706,7 +733,7 @@ def select_evidence(
                     ),
                     None,
                 )
-                incoming = (
+                incoming = closures.get(identity) or (
                     paragraph_completion(child, neighbors, atoms)
                     if fallback_paragraph_completion
                     else fallback_continuation(child, neighbor, atoms)
@@ -745,7 +772,9 @@ def select_evidence(
                 decisions.append(
                     dict(
                         seed_child_id=identity,
-                        reason="bounded_physical_paragraph_completion"
+                        reason=FRAGMENT_REVISION
+                        if identity in closures
+                        else "bounded_physical_paragraph_completion"
                         if fallback_paragraph_completion
                         else "bounded_fallback_line_continuation",
                         evidence_ids=incoming,

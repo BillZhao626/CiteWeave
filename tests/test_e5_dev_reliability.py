@@ -14,7 +14,7 @@ from citeweave.answering import REFUSAL, validate_citations
 from citeweave.conversation_contract import CoreConflict
 from citeweave.conversation_interpretation import interpret
 from citeweave.evaluation.foundation.development_format import json_format_probe
-from citeweave.fallback_paragraph import paragraph_completion
+from citeweave.fallback_paragraph import open_boundary_completion, paragraph_completion
 from citeweave.generation_context import observe_context_budget
 from citeweave.history_relevance import candidate_messages, resolve_response
 from citeweave.settings import settings
@@ -200,6 +200,35 @@ def test_paragraph_rejects_cross_source_and_physical_boundary(mutation):
         children[0]["parent"].confidence = "LOW"
     result = paragraph_completion(children[0], children, atoms)
     assert not set(middle["span_ids"]) & set(result)
+
+
+@pytest.mark.parametrize("anchor", [0, 1])
+def test_open_boundary_proves_a_closed_original_sentence(anchor):
+    atoms, children = paragraph_fixture()
+    ids = children[0]["parent"].content_ids
+    atoms[ids[0]].text = "The receiver must keep the"
+    assert open_boundary_completion(children[anchor], children, atoms) == ids[:3]
+
+
+@pytest.mark.parametrize("mutation", ["page", "gap", "terminal", "no_end", "no_head", "missing"])
+def test_open_boundary_refuses_unproven_sentence(mutation):
+    atoms, children = paragraph_fixture()
+    ids = children[0]["parent"].content_ids
+    atoms[ids[0]].text = "The receiver must keep the"
+    seed, right = atoms[ids[1]], atoms[ids[2]]
+    if mutation == "page":
+        right.evidence["boxes"][0]["page_index"] = 1
+    elif mutation == "gap":
+        right.evidence["boxes"][0]["top"] += 0.1
+    elif mutation == "terminal":
+        seed.text += "."
+    elif mutation == "no_end":
+        right.text = right.text.removesuffix(".")
+    elif mutation == "no_head":
+        atoms[ids[0]].text = "unproven leading sentence"
+    else:
+        del children[0]
+    assert open_boundary_completion(children[1], children, atoms) == []
 
 
 @pytest.mark.parametrize("raw", ['```json\n{"a":1}\n```', '{"a":1}'])

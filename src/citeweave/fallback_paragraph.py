@@ -3,8 +3,11 @@
 import re
 
 REVISION = "physical-paragraph-v1"
+FRAGMENT_REVISION = "physical-open-boundary-v1"
 MAX_CHILDREN = 8
 MAX_ATOMS = 24
+MAX_COMPLETION_ATOMS = 8
+_SENTENCE_END = re.compile(r"""[.!?。！？]['")\]}]*\s*$""")
 
 
 def connected(left, right, atoms, *, hanging_lists=False):
@@ -39,7 +42,13 @@ def connected(left, right, atoms, *, hanging_lists=False):
     pages = {box["page_index"] for eid in (*ids, *incoming) for box in atoms[eid].evidence["boxes"]}
     if len(pages) != 1 or any(atoms[eid].version_id != last.version_id for eid in incoming):
         return False
+    return _line_geometry(last, first, hanging_lists)
+
+
+def _line_geometry(last, first, hanging_lists=False):
     prior, following = last.evidence["boxes"], first.evidence["boxes"]
+    if not prior or not following:
+        return False
     height = max(b["bottom"] for b in prior) - min(b["top"] for b in prior)
     next_height = max(b["bottom"] for b in following) - min(b["top"] for b in following)
     gap = min(b["top"] for b in following) - max(b["bottom"] for b in prior)
@@ -120,3 +129,75 @@ def paragraph_completion(child, neighbors, atoms):
             if len(group) > MAX_CHILDREN or sum(len(c["span_ids"]) for c in group) > MAX_ATOMS:
                 return []
     return [eid for c in group for eid in c["span_ids"]]
+
+
+def open_boundary_completion(child, neighbors, atoms):
+    """Close a visibly unfinished trailing sentence with original nearby atoms.
+
+    A one-line seed that starts mid-sentence may also recover its original
+    contiguous preceding lines. Completeness here is a layout decision.
+    """
+    parent, row = child["parent"], child["row"]
+    if parent.confidence != "FALLBACK_PAGE" or not child["span_ids"]:
+        return []
+    seed = child["span_ids"]
+    if _SENTENCE_END.search(atoms[seed[-1]].text):
+        return []
+    ordered = {
+        c["row"].ordinal: c
+        for c in (child, *neighbors.values())
+        if c["row"].version_id == row.version_id
+        and c["row"].artifact_id == row.artifact_id
+        and c["row"].parent_node_id == row.parent_node_id
+    }
+    right = ordered.get(row.ordinal + 1)
+    if right is None or not connected(child, right, atoms):
+        return []
+    if not atoms[right["span_ids"][0]].text.lstrip()[:1].islower():
+        return []
+    members = list(parent.content_ids)
+    if seed[0] not in members or seed[-1] not in members:
+        return []
+    low, high = members.index(seed[0]), members.index(seed[-1])
+    if members[low : high + 1] != list(seed):
+        return []
+    available = {eid for c in ordered.values() for eid in c["span_ids"]}
+
+    def adjacent(a, b):
+        if a not in available or b not in available:
+            return False
+        left, right = atoms[a], atoms[b]
+        return (
+            left.version_id == right.version_id == row.version_id
+            and len({box["page_index"] for atom in (left, right) for box in atom.evidence["boxes"]}) == 1
+            and _line_geometry(left, right)
+        )
+
+    tail = high
+    for i in range(high + 1, min(len(members), high + MAX_COMPLETION_ATOMS + 1)):
+        if not adjacent(members[i - 1], members[i]):
+            break
+        content = atoms[members[i]].text.lstrip()
+        if not content[:1].islower():
+            break
+        if _SENTENCE_END.search(content):
+            tail = i
+            break
+    if tail == high:
+        return []
+    head = low
+    if low == high and atoms[members[low]].text.lstrip()[:1].islower():
+        for i in range(low - 1, max(-1, low - (MAX_COMPLETION_ATOMS - (tail - high)) - 1), -1):
+            if not adjacent(members[i], members[i + 1]):
+                break
+            prev = atoms[members[i]].text.lstrip()
+            if _SENTENCE_END.search(prev):
+                break
+            head = i
+            if prev[:1].isupper():
+                break
+        if head == low or not atoms[members[head]].text.lstrip()[:1].isupper():
+            return []
+    if tail - head + 1 > MAX_ATOMS:
+        return []
+    return members[head : tail + 1]

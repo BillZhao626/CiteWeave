@@ -102,6 +102,7 @@ def intent_context(context: InterpretationInput, decision: InterpretationResult)
 def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     snapshot, pack, citations = material.snapshot, material.pack, material.citations
     from citeweave.evidence_selection import rule_extension_capacity_decision, whole_rules_capacity_decision
+    from citeweave.fallback_paragraph import FRAGMENT_REVISION, MAX_ATOMS
     from citeweave.navigation_crossrefs import (
         dependency_base,
         dependency_envelope,
@@ -141,6 +142,25 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
             anchors.append(anchor)
 
     final_token_limit, serialized_limit = 2048, 6400
+    fragments = [d for d in pack.decisions if d.get("reason") == FRAGMENT_REVISION]
+    if fragments:
+        if not settings().structural_fallback_open_boundary_completion:
+            raise CoreConflict("documentary_open_boundary_completion_not_enabled")
+        covered = {s.evidence_id for s in pack.spans}
+        anchors = []
+        for fragment in fragments:
+            ids, anchor = fragment.get("evidence_ids"), fragment.get("seed_child_id")
+            if (
+                set(fragment) != {"reason", "seed_child_id", "evidence_ids"}
+                or anchor not in pack.seed_child_ids
+                or anchor in anchors
+                or not isinstance(ids, list)
+                or not 1 < len(ids) <= MAX_ATOMS
+                or any(not isinstance(e, str) or e not in covered for e in ids)
+                or len(set(ids)) != len(ids)
+            ):
+                raise CoreConflict("documentary_open_boundary_completion_identity")
+            anchors.append(anchor)
     expressions = [d for d in pack.decisions if d.get("reason") == EXPRESSION_REVISION]
     if expressions and (not settings().structural_navigation_source_expressions or len(expressions) != 1):
         raise CoreConflict("documentary_source_expressions_not_enabled")

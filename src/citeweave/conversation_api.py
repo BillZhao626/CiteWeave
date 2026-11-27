@@ -7,9 +7,10 @@ from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, Response
 from fastapi.responses import StreamingResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from citeweave import conversations as core
-from citeweave.conversation_contract import Execution, RunView
+from citeweave.conversation_contract import Execution, RunStatus, RunView
 from citeweave.conversation_public import (
     AcceptedResult,
     ConversationEvent,
@@ -87,6 +88,14 @@ def mount(app, principal, runtime: ConversationalRuntime | None = None):
 
                 if code := public_source_policy_code(exc):
                     raise HTTPException(409, code) from None
+                # A concurrent cancel can fence an in-flight executor. Return the
+                # authorized durable state, leaving provider settlement to the ledger.
+                try:
+                    readback = core.read_run_id(workspace, conversation_id, run.id)
+                except SQLAlchemyError:
+                    readback = None
+                if readback is not None and readback.run.status == RunStatus.CANCELLED:
+                    return run_view(readback)
                 # Do not infer failure/UNKNOWN from a lost commit receipt, expose
                 # raw provider errors, or retry. Replaying the key recovers identity.
                 logging.error("conversation_runtime_error run=%s class=%s", run.id, type(exc).__name__)

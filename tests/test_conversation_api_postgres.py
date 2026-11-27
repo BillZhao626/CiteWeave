@@ -11,9 +11,11 @@ from conversation_evidence_fixtures import FakeGenerator, FakeModel, require_iso
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 from test_conversation_api import client
+from test_conversation_provider_postgres import authorization
 
+from citeweave import conversation_provider as ledger
 from citeweave import conversations as core
-from citeweave.conversation_contract import ResolvedSignals, RunStatus, StateValue
+from citeweave.conversation_contract import CoreConflict, ResolvedSignals, RunStatus, StateValue
 from citeweave.conversation_evidence import execute
 from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
 from citeweave.conversation_history import HistoryQuery
@@ -359,6 +361,61 @@ def test_concurrent_replay_dispatches_once(evidence_case):
         responses = [future.result(timeout=15) for future in futures]
     assert all(response.status_code == 202 for response in responses)
     assert responses[0].json() == responses[1].json()
+    assert runtime.calls == 1
+
+
+def test_cancelled_submission_returns_durable_state_with_unknown_dispatch(evidence_case):
+    sample, fixture = evidence_case
+    dispatched, release = Event(), Event()
+
+    class PausedRuntime(Runtime):
+        def execute(self, workspace, run):
+            self.calls += 1
+            core.start_execution(workspace, run)
+            grant = authorization(run, "interpretation")
+            ledger.authorize_run(
+                workspace,
+                run,
+                ledger.RunAuthorization(
+                    id=uuid4(),
+                    run_id=run.id,
+                    expires_at=grant.expires_at,
+                    max_calls=1,
+                    max_input_tokens=grant.input_tokens,
+                    max_output_tokens=grant.output_tokens,
+                    max_yuan=grant.max_yuan,
+                ),
+            )
+            phase = ledger.prepare(workspace, run, grant)
+            ledger.dispatch(workspace, run, phase.id)
+            dispatched.set()
+            assert release.wait(10)
+            with pytest.raises(CoreConflict, match="run_not_active"):
+                ledger.complete(workspace, run, phase.id, ledger.Observation(result_hash="b" * 64))
+            core.execution_input(workspace, run)
+
+    runtime = PausedRuntime(fixture)
+    api = client(sample[0], runtime)
+    with ThreadPoolExecutor(1) as pool:
+        original = pool.submit(submit, api, sample)
+        try:
+            assert dispatched.wait(10)
+            run = core.read_run(*sample[:2], "answer").run
+            root = paths(sample) + "/runs/" + str(run.id)
+            cancelled = api.post(root + "/cancel")
+            assert cancelled.status_code == 200
+        finally:
+            release.set()
+        response = original.result(timeout=10)
+
+    assert response.status_code == 200
+    assert response.json() == cancelled.json() == submit(api, sample).json()
+    assert response.json()["status"] == "CANCELLED"
+    assert response.json()["accepted"] is None
+    trace = api.get(root + "/trace").json()["operational"]
+    assert trace["retry_decision"] == "BLOCKED_UNKNOWN"
+    assert [phase["state"] for phase in trace["provider_phases"]] == ["UNKNOWN"]
+    assert api.get(paths(sample)).json()["head_id"] is None
     assert runtime.calls == 1
 
 

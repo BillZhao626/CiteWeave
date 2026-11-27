@@ -29,6 +29,7 @@ def test_new_profile_changes_identity_without_changing_old_text_geometry(tmp_pat
 
 def test_unknown_source_does_not_enter_recovery_and_replacement_stays_unsupported():
     recover_editor_font(None, "0" * 64)
+    assert not glyph_mapping_supported("\x00")
     assert not glyph_mapping_supported("\ufffd")
     assert not glyph_mapping_supported("(cid:4)")
     assert not glyph_mapping_supported("MUSTNOT")

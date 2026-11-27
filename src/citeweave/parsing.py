@@ -11,7 +11,11 @@ from citeweave.evidence import Block, Box, Scope, digest
 
 
 def glyph_mapping_supported(text: str) -> bool:
-    return "\ufffd" not in text and (len(text) == 1 or text in {"ff", "fi", "fl", "ffi", "ffl", "st"})
+    return (
+        "\x00" not in text
+        and "\ufffd" not in text
+        and (len(text) == 1 or text in {"ff", "fi", "fl", "ffi", "ffl", "st"})
+    )
 
 
 def parse_simple_pdf(path: Path, scope: Scope) -> list[Block]:
@@ -27,7 +31,7 @@ def parse_simple_pdf(path: Path, scope: Scope) -> list[Block]:
             vertical = page.rotation in (90, 270)
             groups = {}
             for char in page.chars:
-                if len(char["text"]) != 1:
+                if len(char["text"]) != 1 or char["text"] == "\x00":
                     raise ValueError("unsupported_glyph_to_codepoint_mapping")
                 axis = char["x0"] if vertical else char["top"]
                 groups.setdefault(round(axis, 1), []).append(char)

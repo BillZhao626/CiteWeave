@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from citeweave.evaluation.dataset import load_dataset
+from citeweave.evaluation.foundation.range_metrics import layered_range_coverage
 from citeweave.evaluation.holdout import open_sealed
 from citeweave.evaluation.reporting import aggregate
 from citeweave.evaluation.support import covered_groups, group_ranking, support_coverage
@@ -35,6 +36,29 @@ def test_union_across_atoms_and_children_alternates_and_duplicate_credit():
     value = support_coverage([atom(0, 10)], groups, [dict(required_groups=["rule", "exception"])], ["a", "b"])
     assert value["required_aspect_coverage"] == 0 and value["required_source_coverage"] == 0.5
     assert group_ranking([], {}, [], 10)["ndcg"] is None
+
+
+def test_layer_diagnosis_localizes_loss_and_recovery_around_missing_observations():
+    groups = [dict(group_id="rule", alternatives=[[atom(0, 10)], [atom(20, 25)]])]
+    result = layered_range_coverage(
+        groups,
+        {
+            "index": [atom(0, 10)],
+            "recall": None,
+            "reranker": [atom(0, 5), atom(0, 5)],
+            "linked": [atom(20, 25)],
+            "pack": [atom(20, 25), atom(20, 25)],
+        },
+    )
+    assert result["stages"]["recall"] == dict(covered=None, partial=None, planned=1)
+    assert result["groups"]["rule"]["losses"] == [
+        dict(last_present="index", first_observed_absent="reranker", interval=True)
+    ]
+    assert result["groups"]["rule"]["recoveries"] == [
+        dict(last_absent="reranker", first_observed_present="linked", interval=False)
+    ]
+    assert result["groups"]["rule"]["partially_visible_stages"] == ["reranker"]
+    assert result["stages"]["pack"] == dict(covered=1, partial=0, planned=1)
 
 
 def test_failed_unknown_and_missing_judge_keep_total_without_false_semantic_zero():

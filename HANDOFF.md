@@ -1,4 +1,41 @@
-# CURRENT — R1 quality continuation (2026-11-27 Beijing)
+# CURRENT — R1 layered quality and PDF sentence completion (2026-11-27 Beijing)
+
+Read `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md`, the layered
+matrix and the R1 append-only journal on `codex/r1-quality-20261126`. The retained
+frozen reference remains `05f1cbd` with engineering follow-up `8c43e3d`.
+
+The default-off source candidate `a2ce018` closes visually interrupted PDF
+sentences inside the existing Pack budget. Eighteen fixed historical Packs
+replayed exactly with the feature off. The on arm kept all 120 historically
+cited evidence occurrences. Two real PostgreSQL source proofs accepted exact
+memberships and rejected reversal. Four real fixed Generation calls on the
+original Astropy and jq questions improved autonomous Strict from 0/2 to 2/2
+and necessary aspects from 1/4 to 4/4. This experiment created no business
+Final. The rejected first variant and both actual source-backed answers remain
+in the ignored evidence store. Run the next product controls against the
+working candidate, retaining the original 34/40 result.
+
+Evaluation Core now records exact group coverage, partial coverage, observed
+loss intervals and recoveries. Six matched RFC fixed-route cases measure
+14/16 in the Dense/BM25 union, 12/16 at rerank Top10, 14/16 in full rerank,
+10/16 in the base Pack and 11/16 after linked evidence. Canonical reports are
+`layered-quality-02.json` and `layered-evaluation-core-02/workspace.json`.
+PTO and latency remain active. On the actual fixed latency route, the two
+missing controller lines appear at rank 10 or 11. An exact text sizing check
+puts them within the existing budget. This guides a scoped production read
+experiment using real ranking and source structure.
+
+Keep the original RFC32 16/32, governance PASS, nine-family 4/9→7/9 and
+transfer 34/40 distinct. Formal human calibration, formal Claim Support,
+independent Test and full product acceptance are outstanding. Development
+HOLD_DEV, release NO_GO. R1 uses 317/500, CNY 9.244510 conservative risk, with
+four UNKNOWN untouched. Latest gates passed 3,050 backend tests and 104 web
+tests, with two backend skips and 556 integration tests excluded. No push,
+tag or release. All original worktree overlays remain.
+
+---
+
+# Previous — R1 linked evidence continuation (2026-11-27 Beijing)
 
 Branch `codex/r1-quality-20261126`. Start with the local
 `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and the parent

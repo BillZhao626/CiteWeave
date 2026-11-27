@@ -16,9 +16,25 @@ lost the stream-error qualification. Actual route queries differed in all
 three pairs. A separate Generation-only fixed-route input comparison recovered
 the target rule and passed physical citation checks.
 
+The browser recovered the actual pair after authenticated refresh and opened
+the highlighted original PDF on desktop and at 390 px. Default-off list profile
+`3ea5eb9` restored all four push eligibility atoms to reranking. The anchor
+bound still excluded the complete group. Default-off bibliography profile
+`ee2d15e` resolved the two authorized HTTP semantics references. The aggregate
+reference bound still declined the expansion, and eight historical omission
+receipts replayed exactly. The latest offline backend suite passed 3,037 with
+two skips and 556 integration cases excluded. The prefix-preserving linked
+rule feasibility receipt covers the selected target sections and a separate
+context estimate for adding the origin. It gives no new generated answer.
+
+The Owner selected autonomous AI review as the development basis. The exact
+historical MSS and GOAWAY outputs each cover two of three required aspects.
+Each is PARTIAL with a documented evidence gap. The earlier Judge outputs are
+retained. The current review is recorded in `ai-development-adjudication.json`.
+
 The original RFC main result remains 16/32 and 64/93, governance PASS, MQTT
 recovery separate, and eight-family transfer development 34/40. Human, formal
-Claim Support, independent Test, and a fresh browser pass remain outstanding.
+Claim Support, independent Test, and full final-product acceptance remain outstanding.
 Keep **HOLD_DEV**, **NO_GO**, and the 303/500 R1 reservations. The historical
 four UNKNOWN requests must not be resent. Current conservative risk is
 CNY 8.638596. No remote changes or release.

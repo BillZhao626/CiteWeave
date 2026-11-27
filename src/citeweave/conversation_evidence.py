@@ -103,7 +103,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     snapshot, pack, citations = material.snapshot, material.pack, material.citations
     from citeweave.evidence_selection import rule_extension_capacity_decision, whole_rules_capacity_decision
     from citeweave.navigation_crossrefs import dependency_base, dependency_envelope
-    from citeweave.navigation_units import EXPRESSION_REVISION
+    from citeweave.navigation_units import COORDINATED_PAGE_BREAK_REVISION, EXPRESSION_REVISION
     from citeweave.settings import settings
 
     frontmatter = [d for d in pack.decisions if d.get("reason") == "native_frontmatter_read_v1"]
@@ -135,6 +135,12 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     expressions = [d for d in pack.decisions if d.get("reason") == EXPRESSION_REVISION]
     if expressions and (not settings().structural_navigation_source_expressions or len(expressions) != 1):
         raise CoreConflict("documentary_source_expressions_not_enabled")
+    page_breaks = [d for d in pack.decisions if d.get("reason") == COORDINATED_PAGE_BREAK_REVISION]
+    if page_breaks and (
+        not settings().structural_navigation_coordinated_page_breaks
+        or page_breaks != [dict(reason=COORDINATED_PAGE_BREAK_REVISION)]
+    ):
+        raise CoreConflict("documentary_coordinated_page_breaks_not_enabled")
     capacity = [d for d in pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"]
     try:
         base_material = dependency_base(material)

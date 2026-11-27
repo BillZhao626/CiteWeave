@@ -2,6 +2,7 @@
 
 import ast
 import math
+import re
 from types import SimpleNamespace
 
 from citeweave.evaluation.foundation.contracts import digest
@@ -11,6 +12,9 @@ REVISION = "navigation-physical-units-v1"
 CONJUNCT_REVISION = "navigation-conjunct-units-v1"
 SOURCE_LIST_REVISION = "navigation-source-list-units-v1"
 EXPRESSION_REVISION = "navigation-source-expression-units-v1"
+COORDINATED_PAGE_BREAK_REVISION = "navigation-coordinated-page-break-v1"
+_DANGLING_COORDINATOR = re.compile(r"\b(?:and|or)$", re.IGNORECASE)
+_UPPERCASE_CONTINUATION = re.compile(r"^[A-Z]{2,}(?:[ \t]+[a-z])")
 
 
 def complete_arithmetic_assignment(text):
@@ -66,7 +70,16 @@ def complete_arithmetic_assignment(text):
     return True
 
 
-def physical_units(parent, row, atoms, *, hanging_lists=False):
+def _coordinated_page_break(left, right):
+    return (
+        _DANGLING_COORDINATOR.search(left.text.rstrip()) is not None
+        and _UPPERCASE_CONTINUATION.match(right.text.lstrip()) is not None
+        and min(b["top"] for b in left.evidence["boxes"]) >= 0.75
+        and max(b["bottom"] for b in right.evidence["boxes"]) <= 0.20
+    )
+
+
+def physical_units(parent, row, atoms, *, hanging_lists=False, coordinated_page_breaks=False):
     """Paragraph geometry only, never a proof of semantic support/completeness.
 
     Read the complete bounded published parent membership. Font/page/list breaks
@@ -136,9 +149,8 @@ def physical_units(parent, row, atoms, *, hanging_lists=False):
     if group:
         groups.append(group)
     # Preserve every intervening atom across a physical page break. This only
-    # joins a visibly unfinished left group to a lowercase continuation on the
-    # immediately next page, with at most3 intervening atoms. No footer removal,
-    # quote concatenation, new span or semantic-completeness assertion occurs.
+    # joins visibly unfinished text to a continuation on the immediately next
+    # page, with at most three intervening atoms. Published atoms remain intact.
     joined, index = [], 0
     while index < len(groups):
         left = groups[index]
@@ -151,7 +163,10 @@ def physical_units(parent, row, atoms, *, hanging_lists=False):
                 after_page = atoms[right[0]].evidence["boxes"][0]["page_index"]
                 if after_page != before_page + 1 or len(between) > 3:
                     continue
-                if not atoms[right[0]].text.lstrip()[:1].islower():
+                start = atoms[right[0]]
+                if not start.text.lstrip()[:1].islower() and not (
+                    coordinated_page_breaks and _coordinated_page_break(atoms[left[-1]], start)
+                ):
                     continue
                 if any(b["page_index"] != before_page for e in between for b in atoms[e].evidence["boxes"]):
                     continue
@@ -169,7 +184,14 @@ def physical_units(parent, row, atoms, *, hanging_lists=False):
 
 
 def route_units(
-    ordered, children, atoms, *, conjunct_lists=False, source_lists=False, source_expressions=False
+    ordered,
+    children,
+    atoms,
+    *,
+    conjunct_lists=False,
+    source_lists=False,
+    source_expressions=False,
+    coordinated_page_breaks=False,
 ):
     """Expand only paragraphs intersecting actual recalled children, at most20.
 
@@ -184,6 +206,8 @@ def route_units(
         raise ValueError("source_lists_require_conjunct_units")
     if type(source_expressions) is not bool or (source_expressions and (not conjunct_lists or source_lists)):
         raise ValueError("source_expressions_require_conjunct_units_without_source_lists")
+    if type(coordinated_page_breaks) is not bool:
+        raise ValueError("explicit_coordinated_page_breaks")
     expression_boundaries = set()
     expression_proofs_by_group = {}
     parents: dict[str, list[list[str]]] = {}
@@ -194,10 +218,12 @@ def route_units(
         child = children[identity]
         parent_id = str(child["parent"].id)
         if parent_id not in parents:
-            parents[parent_id] = (
-                physical_units(child["parent"], child["row"], atoms, hanging_lists=True)
-                if source_lists
-                else physical_units(child["parent"], child["row"], atoms)
+            parents[parent_id] = physical_units(
+                child["parent"],
+                child["row"],
+                atoms,
+                hanging_lists=source_lists,
+                coordinated_page_breaks=coordinated_page_breaks,
             )
             if conjunct_lists and parents[parent_id]:
                 from citeweave.navigation_rule_groups import conjunct_groups

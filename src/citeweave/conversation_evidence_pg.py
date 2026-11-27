@@ -108,6 +108,7 @@ class StructuralEvidenceRetriever:
                 route_coverage=settings().structural_navigation_route_coverage,
                 source_dependencies=settings().structural_navigation_source_dependencies,
                 source_expressions=settings().structural_navigation_source_expressions,
+                coordinated_page_breaks=settings().structural_navigation_coordinated_page_breaks,
                 binding_budget_ms=settings().structural_navigation_binding_ms,
                 anchor_limit=settings().structural_navigation_anchor_limit,
                 capacity_profile=settings().structural_navigation_capacity,

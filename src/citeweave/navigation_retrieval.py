@@ -122,6 +122,7 @@ class NavigationRetriever:
         route_coverage=False,
         source_dependencies=False,
         source_expressions=False,
+        coordinated_page_breaks=False,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -133,6 +134,9 @@ class NavigationRetriever:
         self.route_observations = []
         self.selection_order = []
         self.unit_profile = unit_profile
+        if type(coordinated_page_breaks) is not bool or (coordinated_page_breaks and not unit_profile):
+            raise ValueError("coordinated_page_breaks_require_explicit_unit_profile")
+        self.coordinated_page_breaks = coordinated_page_breaks
         if type(conjunct_lists) is not bool or (conjunct_lists and not unit_profile):
             raise ValueError("conjunct_lists_require_explicit_unit_profile")
         self.conjunct_lists = conjunct_lists

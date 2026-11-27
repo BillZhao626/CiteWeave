@@ -107,6 +107,40 @@ def test_cross_page_bridge_preserves_intervening_footer_atom():
     assert physical_units(child["parent"], child["row"], atoms) == [["a", "footer", "b"]]
 
 
+@pytest.mark.parametrize(
+    ("before", "after", "before_top", "after_top", "page", "joins"),
+    [
+        ("Use either the hardware switch or", "GPIO can be driven by the controller.", 0.81, 0.09, 1, True),
+        ("Use either the hardware switch", "GPIO can be driven by the controller.", 0.81, 0.09, 1, False),
+        ("Use either the hardware switch or", "GPIO CONFIGURATION", 0.81, 0.09, 1, False),
+        ("Use either the hardware switch or", "GPIO can be driven by the controller.", 0.60, 0.09, 1, False),
+        ("Use either the hardware switch or", "GPIO can be driven by the controller.", 0.81, 0.31, 1, False),
+        ("Use either the hardware switch or", "GPIO can be driven by the controller.", 0.81, 0.09, 2, False),
+    ],
+)
+def test_coordinated_page_break_requires_literal_and_physical_boundaries(
+    before, after, before_top, after_top, page, joins
+):
+    child, _, atoms = original()
+    atoms["a"].text = before
+    atoms["a"].evidence["boxes"][0].update(top=before_top, bottom=before_top + 0.01)
+    atoms["b"].text = after
+    atoms["b"].evidence["boxes"][0].update(page_index=page, top=after_top, bottom=after_top + 0.01)
+    atoms["footer"] = NS(
+        text="Original Publisher Page 1",
+        version_id=atoms["a"].version_id,
+        evidence={"boxes": [dict(page_index=0, top=0.9, bottom=0.92, left=0.1, right=0.5)]},
+    )
+    child["parent"].content_ids = ["a", "footer", "b"]
+    baseline, _ = route_units(["first"], {"first": child}, atoms)
+    units, _ = route_units(["first"], {"first": child}, atoms, coordinated_page_breaks=True)
+    assert not baseline
+    assert [u["evidence_ids"] for u in units] == ([["a", "footer", "b"]] if joins else [])
+    if joins:
+        assert units[0]["text"] == "\n".join((before, atoms["footer"].text, after))
+        assert units[0]["anchor_child_id"] == "first"
+
+
 @pytest.mark.parametrize("change", ["page_gap", "uppercase", "too_many_intermediate"])
 def test_ambiguous_page_bridge_stays_unjoined(change):
     child, following, atoms = original()

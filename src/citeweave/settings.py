@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     structural_navigation_route_coverage: bool = False
     structural_navigation_source_dependencies: bool = False
     structural_navigation_source_expressions: bool = False
+    structural_navigation_coordinated_page_breaks: bool = False
     structural_navigation_binding_ms: Literal[2000, 5000] = 2000
     structural_navigation_anchor_limit: Literal[6, 8, 12] = 6
     structural_navigation_capacity: Literal["legacy-v1", "whole-rules-v1", "rule-extension-v1"] = "legacy-v1"

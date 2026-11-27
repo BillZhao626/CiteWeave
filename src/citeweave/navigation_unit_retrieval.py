@@ -11,6 +11,7 @@ from citeweave.model_client import GatewayError
 from citeweave.navigation_contract import NavigationCandidate, NavigationUnitCandidate
 from citeweave.navigation_retrieval import interleave
 from citeweave.navigation_units import (
+    COORDINATED_PAGE_BREAK_REVISION,
     EXPRESSION_REVISION,
     SOURCE_LIST_REVISION,
     bind_unit_pack,
@@ -99,6 +100,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
         if text != child["row"].retrieval_text or digest(text) != child["row"].text_hash:
             raise ValueError("child_text_membership_mismatch")
     proposals = []
+    coordinated_page_breaks = getattr(retriever, "coordinated_page_breaks", False)
     for observation in retriever.route_observations:
         admitted_pool = (
             [i for i in observation["rrf_pool"] if i in material_children]
@@ -112,6 +114,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             conjunct_lists=getattr(retriever, "conjunct_lists", False),
             source_lists=getattr(retriever, "source_lists", False),
             source_expressions=getattr(retriever, "source_expressions", False),
+            coordinated_page_breaks=coordinated_page_breaks,
         )
         if read_rejections:
             rejected.extend(
@@ -270,6 +273,8 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             capacity_profile=capacity_profile,
         )
         bind_unit_pack(retriever.pack, units, children)
+        if coordinated_page_breaks:
+            retriever.pack.decisions.append(dict(reason=COORDINATED_PAGE_BREAK_REVISION))
         if getattr(retriever, "route_coverage", False):
             selected_ids = {s.evidence_id for s in retriever.pack.spans}
             responsibility = dict(retriever.locator_responsibility)

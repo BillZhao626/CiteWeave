@@ -103,7 +103,11 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     snapshot, pack, citations = material.snapshot, material.pack, material.citations
     from citeweave.evidence_selection import rule_extension_capacity_decision, whole_rules_capacity_decision
     from citeweave.navigation_crossrefs import dependency_base, dependency_envelope
-    from citeweave.navigation_units import COORDINATED_PAGE_BREAK_REVISION, EXPRESSION_REVISION
+    from citeweave.navigation_units import (
+        CLOSED_GOVERNED_LIST_REVISION,
+        COORDINATED_PAGE_BREAK_REVISION,
+        EXPRESSION_REVISION,
+    )
     from citeweave.settings import settings
 
     frontmatter = [d for d in pack.decisions if d.get("reason") == "native_frontmatter_read_v1"]
@@ -141,6 +145,12 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         or page_breaks != [dict(reason=COORDINATED_PAGE_BREAK_REVISION)]
     ):
         raise CoreConflict("documentary_coordinated_page_breaks_not_enabled")
+    closed_lists = [d for d in pack.decisions if d.get("reason") == CLOSED_GOVERNED_LIST_REVISION]
+    if closed_lists and (
+        not settings().structural_navigation_closed_governed_lists
+        or closed_lists != [dict(reason=CLOSED_GOVERNED_LIST_REVISION)]
+    ):
+        raise CoreConflict("documentary_closed_governed_lists_not_enabled")
     capacity = [d for d in pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"]
     try:
         base_material = dependency_base(material)

@@ -11,6 +11,7 @@ from citeweave.model_client import GatewayError
 from citeweave.navigation_contract import NavigationCandidate, NavigationUnitCandidate
 from citeweave.navigation_retrieval import interleave
 from citeweave.navigation_units import (
+    CLOSED_GOVERNED_LIST_REVISION,
     COORDINATED_PAGE_BREAK_REVISION,
     EXPRESSION_REVISION,
     SOURCE_LIST_REVISION,
@@ -101,6 +102,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             raise ValueError("child_text_membership_mismatch")
     proposals = []
     coordinated_page_breaks = getattr(retriever, "coordinated_page_breaks", False)
+    closed_governed_lists = getattr(retriever, "closed_governed_lists", False)
     for observation in retriever.route_observations:
         admitted_pool = (
             [i for i in observation["rrf_pool"] if i in material_children]
@@ -115,6 +117,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             source_lists=getattr(retriever, "source_lists", False),
             source_expressions=getattr(retriever, "source_expressions", False),
             coordinated_page_breaks=coordinated_page_breaks,
+            closed_governed_lists=closed_governed_lists,
         )
         if read_rejections:
             rejected.extend(
@@ -275,6 +278,8 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
         bind_unit_pack(retriever.pack, units, children)
         if coordinated_page_breaks:
             retriever.pack.decisions.append(dict(reason=COORDINATED_PAGE_BREAK_REVISION))
+        if closed_governed_lists:
+            retriever.pack.decisions.append(dict(reason=CLOSED_GOVERNED_LIST_REVISION))
         if getattr(retriever, "route_coverage", False):
             selected_ids = {s.evidence_id for s in retriever.pack.spans}
             responsibility = dict(retriever.locator_responsibility)

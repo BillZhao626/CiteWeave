@@ -13,6 +13,7 @@ CONJUNCT_REVISION = "navigation-conjunct-units-v1"
 SOURCE_LIST_REVISION = "navigation-source-list-units-v1"
 EXPRESSION_REVISION = "navigation-source-expression-units-v1"
 COORDINATED_PAGE_BREAK_REVISION = "navigation-coordinated-page-break-v1"
+CLOSED_GOVERNED_LIST_REVISION = "navigation-closed-governed-list-v1"
 _DANGLING_COORDINATOR = re.compile(r"\b(?:and|or)$", re.IGNORECASE)
 _UPPERCASE_CONTINUATION = re.compile(r"^[A-Z]{2,}(?:[ \t]+[a-z])")
 
@@ -192,6 +193,7 @@ def route_units(
     source_lists=False,
     source_expressions=False,
     coordinated_page_breaks=False,
+    closed_governed_lists=False,
 ):
     """Expand only paragraphs intersecting actual recalled children, at most20.
 
@@ -208,8 +210,11 @@ def route_units(
         raise ValueError("source_expressions_require_conjunct_units_without_source_lists")
     if type(coordinated_page_breaks) is not bool:
         raise ValueError("explicit_coordinated_page_breaks")
+    if type(closed_governed_lists) is not bool or (closed_governed_lists and not source_expressions):
+        raise ValueError("closed_governed_lists_require_source_expressions")
     expression_boundaries = set()
     expression_proofs_by_group = {}
+    list_boundaries = set()
     parents: dict[str, list[list[str]]] = {}
     offered: list[dict] = []
     seen: set[str] = set()
@@ -233,6 +238,11 @@ def route_units(
                     if source_lists
                     else conjunct_groups(child["parent"], parents[parent_id], atoms)
                 )
+            if closed_governed_lists and parents[parent_id]:
+                from citeweave.navigation_rule_groups import closed_unpunctuated_lists
+
+                parents[parent_id], closures = closed_unpunctuated_lists(parents[parent_id], atoms)
+                list_boundaries.update(closures)
             # Physical exclusion is not a corrupt expression membership. The
             # complete-membership guard still applies to every admitted parent.
             if source_expressions and parents[parent_id]:
@@ -256,9 +266,10 @@ def route_units(
             text = "\n".join(atoms[e].text for e in group)
             reason = None
             expression_boundary = False
+            list_boundary = tuple(group) in list_boundaries
             if len(group) > 24 or len(text) > 1600:
                 reason = "physical_unit_size_bound"
-            elif text.rstrip()[-1:] not in ".!?;)]}。！？；":
+            elif not list_boundary and text.rstrip()[-1:] not in ".!?;)]}。！？；":
                 expression_boundary = tuple(group) in expression_boundaries or complete_arithmetic_assignment(
                     text
                 )
@@ -313,6 +324,8 @@ def route_units(
                     if tuple(group) in expression_boundaries
                     else "complete-arithmetic-assignment-v1-not-semantic-proof"
                 )
+            if list_boundary:
+                offered[-1]["boundary_validation"] = CLOSED_GOVERNED_LIST_REVISION
     return offered, decisions
 
 

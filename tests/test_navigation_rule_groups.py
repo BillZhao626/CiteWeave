@@ -108,6 +108,35 @@ def test_oversized_conjunct_unit_is_rejected_whole_without_relaxing_24_atom_boun
     assert rejected[0]["evidence_ids"] == child["parent"].content_ids
 
 
+@pytest.mark.parametrize("change", [None, "mixed_marker", "new_page", "no_paragraph_break", "dangling"])
+def test_unpunctuated_governed_list_needs_physical_transition(change):
+    child, atoms = navigation_source(
+        ["A request has these properties:", "• a registered method", "• no payload", "Use a separate path."]
+    )
+    if change == "mixed_marker":
+        atoms["s2"].text = "- no payload"
+    elif change == "new_page":
+        atoms["s3"].evidence["boxes"][0]["page_index"] = 1
+    elif change == "no_paragraph_break":
+        atoms["s3"].evidence["boxes"][0].update(top=0.215, bottom=0.225)
+    elif change == "dangling":
+        atoms["s2"].text = "• no payload or"
+    kwargs = dict(conjunct_lists=True, source_expressions=True)
+    before, _ = route_units(["actual-child"], {"actual-child": child}, atoms, **kwargs)
+    after, _ = route_units(
+        ["actual-child"], {"actual-child": child}, atoms, closed_governed_lists=True, **kwargs
+    )
+    assert not before
+    if change:
+        assert not after
+    else:
+        [unit] = after
+        assert unit["evidence_ids"] == ["s0", "s1", "s2"]
+        assert unit["text"] == "\n".join(atoms[i].text for i in unit["evidence_ids"])
+        assert unit["anchor_child_id"] == "actual-child"
+        assert unit["boundary_validation"] == "navigation-closed-governed-list-v1"
+
+
 def test_conjunct_profile_rejects_non_boolean_enablement():
     child, atoms = navigation_source(["Conditions:", "• alpha, and", "• beta."])
     for value in (1, "true", None):

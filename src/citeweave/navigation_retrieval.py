@@ -123,6 +123,7 @@ class NavigationRetriever:
         source_dependencies=False,
         source_expressions=False,
         coordinated_page_breaks=False,
+        closed_governed_lists=False,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -199,6 +200,9 @@ class NavigationRetriever:
         ):
             raise ValueError("source_expressions_require_explicit_whole_rules_conjunct_profile")
         self.source_expressions = source_expressions
+        if type(closed_governed_lists) is not bool or (closed_governed_lists and not source_expressions):
+            raise ValueError("closed_governed_lists_require_source_expressions")
+        self.closed_governed_lists = closed_governed_lists
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:

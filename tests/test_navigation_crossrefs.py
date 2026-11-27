@@ -175,10 +175,52 @@ def example(monkeypatch):
     )
 
 
-def acquire(e):
+def acquire(e, *, series=False):
     return crossrefs.acquire_dependencies(
-        e.repo, e.selection, e.units, {i: e.atoms[i] for u in e.units for i in u["evidence_ids"]}
+        e.repo,
+        e.selection,
+        e.units,
+        {i: e.atoms[i] for u in e.units for i in u["evidence_ids"]},
+        series=series,
     )
+
+
+def series_bibliography(e, series, *, doi_number=4343):
+    node = next(n for n in e.nodes[str(e.va)] if n.title == "Normative References")
+    node.content_ids = [
+        e.atom(f'[SECURITY] Author, "Published Security Rules", {series}'),
+        e.atom(f"12, RFC 4343, DOI 10.17487/RFC{doi_number}, May 2030."),
+    ]
+    return node
+
+
+@pytest.mark.parametrize("series", ["STD", "BCP", "FYI"])
+def test_series_alias_requires_opt_in_and_original_number_and_title(example, series):
+    node = series_bibliography(example, series)
+    old, _, _ = acquire(example)
+    new, _, audit = acquire(example, series=True)
+    assert [r["section"] for r in old] == ["3"]
+    assert [r["section"] for r in new] == ["2", "3"]
+    assert new[0]["target_version_id"] == str(example.vb)
+    assert new[0]["bibliography_evidence_ids"] == node.content_ids
+    assert not audit["unresolved"]
+
+
+@pytest.mark.parametrize("fault", ["unsupported_alias", "wrong_doi", "duplicate", "wrong_title"])
+def test_bibliography_series_preserves_ambiguity_and_identity_checks(example, fault):
+    node = series_bibliography(
+        example,
+        "VOL" if fault == "unsupported_alias" else "STD",
+        doi_number=4344 if fault == "wrong_doi" else 4343,
+    )
+    if fault == "duplicate":
+        node.content_ids.append(example.atom('[SECURITY] Author, "Published Security Rules", RFC 4343.'))
+    elif fault == "wrong_title":
+        page = next(n for n in example.nodes[str(example.vb)] if n.kind == "page")
+        page.content_ids[1] = example.atom("Another Published Title", example.vb)
+    actual, _, audit = acquire(example, series=True)
+    assert [r["section"] for r in actual] == ["3"]
+    assert audit["unresolved"][0]["reason"] == "NO_UNIQUE_AUTHORIZED_LITERAL_SOURCE_IDENTITY"
 
 
 def test_exact_bibliography_source_identity_and_same_document_reference_acquire_complete_subtrees(example):
@@ -309,7 +351,7 @@ def test_contract_and_aggregate_read_bounds_fail_closed(example, fault):
         acquire(example)
 
 
-def append(e):
+def append(e, *, series=False):
     anchor, child = e.children[str(e.selected.id)]
     identity = "unit-" + digest(dict(parent=str(e.selected.id), evidence=[e.protected]))
     derived = {identity: dict(child, span_ids=[e.protected], selection_anchor_id=anchor)}
@@ -357,6 +399,7 @@ def append(e):
         pack=pack,
         repository=e.repo,
         capacity_profile="whole-rules-v1",
+        bibliography_series=series,
         selection=e.selection,
         model=FakeModel(),
     )
@@ -377,6 +420,32 @@ def append(e):
     )
     material = CurrentEvidence(snapshot=e.snapshot, pack=ret.pack, citations=citations)
     return original, ret, material
+
+
+def test_successful_series_receipt_uses_its_profile_during_durable_validation(example, monkeypatch):
+    series_bibliography(example, "STD")
+    old, _, legacy = append(example)
+    _, _, candidate = append(example, series=True)
+    monkeypatch.setattr(settings(), "structural_navigation_source_dependencies", True)
+    monkeypatch.setattr(settings(), "structural_navigation_capacity", "whole-rules-v1")
+    for material in (legacy, candidate):
+        assert crossrefs.dependency_base(material).pack == old
+        crossrefs.verify_dependencies(
+            example.repo,
+            material.pack,
+            {str(c.evidence_id): example.atoms[str(c.evidence_id)] for c in material.citations},
+        )
+    assert len(legacy.pack.spans) == 2
+    assert len(candidate.pack.spans) == 4
+    with pytest.raises(CoreConflict, match="documentary_bibliography_series_not_enabled"):
+        validate_evidence(example.workspace, example.scope, candidate)
+    monkeypatch.setattr(settings(), "structural_navigation_bibliography_series", True)
+    validate_evidence(example.workspace, example.scope, candidate)
+    candidate.pack.decisions[-1]["envelope"] = legacy.pack.decisions[-1]["envelope"]
+    with pytest.raises(ValueError, match="dependency_published_proof_conflict"):
+        crossrefs.verify_dependencies(
+            example.repo, candidate.pack, {example.protected: example.atoms[example.protected]}
+        )
 
 
 def test_append_preserves_exact_base_labels_quotes_and_distinguishes_dependency_anchors(example, monkeypatch):

@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     structural_navigation_source_lists: bool = False
     structural_navigation_route_coverage: bool = False
     structural_navigation_source_dependencies: bool = False
+    structural_navigation_bibliography_series: bool = False
     structural_navigation_source_expressions: bool = False
     structural_navigation_coordinated_page_breaks: bool = False
     structural_navigation_closed_governed_lists: bool = False

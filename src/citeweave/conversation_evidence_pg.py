@@ -107,6 +107,7 @@ class StructuralEvidenceRetriever:
                 source_lists=settings().structural_navigation_source_lists,
                 route_coverage=settings().structural_navigation_route_coverage,
                 source_dependencies=settings().structural_navigation_source_dependencies,
+                bibliography_series=settings().structural_navigation_bibliography_series,
                 source_expressions=settings().structural_navigation_source_expressions,
                 coordinated_page_breaks=settings().structural_navigation_coordinated_page_breaks,
                 closed_governed_lists=settings().structural_navigation_closed_governed_lists,

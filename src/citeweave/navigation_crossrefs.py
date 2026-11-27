@@ -25,9 +25,11 @@ from citeweave.tokenization import GatewayTokenizer
 
 REVISION = "published-source-dependencies-v1"
 OMISSION_REVISION = "published-source-dependencies-not-admitted-v1"
+SERIES_PROFILE = "published-source-dependencies-series-v2"
 REFERENCE = re.compile(r"\bSection\s+(\d+(?:\.\d+)*)(?:\s+of\s+\[([A-Za-z0-9-]+)\])?")
 ENTRY = re.compile(r"^\s*\[([A-Za-z0-9-]+)\](.*)", re.S)
 RFC_ENTRY = re.compile(r'"([^"\n]+)"\s*,\s*RFC\s+(\d+)\b', re.S)
+RFC_SERIES_ENTRY = re.compile(r'"([^"\n]+)"\s*,\s*(?:(?:STD|BCP|FYI)\s+[0-9]+\s*,\s*)?RFC\s+(\d+)\b')
 
 
 class DependencyBudgetRejected(ValueError):
@@ -56,6 +58,28 @@ def dependency_envelope():
         final_token_proxy_limit=6144,
         aggregate_atom_read_limit=ATOM_READ_LIMIT,
         query_anchor_pool_and_ranking="UNCHANGED_BASE_PLUS_SEPARATE_PUBLISHED_REFERENCE_READS",
+    )
+
+
+def _envelope(series):
+    limits = dependency_envelope()
+    return dict(limits, profile=SERIES_PROFILE) if series else limits
+
+
+def _series_profile(receipt):
+    envelope = receipt.get("envelope")
+    if envelope == _envelope(False):
+        return False
+    if envelope == _envelope(True):
+        return True
+    raise ValueError("dependency_envelope_receipt")
+
+
+def uses_bibliography_series(pack):
+    return any(
+        _series_profile(decision)
+        for decision in pack.decisions
+        if decision.get("reason") in {REVISION, OMISSION_REVISION}
     )
 
 
@@ -125,7 +149,7 @@ def _read(repository, identities, atoms):
         atoms.update(repository.atoms(missing))
 
 
-def _bibliography(nodes, atoms):
+def _bibliography(nodes, atoms, *, series=False):
     records = []
     for node in nodes:
         if node.confidence != "VERIFIED_RULE" or "references" not in node.title.casefold():
@@ -147,7 +171,7 @@ def _bibliography(nodes, atoms):
             continue
         text = "\n".join(atoms[e].text for e in ids)
         tag = ENTRY.match(text)
-        match = RFC_ENTRY.search(_normal(text))
+        match = (RFC_SERIES_ENTRY if series else RFC_ENTRY).search(_normal(text))
         doi_numbers = set(re.findall(r"10\.17487/RFC(\d+)\b", text, re.I))
         if tag and match and (not doi_numbers or doi_numbers == {match[2]}):
             result.setdefault(tag[1], []).append(
@@ -195,7 +219,7 @@ def _section_children(repository, nodes, version_id):
     return anchors
 
 
-def acquire_dependencies(repository, selection, units, original_atoms):
+def acquire_dependencies(repository, selection, units, original_atoms, *, series=False):
     """Resolve literal selected-locator references; no model/Gold/network inputs.
 
     Only original eligible units underneath an explicitly selected published
@@ -277,7 +301,7 @@ def acquire_dependencies(repository, selection, units, original_atoms):
     if len(metadata_ids) > 512:
         raise DependencyBudgetRejected("dependency_identity_read_limit", len(metadata_ids), 512)
     _read(repository, metadata_ids, atoms)
-    bibliography = {v: _bibliography(ns, atoms) for v, ns in nodes_by_version.items()}
+    bibliography = {v: _bibliography(ns, atoms, series=series) for v, ns in nodes_by_version.items()}
     identities = {v: _identity(ns, atoms) for v, ns in nodes_by_version.items()}
     resolved, unresolved = [], []
     for ref in references.values():
@@ -409,7 +433,10 @@ def _append_source_dependencies(retriever, chunks, units, atoms, *, counter=None
     base, repository = retriever.pack, retriever.repository
     if retriever.capacity_profile != "whole-rules-v1":
         raise ValueError("source_dependencies_require_whole_rules_base")
-    references, additional, acquisition = acquire_dependencies(repository, retriever.selection, units, atoms)
+    series = getattr(retriever, "bibliography_series", False)
+    references, additional, acquisition = acquire_dependencies(
+        repository, retriever.selection, units, atoms, series=series
+    )
     if not references:
         retriever.source_dependency_acquisition = {k: v for k, v in acquisition.items() if k != "anchors"}
         return chunks
@@ -419,7 +446,7 @@ def _append_source_dependencies(retriever, chunks, units, atoms, *, counter=None
     if not new_ids:
         retriever.source_dependency_acquisition = {k: v for k, v in acquisition.items() if k != "anchors"}
         return chunks
-    envelope = dependency_envelope()
+    envelope = _envelope(series)
     if len(base.spans) + len(new_ids) > envelope["combined_atom_limit"]:
         raise DependencyBudgetRejected(
             "dependency_combined_atom_limit", len(base.spans) + len(new_ids), envelope["combined_atom_limit"]
@@ -549,7 +576,7 @@ def append_source_dependencies(retriever, chunks, units, atoms):
         receipt = dict(
             reason=OMISSION_REVISION,
             status="NOT_ADMITTED",
-            envelope=dependency_envelope(),
+            envelope=_envelope(getattr(retriever, "bibliography_series", False)),
             rejection=exc.receipt(),
             base_pack_sha256=before,
             origin_units=[
@@ -595,9 +622,9 @@ def _omission_base(pack):
             "original_atom_ids",
         }
         or receipt["status"] != "NOT_ADMITTED"
-        or receipt["envelope"] != dependency_envelope()
     ):
         raise ValueError("dependency_omission_receipt_invalid")
+    _series_profile(receipt)
     base = pack.model_copy(update=dict(decisions=pack.decisions[:-1]))
     if digest(base) != receipt["base_pack_sha256"]:
         raise ValueError("dependency_omission_base_changed")
@@ -611,9 +638,10 @@ def dependency_base(material):
     receipts = [d for d in material.pack.decisions if d.get("reason") == REVISION]
     if not receipts:
         return None
-    if len(receipts) != 1 or receipts[0].get("envelope") != dependency_envelope():
+    if len(receipts) != 1:
         raise ValueError("dependency_envelope_receipt")
     receipt = receipts[0]
+    _series_profile(receipt)
     base, pack = receipt["base"], material.pack
     n = base["span_count"]
     if type(n) is not int or not 0 < n <= 64 or n >= len(pack.spans):
@@ -690,7 +718,9 @@ def verify_dependencies(repository, pack, atoms):
             evidence_ids=ref["origin_evidence_ids"],
             text="\n".join(atoms[e].text for e in ref["origin_evidence_ids"]),
         )
-    actual, _, audit = acquire_dependencies(repository, selection, list(units.values()), atoms)
+    actual, _, audit = acquire_dependencies(
+        repository, selection, list(units.values()), atoms, series=_series_profile(receipts[0])
+    )
     if actual != expected["references"] or audit["dependency_child_ids"] != expected["dependency_child_ids"]:
         raise ValueError("dependency_published_proof_conflict")
 
@@ -753,7 +783,12 @@ def _verify_omission(repository, receipt, base, atoms):
         return counts
 
     retriever = SimpleNamespace(
-        pack=base, repository=repository, selection=selection, capacity_profile="whole-rules-v1", model=None
+        pack=base,
+        repository=repository,
+        selection=selection,
+        capacity_profile="whole-rules-v1",
+        model=None,
+        bibliography_series=_series_profile(receipt),
     )
     chunks = [original[s.evidence_id] for s in base.spans]
     try:

@@ -121,6 +121,7 @@ class NavigationRetriever:
         capacity_profile="legacy-v1",
         route_coverage=False,
         source_dependencies=False,
+        bibliography_series=False,
         source_expressions=False,
         coordinated_page_breaks=False,
         closed_governed_lists=False,
@@ -186,6 +187,9 @@ class NavigationRetriever:
         ):
             raise ValueError("source_dependencies_require_explicit_whole_rules_blended_units")
         self.source_dependencies = source_dependencies
+        if type(bibliography_series) is not bool or (bibliography_series and not source_dependencies):
+            raise ValueError("bibliography_series_requires_explicit_source_dependencies")
+        self.bibliography_series = bibliography_series
         self.source_dependency_acquisition = None
         if type(source_expressions) is not bool or (
             source_expressions

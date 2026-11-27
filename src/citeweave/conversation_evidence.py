@@ -102,7 +102,7 @@ def intent_context(context: InterpretationInput, decision: InterpretationResult)
 def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     snapshot, pack, citations = material.snapshot, material.pack, material.citations
     from citeweave.evidence_selection import rule_extension_capacity_decision, whole_rules_capacity_decision
-    from citeweave.navigation_crossrefs import dependency_base, dependency_envelope
+    from citeweave.navigation_crossrefs import dependency_base, dependency_envelope, uses_bibliography_series
     from citeweave.navigation_units import (
         CLOSED_GOVERNED_LIST_REVISION,
         COORDINATED_PAGE_BREAK_REVISION,
@@ -154,8 +154,14 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     capacity = [d for d in pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"]
     try:
         base_material = dependency_base(material)
+        series = uses_bibliography_series(pack)
     except (KeyError, TypeError, ValueError):
         raise CoreConflict("documentary_source_dependency_invalid") from None
+    if series and not (
+        settings().structural_navigation_source_dependencies
+        and settings().structural_navigation_bibliography_series
+    ):
+        raise CoreConflict("documentary_bibliography_series_not_enabled")
     if base_material is not None:
         if not getattr(settings(), "structural_navigation_source_dependencies", False):
             raise CoreConflict("documentary_source_dependency_not_enabled")

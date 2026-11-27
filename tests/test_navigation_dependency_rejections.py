@@ -4,7 +4,7 @@ from copy import deepcopy
 from uuid import uuid4
 
 import pytest
-from test_navigation_crossrefs import CountGateway, append
+from test_navigation_crossrefs import CountGateway, append, series_bibliography
 from test_navigation_crossrefs import example as example
 
 import citeweave.navigation_crossrefs as refs
@@ -92,6 +92,29 @@ def test_complete_reference_rejection_retains_every_base_identity_and_bound(exam
     refs.verify_dependencies(
         example.repo, material.pack, {example.protected: example.atoms[example.protected]}
     )
+
+
+def test_series_budget_refusal_replays_original_profile_and_preserves_context(example, monkeypatch):
+    series_bibliography(example, "STD")
+    expand_budget(example, "resolved_references")
+    original, _, material = append(example, series=True)
+    receipt = material.pack.decisions[-1]
+    assert receipt["envelope"]["profile"] == refs.SERIES_PROFILE
+    assert receipt["rejection"]["observed"] == 4
+    assert material.pack.prompt_json == original.prompt_json
+    assert material.pack.spans == original.spans
+    monkeypatch.setattr(settings(), "structural_navigation_source_dependencies", True)
+    monkeypatch.setattr(settings(), "structural_navigation_bibliography_series", True)
+    monkeypatch.setattr(settings(), "structural_navigation_capacity", "whole-rules-v1")
+    validate_evidence(example.workspace, example.scope, material)
+    refs.verify_dependencies(
+        example.repo, material.pack, {example.protected: example.atoms[example.protected]}
+    )
+    receipt["envelope"] = refs.dependency_envelope()
+    with pytest.raises(ValueError, match="dependency_omission_token_input_conflict"):
+        refs.verify_dependencies(
+            example.repo, material.pack, {example.protected: example.atoms[example.protected]}
+        )
 
 
 def test_token_refusal_is_bound_to_exact_strings_and_does_not_retokenize_at_durable_commit(
@@ -284,7 +307,7 @@ def test_combined_atom_bound_declines_entire_expansion_without_partial_membershi
     retriever = SimpleNamespace(
         pack=base, repository=example.repo, selection=example.selection, capacity_profile="whole-rules-v1"
     )
-    monkeypatch.setattr(refs, "acquire_dependencies", lambda *args: ([{}], fake_new, {}))
+    monkeypatch.setattr(refs, "acquire_dependencies", lambda *args, **kwargs: ([{}], fake_new, {}))
     with pytest.raises(refs.DependencyBudgetRejected) as caught:
         refs._append_source_dependencies(retriever, [], [], {})
     assert caught.value.receipt() == dict(
@@ -298,7 +321,7 @@ def test_ordinary_valueerror_is_not_a_resource_refusal(example, monkeypatch):
     monkeypatch.setattr(
         refs,
         "acquire_dependencies",
-        lambda *args: (_ for _ in ()).throw(ValueError("unexpected_source_corruption")),
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("unexpected_source_corruption")),
     )
     with pytest.raises(ValueError, match="unexpected_source_corruption"):
         append(example)

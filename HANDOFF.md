@@ -1,4 +1,31 @@
-# CURRENT — R1 development candidate and engineering follow-up (2026-11-27 Beijing)
+# CURRENT — R1 quality continuation (2026-11-27 Beijing)
+
+Branch `codex/r1-quality-20261126`. Start with the local
+`.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and the parent
+append-only R1 journal. The prior model-measured R1 source `05f1cbd` and
+engineering follow-up `8c43e3d` remain the retained combined reference.
+
+Default-off page-break candidate `d0a14be` recovered all three missing
+partial-response atoms in a fixed-route product retrieval replay. All five
+baseline prompt contexts matched the prior actual run. Four comparisons kept
+identical prompt context across settings. The target context grew from 2,134
+to 2,146 BGE proxy tokens and exchanged 12 old atoms for 13. Six live product
+runs all reached Final. Development reading is 2/3 to 2/3 strict, 6/7 to 6/7
+necessary aspects. Partial response improved, GOAWAY held, and the HEAD control
+lost the stream-error qualification. Actual route queries differed in all
+three pairs. A separate Generation-only fixed-route input comparison recovered
+the target rule and passed physical citation checks.
+
+The original RFC main result remains 16/32 and 64/93, governance PASS, MQTT
+recovery separate, and eight-family transfer development 34/40. Human, formal
+Claim Support, independent Test, and a fresh browser pass remain outstanding.
+Keep **HOLD_DEV**, **NO_GO**, and the 303/500 R1 reservations. The historical
+four UNKNOWN requests must not be resent. Current conservative risk is
+CNY 8.638596. No remote changes or release.
+
+---
+
+# PREVIOUS — R1 development candidate and engineering follow-up (2026-11-27 Beijing)
 
 Branch `codex/r1-quality-20261126`. Start with the local
 `.runtime/r1-quality-20261126/followup-20261127/STATUS.md`, then the frozen

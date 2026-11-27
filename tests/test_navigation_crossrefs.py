@@ -37,7 +37,7 @@ def example(monkeypatch):
     snapshot = fa.snapshot.model_copy(update=dict(bindings=[fa.binding, fb.binding]))
     atoms, nodes, children = {}, {str(va): [], str(vb): []}, {}
 
-    def atom(text, version=va):
+    def atom(text, version=va, *, top=0.1, bottom=0.2):
         binding = fa.binding if version == va else fb.binding
         block = Block(
             scope=SpanScope(workspace_id=workspace, kb_id=kb, revision_id=version),
@@ -45,7 +45,7 @@ def example(monkeypatch):
             block_id=str(uuid4()),
             text=text,
             locator_kind="pdf_bbox",
-            boxes=(Box(page_index=0, left=0.1, top=0.1, right=0.9, bottom=0.2),),
+            boxes=(Box(page_index=0, left=0.1, top=top, right=0.9, bottom=bottom),),
         )
         span = bind_span(block, 0, len(text), text)
         row = NS(
@@ -351,7 +351,7 @@ def test_contract_and_aggregate_read_bounds_fail_closed(example, fault):
         acquire(example)
 
 
-def append(e, *, series=False):
+def append(e, *, series=False, original_atoms=None):
     anchor, child = e.children[str(e.selected.id)]
     identity = "unit-" + digest(dict(parent=str(e.selected.id), evidence=[e.protected]))
     derived = {identity: dict(child, span_ids=[e.protected], selection_anchor_id=anchor)}
@@ -405,7 +405,10 @@ def append(e, *, series=False):
     )
     original = deepcopy(pack)
     rows = crossrefs.append_source_dependencies(
-        ret, [e.atoms[e.protected]], e.units, {e.origin: e.atoms[e.origin], e.protected: e.atoms[e.protected]}
+        ret,
+        [e.atoms[e.protected]],
+        e.units,
+        original_atoms if original_atoms is not None else {i: e.atoms[i] for i in (e.origin, e.protected)},
     )
     citations = tuple(
         Citation(

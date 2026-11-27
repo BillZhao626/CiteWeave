@@ -122,6 +122,7 @@ class NavigationRetriever:
         route_coverage=False,
         source_dependencies=False,
         bibliography_series=False,
+        linked_rule=False,
         source_expressions=False,
         coordinated_page_breaks=False,
         closed_governed_lists=False,
@@ -207,6 +208,11 @@ class NavigationRetriever:
         if type(closed_governed_lists) is not bool or (closed_governed_lists and not source_expressions):
             raise ValueError("closed_governed_lists_require_source_expressions")
         self.closed_governed_lists = closed_governed_lists
+        if type(linked_rule) is not bool or (
+            linked_rule and not (bibliography_series and closed_governed_lists)
+        ):
+            raise ValueError("linked_rule_requires_series_and_closed_lists")
+        self.linked_rule = linked_rule
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:

@@ -26,6 +26,7 @@ from citeweave.tokenization import GatewayTokenizer
 REVISION = "published-source-dependencies-v1"
 OMISSION_REVISION = "published-source-dependencies-not-admitted-v1"
 SERIES_PROFILE = "published-source-dependencies-series-v2"
+LINKED_RULE_PROFILE = "published-linked-rule-dependencies-v1"
 REFERENCE = re.compile(r"\bSection\s+(\d+(?:\.\d+)*)(?:\s+of\s+\[([A-Za-z0-9-]+)\])?")
 ENTRY = re.compile(r"^\s*\[([A-Za-z0-9-]+)\](.*)", re.S)
 RFC_ENTRY = re.compile(r'"([^"\n]+)"\s*,\s*RFC\s+(\d+)\b', re.S)
@@ -66,20 +67,26 @@ def _envelope(series):
     return dict(limits, profile=SERIES_PROFILE) if series else limits
 
 
-def _series_profile(receipt):
+def _receipt_profile(receipt):
     envelope = receipt.get("envelope")
-    if envelope == _envelope(False):
-        return False
-    if envelope == _envelope(True):
-        return True
+    for profile in (REVISION, SERIES_PROFILE, LINKED_RULE_PROFILE):
+        if envelope == dict(dependency_envelope(), profile=profile):
+            return profile
     raise ValueError("dependency_envelope_receipt")
 
 
 def uses_bibliography_series(pack):
     return any(
-        _series_profile(decision)
+        _receipt_profile(decision) != REVISION
         for decision in pack.decisions
         if decision.get("reason") in {REVISION, OMISSION_REVISION}
+    )
+
+
+def uses_linked_rule(pack):
+    return any(
+        decision.get("reason") == REVISION and _receipt_profile(decision) == LINKED_RULE_PROFILE
+        for decision in pack.decisions
     )
 
 
@@ -430,13 +437,22 @@ def dependency_token_counts(model, texts):
 
 
 def _append_source_dependencies(retriever, chunks, units, atoms, *, counter=None):
-    base, repository = retriever.pack, retriever.repository
+    repository = retriever.repository
     if retriever.capacity_profile != "whole-rules-v1":
         raise ValueError("source_dependencies_require_whole_rules_base")
     series = getattr(retriever, "bibliography_series", False)
     references, additional, acquisition = acquire_dependencies(
         repository, retriever.selection, units, atoms, series=series
     )
+    return _install_dependency_pack(
+        retriever, chunks, references, additional, acquisition, _envelope(series), counter=counter
+    )
+
+
+def _install_dependency_pack(
+    retriever, chunks, references, additional, acquisition, envelope, *, counter=None, origin=None
+):
+    base, repository = retriever.pack, retriever.repository
     if not references:
         retriever.source_dependency_acquisition = {k: v for k, v in acquisition.items() if k != "anchors"}
         return chunks
@@ -446,39 +462,43 @@ def _append_source_dependencies(retriever, chunks, units, atoms, *, counter=None
     if not new_ids:
         retriever.source_dependency_acquisition = {k: v for k, v in acquisition.items() if k != "anchors"}
         return chunks
-    envelope = _envelope(series)
     if len(base.spans) + len(new_ids) > envelope["combined_atom_limit"]:
         raise DependencyBudgetRejected(
             "dependency_combined_atom_limit", len(base.spans) + len(new_ids), envelope["combined_atom_limit"]
         )
     anchors = acquisition.pop("anchors")
+    groups = [
+        (node_id, *anchors[node_id], anchors[node_id][1]["parent"].content_ids)
+        for ref in references
+        for node_id in ref["node_ids"]
+    ]
+    if origin is not None:
+        node_id, anchor, child, evidence_ids, origin_atoms = origin
+        material.update(origin_atoms)
+        groups.append((node_id, anchor, child, evidence_ids))
     lookup = {b.version_id: b for b in repository.snapshot.bindings}
     spans = list(base.spans)
-    for ref in references:
-        for node_id in ref["node_ids"]:
-            anchor, child = anchors[node_id]
-            for eid in child["parent"].content_ids:
-                if eid in old_ids:
-                    continue
-                old_ids.add(eid)
-                row = additional[eid]
-                spans.append(
-                    PackSpan(
-                        label=f"E{len(spans) + 1}",
-                        evidence_id=eid,
-                        document_id=lookup[str(row.version_id)].document_id,
-                        version_id=str(row.version_id),
-                        parent_id=node_id,
-                        seed_child_id=anchor,
-                        origin="seed" if eid in child["span_ids"] else "sibling",
-                        cross_page=not {b["page_index"] for b in row.evidence["boxes"]}
-                        <= {
-                            b["page_index"] for e in child["span_ids"] for b in material[e].evidence["boxes"]
-                        },
-                        budget_before=base.seed_chars,
-                        budget_after=union_chars(material[i] for i in old_ids),
-                    )
+    for node_id, anchor, child, evidence_ids in groups:
+        pages = {b["page_index"] for e in child["span_ids"] for b in material[e].evidence["boxes"]}
+        for eid in evidence_ids:
+            if eid in old_ids:
+                continue
+            old_ids.add(eid)
+            row = additional[eid]
+            spans.append(
+                PackSpan(
+                    label=f"E{len(spans) + 1}",
+                    evidence_id=eid,
+                    document_id=lookup[str(row.version_id)].document_id,
+                    version_id=str(row.version_id),
+                    parent_id=node_id,
+                    seed_child_id=anchor,
+                    origin="seed" if eid in child["span_ids"] else "sibling",
+                    cross_page=not {b["page_index"] for b in row.evidence["boxes"]} <= pages,
+                    budget_before=base.seed_chars,
+                    budget_after=union_chars(material[i] for i in old_ids),
                 )
+            )
     selected_docs = list(dict.fromkeys(s.document_id for s in spans))
     missing = [d for d in base.source_coverage.requested if d not in selected_docs]
     parts = None
@@ -624,7 +644,8 @@ def _omission_base(pack):
         or receipt["status"] != "NOT_ADMITTED"
     ):
         raise ValueError("dependency_omission_receipt_invalid")
-    _series_profile(receipt)
+    if _receipt_profile(receipt) == LINKED_RULE_PROFILE:
+        raise ValueError("dependency_omission_receipt_invalid")
     base = pack.model_copy(update=dict(decisions=pack.decisions[:-1]))
     if digest(base) != receipt["base_pack_sha256"]:
         raise ValueError("dependency_omission_base_changed")
@@ -641,15 +662,19 @@ def dependency_base(material):
     if len(receipts) != 1:
         raise ValueError("dependency_envelope_receipt")
     receipt = receipts[0]
-    _series_profile(receipt)
+    profile = _receipt_profile(receipt)
     base, pack = receipt["base"], material.pack
     n = base["span_count"]
     if type(n) is not int or not 0 < n <= 64 or n >= len(pack.spans):
         raise ValueError("dependency_base_span_count")
     ids = [s.evidence_id for s in pack.spans[n:]]
-    proof_ids = list(
-        dict.fromkeys(e for r in receipt["acquisition"]["references"] for e in r["evidence_ids"])
-    )
+    proof = receipt["acquisition"]
+    proof_ids = [e for ref in proof["references"] for e in ref["evidence_ids"]]
+    if profile == LINKED_RULE_PROFILE:
+        proof_ids.extend(proof["linked_origin"]["evidence_ids"])
+    elif "linked_origin" in proof:
+        raise ValueError("dependency_linked_origin_profile")
+    proof_ids = list(dict.fromkeys(proof_ids))
     expected_added = [e for e in proof_ids if e not in {s.evidence_id for s in pack.spans[:n]}]
     if (
         ids != expected_added
@@ -718,10 +743,19 @@ def verify_dependencies(repository, pack, atoms):
             evidence_ids=ref["origin_evidence_ids"],
             text="\n".join(atoms[e].text for e in ref["origin_evidence_ids"]),
         )
+    profile = _receipt_profile(receipts[0])
     actual, _, audit = acquire_dependencies(
-        repository, selection, list(units.values()), atoms, series=_series_profile(receipts[0])
+        repository, selection, list(units.values()), atoms, series=profile != REVISION
     )
-    if actual != expected["references"] or audit["dependency_child_ids"] != expected["dependency_child_ids"]:
+    if actual != expected["references"]:
+        raise ValueError("dependency_published_proof_conflict")
+    expected_anchors = audit["dependency_child_ids"]
+    if profile == LINKED_RULE_PROFILE:
+        from citeweave.navigation_linked_rule import verify_linked_origin
+
+        anchor = verify_linked_origin(repository, pack, atoms, units, expected, audit)
+        expected_anchors = list(dict.fromkeys([*expected_anchors, anchor]))
+    if expected_anchors != expected["dependency_child_ids"]:
         raise ValueError("dependency_published_proof_conflict")
 
 
@@ -788,7 +822,7 @@ def _verify_omission(repository, receipt, base, atoms):
         selection=selection,
         capacity_profile="whole-rules-v1",
         model=None,
-        bibliography_series=_series_profile(receipt),
+        bibliography_series=_receipt_profile(receipt) == SERIES_PROFILE,
     )
     chunks = [original[s.evidence_id] for s in base.spans]
     try:

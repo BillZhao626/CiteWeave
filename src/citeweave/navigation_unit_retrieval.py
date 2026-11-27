@@ -152,6 +152,7 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
     prior_binding_ms = binding_spent * 1000
     binding_spent += atoms_route_units_spent
     rankings, all_units = [], {}
+    linked_origins = {}
     components = binding_components_ms or {}
     with (
         bounded_stage(settings().structural_rerank_timeout_seconds),
@@ -216,6 +217,11 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
             ranked = sorted(values, key=lambda i: (-values[i], i))
             observation.update(bge=response, bge_order=ranked)
             rankings.append(ranked)
+            if getattr(retriever, "linked_rule", False):
+                from citeweave.navigation_linked_rule import focused_linked_rule
+
+                for unit in focused_linked_rule(model, observation, eligible, eligible_counts):
+                    linked_origins.setdefault(unit["unit_id"], unit)
             if getattr(retriever, "version_blend", False):
                 for unit in eligible:
                     # The unit ID commits to immutable parent+span membership,
@@ -410,7 +416,13 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                 query_pairs_and_anchors="UNCHANGED_BASE_PLUS_DECLARED_REFERENCE_READS",
             ),
         ):
+            base = retriever.pack
             chunks = append_source_dependencies(retriever, chunks, units, atoms)
+            if len(linked_origins) == 1:
+                from citeweave.navigation_linked_rule import append_linked_rule
+
+                origin = next(iter(linked_origins.values()))
+                chunks = append_linked_rule(retriever, base, chunks, children, atoms, origin)
         if retriever.source_dependency_acquisition is not None:
             retriever.source_dependency_acquisition["timing"] = dict(
                 original_binding_budget_ms=binding_budget_ms,

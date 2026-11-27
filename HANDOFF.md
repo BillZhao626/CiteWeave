@@ -1,4 +1,26 @@
-# CURRENT — new recovery authority active; actual wrong Final retained, stronger local comparison underway (2026-11-05 Beijing)
+# CURRENT — R1 development candidate and engineering follow-up (2026-11-27 Beijing)
+
+Branch `codex/r1-quality-20261126`. Start with the local
+`.runtime/r1-quality-20261126/followup-20261127/STATUS.md`, then the frozen
+R1 quality evidence and append-only request journal in its parent directory.
+The model-evaluated source is `05f1cbd`. Engineering follow-up `8c43e3d`
+returns the authorized durable cancellation after a fenced submission and
+rejects unmappable PDF NUL glyphs before persistence. The inherited frontend
+and test overlays were checked in place and remain separate from these commits.
+
+The matching nine-family development comparison is 4/9 to 7/9 strict AI
+PASS with two regressions. Original RFC main cohort is 16/32 strict AI PASS
+and 64/93 necessary aspects; governance PASS. Keep the MQTT recovery
+separate. The source-transfer development reading is 34/40 across eight
+source families. Formal Claim Support, severe-error adjudication, independent
+Human and independent Test are outstanding. **Development HOLD. Release NO_GO.**
+Navigation route selection stays opt-in. See ADR 0136 and 0137 for the
+inference changes and the local follow-up receipt for the fixed-evidence
+experiments, immutable custody, cost, comparisons and reviewer intake.
+
+---
+
+# PREVIOUS — recovery authority and preserved wrong Final (2026-11-05 Beijing)
 
 Read `.runtime/v030-recovery-20261105/STATUS.md`,authority.json and journals first.
 This is a NEW Owner-triggered persistent Goal and fresh bounded authority, not an

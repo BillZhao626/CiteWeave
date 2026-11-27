@@ -32,12 +32,29 @@ historical MSS and GOAWAY outputs each cover two of three required aspects.
 Each is PARTIAL with a documented evidence gap. The earlier Judge outputs are
 retained. The current review is recorded in `ai-development-adjudication.json`.
 
+Default-off linked rule candidate `dc973cf` held the 44-span baseline and
+appended 41 verified atoms in a fixed-route product retrieval. Five other
+fixed controls kept byte-identical contexts across the switch. Push recovered
+from 1/2 to 2/2 required aspects in both fixed generation and live API
+comparisons. Four live Finals cover push and GOAWAY, with Strict 1/2 to 2/2
+and required aspects 4/5 to 5/5. Live routes differed in both pairs. The linked
+candidate's live push Pack rose from 2,131 to 3,986 BGE proxy tokens across arms.
+Authenticated refresh and both immutable original PDFs were verified. Latest
+backend suite is 3,041 passed, two skipped and 556 integration cases excluded.
+
+Six exposed transfer failures were rechecked against the actual sent Pack and
+immutable canonical PDF bytes. The Astropy first-ranked continuation was
+recorded as over the remaining addition budget after a secondary paragraph.
+The jq correction retained the actual new question but clipped its predicate
+before the string type. Follow those distinct acquisition failures without
+using the exposed 40 tasks as independent Test.
+
 The original RFC main result remains 16/32 and 64/93, governance PASS, MQTT
 recovery separate, and eight-family transfer development 34/40. Human, formal
 Claim Support, independent Test, and full final-product acceptance remain outstanding.
-Keep **HOLD_DEV**, **NO_GO**, and the 303/500 R1 reservations. The historical
+Keep **HOLD_DEV**, **NO_GO**, and the 313/500 R1 reservations. The historical
 four UNKNOWN requests must not be resent. Current conservative risk is
-CNY 8.638596. No remote changes or release.
+CNY 9.197360. No remote changes or release.
 
 ---
 

@@ -111,7 +111,11 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         uses_coordinated_reference,
         uses_linked_rule,
     )
-    from citeweave.navigation_rule_conditions import condition_receipt, validate_condition_shape
+    from citeweave.navigation_rule_conditions import (
+        COMPANION_REVISION,
+        condition_receipt,
+        validate_condition_shape,
+    )
     from citeweave.navigation_units import (
         CLOSED_GOVERNED_LIST_REVISION,
         COORDINATED_PAGE_BREAK_REVISION,
@@ -199,12 +203,14 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
             validate_condition_shape(pack, adjacent)
     except (KeyError, StopIteration, TypeError, ValueError):
         raise CoreConflict("documentary_adjacent_condition_invalid") from None
-    if adjacent and not (
-        settings().structural_navigation_adjacent_condition
-        and expressions
-        and capacity == [whole_rules_capacity_decision()]
-    ):
-        raise CoreConflict("documentary_adjacent_condition_not_enabled")
+    if adjacent:
+        enabled = (
+            settings().structural_navigation_adjacent_companion
+            if adjacent["reason"] == COMPANION_REVISION
+            else settings().structural_navigation_adjacent_condition
+        )
+        if not enabled or not expressions or capacity != [whole_rules_capacity_decision()]:
+            raise CoreConflict("documentary_adjacent_condition_not_enabled")
     try:
         base_material = dependency_base(material)
         series = uses_bibliography_series(pack)

@@ -125,6 +125,7 @@ class NavigationRetriever:
         linked_rule=False,
         coordinated_reference=False,
         adjacent_condition=False,
+        adjacent_companion=False,
         source_expressions=False,
         coordinated_page_breaks=False,
         closed_governed_lists=False,
@@ -210,6 +211,9 @@ class NavigationRetriever:
         if type(adjacent_condition) is not bool or (adjacent_condition and not source_expressions):
             raise ValueError("adjacent_condition_requires_source_expressions")
         self.adjacent_condition = adjacent_condition
+        if type(adjacent_companion) is not bool or (adjacent_companion and not source_expressions):
+            raise ValueError("adjacent_companion_requires_source_expressions")
+        self.adjacent_companion = adjacent_companion
         if type(closed_governed_lists) is not bool or (closed_governed_lists and not source_expressions):
             raise ValueError("closed_governed_lists_require_source_expressions")
         self.closed_governed_lists = closed_governed_lists

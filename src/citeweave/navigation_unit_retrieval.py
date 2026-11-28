@@ -434,7 +434,9 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
                 elapsed_ms=(time.monotonic() - dependency_started) * 1000,
                 boundary="Existing outer retrieval deadline and remaining binding budget; no reset",
             )
-    if getattr(retriever, "adjacent_condition", False) and pack_deadline > time.monotonic():
+    if (
+        getattr(retriever, "adjacent_condition", False) or getattr(retriever, "adjacent_companion", False)
+    ) and (pack_deadline > time.monotonic()):
         from citeweave.navigation_rule_conditions import complete_rule_condition
 
         with stage("navigation_adjacent_rule_condition"):

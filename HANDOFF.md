@@ -1,4 +1,30 @@
-# CURRENT — R1 multi-turn interpretation and lexical attribution (2026-11-28 Beijing)
+# CURRENT — R1 retired-topic search and paired product result (2026-11-28 Beijing)
+
+On `codex/r1-quality-20261126`, `eda13a0` adds a default-off search projection
+for an explicit correction in an independent question with no published
+outline. The complete current question remains visible to Generation.
+See `STATUS.md` and `retired-topic-custody.json`.
+
+Real pinned E5, Qdrant and BGE reconstruction captures two required pytest
+groups in both Dense and Union. Original BGE completion ranks 18 and 23 move
+to 1 and 4. Pack coverage grows 0/2 to 2/2 with 1917 to 1556 BGE tokens.
+The broad English control improves ranking but loses both groups from Pack
+and five historical citation positions across two positive controls. Five
+baseline contexts exactly match history. The zstd reconstruction stopped at
+its original membership identity. Only the pytest correction qualifies out
+of the 28 frozen turn inputs.
+
+Matched real API arms keep the first accepted answer and saved interpretation
+wire. `paid-0353` completes but returns a bare refusal without the full stop,
+leaving product UNKNOWN without Final. `paid-0354` yields a documentary Final,
+AI 2/2 necessary and 4 exact citations. Browser refresh and E8 original
+pytest PDF page 3 pass. Both wired contexts and the missing baseline Final
+are present in Evaluation Core. Backend 3089 pass, 2 skip, 556 integration
+excluded. Frontend 104 pass and build. Shared ledger 354/500, CNY10.564908 risk,
+four historical Provider UNKNOWN retained. Formal gates and historical scores
+remain separate. Frozen 05f1cbd, HOLD_DEV and NO_GO retained.
+
+## Historical — R1 multi-turn interpretation and lexical attribution (2026-11-28 Beijing)
 
 On `codex/r1-quality-20261126`, `50fba9e` adds a default-off application
 operation for an independently stated question after one unbound generic

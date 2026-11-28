@@ -171,8 +171,14 @@ def apply_active_choice(context, draft, *, run_id, raw):
         operation=resolution.receipt.model_dump(mode="json"),
         decision_delta_identity=resolution.decision.delta_identity,
     )
+    record_interpretation_operation(run_id, value)
+    return resolution.draft
+
+
+def record_interpretation_operation(run_id, value, *, revision=None):
     try:
-        directory = ROOT / ".runtime/interpretation-operations" / str(UUID(str(run_id)))
+        root = ROOT / ".runtime/interpretation-operations"
+        directory = (root / revision if revision else root) / str(UUID(str(run_id)))
         directory.mkdir(parents=True, exist_ok=True)
         data = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         with (directory / "receipt.json").open("xb") as stream:
@@ -180,7 +186,36 @@ def apply_active_choice(context, draft, *, run_id, raw):
             stream.flush()
             os.fsync(stream.fileno())
     except OSError as exc:
-        raise CoreConflict("active_choice_receipt_unavailable") from exc
+        code = (
+            "interpretation_operation_receipt_unavailable"
+            if revision
+            else "active_choice_receipt_unavailable"
+        )
+        raise CoreConflict(code) from exc
+
+
+def apply_independent_after_clarification(context, draft, *, run_id, raw):
+    if not settings().interpretation_independent_after_clarification:
+        return draft
+    from citeweave.independent_after_clarification import REVISION, resolve_independent_after_clarification
+
+    resolution = resolve_independent_after_clarification(context, draft)
+    if resolution is None:
+        return draft
+    record_interpretation_operation(
+        run_id,
+        dict(
+            kind="application_decision_not_provider_declaration_not_evidence",
+            revision=REVISION,
+            run_id=str(run_id),
+            original_response_sha256=hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+            context_sha256=hashlib.sha256(context.model_dump_json().encode("utf-8")).hexdigest(),
+            original_draft=draft.model_dump(mode="json"),
+            effective_draft=resolution.draft.model_dump(mode="json"),
+            proof=resolution.proof.model_dump(mode="json"),
+        ),
+        revision=REVISION,
+    )
     return resolution.draft
 
 
@@ -586,6 +621,7 @@ class ProductionRuntime:
                             wire=wire,
                             raw=raw,
                         )
+                        draft = apply_independent_after_clarification(context, draft, run_id=run.id, raw=raw)
                         draft = apply_active_choice(context, draft, run_id=run.id, raw=raw)
                 except (CoreConflict, ValueError) as exc:
                     if raw is not None:

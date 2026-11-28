@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     interpretation_route_fallback: bool = False
     interpretation_source_balanced_routes: bool = False
     interpretation_active_choice: bool = False
+    interpretation_independent_after_clarification: bool = False
     interpretation_state_actions: bool = False
     conversation_clarification_profile: Literal[
         "strict-v1", "control-payload-v1", "provenance-and-payload-v2", "validated-provenance-v3"

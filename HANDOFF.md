@@ -1,4 +1,31 @@
-# CURRENT — R1 coordinated reference and evidence-use attribution (2026-11-28 Beijing)
+# CURRENT — R1 evidence-use observations and fixed Generation controls (2026-11-28 Beijing)
+
+On `codex/r1-quality-20261126`, `44a78db` adds exact question, original
+source and draft binding to Evaluation Core diagnostics. Read the current
+continuation `STATUS.md` and `source-use-custody.json`. The existing v2 shadow
+review missed both live PTO defects and proposed deleting an accurate optional
+GOAWAY qualification. The two-stage observer detected the omission, missed
+the reversed byte count and falsely flagged the Push cache condition. Keep
+the outputs for attribution and use autonomous source reading for development
+assessment.
+
+With the whole 118-row original Pack and actual Generation request preserved,
+two fixed matched pairs repeated only the exact already visible source around
+the question's premise. PTO explicit in-flight counting improved both times.
+Precise Strict went from 0/2 to 2/2, with 2/2 in both arms when the count is
+inferred from context. Each focused arm used 177 additional input tokens.
+Push and GOAWAY preserved 5/5 necessary aspects, with 372 and 413 extra input
+tokens. The Push range syntax passes the original product presentation replay.
+Selection was developer-assisted. Keep all fixed receipts as diagnostics.
+There is no new runtime selection policy or business Final for these probes.
+
+Backend 3074 pass, 2 skip, 556 integration excluded. Frontend lint, typecheck,
+104 tests and build passed. Cumulative 351/500 and CNY10.502352 risk, four
+prior UNKNOWN preserved. RFC historical 16/32 and transfer 34/40 remain
+separate. Frozen `05f1cbd`, Human pending, formal Claim Support unmeasured,
+independent Test outstanding, candidate HOLD_DEV and release NO_GO.
+
+## Historical — R1 coordinated reference and evidence-use attribution (2026-11-28 Beijing)
 
 On `codex/r1-quality-20261126`, source `2823113` adds a default-off coordinated
 reference appendix. Read the current continuation `STATUS.md`. The original

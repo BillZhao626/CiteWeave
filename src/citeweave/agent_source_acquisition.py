@@ -12,6 +12,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import Field, model_validator
 
+from citeweave.agent_closure import FINAL_LOCATOR_PROJECTION, FINAL_PDF_READ_PROJECTION
 from citeweave.agent_contract import ToolResult
 from citeweave.agent_required_evidence import EvidenceNeed, NeedSearchArguments, RequiredEvidenceClosureTools
 from citeweave.agent_tools import tool_schemas, unique_object
@@ -446,4 +447,10 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
 class FinalLocatorReceiptTools(SourceAcquisitionTools):
     """Opt-in final wire compaction after native acquisition has closed."""
 
-    final_locator_projection_revision = "closed-locator-receipts-v1"
+    final_locator_projection_revision = FINAL_LOCATOR_PROJECTION
+
+
+class JointPdfReadReceiptTools(FinalLocatorReceiptTools):
+    """Opt-in lossless final PDF coordinate projection for multi-source reads."""
+
+    final_pdf_read_projection = FINAL_PDF_READ_PROJECTION

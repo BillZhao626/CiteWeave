@@ -13,11 +13,15 @@ from citeweave.agent_quotes import ExactQuote, NativeQuote, validate_final
 from citeweave.agent_research import ResearchV2Tools
 from citeweave.agent_tools import unique_object
 from citeweave.answering import REFUSAL, validate_citations
-from citeweave.evaluation.foundation.agent_observation import compact_observation, expand_observation
+from citeweave.evaluation.foundation.agent_observation import COLUMNS, compact_observation, expand_observation
 from citeweave.provider_accounting import serialize_request
 from citeweave.settings import ROOT
 
 MARKER = "CITEWEAVE_RECEIPT_WORKING_SET_V1\n"
+PDF_BLOCK = re.compile(r"page-(0|[1-9][0-9]*)-line-(0|[1-9][0-9]*)(?:-part-(0|[1-9][0-9]*))?\Z")
+PDF_COLUMNS = ("source_index", "label", "pdf_block_page_index_line_part", *COLUMNS[4:-1])
+FINAL_LOCATOR_PROJECTION = "closed-locator-receipts-v1"
+FINAL_PDF_READ_PROJECTION = "closed-multi-source-pdf-reads-v1"
 
 
 def _omitted_label_ranges(omitted):
@@ -45,7 +49,7 @@ def affirmative_quote_claim(text, pattern=r"逐字|verbatim|精确引文|原文�
     )
 
 
-def compact_working_set(value, *, recovery=False, closed_locators=False):
+def compact_working_set(value, *, recovery=False, closed_locators=False, compact_pdf_reads=False):
     """Reversible table and repeated audit-reference encoding; exact quotes unchanged."""
     data = json.loads(
         compact_observation(
@@ -112,10 +116,49 @@ def compact_working_set(value, *, recovery=False, closed_locators=False):
                     count=len(metadata.pop("locations")), result_sha256=receipt["result_sha256"]
                 )
         result["wire_revision"] = "working-set-table-v3"
+    if compact_pdf_reads:
+        table = result["evidence"]["evidence"]
+        if not closed_locators or table["columns"] != list(COLUMNS[:-1]):
+            raise ValueError("working_set_pdf_columns")
+        rows = []
+        for source_index, label, _, block, *span in table["rows"]:
+            match = PDF_BLOCK.fullmatch(block)
+            if match is None:
+                raise ValueError("working_set_pdf_block")
+            coordinates = [int(piece) for piece in match.groups() if piece is not None]
+            rows.append([source_index, label, coordinates, *span])
+        table.update(columns=list(PDF_COLUMNS), rows=rows)
+        result["derived_fields"]["evidence_id"] = "exact-label-bound-receipt"
+        result["wire_revision"] = "working-set-table-v4"
     return result
 
 
 def expand_working_set(value, audit):
+    if value.get("wire_revision") == "working-set-table-v4":
+        value = copy.deepcopy(value)
+        table = value["evidence"]["evidence"]
+        if (
+            value["derived_fields"].pop("evidence_id", None) != "exact-label-bound-receipt"
+            or table["columns"] != list(PDF_COLUMNS)
+            or len(table["rows"]) != len(audit["evidence"])
+        ):
+            raise ValueError("working_set_pdf_identity")
+        rows = []
+        for row, observed in zip(table["rows"], audit["evidence"], strict=True):
+            if len(row) != len(PDF_COLUMNS) or row[1] != observed["label"]:
+                raise ValueError("working_set_pdf_identity")
+            source_index, label, coordinates, *span = row
+            match = PDF_BLOCK.fullmatch(observed["block_id"])
+            if (
+                match is None
+                or not isinstance(coordinates, list)
+                or any(type(n) is not int for n in coordinates)
+                or coordinates != [int(piece) for piece in match.groups() if piece is not None]
+            ):
+                raise ValueError("working_set_pdf_identity")
+            rows.append([source_index, label, observed["evidence_id"], observed["block_id"], *span])
+        table.update(columns=list(COLUMNS[:-1]), rows=rows)
+        value["wire_revision"] = "working-set-table-v3"
     if value.get("wire_revision") == "working-set-table-v3":
         value = copy.deepcopy(value)
         if len(value["receipts"]) != len(audit["receipts"]):
@@ -145,8 +188,6 @@ def expand_working_set(value, audit):
         if value.pop("derived_fields", None) != {"quote_sha256": "sha256:utf8-exact-quote"}:
             raise ValueError("working_set_derived_contract")
         table = value["evidence"]["evidence"]
-        from citeweave.evaluation.foundation.agent_observation import COLUMNS
-
         if table["columns"] != list(COLUMNS[:-1]):
             raise ValueError("working_set_derived_columns")
         table["columns"].append("quote_sha256")
@@ -540,6 +581,12 @@ class ClosureTools(ResearchV2Tools):
         ):
             return body, projection, baseline
         proposed, selected, audit = self._fit_observed_superset(body, projection, hard, closed_locators=True)
+        revision = FINAL_LOCATOR_PROJECTION
+        if not audit["added_labels"] and getattr(self, "final_pdf_read_projection", None):
+            proposed, selected, audit = self._fit_observed_superset(
+                body, projection, hard, closed_locators=True, compact_pdf_reads=True
+            )
+            revision = FINAL_PDF_READ_PROJECTION
         if not audit["added_labels"]:
             return body, projection, baseline
         return (
@@ -548,11 +595,13 @@ class ClosureTools(ResearchV2Tools):
             {
                 **baseline,
                 "added_labels": sorted(set(baseline["added_labels"]) | set(audit["added_labels"])),
-                "final_locator_projection": self.final_locator_projection_revision,
+                "final_locator_projection": revision,
             },
         )
 
-    def _fit_observed_superset(self, body, projection, hard, *, closed_locators=False):
+    def _fit_observed_superset(
+        self, body, projection, hard, *, closed_locators=False, compact_pdf_reads=False
+    ):
         baseline = {row["label"]: row for row in projection["evidence"]}
         baseline_bytes = len(serialize_request(body)) + 2048
         audit = dict(
@@ -568,6 +617,8 @@ class ClosureTools(ResearchV2Tools):
         mandatory_reads = (
             {label for group in self.required_read_groups() for label in group} if closed_locators else set()
         )
+        if compact_pdf_reads and mandatory_reads <= baseline.keys():
+            return body, projection, audit
         # A larger context must preserve every original row and the complete
         # admitted read. The final wire budget, not an estimate, decides.
         for allowance in range(hard - 13000, 1999, -1000):
@@ -577,6 +628,11 @@ class ClosureTools(ResearchV2Tools):
                 not baseline.keys() < rows.keys()
                 or not mandatory_reads <= rows.keys()
                 or any(rows[k] != v for k, v in baseline.items())
+            ):
+                continue
+            if compact_pdf_reads and (
+                len({rows[label]["document_version_id"] for label in mandatory_reads}) < 2
+                or any(PDF_BLOCK.fullmatch(row["block_id"]) is None for row in rows.values())
             ):
                 continue
             proposed = {
@@ -591,6 +647,7 @@ class ClosureTools(ResearchV2Tools):
                                 candidate,
                                 recovery=getattr(self, "recovery_working_set", False),
                                 closed_locators=closed_locators,
+                                compact_pdf_reads=compact_pdf_reads,
                             ),
                             ensure_ascii=False,
                             separators=(",", ":"),
@@ -598,6 +655,8 @@ class ClosureTools(ResearchV2Tools):
                     )
                 ],
             }
+            if compact_pdf_reads:
+                proposed["messages"][2] = self.required_coverage_message(proposed["messages"][2], rows)
             if len(serialize_request(proposed)) + 2048 <= hard - 4096:
                 audit["added_labels"] = sorted(rows.keys() - baseline.keys())
                 return proposed, candidate, audit

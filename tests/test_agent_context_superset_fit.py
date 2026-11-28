@@ -210,3 +210,28 @@ def test_final_locators_free_room_for_an_entire_observed_read():
     obj.final_phase = False
     proposed, selected, audit = obj.fit_observed_superset(body, baseline, 32000)
     assert proposed is body and selected is baseline and not audit["added_labels"]
+
+
+def test_final_pdf_projection_keeps_exact_labels_coordinates_offsets_and_quotes():
+    _, _, projection, _, _ = context_fixture()
+    projection["evidence"][0]["block_id"] = "page-0-line-0-part-0"
+    projection["evidence"][1]["block_id"] = "page-15-line-29-part-2"
+    projection["evidence"][2]["block_id"] = "page-1-line-42"
+    wire = compact_working_set(projection, recovery=True, closed_locators=True, compact_pdf_reads=True)
+    assert wire["wire_revision"] == "working-set-table-v4"
+    table = wire["evidence"]["evidence"]
+    assert "evidence_id" not in table["columns"]
+    assert [row[2] for row in table["rows"]] == [[0, 0, 0], [15, 29, 2], [1, 42]]
+    assert expand_working_set(wire, projection) == projection
+
+    changed_coordinate = deepcopy(wire)
+    changed_coordinate["evidence"]["evidence"]["rows"][0][2][0] = False
+    with pytest.raises(ValueError, match="working_set_pdf_identity"):
+        expand_working_set(changed_coordinate, projection)
+    swapped_rows = deepcopy(wire)
+    swapped_rows["evidence"]["evidence"]["rows"].reverse()
+    with pytest.raises(ValueError, match="working_set_pdf_identity"):
+        expand_working_set(swapped_rows, projection)
+    projection["evidence"][0]["block_id"] = "page-00-line-0-part-0"
+    with pytest.raises(ValueError, match="working_set_pdf_block"):
+        compact_working_set(projection, recovery=True, closed_locators=True, compact_pdf_reads=True)

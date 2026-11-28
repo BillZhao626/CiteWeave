@@ -5,6 +5,8 @@ import json
 from types import SimpleNamespace
 
 from citeweave.agent_closure import (
+    FINAL_LOCATOR_PROJECTION,
+    FINAL_PDF_READ_PROJECTION,
     ClosureTools,
     affirmative_quote_claim,
     expand_working_set,
@@ -102,13 +104,28 @@ def verify_closure_trace(raw):
                 from citeweave.agent_closure import MARKER
 
                 shown = json.loads(body["messages"][-1]["content"][len(MARKER) :])
-                if shown.get("wire_revision") == "working-set-table-v3" and (
+                wire_revision = shown.get("wire_revision")
+                final_projection = {
+                    "working-set-table-v3": FINAL_LOCATOR_PROJECTION,
+                    "working-set-table-v4": FINAL_PDF_READ_PROJECTION,
+                }.get(wire_revision)
+                if final_projection and (
                     not working["final_phase"]
                     or body["tool_choice"] != "none"
                     or working.get("observed_superset_fit", {}).get("final_locator_projection")
-                    != "closed-locator-receipts-v1"
+                    != final_projection
                 ):
                     raise ValueError("closure_final_locator_authority")
+                if final_projection == FINAL_PDF_READ_PROJECTION:
+                    if required is None:
+                        raise ValueError("closure_final_pdf_read_authority")
+                    read_labels = {label for group in tools.required_read_groups() for label in group}
+                    sources = {row["label"]: row["document_version_id"] for row in projection["evidence"]}
+                    if (
+                        not read_labels <= sources.keys()
+                        or len({sources[label] for label in read_labels}) < 2
+                    ):
+                        raise ValueError("closure_final_pdf_read_authority")
                 shown = expand_working_set(shown, projection)
                 selection = projection.get("selection_revision")
                 tools.read_first_working_set = selection == "read-first-ordered-groups-v1"

@@ -341,6 +341,14 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
         )
         return self.pending_guidance
 
+    def required_coverage_message(self, message, labels):
+        marker, raw = message["content"].split("\n", 1)
+        current = json.loads(raw)
+        current["required_evidence_contract"].update(self.coverage(labels))
+        return dict(
+            message, content=marker + "\n" + json.dumps(current, ensure_ascii=False, separators=(",", ":"))
+        )
+
     def prepare(self, body, request, step, record, profile, finalize=False):
         self.goal = request.goal
         marker, raw = body["messages"][2]["content"].split("\n", 1)
@@ -364,12 +372,7 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
         for _ in range(3):
             events = []
             body = super().prepare(body, request, step, events.append, profile, finalize)
-            marker, raw = body["messages"][2]["content"].split("\n", 1)
-            current = json.loads(raw)
-            current["required_evidence_contract"].update(self.coverage())
-            body["messages"][2]["content"] = (
-                marker + "\n" + json.dumps(current, ensure_ascii=False, separators=(",", ":"))
-            )
+            body["messages"][2] = self.required_coverage_message(body["messages"][2], self.visible_labels)
             actual_bytes = len(serialize_request(body)) + 2048
             if actual_bytes <= events[-1]["hard_limit"] - events[-1]["required_headroom"]:
                 events[-1]["actual_conservative_bytes"] = actual_bytes

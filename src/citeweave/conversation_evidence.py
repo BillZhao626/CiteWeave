@@ -109,6 +109,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         uses_bibliography_series,
         uses_linked_rule,
     )
+    from citeweave.navigation_rule_conditions import condition_receipt, validate_condition_shape
     from citeweave.navigation_units import (
         CLOSED_GOVERNED_LIST_REVISION,
         COORDINATED_PAGE_BREAK_REVISION,
@@ -177,6 +178,18 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     ):
         raise CoreConflict("documentary_closed_governed_lists_not_enabled")
     capacity = [d for d in pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"]
+    try:
+        adjacent = condition_receipt(pack)
+        if adjacent:
+            validate_condition_shape(pack, adjacent)
+    except (KeyError, StopIteration, TypeError, ValueError):
+        raise CoreConflict("documentary_adjacent_condition_invalid") from None
+    if adjacent and not (
+        settings().structural_navigation_adjacent_condition
+        and expressions
+        and capacity == [whole_rules_capacity_decision()]
+    ):
+        raise CoreConflict("documentary_adjacent_condition_not_enabled")
     try:
         base_material = dependency_base(material)
         series = uses_bibliography_series(pack)

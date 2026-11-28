@@ -123,6 +123,7 @@ class NavigationRetriever:
         source_dependencies=False,
         bibliography_series=False,
         linked_rule=False,
+        adjacent_condition=False,
         source_expressions=False,
         coordinated_page_breaks=False,
         closed_governed_lists=False,
@@ -205,6 +206,9 @@ class NavigationRetriever:
         ):
             raise ValueError("source_expressions_require_explicit_whole_rules_conjunct_profile")
         self.source_expressions = source_expressions
+        if type(adjacent_condition) is not bool or (adjacent_condition and not source_expressions):
+            raise ValueError("adjacent_condition_requires_source_expressions")
+        self.adjacent_condition = adjacent_condition
         if type(closed_governed_lists) is not bool or (closed_governed_lists and not source_expressions):
             raise ValueError("closed_governed_lists_require_source_expressions")
         self.closed_governed_lists = closed_governed_lists

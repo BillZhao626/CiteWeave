@@ -109,6 +109,7 @@ class StructuralEvidenceRetriever:
                 source_dependencies=settings().structural_navigation_source_dependencies,
                 bibliography_series=settings().structural_navigation_bibliography_series,
                 linked_rule=settings().structural_navigation_linked_rule,
+                adjacent_condition=settings().structural_navigation_adjacent_condition,
                 source_expressions=settings().structural_navigation_source_expressions,
                 coordinated_page_breaks=settings().structural_navigation_coordinated_page_breaks,
                 closed_governed_lists=settings().structural_navigation_closed_governed_lists,
@@ -237,6 +238,13 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
         verify_dependencies(repository, result.evidence_pack, dict(atoms))
     except (KeyError, TypeError, ValueError):
         raise CoreConflict("documentary_source_dependency_proof_conflict") from None
+    from citeweave.navigation_rule_conditions import condition_receipt, verify_condition
+
+    try:
+        if adjacent := condition_receipt(result.evidence_pack):
+            verify_condition(repository, result.evidence_pack, adjacent)
+    except (KeyError, StopIteration, TypeError, ValueError):
+        raise CoreConflict("documentary_adjacent_condition_proof_conflict") from None
     material = CurrentEvidence(
         snapshot=snapshot,
         pack=result.evidence_pack,

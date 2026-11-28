@@ -1,4 +1,37 @@
-# CURRENT — R1 layered quality and PDF sentence completion (2026-11-27 Beijing)
+# CURRENT — R1 adjacent condition evidence (2026-11-28 Beijing)
+
+Branch `codex/r1-quality-20261126`. Current development candidate `862db7b`
+adds default-off completion of a selected permission's adjacent obligation.
+Read `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and the
+append-only R1 experiment and paid journals. In six actual fixed-route
+retrieval pairs the verified Pack groups moved from 11/16 to 13/16, and five
+control contexts stayed identical. Latency attached two ordered RFC9002 lines
+with +91 BGE proxy tokens. The baseline evidence and citation prefix survived.
+Real PostgreSQL validated all twelve packs and rejected a forged condition.
+
+The fixed Generation pair and the two real product Finals each moved from 1/3
+to 2/3 required aspects under autonomous review. All remained non-Strict.
+Actual routes differed between live arms. Both on arms cited the attached
+controller obligation. Browser readback verified login, reload, original PDF
+bytes and painted highlights for RFC9002 E35 and the retained RFC9000 E29.
+The timely credit-update condition remains open. New PTO attribution shows
+4/9 original range atoms in raw branches per fixed route and none in the RRF
+or BGE pools. A visible literal link targets only the Initial-keys subsection.
+The full lifecycle needs its Handshake sibling and the existing RFC9002
+section's recovery-state obligation. Broad optional reading was refused at
+111 against an 80-atom limit. The failure matrix and source identities are in
+`pto-lifecycle-stage-gap-01.json`.
+
+Back end 3,057 passed, two skipped, 556 integration excluded. Frontend identity
+unchanged since 104 passed and lint, typecheck and build. Six new paid calls
+completed. Cumulative 323/500, CNY 9.564122 conservative risk, 4 UNKNOWN retained.
+Original RFC32 16/32, source transfer 34/40, frozen candidate 05f1cbd, and
+HOLD_DEV / NO_GO remain. Human, formal Claim Support and independent Test are
+pending. No push, tag or release. Original worktree overlays remain.
+
+---
+
+# Previous — R1 layered quality and PDF sentence completion (2026-11-27 Beijing)
 
 Read `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md`, the layered
 matrix and the R1 append-only journal on `codex/r1-quality-20261126`. The retained

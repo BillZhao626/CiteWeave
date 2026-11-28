@@ -1,4 +1,33 @@
-# CURRENT — R1 Agent multi-source evidence and generation (2026-11-28 Beijing)
+# CURRENT — R1 Agent source attribution and exact FIN acquisition (2026-11-28 Beijing)
+
+On `codex/r1-quality-20261126`, the opt-in `e20a199` experiment kept the
+same six tool results and 67 exact final rows. The one new matched final
+`paid-0359` gains three TCP citations but reverses the TCP server/proxy
+data direction in the segment mapping explanation. Existing static
+validation accepts it and reports general semantic support UNKNOWN.
+Keep the experimental evidence and reject promotion.
+
+Pinned same-scope RFC9293 search with the original terms TCP FIN finds two
+anchors to the exact enrolled physical page 30. The product's existing
+bounded forward read obtains the rule from an actually visible anchor.
+Source-level search first, then both reads, avoids the earlier intermediate
+wire overflow. The developer-routed authenticated control uses five actual
+tool results, 74 exact final rows and all four frozen groups under 27,904
+bytes. Real `paid-0360` correctly answers all four HTTP/3 operational
+rules. The cited independent TCP paragraph is the normal FIN sequence on
+page 31. The exact receive premise on page 30 is visible and unused.
+Frozen cited groups stay 3/4 and cross-source Strict 0/1. Keep `9c08a5c`
+as the current opt-in development candidate and retain the tested route.
+
+Actual browser reload and both cited originals pass for each new Final.
+Core has 15 batches and 33 details. Backend 3,092 pass, 2 skip, 556
+integration excluded. Frontend 104 pass and build. Shared ledger 360/500,
+CNY10.680016 risk, four old Provider UNKNOWN retained. Read `STATUS.md`,
+`agent-source-attribution-custody.json` and the last three experiment rows.
+Frozen `05f1cbd`, historical scores, Human, Claim Support, independent
+Test, HOLD_DEV and NO_GO retain their established status.
+
+## Historical — R1 Agent multi-source evidence and generation (2026-11-28 Beijing)
 
 On `codex/r1-quality-20261126`, `1a1f0dd` compacts closed Agent locator
 receipts, and `9c08a5c` adds separately enabled coordinate projection for

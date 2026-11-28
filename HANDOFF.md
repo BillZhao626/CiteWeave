@@ -1,4 +1,62 @@
-# CURRENT — R1 Hyperfine source opening and actual product Final (2026-11-28 Beijing)
+# CURRENT — R1 layered transfer and actual product Finals (2026-11-28 Beijing)
+
+Continue on `codex/r1-quality-20261126` from the append-only R1 journal and
+`.runtime/r1-quality-20261126/continuation-20261127/STATUS.md`. The exact R1
+evidence for this stage is in `remaining-transfer-custody.json` and the existing
+`remaining-transfer-evaluation-core-01/workspace.json` with 24 batches and 47
+actual details. `integrated-transfer-custody.json` seals the subsequent
+48-round composition. The current local candidate includes `c497a12` and
+`5f96037`.
+
+The latest snapshot is `layered-composition-evaluation-core-01/workspace.json`
+with 26 batches and 49 details, sealed by `layered-composition-custody.json`.
+The exact prior `paid-0315` Astropy precision answer passed authenticated
+product replay with all four original citations. Both arms were accepted
+without another model request. The first replay was rejected before dispatch
+when its archived case path pointed to a different Astropy question.
+
+The production tokenizer reproduced zstd frozen membership and all 24 original
+seeds. Six paired zstd retrieval rounds kept their exact Packs and 46 historical
+citations. Markdown opening protection now covers 48 recorded rounds, with 47
+byte-exact and 440 historical citation occurrences retained.
+
+With the exact archived Interpreter, licensed product requests `paid-0374`
+and `paid-0375` publish source-checked Finals. Astropy restores the page 7
+equivalent of the incomplete scale rule and keeps all ten historical source
+spans. The page 2 frozen witness remains absent. jq moves both command rules
+from RRF rank 75 to rank 1 and BGE rank 3. Opened Pack gets both rules at 22
+fewer BGE proxy tokens. Autonomous required aspects increase 1/2 to 2/2 and
+0/2 to 2/2 respectively. Both new Finals and browser PDF locators were verified.
+
+The first 48-round composition was rejected after 439/440 physical old citation
+occurrences were retained. `5f96037` tries the original density schedule when a
+first-seed short closure competes with its complete paragraph. It keeps the
+original selection once the whole paragraph is present. This retains the old
+Astropy positive while permitting smaller valid closure under existing limits.
+The corrected four-flag composition kept all 440 historical citations and
+29 byte-identical Packs across the 48 rounds. Five of six targeted evidence
+texts still match previous real Generation input. The pytest correction holds
+both requirements and adds one line, so its composed answer remains unmeasured.
+Backend lint, format, mypy, contracts and 3,108 tests pass, with two skips and
+556 integration tests deselected. The earlier 104 frontend tests and build
+cover the same frontend worktree content.
+
+Across 17 exposed fixed RFC routes, 50 registered groups were indexed. Union
+held at 37/50. Final Pack coverage rose from 29/50 to 34/50. Eleven residual
+groups already reached the complete reranker list. Original citation ranges
+dropped from 396/402 to 391/402. The five added losses are optional historical
+cancellation citations from early response, whose candidate Pack still exactly
+matches the prior successful fixed `paid-0303` evidence. Keep the RFC
+composition in development and use the per-group matrix to target Pack
+retention and lower-cost source linkage. Historical formal scores stay separate.
+
+Preserve original RFC 16/32 and 64/93, transfer 34/40, frozen `05f1cbd`,
+formal Human pending, unmeasured formal Claim Support and independent Test due.
+Development is HOLD_DEV and release is NO_GO. The cumulative ledger is 375/500,
+368 completions and CNY 11.001254 conservative risk. Keep the four historical
+UNKNOWN requests untouched. Continue product and fixed-route quality checks.
+
+## Historical — R1 Hyperfine source opening and actual product Final (2026-11-28 Beijing)
 
 On `codex/r1-quality-20261126`, `0fcc398` appends a verified literal Markdown
 subsection opening from the next accepted fallback page. Rank, original

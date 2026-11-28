@@ -122,6 +122,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         EXPRESSION_REVISION,
         EXTERNAL_LIST_REVISION,
     )
+    from citeweave.paired_record_layout import TOKEN_LIMIT, layout_receipt
     from citeweave.settings import settings
     from citeweave.source_option_aliases import option_alias_receipt
 
@@ -151,6 +152,14 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
             anchors.append(anchor)
 
     final_token_limit, serialized_limit = 2048, 6400
+    try:
+        layout = layout_receipt(pack, snapshot)
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_paired_record_layout_invalid") from None
+    if layout:
+        if not settings().structural_paired_record_layout:
+            raise CoreConflict("documentary_paired_record_layout_not_enabled")
+        final_token_limit = TOKEN_LIMIT
     try:
         option_aliases = option_alias_receipt(pack, snapshot)
     except (KeyError, TypeError, ValueError):

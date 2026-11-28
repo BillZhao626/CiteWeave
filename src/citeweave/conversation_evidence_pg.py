@@ -139,7 +139,17 @@ class StructuralEvidenceRetriever:
             plan = None
             actual_query = query
         else:
-            retriever = StructuralRetriever(snapshot, model=self.model, branch_query=self.branch_query)
+            if (
+                settings().structural_paired_record_layout
+                and plan is None
+                and projection is None
+                and advisory is None
+            ):
+                retriever = StructuralRetriever(
+                    snapshot, model=self.model, branch_query=self.branch_query, record_layout_question=query
+                )
+            else:
+                retriever = StructuralRetriever(snapshot, model=self.model, branch_query=self.branch_query)
         try:
             chunks, _ = retriever.retrieve(actual_query, [str(v) for v in scope.version_ids])
         except NavigationCapacityUnavailable as exc:
@@ -249,6 +259,7 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     snapshot = result.snapshot
     from citeweave.evidence_selection import rule_extension_capacity_decision
     from citeweave.navigation_crossrefs import REVISION, dependency_envelope, verify_dependencies
+    from citeweave.paired_record_layout import layout_receipt, verify_layout
     from citeweave.settings import settings
 
     extension = settings().structural_navigation_capacity == "rule-extension-v1" and [
@@ -256,7 +267,11 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     ] == [rule_extension_capacity_decision()]
     anchor_limit = 12 if extension else 8
     dependencies = [d for d in result.evidence_pack.decisions if d.get("reason") == REVISION]
-    dependency_children = (
+    try:
+        layout = layout_receipt(result.evidence_pack, snapshot)
+    except (TypeError, KeyError, ValueError):
+        raise CoreConflict("documentary_paired_record_layout_source_conflict") from None
+    additional_children = (
         dependencies[0]["acquisition"]["dependency_child_ids"] if len(dependencies) == 1 else []
     )
     base_anchors = (
@@ -264,6 +279,11 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
         if len(dependencies) == 1
         else result.evidence_pack.seed_child_ids
     )
+    if layout:
+        if dependencies or extension or not settings().structural_paired_record_layout:
+            raise CoreConflict("documentary_paired_record_layout_source_conflict")
+        base_anchors = layout["base_seed_child_ids"]
+        additional_children = [s.seed_child_id for s in result.evidence_pack.spans[layout["base_count"] :]]
     scope = context.request.scope
     if (
         snapshot.workspace_id != str(workspace)
@@ -273,7 +293,7 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
         or len(result.evidence_pack.spans)
         > (dependency_envelope()["combined_atom_limit"] if dependencies else 96)
         or len(base_anchors) > anchor_limit
-        or result.evidence_pack.seed_child_ids != list(dict.fromkeys(base_anchors + dependency_children))
+        or result.evidence_pack.seed_child_ids != list(dict.fromkeys(base_anchors + additional_children))
         or (
             len(base_anchors) > 6
             and not any(
@@ -336,6 +356,11 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     # Verify lineage against the same immutable artifact, without selecting or
     # reranking again. Pack contents cannot point to an unrelated frozen span.
     children = repository.children(set(result.evidence_pack.seed_child_ids))
+    try:
+        if layout:
+            verify_layout(decision.selected_query, repository, result.evidence_pack, layout, children)
+    except (TypeError, KeyError, ValueError):
+        raise CoreConflict("documentary_paired_record_layout_source_conflict") from None
     from citeweave.fallback_markdown_opening import markdown_opening_receipt, verify_markdown_opening
     from citeweave.fallback_paragraph import (
         BRANCH_REVISION,

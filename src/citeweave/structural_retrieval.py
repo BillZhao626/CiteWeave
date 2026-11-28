@@ -128,6 +128,7 @@ class StructuralRetriever:
         parent_expansion=True,
         capture_selection=False,
         rerank_pool_size=None,
+        record_layout_question=None,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.model = model or ModelGateway()
@@ -138,6 +139,7 @@ class StructuralRetriever:
         self.binding_remaining = 2.0
         self.parent_expansion = parent_expansion
         self.capture_selection = capture_selection
+        self.record_layout_question = record_layout_question
         self.selection_inputs = None
         self.rerank_pool_size = (
             settings().structural_rerank_pool_size if rerank_pool_size is None else rerank_pool_size
@@ -321,7 +323,7 @@ class StructuralRetriever:
                 )
             binding_started = time.monotonic()
             with (
-                bounded_stage(binding_seconds - binding_spent),
+                bounded_stage(binding_seconds - binding_spent) as binding_deadline,
                 stage(
                     "structural_evidence_pack",
                     binding_budget_ms=binding_seconds * 1000,
@@ -357,6 +359,33 @@ class StructuralRetriever:
                         self.pack, chunks = append_markdown_opening(
                             self.pack, chunks, children, atoms, ContextTokenizer(self.model)
                         )
+                    except (GatewayError, TimeoutError) as exc:
+                        if isinstance(exc, GatewayError) and exc.code not in TRANSIENT:
+                            raise
+                if (
+                    self.record_layout_question is not None
+                    and binding_deadline - time.monotonic() > 0.9
+                    and ordered
+                    and len(self.snapshot.bindings) == 2
+                ):
+                    from citeweave.paired_record_layout import append_paired_record_layout
+
+                    base_pack = self.pack
+                    try:
+                        # Optional extra proof has its own smaller deadline. A miss
+                        # leaves the original source selection available to Generation.
+                        with bounded_stage(0.8):
+                            extended, extended_chunks = append_paired_record_layout(
+                                base_pack,
+                                chunks,
+                                self.record_layout_question,
+                                self.repository,
+                                ordered,
+                                children,
+                                atoms,
+                                ContextTokenizer(self.model),
+                            )
+                        self.pack, chunks = extended, extended_chunks
                     except (GatewayError, TimeoutError) as exc:
                         if isinstance(exc, GatewayError) and exc.code not in TRANSIENT:
                             raise

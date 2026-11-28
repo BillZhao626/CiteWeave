@@ -129,6 +129,7 @@ class NavigationRetriever:
         source_expressions=False,
         coordinated_page_breaks=False,
         closed_governed_lists=False,
+        external_lists_only=False,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.selection = NavigationSelection.model_validate(selection.model_dump(mode="json"))
@@ -217,6 +218,9 @@ class NavigationRetriever:
         if type(closed_governed_lists) is not bool or (closed_governed_lists and not source_expressions):
             raise ValueError("closed_governed_lists_require_source_expressions")
         self.closed_governed_lists = closed_governed_lists
+        if type(external_lists_only) is not bool or external_lists_only and not linked_rule:
+            raise ValueError("external_list_scope_requires_linked_rule")
+        self.external_lists_only = external_lists_only
         if type(linked_rule) is not bool or (
             linked_rule and not (bibliography_series and closed_governed_lists)
         ):

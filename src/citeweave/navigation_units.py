@@ -14,6 +14,7 @@ SOURCE_LIST_REVISION = "navigation-source-list-units-v1"
 EXPRESSION_REVISION = "navigation-source-expression-units-v1"
 COORDINATED_PAGE_BREAK_REVISION = "navigation-coordinated-page-break-v1"
 CLOSED_GOVERNED_LIST_REVISION = "navigation-closed-governed-list-v1"
+EXTERNAL_LIST_REVISION = "navigation-external-list-closure-v1"
 _DANGLING_COORDINATOR = re.compile(r"\b(?:and|or)$", re.IGNORECASE)
 _UPPERCASE_CONTINUATION = re.compile(r"^[A-Z]{2,}(?:[ \t]+[a-z])")
 
@@ -194,6 +195,7 @@ def route_units(
     source_expressions=False,
     coordinated_page_breaks=False,
     closed_governed_lists=False,
+    external_lists_only=False,
 ):
     """Expand only paragraphs intersecting actual recalled children, at most20.
 
@@ -212,6 +214,8 @@ def route_units(
         raise ValueError("explicit_coordinated_page_breaks")
     if type(closed_governed_lists) is not bool or (closed_governed_lists and not source_expressions):
         raise ValueError("closed_governed_lists_require_source_expressions")
+    if type(external_lists_only) is not bool or external_lists_only and not closed_governed_lists:
+        raise ValueError("external_list_scope_requires_list_closure")
     expression_boundaries = set()
     expression_proofs_by_group = {}
     list_boundaries = set()
@@ -241,7 +245,9 @@ def route_units(
             if closed_governed_lists and parents[parent_id]:
                 from citeweave.navigation_rule_groups import closed_unpunctuated_lists
 
-                parents[parent_id], closures = closed_unpunctuated_lists(parents[parent_id], atoms)
+                parents[parent_id], closures = closed_unpunctuated_lists(
+                    parents[parent_id], atoms, external_only=external_lists_only
+                )
                 list_boundaries.update(closures)
             # Physical exclusion is not a corrupt expression membership. The
             # complete-membership guard still applies to every admitted parent.

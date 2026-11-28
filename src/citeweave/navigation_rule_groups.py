@@ -78,7 +78,7 @@ def _same_page_list_geometry(intro, items, end, following):
     )
 
 
-def closed_unpunctuated_lists(groups, atoms):
+def closed_unpunctuated_lists(groups, atoms, *, external_only=False):
     """Keep colon-governed bullets with an observable transition to body prose."""
     result, closed = [], set()
     i = 0
@@ -105,8 +105,15 @@ def closed_unpunctuated_lists(groups, atoms):
             )
         ):
             combined = [eid for g in groups[i:end] for eid in g]
-            result.append(combined)
-            closed.add(tuple(combined))
+            from citeweave.navigation_crossrefs import has_external_section_references
+
+            if not external_only or has_external_section_references(
+                "\n".join(atoms[e].text for e in combined)
+            ):
+                result.append(combined)
+                closed.add(tuple(combined))
+            else:
+                result.extend(groups[i:end])
             i = end
         else:
             result.append(intro)

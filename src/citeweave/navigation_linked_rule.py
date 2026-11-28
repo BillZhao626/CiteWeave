@@ -7,24 +7,20 @@ from citeweave.model_client import GatewayError
 from citeweave.navigation_crossrefs import (
     LINKED_RULE_PROFILE,
     OMISSION_REVISION,
-    REFERENCE,
     DependencyBudgetRejected,
     _install_dependency_pack,
     _read,
     acquire_dependencies,
     dependency_envelope,
+    has_external_section_references,
 )
 from citeweave.navigation_units import (
     CLOSED_GOVERNED_LIST_REVISION,
     COORDINATED_PAGE_BREAK_REVISION,
+    EXTERNAL_LIST_REVISION,
     route_units,
 )
 from citeweave.reliability import error_category
-
-
-def _has_external_references(unit):
-    matches = list(REFERENCE.finditer(unit["text"]))
-    return bool(matches) and all(match[2] for match in matches)
 
 
 def focused_linked_rule(model, observation, eligible, counts):
@@ -35,7 +31,7 @@ def focused_linked_rule(model, observation, eligible, counts):
         for u in eligible
         if u.get("boundary_validation") == CLOSED_GOVERNED_LIST_REVISION
         and u["anchor_child_id"] in allowed
-        and _has_external_references(u)
+        and has_external_section_references(u["text"])
     }
     if not origins:
         return []
@@ -157,6 +153,7 @@ def verify_linked_origin(repository, pack, atoms, units, expected, actual):
         source_expressions=True,
         closed_governed_lists=True,
         coordinated_page_breaks=any(d["reason"] == COORDINATED_PAGE_BREAK_REVISION for d in pack.decisions),
+        external_lists_only=any(d.get("reason") == EXTERNAL_LIST_REVISION for d in pack.decisions),
     )
     if not any(
         candidate["unit_id"] == uid and candidate.get("boundary_validation") == CLOSED_GOVERNED_LIST_REVISION

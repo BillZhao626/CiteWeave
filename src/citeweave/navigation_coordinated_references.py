@@ -20,6 +20,7 @@ from citeweave.navigation_crossrefs import (
 from citeweave.navigation_units import (
     CLOSED_GOVERNED_LIST_REVISION,
     COORDINATED_PAGE_BREAK_REVISION,
+    EXTERNAL_LIST_REVISION,
     route_units,
 )
 
@@ -209,6 +210,7 @@ def verify_coordinated_reference(repository, selection, pack, atoms, receipt):
             d.get("reason") == COORDINATED_PAGE_BREAK_REVISION for d in pack.decisions
         ),
         closed_governed_lists=any(d.get("reason") == CLOSED_GOVERNED_LIST_REVISION for d in pack.decisions),
+        external_lists_only=any(d.get("reason") == EXTERNAL_LIST_REVISION for d in pack.decisions),
     )
     if not any(
         u["unit_id"] == unit_id and u["evidence_ids"] == unit["evidence_ids"] and u["text"] == unit["text"]

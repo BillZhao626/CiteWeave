@@ -120,6 +120,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         CLOSED_GOVERNED_LIST_REVISION,
         COORDINATED_PAGE_BREAK_REVISION,
         EXPRESSION_REVISION,
+        EXTERNAL_LIST_REVISION,
     )
     from citeweave.settings import settings
     from citeweave.source_option_aliases import option_alias_receipt
@@ -211,6 +212,15 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         or closed_lists != [dict(reason=CLOSED_GOVERNED_LIST_REVISION)]
     ):
         raise CoreConflict("documentary_closed_governed_lists_not_enabled")
+    external_lists = [d for d in pack.decisions if d.get("reason") == EXTERNAL_LIST_REVISION]
+    if external_lists and (
+        not settings().structural_navigation_external_lists_only
+        or not settings().structural_navigation_linked_rule
+        or not expressions
+        or not closed_lists
+        or external_lists != [dict(reason=EXTERNAL_LIST_REVISION)]
+    ):
+        raise CoreConflict("documentary_external_lists_not_enabled")
     capacity = [d for d in pack.decisions if d.get("reason") == "navigation_pack_capacity_v1"]
     try:
         adjacent = condition_receipt(pack)

@@ -34,6 +34,11 @@ RFC_ENTRY = re.compile(r'"([^"\n]+)"\s*,\s*RFC\s+(\d+)\b', re.S)
 RFC_SERIES_ENTRY = re.compile(r'"([^"\n]+)"\s*,\s*(?:(?:STD|BCP|FYI)\s+[0-9]+\s*,\s*)?RFC\s+(\d+)\b')
 
 
+def has_external_section_references(text):
+    matches = list(REFERENCE.finditer(text))
+    return bool(matches) and all(match[2] for match in matches)
+
+
 class DependencyBudgetRejected(ValueError):
     """A complete optional read does not fit; never an identity/scope failure."""
 

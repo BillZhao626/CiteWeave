@@ -13,6 +13,7 @@ from citeweave.model_client import GatewayError
 from citeweave.navigation_units import (
     CLOSED_GOVERNED_LIST_REVISION,
     COORDINATED_PAGE_BREAK_REVISION,
+    EXTERNAL_LIST_REVISION,
     route_units,
 )
 from citeweave.query_evidence import PackSpan
@@ -315,6 +316,7 @@ def verify_condition(repository, pack, receipt):
             d.get("reason") == COORDINATED_PAGE_BREAK_REVISION for d in pack.decisions
         ),
         closed_governed_lists=any(d.get("reason") == CLOSED_GOVERNED_LIST_REVISION for d in pack.decisions),
+        external_lists_only=any(d.get("reason") == EXTERNAL_LIST_REVISION for d in pack.decisions),
     )
     units = {u["unit_id"]: u for u in offered}
     before, after = units[origin["unit_id"]], units[receipt["condition_unit_id"]]

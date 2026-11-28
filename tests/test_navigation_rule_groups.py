@@ -137,6 +137,27 @@ def test_unpunctuated_governed_list_needs_physical_transition(change):
         assert unit["boundary_validation"] == "navigation-closed-governed-list-v1"
 
 
+@pytest.mark.parametrize("reference", ["Section 2.3", "Section 2.3 of [PEER]"])
+def test_external_list_scope_keeps_local_fragments_and_closes_linked_lists(reference):
+    child, atoms = navigation_source(
+        [
+            "A request has these properties:",
+            f"• a registered method (see {reference})",
+            "• no payload",
+            "Use a separate path.",
+        ]
+    )
+    args = (["actual-child"], {"actual-child": child}, atoms)
+    kwargs = dict(conjunct_lists=True, source_expressions=True)
+    scoped, _ = route_units(*args, closed_governed_lists=True, external_lists_only=True, **kwargs)
+    if reference.endswith("[PEER]"):
+        [unit] = scoped
+        assert unit["evidence_ids"] == ["s0", "s1", "s2"]
+    else:
+        base, _ = route_units(*args, **kwargs)
+        assert scoped == base
+
+
 def test_conjunct_profile_rejects_non_boolean_enablement():
     child, atoms = navigation_source(["Conditions:", "• alpha, and", "• beta."])
     for value in (1, "true", None):

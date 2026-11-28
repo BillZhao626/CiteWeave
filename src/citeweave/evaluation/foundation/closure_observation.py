@@ -102,6 +102,13 @@ def verify_closure_trace(raw):
                 from citeweave.agent_closure import MARKER
 
                 shown = json.loads(body["messages"][-1]["content"][len(MARKER) :])
+                if shown.get("wire_revision") == "working-set-table-v3" and (
+                    not working["final_phase"]
+                    or body["tool_choice"] != "none"
+                    or working.get("observed_superset_fit", {}).get("final_locator_projection")
+                    != "closed-locator-receipts-v1"
+                ):
+                    raise ValueError("closure_final_locator_authority")
                 shown = expand_working_set(shown, projection)
                 selection = projection.get("selection_revision")
                 tools.read_first_working_set = selection == "read-first-ordered-groups-v1"

@@ -170,3 +170,43 @@ def test_candidate_requires_explicit_profile(monkeypatch):
     assert release_agent_tools({"agent_profile": "bounded-v3"}) is GuidedBoundedClosureTools
     assert not getattr(GuidedBoundedClosureTools, "observed_superset_fit", False)
     assert SupersetBoundedClosureTools.prompt_name == GuidedBoundedClosureTools.prompt_name
+
+
+def test_final_locators_free_room_for_an_entire_observed_read():
+    obj, body, _, _, read = context_fixture()
+    obj.final_phase = True
+    obj.final_locator_projection_revision = "closed-locator-receipts-v1"
+    obj.required_read_groups = lambda: (tuple(row["label"] for row in read),)
+    obj.receipts.insert(
+        0,
+        dict(
+            proposal={},
+            result=dict(
+                call_id="catalogue",
+                tool="list_source_locations",
+                status="OK",
+                data={
+                    "locations": [
+                        {"location_ref": "N" + str(i), "path": "Published locator metadata " * 20}
+                        for i in range(1, 17)
+                    ]
+                },
+            ),
+        ),
+    )
+    obj.tool_revision = "shared-source-acquisition-v8"
+    baseline = obj.working_set(obj.goal, 128, prefer_spans=True, preserve_metadata=True)
+    body["tool_choice"] = "none"
+    proposed, projection, audit = obj.fit_observed_superset(body, baseline, 32000)
+    wire = json.loads(proposed["messages"][-1]["content"][len(MARKER) :])
+    assert len(serialize_request(proposed)) + 2048 <= 32000 - 4096
+    assert audit["final_locator_projection"] == "closed-locator-receipts-v1"
+    assert all(row in projection["evidence"] for row in read)
+    assert "locations" not in wire["receipts"][0]["non_evidence"]
+    assert expand_working_set(wire, projection) == projection
+    wire["receipts"][0]["non_evidence"]["closed_locator_audit"]["count"] -= 1
+    with pytest.raises(ValueError, match="working_set_closed_locator_identity"):
+        expand_working_set(wire, projection)
+    obj.final_phase = False
+    proposed, selected, audit = obj.fit_observed_superset(body, baseline, 32000)
+    assert proposed is body and selected is baseline and not audit["added_labels"]

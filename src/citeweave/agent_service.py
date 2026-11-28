@@ -209,6 +209,8 @@ class AgentService:
                         self.configuration["working_set_selection"] = "read-first-ordered-groups-v1"
                     if getattr(tools_factory, "observed_superset_fit", False):
                         self.configuration["working_set_fit"] = "observed-superset-wire-fit-v1"
+                    if final_projection := getattr(tools_factory, "final_locator_projection_revision", None):
+                        self.configuration["final_locator_projection"] = final_projection
 
         if self.review_authorization is not None:
             from citeweave.grounded_answer_review import review_revision

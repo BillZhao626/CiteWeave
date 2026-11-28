@@ -45,7 +45,7 @@ def affirmative_quote_claim(text, pattern=r"逐字|verbatim|精确引文|原文�
     )
 
 
-def compact_working_set(value, *, recovery=False):
+def compact_working_set(value, *, recovery=False, closed_locators=False):
     """Reversible table and repeated audit-reference encoding; exact quotes unchanged."""
     data = json.loads(
         compact_observation(
@@ -102,10 +102,44 @@ def compact_working_set(value, *, recovery=False):
         result.update(
             wire_revision="working-set-table-v2", derived_fields={"quote_sha256": "sha256:utf8-exact-quote"}
         )
+    if closed_locators:
+        if not recovery:
+            raise ValueError("working_set_closed_locator_contract")
+        for receipt in result["receipts"]:
+            metadata = receipt["non_evidence"]
+            if receipt["tool"] == "list_source_locations" and "locations" in metadata:
+                metadata["closed_locator_audit"] = dict(
+                    count=len(metadata.pop("locations")), result_sha256=receipt["result_sha256"]
+                )
+        result["wire_revision"] = "working-set-table-v3"
     return result
 
 
 def expand_working_set(value, audit):
+    if value.get("wire_revision") == "working-set-table-v3":
+        value = copy.deepcopy(value)
+        if len(value["receipts"]) != len(audit["receipts"]):
+            raise ValueError("working_set_closed_locator_identity")
+        for receipt, expected in zip(value["receipts"], audit["receipts"], strict=True):
+            metadata = receipt["non_evidence"]
+            location_rows = expected["non_evidence"].get("locations")
+            marker = metadata.pop("closed_locator_audit", None)
+            if location_rows is None or expected["tool"] != "list_source_locations":
+                if marker is not None:
+                    raise ValueError("working_set_closed_locator_identity")
+                continue
+            if (
+                receipt["call_id"] != expected["call_id"]
+                or receipt["tool"] != expected["tool"]
+                or receipt["result_sha256"] != expected["result_sha256"]
+                or not isinstance(marker, dict)
+                or type(marker.get("count")) is not int
+                or marker != {"count": len(location_rows), "result_sha256": expected["result_sha256"]}
+                or "locations" in metadata
+            ):
+                raise ValueError("working_set_closed_locator_identity")
+            metadata["locations"] = location_rows
+        value["wire_revision"] = "working-set-table-v2"
     if value.get("wire_revision") == "working-set-table-v2":
         value = copy.deepcopy(value)
         if value.pop("derived_fields", None) != {"quote_sha256": "sha256:utf8-exact-quote"}:
@@ -492,6 +526,33 @@ class ClosureTools(ResearchV2Tools):
 
     def fit_observed_superset(self, body, projection, hard):
         """Try a fuller observed context without evicting any baseline evidence."""
+        body, projection, baseline = self._fit_observed_superset(body, projection, hard)
+        if (
+            getattr(self, "final_locator_projection_revision", None) is None
+            or not self.final_phase
+            or body.get("tool_choice") != "none"
+            or getattr(self, "request_adapter", None)
+            or not any(
+                r["tool"] == "list_source_locations" and r["non_evidence"].get("locations")
+                for r in projection["receipts"]
+            )
+            or not self.required_read_groups()
+        ):
+            return body, projection, baseline
+        proposed, selected, audit = self._fit_observed_superset(body, projection, hard, closed_locators=True)
+        if not audit["added_labels"]:
+            return body, projection, baseline
+        return (
+            proposed,
+            selected,
+            {
+                **baseline,
+                "added_labels": sorted(set(baseline["added_labels"]) | set(audit["added_labels"])),
+                "final_locator_projection": self.final_locator_projection_revision,
+            },
+        )
+
+    def _fit_observed_superset(self, body, projection, hard, *, closed_locators=False):
         baseline = {row["label"]: row for row in projection["evidence"]}
         baseline_bytes = len(serialize_request(body)) + 2048
         audit = dict(
@@ -501,12 +562,22 @@ class ClosureTools(ResearchV2Tools):
             added_labels=[],
             boundary="Exact observed rows only; retention is not semantic support or completeness",
         )
-        if projection.get("selection_fallback") != "whole-read-groups-if-admitted-v1":
+        whole_reads = projection.get("selection_fallback") == "whole-read-groups-if-admitted-v1"
+        if not whole_reads and not closed_locators:
             return body, projection, audit
+        mandatory_reads = (
+            {label for group in self.required_read_groups() for label in group} if closed_locators else set()
+        )
+        # A larger context must preserve every original row and the complete
+        # admitted read. The final wire budget, not an estimate, decides.
         for allowance in range(hard - 13000, 1999, -1000):
             candidate = self.working_set(self.goal, allowance, prefer_spans=True, preserve_metadata=True)
             rows = {row["label"]: row for row in candidate["evidence"]}
-            if not baseline.keys() < rows.keys() or any(rows[k] != v for k, v in baseline.items()):
+            if (
+                not baseline.keys() < rows.keys()
+                or not mandatory_reads <= rows.keys()
+                or any(rows[k] != v for k, v in baseline.items())
+            ):
                 continue
             proposed = {
                 **body,
@@ -517,7 +588,9 @@ class ClosureTools(ResearchV2Tools):
                         content=MARKER
                         + json.dumps(
                             compact_working_set(
-                                candidate, recovery=getattr(self, "recovery_working_set", False)
+                                candidate,
+                                recovery=getattr(self, "recovery_working_set", False),
+                                closed_locators=closed_locators,
                             ),
                             ensure_ascii=False,
                             separators=(",", ":"),

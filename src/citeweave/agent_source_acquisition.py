@@ -441,3 +441,9 @@ class SourceAcquisitionTools(RequiredEvidenceClosureTools):
         return self.retriever.retrieve(
             self.workspace, self.search_scope(args), args.query, navigation=selection
         )
+
+
+class FinalLocatorReceiptTools(SourceAcquisitionTools):
+    """Opt-in final wire compaction after native acquisition has closed."""
+
+    final_locator_projection_revision = "closed-locator-receipts-v1"

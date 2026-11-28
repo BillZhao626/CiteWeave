@@ -8,6 +8,7 @@ from citeweave.conversation_evidence import CurrentEvidence, assemble, make_resu
 from citeweave.db import transaction
 from citeweave.domain import VersionRow
 from citeweave.navigation_retrieval import NavigationCapacityUnavailable, NavigationRetriever
+from citeweave.retrieval_planning import flat_outline, retired_topic_search
 from citeweave.schemas import QueryCreate
 from citeweave.source_metadata import normalize_source_metadata
 from citeweave.structural_repository import StructuralRepository, capture
@@ -85,6 +86,19 @@ class StructuralEvidenceRetriever:
                 raise CoreConflict("navigation_snapshot_conflict")
             advisory, navigation = navigation, None
             actual_query, plan = query, None
+        projection = None
+        if settings().structural_retired_topic_projection and plan is None and flat_outline(navigation):
+            projection = retired_topic_search(query)
+            if projection is not None:
+                catalogue = navigation.catalogue
+                if (
+                    catalogue.scope != scope
+                    or str(catalogue.workspace_id) != snapshot.workspace_id
+                    or catalogue.bindings != tuple(snapshot.bindings)
+                ):
+                    raise CoreConflict("retired_topic_search_identity")
+                actual_query = projection.projected_query
+                snapshot = snapshot.model_copy(update={"query_tokens": self.model.query_tokens(actual_query)})
         retriever: StructuralRetriever | NavigationRetriever
         if navigation is not None and navigation.routes:
             if not settings().structural_navigation_query:
@@ -164,6 +178,8 @@ class StructuralEvidenceRetriever:
                     ]
                 )
             )
+        if projection is not None:
+            retriever.pack.decisions.append(projection.model_dump(mode="json"))
         return CurrentEvidence(
             snapshot=snapshot,
             pack=retriever.pack,

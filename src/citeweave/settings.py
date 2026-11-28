@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     structural_native_parent_completion: bool = False
     structural_native_source_identity: bool = False
     structural_lexical_query: bool = False
+    structural_retired_topic_projection: bool = False
     structural_navigation_query: bool = False
     structural_navigation_units: bool = False
     structural_navigation_conjunct_lists: bool = False

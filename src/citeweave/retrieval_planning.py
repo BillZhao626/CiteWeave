@@ -1,5 +1,6 @@
 """Bounded lexical query metadata; never documentary or intent authority."""
 
+import re
 from typing import Literal
 
 from pydantic import Field
@@ -28,6 +29,51 @@ class NativeOriginalQueryRecall(DurableDTO):
     source_scope_changed: Literal[False] = False
 
 
+class RetiredTopicSearch(DurableDTO):
+    reason: Literal["retired_topic_search_v1"] = "retired_topic_search_v1"
+    original_query: str
+    projected_query: str
+    withdrawn_start: int = Field(ge=0)
+    withdrawn_end: int = Field(gt=0)
+
+
+_WITHDRAWN_TOPIC = re.compile(
+    r"^(?:更正[：:][ \t]*(?:这次|现在)?(?:只)?关注[^\r\n。；！？,，:：<>`\"“”]{2,70}?"
+    r"(?P<zh>而非[ \t]+(?P<zh_topic>[A-Za-z0-9][A-Za-z0-9_.-]{0,39}))(?=[ \t]*[。；])"
+    r"|Correction:[ \t]*(?:(?:now|only)[ \t]+)?focus on [^\r\n.!?;,:<>`\"“”]{2,70}?"
+    r"(?P<en>[ \t]+rather than[ \t]+(?P<en_topic>[A-Za-z0-9][A-Za-z0-9_.-]{0,39}?))"
+    r"(?=[ \t]*[.;](?:[ \t]|$)))",
+    re.IGNORECASE,
+)
+
+
+def retired_topic_search(query: str) -> RetiredTopicSearch | None:
+    """Drop the explicitly withdrawn topic delimiter from the search copy only."""
+    if "\n" in query or "\r" in query:
+        return None
+    match = _WITHDRAWN_TOPIC.match(query)
+    if match is None:
+        return None
+    segment = "zh" if match["zh"] is not None else "en"
+    start, end = match.span(segment)
+    projected = query[:start] + query[end:]
+    topic = re.escape(match[f"{segment}_topic"])
+    if re.search(rf"(?<![A-Za-z0-9_.-]){topic}(?![A-Za-z0-9_.-])", projected, re.IGNORECASE):
+        return None
+    return RetiredTopicSearch(
+        original_query=query, projected_query=projected, withdrawn_start=start, withdrawn_end=end
+    )
+
+
+def flat_outline(selection):
+    return (
+        selection is not None
+        and not selection.routes
+        and not selection.catalogue.nodes
+        and not any(selection.catalogue.omitted.values())
+    )
+
+
 def actual_retrieval_query(decision, pack, *, snapshot=None):
     from citeweave.conversation_interpretation import NavigationInterpretationResult
     from citeweave.navigation_contract import NavigationSelection
@@ -36,6 +82,32 @@ def actual_retrieval_query(decision, pack, *, snapshot=None):
     unavailable = [d for d in pack.decisions if d.get("reason") == "navigation_capacity_original_scope_v1"]
     native = [d for d in pack.decisions if d.get("reason") == "native_original_query_recall_v1"]
     lexical = [d for d in pack.decisions if d.get("reason") == "lexical_query_plan_v1"]
+    projected = [d for d in pack.decisions if d.get("reason") == "retired_topic_search_v1"]
+    if projected:
+        if (
+            len(projected) != 1
+            or routes
+            or unavailable
+            or native
+            or lexical
+            or snapshot is None
+            or not isinstance(decision, NavigationInterpretationResult)
+            or decision.mode != "USE_ORIGINAL"
+            or decision.selected_query != decision.original_question
+            or not flat_outline(decision.navigation)
+        ):
+            raise CoreConflict("retired_topic_search_identity")
+        catalogue = decision.navigation.catalogue
+        expected = retired_topic_search(decision.original_question)
+        if (
+            expected is None
+            or expected.model_dump(mode="json") != projected[0]
+            or catalogue.scope != decision.scope
+            or str(catalogue.workspace_id) != snapshot.workspace_id
+            or catalogue.bindings != tuple(snapshot.bindings)
+        ):
+            raise CoreConflict("retired_topic_search_identity")
+        return expected.projected_query
     if native:
         if (
             len(native) != 1

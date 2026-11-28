@@ -1,4 +1,32 @@
-# CURRENT — R1 adjacent condition evidence (2026-11-28 Beijing)
+# CURRENT — R1 coordinated reference and evidence-use attribution (2026-11-28 Beijing)
+
+On `codex/r1-quality-20261126`, source `2823113` adds a default-off coordinated
+reference appendix. Read the current continuation `STATUS.md`. The original
+PTO context names Initial and Handshake together and prints the first exact
+reference. The candidate binds the adjacent parallel names and the complete
+local origin section within the earlier envelope. Six fixed route pairs
+recover one group, 13/16 to 14/16. PTO adds 26 original atoms, 2253→3464 BGE
+proxy tokens. Five controls keep exact contexts. PostgreSQL validates the real
+source memberships and rejects an altered title identity.
+
+Fixed actual Generation improves from 2/3 to 3/3 and Strict 0/1 to 1/1 under
+autonomous review. Natural live arms selected different routes and both
+acquired all nine lifecycle atoms through ordinary references. Neither used
+the new appendix. Both reached Final with 2/3 required. Off omits recovery
+state and in-flight accounting. On cites the right original yet says
+not-in-flight bytes. The live root is evidence use and wording. Keep the
+fixture with both exact responses and cited spans for the next validation
+cycle. Browser authenticated refresh and original highlights pass for E79
+on RFC9001 page 19 and E94 on RFC9002 page 17.
+
+Backend gates 3064 passed, two skipped, 556 integration excluded. Frontend
+gates 104 passed and build. Six fresh calls completed; cumulative 329/500,
+CNY 9.820206 conservative risk, original four UNKNOWN unchanged. Frozen RFC
+16/32, transfer 34/40, Human and Test outstanding, HOLD_DEV and NO_GO.
+
+---
+
+# Previous — R1 adjacent condition evidence (2026-11-28 Beijing)
 
 Branch `codex/r1-quality-20261126`. Current development candidate `862db7b`
 adds default-off completion of a selected permission's adjacent obligation.

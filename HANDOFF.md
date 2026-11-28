@@ -1,4 +1,40 @@
-# CURRENT — R1 adjacent evidence and RISC-V transfer (2026-11-28 Beijing)
+# CURRENT — R1 composition and OpenTitan transfer (2026-11-29 Beijing)
+
+Continue on `codex/r1-quality-20261126`. Read the latest STATUS and
+`r1-composed-quality-custody-01.json` in
+`.runtime/r1-quality-20261126/continuation-20261127`. The append-only R1 ledger
+contains 79 rows and the current Evaluation Core has 42 batches and 83 details.
+
+The 17-case RFC baseline and full composition score 29/50 and 35/50 complete
+Pack groups on the same frozen routes. All 402 historical cites are available
+in the baseline and 391 in the full composition. Disabling coordinated page
+rewrites recovers five of those cites with 34/50 complete groups. Both
+compositions lose six previous 0-RTT references. Preserve both development
+profiles and audit this interaction before adoption. Exact archived Generation
+Pack identities exist for 15 composition routes. The RISC-V fallback
+composition gives 5/9 to 7/9 Pack groups, retains 98 cited spans, and reproduces
+three previous model-visible Packs. Literal and source-quota prototypes
+recover zero additional groups and stay outside the product.
+
+The pre-frozen OpenTitan cohort uses three attributed source documents. Both
+arms recorded 4/5 Finals, 3/5 Strict turns and 6/9 necessary aspects in
+autonomous development review. The version question timed out at the existing
+2-second cumulative binding/Pack deadline on both arms, reproduced with exact
+archived Interpreter output. `8acaae9` adds an opt-in 5-second ceiling for
+authorized multi-version structural fallback. The two later developer-exposed
+Runs published actual Finals, with each correctly citing three of eight fields.
+Authenticated browser verified E27 newer and E33 older. Raw original source
+8/9 indexed groups, 7/9 at full rerank and 4/9 in fixed Packs. Improve source-
+and clause-level selection using the actual ranked misses, then test a fresh
+family. Formal Claim Support, Human and independent Test remain outstanding.
+
+405 cumulative reservations, 398 complete, four historical UNKNOWN and three
+known not sent, with CNY 11.979060 risk under the CNY 100 hard cap. Historical
+RFC 16/32 and 64/93, software transfer 34/40, frozen `05f1cbd`, HOLD_DEV and
+NO_GO retain their identities. Backend 3114 pass, two skip, 556 integration
+excluded. Frontend lint, typecheck, 104 tests and build passed on the same UI.
+
+## Historical — R1 adjacent evidence and RISC-V transfer (2026-11-28 Beijing)
 
 Continue on `codex/r1-quality-20261126`. Read the new sections in
 `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md`, the append-only

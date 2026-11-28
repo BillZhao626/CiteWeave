@@ -118,6 +118,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         EXPRESSION_REVISION,
     )
     from citeweave.settings import settings
+    from citeweave.source_option_aliases import option_alias_receipt
 
     frontmatter = [d for d in pack.decisions if d.get("reason") == "native_frontmatter_read_v1"]
     if frontmatter:
@@ -145,6 +146,12 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
             anchors.append(anchor)
 
     final_token_limit, serialized_limit = 2048, 6400
+    try:
+        option_aliases = option_alias_receipt(pack, snapshot)
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_option_alias_invalid") from None
+    if option_aliases and not settings().structural_source_option_aliases:
+        raise CoreConflict("documentary_option_alias_not_enabled")
     try:
         opening = markdown_opening_receipt(pack)
     except (KeyError, TypeError, ValueError):

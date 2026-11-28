@@ -83,6 +83,19 @@ def actual_retrieval_query(decision, pack, *, snapshot=None):
     native = [d for d in pack.decisions if d.get("reason") == "native_original_query_recall_v1"]
     lexical = [d for d in pack.decisions if d.get("reason") == "lexical_query_plan_v1"]
     projected = [d for d in pack.decisions if d.get("reason") == "retired_topic_search_v1"]
+    aliases = [d for d in pack.decisions if d.get("reason") == "source-option-aliases-v1"]
+    if aliases:
+        from citeweave.source_option_aliases import option_alias_receipt
+
+        if routes or unavailable or native or lexical or projected or snapshot is None:
+            raise CoreConflict("source_option_alias_conflict")
+        try:
+            alias = option_alias_receipt(pack, snapshot)
+        except (KeyError, TypeError, ValueError):
+            raise CoreConflict("source_option_alias_identity") from None
+        if alias.original_query != decision.selected_query:
+            raise CoreConflict("source_option_alias_identity")
+        return alias.projected_query
     if projected:
         if (
             len(projected) != 1

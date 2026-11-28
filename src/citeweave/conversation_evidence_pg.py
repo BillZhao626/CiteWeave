@@ -7,12 +7,14 @@ from citeweave.conversation_contract import CoreConflict
 from citeweave.conversation_evidence import CurrentEvidence, assemble, make_result
 from citeweave.db import transaction
 from citeweave.domain import VersionRow
+from citeweave.model_client import GatewayError
 from citeweave.navigation_retrieval import NavigationCapacityUnavailable, NavigationRetriever
 from citeweave.retrieval_planning import flat_outline, retired_topic_search
 from citeweave.schemas import QueryCreate
 from citeweave.source_metadata import normalize_source_metadata
 from citeweave.structural_repository import StructuralRepository, capture
-from citeweave.structural_retrieval import StructuralRetriever, qdrant_branch
+from citeweave.structural_retrieval import TRANSIENT, StructuralRetriever, qdrant_branch
+from citeweave.trace import bounded_stage, stage
 
 
 class StructuralEvidenceRetriever:
@@ -160,6 +162,16 @@ class StructuralEvidenceRetriever:
             )
         if retriever.pack is None:
             raise CoreConflict("structural_evidence_pack_required")
+        if (
+            settings().structural_source_option_aliases
+            and plan is None
+            and projection is None
+            and advisory is None
+            and (navigation is None or flat_outline(navigation))
+        ):
+            retriever, snapshot, chunks = self._resolve_missing_options(
+                workspace, scope, query, retriever, chunks
+            )
         if advisory is not None:
             from citeweave.retrieval_planning import NativeOriginalQueryRecall
 
@@ -185,6 +197,48 @@ class StructuralEvidenceRetriever:
             pack=retriever.pack,
             citations=tuple(citation_for(c, f"E{i}") for i, c in enumerate(chunks, 1)),
         )
+
+    def _resolve_missing_options(self, workspace, scope, query, baseline, chunks):
+        from citeweave.conversations import _scope
+        from citeweave.fallback_markdown_opening import markdown_opening_receipt
+        from citeweave.source_option_aliases import requested_short_options, source_option_projection
+
+        snapshot = baseline.snapshot
+        original = baseline, snapshot, chunks
+        if (
+            baseline.pack.degraded
+            or markdown_opening_receipt(baseline.pack)
+            or not requested_short_options(query)
+        ):
+            return original
+        with transaction() as db:
+            _scope(db, workspace, scope, current=True)
+            plan = source_option_projection(db, snapshot, query)
+        if plan is None:
+            return original
+        required = {str(a.evidence_id) for a in plan.aliases}
+        if required & {s.evidence_id for s in baseline.pack.spans}:
+            return original
+        try:
+            with bounded_stage(12), stage("scoped_source_option_alias_retrieval"):
+                projected = snapshot.model_copy(
+                    update={"query_tokens": self.model.query_tokens(plan.projected_query)}
+                )
+                candidate = StructuralRetriever(projected, model=self.model, branch_query=self.branch_query)
+                result, _ = candidate.retrieve(plan.projected_query, [str(v) for v in scope.version_ids])
+        except (GatewayError, TimeoutError) as exc:
+            if isinstance(exc, GatewayError) and exc.code not in TRANSIENT | {"model_http_422"}:
+                raise
+            return original
+        if (
+            not candidate.pack
+            or candidate.pack.degraded
+            or not required <= {s.evidence_id for s in candidate.pack.spans}
+            or markdown_opening_receipt(candidate.pack)
+        ):
+            return original
+        candidate.pack.decisions.append(plan.model_dump(mode="json"))
+        return candidate, projected, result
 
 
 def validate_durable_result(db, workspace, run_id, context, decision, result):
@@ -251,6 +305,14 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     repository = StructuralRepository(snapshot, session=db)
     repository.builds()
     atoms = repository.atoms({s.evidence_id for s in result.evidence_pack.spans})
+    from citeweave.source_option_aliases import option_alias_receipt, source_option_projection
+
+    try:
+        alias = option_alias_receipt(result.evidence_pack, snapshot)
+        if alias and alias != source_option_projection(db, snapshot, decision.selected_query):
+            raise ValueError("documentary_option_alias_source_identity")
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_option_alias_source_conflict") from None
     try:
         verify_dependencies(repository, result.evidence_pack, dict(atoms))
     except (KeyError, TypeError, ValueError):

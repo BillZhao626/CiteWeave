@@ -1,4 +1,35 @@
-# CURRENT — R1 Agent source attribution and exact FIN acquisition (2026-11-28 Beijing)
+# CURRENT — R1 local advisory review and Hyperfine retrieval (2026-11-28 Beijing)
+
+On `codex/r1-quality-20261126`, `74505b9` binds local advisory edits to an
+exact paragraph, draft excerpt and observed sources. Six actual broad and
+four focused calls repair 0/4 and 0/3 known defects. Broad GOAWAY review
+reverses the correct sending party. Focused review keeps GOAWAY unchanged
+and still misses all three defects. Four authored reference repairs and
+two KEEP controls prove byte-bound composition. Reject adoption and retain
+all outputs for evaluation.
+
+Hyperfine Markdown table evidence is inside Dense and outside the selected
+baseline Pack. Same-source pinned reruns give Dense rank 8→4, BM25 outside
+Top40→2, RRF 28→3 and BGE 24→3 under the actual document-option hint. The
+generic English control reaches fifth and remains outside the Pack. The
+literal option arm retains all four historic citations and declines from
+1,589 to 1,137 BGE proxy tokens. Pinning the same question and scope with
+that actual Pack yields `paid-0372` with table output correctly grounded,
+necessary 1/2→2/2 and development Strict 0/1→1/1. Input 1,557→1,254 and
+eleven exact citations. This is a developer-directed fixed result. The
+candidate still needs autonomous hinting and product Final verification.
+
+`paid-0371` ended before dispatch in the older rights lookup and is
+KNOWN_NOT_SENT. Corrected continuation uses the established licensed
+repaired-corpus transport with the verified notice. Core 18 batches and
+41 details. Backend 3,098 pass, 2 skip, 556 integration excluded. Frontend
+104 pass and build. Ledger 372/500, CNY10.947122 risk including the new
+known-unsent reservation, with four historic UNKNOWN. See `STATUS.md`
+and `source-bound-local-edits-custody.json`. Frozen 05f1cbd, opt-in
+9c08a5c, formal Human, Claim Support, independent Test, HOLD_DEV and NO_GO
+retain their established status.
+
+## Historical — R1 Agent source attribution and exact FIN acquisition (2026-11-28 Beijing)
 
 On `codex/r1-quality-20261126`, the opt-in `e20a199` experiment kept the
 same six tool results and 67 exact final rows. The one new matched final

@@ -1,4 +1,32 @@
-# CURRENT — R1 retired-topic search and paired product result (2026-11-28 Beijing)
+# CURRENT — R1 Agent multi-source evidence and generation (2026-11-28 Beijing)
+
+On `codex/r1-quality-20261126`, `1a1f0dd` compacts closed Agent locator
+receipts, and `9c08a5c` adds separately enabled coordinate projection for
+whole reads across PDF sources. The raw receipts bind all exact spans and
+IDs. The candidate retains every baseline row under the original wire budget.
+Read `STATUS.md` and `agent-joint-pdf-custody.json` in the R1 continuation.
+
+The first real fixed CONNECT pair preserves 47 already-read HTTP/3 spans
+from a baseline with zero visible rows. Final 0→1, AI operational 0/4→4/4
+and frozen groups 0/4→3/4. The second matched pair uses six identical real
+tool results and an independently declared TCP need supplied by development.
+Visible rows grow 20→67 under 27,904 bytes, with +381 actual input tokens.
+Both produce Finals. The candidate addresses all four HTTP/3 rules and
+paraphrases the correct TCP CLOSE meaning with no TCP citation. Exact
+citations shift from five TCP references to 25 HTTP/3 references. Frozen
+page 30 remains out of context, and the offered N42 node and subtree exceed
+the whole-read atom guard. Page 48 is a verified auxiliary original. Strict
+remains zero under both assessment criteria. Browser refreshed both Finals
+and confirmed the original PDF hashes and highlights for each arm's cited
+source. The existing Evaluation Core has 12 batches and 30 details.
+
+Backend 3,091 pass, two skip, 556 integration excluded. Frontend 104 pass
+and build. Shared ledger 358/500 and CNY10.638006 risk, with four original
+Provider UNKNOWN. Frozen `05f1cbd`, historical RFC and transfer outcomes,
+formal Human, Claim Support, independent Test, HOLD_DEV and NO_GO retain
+their established status.
+
+## Historical — R1 retired-topic search and paired product result (2026-11-28 Beijing)
 
 On `codex/r1-quality-20261126`, `eda13a0` adds a default-off search projection
 for an explicit correction in an independent question with no published

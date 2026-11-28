@@ -13,6 +13,11 @@ from citeweave.agent_closure import (
     validate_closure,
 )
 from citeweave.agent_contract import AgentView, ToolResult
+from citeweave.agent_required_evidence import (
+    FINAL_ATTRIBUTION_INSTRUCTION,
+    final_source_attribution_receipt,
+    has_multiple_complete_source_reads,
+)
 from citeweave.agent_research import EvidenceReuse
 from citeweave.agent_tools import ReadOnlyTools, excerpt
 from citeweave.catalog import fingerprint
@@ -28,6 +33,7 @@ def verify_closure_trace(raw):
     receipts: list[dict] = []
     responses, working, tools, decoder = {}, None, None, EvidenceReuse()
     required, initial_catalogue = None, None
+    source_attribution = False
     for e in view.trace:
         if e["kind"] == "source_catalogue_observed":
             if (
@@ -173,12 +179,16 @@ def verify_closure_trace(raw):
                 expected_coverage = required.coverage(labels)
                 budget = json.loads(body["messages"][2]["content"].split("\n", 1)[1])
                 actual_coverage = dict(budget.get("required_evidence_contract", {}))
-                actual_coverage.pop("instruction", None)
+                source_attribution = actual_coverage.pop("instruction", None) == FINAL_ATTRIBUTION_INSTRUCTION
                 if (
                     actual_coverage != expected_coverage
                     or working.get("required_evidence_coverage") != expected_coverage
                 ):
                     raise ValueError("closure_need_coverage_identity")
+                if source_attribution and (
+                    not working["final_phase"] or not has_multiple_complete_source_reads(expected_coverage)
+                ):
+                    raise ValueError("closure_source_attribution_authority")
             final_format = body.get("response_format") == {"type": "json_object"}
             if isinstance(body.get("response_format"), dict) and "schema" in body["response_format"]:
                 from citeweave.agent_claim_blocks import claim_output_schema
@@ -273,6 +283,10 @@ def verify_closure_trace(raw):
         proof.update(representation or {})
         if required is not None:
             proof["required_evidence_coverage"] = required.coverage(labels)
+            if source_attribution:
+                proof["final_source_attribution"] = final_source_attribution_receipt(
+                    proof["required_evidence_coverage"], [c.label for c in view.citations]
+                )
         if (
             answer != view.final_answer
             or proof != validation["proof"]

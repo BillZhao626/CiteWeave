@@ -213,6 +213,8 @@ class AgentService:
                         self.configuration["final_locator_projection"] = final_projection
                     if pdf_projection := getattr(tools_factory, "final_pdf_read_projection", None):
                         self.configuration["final_pdf_read_projection"] = pdf_projection
+                    if source_attribution := getattr(tools_factory, "final_source_attribution", None):
+                        self.configuration["final_source_attribution"] = source_attribution
 
         if self.review_authorization is not None:
             from citeweave.grounded_answer_review import review_revision

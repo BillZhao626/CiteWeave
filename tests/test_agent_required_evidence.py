@@ -9,7 +9,12 @@ from test_a12_research import citation
 
 from citeweave.agent_closure import GuidedBoundedClosureTools
 from citeweave.agent_contract import AgentRequest, ToolResult
-from citeweave.agent_required_evidence import RequiredEvidenceClosureTools
+from citeweave.agent_required_evidence import (
+    ACQUISITION_INSTRUCTION,
+    FINAL_ATTRIBUTION_INSTRUCTION,
+    RequiredEvidenceClosureTools,
+    final_source_attribution_receipt,
+)
 from citeweave.agent_tools import excerpt
 from citeweave.conversation_contract import Scope
 from citeweave.provider_accounting import serialize_request
@@ -27,6 +32,46 @@ def tools():
 
 def call(name, **args):
     return dict(id=str(uuid4()), type="function", function=dict(name=name, arguments=json.dumps(args)))
+
+
+def test_final_attribution_requires_retained_reads_from_distinct_sources(monkeypatch):
+    obj, _ = tools()
+    obj.final_source_attribution = True
+    needs = [
+        dict(
+            id="N1",
+            document_version_id="first",
+            acquisition_state="READ_RETAINED_NOT_SEMANTICALLY_VERIFIED",
+            actual_read_labels=["E1", "E2"],
+        ),
+        dict(
+            id="N2",
+            document_version_id="second",
+            acquisition_state="READ_RETAINED_NOT_SEMANTICALLY_VERIFIED",
+            actual_read_labels=["E3"],
+        ),
+    ]
+    monkeypatch.setattr(obj, "coverage", lambda labels: {"needs": needs})
+
+    def instruction(final):
+        content = {
+            "required_evidence_contract": {"instruction": ACQUISITION_INSTRUCTION},
+            "final_phase": final,
+        }
+        message = {"role": "user", "content": "BUDGET\n" + json.dumps(content)}
+        updated = obj.required_coverage_message(message, ["E1", "E2", "E3"])
+        return json.loads(updated["content"].split("\n", 1)[1])["required_evidence_contract"]["instruction"]
+
+    assert instruction(True) == FINAL_ATTRIBUTION_INSTRUCTION
+    assert instruction(False) == ACQUISITION_INSTRUCTION
+    proof = final_source_attribution_receipt({"needs": needs}, ["E1", "E9"])
+    assert [r["cited_read_labels"] for r in proof["needs"]] == [["E1"], []]
+    assert proof["semantic_support"] == "NOT_ASSESSED"
+    needs[1]["acquisition_state"] = "READ_NOT_FULLY_RETAINED"
+    assert instruction(True) == ACQUISITION_INSTRUCTION
+    needs[1]["acquisition_state"] = needs[0]["acquisition_state"]
+    needs[1]["document_version_id"] = "first"
+    assert instruction(True) == ACQUISITION_INSTRUCTION
 
 
 def observe(monkeypatch, rows):

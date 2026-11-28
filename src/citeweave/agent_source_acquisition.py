@@ -14,7 +14,12 @@ from pydantic import Field, model_validator
 
 from citeweave.agent_closure import FINAL_LOCATOR_PROJECTION, FINAL_PDF_READ_PROJECTION
 from citeweave.agent_contract import ToolResult
-from citeweave.agent_required_evidence import EvidenceNeed, NeedSearchArguments, RequiredEvidenceClosureTools
+from citeweave.agent_required_evidence import (
+    FINAL_SOURCE_ATTRIBUTION,
+    EvidenceNeed,
+    NeedSearchArguments,
+    RequiredEvidenceClosureTools,
+)
 from citeweave.agent_tools import tool_schemas, unique_object
 from citeweave.answering import citation_for
 from citeweave.conversation_contract import CoreConflict, DurableDTO
@@ -454,3 +459,9 @@ class JointPdfReadReceiptTools(FinalLocatorReceiptTools):
     """Opt-in lossless final PDF coordinate projection for multi-source reads."""
 
     final_pdf_read_projection = FINAL_PDF_READ_PROJECTION
+
+
+class SourceAttributionReceiptTools(JointPdfReadReceiptTools):
+    """Opt-in final cross-source attribution guidance and exact label-use receipt."""
+
+    final_source_attribution = FINAL_SOURCE_ATTRIBUTION

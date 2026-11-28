@@ -15,9 +15,49 @@ from citeweave.agent_closure import GuidedBoundedClosureTools
 from citeweave.agent_contract import ToolResult
 from citeweave.agent_research import RESEARCH_REGISTRY, ResearchSearchArguments, ResearchSpanArguments
 from citeweave.agent_tools import tool_schemas, unique_object
+from citeweave.answering import validate_citations
 from citeweave.provider_accounting import serialize_request
 
 REVISION = "source-bound-required-evidence-v2"
+FINAL_SOURCE_ATTRIBUTION = "final-source-premise-attribution-v1"
+ACQUISITION_INSTRUCTION = (
+    "Identify each requested source's distinct rule need. Bind its exact user excerpt through scoped search, "
+    "then read the correct observed rule and all necessary conditions. Source presence or a model 'done' assertion "
+    "is not support. Final answer must separately disclose missing source/rule/retention needs; "
+    "do not silently replace them with related text."
+)
+FINAL_ATTRIBUTION_INSTRUCTION = (
+    "Cite each stated fact beside it, including facts in gap notes. For cross-source conclusions, state each "
+    "premise and cite its exact visible label from that source. Cite a source only for what its visible text "
+    "establishes. If an essential premise is missing, disclose the gap rather than borrowing support from a nearby rule."
+)
+
+
+def complete_source_reads(coverage):
+    return [
+        n for n in coverage["needs"] if n["acquisition_state"] == "READ_RETAINED_NOT_SEMANTICALLY_VERIFIED"
+    ]
+
+
+def has_multiple_complete_source_reads(coverage):
+    return len({n["document_version_id"] for n in complete_source_reads(coverage)}) >= 2
+
+
+def final_source_attribution_receipt(coverage, cited_labels):
+    """Record use of read labels by exact need. Physical label use alone cannot certify a claim."""
+    cited = set(cited_labels)
+    return dict(
+        revision=FINAL_SOURCE_ATTRIBUTION,
+        needs=[
+            dict(
+                id=n["id"],
+                document_version_id=n["document_version_id"],
+                cited_read_labels=[label for label in n["actual_read_labels"] if label in cited],
+            )
+            for n in complete_source_reads(coverage)
+        ],
+        semantic_support="NOT_ASSESSED",
+    )
 
 
 class EvidenceNeed(BaseModel):
@@ -344,7 +384,12 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
     def required_coverage_message(self, message, labels):
         marker, raw = message["content"].split("\n", 1)
         current = json.loads(raw)
-        current["required_evidence_contract"].update(self.coverage(labels))
+        coverage = self.coverage(labels)
+        contract = current["required_evidence_contract"]
+        contract.update(coverage)
+        if getattr(self, "final_source_attribution", None):
+            active = current.get("final_phase") and has_multiple_complete_source_reads(coverage)
+            contract["instruction"] = FINAL_ATTRIBUTION_INSTRUCTION if active else ACQUISITION_INSTRUCTION
         return dict(
             message, content=marker + "\n" + json.dumps(current, ensure_ascii=False, separators=(",", ":"))
         )
@@ -355,7 +400,7 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
         budget = json.loads(raw)
         budget["required_evidence_contract"] = dict(
             **self.coverage(),
-            instruction="Identify each requested source's distinct rule need. Bind its exact user excerpt through scoped search, then read the correct observed rule and all necessary conditions. Source presence or a model 'done' assertion is not support. Final answer must separately disclose missing source/rule/retention needs; do not silently replace them with related text.",
+            instruction=ACQUISITION_INSTRUCTION,
         )
         body["messages"][2]["content"] = (
             marker + "\n" + json.dumps(budget, ensure_ascii=False, separators=(",", ":"))
@@ -392,4 +437,12 @@ class RequiredEvidenceClosureTools(GuidedBoundedClosureTools):
 
             raw, representation = render_claim_input(raw, self.visible_labels)
         answer, proof = super().final_answer(raw)
-        return answer, {**proof, **(representation or {}), "required_evidence_coverage": self.coverage()}
+        coverage = self.coverage()
+        proof = {**proof, **(representation or {}), "required_evidence_coverage": coverage}
+        if getattr(self, "final_source_attribution", None) and has_multiple_complete_source_reads(coverage):
+            visible = [c for c in self.citations.values() if c.label in self.visible_labels]
+            cited = validate_citations(answer, visible)
+            proof["final_source_attribution"] = final_source_attribution_receipt(
+                coverage, [c.label for c in cited]
+            )
+        return answer, proof

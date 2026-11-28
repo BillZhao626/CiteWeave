@@ -1,4 +1,38 @@
-# CURRENT — R1 composition and OpenTitan transfer (2026-11-29 Beijing)
+# CURRENT — R1 positive protection and paired record layouts (2026-11-29 Beijing)
+
+Continue on `codex/r1-quality-20261126` with product commit `7cbd70b`.
+Read STATUS, `r1-linked-lists-paired-layout-layers-01.json` and
+`r1-linked-lists-paired-layout-custody-01.json` under
+`.runtime/r1-quality-20261126/continuation-20261127`. Core has 46 batches and
+87 details. The append-only R1 ledger has 82 rows.
+
+Retain the RFC development composition with restricted associated list
+completion and coordinated page rewrites disabled. Across 17 fixed cases,
+complete Pack groups rise from 29/50 to 34/50 and all 402 prior physical
+references survive. The page-enabled control reaches 35/50 and retains
+397/402 references. Its five remaining losses are the early-response case.
+The 0-RTT API replays the exact prior remote Generation and both Finals keep
+38 references. The authenticated browser verified E6 on RFC9001 p37. Ten RFC
+groups remain visible in the full rerank and absent in the retained Pack.
+
+The opt-in paired-record layout fills already-ranked, same-name field pairs
+across two scoped immutable PDFs. The matched OpenTitan test recovers 2/2
+layout groups with all 44 prior spans and keeps four control Packs exact.
+Actual Generation lists 3/8 versus 8/8 necessary fields, with autonomous
+PARTIAL versus PASS and 9/9 versus 18/18 exact physical references. The
+Provider comparison used 1855 versus 2096 input tokens and CNY0.055974
+versus CNY0.062448 conservative risk. The committed product replay rejected
+a forged footer and accepted both authentic Finals. Browser checked the
+comparison table, newer p10 and earlier p7 with original byte hashes.
+
+There are 406 reservations and CNY12.041508 cumulative conservative risk
+under the Owner CNY100 ceiling. Four historic UNKNOWN requests remain
+untouched. Preserve the frozen 05f1cbd candidate, RFC 16/32 and 64/93,
+original transfer 34/40, and first frozen OpenTitan scores. Treat this layout
+case as exposed development. Formal Human, Claim Support and independent Test
+remain pending. Keep HOLD_DEV/NO_GO and isolate future source-family trials.
+
+# Previous — R1 composition and OpenTitan transfer (2026-11-29 Beijing)
 
 Continue on `codex/r1-quality-20261126`. Read the latest STATUS and
 `r1-composed-quality-custody-01.json` in

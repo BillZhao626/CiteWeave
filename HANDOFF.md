@@ -1,4 +1,28 @@
-# CURRENT — R1 local advisory review and Hyperfine retrieval (2026-11-28 Beijing)
+# CURRENT — R1 Hyperfine source opening and actual product Final (2026-11-28 Beijing)
+
+On `codex/r1-quality-20261126`, `0fcc398` appends a verified literal Markdown
+subsection opening from the next accepted fallback page. Rank, original
+question, seed IDs, evidence and labels are preserved. The immutable source
+boundary is rechecked in the normal acceptance transaction. For Hyperfine
+the exact rule reaches the Pack, 0/1→1/1. Evidence grows 37→39 and BGE proxy
+1,589→1,667. Four fixed same-source controls preserve exact contexts. Of
+48 real archived transfer rounds, 42 can currently replay immutable
+membership. 41 remain identical and 394/394 citation occurrences survive.
+Six zstd rounds remain unevaluable because member hashes differ.
+
+Fixed exact archived Interpreter and closed Generation prove both dry
+arms. `paid-0373` is the one real licensed final call on the normal API
+path, compared with historical `paid-0252`. Business Final on both arms,
+autonomous necessary 1/2→2/2 and Strict 0/1→1/1. Browser refresh, E39
+original PDF page 4 hash and highlight pass. Existing Core contains 20
+batches and 43 details. Backend 3,104 pass, two skip, 556 integration
+excluded. Frontend 104 pass and build. Ledger 373/500, CNY10.959600 risk,
+original four UNKNOWN retained. Read `STATUS.md` and
+`hyperfine-opening-custody.json`. Default-off development candidate, frozen
+05f1cbd, formal Human, Claim Support, independent Test, HOLD_DEV and NO_GO
+retain their established status.
+
+## Historical — R1 local advisory review and Hyperfine retrieval (2026-11-28 Beijing)
 
 On `codex/r1-quality-20261126`, `74505b9` binds local advisory edits to an
 exact paragraph, draft excerpt and observed sources. Six actual broad and

@@ -1,4 +1,45 @@
-# CURRENT — R1 layered transfer and actual product Finals (2026-11-28 Beijing)
+# CURRENT — R1 adjacent evidence and RISC-V transfer (2026-11-28 Beijing)
+
+Continue on `codex/r1-quality-20261126`. Read the new sections in
+`.runtime/r1-quality-20261126/continuation-20261127/STATUS.md`, the append-only
+R1 journal, `rfc-companion-budget-custody.json`, and
+`riscv-first-transfer-custody.json`. Candidate `8be068f` adds default-off
+same-source, ranked adjacent companions inside existing capacity. It keeps the
+prior Pack and restores the HTTP/3 flow-credit recommendation. The actual
+product changes autonomous necessary aspects from 2/4 to 3/4. The separate
+DATA rule is still missing and Strict stays 0/1. Browser verified E46 on the
+pinned RFC PDF. The fixed 17-case cohort changes 34/50 to 35/50 and preserves
+391/402 historical citation occurrences. Locator-first was rejected at 33/50
+and 378/402. Four recorded search streams jointly reach 46/50 at K=10 versus
+37/50 in the node-only streams. Scope and original metrics stay distinct.
+
+The RISC-V 20240411 original is 670 pages. It fails the structural 600-page
+limit, with separate zero-width mark and graphic-only page findings. Exact
+licensed CSR and vector excerpts bind READY immutable versions and 66/160
+Qdrant members. First two of five frozen developer transfer tasks ran real
+product pairs. Both strategy positions use the same actual model requests,
+outputs and 27/27 checked citations. Autonomous Strict 0/2 and required 2/4
+stay unchanged. CSR and vector full conditions reach rerank 8 and 7 but are
+absent from the model Pack. The earlier sentence closure switch recovers only
+the vector condition, with 12/12 prior citations protected. Follow-up
+`paid-0381` uses the exact prior Interpreter and a new Pack as an exposed
+development case. The vector question improves 1/2 to 2/2 required and 0/1 to
+1/1 Strict. All 15 candidate citations were resolved, including E8 at excerpt
+page 9 and original page 313 in the browser. No change to the previous
+transfer score. The latest Core contains 34 batches and 57 actual details.
+`riscv-boundary-custody.json` is the newest custody receipt.
+
+The Owner's expanded authority sets cumulative maximum risk to CNY 100, with
+1,000 calls for planning rather than a fixed request stop. The existing chain,
+source licensing admission, formal reserve and four UNKNOWN entries remain.
+`extended-r1-authority-20261128.json` records the prior fingerprint. The
+current journal contains 381 reservations, 374 completed, four UNKNOWN, three
+known not sent, and CNY 11.256970 conservative risk.
+Historical 16/32 RFC Strict, 64/93 aspects and 34/40 software transfer stay
+separate. Preserve frozen `05f1cbd`, formal Human, Claim Support and independent
+Test pending, HOLD_DEV and NO_GO. Backend 3,109 pass, two skip and 556 excluded.
+
+## Historical — R1 layered transfer and actual product Finals (2026-11-28 Beijing)
 
 Continue on `codex/r1-quality-20261126` from the append-only R1 journal and
 `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md`. The exact R1

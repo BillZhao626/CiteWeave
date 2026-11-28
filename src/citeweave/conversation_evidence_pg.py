@@ -336,7 +336,13 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     # reranking again. Pack contents cannot point to an unrelated frozen span.
     children = repository.children(set(result.evidence_pack.seed_child_ids))
     from citeweave.fallback_markdown_opening import markdown_opening_receipt, verify_markdown_opening
-    from citeweave.fallback_paragraph import FRAGMENT_REVISION, MAX_CHILDREN, open_boundary_completion
+    from citeweave.fallback_paragraph import (
+        BRANCH_REVISION,
+        FRAGMENT_REVISION,
+        MAX_CHILDREN,
+        labelled_branch_completion,
+        open_boundary_completion,
+    )
     from citeweave.source_windows import first_closed_control_prefix, first_source_units, node_owned_members
 
     try:
@@ -357,6 +363,19 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
             if first_source_units(ids, source) != receipt["original_member_ids"]:
                 raise CoreConflict("documentary_native_frontmatter_identity")
     for receipt in result.evidence_pack.decisions:
+        if receipt.get("reason") == BRANCH_REVISION:
+            child = children.get(receipt.get("seed_child_id"))
+            if child is None:
+                raise CoreConflict("documentary_labelled_branch_anchor")
+            adjacent = repository.neighbors([child], radius=MAX_CHILDREN)
+            source = repository.atoms(
+                {eid for part in (child, *adjacent.values()) for eid in part["span_ids"]}
+            )
+            spans = result.evidence_pack.spans
+            end = opening["base_count"] if opening else len(spans)
+            displayed = {span.evidence_id for span in spans[: end - 1]}
+            if labelled_branch_completion(child, adjacent, source, displayed) != receipt.get("evidence_id"):
+                raise CoreConflict("documentary_labelled_branch_proof_conflict")
         if receipt.get("reason") == FRAGMENT_REVISION:
             child = children.get(receipt.get("seed_child_id"))
             if child is None:

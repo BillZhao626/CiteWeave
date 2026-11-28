@@ -14,7 +14,11 @@ from citeweave.answering import REFUSAL, validate_citations
 from citeweave.conversation_contract import CoreConflict
 from citeweave.conversation_interpretation import interpret
 from citeweave.evaluation.foundation.development_format import json_format_probe
-from citeweave.fallback_paragraph import open_boundary_completion, paragraph_completion
+from citeweave.fallback_paragraph import (
+    labelled_branch_completion,
+    open_boundary_completion,
+    paragraph_completion,
+)
 from citeweave.generation_context import observe_context_budget
 from citeweave.history_relevance import candidate_messages, resolve_response
 from citeweave.settings import settings
@@ -229,6 +233,27 @@ def test_open_boundary_refuses_unproven_sentence(mutation):
     else:
         del children[0]
     assert open_boundary_completion(children[1], children, atoms) == []
+
+
+@pytest.mark.parametrize("case", ["closed", "different_label", "shown", "gap", "missing_neighbor"])
+def test_labelled_branch_completion_uses_only_the_immediate_original_reference(case):
+    atoms, children = paragraph_fixture()
+    label, first, second, branch = children[0]["parent"].content_ids
+    texts = ("    retry:", "        read  r0", "        cmp   r0, r1", "        jne   r0, r1, retry")
+    for row, text in zip(atoms.values(), texts, strict=True):
+        row.text = text
+    shown = {label, first, second}
+    if case == "different_label":
+        atoms[branch].text = "        jne   r0, r1, done"
+    elif case == "shown":
+        shown.add(branch)
+    elif case == "gap":
+        atoms[branch].evidence["boxes"][0]["top"] += 0.05
+    elif case == "missing_neighbor":
+        del children[3]
+    assert labelled_branch_completion(children[0], children, atoms, shown) == (
+        branch if case == "closed" else None
+    )
 
 
 @pytest.mark.parametrize("raw", ['```json\n{"a":1}\n```', '{"a":1}'])

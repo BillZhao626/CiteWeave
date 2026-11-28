@@ -4,10 +4,13 @@ import re
 
 REVISION = "physical-paragraph-v1"
 FRAGMENT_REVISION = "physical-open-boundary-v1"
+BRANCH_REVISION = "physical-labelled-branch-v1"
 MAX_CHILDREN = 8
 MAX_ATOMS = 24
 MAX_COMPLETION_ATOMS = 8
 _SENTENCE_END = re.compile(r"""[.!?。！？]['")\]}]*\s*$""")
+_CODE_LABEL = re.compile(r"[ \t\xa0]{2,}([a-zA-Z_][a-zA-Z_0-9]{0,31}):")
+_CODE_LINE = re.compile(r"([ \t\xa0]{3,})[a-zA-Z][a-zA-Z0-9_.]{0,15}[ \t]{2,}([a-zA-Z0-9_., \t+-]+)")
 
 
 def connected(left, right, atoms, *, hanging_lists=False):
@@ -201,3 +204,50 @@ def open_boundary_completion(child, neighbors, atoms):
     if tail - head + 1 > MAX_ATOMS:
         return []
     return members[head : tail + 1]
+
+
+def labelled_branch_completion(child, neighbors, atoms, displayed):
+    """Recover the first omitted line of an indented, physically continuous labelled example."""
+    row, parent = child["row"], child["parent"]
+    if parent.confidence != "FALLBACK_PAGE":
+        return None
+    available = {
+        eid
+        for c in (child, *neighbors.values())
+        if c["row"].version_id == row.version_id
+        and c["row"].artifact_id == row.artifact_id
+        and c["row"].parent_node_id == row.parent_node_id
+        for eid in c["span_ids"]
+    }
+    members = parent.content_ids
+    offered = set()
+    for identity in child["span_ids"]:
+        if identity not in displayed or not (label := _CODE_LABEL.fullmatch(atoms[identity].text)):
+            continue
+        left = atoms[identity]
+        indentation = None
+        body = []
+        start = members.index(identity) + 1
+        for eid in members[start : start + 7]:
+            if eid not in available or eid not in atoms:
+                break
+            right = atoms[eid]
+            parsed = _CODE_LINE.fullmatch(right.text)
+            if (
+                not parsed
+                or right.version_id != row.version_id
+                or len({b["page_index"] for atom in (left, right) for b in atom.evidence["boxes"]}) != 1
+                or not _line_geometry(left, right)
+                or indentation is not None
+                and indentation != parsed[1]
+            ):
+                break
+            if eid not in displayed:
+                if len(body) >= 2 and parsed[2].split(",")[-1].strip() == label[1]:
+                    offered.add(eid)
+                break
+            if parsed[2].split(",")[-1].strip() == label[1]:
+                break  # The reference has already been shown.
+            body.append(eid)
+            left, indentation = right, parsed[1]
+    return next(iter(offered)) if len(offered) == 1 else None

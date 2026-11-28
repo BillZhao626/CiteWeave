@@ -103,7 +103,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     snapshot, pack, citations = material.snapshot, material.pack, material.citations
     from citeweave.evidence_selection import rule_extension_capacity_decision, whole_rules_capacity_decision
     from citeweave.fallback_markdown_opening import markdown_opening_receipt
-    from citeweave.fallback_paragraph import FRAGMENT_REVISION, MAX_ATOMS
+    from citeweave.fallback_paragraph import BRANCH_REVISION, FRAGMENT_REVISION, MAX_ATOMS
     from citeweave.navigation_crossrefs import (
         dependency_base,
         dependency_envelope,
@@ -162,6 +162,21 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         raise CoreConflict("documentary_markdown_opening_invalid") from None
     if opening and not settings().structural_fallback_markdown_page_opening:
         raise CoreConflict("documentary_markdown_opening_not_enabled")
+    branches = [d for d in pack.decisions if d.get("reason") == BRANCH_REVISION]
+    if branches:
+        end = opening["base_count"] if opening else len(pack.spans)
+        tail = pack.spans[end - 1] if end else None
+        if (
+            not settings().structural_fallback_labelled_branch_completion
+            or tail is None
+            or branches
+            != [dict(reason=BRANCH_REVISION, seed_child_id=tail.seed_child_id, evidence_id=tail.evidence_id)]
+            or tail.seed_child_id not in pack.seed_child_ids
+            or tail.origin != "sibling"
+            or tail.cross_page
+            or pack.degraded
+        ):
+            raise CoreConflict("documentary_labelled_branch_identity")
     fragments = [d for d in pack.decisions if d.get("reason") == FRAGMENT_REVISION]
     if fragments:
         if not settings().structural_fallback_open_boundary_completion:

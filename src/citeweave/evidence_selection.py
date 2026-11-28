@@ -142,6 +142,7 @@ def select_evidence(
     fallback_paragraph_completion=False,
     paragraph_budget_order=False,
     fallback_open_boundary_completion=False,
+    fallback_labelled_branch_completion=False,
     native_parent_completion=False,
     native_source_identity=False,
     seed_limit=None,
@@ -154,6 +155,10 @@ def select_evidence(
         fallback_open_boundary_completion and not (fallback_paragraph_completion and paragraph_budget_order)
     ):
         raise ValueError("open_boundary_completion_requires_paragraph_budget_order")
+    if type(fallback_labelled_branch_completion) is not bool or (
+        fallback_labelled_branch_completion and not (fallback_paragraph_completion and parent_expansion)
+    ):
+        raise ValueError("labelled_branch_completion_requires_physical_expansion")
     if type(native_source_identity) is not bool or native_source_identity and capacity_profile != "legacy-v1":
         raise ValueError("explicit_native_source_identity_profile")
     if capacity_profile not in ("legacy-v1", "whole-rules-v1", "rule-extension-v1"):
@@ -849,4 +854,58 @@ def select_evidence(
         prompt_json=encoded,
         decisions=decisions,
     )
+    if (
+        fallback_labelled_branch_completion
+        and not degraded
+        and all(page(atoms[i]) is not None for i in selected)
+    ):
+        from citeweave.fallback_paragraph import BRANCH_REVISION, labelled_branch_completion
+
+        displayed = set(selected)
+        offers = [
+            (identity, eid)
+            for identity in seeds
+            if (eid := labelled_branch_completion(children[identity], neighbors, atoms, displayed))
+        ]
+        if len(offers) == 1 and len(selected) < 96:
+            anchor, eid = offers[0]
+            extra = atoms[eid]
+            extent = union_chars(atoms[i] for i in (*selected, eid))
+            growth = extent - union_chars(atoms[i] for i in selected)
+            if growth == len(extra.text) and extent - seed_chars <= min(seed_chars, 3200):
+                value = json.loads(encoded)
+                source = next(s["source"] for s in value["sources"] if s["version"] == str(extra.version_id))
+                label = f"E{len(spans) + 1}"
+                value["evidence"].append(dict(label=label, source=source, text=extra.text))
+                proposed = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+                if len(proposed) <= serialized_limit:
+                    tokens = tokenizer.count([proposed])[0]["bge"]
+                    if tokens <= final_token_limit:
+                        binding = source_lookup[str(extra.version_id)]
+                        span = PackSpan(
+                            label=label,
+                            evidence_id=eid,
+                            document_id=binding.document_id,
+                            version_id=binding.version_id,
+                            seed_child_id=anchor,
+                            parent_id=str(children[anchor]["parent"].id),
+                            origin="sibling",
+                            cross_page=False,
+                            budget_before=extent - growth,
+                            budget_after=extent,
+                        )
+                        pack = pack.model_copy(
+                            update=dict(
+                                spans=[*spans, span],
+                                added_chars=extent - seed_chars,
+                                serialized_chars=len(proposed),
+                                serialized_tokens=tokens,
+                                prompt_json=proposed,
+                                decisions=[
+                                    *decisions,
+                                    dict(reason=BRANCH_REVISION, seed_child_id=anchor, evidence_id=eid),
+                                ],
+                            )
+                        )
+                        selected.append(eid)
     return [atoms[i] for i in selected], pack

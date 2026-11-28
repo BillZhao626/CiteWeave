@@ -335,6 +335,11 @@ class StructuralRetriever:
                     fallback_paragraph_completion=settings().structural_fallback_paragraph_completion,
                     paragraph_budget_order=settings().structural_paragraph_budget_order,
                     fallback_open_boundary_completion=settings().structural_fallback_open_boundary_completion,
+                    fallback_labelled_branch_completion=(
+                        self.parent_expansion
+                        and settings().structural_fallback_paragraph_completion
+                        and settings().structural_fallback_labelled_branch_completion
+                    ),
                     native_parent_completion=settings().structural_native_parent_completion,
                     native_source_identity=settings().structural_native_source_identity,
                 )

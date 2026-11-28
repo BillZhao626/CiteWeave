@@ -148,6 +148,9 @@ class StructuralRetriever:
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:
             raise ValueError("query_snapshot_versions_mismatch")
+        binding_seconds = (
+            settings().structural_multi_source_binding_ms / 1000 if len(self.snapshot.bindings) > 1 else 2
+        )
         with bounded_stage(settings().structural_retrieval_timeout_seconds), stage("structural_retrieval"):
             binding_started = time.monotonic()
             builds = self.repository.builds()
@@ -301,7 +304,7 @@ class StructuralRetriever:
                     reason = exc.code if isinstance(exc, GatewayError) else "reranker_stage_timeout"
                     if isinstance(exc, GatewayError) and reason not in TRANSIENT:
                         raise
-                    network_timeout(2)
+                    network_timeout(binding_seconds)
                     degraded = "degraded_reranker_unavailable"
             else:
                 binding_spent += time.monotonic() - binding_started
@@ -318,8 +321,12 @@ class StructuralRetriever:
                 )
             binding_started = time.monotonic()
             with (
-                bounded_stage(2 - binding_spent),
-                stage("structural_evidence_pack", prior_binding_ms=binding_spent * 1000),
+                bounded_stage(binding_seconds - binding_spent),
+                stage(
+                    "structural_evidence_pack",
+                    binding_budget_ms=binding_seconds * 1000,
+                    prior_binding_ms=binding_spent * 1000,
+                ),
             ):
                 chunks, self.pack = select_evidence(
                     ordered,
@@ -353,5 +360,5 @@ class StructuralRetriever:
                     except (GatewayError, TimeoutError) as exc:
                         if isinstance(exc, GatewayError) and exc.code not in TRANSIENT:
                             raise
-            self.binding_remaining = 2 - binding_spent - (time.monotonic() - binding_started)
+            self.binding_remaining = binding_seconds - binding_spent - (time.monotonic() - binding_started)
             return chunks, [c.model_dump(mode="json") for c in candidates.values()]

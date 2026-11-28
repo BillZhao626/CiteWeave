@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     local_research_manifest: Path | None = None
     # Explicit candidate override; released/default retrieval keeps its original 20.
     structural_rerank_pool_size: int = Field(default=20, ge=20, le=60, strict=True)
+    structural_multi_source_binding_ms: Literal[2000, 5000] = 2000
     structural_fallback_line_continuation: bool = False
     structural_fallback_paragraph_completion: bool = False
     structural_paragraph_budget_order: bool = False

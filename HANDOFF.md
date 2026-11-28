@@ -1,4 +1,27 @@
-# CURRENT — R1 evidence-use observations and fixed Generation controls (2026-11-28 Beijing)
+# CURRENT — R1 multi-turn interpretation and lexical attribution (2026-11-28 Beijing)
+
+On `codex/r1-quality-20261126`, `50fba9e` adds a default-off application
+operation for an independently stated question after one unbound generic
+clarification. Read the current `STATUS.md` and `independent-clarification-custody.json`.
+The 28-turn actual audit keeps RFC and transfer denominators separate. In the
+three-turn TCP pair, both arms use the same three saved Interpreter responses
+and exact first Generation. The first two published texts agree. The baseline
+third turn repeats clarification. The candidate retires the lone unbound item,
+preserves the current question and original N36/N35 routes, then publishes a new
+actual Generation covering 3/3 aspects. The durable readback shows 20/20 exact
+citations. The browser refresh and E17 source highlight reach RFC9293 page 41.
+This is a fixed Interpretation control. Natural Interpreter repeatability and
+scope-changing multicycle behavior still require evidence.
+
+The pytest transfer correction retained its new task but lost both necessary
+groups before the actual Pack. Offline BM25 on the exact verified index sees
+only withdrawn `xfail`; the controlled English search recovers 2/2 at Top40.
+Dense, union and reranker attribution remains open. Backend 3080 pass, 2 skip,
+556 integration excluded; frontend 104 pass and build. 352/500 and CNY10.552942
+risk, four old UNKNOWN preserved. Original RFC32 and transfer40 scores, frozen
+05f1cbd, formal Human/Claim Support/independent Test, HOLD_DEV and NO_GO retained.
+
+## Historical — R1 evidence-use observations and fixed Generation controls (2026-11-28 Beijing)
 
 On `codex/r1-quality-20261126`, `44a78db` adds exact question, original
 source and draft binding to Evaluation Core diagnostics. Read the current

@@ -34,3 +34,14 @@ with fresh interpretation and retrieval is still due.
 
 Disabling the setting restores the old selection. No migration, new storage,
 ranking revision, API change or historical result replacement is required.
+
+## Broader protection check
+
+The 48-round transfer composition exposed a first-ranked singleton whose
+complete physical paragraph already fit under the original density order.
+Taking the sentence in its place dropped an original citation. When both
+closures exist, apply the original density order with the existing capacity
+checks first. Keep that selection if it already contains the whole paragraph.
+Only retry the bounded sentence path if the paragraph was absent. Reuse the
+same ranked seeds and loaded atoms in both calculations. The extra calculation
+is limited to this ambiguous first-seed case.

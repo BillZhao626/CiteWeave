@@ -673,6 +673,7 @@ def select_evidence(
                         dict(seed_child_id=identity, reason="native_physical_fallback_not_applicable")
                     )
             closures: dict[str, list[str]] = {}
+            priority = None
             if paragraph_budget_order and fallback_paragraph_completion:
                 # Prefer completing groups already most represented by ranked
                 # seeds, then incremental cost and seed rank. No query/Gold.
@@ -706,80 +707,100 @@ def select_evidence(
                         and not set(ids) <= set(seed_ids)
                     }
                     if interrupted_first and first in closures:
-                        completion_seeds = [first, *(i for i in completion_seeds if i != first)]
-                decisions.append(
-                    dict(
-                        reason="whole_group_seed_density_order",
-                        seed_order=completion_seeds,
-                        groups=[
-                            dict(
-                                seed_child_id=i,
-                                group_chars=group_chars[i],
-                                seed_covered_chars=represented[i],
-                                incremental_chars=costs[i],
-                            )
-                            for i in completion_seeds
-                        ],
+                        priority = first
+
+            def expand_physical_groups(order, closures):
+                nonlocal selected, origins
+                if paragraph_budget_order and fallback_paragraph_completion:
+                    decisions.append(
+                        dict(
+                            reason="whole_group_seed_density_order",
+                            seed_order=order,
+                            groups=[
+                                dict(
+                                    seed_child_id=i,
+                                    group_chars=group_chars[i],
+                                    seed_covered_chars=represented[i],
+                                    incremental_chars=costs[i],
+                                )
+                                for i in order
+                            ],
+                        )
                     )
-                )
-            for identity in completion_seeds:
-                child = children[identity]
-                neighbor = next(
-                    (
-                        c
-                        for c in neighbors.values()
-                        if c["row"].parent_node_id == child["row"].parent_node_id
-                        and c["row"].ordinal == child["row"].ordinal + 1
-                    ),
-                    None,
-                )
-                incoming = closures.get(identity) or (
-                    paragraph_completion(child, neighbors, atoms)
-                    if fallback_paragraph_completion
-                    else fallback_continuation(child, neighbor, atoms)
-                )
-                if not incoming:
-                    continue
-                proposal, lineage = merge_atoms(selected, incoming, atoms)
-                if proposal == selected:
-                    continue
-                before, after = (
-                    union_chars(atoms[i] for i in selected),
-                    union_chars(atoms[i] for i in proposal),
-                )
-                if after - seed_chars > min(seed_chars, 3200):
-                    decisions.append(dict(seed_child_id=identity, reason="continuation_addition_budget"))
-                    continue
-                proposed_origins = dict(origins)
-                for eid in proposal:
-                    proposed_origins.setdefault(
-                        eid,
+                for identity in order:
+                    child = children[identity]
+                    neighbor = next(
+                        (
+                            c
+                            for c in neighbors.values()
+                            if c["row"].parent_node_id == child["row"].parent_node_id
+                            and c["row"].ordinal == child["row"].ordinal + 1
+                        ),
+                        None,
+                    )
+                    incoming = closures.get(identity) or (
+                        paragraph_completion(child, neighbors, atoms)
+                        if fallback_paragraph_completion
+                        else fallback_continuation(child, neighbor, atoms)
+                    )
+                    if not incoming:
+                        continue
+                    proposal, lineage = merge_atoms(selected, incoming, atoms)
+                    if proposal == selected:
+                        continue
+                    before, after = (
+                        union_chars(atoms[i] for i in selected),
+                        union_chars(atoms[i] for i in proposal),
+                    )
+                    if after - seed_chars > min(seed_chars, 3200):
+                        decisions.append(dict(seed_child_id=identity, reason="continuation_addition_budget"))
+                        continue
+                    proposed_origins = dict(origins)
+                    for eid in proposal:
+                        proposed_origins.setdefault(
+                            eid,
+                            dict(
+                                seed_child_id=identity,
+                                parent_id=str(child["parent"].id),
+                                origin="sibling",
+                                cross_page=False,
+                                budget_before=before,
+                                budget_after=after,
+                            ),
+                        )
+                    accepted, _, _ = fits(proposal, proposed_origins)
+                    if not accepted:
+                        decisions.append(dict(seed_child_id=identity, reason="continuation_pack_budget"))
+                        continue
+                    selected, origins = proposal, proposed_origins
+                    decisions.extend(lineage)
+                    decisions.append(
                         dict(
                             seed_child_id=identity,
-                            parent_id=str(child["parent"].id),
-                            origin="sibling",
-                            cross_page=False,
-                            budget_before=before,
-                            budget_after=after,
-                        ),
+                            reason=FRAGMENT_REVISION
+                            if identity in closures
+                            else "bounded_physical_paragraph_completion"
+                            if fallback_paragraph_completion
+                            else "bounded_fallback_line_continuation",
+                            evidence_ids=incoming,
+                        )
                     )
-                accepted, _, _ = fits(proposal, proposed_origins)
-                if not accepted:
-                    decisions.append(dict(seed_child_id=identity, reason="continuation_pack_budget"))
-                    continue
-                selected, origins = proposal, proposed_origins
-                decisions.extend(lineage)
-                decisions.append(
-                    dict(
-                        seed_child_id=identity,
-                        reason=FRAGMENT_REVISION
-                        if identity in closures
-                        else "bounded_physical_paragraph_completion"
-                        if fallback_paragraph_completion
-                        else "bounded_fallback_line_continuation",
-                        evidence_ids=incoming,
-                    )
-                )
+
+            if priority is not None and groups[priority]:
+                # A short priority closure can replace an already admitted full paragraph.
+                # Verify admission using the original density order and actual Pack limits.
+                before_expansion = selected, origins, len(decisions)
+                expand_physical_groups(completion_seeds, {})
+                retained_paragraph = set(groups[priority]) <= set(selected)
+                if not retained_paragraph:
+                    selected, origins, boundary = before_expansion
+                    del decisions[boundary:]
+                    priority_order = [priority, *(i for i in completion_seeds if i != priority)]
+                    expand_physical_groups(priority_order, closures)
+            else:
+                if priority is not None:
+                    completion_seeds = [priority, *(i for i in completion_seeds if i != priority)]
+                expand_physical_groups(completion_seeds, closures)
     selected, encoded = serialize(selected, origins)
     if "source_parts" in json.loads(encoded):
         decisions.append(dict(PART_IDENTITY_RECEIPT))

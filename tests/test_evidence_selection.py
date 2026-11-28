@@ -136,6 +136,37 @@ def test_degraded_has_only_seeds_and_no_fake_bge():
     assert all(c.bge is None for c in candidates.values())
 
 
+@pytest.mark.parametrize("extra_length", [30, 120])
+def test_priority_sentence_preserves_a_paragraph_that_fits(monkeypatch, extra_length):
+    from citeweave import fallback_paragraph
+
+    ordered, candidates, children, repo, atoms = fixture("FALLBACK_PAGE", sources=1)
+    neighbors = repo.neighbors([])
+    repo.neighbors = lambda seeds, radius=1: neighbors
+    atoms["a0-2"].text = "x" * 90
+    atoms["a0-2"].evidence["end_offset"] = 90
+    atoms["a0-3"].text = "x" * extra_length
+    atoms["a0-3"].evidence["end_offset"] = extra_length
+    paragraph = ["a0-1", "a0-2", "a0-3"]
+    sentence = paragraph[:2]
+    monkeypatch.setattr(fallback_paragraph, "paragraph_completion", lambda *_: paragraph)
+    monkeypatch.setattr(fallback_paragraph, "open_boundary_completion", lambda *_: sentence)
+    options = dict(fallback_paragraph_completion=True, paragraph_budget_order=True)
+
+    _, baseline = select_evidence(ordered, candidates, children, repo, Counter(), **options)
+    _, candidate = select_evidence(
+        ordered, candidates, children, repo, Counter(), **options, fallback_open_boundary_completion=True
+    )
+
+    if extra_length == 30:
+        assert candidate == baseline
+        assert set(paragraph) == {span.evidence_id for span in candidate.spans}
+    else:
+        assert {span.evidence_id for span in baseline.spans} == {"a0-2"}
+        assert set(sentence) == {span.evidence_id for span in candidate.spans}
+        assert any(row.get("reason") == fallback_paragraph.FRAGMENT_REVISION for row in candidate.decisions)
+
+
 @pytest.mark.parametrize("mode,limit", [("single", 4), ("compare", 6)])
 def test_seed_count_limits_and_no_fixed_evidence_count(mode, limit):
     ordered, candidates, children, repo, _ = fixture(sources=8)

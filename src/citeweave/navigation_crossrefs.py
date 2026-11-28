@@ -27,6 +27,7 @@ REVISION = "published-source-dependencies-v1"
 OMISSION_REVISION = "published-source-dependencies-not-admitted-v1"
 SERIES_PROFILE = "published-source-dependencies-series-v2"
 LINKED_RULE_PROFILE = "published-linked-rule-dependencies-v1"
+COORDINATED_REFERENCE_PROFILE = "published-coordinated-reference-v1"
 REFERENCE = re.compile(r"\bSection\s+(\d+(?:\.\d+)*)(?:\s+of\s+\[([A-Za-z0-9-]+)\])?")
 ENTRY = re.compile(r"^\s*\[([A-Za-z0-9-]+)\](.*)", re.S)
 RFC_ENTRY = re.compile(r'"([^"\n]+)"\s*,\s*RFC\s+(\d+)\b', re.S)
@@ -69,7 +70,7 @@ def _envelope(series):
 
 def _receipt_profile(receipt):
     envelope = receipt.get("envelope")
-    for profile in (REVISION, SERIES_PROFILE, LINKED_RULE_PROFILE):
+    for profile in (REVISION, SERIES_PROFILE, LINKED_RULE_PROFILE, COORDINATED_REFERENCE_PROFILE):
         if envelope == dict(dependency_envelope(), profile=profile):
             return profile
     raise ValueError("dependency_envelope_receipt")
@@ -87,6 +88,13 @@ def uses_linked_rule(pack):
     return any(
         decision.get("reason") == REVISION and _receipt_profile(decision) == LINKED_RULE_PROFILE
         for decision in pack.decisions
+    )
+
+
+def uses_coordinated_reference(pack):
+    return any(
+        d.get("reason") == REVISION and _receipt_profile(d) == COORDINATED_REFERENCE_PROFILE
+        for d in pack.decisions
     )
 
 
@@ -226,7 +234,7 @@ def _section_children(repository, nodes, version_id):
     return anchors
 
 
-def acquire_dependencies(repository, selection, units, original_atoms, *, series=False):
+def acquire_dependencies(repository, selection, units, original_atoms, *, series=False, visible_locator=None):
     """Resolve literal selected-locator references; no model/Gold/network inputs.
 
     Only original eligible units underneath an explicitly selected published
@@ -243,6 +251,12 @@ def acquire_dependencies(repository, selection, units, original_atoms, *, series
     by_id = {str(n.id): n for ns in nodes_by_version.values() for n in ns}
     offered = {n.alias: n for n in selection.catalogue.nodes}
     selected = [offered[r.alias] for r in selection.routes]
+    if visible_locator is not None:
+        # The coordinated-reference caller supplies a complete unit already in
+        # the base Pack. Reuse the offered immutable locator to resolve its edge.
+        selected = [n for n in offered.values() if str(n.node_id) == visible_locator]
+        if len(selected) != 1 or len(units) != 1 or units[0]["parent_id"] != visible_locator:
+            raise ValueError("dependency_visible_locator_identity")
     for locator in selected:
         actual = by_id.get(str(locator.node_id))
         if (
@@ -450,7 +464,7 @@ def _append_source_dependencies(retriever, chunks, units, atoms, *, counter=None
 
 
 def _install_dependency_pack(
-    retriever, chunks, references, additional, acquisition, envelope, *, counter=None, origin=None
+    retriever, chunks, references, additional, acquisition, envelope, *, counter=None, extra_groups=()
 ):
     base, repository = retriever.pack, retriever.repository
     if not references:
@@ -472,8 +486,7 @@ def _install_dependency_pack(
         for ref in references
         for node_id in ref["node_ids"]
     ]
-    if origin is not None:
-        node_id, anchor, child, evidence_ids, origin_atoms = origin
+    for node_id, anchor, child, evidence_ids, origin_atoms in extra_groups:
         material.update(origin_atoms)
         groups.append((node_id, anchor, child, evidence_ids))
     lookup = {b.version_id: b for b in repository.snapshot.bindings}
@@ -644,7 +657,7 @@ def _omission_base(pack):
         or receipt["status"] != "NOT_ADMITTED"
     ):
         raise ValueError("dependency_omission_receipt_invalid")
-    if _receipt_profile(receipt) == LINKED_RULE_PROFILE:
+    if _receipt_profile(receipt) in {LINKED_RULE_PROFILE, COORDINATED_REFERENCE_PROFILE}:
         raise ValueError("dependency_omission_receipt_invalid")
     base = pack.model_copy(update=dict(decisions=pack.decisions[:-1]))
     if digest(base) != receipt["base_pack_sha256"]:
@@ -674,6 +687,13 @@ def dependency_base(material):
         proof_ids.extend(proof["linked_origin"]["evidence_ids"])
     elif "linked_origin" in proof:
         raise ValueError("dependency_linked_origin_profile")
+    if profile == COORDINATED_REFERENCE_PROFILE:
+        members = proof["coordinated"]["sections"]
+        if not isinstance(members, list) or len(members) != 2:
+            raise ValueError("dependency_coordinated_membership")
+        proof_ids.extend(e for group in members for e in group["evidence_ids"])
+    elif "coordinated" in proof:
+        raise ValueError("dependency_coordinated_profile")
     proof_ids = list(dict.fromkeys(proof_ids))
     expected_added = [e for e in proof_ids if e not in {s.evidence_id for s in pack.spans[:n]}]
     if (
@@ -733,6 +753,12 @@ def verify_dependencies(repository, pack, atoms):
         raise ValueError("dependency_original_selection_missing")
     selection = NavigationSelection.model_validate(plans[0]["selection"])
     expected = receipts[0]["acquisition"]
+    profile = _receipt_profile(receipts[0])
+    if profile == COORDINATED_REFERENCE_PROFILE:
+        from citeweave.navigation_coordinated_references import verify_coordinated_reference
+
+        verify_coordinated_reference(repository, selection, pack, atoms, receipts[0])
+        return
     units = {}
     proof_ids = {e for r in expected["references"] for e in r["origin_evidence_ids"]}
     _read(repository, proof_ids, atoms)
@@ -743,7 +769,6 @@ def verify_dependencies(repository, pack, atoms):
             evidence_ids=ref["origin_evidence_ids"],
             text="\n".join(atoms[e].text for e in ref["origin_evidence_ids"]),
         )
-    profile = _receipt_profile(receipts[0])
     actual, _, audit = acquire_dependencies(
         repository, selection, list(units.values()), atoms, series=profile != REVISION
     )

@@ -423,6 +423,10 @@ def retrieve_units(retriever, question, children, binding_spent, *, binding_comp
 
                 origin = next(iter(linked_origins.values()))
                 chunks = append_linked_rule(retriever, base, chunks, children, atoms, origin)
+            if getattr(retriever, "coordinated_reference", False):
+                from citeweave.navigation_coordinated_references import append_coordinated_reference
+
+                chunks = append_coordinated_reference(retriever, chunks, atoms)
         if retriever.source_dependency_acquisition is not None:
             retriever.source_dependency_acquisition["timing"] = dict(
                 original_binding_budget_ms=binding_budget_ms,

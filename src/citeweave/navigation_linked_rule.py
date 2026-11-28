@@ -114,7 +114,9 @@ def append_linked_rule(retriever, base, chunks, children, atoms, unit):
             rows,
             audit,
             dict(limits, profile=LINKED_RULE_PROFILE),
-            origin=(unit["parent_id"], anchor, child, ids, {eid: atoms[eid] for eid in child["span_ids"]}),
+            extra_groups=(
+                (unit["parent_id"], anchor, child, ids, {eid: atoms[eid] for eid in child["span_ids"]}),
+            ),
         )
     except DependencyBudgetRejected as exc:
         retriever.source_dependency_acquisition["linked_rule"] = dict(

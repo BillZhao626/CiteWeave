@@ -107,6 +107,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         dependency_base,
         dependency_envelope,
         uses_bibliography_series,
+        uses_coordinated_reference,
         uses_linked_rule,
     )
     from citeweave.navigation_rule_conditions import condition_receipt, validate_condition_shape
@@ -194,6 +195,7 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         base_material = dependency_base(material)
         series = uses_bibliography_series(pack)
         linked_rule = uses_linked_rule(pack)
+        coordinated = uses_coordinated_reference(pack)
     except (KeyError, TypeError, ValueError):
         raise CoreConflict("documentary_source_dependency_invalid") from None
     if series and not (
@@ -203,6 +205,8 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
         raise CoreConflict("documentary_bibliography_series_not_enabled")
     if linked_rule and not (settings().structural_navigation_linked_rule and expressions and closed_lists):
         raise CoreConflict("documentary_linked_rule_not_enabled")
+    if coordinated and not (settings().structural_navigation_coordinated_reference and expressions):
+        raise CoreConflict("documentary_coordinated_reference_not_enabled")
     if base_material is not None:
         if not getattr(settings(), "structural_navigation_source_dependencies", False):
             raise CoreConflict("documentary_source_dependency_not_enabled")

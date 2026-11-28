@@ -109,6 +109,7 @@ class StructuralEvidenceRetriever:
                 source_dependencies=settings().structural_navigation_source_dependencies,
                 bibliography_series=settings().structural_navigation_bibliography_series,
                 linked_rule=settings().structural_navigation_linked_rule,
+                coordinated_reference=settings().structural_navigation_coordinated_reference,
                 adjacent_condition=settings().structural_navigation_adjacent_condition,
                 source_expressions=settings().structural_navigation_source_expressions,
                 coordinated_page_breaks=settings().structural_navigation_coordinated_page_breaks,

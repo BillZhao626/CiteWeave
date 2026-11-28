@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     structural_navigation_source_dependencies: bool = False
     structural_navigation_bibliography_series: bool = False
     structural_navigation_linked_rule: bool = False
+    structural_navigation_coordinated_reference: bool = False
     structural_navigation_adjacent_condition: bool = False
     structural_navigation_source_expressions: bool = False
     structural_navigation_coordinated_page_breaks: bool = False

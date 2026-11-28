@@ -123,6 +123,7 @@ class NavigationRetriever:
         source_dependencies=False,
         bibliography_series=False,
         linked_rule=False,
+        coordinated_reference=False,
         adjacent_condition=False,
         source_expressions=False,
         coordinated_page_breaks=False,
@@ -217,6 +218,11 @@ class NavigationRetriever:
         ):
             raise ValueError("linked_rule_requires_series_and_closed_lists")
         self.linked_rule = linked_rule
+        if type(coordinated_reference) is not bool or (
+            coordinated_reference and not (bibliography_series and source_expressions)
+        ):
+            raise ValueError("coordinated_reference_requires_series_and_source_expressions")
+        self.coordinated_reference = coordinated_reference
 
     def retrieve(self, question, version_ids):
         if set(version_ids) != {b.version_id for b in self.snapshot.bindings}:

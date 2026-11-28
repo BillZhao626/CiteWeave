@@ -338,5 +338,15 @@ class StructuralRetriever:
                     native_parent_completion=settings().structural_native_parent_completion,
                     native_source_identity=settings().structural_native_source_identity,
                 )
+                if settings().structural_fallback_markdown_page_opening:
+                    from citeweave.fallback_markdown_opening import append_markdown_opening
+
+                    try:
+                        self.pack, chunks = append_markdown_opening(
+                            self.pack, chunks, children, atoms, ContextTokenizer(self.model)
+                        )
+                    except (GatewayError, TimeoutError) as exc:
+                        if isinstance(exc, GatewayError) and exc.code not in TRANSIENT:
+                            raise
             self.binding_remaining = 2 - binding_spent - (time.monotonic() - binding_started)
             return chunks, [c.model_dump(mode="json") for c in candidates.values()]

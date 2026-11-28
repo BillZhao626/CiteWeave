@@ -272,8 +272,15 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     # Verify lineage against the same immutable artifact, without selecting or
     # reranking again. Pack contents cannot point to an unrelated frozen span.
     children = repository.children(set(result.evidence_pack.seed_child_ids))
+    from citeweave.fallback_markdown_opening import markdown_opening_receipt, verify_markdown_opening
     from citeweave.fallback_paragraph import FRAGMENT_REVISION, MAX_CHILDREN, open_boundary_completion
     from citeweave.source_windows import first_closed_control_prefix, first_source_units, node_owned_members
+
+    try:
+        if opening := markdown_opening_receipt(result.evidence_pack):
+            verify_markdown_opening(repository, result.evidence_pack, children, opening)
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_markdown_opening_proof_conflict") from None
 
     headers = [d for d in result.evidence_pack.decisions if d.get("reason") == "native_frontmatter_read_v1"]
     if headers:

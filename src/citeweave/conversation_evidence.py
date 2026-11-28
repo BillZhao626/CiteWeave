@@ -102,6 +102,7 @@ def intent_context(context: InterpretationInput, decision: InterpretationResult)
 def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
     snapshot, pack, citations = material.snapshot, material.pack, material.citations
     from citeweave.evidence_selection import rule_extension_capacity_decision, whole_rules_capacity_decision
+    from citeweave.fallback_markdown_opening import markdown_opening_receipt
     from citeweave.fallback_paragraph import FRAGMENT_REVISION, MAX_ATOMS
     from citeweave.navigation_crossrefs import (
         dependency_base,
@@ -144,6 +145,12 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
             anchors.append(anchor)
 
     final_token_limit, serialized_limit = 2048, 6400
+    try:
+        opening = markdown_opening_receipt(pack)
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_markdown_opening_invalid") from None
+    if opening and not settings().structural_fallback_markdown_page_opening:
+        raise CoreConflict("documentary_markdown_opening_not_enabled")
     fragments = [d for d in pack.decisions if d.get("reason") == FRAGMENT_REVISION]
     if fragments:
         if not settings().structural_fallback_open_boundary_completion:

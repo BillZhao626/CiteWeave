@@ -1,4 +1,33 @@
-# CURRENT — R1 integrated RFC32 campaign and ordinary retrieval (2026-11-29 Beijing)
+# CURRENT — R1 integrated RFC32, development support review and BLE transfer (2026-11-29 Beijing)
+
+Read STATUS, `rfc32-composition-trust-custody-01.json`, and the 108-row
+append-only journal. `.runtime/r1pack` at 90ef7e1 is the frozen integrated
+candidate, still opt-in. The previous 43cd2c0 Champion is the rollback.
+Complete actual RFC32 development 20/32 Strict, 76/93 required, 30/32
+documentary, governance PASS. Previous Champion 19/32 and 74/93. SETTINGS and
+0-RTT gained, cache must-understand regressed to clarification. The separate
+no-network historical identity control restores the three exact cache turns
+without replacing any real cohort answer. Eleven new paid product completions.
+
+Development support review uses 43 distinct real published outputs and 40
+actual RFC Judge calls, 37 valid and three invalid. The generic line-group
+Judge binds 164/175 supported lines for the candidate with 207 planned.
+Twelve invalid lines were rechecked separately. No formal atomic Claim
+Support or severity signoff. The serious-risk triage binds the Agent's
+actual persistent-congestion user-premise error, and the partial-response
+and control-stream normative gaps. Full coverage remains pending.
+
+Zephyr 4.2 BLE first-seen developer transfer, four attributed full
+documents and three frozen questions. Both matching profiles: 3 Finals,
+1/3 Strict, 6/9 required, 47 exact citations. Exact actual wires in both
+arms; neither node nor endpoint treatment changed context. Subsequent
+exposed replay locates the connection recycling rule at BGE 6 (budget)
+and two GATT witnesses at 8/14 (seed count). Core 17 batches, 201 task
+details. 518 reservations, 511 completed, four historical UNKNOWN,
+three known not sent, ¥15.531830 conservative cumulative cap estimate.
+Keep the original formal gates and HOLD_DEV / NO_GO.
+
+# Previous — R1 integrated RFC32 campaign and ordinary retrieval (2026-11-29 Beijing)
 
 Read STATUS and `ordinary-interval-custody-01.json`. The staged composition is
 `90ef7e1` in short checkout `.runtime/r1pack`. It includes the default-off

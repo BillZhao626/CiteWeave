@@ -1,4 +1,35 @@
-# Current R1 ordinary comment closure and first-use embedded transfer
+# Current R1 ordinary parent complement and complete development risk screen
+
+Read STATUS, `ordinary-parent-review-custody-01.json` and the 124-row ledger.
+Keep the complete RFC32 development reference `90ef7e1` at 20/32 Strict and
+76/93 required, with `43cd2c0` rollback. New worktree `.runtime/r1parent`
+at `1f5d402` is default off. Same-parent channel complement is backed by two
+of the first 12 RRF candidates and preserves the original 60 reranker pairs
+and existing query. One of eight exposed ordinary cases changes and two
+additional RISC-V controls stay exact. For jq the evidence lies at RRF 75 and
+actual BGE 5 after admission. Top10 complete groups are 0/2 to 2/2. The seed
+cap still drops it until protected append. Exact original Pack prefix 50/50,
+57 final rows, 2030 to 1620 BGE, Pack 0/2 to 2/2. Replaying the production
+ordinary component with captured branches and real BGE verifies exact
+degraded fallback. Actual paid-0375 remains the lexical alternative and
+has 10/12 of its cited physical ranges in the new Pack. No new product Final.
+
+The autonomous severity screen now covers all 32 current tasks, including
+the 20 previously provisional PASS cases. Separate two wording concerns.
+The actual cache Interpreter responses 0471 and 0472 declared independent
+current tasks but retained an unresolved-intent flag. Turn 3 had three
+proposed locators and its explicit yes/no clause was treated as ambiguous.
+No actual retrieval followed. Formal review, release gates and actual
+cohort scores remain unchanged.
+
+Core 27 batches, 225 readable details. Backend 2996 pass, 145 skip, 556
+integration exclusions. Frontend unchanged from the verified source.
+525 reservations, 518 completed, four original UNKNOWN and three known
+not sent, ¥15.865360 risk. Docker offline, Zephyr archived SQL acceptance
+and browser plus first-use FreeRTOS product comparison pending.
+HOLD_DEV / NO_GO.
+
+# Previous R1 ordinary comment closure and first-use embedded transfer
 
 Read STATUS, `comment-transfer-custody-01.json` and the 119-row ledger.
 `90ef7e1` remains the full integrated RFC32 reference at 20/32 Strict and

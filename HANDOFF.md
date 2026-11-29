@@ -1,4 +1,33 @@
-# CURRENT — R1 integrated RFC32, development support review and BLE transfer (2026-11-29 Beijing)
+# Current R1 protected ordinary path and Agent premise review
+
+Read STATUS, `agent-ordinary-custody-01.json` and the 113-row append-only R1 ledger.
+The live full-cohort development reference remains `90ef7e1`, 20/32 Strict and 76/93
+required. Keep `43cd2c0` as rollback. The normal and node path gains proved by
+that campaign retain their original scope.
+
+Default-off `775b555` in `.runtime/r1table` preserves every baseline row and adds
+ranked adjacent source material rejected by the old token allocation. The Zephyr
+matched real answers improve 6/9 to 7/9 required. Strict remains 1/3. There are
+139/139 historical Pack rows and 47/47 historical cited ranges. New physical
+citations E47/E50/E64 reach the immutable PDF page 1 or 28 after browser reload.
+The connection answer omits the ISR constraint beyond the appended child. Two
+GATT product answers reproduce exactly. Three I2C and two RISC-V retrieval
+controls keep exact Pack bytes. Keep this candidate opt-in. The broad table
+variant regressed GATT notification semantics and is rejected.
+
+Agent final-only inputs `1eaadc3` preserve all recorded tool acquisition and
+visible rows, with 5/10 required and 1/3 Strict in each arm. A wrong loss premise
+became a wrong timing premise. Reject this variant. The new autonomous review
+locally checks 20 MQTT line groups and screens every one of the 12 current
+non-Strict RFC32 tasks for material risk. Formal severity, calibrated Claim
+Support, Human and independent Test remain pending.
+
+Core 23 batches and 219 details. Ruff and 2993 backend tests pass, 145 skip and
+556 integration deselected. Frontend source matches the reviewed composition.
+524 reservations, 517 completed, four old UNKNOWN and three known not sent.
+Conservative cumulative fee ¥15.796696 under ¥100. HOLD_DEV / NO_GO.
+
+# Previous — R1 integrated RFC32, development support review and BLE transfer (2026-11-29 Beijing)
 
 Read STATUS, `rfc32-composition-trust-custody-01.json`, and the 108-row
 append-only journal. `.runtime/r1pack` at 90ef7e1 is the frozen integrated

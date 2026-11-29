@@ -1,4 +1,32 @@
-# CURRENT — R1 SETTINGS recovery and OpenTitan I2C transfer (2026-11-29 Beijing)
+# CURRENT — R1 integrated RFC32 campaign and ordinary retrieval (2026-11-29 Beijing)
+
+Read STATUS and `ordinary-interval-custody-01.json`. The staged composition is
+`90ef7e1` in short checkout `.runtime/r1pack`. It includes the default-off
+node reranker complement, protected rule bundles, clarification recovery and
+ordinary interval appendix. `rfc32-composition-01-freeze.json` pins the
+combined runtime switches, sources, cohort and replay precedence. Keep the
+actual 43cd2c0 Champion at 19/32 and 74/93 until the full new cohort is
+reviewed. Do not replace individual old answers to create a new aggregate.
+
+On three exposed OpenTitan I2C tasks the ordinary path reaches 3/3 Strict
+and 8/8 required, up from 2/3 and 7/8. Both old positive answers, source
+ranges and request wires reproduce exactly. The timing rule appends two
+source lines under the original Pack cap, 1922 to 1999 BGE proxy tokens.
+The actual paid-0461 Final cites both timing lines and the register unit.
+Authenticated browser refresh checked E38/E39 at original p11 and E19 at
+original p17. The two RISC-V query controls leave Pack bytes identical.
+Adding a fifth whole seed failed to recover the timing rule and displaced
+eight original spans in an earlier positive.
+
+At this checkpoint, the paid ledger has 461 reservations, 454 complete,
+four historical UNKNOWN and three known never sent. Conservative cost
+¥14.163198 under the Owner's cumulative ¥100. Backend 2988 pass, 145 skip,
+556 integration exclusions. Isolated frontend 103 pass and lint/types/build.
+Core has 14 batches and 163 readable task details. The current independent
+Human, formal Claim Support, severity and independent Test gates remain
+pending. Development HOLD_DEV and formal NO_GO.
+
+# Previous — R1 SETTINGS recovery and OpenTitan I2C transfer (2026-11-29 Beijing)
 
 Read STATUS, `rfc-refusal-i2c-custody-01.json` and the 99-row append-only ledger.
 The separate default-off `codex/r1-refusal-clarification-20261129` candidate is

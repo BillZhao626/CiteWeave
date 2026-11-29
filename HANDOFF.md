@@ -1,4 +1,39 @@
-# CURRENT — R1 ranked complement and rule strength (2026-11-29 Beijing)
+# CURRENT — R1 matched RFC32 and reranker input (2026-11-29 Beijing)
+
+Read the current R1 STATUS, `rfc-champion-matched-custody-01.json`,
+`rfc-rerank-upstream-custody-01.json`, and the 95-row append-only ledger.
+The current development Champion is 43cd2c0. Its full matched RFC32
+autonomous Strict is 19/32 and necessary aspects 74/93, compared with the
+original 16/32 and 64/93. Same-rights MQTT recovered baseline is 17/32
+and 70/93, with 30 documentary families in both arms. The first actual
+18/32 result is preserved. Nine same-wire archived Interpreter outputs
+were aligned to the original accepted phase commitments. HEAD and
+stream-limit recover their prior correctness. HTTP/3 SETTINGS loses a
+previous PASS. Its second turn received a known response, and the
+no-network controlled replay reproduces the source-origin conflict.
+
+The fixed upstream study covers 17 tasks, 48 routes and 50 exact groups.
+Read its input/output matrix and actual scoped Top50 diagnostic. The
+unrestricted whole-unit overflow loses two final Pack groups. Protected
+normative bundles on the separate opt-in branch
+`codex/r1-rerank-overflow-20261129` yield input/full BGE 42/50 to 44/50,
+MRR .5120 to .5341, nDCG .3402 to .3451, Top10 35/50 to 33/50 and final
+Pack 34/50 to 36/50. Sixteen fixed contexts stay byte exact, and the
+0-RTT change moves 11 prior references out of the Pack. The actual
+paid-0452 API Final under measured 6328365 restores the third requirement
+without losing the two original ones. Earlier OpenTitan and RISC-V
+documentary positions use the ordinary structural path. Fresh transfer
+and full new-candidate answers are pending. The runnable compatibility
+follow-up 945c77a passes 2975 backend tests, with 145 skips and 556
+integration exclusions. Frontend passes 104, lint, types and build.
+
+Use the existing Core, now eight batches and 149 readable details.
+452 reservations, 445 complete, three known never sent, four historic
+UNKNOWN. Conservative ¥13.969738 under ¥100. Frozen 05f1cbd, historical
+RFC and transfer results, formal Claim Support, severe error, independent
+Human and independent Test keep their existing roles. HOLD_DEV / NO_GO.
+
+# Previous — R1 ranked complement and rule strength (2026-11-29 Beijing)
 
 Continue on `codex/r1-quality-20261126`. Product prompt option `32a0afc`.
 Read STATUS, `rfc-ranked-complement-custody-01.json` and the 85-row R1

@@ -1,4 +1,30 @@
-# Current R1 protected ordinary path and Agent premise review
+# Current R1 ordinary comment closure and first-use embedded transfer
+
+Read STATUS, `comment-transfer-custody-01.json` and the 119-row ledger.
+`90ef7e1` remains the full integrated RFC32 reference at 20/32 Strict and
+76/93 required, with `43cd2c0` rollback. New `8fa037f` is default off in
+`.runtime/r1table`. It closes ranked same-page documentation comments while
+preserving the original selection and caps. Zephyr preserves 46 base rows
+and two exact control contexts. Its 1980 to 2033 BGE-token component
+comparison uses licensed paid-0525 and actual E64–E67 to recover the ISR
+caution. Necessary aspects rise from 2/3 to 3/3 in that draft. Runtime Docker
+engine is unavailable. An archive-only product replay checks eight exact
+completed wires without any send. New SQL acceptance and browser remain pending.
+
+Three first-use, versioned MIT FreeRTOS headers and three tasks were frozen
+against both source heads before model evaluation. All 52 rendered pages
+match the source and nine groups are indexable. Actual E5/BM25 union on the
+raw request is 1/9 at 10 and 8/9 at 50. Ordinary RRF at 20 is 2/9, reranker
+inputs at 20 and 60 cover 2/9 and 3/9. Keep this local diagnostic distinct
+from product Interpreter or Final. Plan next ordinary upstream control
+using prior exposed cases, retaining the frozen transfer for the existing pair.
+
+Core 25 batches and 223 details, backend 2994 passed, 145 skipped and 556
+integration exclusions. 525 reservations, 518 complete, four original
+UNKNOWN, three known not sent, ¥15.865360 conservative risk. No formal Human,
+Claim Support, severity or independent Test certification. HOLD_DEV / NO_GO.
+
+# Previous R1 protected ordinary path and Agent premise review
 
 Read STATUS, `agent-ordinary-custody-01.json` and the 113-row append-only R1 ledger.
 The live full-cohort development reference remains `90ef7e1`, 20/32 Strict and 76/93

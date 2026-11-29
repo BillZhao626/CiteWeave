@@ -1,4 +1,32 @@
-# Current R1 ordinary parent complement and complete development risk screen
+# Current R1 Docker cutover and integrated trust candidate
+
+Use `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and
+`docker-native-cutover-custody-01.json`. The original Compose services and
+CUDA gateway are running. The four verified archives, trace and source snapshots
+remain. The measured native cleanup freed 9,550,660,372 file bytes.
+
+The combined source is `.runtime/r1merge` at `5461fc4`. It passes 3004 backend
+tests and retains the existing citations and document-comment paths as
+opt-in features. The best complete measured source remains `90ef7e1`
+(20/32 Strict and 76/93 necessary aspects). Rollback `43cd2c0` remains
+19/32 and 74/93. Finish a matched full replay/live campaign for the new
+combined configuration before reporting an aggregate gain.
+
+The matching-history cache product pair validates paid-0536 as a 2/2
+documentary Final. FreeRTOS passed 3/3 Final admissions under the combined
+localized-bracket profile, but Strict is still 0/3 and the Pack contains
+1/9 complete source groups. The paid-0537 jq result proves both necessary
+rules in a fixed Generation comparison for the separate ordinary-parent
+candidate. Carry that strategy into new-source controls before combining it.
+The RFC32 Claim Support line census now accounts for all 207 candidate
+positions. Formal semantic Claim Support and severe-error decisions still
+require the independent process.
+
+Evaluation Core has 31 batches and 233 readable details. The append-only paid
+ledger has 537 reservations and ¥16.158806 conservative cost risk under ¥100.
+Original UNKNOWN positions are unchanged. Formal release is NO_GO.
+
+## Prior ordinary parent complement and development risk screen
 
 Read STATUS, `ordinary-parent-review-custody-01.json` and the 124-row ledger.
 Keep the complete RFC32 development reference `90ef7e1` at 20/32 Strict and

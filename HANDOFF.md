@@ -1,4 +1,38 @@
-# CURRENT — R1 positive protection and paired record layouts (2026-11-29 Beijing)
+# CURRENT — R1 ranked complement and rule strength (2026-11-29 Beijing)
+
+Continue on `codex/r1-quality-20261126`. Product prompt option `32a0afc`.
+Read STATUS, `rfc-ranked-complement-custody-01.json` and the 85-row R1
+journal. The existing Evaluation Core snapshot has its full 50 batches
+and 95 actual details.
+
+Ten RFC gaps have a complete ranked unit that would close each group.
+Actual selector rejections split five unit counts, three anchor counts
+and two evidence budgets. Enabling the larger existing envelope together
+with associated acquisition rejects before retrieval. A fixed rank plus
+technical-identifier complement raises Pack 34/50 to 36/50 over 17 routes
+and changes four contexts, versus 17 for the wide term prototype.
+The physical section-opening control reaches 37/50 at 11 changed contexts.
+
+In fixed actual Generation, the single-unit variant raises control-stream
+from three to four required aspects, with 123 extra Pack BGE tokens.
+Both wider and shorter append variants under the old prompt overstate
+the RTT update recommendation. The same shorter evidence under the
+opt-in `answer-evidence-first-v2` restores the recommendation and preserves
+all four control-stream aspects. The local-only min_rtt premise is still
+absent. No new business Final; normal generation request construction
+reproduces four exact actual message sets, with six new Provider completes.
+Keep Pack changes as component candidates; HEAD and PTO changed contexts
+need actual controls before a broader trial. Preserve the adopted RFC
+research composition and address remaining ranked and upstream gaps.
+
+412 total reservations, 405 completed, three known never sent, four
+original UNKNOWN. Conservative ¥12.389670 under cumulative ¥100.
+Backend 3116 pass, two skipped, 556 excluded. Frozen 05f1cbd and previous
+RFC, transfer and OpenTitan scores retain their original roles.
+Formal Claim Support, Human and independent Test are outstanding.
+HOLD_DEV / NO_GO. The persistent goal remains active.
+
+# Previous — R1 positive protection and paired record layouts (2026-11-29 Beijing)
 
 Continue on `codex/r1-quality-20261126` with product commit `7cbd70b`.
 Read STATUS, `r1-linked-lists-paired-layout-layers-01.json` and

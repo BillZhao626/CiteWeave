@@ -1,4 +1,35 @@
-# CURRENT — R1 matched RFC32 and reranker input (2026-11-29 Beijing)
+# CURRENT — R1 SETTINGS recovery and OpenTitan I2C transfer (2026-11-29 Beijing)
+
+Read STATUS, `rfc-refusal-i2c-custody-01.json` and the 99-row append-only ledger.
+The separate default-off `codex/r1-refusal-clarification-20261129` candidate is
+18a4b39. The actual paid-0446 response remains rejected for unsupported source
+provenance after exact identity rebinding. The application accepts an unbound
+clarification without source relations or facts. Fresh paid-0453 and paid-0454
+yield a documentary third turn with 3/3 required facts and 14/14 physically
+validated citations. The completed matched RFC32 remains 19/32 and 74/93.
+
+The frozen new-source developer transfer uses the pinned licensed OpenTitan I2C
+theory and register originals with an independently verified page map. The
+visible-line-number projection polluted canonical text. The sidecar projection
+keeps the same raw sources and questions. Both authentic product profiles
+produce three Finals, 2/3 Strict, 7/8 required and 43 exact citations. All six
+model phase request hashes match and Candidate replays the known wire results.
+Zero published nodes on these two PDF projections, so the experimental node
+reranker and refusal recovery have no bearing on these single-turn results.
+The ordinary-path timeout probe binds the exact actual prompt. The missing
+edge rule is dense rank 11, BM25 rank 3, RRF rank 8, BGE rank 5 and excluded
+at the seed count limit. The fixed query control loses the remaining group
+and is rejected. The archived answer correctly withholds unsupported edges.
+
+Backend lint/format and 2981 tests pass, with 145 skips and 556 integration
+exclusions. Prior 104 frontend checks and lint/types/build use identical
+frontend source. Core has 12 batches and 157 readable details. 460 total
+reservations and ¥14.134568 conservative risk under ¥100. The four historical
+UNKNOWN and three known never sent retain their states. Keep the default-off
+components, original RFC and transfer results, formal independent Human and
+Test, severity, Claim Support and HOLD_DEV / NO_GO.
+
+# Previous — R1 matched RFC32 and reranker input (2026-11-29 Beijing)
 
 Read the current R1 STATUS, `rfc-champion-matched-custody-01.json`,
 `rfc-rerank-upstream-custody-01.json`, and the 95-row append-only ledger.

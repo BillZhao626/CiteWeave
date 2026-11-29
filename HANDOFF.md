@@ -1,4 +1,31 @@
-# Current R1 ranked conditional rule and RFC32 verification
+# Current R1 protected state paths and full RFC32 verification
+
+Use `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and
+`transition-state-custody-01.json`. Best measured source is `.runtime/r1transition`
+at `072f13c`, with `rfc32-integrated-trust-transition-state-01-freeze.json`.
+Keep `.runtime/r1condition` `55f51bb` as the previous measured rollback.
+
+The fixed RFC32 development cohort improves **23/32 to 24/32 Strict and 80/93
+to 81/93 necessary**. Only TCP simultaneous open changes, with 31 documentary
+Finals and zero previous PASS losses. On the nine matching retrieval cases the
+full BGE coverage is 26/28 to 27/28 and Pack 19/28 to 20/28, with all 218
+previous cited ranges retained. TCP's target moves from outside BGE input to
+first, with one extra pair. Its base Pack stays identical and the appended
+two source rows produce 2288 to 2392 BGE proxy tokens. The actual Generation
+wire matches paid-0544. Browser E52 and E32 verify RFC9293 pages 25 and 62.
+Reject the first candidate that displaced ten previous citation ranges.
+
+Four source-guided fixed tests improve 0/4 to 3/4 Strict and 8/12 to 11/12
+necessary. The RTT and qualified-cache answers pass the frozen aspects but
+still lack automated supported acquisition. Latency trades one needed aspect
+for another and stays partial. Migration's address direction and Agent
+persistent-congestion premises still need work. Core 38/401, seven new atomic
+TCP checks, 182 carried line groups. Formal Claim Support, severity and
+independent Test remain outstanding. Backend 3006 pass, 145 skip, 556 excluded.
+Four actual calls, zero new full-cohort sends, 544 reservations and ¥16.515126
+conservative risk. HOLD_DEV / NO_GO.
+
+## Prior ranked conditional rule and RFC32 verification
 
 Use `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and
 `ranked-condition-custody-02.json`. Latest measured development configuration

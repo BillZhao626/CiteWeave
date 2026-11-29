@@ -1,4 +1,40 @@
-# Current R1 Docker cutover and integrated trust candidate
+# Current R1 integrated RFC32 product candidate
+
+Use `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and
+`rfc32-integrated-trust-custody-01.json`. The best measured development
+configuration uses source `d429036` in `.runtime/r1guard` and
+`rfc32-integrated-trust-page-rules-01-freeze.json`. Keep
+`rfc32-integrated-trust-grounded-01-freeze.json` as the same-source rollback
+without the cross-page rule. The original Compose services are healthy.
+
+Fixed RFC32 improves from `90ef7e1` **20/32 Strict and 76/93 necessary** to
+**22/32 and 79/93**, with 31 documentary Finals and zero prior PASS losses.
+Only cache and HTTP/3 early response change. The broad clarification route
+lost the SETTINGS PASS by withdrawing an unoffered state item. The grounded
+route restores the old SETTINGS response and adds the cache result, reaching
+21/32 and 78/93. With the cross-page flag, six latest actual routes retain
+five exact Packs, and early response recovers both rules at 2134 to 2146 BGE
+proxy tokens. The early-response wire matches actual `paid-0303`. The last
+two configurations use no new Provider sends. Browser verification checks the
+three-turn cache and SETTINGS conversations and the two early-response citations
+against the original RFC PDFs. See the scoped freeze for exact replay modes.
+
+Core has 34 batches and 329 details. The development review carries 193
+unchanged line groups and checks 19 added claims against the actual evidence.
+Prioritize the DATA rule lost after full ranking and the persistent congestion
+premise error. Ordinary FreeRTOS fusion variants retain 3/9 required groups
+at reranker input. A source-guided vocabulary control reaches 9/9 there, with
+focused reranking moving Top10 from 2/9 to 4/9. This control still needs
+automated query formation and real answers for a product adoption decision.
+
+Backend 3004 pass, 145 skip, 556 excluded. Frontend lint, types, 103 tests
+and build pass. Three new completed calls in the discarded broad comparison
+cost at most ¥0.075194. Total 540 reservations, 533 complete, four original
+UNKNOWN and three known not sent, ¥16.234000 conservative under ¥100. Formal
+Claim Support, independent severity, Human and Test remain pending.
+HOLD_DEV / NO_GO.
+
+## Prior Docker cutover and integrated trust candidate
 
 Use `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and
 `docker-native-cutover-custody-01.json`. The original Compose services and

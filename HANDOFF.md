@@ -1,4 +1,34 @@
-# Current R1 integrated RFC32 product candidate
+# Current R1 ranked conditional rule and RFC32 verification
+
+Use `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and
+`ranked-condition-custody-02.json`. Latest measured development configuration
+uses `.runtime/r1condition` at `55f51bb` and
+`rfc32-integrated-trust-ranked-condition-02-freeze.json`. Roll back to
+`d429036` in `.runtime/r1guard` with the previous page-rule freeze.
+
+On the same RFC32 cohort, the prior cross-page configuration scores 22/32
+Strict and 79/93 required. The new configuration scores **23/32 and 80/93**,
+with 31 documentary Finals and no prior PASS loss. Only control stream changes.
+The ranked complete DATA rule brings Pack coverage from 4/5 to 5/5 at 2123 to
+2246 BGE proxy tokens. Six fixed routes retain all 145 historical cited ranges
+and their prior rankings. Actual `paid-0409` enters product unchanged on the
+wire, with 4/4 necessary aspects. Authenticated browser evidence highlights
+RFC9114 pages 24 and 27 after refresh. The initial MQTT family-name trigger
+is rejected. QUIC stream-limit replays in an isolated fixed acceptance-order
+control. The original global Docker comparison overlapped with browser shutdown.
+The independent scoped audit verifies healthy original services, restored
+browser, 35 accepted RFC Normal turns and zero remaining trial containers.
+
+Core 35/361. Development semantic review covers the three changed answers with
+30 atomic checks and preserves 185 earlier line groups. E42's optional
+`FLOW_CONTROL_ERROR` wording should be scoped to HTTP/2 mapping. Agent
+persistent congestion still misreads a supplied premise. Formal Claim Support,
+severity and independent Test remain open, with four Strict passes still needed.
+Backend 3005 pass, 145 skip and 556 excluded. Frontend is the previously
+verified source. Zero new model sends, 540 reservations and ¥16.234000 maximum
+committed risk under ¥100. HOLD_DEV / NO_GO.
+
+## Prior integrated RFC32 product candidate
 
 Use `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and
 `rfc32-integrated-trust-custody-01.json`. The best measured development

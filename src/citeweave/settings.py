@@ -106,6 +106,7 @@ class Settings(BaseSettings):
         "answer-semantic-closure-v2",
         "answer-claim-binding-v1",
         "answer-evidence-first-v1",
+        "answer-evidence-first-v2",
     ] = "answer-telecom-v1"
     generation_arithmetic_witnesses: bool = False
     conversation_citation_presentation: Literal[

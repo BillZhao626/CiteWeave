@@ -1,4 +1,30 @@
-# Current R1 ordinary retrieval and ranked paragraph completion
+# Current R1 closed Agent writing and whole RFC32 verification
+
+Use `agent-final-reasoning-custody-01.json`, STATUS and the 165-row R1 ledger.
+The measured app is `.runtime/r1agentproof` `49f47f0` with
+`rfc32-integrated-trust-agent-reasoning-01-freeze.json`. Checkout `511f79a`
+adds four test-only adjustments. Keep `c906d14` and its facet freeze as rollback,
+and `b0969f9` as the separate ordinary-path experiment.
+
+The full RFC32 cohort moves from 26/32 to **27/32 Strict** and 83/93 to
+**84/93 necessary** with 31 documentary Finals, zero lost PASS, governance
+PASS and zero new sends for the final cohort replay. The four intervention
+positions preserve 12 acquisition requests, 18 tool receipts and their visible
+rows. Only the final writing controls change. Persistent congestion uses the
+given ACK-eliciting loss and 300ms, computes 255ms and rules out the PTO count.
+E3/E52 verify original PDF pages 21/13. E6 is visible without direct attribution.
+Path validation stays PASS. MQTT remains partial. Empty CONNECT retains the
+original refusal and exact final wire. Two TCP read attempts reused the prior
+HTTP/3 need. The 47 HTTP/3 lines read earlier were omitted from final context.
+
+Core 42/471, current line custody 198/198 with three partial findings. Backend
+3015 pass, 145 skip and 556 deselected. Agent PG 25/25 after aligning the old
+fixtures that failed on both source versions. 555 reservations, 548 completed,
+four original UNKNOWN and three known not sent. Conservative CNY16.864454.
+Formal Claim Support, severity, Human calibration and independent Test pending.
+HOLD_DEV / NO_GO.
+
+## Prior ordinary retrieval and ranked paragraph completion
 
 Use `sqlite-ranked-tail-custody-01.json`, STATUS and the 159-row R1 ledger.
 The frozen combined Champion remains `c906d14` with RFC32 26/32 Strict and

@@ -1,4 +1,26 @@
-# Current R1 source-scoped Agent and firmware transfer checkpoint
+# Current R1 Devicetree transfer and Champion engineering verification
+
+Use `devicetree-first-use-custody-01.json`, STATUS and the 174-row R1 ledger.
+The current RFC32 Champion `49f47f0` has 27/32 Strict and 84/93 required,
+with rollback `c906d14`. Devicetree v0.4 now has three measured task pairs
+from the original PDF on the same app with default and Champion settings.
+Both configurations achieve all three documentary Finals, 1/3 Strict,
+7/10 required and 7/10 complete Pack groups. Full BGE contains 10/10.
+The three missing groups reach ordinary reranking and lose at seed count.
+Median Generation input/output tokens are 1375/1605 to 1602/3967.
+All physical cites resolve, 30 baseline and 33 Champion. Browser refresh
+and original PDF p56 highlights are verified for E17/E19.
+
+Evaluation Core includes both new real batches (44/477). The initial owned
+PG run selected 499 tests with 496 passing. Three failures pass on the exact
+targeted recheck with test-only `98f99d6`. The other 57 integration positions
+remain unselected. Cumulated paid requests have 565 reservations with 558
+completions, four historical UNKNOWN and three known not sent. This transfer
+adds CNY0.180424 for a total conservative upper bound of CNY17.058982.
+HOLD_DEV / NO_GO. Formal Claim Support, severity, Human and independent Test
+are pending.
+
+## Prior R1 source-scoped Agent and firmware transfer checkpoint
 
 Use `agent-scoped-needs-custody-01.json`, STATUS and the 169-row R1 ledger.
 The measured Champion is app `49f47f0` (27/32 Strict and 84/93 required),

@@ -1,3 +1,35 @@
+# Current R1 budget-neutral reference comment
+
+Use STATUS, `reference-comment-product-custody-01.json`, and 215 ledger entries.
+Keep RFC32 Champion `49f47f0` 27/32 Strict and 84/93 required, rollback
+`c906d14`. `fc45627` in `.runtime/r1structured` opt-in only, fallback
+`3369887`. It proves a unique named declaration and original comment,
+conditionally encodes the final rows as an existing lossless table and
+revalidates the unchanged prefix and authoritativeness at PG acceptance.
+
+On the exposed SciPy, Tokio, lwIP cohort 12 actual product positions,
+Pack and required 11/18 to 12/18, Strict 2/6 both. One new response,
+paid-0617, supplies lwIP application consumption, actual byte count and
+window update. Existing pbuf semantics preserved; NULL pbuf half-close
+still partial. The five other real responses exact, prior 65 cited ranges
+kept. Browser E50/E55 verified at frozen lwIP p4. One aborted first attempt
+used the earlier source registry before dispatch, with no ledger change.
+Core two batches/12 details. Table controls show 517/553 median BGE savings;
+facet reranking drops BGE Top10 18→15 and 13→12, rejected.
+
+All 41 RFC positions exact, 769 source ranges and Agent readbacks stable.
+Four Lua node Packs exact. Backend 3029 pass, 145 skip, 556 integration
+excluded. Ruff and configured mypy pass. Ledger 617 reserved, 610 complete,
+four prior UNKNOWN and three known not sent, CNY18.273436 conservative.
+
+Agent offline loop reconstruction exactly repeats two archived model
+requests and four tool results to isolate the execution failure before
+the third decision. Standard working set fails at 29548/27904. A reversible
+locator table retains all 20 original locators and fits an open-tool
+wire at 27020 with 11 visible evidence rows. No additional live decision,
+second source acquisition, answer or quality gain yet. Formal Human,
+Judge, Claim Support, severity and independent Test pending. HOLD_DEV / NO_GO.
+
 # Current R1 compact evidence and first-use transfer
 
 Use STATUS, `compact-evidence-custody-01.json`,

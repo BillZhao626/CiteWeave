@@ -1,4 +1,27 @@
-# Current R1 closed Agent writing and whole RFC32 verification
+# Current R1 source-scoped Agent and firmware transfer checkpoint
+
+Use `agent-scoped-needs-custody-01.json`, STATUS and the 169-row R1 ledger.
+The measured Champion is app `49f47f0` (27/32 Strict and 84/93 required),
+with `c906d14` as rollback. Test-only checkout `98f99d6` applies isolated
+PostgreSQL setup and asserts the configured Alembic head in older tests.
+The broader isolated run recorded 496 passes across 499 selected tests,
+two fixture setup errors, and one obsolete migration assertion. The
+three affected tests are pending recheck.
+
+Opt-in `91d9339` preserves both authorized scope versions in a controlled
+replay, delivering 53 exact spans and 3/4 required groups at 27073 bytes.
+The autonomous CONNECT run searches only HTTP/3 and stops before Final.
+Three exact prior controls retain their outcomes. Devicetree v0.4 has
+a locked three-task, ten-group transfer plan and published original.
+All three matched retrieval Packs are byte-identical. Live scoring is pending.
+
+The development line receipt tracks 198 lines and 12 observations within
+three mixed lines. The five non-Strict positions have current risk notes.
+Formal Claim Support, severity, Human, and independent Test are pending.
+The checkpoint has 556 reservations and CNY16.878558 conservative exposure.
+HOLD_DEV / NO_GO.
+
+## Prior R1 closed Agent writing and whole RFC32 verification
 
 Use `agent-final-reasoning-custody-01.json`, STATUS and the 165-row R1 ledger.
 The measured app is `.runtime/r1agentproof` `49f47f0` with

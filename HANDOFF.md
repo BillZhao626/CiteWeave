@@ -1,4 +1,28 @@
-# Current R1 Devicetree transfer and Champion engineering verification
+# Current R1 ordinary passage complement, efficiency and review intake
+
+Use STATUS, `ordinary-passage-effort-custody-01.json` and the 181-row ledger.
+Champion `49f47f0` stays at RFC32 27/32 Strict and 84/93 required.
+Rollback `c906d14` remains available. Keep `c52f0b6` as the disabled-by-default
+ranked passage candidate. The earlier narrow qualifier control is `432cede`.
+
+Four-domain fixed screening moves from 17/29 to 21/29 groups. Devicetree
+product answers at fixed low effort give Pack 7/10 to 10/10, Strict 1/3 to
+3/3 and 7/10 to 10/10 required. All 101 old Pack rows survive. The DTB positive
+holds with five unused additions. Four new spans verify in browser on PDF
+pages 19 and 23 after refresh.
+
+The exact high/low effort comparison preserves outcomes and the output cap.
+Provider time falls from 27.583s to 17.929s and median reasoning tokens from
+3474 to 2016. Champion 556 distinct integration identities pass after retests
+at test-only `1e4158e`. Candidate 3020 offline passes with 145 explained skips.
+Evaluation Core includes 48 batches and 489 details.
+
+`rfc32-champion-human-claim-intake-04.zip` supplies 33 tasks and 41 authentic
+positions with two blank reviewer sets. Claim Support, severity, Judge/Human,
+unseen transfer and independent Test remain open. 571 reservations and
+CNY17.204314 cumulative conservative exposure. HOLD_DEV / NO_GO.
+
+## Prior R1 Devicetree transfer and Champion engineering verification
 
 Use `devicetree-first-use-custody-01.json`, STATUS and the 174-row R1 ledger.
 The current RFC32 Champion `49f47f0` has 27/32 Strict and 84/93 required,

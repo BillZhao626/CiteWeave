@@ -1,3 +1,24 @@
+# Current R1 MicroPython and ordinary named clause
+
+Use STATUS, the `micropython-first-use-custody-01.json` and
+`micropython-named-clause-custody-01.json` receipts, and 196 ledger entries.
+RFC32 Champion `49f47f0` stays 27/32 Strict and 84/93 required, rollback
+`c906d14`. The versioned MicroPython full-library projection rejected a blank
+second page and contains other unmapped glyphs. The same pre-registered tasks
+using the projected three full official HTML chapters yielded six actual
+Finals, 0/3 Strict and 6/9 required. All were ordinary. Joint@20 and full BGE
+cover 9/9, Pack 4/9. Original ordinary passage flags reproduce all three Packs.
+
+Opt-in `9c629c2` in `.runtime/r1clauses` adds a closed named clause within
+the ordinary selector's existing capacity, with exact prefix and source
+proof. Pack 5/9, real Strict 1/3, required 7/9, Task Success 3/3, 119/119
+old Pack rows and 42/42 cited ranges retained. Two other answers exact.
+Cited support 32/33 to 37/38 by autonomous development review. Browser
+authenticates E38 and E40 on projection p7, official p86. Backend 3023 pass,
+145 skip, 556 deselected. No new frontend source. Cost CNY17.669254 under
+CNY100, 588 reserved and 581 completed. Formal Human, Judge, Claim Support,
+severity and independent Test remain open. HOLD_DEV / NO_GO.
+
 # Current R1 first-use Lua and ranked named entry
 
 Use STATUS, `lua-named-entry-custody-01.json` and 188 ledger rows. Keep RFC32

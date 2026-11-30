@@ -1,6 +1,6 @@
 # Current R1 open Agent acquisition
 
-Use STATUS, `agent-open-acquisition-custody-01.json` and 218 ledger entries.
+Use STATUS, `agent-open-acquisition-custody-01.json` and 219 ledger entries.
 Keep RFC32 Champion `49f47f0` at 27/32 Strict and 84/93 required. Rollback
 `c906d14`. Ordinary `fc45627` stays opt-in with exact RFC and Lua controls.
 
@@ -23,6 +23,13 @@ configured mypy pass. 621 reservations, 614 complete, four historical
 UNKNOWN and three known not sent. CNY18.399314 conservative of CNY100.
 Formal Claim Support, severity, humans, calibration and independent Test
 remain pending. HOLD_DEV / NO_GO.
+
+The three earlier RFC32 successes on RTT, qualified no-cache and simultaneous
+open have a separate `rfc32-changed-pass-atomic-custody-01.json` review.
+36/36 unique claims have direct support within their answers. At the actual
+occurrence level, 41/49 are supported locally, seven cite support elsewhere,
+and one has partial local support with full reset conditions cited earlier.
+Existing scores stand. No provider dispatch.
 
 # Previous R1 budget-neutral reference comment
 

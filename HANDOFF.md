@@ -1,3 +1,44 @@
+# Current R1 ranked combination and batched product verification
+
+Use STATUS, `ranked-batch-transfer-custody-01.json`,
+`ranked-combination-follow-through-custody-01.json` and 205 ledger entries.
+Keep Champion `49f47f0` 27/32 Strict and 84/93 required, rollback
+`c906d14`. Combined source `9c629c2` in `.runtime/r1clauses` replays
+37 accepted Normal, three Agent completions and one Agent refusal with
+exact result content, 769 citation occurrences and zero Provider sends.
+
+Three contemporaneously held sources, libuv v1.48.0, NumPy 2.2 and
+embedded-hal 1.0.0, yielded 12 accepted real answers. All six route ordinary.
+Strict 2/6 to 3/6, required 10/18 to 11/18, no prior PASS lost. Full BGE
+and BGE Top10 cover 18/18, both actual Packs cover 7/18 frozen groups.
+Autonomous cited support 46/47 to 52/52 includes one source conflict
+per arm. Targeted original browser highlights pass for libuv and SPI.
+The gain is in libuv. This first-use batch is now exposed development.
+
+Increasing the seed limit to 5 and 6 preserves 84/91 prior cited ranges
+under each setting with no whole-group gain. Reject both. Compact fixed
+prefix appends fit 9/18 on the blind lexical control and 12/18 on the
+Gold-assisted capacity control. Actual paid-0604 completes two reshape
+copy requirements, 0/3 to 2/3, with the old prefix exact. This run measures
+Generation; product scores remain the frozen paired outputs. Prioritize
+closed complementary text selection with protected prefixes before new held
+source and node-route checks.
+
+Five RFC non-Strict positions have autonomous atomic review. Preserve
+NAT rebinding policy scope for independent severity. The 33-task,
+41-position Human intake is available. Agent planning, formal Claim
+Support, severity, Judge calibration and independent Test remain open.
+Keep optional combined settings and HOLD_DEV / NO_GO.
+
+Parser `1a27a4a` in `.runtime/r1blankpdf` independently passed upload,
+original physical page indices [0,2], painted-page rejection, five exact
+positive controls and 3025 offline tests. 145 skips and 556 exclusions
+remain labeled; the existing Champion integration passes are separate.
+MicroPython original clears the proven blank page and still fails unmapped
+glyphs. Frozen combined frontend lint, typecheck, build and 103 tests pass.
+604 reservations, 597 complete, four historical UNKNOWN, three known not
+sent, CNY18.035940 conservative within CNY100.
+
 # Current R1 MicroPython and ordinary named clause
 
 Use STATUS, the `micropython-first-use-custody-01.json` and

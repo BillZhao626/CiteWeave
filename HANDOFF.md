@@ -1,4 +1,26 @@
-# Current R1 evidence completion and whole RFC32 verification
+# Current R1 ordinary retrieval and ranked paragraph completion
+
+Use `sqlite-ranked-tail-custody-01.json`, STATUS and the 159-row R1 ledger.
+The frozen combined Champion remains `c906d14` with RFC32 26/32 Strict and
+83/93 necessary. Preserve the `072f13c` rollback. Keep `.runtime/r1tail`
+`b0969f9` as an opt-in ordinary-path development candidate.
+
+Three exact SQLite production-query replays recover 11/11 complete groups
+in full BGE but only 6/11 in the actual Pack. The tail candidate appends six
+original adjacent lines, keeps all 30 original target rows and rankings, and
+raises Pack 6/11 to 8/11. Snapshot-upgrade needs 1504 to 1774 BGE proxy tokens.
+Real `paid-0551` improves overall necessary 7/11 to 9/11, with 1/3 Strict
+in both arms. The separate BEGIN IMMEDIATE paragraph remains unavailable.
+Authenticated E32 and E35 verify the PDF source page 2. The other two SQLite
+results and three exposed OpenTitan retrieval Packs are unchanged.
+
+Core has 41 batches and 439 readable details. A source-bound risk review covers
+the six remaining RFC32 non-Strict positions. Backend 3014 pass, 145 skip and
+556 deselected. Total 551 reservations, 544 completed and CNY16.730228
+conservative risk. Formal Claim Support, severity, Human and independent Test
+remain open. HOLD_DEV / NO_GO.
+
+## Prior R1 evidence completion and whole RFC32 verification
 
 Read `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and
 `facet-caveats-custody-01.json`. Best measured product is `c906d14` with

@@ -1,3 +1,30 @@
+# Current R1 first-use Lua and ranked named entry
+
+Use STATUS, `lua-named-entry-custody-01.json` and 188 ledger rows. Keep RFC32
+Champion `49f47f0` at 27/32 Strict and 84/93 required, with `c906d14` rollback.
+The ordinary passage candidate `c52f0b6` remains opt-in.
+
+Four Lua 5.4.8 source-held tasks accepted all eight positions on node routes.
+The paired ordinary flag made identical wires and responses, 1/4 Strict and
+10/14 required. Union@10 and RRF@20 cover 14/14 source-bound groups. BGE input
+and output cover 13/14, and actual Pack has 9/14. Existing locator responsibility
+kept all four exact Packs. Four first losses are at Pack and one at BGE input.
+
+The exposed named entry candidate in `.runtime/r1named` preserves the Pack
+prefix and retains an already ranked complete signature entry. Actual
+`9a33223` Pack rises to 12/14, Strict to 3/4, required to 13/14. Both unchanged
+controls remain byte-exact and all 69 original cited ranges remain available.
+Autonomous cited support is 59/62, with three context-only and no observed
+severe errors in the four tasks. Final wiring `c1c3163` exactly replays all
+eight accepted results, zero sends, 301 targeted passes. Three authentic
+browser readbacks check five source highlights including projection p78 and p91.
+
+Core first-use retains 50 batches and 497 details. The exposed matched pair
+uses the same Core with two batches and eight details. 581 reservations and
+CNY17.503016 conservative. Keep named entry disabled by default. Formal
+Claim Support, severity, Human/Judge, independent Test remain open.
+HOLD_DEV / NO_GO.
+
 # Current R1 ordinary passage complement, efficiency and review intake
 
 Use STATUS, `ordinary-passage-effort-custody-01.json` and the 181-row ledger.

@@ -1,4 +1,30 @@
-# Current R1 budget-neutral reference comment
+# Current R1 open Agent acquisition
+
+Use STATUS, `agent-open-acquisition-custody-01.json` and 218 ledger entries.
+Keep RFC32 Champion `49f47f0` at 27/32 Strict and 84/93 required. Rollback
+`c906d14`. Ordinary `fc45627` stays opt-in with exact RFC and Lua controls.
+
+Isolated Agent `.runtime/r1agentopen` `5e80f2d` keeps 20 offered locators
+in a reversible table. Third decision fits 27020/27904 conservative bytes
+and progresses to actual Generation. `6397b0e` offers the original bound
+excerpt at 27560/27904 and moves one read from invalid to accepted. The
+read repeats the same 47 HTTP/3 rows, and the other attempted search omits
+its required locator query. TCP's literal directory search did not offer
+the main close or segmentation chapters. Both actual Finals remain partial
+at three of four required aspects and acknowledge the missing TCP source.
+Three other actual Agent tasks are exact across both variants. Keep the
+tool-contract repair opt-in. Scoped Agent rollback `91d9339`.
+
+The actual finals have 13/13 and 14/14 autonomous supported technical
+items, 27 and 29 physical cites, and four authenticated PDF highlights.
+Core five batches and 15 details. Backend 3018 pass, 145 skipped, 556
+integration deselected with the candidate source on PYTHONPATH. Ruff and
+configured mypy pass. 621 reservations, 614 complete, four historical
+UNKNOWN and three known not sent. CNY18.399314 conservative of CNY100.
+Formal Claim Support, severity, humans, calibration and independent Test
+remain pending. HOLD_DEV / NO_GO.
+
+# Previous R1 budget-neutral reference comment
 
 Use STATUS, `reference-comment-product-custody-01.json`, and 215 ledger entries.
 Keep RFC32 Champion `49f47f0` 27/32 Strict and 84/93 required, rollback

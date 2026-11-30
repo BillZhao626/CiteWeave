@@ -1,4 +1,36 @@
-# Current R1 protected state paths and full RFC32 verification
+# Current R1 evidence completion and whole RFC32 verification
+
+Read `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and
+`facet-caveats-custody-01.json`. Best measured product is `c906d14` with
+`rfc32-integrated-trust-facet-caveats-01-freeze.json`. The `.runtime/r1facet`
+checkout `2dda4e1` adds two test-only corrections. Roll back to `072f13c`
+in `.runtime/r1transition` and the matching transition-state freeze.
+
+The fixed development cohort moves from 24/32 to **26/32 Strict** and 81/93 to
+**83/93 necessary** with 31 documentary Finals, zero PASS losses and governance
+PASS. RTT and qualified no-cache use exact previously paid Generation wires.
+Nine fixed retrieval cases keep 219 original citation ranges, raise Pack coverage
+20/28 to 22/28 and raise median BGE proxy tokens 2240 to 2246. Seven Packs stay
+byte-exact. Browser readback verifies two cited spans each at RFC9002 page 9 and
+RFC9111 page 23. RFC32 costs zero new requests in this replay.
+
+SQLite 3.50.4 first-use transfer has two original documents and three real product
+tasks. Both arms return 3/3 documentary Finals, 1/3 Strict, 7/11 required, 6/11
+Pack coverage and 72 physically verified citations. The ordinary route has no
+published nodes, and six serialized phase requests match exactly between arms.
+The snapshot-upgrade answer lacks the error, write restart and prevention rules
+despite all being indexable. The fixture is now exposed. Six new completed calls,
+CNY0.156308 incremental and CNY16.671434 cumulative conservative risk.
+
+Evaluation Core 39/433. Ten more autonomous atom checks for changed answers and
+eight selected residual observations verify persistent-congestion premise loss and
+confused QUIC flow-credit attribution. Backend 3009 pass and 145 explained skips.
+The 184 isolated PG tests pass after aligning cancellation and migration assertions
+with existing contracts. 372 other integration tests were not exercised.
+Formal Claim Support, severity adjudication, Human calibration and independent
+Test remain open. HOLD_DEV / NO_GO.
+
+## Prior protected state paths and full RFC32 verification
 
 Use `.runtime/r1-quality-20261126/continuation-20261127/STATUS.md` and
 `transition-state-custody-01.json`. Best measured source is `.runtime/r1transition`

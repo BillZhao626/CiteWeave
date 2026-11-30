@@ -1,3 +1,35 @@
+# Current R1 compact evidence and first-use transfer
+
+Use STATUS, `compact-evidence-custody-01.json`,
+`compact-held-transfer-protected-capacity-01.json`, and the 211-row ledger.
+Keep RFC32 Champion `49f47f0` 27/32 Strict, 84/93 required, rollback
+`c906d14`. Compact evidence is opt-in candidate `3369887` in
+`.runtime/r1compact`, fallback `9c629c2`. It keeps the old Pack prefix and
+caps and rebinds one ranked closed passage to original rows at acceptance.
+
+Six exposed paired normal tasks give model Context 7/18 to 9/18 and
+necessary 11/18 to 13/18. Strict stays 3/6, 91 prior cited ranges retained.
+NumPy reshape exact paid-0604 now passes durable acceptance, E42/E43
+visible on projection p6. All five other accepted pairs exact. Lua four
+node packs stay exact 12/14 with 67 citations. Full RFC32 replay 37 Normal
+and four Agent exact, 769 citation occurrences, zero sends.
+
+Pre-frozen SciPy, Tokio and lwIP yield 12 accepted results, exact six pairs,
+2/6 Strict, 11/18 required and Pack in both arms, and 48/49 autonomous
+cited support. All ordinary. All 18 groups present by complete BGE, and
+seven first loss Pack with seed limits, five beyond rank10. Fixed-prefix
+capacity control at 10/20/50 gives 11/12/12 as the Gold-assisted bound,
+11/18 throughout in the lexical diagnostic. First-use cohort exposed now.
+Keep open for dynamic capacity and diversified selection. Four authenticated
+highlights in transfer, two Core workspaces with 24 details. Tokio read_exact
+correctness and partial original citation coverage are judged separately.
+
+Backend 3028 pass, 145 skip, 556 integration excluded, Ruff and configured
+mypy pass. Frontend matches prior audited 103. 12 new sends, CNY0.219840 upper
+bound increase. Cumulative 616 reserved, 609 complete, four historical
+UNKNOWN and three known not sent. CNY18.255780/100 conservative. Keep formal
+Claim Support, severity, Human/Judge and Test gates. HOLD_DEV / NO_GO.
+
 # Current R1 ranked combination and batched product verification
 
 Use STATUS, `ranked-batch-transfer-custody-01.json`,

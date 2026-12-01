@@ -1,4 +1,29 @@
-# Current R1 open Agent acquisition
+# Current R1 capacity and source-progress controls
+
+Use STATUS, `capacity-source-progress-custody-01.json` and 223 ledger
+entries. Champion `49f47f0` 27/32 Strict, 84/93 required, rollback
+`c906d14`, ordinary opt-in `fc45627`, Agent opt-in `6397b0e`.
+
+Frozen 21 questions, separate Packs 9/18, 11/18, 19/28 and full ranks
+18/18, 18/18, 26/28. Lossless table saves 517.5/591/571 median BGE proxy.
+Physical dedup recovers nothing. Pure capacity 1/1.5/2× with fixed control
+selection adds zero; alternative reselect loses coverage. With original
+prefix retained, Gold witnesses fit 18/18, 18/18, 25/28 at capacity 1.
+
+Retain the real SciPy matched table control. paid-0624/0625 both show
+stop, usage and DONE. The second adds correct continuous-output parameter
+and default, and leaves its enable value implicit. Explicit 2/3 necessary
+and PARTIAL both. No new business Final. Full residual local reranking
+median 9.44 seconds adds one group; 1.80 second E5 control loses the gain.
+
+Do not adopt Agent source-progress `2fed3e9`. Real CONNECT remained
+3/4 partial, invoked the same source and hit the physical read atom bound.
+Three exact control results, two authenticated PDF highlights, 3020
+backend pass,145 skipped,556 integration excluded. 625 reservations/618
+completed, four historical UNKNOWN, three known not sent, CNY18.523076
+conservative. HOLD_DEV / NO_GO. Formal gates remain open.
+
+# Previous R1 open Agent acquisition
 
 Use STATUS, `agent-open-acquisition-custody-01.json` and 219 ledger entries.
 Keep RFC32 Champion `49f47f0` at 27/32 Strict and 84/93 required. Rollback

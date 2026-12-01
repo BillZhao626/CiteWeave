@@ -1,4 +1,28 @@
-# Current R1 capacity and source-progress controls
+# Current R1 protocol risk and pending need continuation
+
+Use STATUS, `need-continuation-protocol-risk-custody-01.json` and 226 ledger
+entries. Keep Champion `49f47f0` at 27/32 Strict and 84/93 required, rollback
+`c906d14`, ordinary `fc45627` and retained Agent `6397b0e` opt-in.
+
+On the same actual RFC32 Finals, GOAWAY, amplification PTO and arithmetic
+PTO have 48 audited occurrences, 36 locally cited, ten body-only and two
+scope ambiguities. NAT rebinding scope overgeneralization remains a
+material severity risk. Three actual Evaluation Core positions, 6 batches
+and 18 details in this view. Full intact blind intake has 33 cases, 41
+positions, 11 existing or new autonomous reviews including one refusal,
+26 technical positions pending, four outcome-only. No formal judgment.
+
+Isolated `.runtime/r1needs` `5d23685` keeps an existing decision once
+after a physically redundant read when a distinct observed and declared
+source need is still unread. It verifies state by receipt and preserves
+tool/source/final bounds. Five loop controls, four past actual traces
+unchanged. The old CONNECT has neither a second declared need nor a spare
+acquisition decision. Controlled validation only. Unit 3023 pass, 145 skip,
+556 integration not selected, Ruff/configured mypy pass. No new calls
+for this slice. 625 reserved, 618 complete, four original UNKNOWN and
+three known not sent, CNY18.523076 conservative. HOLD_DEV / NO_GO.
+
+# Previous R1 capacity and source-progress controls
 
 Use STATUS, `capacity-source-progress-custody-01.json` and 223 ledger
 entries. Champion `49f47f0` 27/32 Strict, 84/93 required, rollback

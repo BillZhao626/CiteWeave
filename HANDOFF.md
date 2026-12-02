@@ -1,6 +1,7 @@
 # Current R1 combined Agent and source-held quality
 
-Use STATUS, `agent-held-quality-custody-01.json` and 237 ledger entries.
+Use STATUS, `agent-held-quality-custody-01.json`,
+`agent-held-follow-through-custody-01.json` and 238 ledger entries.
 Keep RFC32 Champion `49f47f0` at its frozen 27/32 Strict and 84/93 required.
 Roll back to `c906d14`. The combined worktree `.runtime/r1converged` at
 `fc8d8f9` joins ordinary `fc45627` and Agent `9ca2cf3`. Explicit
@@ -22,7 +23,12 @@ guide future source and answer regression.
 556 integration not selected in the non-integration run. Core 15/67. The
 ordinary and node source is unchanged from fc45627, so the matching historical
 37 user positions/720 citations and four Lua Packs/67 ranges remain prior
-controls. New Writer product coverage is one case. Ledger 645 reserved, 638
+controls. Product regression on a963aca also replays all four historical
+Agent positions exactly, 16 model wires and 90 citation occurrences. The
+RISC-V search Pack is exact on four real queries. Fifteen scoped query-group
+positions give 7 full rerank and 2 actual tool-Pack groups. The four searches
+miss the modern SBI parameter definition. The literal-only experiment loses
+group coverage in full ranks and is rejected. Ledger 645 reserved, 638
 complete, four historical UNKNOWN, three known not sent, CNY19.233308 upper
 bound. Keep the new formal coordination page separate from the exact blind
 intake. Human/Judge/Claim Support/severity/Test pending, HOLD_DEV / NO_GO.

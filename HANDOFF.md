@@ -1,4 +1,33 @@
-# Current R1 complete autonomous Champion review
+# Current R1 combined Agent and source-held quality
+
+Use STATUS, `agent-held-quality-custody-01.json` and 237 ledger entries.
+Keep RFC32 Champion `49f47f0` at its frozen 27/32 Strict and 84/93 required.
+Roll back to `c906d14`. The combined worktree `.runtime/r1converged` at
+`fc8d8f9` joins ordinary `fc45627` and Agent `9ca2cf3`. Explicit
+`.runtime/r1share` `a963aca` extends that combination with a reversible
+final-only receipt metadata table.
+
+Same-source held CoAP and RISC-V both match their earlier profiles exactly
+and give 0/2 Strict and 1/8 required on either side. CoAP controlled Writer
+replays three exact old Provider requests and six exact actual tools. It
+keeps 38 original visible rows, restores 23 at 27238 of 27904 conservative
+bytes, improves 0/4 to 1/4 required, and remains PARTIAL. Browser authenticated
+E83/E11 and both original PDF highlights. RISC-V reads the AIA interrupt and
+FENCE rules but the Writer misses them, and actual search never reveals the
+modern SBI hart mask definition. Physical capacity and sentence recovery
+controls are diagnostic only. Use the preserved old quote scope failures to
+guide future source and answer regression.
+
+25 Agent PostgreSQL tests and 3040 non-integration tests pass, 145 skips and
+556 integration not selected in the non-integration run. Core 15/67. The
+ordinary and node source is unchanged from fc45627, so the matching historical
+37 user positions/720 citations and four Lua Packs/67 ranges remain prior
+controls. New Writer product coverage is one case. Ledger 645 reserved, 638
+complete, four historical UNKNOWN, three known not sent, CNY19.233308 upper
+bound. Keep the new formal coordination page separate from the exact blind
+intake. Human/Judge/Claim Support/severity/Test pending, HOLD_DEV / NO_GO.
+
+# Previous R1 complete autonomous Champion review
 
 Use STATUS, `rfc32-autonomous-claim-controls-custody-01.json` and 230 ledger
 entries. Keep Champion `49f47f0` frozen at 27/32 Strict and 84/93 required,

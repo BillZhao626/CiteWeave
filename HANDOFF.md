@@ -1,4 +1,27 @@
-# Current R1 combined Agent and source-held quality
+# Current R1 observed PDF sentence, scoped definition and Judge identity
+
+Use STATUS, `agent-pdf-completion-custody-01.json` and 242 ledger entries.
+Keep Champion `49f47f0` at 27/32 Strict and 84/93 required, rollback
+`c906d14`. Opt-in Writer `.runtime/r1fragment` `8ca83d5` retains 37
+exact prior rows and closes six already read AIA lines. RISC-V paid-0646
+improves 1/4 to 2/4 necessary with Strict PARTIAL, same three model
+acquisition wires and six actual tool receipts. Writer input 7761→6865
+tokens, 33.90→15.45 sec Provider for this pair. Two legacy interface
+scope errors remain; the Hart base and FENCE are absent from that context.
+Browser E56/E73 and 25 Agent PG pass. 3043 unit passes, 145 skip, 556
+excluded. Four Agent and two CoAP Writer input controls exact offline.
+
+Opt-in `.runtime/r1definition` `a0fc447` restores a declaration and
+same-visual-row definition from authorized original PDF, one necessary group
+in four archived real RISC-V searches. Four CoAP search controls exact.
+No selection change in the original Pack. Composite `.runtime/r1pdfagent`
+`89181e3` 3046 unit pass and requires its own actual quality comparison.
+33 historical Judge receipts, 12 exact to Champion answers/contexts/citation
+projections, no formal claim plans or independent pairs. Current Core 16/68.
+At paid-0646 646 reservations, 639 complete, four historical UNKNOWN,
+three known unsent, CNY19.265390. HOLD_DEV / NO_GO.
+
+# Previous R1 combined Agent and source-held quality
 
 Use STATUS, `agent-held-quality-custody-01.json`,
 `agent-held-follow-through-custody-01.json` and 238 ledger entries.

@@ -1,4 +1,28 @@
-# Current R1 observed PDF sentence, scoped definition and Judge identity
+# Current R1 two-source Agent and retained definition
+
+Use STATUS, `agent-pdf-composition-custody-01.json` and 245 ledger entries.
+Keep measured RFC32 Champion `49f47f0` at 27/32 Strict and 84/93 required,
+rollback `c906d14`. The explicit combined Agent research profile is
+`.runtime/r1pdfagent` `c1f9ed8`; the Writer-only fallback is `8ca83d5`.
+
+Real paid-0647 follows the exact paired SBI definition to the modern source
+page. Both authorized bodies are successfully read, 37 AIA atoms and 39 SBI
+atoms. Paid-0648 Writer holds only AIA. Paid-0649 replays three exact model
+wires and six actual tool results. It keeps all prior 37 and restores and
+cites E69/E70 without increasing the existing 27904-byte ceiling. It
+preserves the AIA receiver and FENCE clauses. Current necessary 2/4, PARTIAL,
+with modern SBI SSI absent and arithmetic explained conditionally. The new
+browser anchors are SBI p17 and AIA p77. Retain the single-case delay increase
+and the prior 25c9413 trace's pinned verifier in the receipts.
+
+Four RFC Agent product positions exact on c1f9ed8, 16 original model requests,
+90 existing citations and zero new sends. Backend 3048 pass, 145 skip, 556
+integration not selected. 25 Agent PostgreSQL pass. Core 18/70. Ledger 649
+reservations, 642 completed, four old UNKNOWN, three definitely not sent,
+CNY19.380410 conservative. Formal Claim Support, Human/Judge, severity and
+independent Test pending. HOLD_DEV / NO_GO.
+
+# Previous R1 observed PDF sentence, scoped definition and Judge identity
 
 Use STATUS, `agent-pdf-completion-custody-01.json` and 242 ledger entries.
 Keep Champion `49f47f0` at 27/32 Strict and 84/93 required, rollback

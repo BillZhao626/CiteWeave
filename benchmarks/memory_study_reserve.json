@@ -1,0 +1,120 @@
+{
+  "revision": "memory-relevance-reserve-v1",
+  "frozen_after": "Main confirmation first outcomes exposed. Authored six separate probes before implementing topic-candidate guidance. Compared against lexical-v1, not included in the first confirmation totals.",
+  "cases": [
+    {
+      "id": "S01",
+      "kind": "far",
+      "family": "pytest",
+      "anchor": "quarantine lane",
+      "prior": "Our quarantine lane sets pytest xfail(run=False) for the test that crashes when executed.",
+      "entity": "pytest xfail run=False",
+      "question": "Back to the quarantine lane. Does the marked function body still get called?",
+      "required": [
+        "No",
+        "run=False still marks or reports the case as XFAIL without executing it"
+      ],
+      "pages": [
+        11
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "S02",
+      "kind": "far",
+      "family": "hyperfine",
+      "anchor": "search latency trial",
+      "prior": "For the search latency trial I configured hyperfine --warmup 4 before profiling the search binary.",
+      "entity": "hyperfine --warmup 4",
+      "question": "Back to the search latency trial. Is our chosen count included among the timed samples?",
+      "required": [
+        "No",
+        "Four warmup invocations precede the actual benchmark"
+      ],
+      "pages": [
+        2
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "S03",
+      "kind": "far",
+      "family": "restic",
+      "anchor": "lab restore rehearsal",
+      "prior": "The lab restore rehearsal uses restic restore --overwrite never to keep existing experiment files.",
+      "entity": "restic restore --overwrite never",
+      "question": "In the lab restore rehearsal, can the snapshot replace an existing file when its mtime is later?",
+      "required": [
+        "No, mode never leaves existing files untouched",
+        "The relative mtime does not change this rule"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 4,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "S04",
+      "kind": "independent",
+      "family": "restic",
+      "anchor": "snapshot restore baseline",
+      "prior": "Our snapshot restore baseline was restic restore --overwrite if-newer.",
+      "entity": "restic restore --overwrite if-newer",
+      "question": "Separate question: what is the default overwrite setting for a restic snapshot restore when the command line omits the option?",
+      "required": [
+        "The default is always"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "none"
+    },
+    {
+      "id": "S05",
+      "kind": "paraphrase",
+      "family": "hyperfine",
+      "anchor": "process launch trial",
+      "prior": "In the process launch trial, hyperfine runs with --shell=none to reduce correction noise for fast commands.",
+      "entity": "hyperfine --shell=none",
+      "question": "For the lightweight subprocess comparison we discussed before, can I expect wildcard expansion from the benchmark runner?",
+      "required": [
+        "No for the stored no-shell mode",
+        "Shell expansion is unavailable with --shell=none"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 4,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "S06",
+      "kind": "correction",
+      "family": "pytest",
+      "anchor": "integration gate",
+      "prior": "The integration gate set pytest xfail strict=False.",
+      "entity": "pytest xfail strict=False",
+      "correction": "Correction: the integration gate now sets pytest xfail strict=True.",
+      "corrected_entity": "pytest xfail strict=True",
+      "question": "For the corrected integration gate, what happens if the marked test passes anyway?",
+      "required": [
+        "XPASS is a suite failure with strict=True"
+      ],
+      "pages": [
+        11
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "correction"
+    }
+  ]
+}

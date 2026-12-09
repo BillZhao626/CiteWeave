@@ -16,3 +16,4 @@ corpus/public_telecom_manifest.json -text
 benchmarks/conversation_contract.json -text
 benchmarks/conversation.py text eol=lf
 benchmarks/conversation_server.py text eol=lf
+benchmarks/memory_study_cases.json -text

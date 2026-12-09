@@ -20,9 +20,10 @@
     "hyperfine": {
       "file": "hyperfine.pdf",
       "version": "1.19.0",
-      "sha256": "c1bb4559a428c607dc1fd139e21e2e797a301a1aaedc8cdbd3dad0d6a9e87cdf",
+      "sha256": "de256a642434f64c7bd3a938fe717624f0236a1192fe22a795c2023a21b2c9ba",
       "reference": "https://raw.githubusercontent.com/sharkdp/hyperfine/12fec42098642a19855ead34c8cb1e0be28c8ead/README.md",
-      "rights": "MIT"
+      "rights": "MIT",
+      "initial_rejected_projection_sha256": "c1bb4559a428c607dc1fd139e21e2e797a301a1aaedc8cdbd3dad0d6a9e87cdf"
     }
   },
   "fillers": {

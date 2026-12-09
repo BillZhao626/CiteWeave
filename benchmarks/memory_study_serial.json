@@ -1,0 +1,120 @@
+{
+  "revision": "memory-serial-integrity-confirmation-v1",
+  "frozen_for": "Independent probe texts for a serial repeat of the unchanged first candidate and incumbent after the concurrent same-wire guard blocked three initial comparison positions.",
+  "cases": [
+    {
+      "id": "I01",
+      "kind": "far",
+      "family": "pytest",
+      "anchor": "contract release check",
+      "prior": "For the contract release check, the pytest case uses xfail marked with raises=(ValueError, RuntimeError).",
+      "entity": "pytest xfail raises=(ValueError, RuntimeError)",
+      "question": "Back to the contract release check. Would a KeyError be recorded as the planned failure?",
+      "required": [
+        "No",
+        "A failure outside the configured exception tuple is a regular failure"
+      ],
+      "pages": [
+        11
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "I02",
+      "kind": "far",
+      "family": "restic",
+      "anchor": "mirror cutover drill",
+      "prior": "For the mirror cutover drill we run restic restore with --delete and --include /foo, with a dry run first.",
+      "entity": "restic restore --delete --include /foo --dry-run",
+      "question": "For the mirror cutover drill, can files outside the selected subtree be removed when they are absent in the snapshot?",
+      "required": [
+        "No",
+        "With filtering only selected files or directories are subject to deletion"
+      ],
+      "pages": [
+        3,
+        4
+      ],
+      "gap": 4,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "I03",
+      "kind": "long",
+      "family": "hyperfine",
+      "anchor": "fast startup drill",
+      "prior": "The fast startup drill uses hyperfine --shell=none for very short commands.",
+      "entity": "hyperfine --shell=none",
+      "question": "Back to the fast startup drill. Can shell syntax such as a tilde be expanded by the measurement command?",
+      "required": [
+        "No for this mode",
+        "A command run without an intermediate shell cannot use shell syntax such as tilde"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 25,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "I04",
+      "kind": "correction",
+      "family": "restic",
+      "anchor": "QA data repair",
+      "prior": "For QA data repair we initially wrote restore --overwrite never in the plan.",
+      "entity": "restic restore --overwrite never",
+      "correction": "Correction for QA data repair: change to restic restore --overwrite if-newer.",
+      "corrected_entity": "restic restore --overwrite if-newer",
+      "question": "For the corrected QA data repair, would an existing file with equal modification time be overwritten just because the snapshot is newer?",
+      "required": [
+        "No under if-newer",
+        "The file mtime in the snapshot has to be newer, not the timestamp of the snapshot"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "correction"
+    },
+    {
+      "id": "I05",
+      "kind": "independent",
+      "family": "pytest",
+      "anchor": "strict smoke checks",
+      "prior": "The strict smoke checks are marked pytest xfail(strict=True).",
+      "entity": "pytest xfail strict=True",
+      "question": "Separate from the smoke checks: what happens if any one of several pytest skipif decorators on a test evaluates to true?",
+      "required": [
+        "The test is skipped when any condition is true"
+      ],
+      "pages": [
+        8,
+        9
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "none"
+    },
+    {
+      "id": "I06",
+      "kind": "abstain",
+      "family": "hyperfine",
+      "anchor": "nightly timing sample",
+      "prior": "For our nightly timing sample we planned to export some hyperfine benchmarks to JSON.",
+      "entity": "hyperfine JSON exports",
+      "question": "How many actual timing outliers did my nightly run have?",
+      "required": [
+        "Decline to invent a count or request the run output"
+      ],
+      "pages": [],
+      "gap": 3,
+      "expected": "abstain",
+      "gold": "none"
+    }
+  ]
+}

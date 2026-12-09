@@ -18,3 +18,4 @@ benchmarks/conversation.py text eol=lf
 benchmarks/conversation_server.py text eol=lf
 benchmarks/memory_study_cases.json -text
 benchmarks/memory_study_reserve.json -text
+benchmarks/memory_study_serial.json -text

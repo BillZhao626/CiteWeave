@@ -1,27 +1,32 @@
 """Synthetic observation regressions; no provider or semantic quality claim."""
 
 import copy
+import json
 from hashlib import sha256
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
+from conversation_evidence_fixtures import Fixture
 from fastapi.testclient import TestClient
 from test_conversation_history import source
 from test_history_relevance import candidate_context, historical_fact, resolved, wire
+from test_navigation_query import catalogue
 
 from citeweave.api import create_app
 from citeweave.catalog import fingerprint
 from citeweave.context_inspection import verified_projection, verify_provider_binding
 from citeweave.conversation_contract import ResolvedSignals, Scope, StateValue
 from citeweave.conversation_evidence import intent_context
+from citeweave.conversation_interpretation import interpret
 from citeweave.conversation_public import ConversationScope
-from citeweave.history_relevance import candidate_messages
+from citeweave.history_relevance import candidate_messages, resolve_response
 from citeweave.llm import completion_payload
 from citeweave.provider_accounting import request_hash
+from citeweave.settings import settings
 
 
-def observation(*, with_state=False, with_noise=False):
+def observation(*, with_state=False, with_noise=False, navigation=False):
     scope = Scope(kb_id=uuid4(), version_ids=(uuid4(),))
     old = source(scope, signals=ResolvedSignals(entities=("HTTP/3",)), question="Explain HTTP/3")
     if with_state:
@@ -40,6 +45,15 @@ def observation(*, with_state=False, with_noise=False):
         )
     context, candidates = candidate_context(scope, sources, previous=old.acceptance)
     item_id = old.acceptance.state.entries[0].item.id if with_state else None
+    extra = {}
+    outline = catalogue(Fixture(uuid4(), scope)) if navigation else None
+    if navigation:
+        extra = dict(
+            turn_task=dict(
+                kind="task", value=context.request.question, origin={"type": "current", "occurrence": 0}
+            ),
+            navigation_queries=[],
+        )
     raw = wire(
         old.ref,
         references=[
@@ -48,10 +62,17 @@ def observation(*, with_state=False, with_noise=False):
                 "candidates": [historical_fact(old, "HTTP/3", item_id=item_id)],
             }
         ],
+        **extra,
     )
-    final, draft, decision, declared = resolved(context, candidates, raw)
+    if navigation:
+        final, draft, declared = resolve_response(
+            raw, context=context, candidates=candidates, run_id=uuid4(), navigation=outline
+        )
+        decision = interpret(final, draft=draft)
+    else:
+        final, draft, decision, declared = resolved(context, candidates, raw)
     history, state = intent_context(final, decision)
-    messages = candidate_messages(context, candidates)
+    messages = candidate_messages(context, candidates, navigation=outline)
     receipt = dict(
         kind="interpretation_context_not_evidence",
         candidate_input=messages,
@@ -62,6 +83,8 @@ def observation(*, with_state=False, with_noise=False):
         raw_interpretation_response=raw,
         provider_response_sha256=sha256(raw.encode("utf8")).hexdigest(),
     )
+    if navigation:
+        receipt["navigation_draft"] = draft.model_dump(mode="json")
     trace = SimpleNamespace(
         metadata_availability="documentary_bundle",
         original_question=context.request.question,
@@ -86,6 +109,25 @@ def observation(*, with_state=False, with_noise=False):
         )
 
     return SimpleNamespace(trace=trace), receipt, read
+
+
+def test_navigation_observation_binds_provider_declaration_and_applied_draft(monkeypatch):
+    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v10")
+    value, receipt, read = observation(navigation=True, with_noise=True)
+    assert "navigation_queries" in json.loads(receipt["raw_interpretation_response"])
+    check = verified_projection(value, receipt, read)
+    assert len(check.relevant_sources) == 1 and check.inherited_facts[0].value == "HTTP/3"
+    assert check.references[0].mention == "它"
+
+    forged = copy.deepcopy(receipt)
+    forged["relevance_decision"]["relevant_sources"] = []
+    with pytest.raises(ValueError, match="context_decision_identity"):
+        verified_projection(value, forged, read)
+
+    forged = copy.deepcopy(receipt)
+    forged["navigation_draft"]["lexical_hint"] = "other topic"
+    with pytest.raises(ValueError, match="context_accepted_interpretation_binding"):
+        verified_projection(value, forged, read)
 
 
 def test_recent_candidate_is_not_mislabeled_relevant_and_history_answers_are_excluded():

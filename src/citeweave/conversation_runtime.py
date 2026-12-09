@@ -615,6 +615,8 @@ class ProductionRuntime:
                 try:
                     interpret(context, draft=draft)  # Guard provider drafts before documentary retrieval.
                     if raw is not None:
+                        draft = apply_independent_after_clarification(context, draft, run_id=run.id, raw=raw)
+                        draft = apply_active_choice(context, draft, run_id=run.id, raw=raw)
                         record_context_receipt(
                             run.id,
                             messages=messages,
@@ -622,9 +624,8 @@ class ProductionRuntime:
                             context=context,
                             wire=wire,
                             raw=raw,
+                            draft=draft,
                         )
-                        draft = apply_independent_after_clarification(context, draft, run_id=run.id, raw=raw)
-                        draft = apply_active_choice(context, draft, run_id=run.id, raw=raw)
                 except (CoreConflict, ValueError) as exc:
                     if raw is not None:
                         record_interpretation_failure(raw, run_id=run.id, exc=exc)

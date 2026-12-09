@@ -864,7 +864,7 @@ def record_representation_operation(
         ) from exc
 
 
-def record_context_receipt(run_id, *, messages, candidates, context, wire, raw):
+def record_context_receipt(run_id, *, messages, candidates, context, wire, raw, draft=None):
     if os.environ.get("CW_INTERPRETATION_CONTEXT_RECEIPTS") == "1":
         try:
             folder = ROOT / ".runtime/interpretation-context" / str(UUID(str(run_id)))
@@ -880,6 +880,10 @@ def record_context_receipt(run_id, *, messages, candidates, context, wire, raw):
                 raw_interpretation_response=raw,
                 provider_response_sha256=sha256(raw.encode("utf-8")).hexdigest(),
             )
+            if isinstance(draft, NavigationInterpretationDraft) and isinstance(
+                wire, (RelevanceNavigationDraft, RelevanceRouteOnlyDraft)
+            ):
+                value["navigation_draft"] = draft.model_dump(mode="json")
             with (folder / "receipt.json").open("x", encoding="utf8") as stream:
                 json.dump(value, stream, ensure_ascii=False, indent=2)
         except Exception:

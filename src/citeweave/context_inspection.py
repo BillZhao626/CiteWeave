@@ -17,7 +17,12 @@ from citeweave.catalog import fingerprint
 from citeweave.conversation_contract import DurableDTO, Scope, SourceRef, StateEntry
 from citeweave.conversation_evidence import intent_context
 from citeweave.conversation_history import AcceptedHistory, HistorySelection, within
-from citeweave.conversation_interpretation import IntentFact, InterpretationInput, interpret
+from citeweave.conversation_interpretation import (
+    IntentFact,
+    InterpretationInput,
+    NavigationInterpretationDraft,
+    interpret,
+)
 from citeweave.conversation_models import ConversationAcceptanceRow
 from citeweave.db import transaction
 from citeweave.domain import ProviderPhaseRow
@@ -105,9 +110,20 @@ def verified_projection(value: ConversationRunInspection, receipt: dict, read_so
         raise ValueError("context_response_type")
     if sha256(raw.encode("utf8")).hexdigest() != receipt["provider_response_sha256"]:
         raise ValueError("context_response_identity")
-    wire = RelevanceDraft.model_validate_json(raw)
-    if wire != RelevanceDraft.model_validate(receipt["relevance_decision"]):
-        raise ValueError("context_decision_identity")
+    navigation_draft = receipt.get("navigation_draft")
+    if navigation_draft is not None:
+        # Extended provider wires can contain state actions and navigation. The
+        # declaration is bound to the raw reply. The normalized draft is accepted
+        # only after the deterministic decision matches the durable Final below.
+        declared = json.loads(raw)["relevant_sources"]
+        if declared != receipt["relevance_decision"]["relevant_sources"]:
+            raise ValueError("context_decision_identity")
+        relevant_sources = tuple(SourceRef.model_validate(item) for item in declared)
+    else:
+        wire = RelevanceDraft.model_validate_json(raw)
+        if wire != RelevanceDraft.model_validate(receipt["relevance_decision"]):
+            raise ValueError("context_decision_identity")
+        relevant_sources = wire.relevant_sources
     h = HistorySelection.model_validate(receipt["resolved_history"])
     if fingerprint(h.model_dump(mode="json")) != receipt["resolved_history_identity"]:
         raise ValueError("context_history_identity")
@@ -145,10 +161,10 @@ def verified_projection(value: ConversationRunInspection, receipt: dict, read_so
     if candidate.groups != expected or candidate.working_state != h.state_projection:
         raise ValueError("context_candidate_binding")
     available = {s.ref: s for g in h.candidates for s in g.sources}
-    relevant = set(wire.relevant_sources)
+    relevant = set(relevant_sources)
     selected = {s.ref for g in h.selected for s in g.sources}
     if (
-        len(relevant) != len(wire.relevant_sources)
+        len(relevant) != len(relevant_sources)
         or not relevant <= selected <= available.keys()
         or not set(h.a_inputs) <= available.keys()
     ):
@@ -178,7 +194,11 @@ def verified_projection(value: ConversationRunInspection, receipt: dict, read_so
         previous=previous,
         required=payload["required"],
     )
-    draft = decode_format(wire.model_dump_json(exclude={"relevant_sources"}), context)
+    draft = (
+        NavigationInterpretationDraft.model_validate(navigation_draft)
+        if navigation_draft is not None
+        else decode_format(wire.model_dump_json(exclude={"relevant_sources"}), context)
+    )
     decision = interpret(context, draft=draft)
     history, state = intent_context(context, decision)
     if (
@@ -203,7 +223,7 @@ def verified_projection(value: ConversationRunInspection, receipt: dict, read_so
             )
             for s in available.values()
         ),
-        relevant_sources=wire.relevant_sources,
+        relevant_sources=relevant_sources,
         recent_sources=h.a_inputs,
         working_state=tuple(
             ContextStateEntry.model_validate(e.model_dump(mode="json")) for e in h.state_projection
@@ -220,8 +240,8 @@ def verified_projection(value: ConversationRunInspection, receipt: dict, read_so
             for r in draft.references
         ),
         inherited_facts=tuple(f for f in decision.facts if f.source is not None),
-        topic_relation=wire.topic_relation,
-        dependency=wire.dependency,
+        topic_relation=draft.topic_relation,
+        dependency=draft.dependency,
         candidate_input_identity=receipt["candidate_input_identity"],
         interpretation_identity=trace.interpretation_identity,
     )

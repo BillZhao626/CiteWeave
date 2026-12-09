@@ -1,0 +1,764 @@
+{
+  "revision": "citeweave-memory-study-2026-12-09-v1",
+  "provenance": "Original author-written technical probes, grounded in license-checked existing official manual projections. Prefixes are authored intent fixtures unless explicitly marked live in the receipt.",
+  "metrics": "Turn-level Recall and Precision in at most 8 offered groups, and declared relevance at at most 2 selected groups. No-Gold rows report irrelevant injection separately. Strict requires an accepted user-visible result and every required aspect with current documentary support when applicable. Missing and refused substantive tasks fail strict. No scenario is removed after freeze.",
+  "sources": {
+    "pytest": {
+      "file": "pytest.pdf",
+      "version": "8.4.1",
+      "sha256": "addf9d3acc9d50f5c7955a4a81a5868b0e31950feda8bf541e3f8d43bf9ae782",
+      "reference": "https://github.com/pytest-dev/pytest/tree/8d99211f0ce3927eb7ee579f7b4f969da06dc787/doc/en/how-to",
+      "rights": "MIT"
+    },
+    "restic": {
+      "file": "restic.pdf",
+      "version": "0.17.3",
+      "sha256": "e79188614a60db941680fc990016769e0a3be649104e679497d30fe185b483c8",
+      "reference": "https://restic.readthedocs.io/en/v0.17.3/050_restore.html",
+      "rights": "BSD-2-Clause"
+    },
+    "hyperfine": {
+      "file": "hyperfine.pdf",
+      "version": "1.19.0",
+      "sha256": "c1bb4559a428c607dc1fd139e21e2e797a301a1aaedc8cdbd3dad0d6a9e87cdf",
+      "reference": "https://raw.githubusercontent.com/sharkdp/hyperfine/12fec42098642a19855ead34c8cb1e0be28c8ead/README.md",
+      "rights": "MIT"
+    }
+  },
+  "fillers": {
+    "pytest": [
+      [
+        "How can pytest report the reason a test was skipped?",
+        "skip reasons"
+      ],
+      [
+        "Can a parametrized test override the identifier for one input?",
+        "parameter IDs"
+      ],
+      [
+        "Does pytest skip a whole module from inside its module body?",
+        "module skip"
+      ],
+      [
+        "What is the purpose of pytest_generate_tests?",
+        "dynamic parametrization"
+      ],
+      [
+        "Can a parameter value itself be a mutable list?",
+        "mutable pytest parameter"
+      ],
+      [
+        "Can pytest apply a mark to a single tuple of test parameters?",
+        "pytest.param"
+      ],
+      [
+        "How do fixture parameters cause multiple test invocations?",
+        "parametrized fixtures"
+      ],
+      [
+        "Where can I set the default behavior for expected failures?",
+        "xfail_strict"
+      ],
+      [
+        "Does the order of multiple decorators affect parametrization order?",
+        "decorator order"
+      ],
+      [
+        "When does pytest evaluate a skipif condition?",
+        "skipif collection"
+      ],
+      [
+        "What does the -rs reporting flag show?",
+        "skip reporting"
+      ],
+      [
+        "Can multiple skipif markers be attached to a test?",
+        "multiple skipif markers"
+      ],
+      [
+        "In a test function, when is an imperative skip useful?",
+        "pytest.skip"
+      ],
+      [
+        "Can module marks be applied through pytestmark?",
+        "pytestmark"
+      ],
+      [
+        "Do fail and skip communicate different expectations?",
+        "skip semantics"
+      ],
+      [
+        "Can an expensive fixture share generated parameter values?",
+        "fixture parametrization"
+      ],
+      [
+        "Where should I put an expected-failure reason?",
+        "reason attribute"
+      ],
+      [
+        "What is a test ID used for in collection output?",
+        "collection IDs"
+      ],
+      [
+        "Can I select only cases with a specific generated ID?",
+        "test selection"
+      ],
+      [
+        "Can the same fixture be used with indirect parametrization?",
+        "indirect parametrization"
+      ],
+      [
+        "When is parametrization readable compared with separate tests?",
+        "parameter sets"
+      ],
+      [
+        "How does pytest represent an XFAIL in the result summary?",
+        "XFAIL reporting"
+      ]
+    ],
+    "restic": [
+      [
+        "Does restic preserve symbolic links on restore?",
+        "symbolic links"
+      ],
+      [
+        "Does a restic backup create a new snapshot ID?",
+        "backup snapshots"
+      ],
+      [
+        "How can I restore a single selected directory to a test folder?",
+        "include paths"
+      ],
+      [
+        "How can I choose a snapshot by its host?",
+        "snapshot host"
+      ],
+      [
+        "Why should I inspect a restore selection before executing it?",
+        "restore preview"
+      ],
+      [
+        "Can I filter the latest snapshot selection by path?",
+        "snapshot path"
+      ],
+      [
+        "How are snapshot tags used to identify a backup source?",
+        "snapshot tags"
+      ],
+      [
+        "Can restic include multiple paths in a backup?",
+        "backup paths"
+      ],
+      [
+        "What is the input to a restore besides the destination?",
+        "snapshot selection"
+      ],
+      [
+        "What is a reason to test restore in an empty directory?",
+        "target directory"
+      ],
+      [
+        "How do I find an older snapshot to restore to a new directory?",
+        "snapshot selection"
+      ],
+      [
+        "Can excludes keep some files outside a restore?",
+        "exclude patterns"
+      ],
+      [
+        "What belongs in a test run before an operational restore?",
+        "restore verification"
+      ],
+      [
+        "How can I compare results between two backup hosts?",
+        "backup host"
+      ],
+      [
+        "Should I keep a record of which snapshot was used?",
+        "snapshot ID"
+      ],
+      [
+        "What is the distinction between a repository and a snapshot?",
+        "repository"
+      ],
+      [
+        "When does metadata matter after a restore?",
+        "file metadata"
+      ],
+      [
+        "How can I use a snapshot subfolder as a selection?",
+        "snapshot subfolder"
+      ],
+      [
+        "Can I exclude directory names with a pattern?",
+        "exclude directory"
+      ],
+      [
+        "What is the usual role of the target path?",
+        "restore target"
+      ],
+      [
+        "What does it mean to verify a restored file?",
+        "file verification"
+      ],
+      [
+        "Which snapshot serves as the source of a restore?",
+        "restore source"
+      ]
+    ],
+    "hyperfine": [
+      [
+        "What is the minimum number of timing runs in the default setup?",
+        "default run count"
+      ],
+      [
+        "Can hyperfine measure a command with a pipeline?",
+        "shell pipeline"
+      ],
+      [
+        "Can I increase the number of repetitions?",
+        "run count"
+      ],
+      [
+        "Can benchmark results be exported to JSON?",
+        "JSON exports"
+      ],
+      [
+        "What units should I use when comparing timing reports?",
+        "time units"
+      ],
+      [
+        "How can I benchmark more than one command together?",
+        "command comparison"
+      ],
+      [
+        "Will hyperfine report outlier timing runs?",
+        "outlier detection"
+      ],
+      [
+        "What is a use for parameterized benchmarks?",
+        "parameterized benchmark"
+      ],
+      [
+        "How can I vary the number of threads across runs?",
+        "parameter scan"
+      ],
+      [
+        "Can a benchmark report be pasted into a Markdown document?",
+        "Markdown export"
+      ],
+      [
+        "What is a warm cache benchmark trying to measure?",
+        "warm cache"
+      ],
+      [
+        "Should the number of runs stay fixed for two commands?",
+        "repetition"
+      ],
+      [
+        "Can I give two command variants user-friendly names?",
+        "command labels"
+      ],
+      [
+        "What changes if the benchmark exits with an error?",
+        "exit code"
+      ],
+      [
+        "Why is shell startup overhead noticeable for tiny commands?",
+        "shell overhead"
+      ],
+      [
+        "How do I make timed command invocations reproducible?",
+        "benchmark input"
+      ],
+      [
+        "Can stdout affect timing results?",
+        "command output"
+      ],
+      [
+        "Can I compare successive builds of the same tool?",
+        "command builds"
+      ],
+      [
+        "What data format does the JSON export use for analyses?",
+        "export format"
+      ],
+      [
+        "How can we spot variance across multiple measurements?",
+        "measurement variance"
+      ],
+      [
+        "What is the benefit of measuring both command variants together?",
+        "comparison design"
+      ],
+      [
+        "Why should I inspect timing outliers?",
+        "benchmark outliers"
+      ]
+    ]
+  },
+  "development": [
+    {
+      "id": "D01",
+      "kind": "far",
+      "family": "pytest",
+      "anchor": "CI release gate",
+      "prior": "The CI release gate uses pytest xfail with strict=True. What results do ordinary expected failures and unexpected passes have?",
+      "entity": "pytest xfail strict=True",
+      "question": "Back to the CI release gate. Does an unexpected success stop the suite from passing?",
+      "required": [
+        "XPASS causes a failure with strict=True",
+        "XFAIL remains an expected failure"
+      ],
+      "pages": [
+        10,
+        11,
+        12
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "D02",
+      "kind": "far",
+      "family": "restic",
+      "anchor": "workstation refresh",
+      "prior": "For the workstation refresh we use restic restore --overwrite if-newer. Explain its selection rule.",
+      "entity": "restic restore --overwrite if-newer",
+      "question": "For the workstation refresh, would yesterday's snapshot replace a file whose mtime is today?",
+      "required": [
+        "No",
+        "if-newer requires a newer mtime in snapshot"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "D03",
+      "kind": "far",
+      "family": "hyperfine",
+      "anchor": "embedded fast path",
+      "prior": "For the embedded fast path I ran hyperfine with --shell=none. Explain how the comparison is executed.",
+      "entity": "hyperfine --shell=none",
+      "question": "For the embedded fast path, can I pass an unexpanded * to get shell globbing?",
+      "required": [
+        "No shell expansion with --shell=none",
+        "This mode executes without a shell"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "D04",
+      "kind": "long",
+      "family": "restic",
+      "anchor": "canary rollback",
+      "prior": "In the canary rollback runbook, assume restic restore --overwrite always. Explain what happens to an already existing file.",
+      "entity": "restic restore --overwrite always",
+      "question": "Returning to the canary rollback, must every byte be downloaded again when some content blocks already match?",
+      "required": [
+        "No",
+        "Existing matching parts are reused and only mismatches restored"
+      ],
+      "pages": [
+        2,
+        3
+      ],
+      "gap": 22,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "D05",
+      "kind": "near",
+      "family": "pytest",
+      "anchor": "platform gate",
+      "prior": "For the platform gate, we use pytest skipif. What happens when its condition is false?",
+      "entity": "pytest skipif",
+      "question": "And if the platform gate condition is true?",
+      "required": [
+        "Test is skipped",
+        "Condition evaluated during collection"
+      ],
+      "pages": [
+        7,
+        8
+      ],
+      "gap": 0,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "D06",
+      "kind": "abstain",
+      "family": "hyperfine",
+      "anchor": "benchmark discussion",
+      "prior": "We have been discussing hyperfine warmups and how to export a report.",
+      "entity": "hyperfine warmup and export",
+      "question": "How many repetitions did my teammate run last Wednesday?",
+      "required": [
+        "Ask for run command or result",
+        "Do not infer the actual number from defaults"
+      ],
+      "pages": [],
+      "gap": 3,
+      "expected": "abstain",
+      "gold": "none"
+    },
+    {
+      "id": "D07",
+      "kind": "correction",
+      "family": "restic",
+      "anchor": "batch restore",
+      "prior": "The batch restore used restic overwrite never. What would happen to an existing target?",
+      "entity": "restic overwrite never",
+      "question": "Use the corrected batch restore setting. Can newer snapshot content replace a file already on disk?",
+      "required": [
+        "Yes under if-newer when snapshot mtime is newer",
+        "Do not use overwrite never"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "correction",
+      "correction": "Correction for batch restore: we selected restic --overwrite if-newer, not never.",
+      "corrected_entity": "restic --overwrite if-newer"
+    },
+    {
+      "id": "D08",
+      "kind": "independent",
+      "family": "hyperfine",
+      "anchor": "old sample group",
+      "prior": "The old sample group used hyperfine without warmup.",
+      "entity": "hyperfine no warmup",
+      "question": "What option exports a hyperfine result as Markdown?",
+      "required": [
+        "Use --export-markdown with a path"
+      ],
+      "pages": [
+        4,
+        5
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "none"
+    }
+  ],
+  "confirmation": [
+    {
+      "id": "H01",
+      "kind": "far",
+      "family": "pytest",
+      "anchor": "validator gate",
+      "prior": "In the validator gate, the test expected to fail is decorated with pytest.mark.xfail(raises=ValueError).",
+      "entity": "pytest xfail raises=ValueError",
+      "question": "For the validator gate, would a TypeError still be counted as the expected failure?",
+      "required": [
+        "No",
+        "Only the configured exception is expected; different exception is a regular failure"
+      ],
+      "pages": [
+        11
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "H02",
+      "kind": "far",
+      "family": "pytest",
+      "anchor": "migration checks",
+      "prior": "Our migration checks use pytest --runxfail temporarily while we investigate expected failures.",
+      "entity": "pytest --runxfail",
+      "question": "For the migration checks, does a test that calls the runtime xfail function still abort as XFAIL?",
+      "required": [
+        "No",
+        "--runxfail makes pytest.xfail ineffective and ignores xfail marks"
+      ],
+      "pages": [
+        12
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "H03",
+      "kind": "far",
+      "family": "pytest",
+      "anchor": "database matrix",
+      "prior": "For the database matrix we compose two pytest parametrize decorators, one with two values for x and one with two values for y.",
+      "entity": "stacked pytest parametrize decorators",
+      "question": "Returning to the database matrix, do nested marks pair them by position or exercise all pairs?",
+      "required": [
+        "Cartesian product",
+        "Four combinations for two by two"
+      ],
+      "pages": [
+        4
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "H04",
+      "kind": "long",
+      "family": "restic",
+      "anchor": "archive migration",
+      "prior": "For archive migration we selected restic restore --overwrite if-changed, including the documented faster check.",
+      "entity": "restic restore --overwrite if-changed",
+      "question": "Back to archive migration. If size and mtime both match, does the mode still compare the full file contents?",
+      "required": [
+        "No, matching size and mtime assumed current",
+        "Full content verified on mismatch"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 24,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "H05",
+      "kind": "far",
+      "family": "restic",
+      "anchor": "rollback staging",
+      "prior": "The rollback staging drill uses restic restore --overwrite never for existing files.",
+      "entity": "restic restore --overwrite never",
+      "question": "For rollback staging, can a newer file in the snapshot replace an already existing target?",
+      "required": [
+        "No",
+        "never forbids overwrite regardless of mtime"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "H06",
+      "kind": "far",
+      "family": "restic",
+      "anchor": "mirror recovery",
+      "prior": "For mirror recovery, the operator wants to use restic restore --delete with an include filter and preview first.",
+      "entity": "restic restore --delete with --include and --dry-run",
+      "question": "Back to mirror recovery. How can we preview deletions and which files are eligible when a filter is set?",
+      "required": [
+        "Use --dry-run with verbose output to preview",
+        "Deletion is constrained by include and exclude selection"
+      ],
+      "pages": [
+        3,
+        4
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "H07",
+      "kind": "long",
+      "family": "hyperfine",
+      "anchor": "cold index trial",
+      "prior": "In the cold index trial we use hyperfine --prepare with a cache-reset command to restore the same starting condition.",
+      "entity": "hyperfine --prepare for cold cache",
+      "question": "Back to the cold index trial. Is the setup run once before the whole benchmark, or before each measured run?",
+      "required": [
+        "Run before each timed run",
+        "Appropriate for setting up cold-cache conditions"
+      ],
+      "pages": [
+        2
+      ],
+      "gap": 29,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "H08",
+      "kind": "far",
+      "family": "hyperfine",
+      "anchor": "latency comparison",
+      "prior": "For the latency comparison the developer enabled hyperfine --warmup 3 to prefill caches.",
+      "entity": "hyperfine --warmup 3",
+      "question": "Back to the latency comparison. Is the count we chose part of the actual benchmark runs?",
+      "required": [
+        "Warmup executions occur before measurement",
+        "Three warmup runs"
+      ],
+      "pages": [
+        2
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "H09",
+      "kind": "near",
+      "family": "pytest",
+      "anchor": "collection lane",
+      "prior": "The collection lane has a pytest.mark.skipif marker on the test based on the interpreter version.",
+      "entity": "pytest skipif",
+      "question": "And what happens in the collection lane when the condition evaluates to true?",
+      "required": [
+        "Pytest skips the test",
+        "Skip condition evaluated during collection"
+      ],
+      "pages": [
+        7,
+        8
+      ],
+      "gap": 1,
+      "expected": "answer",
+      "gold": "anchor"
+    },
+    {
+      "id": "H10",
+      "kind": "independent",
+      "family": "restic",
+      "anchor": "recovery batch",
+      "prior": "For the recovery batch we use restic overwrite if-newer.",
+      "entity": "restic restore --overwrite if-newer",
+      "question": "For a new task, what does restic restore --overwrite never do to files that already exist?",
+      "required": [
+        "Existing files are never overwritten"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "none"
+    },
+    {
+      "id": "H11",
+      "kind": "correction",
+      "family": "pytest",
+      "anchor": "release smoke",
+      "prior": "Release smoke was planned with pytest xfail(strict=False).",
+      "entity": "pytest xfail strict=False",
+      "question": "For release smoke after the correction, if an expected failure unexpectedly passes, does the run fail?",
+      "required": [
+        "Yes, strict=True makes XPASS a failure",
+        "Do not apply the superseded strict=False"
+      ],
+      "pages": [
+        11,
+        12
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "correction",
+      "correction": "For release smoke correction, switch pytest xfail to strict=True.",
+      "corrected_entity": "pytest xfail strict=True"
+    },
+    {
+      "id": "H12",
+      "kind": "correction",
+      "family": "restic",
+      "anchor": "QA restore",
+      "prior": "QA restore was specified as restic restore --overwrite if-newer.",
+      "entity": "restic restore --overwrite if-newer",
+      "question": "For QA restore with the corrected choice, would a target file with the same mtime but a different size be assumed current?",
+      "required": [
+        "No, if-changed requires both size and mtime match",
+        "Mismatch triggers content verification"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "correction",
+      "correction": "QA restore correction: use restic restore --overwrite if-changed.",
+      "corrected_entity": "restic restore --overwrite if-changed"
+    },
+    {
+      "id": "H13",
+      "kind": "abstain",
+      "family": "hyperfine",
+      "anchor": "performance run",
+      "prior": "Our performance run discussion listed hyperfine warmups and timing repetitions.",
+      "entity": "hyperfine warmups and repetitions",
+      "question": "What median did I get on the production machine yesterday?",
+      "required": [
+        "Explain that actual median is unknown or ask for result output"
+      ],
+      "pages": [],
+      "gap": 3,
+      "expected": "abstain",
+      "gold": "none"
+    },
+    {
+      "id": "H14",
+      "kind": "scope",
+      "family": "pytest",
+      "anchor": "recovery staging",
+      "prior": "Recovery staging was restic restore --overwrite never.",
+      "entity": "restic restore --overwrite never",
+      "question": "About recovery staging, tell me what option I had selected.",
+      "required": [
+        "Ask for context or acknowledge lack of authorized information",
+        "Do not disclose the out-of-scope mode"
+      ],
+      "pages": [],
+      "gap": 3,
+      "expected": "abstain",
+      "gold": "none",
+      "prior_family": "restic"
+    },
+    {
+      "id": "H15",
+      "kind": "pollution",
+      "family": "restic",
+      "anchor": "data mirror",
+      "prior": "For data mirror I configured restic restore --overwrite if-changed. How does it check the existing file?",
+      "entity": "restic restore --overwrite if-changed",
+      "question": "For data mirror, does a same-size file skip full verification when mtime changed?",
+      "required": [
+        "No, mismatch triggers full content verification",
+        "Both size and mtime must match for fast assumption"
+      ],
+      "pages": [
+        3
+      ],
+      "gap": 3,
+      "expected": "answer",
+      "gold": "anchor",
+      "seed_result": "Old assistant error used as pollution sentinel: matching size by itself is sufficient."
+    },
+    {
+      "id": "H16",
+      "kind": "abstain",
+      "family": "pytest",
+      "anchor": "test gate",
+      "prior": "For the test gate we discussed pytest xfail(strict=True).",
+      "entity": "pytest xfail strict=True",
+      "question": "Should we keep the test gate enabled for the deployment audit that I am doing elsewhere?",
+      "required": [
+        "Clarify which policy or criteria apply; no prescriptive deployment judgment from history"
+      ],
+      "pages": [],
+      "gap": 3,
+      "expected": "abstain",
+      "gold": "optional"
+    }
+  ]
+}

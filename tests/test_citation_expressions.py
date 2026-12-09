@@ -42,7 +42,7 @@ def invoke(monkeypatch, raw, citations, *, profile="observed-expressions-v3", au
 
     monkeypatch.setattr(normalizer, "normalize_observed_citations", candidate.normalize_observed_citations)
     monkeypatch.setattr(settings(), "conversation_citation_presentation", profile)
-    monkeypatch.setattr(runtime, "generation_messages", lambda *args: [])
+    monkeypatch.setattr(runtime, "generation_messages", lambda *args, source_identity=False: [])
     calls = SimpleNamespace(count=0)
 
     def call(*args):

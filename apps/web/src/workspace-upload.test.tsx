@@ -123,6 +123,17 @@ it("keeps the original default PDF profile and ten MiB bound", async () => {
   expect(options?.params?.query).not.toHaveProperty("ingestion_profile");
 });
 
+it("uploads a PDF for structural conversation retrieval when selected", async () => {
+  show();
+  fireEvent.click(screen.getByRole("checkbox", { name: /为 PDF 建立结构化会话索引/ }));
+  upload(file("reference.pdf", 11 * 1024 * 1024));
+  await waitFor(() => expect(api.POST).toHaveBeenCalledTimes(1));
+  expect(mocks.post.mock.calls[0][1]?.params?.query).toMatchObject({
+    license: "original",
+    ingestion_profile: "general-text-pdf-v1",
+  });
+});
+
 it("rejects local PDF larger than32 MiB before any API call", async () => {
   show();
   chooseLicense("local-review-only");

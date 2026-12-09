@@ -143,11 +143,14 @@ uv run --frozen python scripts/reconcile_conversations.py --workspace <workspace
 
 去掉 `--inspect` 会显式执行过期持久状态 reconciliation，须由操作者决定；不会自动调用提供商或重派 UNKNOWN。
 
-API 启动执行 `alembic upgrade head`，当前唯一 head 为 `0019`。首次初始化与重复迁移由隔离烟测验证；历史迁移不重写，已有生产数据升级／备份恢复尚无完整验证。回归、恢复测试和物理引用校验不构成生产 SLO 或通用语义质量认证。
+API 启动执行 `alembic upgrade head`，当前唯一 head 为 `0023`。首次初始化与重复迁移由隔离烟测验证；历史迁移不重写，已有生产数据升级／备份恢复尚无完整验证。回归、恢复测试和物理引用校验不构成生产 SLO 或通用语义质量认证。
 
-DOCX / XLSX 使用显式 `docx-structure-v1` / `xlsx-structure-v1` 导入配置，最大
-32 MiB。原生来源采用段落、表格与单元格定位，不生成 PDF 页码；公式保留原生
-结构，未恢复对象与缺失内容单列。当前原生配置仅允许本地处理、检索与原文核验，
-外部模型问答在发送前拒绝。来源类型由清单登记，不代表独立人工 Gold、会议共识
-或外发许可。原生合成材料的真实本地流水线已通过；完整 TS38.212 v19.4.0 Word
-目前被既有结构子块上限拒绝，尚未 READY，也没有正式 3GPP 答题成绩。
+DOCX 支持显式 `docx-structure-v1`、`docx-structure-v2`、`docx-structure-v3`，XLSX
+支持 `xlsx-structure-v1`，单文件最大 32 MiB。原生段落、表格与单元格引用按文档
+部件及结构定位。DOCX 数学源可回查已恢复的原生表达式，未恢复的对象和缺失
+内容单列。PPTX 原生导入尚未实现。原生配置在发送前拒绝未授权的外部模型请求。
+
+原创 DOCX 和 XLSX 夹具已通过真实 PostgreSQL、Qdrant、本地检索和原件 API
+验收。完整 TS 38.212 v19.4.0 Word 在此前获准的本地隔离验收中达到 READY。
+3GPP 问答实证按具体任务和运行身份保留，正式独立评价待完成，源材料仍遵循
+各自的本地处理和分发许可。[Office 数学源及本地能力](adr/0121-source-formulas-and-explicit-local-research.md) · [3GPP 开发验证](V030_RFC_AND_3GPP_TRANSFER_REPORT.md)。

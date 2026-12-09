@@ -1,3 +1,164 @@
+# Current R1 cross-path retrieval and Scheme A source reacceptance
+
+Retain RFC32 `49f47f0`, historical 27/32 Strict and 84/93 necessary, rollback
+`c906d14`. Autonomous condition rejudgment is 26/32 pending independently
+reviewed release scoring. Node RFC, ordinary Devicetree, Zephyr, OpenTitan,
+software, Lua and RISC-V Agent diagnostics are in STATUS and
+`r1-three-path-upstream-02.json`. Branch quotas gained no Top10 groups and
+lost one in RFC. Measured RISC-V BGE closure improved Top10 4/15 to 5/15 but
+the Pack option removed 15 old original ranges where it recovered one group.
+Keep both experiments out of default ranking.
+
+NIST fresh task 1/3 in both Agent arms, with five searches and no reads.
+Four new Provider completions, 670 reservations and 663 completions total.
+Four historical UNKNOWN, three known not sent, ¥19.820250 conservative.
+
+Scheme A ran original private sources locally through the actual product.
+The fixed developer cohort has 1/8 Strict, 9/24 necessary, 6 documentary
+positions and 105 exact native readbacks. D03 and D04 are now partial. New
+explicit local branch `.runtime/r1localbind` at `5650e9b`, rollback
+`d098154`, uses a verified independent literal first turn after six
+unanchored optional values failed. The exact Interpreter was replayed.
+One new local Generation produced a durable two-source vendor response,
+27 exact native cites and 1/3 necessary, still PARTIAL. Actual vendor Top50
+joint coverage is 4/6, full BGE 4/6 and Pack 3/6. The two applicability
+groups are absent before reranking. Literal source re-binding recovered
+no additional complete group. Evaluation Core has 34 batches and 95
+details. Backend has 3064 offline and 20 owned-PG passes. See STATUS,
+the 27-item closure matrix, `r1-cross-path-scheme-a-custody-01.json` and
+257 experiment ledger entries. HOLD_DEV / NO_GO.
+
+# Current R1 parented section exact Agent product replay
+
+Keep RFC32 `49f47f0` (historical 27/32, 84/93), rollback `c906d14`.
+Isolated explicit Agent `.runtime/r1onehoporder` `d098154` preserves four
+exact Provider requests/retained responses, six matching tool receipts,
+54 authorized source rows and all 25 Final citations for NIST. Actual
+authenticated product API accepted and persisted the complete paid-0666
+response on exact zero-send replay. Previous 429 pre-admission and rejected
+key-order Writer retained. Canonical inherited JSONB object order fixed,
+stable application authority and unchanged evidence order. Quality
+remains 2/5 necessary and Strict PARTIAL, no fresh autonomous run.
+Rollback `d9507be` (component) or `c1f9ed8` (incumbent). Use STATUS and
+`r1-parented-writer-product-custody-01.json`. 253 experiment ledger rows.
+Provider remains 666 reservations, 659 completed, four old UNKNOWN, three
+known not sent, CNY19.726402. Formal external reviews absent. No release.
+
+# Current R1 complete-source writing and parented Agent section receipt
+
+Use STATUS, `r1-parented-source-condition-custody-01.json`, and 252 ledger
+rows. Keep RFC32 Champion `49f47f0` (27/32, 84/93 historical), rollback
+`c906d14`, ordinary `fc45627` and Agent incumbent `c1f9ed8`. Autonomously
+re-reviewed delta is 26/32 if TCP family is reclassified, 83/93 if the NAT
+aspect also falls, otherwise 84/93. Original and formal scoring untouched.
+
+Explicit `d9507be` verifies the same version's parent scope with a
+capacity-bounded linked child. Actual NIST `paid-0666` used 54 physically
+verified rows (32 old), same three acquisition inputs and six tool receipts,
+27547/27904. Complete aspects 0/5 to 2/5; Strict remains PARTIAL. Physical
+25, autonomous 15 observations, 9 local direct and 1 in-answer elsewhere.
+7,613 input / 2,109 reasoning / 482 inferred non-reasoning output.
+17.516 s. Authored controls are distinct. Keep opt-in, rollback `420ea9f`.
+No proof of complete autonomous task or independent transfer. Full
+non-integration 3058 distinct pass after short-path recheck, 145 skip,
+556 not selected. Existing services recovered. Core 30 batches/84 details.
+
+Pico 69/46-row complete contexts each had 6/6 groups. Actual 8B and 14B
+needed-aspect counts 1/6, 2/6, 1/6, 1/6, Strict 0 throughout. Reject
+widening/reformat-only and `fbb301c` paired-statement hint. Preserve `6faa1c0`
+isolated retrieval. RISC-V unchanged ranks physical-member control 7/15
+to 10/15, not a new rerank. Exact-span input slot dedup zero gain.
+RAN1 owned archived 42 cited ranges rebound, literal identity component
+works; no new business Final. Source-first Gold local archives separately
+cover 33 cases, 97 groups, 134 exact ranges. No independent returns.
+
+Provider ledger 666 reservations, 659 completed, four original UNKNOWN and
+three known not sent; CNY19.726402 / 100 conservative. Do not redispatch
+`paid-0666`; continue using completed exact response where possible.
+HOLD_DEV / NO_GO. Formal Claim Support, Human, Judge, severity and
+independent Test remain under original contracts.
+
+# Current R1 Pico fixed-evidence local generation and bounded validation
+
+Use STATUS, `pico-local-generation-convergence-custody-01.json`, and 251 ledger
+rows. Keep RFC32 `49f47f0` at 27/32 Strict and 84/93 required, rollback
+`c906d14`, ordinary `fc45627` and opt-in Agent `c1f9ed8`.
+
+Actual owned Normal retrieval `6faa1c0` keeps the base 39 spans and raises
+Pico/Pico W Pack groups 1/6 to 3/6. Four real local fixed-evidence drafts
+finish cleanly. Two matched 8B arms score 1/6 and 0/6, 1927 to 1828 input
+tokens. Equal-row JSON 8B also 0/6. Equal-message 14B hits E40 and 1/6.
+All four are 0/1 Strict, with material reuse and measurement errors. Physical
+citation and the existing bounded objective checks pass; semantic support
+remains unverified. Keep the retrieval option off, rollback `d44369d`.
+Autonomous claim and physical audit plus Core 24 batches/78 details retained.
+No product Final, release or source body egress. Candidate 49 targeted
+integration passes on isolated PostgreSQL; original Docker inventory exact.
+
+NIST replay certifies 42 original spans, 11 selected complete rule rows,
+32 prior Writer rows and 26634/27904 bytes, with two reboot groups available.
+Retain as exposed offline control. No autonomous read or product Final.
+Provider journal unchanged at 665 reservations, 658 completed, four old UNKNOWN,
+three known not sent, CNY19.690448 conservative. Formal Human returns zero.
+Run original Claim Support/severity, E4-B/C and independently held Test as
+specified. HOLD_DEV / NO_GO.
+
+# Current R1 paired PDF product retrieval and one-hop source validation
+
+Use STATUS, `held-section-paired-lines-custody-01.json`, and 250 ledger rows.
+Keep RFC32 `49f47f0` at 27/32 Strict and 84/93 required, rollback `c906d14`.
+Retain Agent `c1f9ed8` and local PDF `d44369d`.
+
+Optional `.runtime/r1pairedlines` `6faa1c0` requires an explicit original
+comparison, same named ancestor and leaf hierarchy, and a unique paired
+physical full line from two authorized PDF versions. Existing protected table
+keeps priority if it actually extends the Pack. Real Pico owned PG/Qdrant
+checks: 1/6 to 3/6 groups, 39 original citations exact, 1998 to 1655 BGE.
+Normal produce and durable validator passed using a local citation sentinel,
+no generation or business Final. Four no-change controls; 3063 backend
+passes, 145 skipped, 556 integration unselected. Keep default off.
+
+NIST explicit same-version reference authorized read is 42 original rows,
+two complete restart groups. Whole node is oversized. An offline linked
+11-row interval fits at 26634/27904 B (v4) and preserves the 32 old rows.
+The actual Agent did not execute this read or send the constructed Writer.
+Curl control does not trigger; rank spread strategies yielded zero new groups.
+
+Blind-return structural validator passed 15 tests. Actual two lanes each
+33 missing, with no formal score revision. At paid-0665: 665 reservations,
+658 complete, four old UNKNOWN, three unsent, CNY19.690448 conservative.
+HOLD_DEV / NO_GO. No formal Claim Support, human severity, Judge or Test yet.
+
+# Current R1 held curl/NIST and TCP intent comparison
+
+Use STATUS, `agent-source-held-batch-02-custody-01.json`,
+`tcp-declarative-intent-v10-fixed-custody-01.json` and 249 ledger rows.
+The frozen RFC32 Champion is `49f47f0` (27/32 Strict, 84/93 required),
+rollback `c906d14`. Hold explicit Agent `c1f9ed8` and local PDF `d44369d`.
+
+The jointly frozen curl and NIST pair has four accepted Finals after a
+comparison runner configuration recovery. Both initial paid decisions replay
+exactly. Strict 0/2 to 1/2, required 2/9 to 4/9. The curl improvement is
+`closed-pdf-shared-search-sources-v1` at Writer: same first 3 model inputs and
+6 tool results, physical context groups 5/8 to 8/8. E46/E77 verified by browser.
+NIST answer and inputs exact across arms; duplicate need identity rejects a
+new search, 2/5 tool groups and 0/5 Writer. Exact direct retrieval of that
+query finds the adjacent random construction, 0/5 anchored deterministic
+groups. Preserve the identity guard and the observed PDF exponent loss.
+Four exact retrieval replays, Core 20/74. Data now exposed development.
+
+TCP fixed Interpreter control: 6/7 full gates. Target now clarifies; all five
+actionable route controls stay Query; cache clarification has inconsistent
+dependency and fails the frozen gate. No product change or new business answer.
+At paid-0665, 665 reservations, 658 completed, four old UNKNOWN, three not sent,
+CNY19.690448 conservative. HOLD_DEV / NO_GO and all independent gates pending.
+
+# Current R1 requirements reconciliation and local PDF variation import
+
+The current matrix is `.runtime/remediation-20261101/defect-closure-matrix-r1.md` and the corresponding JSON. It carries all 52 original findings, maps the eight closure standards and Q01–Q12, and links the formal review coordination page. Keep RFC32 Champion `49f47f0` at its frozen development 27/32 Strict and 84/93 required, rollback `c906d14`. The previously passed TCP zero-window family has two first-turn factual errors in the autonomous review. Keep formal severity and score open until independent arbitration.
+
+Explicit combined Agent `c1f9ed8` remains the development comparison. The isolated `d44369d` in `.runtime/r1variation` adds `local-review-pdf-v2` with shared physical glyph geometry and original Unicode text. The two Raspberry Pi originals go from FAILED_FINAL to READY, 138 and 108 points, ten exact glyph readbacks. SHA-identical original PDFs, outbound gate enforced. No live generation or browser quality claim. Roll back this intake branch to `c1f9ed8`. Office on `c1f9ed8` passed DOCX and XLSX real isolated local service/84 HTTP checks, 139 components. RISC-V literal complement control yielded no new groups at the same rank budgets. See STATUS and `original-requirements-convergence-custody-01.json` for test and comparison identities. Ledger remains 649 Provider reservations and CNY19.380410 conservative. HOLD_DEV / NO_GO.
+
 # Current R1 two-source Agent and retained definition
 
 Use STATUS, `agent-pdf-composition-custody-01.json` and 245 ledger entries.

@@ -98,6 +98,7 @@ function Workspace({ id }: { id: string }) {
   });
   const [license, setLicense] = useState("original"),
     [replacing, setReplacing] = useState<string | null>(null);
+  const [structuredPdf, setStructuredPdf] = useState(false);
   const [question, setQuestion] = useState(""),
     [draft, setDraft] = useState(""),
     [liveAnswer, setAnswer] = useState<Answer | null>(null);
@@ -146,9 +147,10 @@ function Workspace({ id }: { id: string }) {
       const extension = file.name.toLowerCase().split(".").pop();
       const native = extension === "docx" || extension === "xlsx";
       const localPdf = extension === "pdf" && license === "local-review-only";
+      const generalPdf = extension === "pdf" && structuredPdf && !localPdf;
       if (
         (!native && extension !== "pdf") ||
-        file.size > (native || localPdf ? 32 : 10) * 1024 * 1024
+        file.size > (native || localPdf || generalPdf ? 32 : 10) * 1024 * 1024
       )
         throw new Error("supported_document_size_required");
       const mime =
@@ -173,7 +175,9 @@ function Workspace({ id }: { id: string }) {
                 }
               : localPdf
                 ? { ingestion_profile: "local-review-pdf-v1" }
-                : {}),
+                : generalPdf
+                  ? { ingestion_profile: "general-text-pdf-v1" }
+                  : {}),
             ...(documentId ? { document_id: documentId } : {}),
           },
           header: { "idempotency-key": crypto.randomUUID() },
@@ -347,8 +351,8 @@ function Workspace({ id }: { id: string }) {
               <Upload size={23} />
               <strong>添加一份来源文档</strong>
               <p>
-                PDF 默认最大 10 MB；仅本地处理的 PDF 和 DOCX / XLSX 最大 32 MB。
-                原生 Office 仅本地处理。
+                普通 PDF 最大 10 MB。结构化会话 PDF、仅本地处理的 PDF 和原生
+                Office 文档最大 32 MB。原生 Office 仅本地处理。
               </p>
               <label className="sr-only" htmlFor="license">
                 文档使用许可
@@ -370,6 +374,16 @@ function Workspace({ id }: { id: string }) {
                 <p>
                   此项资料仅在本机处理，可检索和核对来源，当前外部模型问答不会使用其正文。
                 </p>
+              )}
+              {license !== "local-review-only" && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={structuredPdf}
+                    onChange={(event) => setStructuredPdf(event.target.checked)}
+                  />
+                  为 PDF 建立结构化会话索引（最大 32 MB）
+                </label>
               )}
               <input
                 ref={fileInput}

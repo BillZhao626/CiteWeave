@@ -122,7 +122,7 @@ def test_non_native_and_legacy_output_and_audits_are_unchanged():
 def test_policy_is_declared_before_provider_and_rendering_reconstructs_from_unchanged_payload(monkeypatch):
     cs = paragraphs(["A subject.", "A condition."])
     monkeypatch.setattr(settings(), "conversation_citation_presentation", "observed-native-passages-v4")
-    monkeypatch.setattr(runtime, "generation_messages", lambda *args: [])
+    monkeypatch.setattr(runtime, "generation_messages", lambda *args, source_identity=False: [])
     observations = []
 
     def call(*args):

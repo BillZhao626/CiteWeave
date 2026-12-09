@@ -162,12 +162,16 @@ def race(first, second):
 def test_upgrade_preserves_legacy_reader_and_schema(isolated_pg):
     from alembic.autogenerate import compare_metadata
     from alembic.migration import MigrationContext
+    from alembic.script import ScriptDirectory
 
     from citeweave.domain import Base
 
     legacy, before = isolated_pg
     with transaction() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0018"
+        assert (
+            db.scalar(text("SELECT version_num FROM alembic_version"))
+            == ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini"))).get_current_head()
+        )
         after = schemas.Run.model_validate(read_query(db.get(QueryRunRow, legacy))).model_dump(mode="json")
         assert after == before
         assert db.scalar(select(func.count()).select_from(Conversation)) == 0

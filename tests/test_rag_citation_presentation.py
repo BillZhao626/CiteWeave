@@ -15,7 +15,7 @@ def run(monkeypatch, raw, citations, profile="observed-groups-v1", audit=True):
     import citeweave.conversation_runtime as module
 
     monkeypatch.setattr(settings(), "conversation_citation_presentation", profile)
-    monkeypatch.setattr(module, "generation_messages", lambda *args: [])
+    monkeypatch.setattr(module, "generation_messages", lambda *args, source_identity=False: [])
     calls = SimpleNamespace(count=0)
 
     def call(*args):

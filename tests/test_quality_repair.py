@@ -269,7 +269,7 @@ def test_mixed_uncited_refusal_remains_rejected_with_precise_error(monkeypatch):
 
     import citeweave.conversation_runtime as module
 
-    monkeypatch.setattr(module, "generation_messages", lambda *a: [])
+    monkeypatch.setattr(module, "generation_messages", lambda *a, source_identity=False: [])
     calls = SimpleNamespace(call=lambda *a: ("证据不足，无法回答。\nExtra unsupported claim.", None))
     context = SimpleNamespace(evidence=SimpleNamespace(citations=(citation(),)))
     with pytest.raises(CoreConflict, match="generation_citation_invalid"):

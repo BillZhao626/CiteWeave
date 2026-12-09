@@ -1,0 +1,55 @@
+# CiteWeave Memory 面试练习
+
+用项目的一条真实轨迹讲清设计。解释阶段先决定当前问题依赖哪条历史，检索阶段从当前授权版本取得证据，发布阶段把答案和下一轮状态绑定到同一个 Acceptance。先用 D01 讲出这三个动作，再用 H08 讲为什么候选增加仍可能回答错。面试资料分布与技术阅读见[专项来源表](MEMORY_RESEARCH_SOURCES.md)。
+
+## 24 道核心问题
+
+|题目|考察点、原理与常见取舍|CiteWeave 的证据、深入追问与局限|
+|---|---|---|
+|1. 模型上下文、产品 Memory 和 KV Cache 有什么区别？|上下文是本次调用的输入。业务 Memory 管理可跨调用重建的状态与历史。KV Cache 复用推理中间计算。前缀缓存要求稳定前缀，业务状态还需处理权限和更新。|从 [RuntimeCalls.request](../src/citeweave/conversation_runtime.py) 拆出实际 wire bytes 与 Provider usage。主确认完整双阶段配对的输入中位数是 7,401 和 7,863。追问怎样证明缓存命中与成本下降。项目用 Provider usage 计量，未跑缓存命中实验。|
+|2. 短期、长期、情景、语义和程序记忆怎样划分？|短期/长期按生命周期和作用域划分，情景记录事件，语义保存抽象事实，程序记忆保存可复用步骤。可根据用途并存。|会话 AcceptedHistory 保存用户轮次和事实来源，Working State 是活动任务状态。H14 显示文档范围失效的隔离。追问用户偏好跨会话是否共享。目前只验证了会话内方案。 [状态类型](../src/citeweave/conversation_contract.py)|
+|3. Conversation、Turn、Run、Acceptance 各负责什么？|使用稳定请求身份、一次执行身份和发布身份处理重试、取消、幂等与读回。单表消息日志实现简单，复杂发布需要分离阶段。|D01 两个产品 Run 绑定不同 Acceptance，后续只读查看已提交 head。追问已有 Run 时同一个 Idempotency-Key 再次提交。 [持久化核心](../src/citeweave/conversations.py) · [HTTP 入口](../src/citeweave/conversation_api.py)|
+|4. Memory 的读范围为什么要包含不可变文档版本？|知识陈旧和多租户泄漏都可能发生在语义相似时。先以 workspace、conversation、KB 和 version 做硬过滤，再评分。|H14 旧 restic 历史不会进入只绑定 pytest 的本轮。追问从双版本收窄到单版本时，关系链上的旧来源怎么办。项目测试了范围隔离，未模拟所有应用级租户策略。 [历史 PG 读取](../src/citeweave/conversation_history_pg.py)|
+|5. 哪些信息应该持久化为结构化事实？|原始事件可保留供审计。长期可复用约束应有明确写入意图、来源和稳定槽位，避免每轮自动沉淀临时数值。|完全实时 D01 的首轮回复正确，旧轮后来也被找回，但当时没有记录 `strict=True` 的结构化事实，T5 在返回校验处停止。追问怎样提升真实写入召回且不扩大无意持久化。 [写入物化](../src/citeweave/state_fact_writes.py) · [解释验证](../src/citeweave/conversation_interpretation.py)|
+|6. 怎么处理用户纠正和新旧设置？|时间排序只能表达先后。用明确的替换关系表明哪个槽位失效，保存原出处和使其失效的操作。|H11/H12 两侧都用更正值，输入和使用状态各为 1。追问同时纠正同一来源多个字段，哪些仍可继承。这里依赖已有状态项；未验证自由文本冲突提取。 [状态 reducer](../src/citeweave/conversation_history.py)|
+|7. 如何回到旧主题而不捡回过期状态？|保持原事件，并区分主题切换造成的退场与显式纠正。返回时重新校验范围和当前意图。|H03 基线有 return 标签却缺实际来源，属于守门失败；候选用旧用户轮建立返回关系。追问旧主题的选中是否必须写回活动槽位。本批验证了返回路径和已有状态的纠正。 [解释路径](../src/citeweave/conversation_interpretation.py)|
+|8. 为什么分近期候选、全部候选与实际 Relevant History？|近期窗口便宜，相关候选寻找长距离线索。上限应分别控制候选、选择和模型输入。|D01 浏览器显示 2 个 Recent 与 1 个 Relevant。当前实现为 N=2、C=8、K=2，按完整关系组处理。追问如何在候选很多时保持必需来源。 [有界选择](../src/citeweave/conversation_history.py)|
+|9. 何时优先 SQL 词法查询、BM25 或 Dense？|精确命名适合词法检索，BM25 用词稀缺性和长度归一化调权，Dense 帮助同义和跨语言，代价可能是索引、编码和额外访问。|主确认纯最近两轮命中 1/12，近期加 BM25 旧轮 12/12，PG 候选 12/12。BM25 只测召回；S05 的语义改写漏在词法阶段。追问怎样做真实语义检索对照，并测增加的成本。 [PG SQL](../src/citeweave/conversation_history_pg.py) · [BM25](../src/citeweave/retrieval.py)|
+|10. 如何区分召回正确和意义用对？|分别记录 offered、declared、validated/used。历史实体正确但绑定对象错误，属于解释失败。|H08 找回预热配置却用近期重复次数。S02 提示后同时混入两个计数并仍以条件答复处理。追问如何检查模型究竟复制了哪个来源。 [实际解析](../src/citeweave/history_relevance.py)|
+|11. 如何快速证明首个失败环节？|固定问题、历史、范围与模型，从候选、解释输入、检索、证据、生成和发布找第一个偏差。Oracle 干预适合分离上游可用性和下游利用。|D01 显式加入旧轮后，真实回答由默认 XPASS 不失败变为 strict=True 下失败。D02/D03 未见旧轮也可借文档答对。追问如何减少模型非确定性。 [对照驱动器](../benchmarks/memory_study.py)|
+|12. 简单窗口、摘要和全量历史如何比较？|窗口最容易推理和限额，摘要压缩成本但需检查条件和冲突，全量历史覆盖高却消耗输入并增加误关联。候选中的历史原文应保留身份。|H04 25 个历史问题原文共 1,428 字节，候选保留的问题原文 310 字节。该比值仅用于原文分量，真实模型 Token 另计。追问摘要如何保留版本、否定和引用。 [有界历史投影](adr/0028-bounded-accepted-history-projection.md)|
+|13. 如何设计上下文预算？|先为系统、用户要求、输出、推理、证据和工具 schema 预留，再加入高价值历史。PG payload、wire bytes、模型 token 分层测量。|主确认候选历史读取从 6 到 7 个计数 SQL 往返。生产仍有组、行、字节、时间和活动项的各自限制。追问超量词法组是否去掉一半。当前方案整组放弃可选补充。 [预算与 Provider 入口](../src/citeweave/conversation_runtime.py)|
+|14. 怎么解释 compaction 和持久业务状态共存？|压缩只服务即将执行的上下文。可重建业务状态应由权威数据维护。摘要可以创建新的派生视图并带可解释源标识。|旧答案重几何曾把历史读推到 206 KB，AcceptedHistory 只保留消费者要的状态和身份；该数据是 ADR 的历史真实观察。追问 opaque compaction 能否用于审计。 [ADR 0028](adr/0028-bounded-accepted-history-projection.md)|
+|15. 怎么避免取消或过期的执行发布旧状态？|Admission 绑定 expected head，执行持有 owner、fence、deadline，发布时事务再次验证。乐观冲突允许安全重试有明确授权的阶段。|本轮真实 PG 回归包含发布、冲突、历史作用域及状态保护。浏览器已看见最终答案与下一轮状态的一致发布。追问同一模型的调用结果已返回却丢失了提交 ACK。 [发布事务](../src/citeweave/conversations.py)|
+|16. Redis、Qdrant、PostgreSQL 分工如何证明可靠？|PG 作为业务权威；Outbox/Redis 允许至少一次通知；Qdrant 点先写隔离索引，只有 READY 的指针曝光。失去 worker 时由租约和 fence 约束。|Hyperfine 未通过字形映射时挡在 READY 前，使用已核验的独立投影重走真实入库。追问旧 Worker 复活和部分点入库。 [入库守门](../src/citeweave/ingestion.py) · [入库状态](../src/citeweave/ingestion_state.py)|
+|17. Provider UNKNOWN 怎么处理？|发出前保留身份和预算，发出后丢失观察保留不确定风险。依据应用 ledger、收到的终态或者供应商正式记录恢复。|首批 H02 有一次外部 UNKNOWN。另有产品 UNKNOWN 来自解释或引用守门。两者有不同含义。追问两个实验臂生成出相同 wire 时怎么安全比较。 [Provider ledger](../src/citeweave/conversation_provider.py) · [实验账本](../benchmarks/memory_study.py)|
+|18. 历史答错时如何防止事实污染？|只读上一轮经过验证的意图来源，技术事实由当前文档支持。用户陈述可成为任务前提，但需要与文档断言区分。|H15 植入“仅大小相同就免校验”的旧结果，两侧从当前 PDF 得出大小和 mtime 同时匹配。追问怎么证明旧错误没有送到 Writer。 [历史投影](../src/citeweave/conversation_history.py) · [当前证据上下文](../src/citeweave/conversation_evidence.py)|
+|19. 引用物理正确和 Claim Support 如何验证？|验证 quote、页码、字符偏移、版本/权限；再检查原文是否真的支持结论和全部条件。|D01 点击 E9 在 pytest.pdf 第 11 页高亮对应句。H05 即使引用规则正确，也用错了当前设置。追问一条引用只能证明复合声明的一半，如何评分。 [文档结果类型](../src/citeweave/conversation_contract.py)|
+|20. Recall、Precision 和最终质量如何合并汇报？|分别声明分母，保留无 Gold 的拒答组和缺失结果。比较端到端交付率、内容和引用。|主确认 12 个含 Gold 位置里，候选 recall 3→12，实际 durable used 3→8。Strict 覆盖全部 16，9 对双方已接受结果在 Strict 上未变化。追问如何记录跨组的一条多成员来源。 [评分实现](../benchmarks/memory_study_metrics.py)|
+|21. 怎样比较 latency 和 token 而不把失败当成快？|按完成两次阶段且已发布的配对报告延迟，失败单列。区分 PG 读、模型、运行总时间，测多次之后再谈服务 SLO。|主确认 7 个完整双阶段配对，中位总时间 13.86 和 14.45 秒。历史读 16.46 和 23.11 ms。追问 P95 的可比样本量和 GPU 排队。小批次无 SLO 结论。|
+|22. 怎样从产品界面证明选中的历史确实用过？|把显示字段绑定真实 Provider 输入/输出哈希和已发布决定。缺回执呈现缺失，避免推断候选。|v10 导航形状曾使观察不可核验。新路径重算应用决定并与 Acceptance 指纹对比，D01 明确显示 relevant 和原文。追问 tampered draft 的完整性如何检测。 [只读验证](../src/citeweave/context_inspection.py)|
+|23. 大规模需要什么索引和治理？|先量化有限会话的读开销，再比较 PG FTS 索引、按用户分区、增量向量和跨会话状态。硬权限、可删除性和重建仍是关键。|现候选只扫描已许可的有限会话，最长验证到 30 个前缀，未进行大规模压测或索引写放大试验。追问连接组递归可能有哪些最坏情况。 [SQL 和成员限制](../src/citeweave/conversation_history_pg.py)|
+|24. 如何决定采用一个有部分收益的研发候选？|明确保护行为、成本上限、回滚和泛化门槛。分清根因诊断、整系统实测和正式发布。|保留显式 `lexical-v1`，默认仍为 `current-v1`。第二轮提示在 6 题 Strict 3/6 两边相同，完整配对增加输入，保留为负结果。追问最优下一步。应在真实首轮测哪些合法约束能留下可用信号。 [ADR 0143](adr/0143-bounded-lexical-conversation-recall.md)|
+
+## 三个可以讲的项目故事
+
+### 1. 长距离忘了严格门禁
+
+D01 的几轮间隔后，用户只说 “Back to the CI release gate”。实际候选有两个近期问题，缺少带 `strict=True` 的第一轮。基线回答根据 pytest 默认规则说 XPASS 不会阻止测试通过。Oracle 用相同来源和问题显式提供旧轮，完整产品回答反转。保留旧最近窗口，在 PostgreSQL 的有界读后额外提供两个最多的词法关系组，选中与发布仍走原校验。候选在浏览器的第 5 轮恢复了该前提，E9 回到固定 pytest.pdf 第 11 页。真实全程运行的副例更难，第一轮没有可继承的信号，词法已找回仍被守门拒绝。讲明研究收益是候选可达性和特定回答，写入覆盖是下一层问题。 [PG 读取](../src/citeweave/conversation_history_pg.py) · [Context Inspector](../src/citeweave/context_inspection.py)
+
+### 2. 找回预热，模型仍绑定了正式运行次数
+
+H08 的候选确实带回 “hyperfine --warmup 3”，解释器却选择近期的 “run count”，Writer 用 `--runs` 给条件性 Yes。先比对同轮候选、实际声明、检索问题和最终回答，才能把问题定位到上下文利用。给候选增加以真实来源 ID 标注的词法提示，在 6 个新场景对比。S02 中两侧仍混用预热和正式次数；提示对必要方面没有净增，6 题 Strict 都为 3/6，完整配对的输入中位数由 7,929.5 到 8,143。保留没有提示的候选选项。 [解释请求](../src/citeweave/history_relevance.py) · [备用任务](../benchmarks/memory_study_reserve.json)
+
+### 3. 把纠正权、证据权和执行权放在各自的边界
+
+H11 和 H12 的已标注前缀都显式替换旧状态项；两条链只沿当前活动状态回答。H15 则将错误旧结果保留在存储里，两臂都通过当前 restic PDF 纠正“只比较大小”的错误。并发对照发现三条重复 Writer wire 在一侧进行中时触发了另一侧的保护，记录同一请求哈希和不重发的依据，然后对新题串行执行。涉及旧状态、旧答案和未清账请求时，都要能指出业务权威与准入条件。追问可以从 `reduce_state` 讲到 `core.accept`，再说明为何正确的原文引用仍无法挽救错绑的用户前提。 [状态 reducer](../src/citeweave/conversation_history.py) · [发布事务](../src/citeweave/conversations.py) · [隔离守门](../src/citeweave/source_policy.py)
+
+## 递进自测
+
+1. **30 秒。** 解释实际场景、三个主要身份和哪种信息属于历史意图。
+2. **90 秒。** 从 D01 问句出发，口述候选组怎样产生，为什么 recent=2 会漏掉第一轮，怎么区分 PG 查询开销与总推理开销。
+3. **3 分钟。** 打开 `conversation_history_pg.py`，解释 admitted Turn、head、owner、fence、scope、group closure。假想新增跨会话检索，列出需要重新验证的权限。
+4. **3 分钟。** 展开 H08 与 S02。指出原始历史、模型实际选择、Writer 看到的查询和用户答案各自是什么，并设计能区分“没有看到”和“看到后选错”的对照。
+5. **5 分钟。** 白板设计纠正、版本过期和记忆撤回。讲同时发生取消、超时、重试时为何不能直接写下一轮 head。
+6. **5 分钟。** 回答“请上线到百万用户”。定义受保护正确性、成本和可观察门槛，解释这组开发样本能够验证什么、还需要什么样的真实规模与独立数据。

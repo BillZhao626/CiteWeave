@@ -50,3 +50,26 @@ names. It cannot resolve a bare pronoun without a lexical anchor, and English
 stemming has limited multilingual coverage. These cases and stale topics are
 measured separately. Storage, correction, and latest head logic stay with the
 same Acceptance transaction.
+
+## Development evaluation
+
+Keep the lexical choice explicit. On the original 16 confirmation items the
+offered recall was 3/12 and 12/12, with seven unmatched delivery pairs.
+Three Writer positions were blocked by concurrent identical requests in the
+study guard. A separate serial six-case confirmation has four gold history
+positions, 1/4 and 4/4 offered, and two Strict content wins among five pairs
+with two accepted results. The incorrect restic filter case remained in both
+arms.
+
+The second option annotated lexical source IDs near the existing candidate
+input. It did not alter candidate eligibility and was tested on six distinct
+reserve cases. Strict remained 3/6, both arms covered seven necessary aspects,
+and the added guidance increased median total input in the four complete
+pairs. Keep that option only for reproducing the negative experiment.
+
+The navigation-backed Inspector now records an optional applied draft on the
+local receipt. It checks exact provider and durable history bindings and
+reconstructs the accepted decision before displaying relevant sources.
+There is no change to public payload types, business storage or model messages
+from this observation change. Receipts without the required draft retain
+their original verification behavior.

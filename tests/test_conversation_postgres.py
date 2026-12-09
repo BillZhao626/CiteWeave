@@ -33,7 +33,7 @@ from citeweave.conversation_contract import (
     StateValue,
 )
 from citeweave.conversation_history import HistoryQuery
-from citeweave.conversation_history_pg import LocalHistoryRead, read_history
+from citeweave.conversation_history_pg import LocalHistoryRead, RuntimeHistoryRead, read_history
 from citeweave.conversation_models import (
     ConversationAcceptanceRow as Accepted,
 )
@@ -695,6 +695,61 @@ def test_projected_multiple_requests_still_share_fixed_byte_limit(sample):
 def test_history_runtime_disabled_without_explicit_l1_permit(sample):
     result = read_history(sample[0], sample[1], HistoryQuery(expected_head=None, scope=sample[2].scope))
     assert result.failure == "history_query_disabled"
+
+
+def test_lexical_history_adds_only_scoped_durable_groups_without_evicting_recent(sample):
+    workspace, conversation_id, body = sample
+    corrected = history_accept(sample, question="Release gate profile uses default xfail")
+    anchor = history_accept(
+        sample,
+        question="Release gate profile now uses strict xfail",
+        relations=(HistoryRelation(target=corrected.state.source, kind="correction"),),
+    )
+    head = None
+    for _ in range(22):
+        head = history_accept(sample, question="Unrelated question about parametrization")
+    other = core.create(workspace, "separate-conversation")
+    intruder = history_accept(
+        (workspace, other.id, body), question="Release gate profile behavior with feature flags"
+    )
+    recent = head.id
+    request = body.model_copy(update={"expected_head": recent, "question": "Release gate profile behavior?"})
+    run = core.admit(workspace, conversation_id, "lexical-focal", request, execution())
+    query = HistoryQuery(expected_head=recent, scope=body.scope)
+    permit = RuntimeHistoryRead(run=run, scan_limit=100, statement_ms=2000)
+    current = read_history(workspace, conversation_id, query, permit=permit, candidate_mode=True)
+    candidate = read_history(
+        workspace, conversation_id, query, permit=permit, candidate_mode=True, lexical_recall=True
+    )
+
+    assert not candidate.failure and candidate.a_inputs == current.a_inputs
+    assert candidate.round_trips == current.round_trips + 1
+    assert candidate.candidates[: len(current.candidates)] == current.candidates
+    group = candidate.candidates[-1]
+    assert {s.acceptance.id for s in group.sources} == {anchor.id, corrected.id}
+    assert intruder.id not in group.identity and group.origins == ("lexical",)
+    assert group.superseded == (corrected.state.source,) and not candidate.selected
+
+
+def test_lexical_optional_payload_overflow_keeps_original_history(sample):
+    workspace, conversation_id, body = sample
+    history_accept(sample, question="Older gate policy " + "界 " * 35000)
+    history_accept(sample, question="Unrelated recent topic")
+    head = history_accept(sample, question="Latest independent topic")
+    request = body.model_copy(
+        update={"expected_head": head.id, "question": "What was the older gate policy?"}
+    )
+    run = core.admit(workspace, conversation_id, "lexical-budget", request, execution())
+    query = HistoryQuery(expected_head=head.id, scope=body.scope)
+    permit = RuntimeHistoryRead(run=run, scan_limit=100, statement_ms=2000)
+    current = read_history(workspace, conversation_id, query, permit=permit, candidate_mode=True)
+    candidate = read_history(
+        workspace, conversation_id, query, permit=permit, candidate_mode=True, lexical_recall=True
+    )
+
+    assert not candidate.search_incomplete
+    assert candidate.candidates == current.candidates and candidate.payload_bytes == current.payload_bytes
+    assert "lexical_payload_cap" in candidate.cutoff
 
 
 def test_history_real_group_row_and_projection_caps(sample):

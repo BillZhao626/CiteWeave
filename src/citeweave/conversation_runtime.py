@@ -87,6 +87,7 @@ class RuntimePolicy(DurableDTO):
     # Absent one, use the existing Interpreter seam through the paid gateway.
     reviewed_interpretation: InterpretationDraft | None = None
     history_query: HistoryQuery | None = None
+    history_recall: Literal["current-v1", "lexical-v1"] = "current-v1"
     answer_validation: str = Field(default="legacy", pattern="^(legacy|bounded-source-validation-v1)$")
     backend: Literal["deepseek", "llama_cpp_local"] = "deepseek"
     local_model_manifest_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
@@ -561,6 +562,7 @@ class ProductionRuntime:
                     run=run, scan_limit=policy.history_scan_limit, statement_ms=policy.history_statement_ms
                 ),
                 candidate_mode=policy.reviewed_interpretation is None,
+                lexical_recall=policy.history_recall == "lexical-v1",
             )
         context = InterpretationInput(
             conversation_id=run.conversation_id,

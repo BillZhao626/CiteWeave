@@ -378,6 +378,7 @@ def select_history(
     groups.sort(
         key=lambda g: (
             not g.mandatory,
+            candidate_mode and g.origins == ("lexical",),
             min((REASONS.index(r) for r in g.reasons), default=len(REASONS)),
             g.identity,
         )

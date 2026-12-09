@@ -25,6 +25,7 @@ from citeweave.conversation_contract import (
 )
 from citeweave.conversation_history import (
     MAX_BYTES,
+    MAX_MEMBERS,
     MAX_ROWS,
     MAX_TRIPS,
     HistoryQuery,
@@ -54,7 +55,7 @@ class RuntimeHistoryRead(DurableDTO):
 # Metadata filtering examines the bounded test corpus in PG, not a recent Python
 # transcript. JSONB lookup metadata lives in immutable acceptance bundles. Each
 # branch limits complete connected groups (not arbitrary correction members).
-HISTORY_SQL = r"""
+_HISTORY_CTES = r"""
 WITH RECURSIVE corpus AS MATERIALIZED (
  SELECT a.id, r.fence, t.request->'scope' AS scope,
         coalesce(a.state->'delta'->'signals', '{}'::jsonb) AS signals,
@@ -113,8 +114,12 @@ WITH RECURSIVE corpus AS MATERIALIZED (
 ), seeds AS (
  SELECT m.* FROM scoped_matches m JOIN group_map g ON g.root=m.id
  JOIN ranked r ON r.gid=g.gid AND r.origin=m.origin WHERE r.position<=8
-), wanted AS (
- SELECT DISTINCT c.member AS id FROM connected c JOIN seeds s ON s.id=c.root
+)
+"""
+
+_HISTORY_PAYLOAD = r"""
+, wanted AS (
+ SELECT DISTINCT c.member AS id FROM connected c JOIN chosen_seeds s ON s.id=c.root
 ), originals AS MATERIALIZED (
  SELECT a.id, a.conversation_id, a.turn_id, a.run_id, a.state, a.created_at, t.request
  FROM cw5_acceptances a JOIN wanted w ON w.id=a.id
@@ -125,7 +130,7 @@ WITH RECURSIVE corpus AS MATERIALIZED (
   'acceptance', jsonb_build_object('id',c.id,'conversation_id',c.conversation_id,
     'turn_id',c.turn_id,'run_id',c.run_id,'state',c.state,'created_at',c.created_at),
   'request',c.request,
-  'origins',coalesce((SELECT jsonb_agg(origin ORDER BY origin) FROM seeds s WHERE s.id=c.id), '[]'::jsonb)
+  'origins',coalesce((SELECT jsonb_agg(origin ORDER BY origin) FROM chosen_seeds s WHERE s.id=c.id), '[]'::jsonb)
  ) ORDER BY c.id), '[]'::jsonb)::text AS body,
  (SELECT count(*) FROM wanted) AS rows
  FROM originals c
@@ -136,6 +141,38 @@ SELECT rows, octet_length(body) AS bytes,
 FROM payload
 """
 
+HISTORY_SQL = _HISTORY_CTES + ", chosen_seeds AS (SELECT id, origin FROM seeds)" + _HISTORY_PAYLOAD
+
+# One optional lookup over the same admitted corpus. A hit is a user-question
+# match, and only a complete, scoped group can become an Interpreter candidate.
+LEXICAL_SQL = (
+    _HISTORY_CTES
+    + r"""
+, query_terms AS (SELECT tsvector_to_array(to_tsvector('english', :question)) AS terms),
+occupied AS (SELECT DISTINCT g.gid FROM seeds s JOIN group_map g ON g.root=s.id),
+eligible AS (
+ SELECT g.gid FROM group_map g JOIN corpus c ON c.id=g.root
+ WHERE NOT EXISTS (SELECT 1 FROM occupied o WHERE o.gid=g.gid)
+ GROUP BY g.gid
+ HAVING count(*)<=:member_cap AND bool_and(
+   c.scope->>'kb_id'=:kb AND c.scope->'version_ids' <@ CAST(:versions AS jsonb))
+), hits AS (
+ SELECT DISTINCT ON (g.gid) c.id, c.fence, g.gid, count(*) AS overlap
+ FROM active c JOIN group_map g ON g.root=c.id JOIN eligible e ON e.gid=g.gid
+ JOIN cw5_acceptances a ON a.id=c.id JOIN cw5_turns t ON t.id=a.turn_id
+ CROSS JOIN query_terms q
+ CROSS JOIN LATERAL unnest(tsvector_to_array(to_tsvector('english', t.request->>'question'))) AS token(term)
+ WHERE length(token.term)>=3 AND token.term=ANY(q.terms)
+ GROUP BY c.id,c.fence,g.gid
+ HAVING count(*)>=2
+ ORDER BY g.gid, overlap DESC, c.fence DESC, c.id
+), chosen_seeds AS (
+ SELECT id, 'lexical' AS origin FROM hits ORDER BY overlap DESC, fence DESC, id LIMIT 2
+)
+"""
+    + _HISTORY_PAYLOAD
+)
+
 
 def read_history(
     workspace,
@@ -144,12 +181,15 @@ def read_history(
     *,
     permit: LocalHistoryRead | RuntimeHistoryRead | None = None,
     candidate_mode: bool = False,
+    lexical_recall: bool = False,
 ):
     if not isinstance(permit, (LocalHistoryRead, RuntimeHistoryRead)):
         return HistorySelection(head=query.expected_head, failure="history_query_disabled")
     counter = [0]
     try:
-        return _read_local_history(workspace, conversation_id, query, counter, permit, candidate_mode)
+        return _read_local_history(
+            workspace, conversation_id, query, counter, permit, candidate_mode, lexical_recall
+        )
     except CoreConflict as exc:
         if str(exc) != "round_trip_cap":
             raise
@@ -189,7 +229,7 @@ def _bounded_transaction(counter):
             event.remove(connection, "before_cursor_execute", count)
 
 
-def _read_local_history(workspace, conversation_id, query, counter, permit, candidate_mode):
+def _read_local_history(workspace, conversation_id, query, counter, permit, candidate_mode, lexical_recall):
     with _bounded_transaction(counter) as db:
         # Timeout applies to locks as well as subsequent reads, and resets at commit.
         production = isinstance(permit, RuntimeHistoryRead)
@@ -242,32 +282,31 @@ def _read_local_history(workspace, conversation_id, query, counter, permit, cand
                 row["deadline"],
                 row["now"],
             )
+            request = Admission.model_validate(row["request"])
             if (
                 row["turn_id"] != run.turn_id
                 or row["deadline"] != run.deadline
                 or row["expected_head"] != query.expected_head
-                or Admission.model_validate(row["request"]).scope != query.scope
+                or request.scope != query.scope
             ):
                 raise CoreConflict("history_run_identity_conflict")
             if row["corpus_count"] > permit.scan_limit:
                 return HistorySelection(head=query.expected_head, failure="history_scan_envelope_exceeded")
         # 1 deadline + 1 finite-scan guard + 1 conversation + 2 authorization + 1 history = 6 trips.
-        result = db.execute(
-            text(HISTORY_SQL),
-            dict(
-                conversation=conversation_id,
-                head=query.expected_head,
-                kb=str(query.scope.kb_id),
-                versions=json.dumps([str(v) for v in query.scope.version_ids]),
-                explicit=json.dumps([str(r.acceptance_id) for r in query.explicit + query.mandatory]),
-                task=query.signals.task,
-                topic=query.signals.topic,
-                entities=json.dumps(query.signals.entities),
-                constraints=json.dumps(query.signals.constraints),
-                row_cap=MAX_ROWS,
-                byte_cap=MAX_BYTES,
-            ),
-        ).one()
+        params = dict(
+            conversation=conversation_id,
+            head=query.expected_head,
+            kb=str(query.scope.kb_id),
+            versions=json.dumps([str(v) for v in query.scope.version_ids]),
+            explicit=json.dumps([str(r.acceptance_id) for r in query.explicit + query.mandatory]),
+            task=query.signals.task,
+            topic=query.signals.topic,
+            entities=json.dumps(query.signals.entities),
+            constraints=json.dumps(query.signals.constraints),
+            row_cap=MAX_ROWS,
+            byte_cap=MAX_BYTES,
+        )
+        result = db.execute(text(HISTORY_SQL), params).one()
         limits = []
         if result.rows > MAX_ROWS:
             limits.append("row_cap")
@@ -275,7 +314,26 @@ def _read_local_history(workspace, conversation_id, query, counter, permit, cand
             limits.append("payload_cap")
         if result.branch_cutoff:
             limits.append("branch_cap")
-        sources = tuple(HistorySource.model_validate(v) for v in json.loads(result.body or "[]"))
+        source_rows = json.loads(result.body or "[]")
+        payload_bytes = result.bytes if result.body else 0
+        optional_cutoff = False
+        if production and candidate_mode and lexical_recall and query.expected_head and not limits:
+            additional = db.execute(
+                text(LEXICAL_SQL),
+                params
+                | dict(
+                    question=request.question,
+                    member_cap=MAX_MEMBERS,
+                    row_cap=MAX_ROWS - result.rows,
+                    byte_cap=MAX_BYTES - payload_bytes,
+                ),
+            ).one()
+            if additional.body is not None and additional.rows:
+                source_rows.extend(json.loads(additional.body))
+                payload_bytes += additional.bytes
+            elif additional.rows:
+                optional_cutoff = True
+        sources = tuple(HistorySource.model_validate(v) for v in source_rows)
         sources = tuple(
             s.model_copy(update={"origins": tuple(sorted(set(s.origins) | {"B"}))})
             if set(s.origins) & {"explicit", "entity_constraints", "task", "topic"}
@@ -297,7 +355,7 @@ def _read_local_history(workspace, conversation_id, query, counter, permit, cand
             projection,
             incomplete=tuple(limits),
             rows=len(sources),
-            payload_bytes=result.bytes if result.body else 0,
+            payload_bytes=payload_bytes,
             trips=counter[0],
             candidate_mode=candidate_mode,
         )
@@ -308,4 +366,6 @@ def _read_local_history(workspace, conversation_id, query, counter, permit, cand
             and not any(s.acceptance.id == query.expected_head for s in sources)
         ):
             raise CoreConflict("head_source_unavailable")
+        if optional_cutoff:
+            return selected.model_copy(update={"cutoff": (*selected.cutoff, "lexical_payload_cap")})
         return selected

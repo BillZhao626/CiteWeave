@@ -434,7 +434,9 @@ def candidate_history_input(payload, profile):
     return value
 
 
-def candidate_messages(context: InterpretationInput, candidates: CandidateHistory, *, navigation=None):
+def candidate_messages(
+    context: InterpretationInput, candidates: CandidateHistory, *, navigation=None, lexical_guidance=False
+):
     # The unchanged validation and full-payload bounds run before projection.
     payload = candidates.validate_for(context)
     history_profile = settings().interpretation_history_input
@@ -448,6 +450,25 @@ def candidate_messages(context: InterpretationInput, candidates: CandidateHistor
         candidate_history=candidate_history_input(payload, history_profile),
         output_schema=response_type().model_json_schema(),
     )
+    if lexical_guidance and history_profile == "audit-and-signals-v1":
+        matches = [
+            source.ref.model_dump(mode="json")
+            for group in candidates.history.candidates
+            for source in group.sources
+            if "lexical" in source.origins
+        ]
+        if matches:
+            value["history_retrieval_guidance"] = dict(
+                lexical_matches=matches,
+                instruction=(
+                    "When the request refers back to a named task or scenario, compare its name "
+                    "with the supplied original user questions. Prefer the same named scenario "
+                    "over a recent turn that shares generic vocabulary. If the current request "
+                    "is self-contained, use no history. Lexical matches can be wrong. Use only "
+                    "authorized typed signals and active state, preserve corrections, and "
+                    "clarify if more than one referent remains plausible."
+                ),
+            )
     prompt_name = "conversation-interpretation-" + settings().interpretation_contract + ".txt"
     if settings().interpretation_contract in {
         "relevance-v2",

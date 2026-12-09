@@ -57,8 +57,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from real_e2e_wire import RecordingTransport  # noqa: E402
 
 CASES = ROOT / "benchmarks/memory_study_cases.json"
+RESERVE = ROOT / "benchmarks/memory_study_reserve.json"
 LOCK = threading.RLock()
-PROFILE = {"current": "current-v1", "candidate": "lexical-v1"}
+PROFILE = {"current": "current-v1", "candidate": "lexical-v1", "guidance": "lexical-guidance-v2"}
 
 
 def sha(data):
@@ -212,7 +213,7 @@ class Study:
         request, _ = core.execution_input(workspace, run)
         entry, binding = self.guard(workspace, run.conversation_id, request)
         profile = entry["arm"]
-        options = {"history_recall": PROFILE[profile]} if profile == "candidate" else {}
+        options = {"history_recall": PROFILE[profile]} if profile in {"candidate", "guidance"} else {}
         query = None
         if profile == "oracle":
             ref = entry["oracle"]
@@ -572,7 +573,7 @@ def main():
     for name in ("out", "configuration", "corpus", "rights", "tokenizer"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--group", choices=("development", "confirmation"), default="development")
+    parser.add_argument("--group", choices=("development", "confirmation", "reserve"), default="development")
     parser.add_argument("--arms", nargs="+", choices=(*PROFILE, "oracle"), default=["current"])
     parser.add_argument("--only", nargs="+")
     parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=2)
@@ -608,6 +609,10 @@ def main():
     config.local_research_manifest = None
     config.evaluation_workspace_root = None
     spec = read(CASES)
+    manifest = CASES.read_bytes()
+    if args.group == "reserve":
+        spec["reserve"] = read(RESERVE)["cases"]
+        manifest += RESERVE.read_bytes()
     study = Study(args, spec, config)
     instrument_history(args.out)
     with owned_database(private["CW_TEST_POSTGRES_ADMIN_URL"]) as db:
@@ -615,7 +620,7 @@ def main():
         now = datetime.now(timezone.utc)
         grant = RecoveryCampaignGrant(
             id="memory-study-" + db.name,
-            manifest_sha256=sha(CASES.read_bytes()),
+            manifest_sha256=sha(manifest),
             owner_request_sha256=sha(CASES.read_bytes()),
             journal_directory=args.out,
             owned_database=db.name,

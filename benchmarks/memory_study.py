@@ -58,6 +58,7 @@ from real_e2e_wire import RecordingTransport  # noqa: E402
 
 CASES = ROOT / "benchmarks/memory_study_cases.json"
 RESERVE = ROOT / "benchmarks/memory_study_reserve.json"
+SERIAL = ROOT / "benchmarks/memory_study_serial.json"
 LOCK = threading.RLock()
 PROFILE = {"current": "current-v1", "candidate": "lexical-v1", "guidance": "lexical-guidance-v2"}
 
@@ -461,6 +462,15 @@ def run_turn(study, client, path, cid, question, family, head, key):
     save(path / "conversation.json", {"status": response.status_code, "body": response.json()})
     native = client.get(f"/v1/native-candidates/conversation/{identity}")
     save(path / "native-candidate.json", {"status": native.status_code, "body": native.json()})
+    with transaction() as db:
+        require_owned_database(db.connection())
+        phases = db.execute(
+            text("""SELECT id, phase, state, request_hash, result_hash, input_tokens,
+                output_tokens, usage, reserved_yuan, error_code, created_at
+                FROM cw4_provider_phases WHERE conversation_run_id=:run ORDER BY created_at,id"""),
+            {"run": identity},
+        ).mappings()
+        save(path / "phase-ledger.json", [dict(phase) for phase in phases])
     durable = read(path / "run.json")["body"]
     info.update(status=durable.get("status", "READBACK_UNAVAILABLE"))
     save(path / "outcome.json", info)
@@ -512,18 +522,20 @@ def run_matrix(study):
         planned = [case for case in planned if case["id"] in study.args.only]
         if len(planned) != len(set(study.args.only)):
             raise ValueError("unknown_memory_case")
-    pairs = [
-        (case, arm)
-        for index, case in enumerate(planned)
-        for arm in (study.args.arms if index % 2 == 0 else list(reversed(study.args.arms)))
-        if arm != "oracle" or case["gold"] not in {"none", "optional"}
-    ]
 
-    def execute(pair):
-        return run_case(study, *pair)
+    def execute(indexed):
+        index, case = indexed
+        arms = study.args.arms if index % 2 == 0 else reversed(study.args.arms)
+        # Different questions may proceed concurrently. Paired Writer bodies can
+        # be identical, so a single case finishes an arm before starting the next.
+        return [
+            run_case(study, case, arm)
+            for arm in arms
+            if arm != "oracle" or case["gold"] not in {"none", "optional"}
+        ]
 
     with ThreadPoolExecutor(max_workers=study.args.workers) as pool:
-        outcomes = list(pool.map(execute, pairs))
+        outcomes = [position for group in pool.map(execute, enumerate(planned)) for position in group]
     save(study.out / "matrix.json", outcomes)
 
 
@@ -533,11 +545,18 @@ def follow_live(study):
     case = study.spec["development"][0]
     arm = "candidate" if "candidate" in study.args.arms else "current"
     questions = [case["prior"], *(row[0] for row in study.spec["fillers"]["pytest"][:3])]
+    focal_question = case["question"]
+    if study.args.group == "serial":
+        questions = [
+            "Remember for this conversation that the nightly release gate uses pytest xfail(strict=True). What outcome does this setting give a test that unexpectedly passes?",
+            "What does pytest mark an ordinary expected failure as under our nightly release gate?",
+        ]
+        focal_question = "For our nightly release gate, does an unexpected pass mean I can ship?"
     with client_for(study) as client:
         cid = new_conversation(client, "memory-live-demo")
         study.by_conversation[cid] = {
             "arm": arm,
-            "questions": {q: "pytest" for q in [*questions, case["question"]]},
+            "questions": {q: "pytest" for q in [*questions, focal_question]},
             "oracle": None,
         }
         head = None
@@ -557,7 +576,7 @@ def follow_live(study):
             client,
             study.out / "live" / "focal",
             cid,
-            case["question"],
+            focal_question,
             "pytest",
             head,
             "memory-live-focal",
@@ -573,7 +592,9 @@ def main():
     for name in ("out", "configuration", "corpus", "rights", "tokenizer"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--group", choices=("development", "confirmation", "reserve"), default="development")
+    parser.add_argument(
+        "--group", choices=("development", "confirmation", "reserve", "serial"), default="development"
+    )
     parser.add_argument("--arms", nargs="+", choices=(*PROFILE, "oracle"), default=["current"])
     parser.add_argument("--only", nargs="+")
     parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=2)
@@ -610,9 +631,9 @@ def main():
     config.evaluation_workspace_root = None
     spec = read(CASES)
     manifest = CASES.read_bytes()
-    if args.group == "reserve":
-        spec["reserve"] = read(RESERVE)["cases"]
-        manifest += RESERVE.read_bytes()
+    if additional := {"reserve": RESERVE, "serial": SERIAL}.get(args.group):
+        spec[args.group] = read(additional)["cases"]
+        manifest += additional.read_bytes()
     study = Study(args, spec, config)
     instrument_history(args.out)
     with owned_database(private["CW_TEST_POSTGRES_ADMIN_URL"]) as db:
@@ -694,6 +715,7 @@ def main():
                     follow_live(study)
                 save(args.out / "accounting-summary.json", study.budget.summary())
                 if args.keep_open:
+                    study.budget_fault.set()
                     print("EVALUATION_FINISHED_BROWSER_READY", flush=True)
                     while thread.is_alive() and not (args.out / "stop-requested").exists():
                         time.sleep(0.5)

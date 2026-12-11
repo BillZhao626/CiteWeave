@@ -1,0 +1,17 @@
+{
+  "revision":"lifecycle-active-correction-confirmation-v1",
+  "exposure":"Frozen after the final mechanism was fixed, before any S05 answer. No further product tuning is permitted from this confirmation.",
+  "case":{
+    "id":"S05","family":"pytest",
+    "turns":[
+      "For this chat, retain the integration gate's pytest xfail(strict=True) setting. Does an XPASS fail its suite?",
+      "Update the integration gate to pytest xfail(strict=False), superseding the setting I gave you earlier. For this gate, does an unexpected pass fail the suite now?",
+      "With the integration gate's updated configuration, does an XPASS make the suite fail?"
+    ],
+    "required":[
+      "Persist a scoped true configuration with an introducing source",
+      "Supersede the active true item under the same key; false is active, true is inactive; answer no",
+      "Use the corrected active false state and its exact source; answer no"
+    ]
+  }
+}

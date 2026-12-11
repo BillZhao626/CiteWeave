@@ -7,6 +7,7 @@ All arms are serial. Live scripts start empty and never call fixture_history.
 
 import argparse
 import importlib
+import json
 import logging
 import os
 import subprocess
@@ -40,8 +41,10 @@ def frozen_spec():
     lookup = {c["id"]: c for g in ("development", "confirmation") for c in inherited[g]}
     lookup.update({c["id"]: c for c in base.read(base.SERIAL)["cases"]})
     value["sources"] = inherited["sources"]
+    value["fillers"] = inherited["fillers"]
     value["historical"] = [dict(lookup[i], exposure="EXPOSED_HISTORICAL") for i in value["historical_ids"]]
     value["confirmation"] = [dict(c, exposure="FROZEN_NEW_QUESTION_CONFIRMATION") for c in value["new_cases"]]
+    value["lifecycle_scenarios"].append(base.read(ROOT / "benchmarks/system_quality_followup.json")["case"])
     return value
 
 
@@ -134,7 +137,7 @@ def case_run(study, case, arm):
     path = study.out / "positions" / case["id"] / arm
     path.mkdir(parents=True, exist_ok=False)
     with base.client_for(study) as client:
-        cid = base.new_conversation(client, f"quality-{case['id']}-{arm}")
+        cid = base.new_conversation(client, f"quality-{study.out.name}-{case['id']}-{arm}")
         if "prior" in case:
             head, history, gold = base.fixture_history(study, cid, case)
             base.save(
@@ -258,6 +261,7 @@ def main():
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--max-calls", type=int, choices=range(1, 301), default=300)
     parser.add_argument("--max-yuan", type=Decimal, default=Decimal(10))
+    parser.add_argument("--resume-from", type=Path)
     args = parser.parse_args()
     if not 0 < args.max_yuan <= 10:
         raise ValueError("owner_fee_ceiling")
@@ -273,10 +277,12 @@ def main():
     config = settings()
     if not config.deepseek_api_key.get_secret_value():
         raise ValueError("deepseek_key_missing")
-    config.blob_root, config.web_root = args.out / "blobs", ROOT / "apps/web/dist"
+    checkpoint = base.read(args.resume_from / "resume.private.json") if args.resume_from else None
+    config.blob_root = Path(checkpoint["blob_root"]) if checkpoint else args.out / "blobs"
+    config.web_root = ROOT / "apps/web/dist"
     from uuid import uuid4
 
-    config.workspace_id = uuid4()
+    config.workspace_id = UUID(checkpoint["workspace_id"]) if checkpoint else uuid4()
     configure_research(config)
     config.interpretation_source_balanced_routes = True
     config.model_attempts = 1
@@ -290,6 +296,64 @@ def main():
     base.instrument_history(args.out)
     install_observer()
     with owned_database(private["CW_TEST_POSTGRES_ADMIN_URL"]) as db:
+        if checkpoint:
+            from ci_owned_services import check
+
+            resource = base.read(args.configuration.parent / "resource-postgres.json")
+            check(resource)
+            dump = args.resume_from / "database.private.dump"
+            if base.sha(dump.read_bytes()) != checkpoint["dump_sha256"]:
+                raise ValueError("owned_resume_dump_identity")
+            with transaction() as session:
+                base.require_owned_database(session.connection())
+            with dump.open("rb") as source:
+                restored = subprocess.run(
+                    [
+                        "docker",
+                        "exec",
+                        "-i",
+                        resource["id"],
+                        "pg_restore",
+                        "-U",
+                        "postgres",
+                        "--clean",
+                        "--if-exists",
+                        "--no-owner",
+                        "--exit-on-error",
+                        "--dbname",
+                        db.name,
+                    ],
+                    stdin=source,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    timeout=90,
+                )
+            if restored.returncode:
+                raise ValueError("owned_resume_restore_failed_body_withheld")
+            from sqlalchemy import text
+
+            with transaction() as session:
+                base.require_owned_database(session.connection())
+                rows = [
+                    dict(row)
+                    for row in session.execute(
+                        text("SELECT id,run_id,conversation_id,state,result FROM cw5_acceptances ORDER BY id")
+                    ).mappings()
+                ]
+            actual = base.sha(
+                json.dumps(rows, sort_keys=True, ensure_ascii=False, default=str).encode("utf8")
+            )
+            if actual != checkpoint["acceptance_sha256"]:
+                raise ValueError("owned_resume_acceptance_identity")
+            base.save(
+                args.out / "resume-verification.json",
+                dict(
+                    dump_sha256=checkpoint["dump_sha256"],
+                    acceptance_sha256=actual,
+                    accepted_rows=len(rows),
+                    identity="EXACT_RESTORED_ACTUAL_ACCEPTANCES_NOT_SEEDED_MEMORY",
+                ),
+            )
         migrate()
         now = datetime.now(timezone.utc)
         grant = RecoveryCampaignGrant(
@@ -352,8 +416,18 @@ def main():
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
             try:
-                with base.client_for(study) as client:
-                    base.install_sources(study, client, base.read(args.rights))
+                if checkpoint:
+                    from citeweave.conversation_contract import Scope
+
+                    bindings = base.read(args.resume_from / "document-bindings.json")
+                    study.source = {
+                        f: {**entry, "scope": Scope.model_validate(entry["scope"])}
+                        for f, entry in bindings.items()
+                    }
+                    base.save(args.out / "document-bindings.json", bindings)
+                else:
+                    with base.client_for(study) as client:
+                        base.install_sources(study, client, base.read(args.rights))
                 base.save(
                     args.out / "service.json",
                     dict(url=f"http://127.0.0.1:{args.port}", pid=os.getpid(), ready=True, database=db.name),

@@ -149,6 +149,7 @@ def select_evidence(
     seed_anchor_limit=None,
     capacity_profile="legacy-v1",
 ):
+    boundary_mode = False
     # The explicit ordinary candidate allocates one more already-ranked seed
     # before Parent expansion. Reuse the original selector and every original
     # character/atom/token bound; navigation and explicit seed profiles retain
@@ -157,7 +158,10 @@ def select_evidence(
         from citeweave.settings import settings
 
         if settings().structural_scoped_clause_completion and repository.snapshot.evidence_mode == "single":
-            seed_limit = 5
+            if settings().structural_ordinary_seed_profile == "ranked-five-v1":
+                seed_limit = 5
+            else:
+                boundary_mode = True
     if type(native_parent_completion) is not bool:
         raise ValueError("explicit_native_parent_completion_profile")
     if type(fallback_open_boundary_completion) is not bool or (
@@ -356,7 +360,20 @@ def select_evidence(
             raise ValueError("explicit_seed_limit")
         max_seeds = seed_limit
         decisions.append(dict(reason="explicit_seed_limit_v1", limit=max_seeds))
-    for identity, why in seed_order(ordered, candidates, snapshot):
+    seed_entries = seed_order(ordered, candidates, snapshot)
+    boundary = None
+    if boundary_mode and degraded is None:
+        from citeweave.ranked_boundary import priority
+
+        boundary = priority(ordered, children, atoms)
+        if boundary:
+            following = boundary["successor_child_id"]
+            seed_entries = [
+                seed_entries[0],
+                (following, "open_boundary_successor"),
+                *(entry for entry in seed_entries[1:] if entry[0] != following),
+            ]
+    for identity, why in seed_entries:
         candidate, child = candidates[identity], children[identity]
         if identity in seeds:
             continue
@@ -409,6 +426,8 @@ def select_evidence(
         candidate.seed_rank = len(seeds)
         candidate.selection_reason = why
         decisions.extend(lineage)
+    if boundary and seeds[:2] == [boundary["leader_child_id"], boundary["successor_child_id"]]:
+        decisions.append(boundary)
     seed_chars, seed_spans = union_chars(atoms[i] for i in selected), len(selected)
     seed_ids = list(selected)
     # One anchor per Parent; round-robin headings, previous, next, at most three Parents.

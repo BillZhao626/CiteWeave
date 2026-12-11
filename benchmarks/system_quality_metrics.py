@@ -164,6 +164,9 @@ def collect(roots):
         "I03": [dict(page=3, needles=["without an intermediate shell", "cannot use shell syntax"])],
     }
     rows = []
+    primary_roots = [
+        r for r in roots if read(r / "service.json", {}).get("retrieval_profile") != "adjacent-ranked-v1"
+    ]
     for identity in schedule["historical_real_pairs"] + schedule["new_real_pairs"]:
         case = cases[identity]
         arms = (
@@ -177,7 +180,7 @@ def collect(roots):
             path = next(
                 (
                     r / "positions" / identity / arm
-                    for r in reversed(roots)
+                    for r in reversed(primary_roots)
                     if (r / "positions" / identity / arm / "outcome.json").is_file()
                 ),
                 roots[-1] / "positions" / identity / arm,
@@ -236,6 +239,28 @@ def collect(roots):
                     cohort="lifecycle",
                 )
             )
+    for root in roots:
+        if read(root / "service.json", {}).get("retrieval_profile") != "adjacent-ranked-v1":
+            continue
+        for identity, arms, cohort in [
+            ("I02", ["D"], "retrieval_iteration2_development"),
+            ("R01", ["A", "D"], "retrieval_iteration2_confirmation"),
+        ]:
+            case = cases[identity]
+            for arm in arms:
+                rows.append(
+                    position(
+                        root / "positions" / identity / arm,
+                        roots,
+                        key=f"R2/{identity}/{arm}",
+                        parent=identity + "-R2",
+                        arm=arm,
+                        required=case["required"],
+                        question=case["question"],
+                        cohort=cohort,
+                        groups=case.get("groups", old_groups.get(identity, [])),
+                    )
+                )
     return rows
 
 

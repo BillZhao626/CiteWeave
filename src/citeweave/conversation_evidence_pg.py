@@ -356,6 +356,21 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     # Verify lineage against the same immutable artifact, without selecting or
     # reranking again. Pack contents cannot point to an unrelated frozen span.
     children = repository.children(set(result.evidence_pack.seed_child_ids))
+    from citeweave.ranked_boundary import REVISION as BOUNDARY_PRIORITY
+    from citeweave.ranked_boundary import verify as verify_boundary_priority
+
+    priorities = [d for d in result.evidence_pack.decisions if d.get("reason") == BOUNDARY_PRIORITY]
+    if priorities:
+        if (
+            len(priorities) != 1
+            or not settings().structural_scoped_clause_completion
+            or settings().structural_ordinary_seed_profile != "adjacent-ranked-v1"
+        ):
+            raise CoreConflict("documentary_ranked_boundary_not_enabled")
+        try:
+            verify_boundary_priority(repository, result.evidence_pack, children, priorities[0])
+        except (KeyError, TypeError, ValueError):
+            raise CoreConflict("documentary_ranked_boundary_source_conflict") from None
     try:
         if layout:
             verify_layout(decision.selected_query, repository, result.evidence_pack, layout, children)

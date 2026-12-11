@@ -55,6 +55,7 @@ class QualityStudy(base.Study):
         self.config.interpretation_memory_lifecycle = arm in {"B", "D"}
         # This flag is read only by the explicit candidate selector, when installed.
         self.config.structural_scoped_clause_completion = arm in {"C", "D"}
+        self.config.structural_ordinary_seed_profile = self.args.retrieval_profile
         ACTIVE.root = self.out / "runs" / str(run.id)
         try:
             return super().execute(workspace, run)
@@ -262,6 +263,9 @@ def main():
     parser.add_argument("--max-calls", type=int, choices=range(1, 301), default=300)
     parser.add_argument("--max-yuan", type=Decimal, default=Decimal(10))
     parser.add_argument("--resume-from", type=Path)
+    parser.add_argument(
+        "--retrieval-profile", choices=["ranked-five-v1", "adjacent-ranked-v1"], default="ranked-five-v1"
+    )
     args = parser.parse_args()
     if not 0 < args.max_yuan <= 10:
         raise ValueError("owner_fee_ceiling")
@@ -284,6 +288,7 @@ def main():
 
     config.workspace_id = UUID(checkpoint["workspace_id"]) if checkpoint else uuid4()
     configure_research(config)
+    config.structural_ordinary_seed_profile = args.retrieval_profile
     config.interpretation_source_balanced_routes = True
     config.model_attempts = 1
     config.model_read_timeout_seconds = 60
@@ -430,7 +435,13 @@ def main():
                         base.install_sources(study, client, base.read(args.rights))
                 base.save(
                     args.out / "service.json",
-                    dict(url=f"http://127.0.0.1:{args.port}", pid=os.getpid(), ready=True, database=db.name),
+                    dict(
+                        url=f"http://127.0.0.1:{args.port}",
+                        pid=os.getpid(),
+                        ready=True,
+                        database=db.name,
+                        retrieval_profile=args.retrieval_profile,
+                    ),
                 )
                 print("QUALITY_PRODUCT_READY", args.port, flush=True)
                 commands = args.out / "commands"

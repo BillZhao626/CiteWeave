@@ -1,0 +1,13 @@
+{
+  "revision":"retrieval-second-final-iteration-v1",
+  "profile":"adjacent-ranked-v1",
+  "basis":"I02 actual four-arm Interpreter selected the uncompleted original question in all arms. The necessary qualifier was BM25 26/RRF 42/BGE 32, outside five seeds. The top-ranked child ended mid-sentence and its exact indexed, same-artifact/same-parent successor began with the continuation, then contained the omitted qualification.",
+  "mechanism":"Use existing immutable membership and PDF geometry to prioritize that exact indexed successor before ordinary Parent expansion, with the original four-seed and all original character/atom/token budgets. Keep retrieval and BGE ranks intact; reprove geometry at Acceptance. English lowercase continuation is a deliberate limited eligibility rule, not semantic support.",
+  "development":{"id":"I02","arms":["D"]},
+  "independent_confirmation":{"id":"R01","arms":["A","D"]},
+  "additional_product_requests_max":6,
+  "cumulative_reservation_before_iteration":"9.548534",
+  "remaining_reservation_ceiling":"0.451466",
+  "exposure":"I02 exposed development; R01 pre-frozen and not previously executed. No third retrieval iteration and no retuning from R01 output.",
+  "adoption_limit":"Even a successful development repair plus one confirmation parent is insufficient for default adoption. Keep the full first-candidate comparison and every regression separate."
+}

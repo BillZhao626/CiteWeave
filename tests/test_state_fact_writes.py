@@ -68,6 +68,18 @@ def test_current_facts_assign_stable_turn_scoped_ids_without_model_uuid(monkeypa
     assert decision.delta.put[0].id != resolve(raw, other_turn, candidates, navigation).delta.put[0].id
 
 
+def test_lifecycle_profile_does_not_invent_a_write_from_raw_remember_text(monkeypatch):
+    context, candidates, navigation = setup(
+        monkeypatch, question="Remember for this conversation that Probe A uses mode X. What is mode X?"
+    )
+    monkeypatch.setattr(settings(), "interpretation_state_actions", True)
+    monkeypatch.setattr(settings(), "interpretation_memory_lifecycle", True)
+    # The observed old model failure must remain an observable failure. The
+    # application does not manufacture a semantic declaration from keywords.
+    raw = draft_wire(context, facts=[], put=[], state_actions=[])
+    assert resolve(raw, context, candidates, navigation).delta.put == ()
+
+
 def test_same_fact_different_keys_have_distinct_ids_and_duplicate_writes_still_fail(monkeypatch):
     context, candidates, navigation = setup(monkeypatch)
     value = json.loads(draft_wire(context, facts=[current("Device A")]))

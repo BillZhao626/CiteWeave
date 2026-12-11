@@ -1,0 +1,15 @@
+{
+  "revision":"system-quality-finite-execution-v1",
+  "frozen_before_new_confirmation_outputs":true,
+  "reason":"Phase 1 spent 47 requests and CNY2.975282 nonrefundable conservative wire reservations. Keep the Owner's cumulative 300/CNY10 ceiling. Narrow new real-answer execution before observing new confirmation outputs; all 24 frozen new tasks remain reusable, and unselected tasks are not reported as measured successes.",
+  "historical_real_pairs":["D01","H08","I02","I03"],
+  "additional_B_C":["D01","I02"],
+  "new_real_pairs":["P01","P02","P03","R02","R03","R04","F02","F06"],
+  "live_candidate":"L01",
+  "independent_lifecycle":["S03","S04"],
+  "remaining_max_requests":108,
+  "planned_parent_denominator":12,
+  "blueprint_parent_denominator":36,
+  "long_conversations_reported_separately":true,
+  "missing_or_unpublished_results_never_excluded_from_scheduled_denominator":true
+}

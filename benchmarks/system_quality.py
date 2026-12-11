@@ -16,6 +16,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
+from uuid import UUID
 
 import uvicorn
 
@@ -101,6 +102,34 @@ def head_at(path):
     return base.read(path / "conversation.json")["body"].get("head_id")
 
 
+def durable_turn(study, client, path, cid, question, family, head, key):
+    outcome = base.run_turn(study, client, path, cid, question, family, head, key)
+    if outcome.get("run_id"):
+        from sqlalchemy import select
+
+        from citeweave.conversation_models import ConversationAcceptanceRow
+
+        with transaction() as db:
+            base.require_owned_database(db.connection())
+            acceptance = db.scalar(
+                select(ConversationAcceptanceRow).where(
+                    ConversationAcceptanceRow.run_id == UUID(outcome["run_id"])
+                )
+            )
+            base.save(
+                path / "published-state.json",
+                None
+                if acceptance is None
+                else dict(
+                    acceptance_id=str(acceptance.id),
+                    run_id=str(acceptance.run_id),
+                    conversation_id=str(acceptance.conversation_id),
+                    state=acceptance.state,
+                ),
+            )
+    return outcome
+
+
 def case_run(study, case, arm):
     path = study.out / "positions" / case["id"] / arm
     path.mkdir(parents=True, exist_ok=False)
@@ -119,7 +148,7 @@ def case_run(study, case, arm):
         else:
             head, gold = None, None
         study.by_conversation[cid] = dict(arm=arm, questions={case["question"]: case["family"]}, oracle=gold)
-        outcome = base.run_turn(
+        outcome = durable_turn(
             study, client, path, cid, case["question"], case["family"], head, f"quality-{case['id']}-{arm}"
         )
         print(case["id"], arm, outcome["status"], flush=True)
@@ -141,7 +170,7 @@ def trajectory_run(study, case, arm, *, lifecycle=False):
                 head = None
                 study.by_conversation[cid] = dict(arm=arm, questions={q: case["family"] for q in questions})
             path = parent / f"turn-{index:02}"
-            outcome = base.run_turn(
+            outcome = durable_turn(
                 study,
                 client,
                 path,

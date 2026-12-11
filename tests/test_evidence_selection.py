@@ -13,6 +13,28 @@ class Counter:
         return [{"bge": len(t) // 4 + 1} for t in texts]
 
 
+def test_ranked_fifth_seed_preserves_leading_seeds_and_original_budget(monkeypatch):
+    from copy import deepcopy
+
+    from citeweave.settings import settings
+
+    ordered, candidates, children, repo, _ = fixture(sources=6)
+    repo.snapshot.evidence_mode = "single"
+    repo.snapshot.requested_documents = []
+    _, baseline = select_evidence(ordered, deepcopy(candidates), children, repo, Counter())
+    monkeypatch.setattr(settings(), "structural_scoped_clause_completion", True)
+    _, candidate = select_evidence(ordered, deepcopy(candidates), children, repo, Counter())
+    assert candidate.seed_child_ids == ordered[:5]
+    assert candidate.seed_child_ids[:4] == baseline.seed_child_ids
+    assert {s.evidence_id for s in baseline.spans if s.origin == "seed"} <= {
+        s.evidence_id for s in candidate.spans
+    }
+    assert candidate.serialized_tokens <= 2048 and candidate.serialized_chars <= 6400
+    assert candidate.seed_tokens <= 1024 and candidate.seed_chars <= 3200
+    _, explicit = select_evidence(ordered, deepcopy(candidates), children, repo, Counter(), seed_limit=2)
+    assert explicit.seed_child_ids == ordered[:2]
+
+
 def test_rejected_cross_page_atoms_keep_declared_physical_order_in_audit():
     ordered, candidates, children, repo, _ = fixture(confidence="HEURISTIC", sources=1)
     children[ordered[0]]["parent"].heading_ids = ["a0-4", "a0-3"]

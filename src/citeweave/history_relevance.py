@@ -805,6 +805,12 @@ def resolve_response(
                 )
             )
         selected_sources(final_context)
+        if settings().interpretation_memory_lifecycle:
+            from citeweave.memory_lifecycle import apply_identity_only_dependency
+
+            draft = apply_identity_only_dependency(
+                final_context, draft, run_id=run_id, raw=original_raw, declared_sources=wire.relevant_sources
+            )
         if prove_active_choice:
             # A selected ambiguity source may be used by the existing closed-set
             # application operation, without supplying an inherited fact. Prove

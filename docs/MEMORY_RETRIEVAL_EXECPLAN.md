@@ -64,6 +64,21 @@ The original I02 selected the right history and inherited the right flags.
 Its actual Writer omitted the filter-limited deletion rule. Attribution to
 retrieval versus Pack assembly remains pending the full rank/source check.
 
+Phase 1 completed the 20-turn baseline (18 accepted, two unpublished) and six
+development lifecycle turns. All 47 Provider requests completed; four product
+turns were unpublished. Nonrefundable conservative wire reservations were
+CNY2.975282. The 24 new questions had zero observed answers when the narrower
+execution schedule was frozen in `benchmarks/system_quality_schedule.json`:
+four historical pairs, eight new pairs, B/C at D01 and I02, the candidate live
+trajectory and S03/S04. All unused blueprint parents retain NOT_SCHEDULED_BUDGET
+status. Do not remove missing scheduled positions from the denominator.
+
+The second and final Memory iteration distinguishes a typed correction's old
+identity from inherited old factual values. It changes only `dependency` after
+the unchanged interpreter proves the original `rewrite_required` failure and
+the effective current-only correction, and requires an immutable operation
+receipt before use. No keyword classification, extra fact or write is added.
+
 ## Acceptance and stopping
 
 The product goal is complete only with actual runnable routes, two complete

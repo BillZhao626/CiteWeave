@@ -149,6 +149,15 @@ def select_evidence(
     seed_anchor_limit=None,
     capacity_profile="legacy-v1",
 ):
+    # The explicit ordinary candidate allocates one more already-ranked seed
+    # before Parent expansion. Reuse the original selector and every original
+    # character/atom/token bound; navigation and explicit seed profiles retain
+    # their own contracts. No query keywords or source-specific rule is used.
+    if seed_limit is None and parent_expansion and capacity_profile == "legacy-v1":
+        from citeweave.settings import settings
+
+        if settings().structural_scoped_clause_completion and repository.snapshot.evidence_mode == "single":
+            seed_limit = 5
     if type(native_parent_completion) is not bool:
         raise ValueError("explicit_native_parent_completion_profile")
     if type(fallback_open_boundary_completion) is not bool or (

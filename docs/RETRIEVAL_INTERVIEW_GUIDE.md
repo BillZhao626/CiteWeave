@@ -1,0 +1,86 @@
+# CiteWeave Retrieval · 24 core interview questions
+
+Use the actual route and one failure to answer. The current implementation is
+an independently implemented evidence RAG, not a claimed reimplementation of an
+employer system. [Measured results and limitations](SYSTEM_QUALITY_REPORT.md) ·
+[Research/JD/report provenance](RETRIEVAL_RESEARCH_SOURCES.md).
+
+1. **从用户问题到最终答案，哪些阶段会丢信息？**
+   Memory 决定当前前提，Interpreter 保留意图；Dense/BM25、RRF、BGE、seed、Parent 扩展和 Pack 分别可能丢证据，Writer 也可能误用已有证据，Acceptance 还可能拒绝发布。I02 的局部固定查询和实际产品查询失败位置不同，必须先看实际 wire。[执行入口](../src/citeweave/conversation_runtime.py)。追问：正确证据在 BGE5，为什么用户仍答错？
+
+2. **Dense retrieval 在项目里具体怎么做？**
+   常规研究组合使用固定 multilingual-E5-small 身份、query/passage 前缀和归一化向量，经授权版本的 Qdrant build 查询。双编码可预计算文档向量，但技术术语、否定和细小条件不保证正确匹配。本轮没有训练新 embedding。[身份](../src/citeweave/embeddings.py) · [检索](../src/citeweave/structural_retrieval.py)。追问：为何不能只说“用了 BGE”？本项目生成、embedding、reranker 是不同模型。
+
+3. **BM25 的 k1、b、IDF 各解决什么？**
+   k1 控制词频饱和，b 调整长度归一化，IDF 降低常见词权重。实际代码 k1=1.5、b=.75，查询每个不同词只投一票；词典和语料属于冻结快照。别把 Elastic 的默认 k1=1.2 当成本项目参数。[实现](../src/citeweave/retrieval.py)。追问：重复输入同一个标识符会加权吗？这里不会。
+
+4. **中文和函数名如何处理？**
+   英文/数字允许标识符中的点、下划线和部分路径字符；中文用固定 jieba、关闭 HMM。需要核对 tokenize 后的实际词项。分词不是实体绑定，更不能把 `--warmup 3` 解释成测量次数。[分析器](../src/citeweave/retrieval.py)。追问：保留函数名就解决了参数条件吗？没有。
+
+5. **为什么用 RRF，而不直接相加 BM25 和 cosine？**
+   两种分数的尺度不同。这里融合去重后的名次，按 1/(60+rank) 累加，固定 ID 打破平局。不能用 k=60 的论文先例宣称本语料最优。[融合](../src/citeweave/retrieval.py)。追问：重复命中同一分支如何避免重复投票？
+
+6. **Cross-Encoder 与双编码有什么取舍？**
+   BGE-reranker-v2-m3 联合编码 query/passage，更贵且只能重排已召回候选；现有研究组合给至多60个候选，pair 限额512 tokens。增加 CE 深度不会自动增加实际 Pack。[重排](../src/citeweave/structural_retrieval.py)。追问：正确证据被排到32，是否必定是 embedding 的错？
+
+7. **如何防止 tokenizer 截断制造虚假的好结果？**
+   文档构建、query、CE pair 和最终 Pack 分别有实际 token 检查。检查返回的 token 身份/计数，不把字符串长度当模型 token。本轮 BGE proxy、外部模型实际 usage、保守 wire 预留分别报告。[契约](../src/citeweave/structural_contract.py) · [计数](../src/citeweave/context_tokens.py)。追问：为什么保守预留远高于账单估计？
+
+8. **父子检索的意义是什么？**
+   小 child 负责可定位召回，Parent/邻居提供完整条件。扩展仍受版本、成员关系、可信结构、页和预算约束，不能把整页当作无条件上下文。[选择器](../src/citeweave/evidence_selection.py)。追问：扩展为什么会把不相关的快照统计放进 I02？预算分配顺序也要测。
+
+9. **I02 的最早失败到底在哪？**
+   上一轮 source-completed 查询的限定句是 BM25 1/BGE5，丢在四 seed；本轮真实四臂没有补入旧参数，限定句变成 BM25 26/RRF42/BGE32。不能拿前一种局部路径替代后一种产品路径。[实际记录入口](../benchmarks/system_quality.py)。追问：你如何证明不是 Writer 看到了限定句却忽略？比较实际 Writer Pack。
+
+10. **为什么先试五 seed？失败后学到了什么？**
+    第一失效点若是 seed cap，复用已有显式限额比重建索引简单。固定查询从2047降到1958 proxy tokens并补入条件；实际四臂仍全错。它证明了一个局部预算问题，没有证明完整产品获益。[ADR](adr/0144-system-quality-lifecycle-and-seed-budget.md)。追问：为什么不能写“Recall提升，所以采用”？
+
+11. **第二轮具体改了什么，如何避免定制答案？**
+    对最高排位 child 末尾未闭合的英文句子，使用已有原文成员关系和物理行几何，优先准入其已索引后继。没有 `restic`/`--delete` 等题目关键词，没有修改文本或 BGE 排名；仍是四个 seed 和原预算。Acceptance 重证版本/artifact/ordinal/连续关系。[机制](../src/citeweave/ranked_boundary.py)。追问：中文或大写开头的续行怎么办？当前保守地不适用。
+
+12. **为什么没采用 Contextual Retrieval 或知识图谱？**
+    已经在完整候选池里的句子，增加索引上下文不能直接修复 Pack 丢失。索引增强需要重建、来源映射和额外成本；图谱还需可靠关系抽取。本轮先选择更便宜、可回滚的选择策略。[研究取舍](RETRIEVAL_RESEARCH_SOURCES.md)。追问：什么失败才值得重新考虑它们？
+
+13. **查询改写怎样保留用户约束？**
+    当前 guard 的保守改写是原问题加真实继承事实，不允许自由添加删减。历史只能解释当前意图，不能代替文档证据。找回旧轮但不选择 typed fact 时，检索仍可能使用原问题。[解释](../src/citeweave/conversation_interpretation.py) · [选择](../src/citeweave/history_relevance.py)。追问：Oracle intent 和 Oracle evidence 分别定位什么？
+
+14. **EvidencePack 的预算与生成窗口有什么区别？**
+    普通 Pack 的原边界含 seed 3200 chars/1024 proxy tokens、最终6400序列化 chars/2048 proxy tokens、96 atoms；解释/生成模型另有真实 wire 和输出授权。只给更长模型窗口不会改变前面的选择上限。[预算](../src/citeweave/evidence_selection.py)。追问：五 seed 会不会抢走重要扩展？会，必须测普通问题。
+
+15. **引用有效为何仍可能答错？**
+    I02 引用了“删除所有目标文件”的真实句子，却漏掉筛选限定，把范围说大了。不可变版本、精确 quote/offset/物理位置证明引用身份，不能证明复合断言的语义支持。[身份验证](../src/citeweave/conversation_evidence.py)。追问：引用支持了前半句、没支持例外时如何打分？必要方面单独记缺失。
+
+16. **如何评价多证据答案？**
+    冻结各个必要方面与原文组，分别检查初召、重排、Pack、Writer和最终答案。对两个必要条件只检出一个，不应按“命中了文档”算成功。P02/R03含不同位置的条件；Strict要求全部。[数据](../benchmarks/system_quality_cases.json)。追问：多个相关轮能当独立样本吗？不能，父案为单位。
+
+17. **Recall、MRR、nDCG、Strict 分别说明什么？**
+    Recall 看必要组覆盖，MRR看首次相关名次，nDCG看排序；Strict再要求发布、全部必要方面和无材料性错误。本批次报告的是明确限定的证据组/去重单元口径，不冒充全语料通用 relevance 标注。[评分](../benchmarks/system_quality_metrics.py)。追问：缺失答案怎么计？完整执行分母中失败。
+
+18. **如何建立强而公平的 A/B/C/D？**
+    同模型、来源字节/版本、输出上限和可比预算。A旧Memory旧Retrieval，B只改Memory，C只改Retrieval，D组合。固定历史诊断标为 authored replay；自然会话从空会话各自写状态。[驱动](../benchmarks/system_quality.py)。追问：同题串行的原因？避免跨臂相同 wire 的未完成防重冲突。
+
+19. **评分怎样控制主观偏差？**
+    先冻结必要方面，再给真实答案随机掩码，保留答案 hash和评分映射。这里评分者仍是实施助手，认识案例，不能声称独立双盲或正式Human/Judge验证。完整分母和双方发布子集都要报告。[掩码与汇总](../benchmarks/system_quality_metrics.py)。追问：只比较两侧都成功的样本会遗漏什么？发布退步。
+
+20. **如何区分外部 UNKNOWN 与产品未发布？**
+    Provider 完成后仍可被来源、引用或 Acceptance 拦截。另一类是不知道外部是否已经发送/完成。前者不能算正确答案，后者也不能自动重发。本轮账本与业务 Run 分开核对。[账本](../src/citeweave/conversation_provider.py)。追问：如何证明一次重启没有重发旧请求？冻结 journal 与实际接受状态哈希。
+
+21. **索引如何支持增量版本和 worker 故障？**
+    Document 是逻辑身份、DocumentVersion 是不可变内容；PG 是业务权威，Qdrant可重建，Redis可恢复。外部写入按 attempt隔离，READY事务提交前不曝光，旧worker由fence挡下。[入库](../src/citeweave/ingestion_state.py)。追问：部分点写入成功、PG提交失败时用户看见什么？
+
+22. **怎样测成本和延迟而不夸大？**
+    保留真实每阶段 usage、调用数和客户端耗时；同时报告全体与两侧完整双阶段子集。BGE proxy不是账单 Token，wire-byte+2048 是保守预留，峰值未命中估计也不是发票。单次小样本中位数不是生产P99/SLO。[计量](../src/citeweave/provider_accounting.py)。追问：能把并发负载差异归因到算法吗？不能。
+
+23. **检索候选如何安全回滚？**
+    两个新开关默认关闭，旧查询、ranking、schema和前端布局保留；候选有独立分支、阶段提交和源代码身份。发布仍经Acceptance。实际快照恢复保持接受行的hash，不预置未来记忆。[检查点](../benchmarks/system_quality_checkpoint.py)。追问：恢复数据库副本与构造历史回放有什么不同？前者恢复真实已提交数据，后者是诊断控制。
+
+24. **最后是否采用？用什么证据回答面试官？**
+    给出最终报告的完整分母、胜平退、普通场景回归、可靠性和成本。五 seed 的局部收益不能晋级，第二轮的少量确认也不足以设为默认。真实负结果、默认保留和可运行 opt-in 同样是研发结果；不要编造独立评测或业务上线。[最终决定](SYSTEM_QUALITY_REPORT.md)。追问：下一笔预算该投哪一个最早失效点？
+
+## Three project stories grounded in this batch
+
+**故事一：正确证据已经召回，用户仍答错。** 从 restic 删除范围失败开始，逐段核对原文和实际 wire。固定查询里 BM25第1、BGE第5 的条件在 seed cap 被丢弃；复用五 seed、保持旧预算，局部 Pack 补全且 tokens降低。完整四臂却仍答错：实际 Interpreter没有补入旧参数，句子到了BGE32。这段经历应讲清两个不同路径和被否定的第一方案，不能只报局部提升。[选择器](../src/citeweave/evidence_selection.py) · [最终实测](SYSTEM_QUALITY_REPORT.md)。
+
+**故事二：用原文关系修补预算，而非重做检索栈。** 最高排位 child 恰好在句中截断，其真正后继包含缺失限定。第二轮只调整四个 seed 的准入优先级，复用已有几何与成员校验，保留原文本、排名和全部容量界限，发布时再次验证。实际 I02 D 从错误 Yes 变为带 include/exclude 限定的 No，必要方面0/2→2/2，Pack2038 proxy tokens；E15/E16回到restic物理第3页。预冻结 R01 A/D均3/3必要方面、均Strict通过。代价是可能挤掉一个原seed，且当前只识别狭窄英文续行。一次开发修复与一次确认持平不足以设默认，也没有第三轮调优。[源码](../src/citeweave/ranked_boundary.py) · [第二轮冻结](../benchmarks/system_quality_iteration2.json)。
+
+**故事三：引用真实，适用范围仍可错误。** R02询问restore的if-newer，基线正确比较文件mtime，却追加“Windows只识别force”的例外。回看原文上下文发现那是backup的变化检测规则，不能迁移到restore。两边必要方面均2/2；两个实际Pack也都含Windows段落，候选少了这个错误追加，Strict从失败变通过。但完整11父案A/D为6/11→4/11、发布10/11→7/11；双方发布子集的Pack必要组同为6/8，不能把一次Writer行为变化归成召回增益。新增评测显式保留材料性错误、完整分母和条件子集；重新从许可PDF解析后543/543引用的哈希/偏移/版本/字符框吻合，也仍不把它叫语义支持通过率。没有据此声称已经修复通用Writer范围判断，保持旧默认。[物理核查](../benchmarks/system_quality_audit.py) · [评分](../benchmarks/system_quality_metrics.py) · [完整包构建器](../benchmarks/system_quality_review.py)。

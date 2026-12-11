@@ -39,13 +39,13 @@ The plan can shrink low-value comparisons; it cannot silently exceed a limit.
 - [x] Verified the exact first-write failure: explicit remember instruction,
   actual Interpreter `facts=[]`, `put=[]`, accepted answer without active state.
 - [x] Owner approved the concrete request/resource plan.
-- [ ] Freeze new parents, exact source groups, answer aspects, scoring and
+- [x] Freeze new parents, exact source groups, answer aspects, scoring and
   exposure before candidate tuning or confirmation output inspection.
-- [ ] Diagnose I02 at all stages and run minimal Oracle interventions.
-- [ ] Finish bounded lifecycle mechanism and one or two source-grounded
+- [x] Diagnose I02 at all stages; pin the old selected query provider-free and compare final normal-path source admission.
+- [x] Finish bounded lifecycle mechanism and one or two source-grounded
   retrieval/evidence mechanisms; no more than two quality iterations each.
-- [ ] Run A/B/C/D controls where informative and independent A/D live chains.
-- [ ] Score masked actual answers at parent level, full and both-published
+- [x] Run A/B/C/D controls where informative and independent A/D live chains.
+- [x] Score masked actual answers at parent level, full and both-published
   denominators; report source support, missingness, tokens, latency and cost.
 - [ ] Verify real browser citation/highlight/Inspector/Acceptance and ordinary
   and insufficient-evidence questions; complete engineering checks.
@@ -69,8 +69,9 @@ development lifecycle turns. All 47 Provider requests completed; four product
 turns were unpublished. Nonrefundable conservative wire reservations were
 CNY2.975282. The 24 new questions had zero observed answers when the narrower
 execution schedule was frozen in `benchmarks/system_quality_schedule.json`:
-four historical pairs, eight new pairs, B/C at D01 and I02, the candidate live
-trajectory and S03/S04. All unused blueprint parents retain NOT_SCHEDULED_BUDGET
+three historical pairs, eight new pairs, B/C at I02 and B at D01, the candidate live
+trajectory and S03/S04/S05. The later reduction replaced I03's redundant fresh
+pair with active-correction S05 before these outputs were observed. All unused blueprint parents retain NOT_SCHEDULED_BUDGET
 status. Do not remove missing scheduled positions from the denominator.
 
 The second and final Memory iteration distinguishes a typed correction's old
@@ -78,6 +79,14 @@ identity from inherited old factual values. It changes only `dependency` after
 the unchanged interpreter proves the original `rewrite_required` failure and
 the effective current-only correction, and requires an immutable operation
 receipt before use. No keyword classification, extra fact or write is added.
+
+Final bounded outcomes:150 external COMPLETED requests, CNY9.936726 cumulative
+reservations; no more paid execution. Primary11 parents: A6/11 Strict and10/11
+published, D4/11 and7/11. Actual I02 four-arm five-seed comparison remains wrong.
+The second/final retrieval iteration admits an immutable physically continuous
+successor using the original four seeds, repairs actual I02 D, and ties on the
+single new R01 pair. Keep all switches off by default. Long-session and active
+correction acceptance remain PARTIAL; see SYSTEM_QUALITY_REPORT.md.
 
 ## Acceptance and stopping
 

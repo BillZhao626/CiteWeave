@@ -47,6 +47,27 @@ H11 和 H12 的已标注前缀都显式替换旧状态项；两条链只沿当�
 
 ## 递进自测
 
+本指南原有数字属于上一轮冻结开发研究。2026-12-11 新增实测见
+[System Quality 报告](SYSTEM_QUALITY_REPORT.md)，不要合并分母或把已曝光题再称独立确认。
+
+本轮可以补讲的真实经历：合法英文与中文首写通过 typed fact/put 契约
+留下带引入 Turn/Acceptance 的 scoped constraint；原20轮基线首写为空，
+新20轮首写真实活动。但长距离回返仍未恢复旧 true，纠正 false 换了 key，
+旧 true 已因主题 shift 退场，不能说成功替换活动旧项。S05 的自然语言
+更正因 correction/withdraw mention 不同被旧校验拒绝，下一轮还用了旧 true。
+撤回轮没有活动值可撤，正确默认解释不构成真实撤回成功。两个完整父会话
+都未通过全链验收，候选不设为默认。
+
+面试追问应打开 [memory_lifecycle.py](../src/citeweave/memory_lifecycle.py)、
+[state_fact_writes.py](../src/citeweave/state_fact_writes.py) 和实际 published-state：
+为什么契约提示能改善首写，却不能保证稳定语义槽位？identity-only dependency
+修正为何必须保留原验证、精确来源和操作回执？为什么题目中的 false 被正确回答，
+仍不算 same-key correction？怎样区分主题退场、显式替换与撤回？当前实测各有何证据缺口？
+
+新的负结果不能改写旧 H11/H12 已标注前缀的成功；旧 authored replay 也不能
+证明新空会话生命周期。真实长会话两臂分别18/20、17/20发布，必要方面均17/26，
+完整父案均0/1。首写是实际进展，Memory closure 仍为 PARTIAL。
+
 1. **30 秒。** 解释实际场景、三个主要身份和哪种信息属于历史意图。
 2. **90 秒。** 从 D01 问句出发，口述候选组怎样产生，为什么 recent=2 会漏掉第一轮，怎么区分 PG 查询开销与总推理开销。
 3. **3 分钟。** 打开 `conversation_history_pg.py`，解释 admitted Turn、head、owner、fence、scope、group closure。假想新增跨会话检索，列出需要重新验证的权限。

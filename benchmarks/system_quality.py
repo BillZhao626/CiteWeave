@@ -264,9 +264,16 @@ def main():
     parser.add_argument("--max-yuan", type=Decimal, default=Decimal(10))
     parser.add_argument("--resume-from", type=Path)
     parser.add_argument(
+        "--read-only",
+        action="store_true",
+        help="Restore real receipts; deny model dispatch and experiment commands",
+    )
+    parser.add_argument(
         "--retrieval-profile", choices=["ranked-five-v1", "adjacent-ranked-v1"], default="ranked-five-v1"
     )
     args = parser.parse_args()
+    if args.read_only and not args.resume_from:
+        raise ValueError("read_only_requires_actual_checkpoint")
     if not 0 < args.max_yuan <= 10:
         raise ValueError("owner_fee_ceiling")
     args.out = args.out.resolve()
@@ -279,7 +286,7 @@ def main():
     broker = private["CW_BROKER_URL"].rsplit("/", 1)[0]
     os.environ["CW_BROKER_URL"] = f"{broker}/{args.port % 16}"
     config = settings()
-    if not config.deepseek_api_key.get_secret_value():
+    if not args.read_only and not config.deepseek_api_key.get_secret_value():
         raise ValueError("deepseek_key_missing")
     checkpoint = base.read(args.resume_from / "resume.private.json") if args.resume_from else None
     config.blob_root = Path(checkpoint["blob_root"]) if checkpoint else args.out / "blobs"
@@ -433,6 +440,8 @@ def main():
                 else:
                     with base.client_for(study) as client:
                         base.install_sources(study, client, base.read(args.rights))
+                if args.read_only:
+                    study.budget_fault.set()
                 base.save(
                     args.out / "service.json",
                     dict(
@@ -441,12 +450,16 @@ def main():
                         ready=True,
                         database=db.name,
                         retrieval_profile=args.retrieval_profile,
+                        read_only=args.read_only,
                     ),
                 )
                 print("QUALITY_PRODUCT_READY", args.port, flush=True)
                 commands = args.out / "commands"
                 commands.mkdir()
                 while not (args.out / "stop-requested").exists():
+                    if args.read_only:
+                        time.sleep(0.3)
+                        continue
                     for command in sorted(commands.glob("*.json")):
                         destination = args.out / "jobs" / command.stem
                         if destination.exists():

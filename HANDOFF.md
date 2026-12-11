@@ -1,3 +1,29 @@
+# Memory closure and end-to-end retrieval quality · 2026-12-11
+
+Finite batch on `codex/memory-retrieval-20261211`, inherited `875fb7b`.
+Read [SYSTEM_QUALITY_REPORT](docs/SYSTEM_QUALITY_REPORT.md) and
+[the ExecPlan](docs/MEMORY_RETRIEVAL_EXECPLAN.md) first for this task. Overall
+product Goal remains PARTIAL: current-v1 and old defaults stay; new switches
+are opt-in. Primary11 parents A/D Strict6/11→4/11, published10/11→7/11; real
+twenty-turn chains18/20 vs17/20 published and neither complete parent passes.
+Same-key active correction/withdrawal is not proven. The final structural
+successor profile repairs actual I02, with one new R01 A/D tie, insufficient
+for default adoption. No third iteration or further paid execution is allowed
+within the remaining conservative reservation.
+
+All150 external requests completed. Reservations CNY9.936726 against the
+chat-approved CNY10/300 ceiling; peak known-usage bound CNY2.019970, not a bill.
+Actual receipts are ignored under `.runtime/system-quality*`; portable review:
+`output/CiteWeave-System-Quality-20261211`. Key-free read-only viewers restore
+actual accepted states at127.0.0.1:18743 (candidate) and localhost:18744
+(baseline). Normal API results equal archived results; new POSTs are rejected
+with unchanged head and no model journal. Local login token is in
+`.runtime/quality-services/configuration-private.json`, never public source.
+Original dirty eleven assets and original Git head are unchanged. Owned
+services remain running for review; do not reset/prune original resources.
+
+The earlier R1 handoff below is retained as history, not this batch's new scores.
+
 # Current R1 cross-path retrieval and Scheme A source reacceptance
 
 Retain RFC32 `49f47f0`, historical 27/32 Strict and 84/93 necessary, rollback

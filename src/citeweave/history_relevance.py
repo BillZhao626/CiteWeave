@@ -613,6 +613,12 @@ def candidate_messages(
         if settings().interpretation_contract != "relevance-v10":
             raise CoreConflict("interpretation_state_actions_requires_v10")
         offer_state_actions(value)
+    if settings().interpretation_memory_lifecycle:
+        from citeweave.memory_lifecycle import offer_lifecycle
+
+        if not (settings().interpretation_state_writes and settings().interpretation_state_actions):
+            raise CoreConflict("memory_lifecycle_requires_state_interfaces")
+        offer_lifecycle(value, payload.working_state)
     return [
         {
             "role": "system",
@@ -629,7 +635,12 @@ def candidate_messages(
                 else ""
             )
             + ("\n\n" + value["state_write_contract"] if settings().interpretation_state_writes else "")
-            + ("\n\n" + value["state_action_contract"] if settings().interpretation_state_actions else ""),
+            + ("\n\n" + value["state_action_contract"] if settings().interpretation_state_actions else "")
+            + (
+                "\n\n" + value["memory_lifecycle_contract"]
+                if settings().interpretation_memory_lifecycle
+                else ""
+            ),
         },
         {"role": "user", "content": json.dumps(value, ensure_ascii=False, separators=(",", ":"))},
     ]

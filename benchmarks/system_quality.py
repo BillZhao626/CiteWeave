@@ -1,0 +1,368 @@
+"""Finite system-quality campaign using normal authenticated product turns.
+
+The parent process owns one disposable database. Commands are local experiment
+controls, never API permissions or a substitute for the durable product ledger.
+All arms are serial. Live scripts start empty and never call fixture_history.
+"""
+
+import argparse
+import importlib
+import logging
+import os
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
+
+import uvicorn
+
+from benchmarks import memory_study as base
+from citeweave.api import create_app
+from citeweave.db import migrate, transaction
+from citeweave.evaluation.foundation.database_safety import owned_database
+from citeweave.evaluation.foundation.e2_budget import RecoveryCampaignGrant
+from citeweave.local_research import configure_research
+from citeweave.settings import ROOT, settings
+
+SPEC = ROOT / "benchmarks/system_quality_cases.json"
+ARMS = {"A": "current-v1", "B": "lexical-v1", "C": "current-v1", "D": "lexical-v1"}
+base.PROFILE.update(ARMS)
+ACTIVE = threading.local()
+
+
+def frozen_spec():
+    value = base.read(SPEC)
+    inherited = base.read(base.CASES)
+    lookup = {c["id"]: c for g in ("development", "confirmation") for c in inherited[g]}
+    lookup.update({c["id"]: c for c in base.read(base.SERIAL)["cases"]})
+    value["sources"] = inherited["sources"]
+    value["historical"] = [dict(lookup[i], exposure="EXPOSED_HISTORICAL") for i in value["historical_ids"]]
+    value["confirmation"] = [dict(c, exposure="FROZEN_NEW_QUESTION_CONFIRMATION") for c in value["new_cases"]]
+    return value
+
+
+class QualityStudy(base.Study):
+    def execute(self, workspace, run):
+        entry = self.by_conversation[run.conversation_id]
+        arm = entry["arm"]
+        self.config.interpretation_memory_lifecycle = arm in {"B", "D"}
+        # This flag is read only by the explicit candidate selector, when installed.
+        self.config.structural_scoped_clause_completion = arm in {"C", "D"}
+        ACTIVE.root = self.out / "runs" / str(run.id)
+        try:
+            return super().execute(workspace, run)
+        finally:
+            ACTIVE.root = None
+
+
+def install_observer():
+    """Save actual candidates/text/Pack; never use Gold to affect selection."""
+    from citeweave import structural_retrieval as module
+
+    original = module.StructuralRetriever.retrieve
+    if getattr(original, "quality_observer", False):
+        return
+
+    def observed(self, question, version_ids):
+        self.capture_selection = True
+        try:
+            return original(self, question, version_ids)
+        finally:
+            root = getattr(ACTIVE, "root", None)
+            if root and self.selection_inputs:
+                started = time.perf_counter()
+                all_ids = {eid for c in self.candidates for eid in c.evidence_ids}
+                atoms = self.repository.atoms(all_ids)
+                value = dict(
+                    query=question,
+                    snapshot=self.snapshot.model_dump(mode="json"),
+                    candidates=[c.model_dump(mode="json") for c in self.candidates],
+                    ordered=self.selection_inputs["ordered"],
+                    atoms={
+                        eid: dict(text=a.text, version_id=a.version_id, evidence=a.evidence)
+                        for eid, a in atoms.items()
+                    },
+                    pack=self.pack.model_dump(mode="json") if self.pack else None,
+                    observation_ms=round((time.perf_counter() - started) * 1000, 3),
+                )
+                directory = root / "retrieval"
+                directory.mkdir(parents=True, exist_ok=True)
+                index = len(list(directory.glob("*.json"))) + 1
+                base.save(directory / f"{index:02}.json", value)
+
+    observed.quality_observer = True
+    module.StructuralRetriever.retrieve = observed
+
+
+def head_at(path):
+    return base.read(path / "conversation.json")["body"].get("head_id")
+
+
+def case_run(study, case, arm):
+    path = study.out / "positions" / case["id"] / arm
+    path.mkdir(parents=True, exist_ok=False)
+    with base.client_for(study) as client:
+        cid = base.new_conversation(client, f"quality-{case['id']}-{arm}")
+        if "prior" in case:
+            head, history, gold = base.fixture_history(study, cid, case)
+            base.save(
+                path / "prefix-fixture.json",
+                dict(
+                    origin="AUTHORED_DURABLE_INTENT_FIXTURE",
+                    turns=history,
+                    gold=gold.model_dump(mode="json") if gold else None,
+                ),
+            )
+        else:
+            head, gold = None, None
+        study.by_conversation[cid] = dict(arm=arm, questions={case["question"]: case["family"]}, oracle=gold)
+        outcome = base.run_turn(
+            study, client, path, cid, case["question"], case["family"], head, f"quality-{case['id']}-{arm}"
+        )
+        print(case["id"], arm, outcome["status"], flush=True)
+        return dict(
+            case_id=case["id"], arm=arm, origin=case.get("exposure", "EXPOSED_DEVELOPMENT"), **outcome
+        )
+
+
+def trajectory_run(study, case, arm, *, lifecycle=False):
+    parent = study.out / ("lifecycle" if lifecycle else "live") / case["id"] / arm
+    parent.mkdir(parents=True, exist_ok=False)
+    outcomes = []
+    with base.client_for(study) as client:
+        cid, head = None, None
+        questions = [q if isinstance(q, str) else q["question"] for q in case["turns"]]
+        for index, question in enumerate(questions, 1):
+            if cid is None or case.get("new_session_at") == index:
+                cid = base.new_conversation(client, f"quality-{case['id']}-{arm}-{index}")
+                head = None
+                study.by_conversation[cid] = dict(arm=arm, questions={q: case["family"] for q in questions})
+            path = parent / f"turn-{index:02}"
+            outcome = base.run_turn(
+                study,
+                client,
+                path,
+                cid,
+                question,
+                case["family"],
+                head,
+                f"quality-{case['id']}-{arm}-{index}",
+            )
+            head = head_at(path) if (path / "conversation.json").exists() else head
+            outcomes.append(dict(parent_id=case["id"], round=index, arm=arm, **outcome))
+            base.save(parent / "trajectory.json", dict(origin="FULLY_LIVE_NO_SEEDED_STATE", turns=outcomes))
+            print(case["id"], arm, index, outcome["status"], flush=True)
+    return outcomes
+
+
+def local_retrieval(study, command, destination):
+    """Provider-free acquisition diagnostics; not an end-to-end answer score."""
+    from citeweave import schemas
+    from citeweave.model_client import ModelGateway
+    from citeweave.structural_repository import capture
+    from citeweave.structural_retrieval import StructuralRetriever
+
+    family = command["family"]
+    scope = study.source[family]["scope"]
+    model = ModelGateway()
+    body = schemas.QueryCreate(
+        kb_id=scope.kb_id, question=command["question"], profile="telecom-structural-v1"
+    )
+    with transaction() as db:
+        snapshot = capture(
+            db, study.config.workspace_id, body, list(scope.version_ids), model.query_tokens(body.question)
+        )
+    study.config.structural_scoped_clause_completion = command.get("candidate", False)
+    retriever = StructuralRetriever(snapshot, capture_selection=True)
+    ACTIVE.root = destination
+    try:
+        retriever.retrieve(body.question, [str(i) for i in scope.version_ids])
+    finally:
+        ACTIVE.root = None
+    return dict(kind="PROVIDER_FREE_COMPONENT_DIAGNOSTIC", query=body.question)
+
+
+def execute_command(study, command, destination):
+    mode = command["mode"]
+    if mode == "cases":
+        cases = study.spec[command.get("suite", "historical")]
+        if "ids" in command:
+            cases = [c for c in cases if c["id"] in command["ids"]]
+            if len(cases) != len(set(command["ids"])):
+                raise ValueError("unknown_case_id")
+        rows = []
+        for index, case in enumerate(cases):
+            arms = command.get("arms", ["A", "D"])
+            for arm in arms if index % 2 == 0 else arms[::-1]:
+                if arm not in ARMS:
+                    raise ValueError("unknown_arm")
+                rows.append(case_run(study, case, arm))
+                base.save(destination / "matrix.json", rows)
+        return rows
+    if mode == "live":
+        return trajectory_run(study, study.spec["long_conversation"], command["arm"])
+    if mode == "lifecycle":
+        return [
+            trajectory_run(study, c, command.get("arm", "D"), lifecycle=True)
+            for c in study.spec["lifecycle_scenarios"]
+            if not command.get("ids") or c["id"] in command["ids"]
+        ]
+    if mode == "retrieval":
+        return local_retrieval(study, command, destination)
+    if mode == "reload":
+        # Equivalent to a local dev-server source reload. Durable state, wires,
+        # grant and source identities remain unchanged and the event is retained.
+        for name in ("citeweave.evidence_selection", "citeweave.structural_retrieval"):
+            importlib.reload(importlib.import_module(name))
+        install_observer()
+        return {"kind": "DEVELOPMENT_SOURCE_RELOAD", "modules": command["mode"]}
+    raise ValueError("unknown_command_mode")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("out", "configuration", "corpus", "rights", "tokenizer"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--max-calls", type=int, choices=range(1, 301), default=300)
+    parser.add_argument("--max-yuan", type=Decimal, default=Decimal(10))
+    args = parser.parse_args()
+    if not 0 < args.max_yuan <= 10:
+        raise ValueError("owner_fee_ceiling")
+    args.out = args.out.resolve()
+    if ".runtime" not in args.out.parts:
+        raise ValueError("ignored_receipts_required")
+    args.out.mkdir(parents=True, exist_ok=False)
+    private = base.read(args.configuration)
+    os.environ.update({k: v for k, v in private.items() if k not in {"DEEPSEEK_API_KEY", "CW_DATABASE_URL"}})
+    os.environ["CW_INTERPRETATION_CONTEXT_RECEIPTS"] = "1"
+    broker = private["CW_BROKER_URL"].rsplit("/", 1)[0]
+    os.environ["CW_BROKER_URL"] = f"{broker}/{args.port % 16}"
+    config = settings()
+    if not config.deepseek_api_key.get_secret_value():
+        raise ValueError("deepseek_key_missing")
+    config.blob_root, config.web_root = args.out / "blobs", ROOT / "apps/web/dist"
+    from uuid import uuid4
+
+    config.workspace_id = uuid4()
+    configure_research(config)
+    config.interpretation_source_balanced_routes = True
+    config.model_attempts = 1
+    config.model_read_timeout_seconds = 60
+    config.structural_rerank_timeout_seconds = 60
+    config.structural_retrieval_timeout_seconds = 90
+    spec = frozen_spec()
+    base.save(args.out / "frozen-manifest.json", spec)
+    manifest = (args.out / "frozen-manifest.json").read_bytes()
+    study = QualityStudy(args, spec, config)
+    base.instrument_history(args.out)
+    install_observer()
+    with owned_database(private["CW_TEST_POSTGRES_ADMIN_URL"]) as db:
+        migrate()
+        now = datetime.now(timezone.utc)
+        grant = RecoveryCampaignGrant(
+            id="system-quality-" + db.name,
+            manifest_sha256=base.sha(manifest),
+            owner_request_sha256=base.sha((ROOT / "docs/MEMORY_RETRIEVAL_EXECPLAN.md").read_bytes()),
+            journal_directory=args.out,
+            owned_database=db.name,
+            issued_at=now,
+            expires_at=now + timedelta(hours=8),
+            rag_calls=args.max_calls,
+            judge_calls=0,
+            input_tokens=4_000_000,
+            output_tokens=1_000_000,
+            max_yuan=args.max_yuan,
+            judge_yuan=Decimal(0),
+            pilot_calls=1,
+            pilot_yuan=Decimal("0.01"),
+        )
+        study.budget = base.StudyBudget(args.out, grant)
+        base.save(args.out / "grant.json", grant.model_dump(mode="json"))
+        app = create_app(conversation_runtime=study)
+        logging.getLogger("citeweave").setLevel(logging.WARNING)
+        server = uvicorn.Server(
+            uvicorn.Config(app, host="127.0.0.1", port=args.port, log_level="critical", access_log=False)
+        )
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        for _ in range(100):
+            if server.started:
+                break
+            time.sleep(0.1)
+        if not server.started:
+            raise RuntimeError("owned_app_start_failure")
+        worker_env = {
+            **os.environ,
+            "PYTHONPATH": str(ROOT / "src"),
+            "CW_DATABASE_URL": db.url.render_as_string(hide_password=False),
+            "CW_BLOB_ROOT": str(config.blob_root),
+            "CW_WORKSPACE_ID": str(config.workspace_id),
+            "DEEPSEEK_API_KEY": "",
+        }
+        with (args.out / "worker.log").open("xb") as log:
+            study.worker = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "celery",
+                    "-A",
+                    "citeweave.celery_app:app",
+                    "worker",
+                    "--queues=cw-ingestion",
+                    "--pool=solo",
+                    "--concurrency=1",
+                    "--loglevel=WARNING",
+                ],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env=worker_env,
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            )
+            try:
+                with base.client_for(study) as client:
+                    base.install_sources(study, client, base.read(args.rights))
+                base.save(
+                    args.out / "service.json",
+                    dict(url=f"http://127.0.0.1:{args.port}", pid=os.getpid(), ready=True, database=db.name),
+                )
+                print("QUALITY_PRODUCT_READY", args.port, flush=True)
+                commands = args.out / "commands"
+                commands.mkdir()
+                while not (args.out / "stop-requested").exists():
+                    for command in sorted(commands.glob("*.json")):
+                        destination = args.out / "jobs" / command.stem
+                        if destination.exists():
+                            continue
+                        destination.mkdir(parents=True)
+                        base.save(destination / "command.json", base.read(command))
+                        try:
+                            result = execute_command(study, base.read(command), destination)
+                            base.save(destination / "result.json", result)
+                        except Exception as exc:
+                            # Do not log provider bodies, private configuration or DSNs.
+                            base.save(
+                                destination / "failure.json",
+                                dict(
+                                    error_type=type(exc).__name__,
+                                    reason=str(exc)
+                                    if isinstance(exc, base.BudgetBlocked)
+                                    else "execution_failed_see_durable_receipts",
+                                ),
+                            )
+                            print("COMMAND_FAILED", command.stem, type(exc).__name__, flush=True)
+                        base.save(args.out / "accounting-summary.json", study.budget.summary())
+                    time.sleep(0.3)
+            finally:
+                server.should_exit = True
+                thread.join(12)
+                study.worker.terminate()
+                study.worker.wait(15)
+                base.save(args.out / "accounting-summary.json", study.budget.summary())
+
+
+if __name__ == "__main__":
+    main()

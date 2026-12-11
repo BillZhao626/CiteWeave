@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     structural_paired_record_layout: bool = False
     structural_fallback_line_continuation: bool = False
     structural_fallback_paragraph_completion: bool = False
+    structural_scoped_clause_completion: bool = False
     structural_paragraph_budget_order: bool = False
     structural_fallback_open_boundary_completion: bool = False
     structural_fallback_labelled_branch_completion: bool = False
@@ -60,6 +61,8 @@ class Settings(BaseSettings):
     structural_navigation_capacity: Literal["legacy-v1", "whole-rules-v1", "rule-extension-v1"] = "legacy-v1"
     interpretation_fact_selection: bool = False
     interpretation_state_writes: bool = False
+    # Explicit development profile; legacy messages and state authority stay available.
+    interpretation_memory_lifecycle: bool = False
     # Opt-in application routing decision; never expands the three-route wire contract.
     interpretation_route_fallback: bool = False
     interpretation_source_balanced_routes: bool = False

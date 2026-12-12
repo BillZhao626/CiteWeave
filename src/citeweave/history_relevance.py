@@ -620,14 +620,14 @@ def candidate_messages(
             raise CoreConflict("memory_lifecycle_requires_state_interfaces")
         offer_lifecycle(value, payload.working_state)
     if (
-        settings().interpretation_state_use_profile == "exclusive-v1"
+        settings().interpretation_state_use_profile != "legacy-v1"
         and not settings().interpretation_state_replacements
     ):
         raise CoreConflict("state_use_requires_replacement_profile")
     if settings().interpretation_state_replacements:
         from citeweave.state_replacements import offer_replacements
 
-        offer_replacements(value)
+        offer_replacements(value, context=context, payload=payload)
     return [
         {
             "role": "system",
@@ -675,7 +675,7 @@ def resolve_response(
                 raise CoreConflict("interpretation_fact_selection_requires_v10")
             raw = materialize_selection(raw, payload)
         if (
-            settings().interpretation_state_use_profile == "exclusive-v1"
+            settings().interpretation_state_use_profile != "legacy-v1"
             and not settings().interpretation_state_replacements
         ):
             raise CoreConflict("state_use_requires_replacement_profile")

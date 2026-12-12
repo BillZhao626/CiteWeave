@@ -11,7 +11,7 @@ from uuid import UUID
 
 from citeweave.conversation_contract import CoreConflict, DurableDTO, SourceRef
 from citeweave.conversation_interpretation import _state_kind
-from citeweave.interpretation_format import FormatFact, Mention
+from citeweave.interpretation_format import FormatFact, Mention, quote_span
 from citeweave.state_actions import _unique_object
 from citeweave.state_fact_writes import DeclaredFactWrite
 
@@ -92,7 +92,17 @@ def offer(value):
     )
 
 
-def decode(raw, *, payload, audit):
+def decode(raw, *, payload, audit, context=None):
+    from citeweave.settings import settings
+
+    restoration = settings().interpretation_state_use_profile == "exclusive-return-v2"
+    restorables = {}
+    if restoration:
+        from citeweave.state_restoration import RestorationUse, restoration_candidates
+
+        if context is None:
+            raise CoreConflict("state_restoration_context_required")
+        restorables = restoration_candidates(context, payload)
     value = json.loads(raw, object_pairs_hook=_unique_object)
     if (
         not isinstance(value, dict)
@@ -100,11 +110,21 @@ def decode(raw, *, payload, audit):
         or not isinstance(value.get("state_uses"), list)
     ):
         raise CoreConflict("state_use_explicit_versioned_interface")
+    if restoration:
+        from citeweave.state_restoration import reject_obsolete_aliases
+
+        reject_obsolete_aliases(value, context)
     uses = []
     for proposed in value["state_uses"]:
         if not isinstance(proposed, dict):
             raise CoreConflict("state_use_schema")
-        model = ReplacementUse if proposed.get("use") == "replace_target" else ExistingUse
+        model = (
+            RestorationUse
+            if restoration and proposed.get("use") == "restore_value"
+            else ReplacementUse
+            if proposed.get("use") == "replace_target"
+            else ExistingUse
+        )
         uses.append(model.model_validate(proposed))
     if len({u.item_id for u in uses}) != len(uses):
         raise CoreConflict("state_use_conflicting_roles")
@@ -113,7 +133,11 @@ def decode(raw, *, payload, audit):
     entries = {entry.item.id: entry for entry in payload.working_state if entry.active}
     sources = {SourceRef.model_validate(source) for source in value["relevant_sources"]}
     for use in uses:
-        entry = entries.get(use.item_id)
+        entry = (
+            restorables.get(use.item_id, (None, None))[0]
+            if use.use == "restore_value"
+            else entries.get(use.item_id)
+        )
         if entry is None or entry.item.kind not in {"topic", "entity", "constraint"}:
             raise CoreConflict("state_use_unavailable_target")
         if entry.introduced_by not in sources:
@@ -126,6 +150,8 @@ def decode(raw, *, payload, audit):
         write = DeclaredFactWrite.model_validate(raw_write)
         if write.replaces or write.fact_index >= len(facts):
             raise CoreConflict("state_use_direct_write_namespace")
+        if restoration and any(facts[write.fact_index] == fact for _, fact in restorables.values()):
+            raise CoreConflict("state_restoration_explicit_identity_required")
     for proposed in facts:
         fact = FormatFact.model_validate(proposed)
         if fact.origin.type == "state" or (
@@ -139,6 +165,26 @@ def decode(raw, *, payload, audit):
             raise CoreConflict("state_use_direct_state_fact_forbidden")
     actions = []
     for use in uses:
+        if use.use == "restore_value":
+            if value.get("topic_relation") != "return" or value.get("dependency") != "required":
+                raise CoreConflict("state_restoration_requires_declared_return")
+            entry, fact = restorables[use.item_id]
+            quote_span(context.request.question, use.mention.quote, use.mention.occurrence)
+            if fact in facts:
+                raise CoreConflict("state_restoration_duplicate_fact")
+            index = len(facts)
+            facts.append(fact)
+            writes.append(dict(fact_index=index, key=entry.item.key, replaces=[]))
+            audit.append(
+                dict(
+                    kind="explicit-source-key-restoration-v1",
+                    operation=use.model_dump(mode="json"),
+                    original_key=entry.item.key,
+                    fact=fact,
+                    effect="draft_only_original_core_and_acceptance_still_required",
+                )
+            )
+            continue
         action = use.model_dump(mode="json", exclude={"use"})
         action["action"] = {
             "inherit_value": "retain",
@@ -146,8 +192,9 @@ def decode(raw, *, payload, audit):
             "invalidate_target": "withdraw",
         }[use.use]
         actions.append(action)
-    # This is a declared new wire, not a repair of a legacy response. No fact,
-    # selected source or dependency is removed or changed here.
+    # This is a declared new wire, not a repair of a legacy response. Existing
+    # facts, source choices and dependency are never removed or changed. Only
+    # an explicit restore operation appends its proved historical fact/write.
     del value["state_uses"]
     value["state_actions"] = actions
     if uses:
@@ -156,7 +203,7 @@ def decode(raw, *, payload, audit):
                 kind=REVISION,
                 declared_state_uses=[u.model_dump(mode="json") for u in uses],
                 effect="explicit_role_decode_not_fact_removal",
-                facts_unchanged=True,
+                facts_unchanged=not any(u.use == "restore_value" for u in uses),
                 sources_unchanged=True,
                 dependency_unchanged=True,
             )

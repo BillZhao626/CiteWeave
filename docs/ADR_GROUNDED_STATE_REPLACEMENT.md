@@ -138,3 +138,27 @@ COMPLETED. The older unused slot remains sealed. No delay/cost superiority is
 claimed: actual inputs35145/output7256 tokens include reasoning and all calls.
 20-turn closure, real natural withdrawal and wider ordinary regression remain
 unproven. Goal stays active; no default promotion, release or combined adoption.
+
+**Bounded historical return follow-through (local only):** historical-prefix
+SQL reproduces the actual L01 input candidates without later rows. At turn11,
+current-v1 offers no typed old setting; retained lexical-v1 adds the real
+three-member provenance group. That is source availability, not answer quality.
+Authored core controls show a legal historical fact could be persisted under
+either its original key or a different owner key. No real output is edited.
+
+Default-off `exclusive-return-v2` adds one native `restore_value` declaration.
+It offers only the latest retired identity per reducer binding, with an actual
+typed source and an unchanged-core eligibility proof; it derives the original
+key. Native source choice, return and required dependency stay explicit. A new
+Acceptance appends a new identity; the old inactive entry is never reactivated.
+The latest binding also blocks old aliases after restoration, correction and
+withdrawal. Direct key drift and conflicting old facts are rejected, never
+removed. Old defaults and exclusive-v1 remain available and unchanged.
+
+Seventy focused local checks and three real PG/runtime chains pass, using
+authored HTTP responses and zero external sends. The actual L01 turn11 prefix
+also validates the new authored declaration and rejects direct key drift.
+This proves feasibility and safeguards, not autonomous restoration or product
+quality. One major local modification is retained; real model and long-chain
+claims await a separately authorized bounded confirmation. No extra retrieval
+architecture, migration, UI change or permission expansion is introduced.

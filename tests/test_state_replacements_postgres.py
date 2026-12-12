@@ -13,7 +13,7 @@ from citeweave import conversations as core
 from citeweave.settings import settings
 
 
-@pytest.mark.parametrize("state_use_profile", ["legacy-v1", "exclusive-v1"])
+@pytest.mark.parametrize("state_use_profile", ["legacy-v1", "exclusive-v1", "exclusive-return-v2"])
 def test_current_write_replacement_and_withdrawal_publish_atomic_scoped_state(
     evidence_case, monkeypatch, state_use_profile
 ):
@@ -28,22 +28,36 @@ def test_current_write_replacement_and_withdrawal_publish_atomic_scoped_state(
     monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v10")
     sample, fixture = evidence_case
 
-    def advance(question, *, previous=None, facts=(), put=(), actions=()):
+    def advance(
+        question,
+        *,
+        previous=None,
+        facts=(),
+        put=(),
+        actions=(),
+        relation=None,
+        sources=None,
+        dependency="none",
+    ):
         request = sample[2].model_copy(
             update={"question": question, "expected_head": previous.id if previous else None}
         )
         wire = dict(
-            topic_relation="continue" if previous else "shift",
-            dependency="none",
+            topic_relation=relation or ("continue" if previous else "shift"),
+            dependency=dependency,
             turn_task=dict(kind="task", value=question, origin=dict(type="current", occurrence=0)),
-            relevant_sources=[previous.state.source.model_dump(mode="json")] if previous else [],
+            relevant_sources=sources
+            if sources is not None
+            else [previous.state.source.model_dump(mode="json")]
+            if previous
+            else [],
             navigation_queries=[],
             facts=list(facts),
             put=list(put),
             corrections=[],
             state_actions=list(actions),
         )
-        if state_use_profile == "exclusive-v1":
+        if state_use_profile != "legacy-v1":
             wire["state_uses"] = []
             for action in wire.pop("state_actions"):
                 declaration = dict(action)
@@ -51,6 +65,7 @@ def test_current_write_replacement_and_withdrawal_publish_atomic_scoped_state(
                     "retain": "inherit_value",
                     "replace": "replace_target",
                     "withdraw": "invalidate_target",
+                    "restore": "restore_value",
                 }[declaration.pop("action")]
                 wire["state_uses"].append(declaration)
         responses = iter((json.dumps(wire), fixture.atom.text + " [E1]"))
@@ -81,9 +96,29 @@ def test_current_write_replacement_and_withdrawal_publish_atomic_scoped_state(
         put=[dict(fact_index=0, key="device-a.mode")],
     )
     old = next(e for e in first.state.entries if e.active)
+    current = first
+    if state_use_profile == "exclusive-return-v2":
+        shifted = advance(
+            "Separate question: explain receiver behavior.", previous=first, relation="shift", sources=[]
+        )
+        assert not any(e.active for e in shifted.state.entries)
+        current = advance(
+            "Back to Device A: explain its receiver behavior.",
+            previous=shifted,
+            relation="return",
+            dependency="required",
+            sources=[first.state.source.model_dump(mode="json")],
+            actions=[
+                dict(item_id=str(old.item.id), action="restore", mention=dict(quote="Device A", occurrence=0))
+            ],
+        )
+        restored = next(e for e in current.state.entries if e.active)
+        assert restored.item.key == old.item.key and restored.item.id != old.item.id
+        assert not next(e for e in current.state.entries if e.item.id == old.item.id).active
+        old = restored
     second = advance(
         "Change Device A to mode Y. Explain receiver behavior.",
-        previous=first,
+        previous=current,
         actions=[
             dict(
                 item_id=str(old.item.id),

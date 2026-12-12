@@ -59,7 +59,7 @@ def require_profile():
         raise CoreConflict("state_replacements_requires_lifecycle_interfaces")
 
 
-def offer_replacements(value):
+def offer_replacements(value, *, context=None, payload=None):
     require_profile()
     schema = value["output_schema"]["properties"]
     replacement = ReplacementAction.model_json_schema()
@@ -95,10 +95,16 @@ def offer_replacements(value):
     value["memory_lifecycle_revision"] = REVISION
     from citeweave.settings import settings
 
-    if settings().interpretation_state_use_profile == "exclusive-v1":
+    if settings().interpretation_state_use_profile != "legacy-v1":
         from citeweave.state_use_contract import offer
 
         offer(value)
+        if settings().interpretation_state_use_profile == "exclusive-return-v2":
+            from citeweave.state_restoration import offer as offer_restoration
+
+            if context is None or payload is None:
+                raise CoreConflict("state_restoration_context_required")
+            offer_restoration(value, context, payload)
 
 
 def expand_replacements(raw, *, context, payload, original_raw, audit):
@@ -107,11 +113,11 @@ def expand_replacements(raw, *, context, payload, original_raw, audit):
         json.loads(original_raw, object_pairs_hook=_unique_object)
         from citeweave.settings import settings
 
-        exclusive = settings().interpretation_state_use_profile == "exclusive-v1"
+        exclusive = settings().interpretation_state_use_profile != "legacy-v1"
         if exclusive:
             from citeweave.state_use_contract import decode
 
-            raw = decode(raw, payload=payload, audit=audit)
+            raw = decode(raw, context=context, payload=payload, audit=audit)
         value = json.loads(raw, object_pairs_hook=_unique_object)
         if not isinstance(value, dict):
             raise CoreConflict("state_replacements_schema")

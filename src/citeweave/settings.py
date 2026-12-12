@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     interpretation_state_writes: bool = False
     # Explicit development profile; legacy messages and state authority stay available.
     interpretation_memory_lifecycle: bool = False
+    interpretation_state_replacements: bool = False
+    interpretation_state_use_profile: Literal["legacy-v1", "exclusive-v1"] = "legacy-v1"
     # Opt-in application routing decision; never expands the three-route wire contract.
     interpretation_route_fallback: bool = False
     interpretation_source_balanced_routes: bool = False

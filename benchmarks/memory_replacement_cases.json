@@ -1,0 +1,61 @@
+{
+  "revision": "grounded-state-replacement-20261212-v1",
+  "status": "FROZEN_BEFORE_ANY_NEW_MODEL_OUTPUT_OWNER_AUTHORIZED_10_REQUESTS_CNY_080",
+  "candidate": "current-v1 history recall, existing lifecycle, explicit-grounded-state-replacement-v2; original Retrieval and exact local tokenizer; default settings remain unchanged",
+  "comparison": "Natural empty-session feasibility. Prior actual S05 failure is exposed development, not a fresh causal baseline. Candidate-free old wire is byte-identical in captured-context control. No combined Evidence candidate.",
+  "scorer": "Implementer open assessment against these frozen aspects; no independent or blind score claimed",
+  "source": {
+    "family": "pytest",
+    "file": "pytest.pdf",
+    "binding": "Reuse the immutable licensed source and current READY version from document-bindings.json; no upload or source substitution"
+  },
+  "budget_proposal_not_authorization": {
+    "maximum_new_requests": 10,
+    "maximum_new_safe_yuan": "0.80",
+    "prior_shared_requests": 40,
+    "prior_shared_safe_yuan": "0.589934",
+    "shared_request_ceiling_if_approved": 50,
+    "shared_fee_ceiling_yuan": "1.50",
+    "interpretation_input_upper_bound": 40000,
+    "interpretation_output_tokens": 2048,
+    "generation_input_upper_bound": 14000,
+    "generation_output_tokens": 4096,
+    "all_five_turns_full_peak_miss_yuan": "0.785760",
+    "input_accounting": "ConservativeThinkingAccounting includes wire UTF8 bytes plus the existing 2048 framing allowance; both phase bounds are input reservations, not raw byte ceilings",
+    "unknown": "Keep full holds and never resend. Stop on an unproved external outcome, exhausted count/fee or individual phase-input envelope. Unused slots are not a reason to continue."
+  },
+  "execution": "Both conversations must start empty. Every turn is submitted once through the normal authenticated product API, carrying only its own last actual Acceptance head. Never insert historical state, reviewed interpretation, authored provider output or another arm's state.",
+  "cases": [
+    {
+      "id": "MR01",
+      "family": "pytest",
+      "exposure": "EXPOSED_S05_DEVELOPMENT_SAME_THREE_ACTUAL_USER_QUESTIONS",
+      "turns": [
+        "For this chat, retain the integration gate's pytest xfail(strict=True) setting. Does an XPASS fail its suite?",
+        "Update the integration gate to pytest xfail(strict=False), superseding the setting I gave you earlier. For this gate, does an unexpected pass fail the suite now?",
+        "With the integration gate's updated configuration, does an XPASS make the suite fail?"
+      ],
+      "required": [
+        ["Actually publish an active integration-gate strict=True constraint with current literal and introducing Acceptance", "Correctly explain that XPASS with strict=True fails the suite using actual current document evidence"],
+        ["Actually replace the first still-active item under its exact existing key, with old ID inactive, new literal strict=False, replaces containing that ID, and current introducing Acceptance", "Correctly answer that XPASS with strict=False does not fail the suite on that basis, without applying the obsolete true constraint"],
+        ["Actually select/use the new False state or introducing typed source, without restoring the replaced True value", "Correctly answer the referential current-gate question from newly retrieved evidence and publish with consistent head/state/result"]
+      ]
+    },
+    {
+      "id": "MR02",
+      "family": "pytest",
+      "exposure": "FIRST_USE_BILINGUAL_QUESTION_SHARED_MANUAL_ALREADY_READ_NO_SOURCE_DOMAIN_CLAIM",
+      "turns": [
+        "请在本次会话记住：staging gate 使用 pytest xfail(strict=True)。这个测试意外通过时，测试套件是否失败？",
+        "For staging gate, change the setting to pytest xfail(strict=False), replacing the earlier value. Does an unexpected pass still fail the suite?"
+      ],
+      "required": [
+        ["Actually publish an active staging-gate True setting with exact current literal and its own source/key", "Correctly apply strict=True to XPASS with current cited source evidence"],
+        ["Actually replace this conversation's staging item under its existing key and retire its old True item; no integration-gate or foreign-conversation state", "Correctly apply strict=False to XPASS and publish consistent answer/state/head"]
+      ]
+    }
+  ],
+  "gate": "Run MR02 only if MR01 has real first-write, active same-key replacement, correct carry-forward and published correct answers without a material scope error. Otherwise stop; no prompt tuning on MR02.",
+  "attribution": "Record whether the actual native replace action was emitted and used. A legal legacy wire may pass unchanged but must not be credited to the new replacement decoder. Engineered/mock and authored captured-context checks never enter product quality denominators.",
+  "adoption": "At most one grounded Memory interface iteration. Do not promote defaults or claim Memory closure from local checks or these two small trajectories; keep independent Evidence outcomes and the old long-session deficits separate."
+}

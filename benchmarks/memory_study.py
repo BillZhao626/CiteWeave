@@ -259,6 +259,8 @@ class Study:
             history_query=query,
             **options,
         )
+        if configure_policy := getattr(self, "configure_runtime_policy", None):
+            policy = configure_policy(policy)
         if bind_control := getattr(self, "bind_exact_interpreter_control", None):
             policy = bind_control(workspace, run, request, policy)
         runtime = ProductionRuntime(

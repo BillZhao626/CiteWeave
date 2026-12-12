@@ -219,6 +219,14 @@ def local_retrieval(study, command, destination):
 
 
 def execute_command(study, command, destination):
+    if getattr(study.args, "memory_transition_study", False):
+        from benchmarks.memory_transition import execute_command as transition_command
+
+        return transition_command(study, command, destination)
+    if getattr(study.args, "memory_replacement_study", False):
+        from benchmarks.memory_replacement import execute_command as replacement_command
+
+        return replacement_command(study, command, destination)
     if study.args.evidence_neighborhood:
         from benchmarks.evidence_neighborhood import execute_command as neighborhood_command
 
@@ -273,6 +281,8 @@ def main():
     parser.add_argument("--resume-from", type=Path)
     parser.add_argument("--evidence-microstudy", action="store_true")
     parser.add_argument("--evidence-neighborhood", action="store_true")
+    parser.add_argument("--memory-replacement-study", action="store_true")
+    parser.add_argument("--memory-transition-study", action="store_true")
     parser.add_argument(
         "--read-only",
         action="store_true",
@@ -282,6 +292,33 @@ def main():
         "--retrieval-profile", choices=["ranked-five-v1", "adjacent-ranked-v1"], default="ranked-five-v1"
     )
     args = parser.parse_args()
+    if args.memory_transition_study and (
+        args.memory_replacement_study
+        or args.evidence_microstudy
+        or args.evidence_neighborhood
+        or args.out.resolve() != ROOT / ".runtime/memory-state-use-live-20261212"
+        or not args.resume_from
+        or args.resume_from.resolve() != ROOT / ".runtime/memory-replacement-live-20261212"
+        or args.max_calls > 8
+        or args.max_yuan > Decimal("0.65")
+    ):
+        raise ValueError("state_use_single_owner_authorized_phase_required")
+    if (
+        args.memory_replacement_study
+        and args.out.resolve() != ROOT / ".runtime/memory-replacement-live-20261212"
+    ):
+        # This explicit chat grant funds one named phase, not arbitrary new
+        # journals with the same original allowance. Existing mkdir(exist_ok=False)
+        # also prevents reopening its sealed/partially used journal.
+        raise ValueError("memory_replacement_single_authorized_phase_required")
+    if args.memory_replacement_study and (
+        args.evidence_microstudy
+        or args.evidence_neighborhood
+        or not args.resume_from
+        or args.max_calls > 10
+        or args.max_yuan > Decimal("0.80")
+    ):
+        raise ValueError("memory_replacement_owner_grant_required")
     if args.evidence_neighborhood and (
         args.evidence_microstudy
         or not args.resume_from
@@ -324,6 +361,22 @@ def main():
     config.structural_retrieval_timeout_seconds = 90
     spec = frozen_spec()
     StudyClass = QualityStudy
+    if args.memory_transition_study:
+        from benchmarks.memory_transition import TransitionStudy, source_identity, verified_history
+        from benchmarks.memory_transition import spec as transition_spec
+
+        spec = transition_spec()
+        StudyClass = TransitionStudy
+        base.save(args.out / "settlement-authority.json", verified_history())
+        base.save(args.out / "candidate-source-identity.json", source_identity())
+    if args.memory_replacement_study:
+        from benchmarks.memory_replacement import ReplacementStudy, source_identity, verified_history
+        from benchmarks.memory_replacement import spec as replacement_spec
+
+        spec = replacement_spec()
+        StudyClass = ReplacementStudy
+        base.save(args.out / "settlement-authority.json", verified_history())
+        base.save(args.out / "candidate-source-identity.json", source_identity())
     if args.evidence_microstudy:
         from benchmarks.evidence_microstudy import MicroStudy, verified_history
         from benchmarks.evidence_microstudy import spec as micro_spec
@@ -427,7 +480,9 @@ def main():
                     ROOT
                     / "docs"
                     / (
-                        "EVIDENCE_CONTINUATION_20261212.md"
+                        "ADR_GROUNDED_STATE_REPLACEMENT.md"
+                        if args.memory_replacement_study or args.memory_transition_study
+                        else "EVIDENCE_CONTINUATION_20261212.md"
                         if args.evidence_microstudy or args.evidence_neighborhood
                         else "MEMORY_RETRIEVAL_EXECPLAN.md"
                     )
@@ -446,7 +501,12 @@ def main():
             pilot_calls=1,
             pilot_yuan=Decimal("0.01"),
         )
-        if args.evidence_microstudy or args.evidence_neighborhood:
+        if (
+            args.evidence_microstudy
+            or args.evidence_neighborhood
+            or args.memory_replacement_study
+            or args.memory_transition_study
+        ):
             from citeweave.evaluation.foundation.settled_budget import SettledCampaignBudget
 
             study.budget = SettledCampaignBudget(args.out, grant)

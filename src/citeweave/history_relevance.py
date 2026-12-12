@@ -619,6 +619,15 @@ def candidate_messages(
         if not (settings().interpretation_state_writes and settings().interpretation_state_actions):
             raise CoreConflict("memory_lifecycle_requires_state_interfaces")
         offer_lifecycle(value, payload.working_state)
+    if (
+        settings().interpretation_state_use_profile == "exclusive-v1"
+        and not settings().interpretation_state_replacements
+    ):
+        raise CoreConflict("state_use_requires_replacement_profile")
+    if settings().interpretation_state_replacements:
+        from citeweave.state_replacements import offer_replacements
+
+        offer_replacements(value)
     return [
         {
             "role": "system",
@@ -665,6 +674,33 @@ def resolve_response(
             if settings().interpretation_contract != "relevance-v10":
                 raise CoreConflict("interpretation_fact_selection_requires_v10")
             raw = materialize_selection(raw, payload)
+        if (
+            settings().interpretation_state_use_profile == "exclusive-v1"
+            and not settings().interpretation_state_replacements
+        ):
+            raise CoreConflict("state_use_requires_replacement_profile")
+        if settings().interpretation_state_replacements:
+            from citeweave.state_replacements import REVISION as REPLACEMENT_REVISION
+            from citeweave.state_replacements import expand_replacements
+
+            replacement_input, replacement_operations = raw, []
+            raw = expand_replacements(
+                raw,
+                context=context,
+                payload=payload,
+                original_raw=original_raw,
+                audit=replacement_operations,
+            )
+            if replacement_operations:
+                record_representation_operation(
+                    run_id,
+                    original_raw=original_raw,
+                    location_input=replacement_input,
+                    effective_raw=raw,
+                    question=context.request.question,
+                    repairs=replacement_operations,
+                    operation=REPLACEMENT_REVISION,
+                )
         if settings().interpretation_state_actions:
             from citeweave.state_actions import materialize_state_actions
 

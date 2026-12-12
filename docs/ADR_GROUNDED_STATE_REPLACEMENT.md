@@ -1,0 +1,106 @@
+# Explicit grounded replacement of an active conversation setting
+
+Status: independent development candidate, default off. Owner authorized up to10
+additional product requests/CNY0.80 on 2026-12-12, shared ceiling50 requests and
+the unchanged CNY1.50 fee ceiling. Proven-completion settlement and full UNKNOWN
+holds/no resend remain. This does not authorize a larger batch or default change.
+Parent source `4f29722`; branch `codex/memory-replacement-20261212`.
+The independent Evidence source/candidate and its adoption decision are unchanged.
+
+S05's actual Interpreter selected one active ID but emitted both a legacy
+correction and a withdrawal action with different current mentions. Its fact
+also inserted a possessive phrase absent from the current question. Earlier
+minimal Oracle controls proved that fixing only either defect is insufficient.
+We retain those actual failures and the existing validators.
+
+Decision: offer one versioned `state_actions` **replace** operation containing
+the offered active ID, a verbatim correction mention and a verbatim new setting.
+The application derives the existing kind/key and proposes the existing
+withdrawal plus current-origin fact/write. Raw model corrections and replacement
+puts may not overlap a new replace action. Ordinary current writes remain under
+the original declared-fact interface. No new reducer, state database or search
+service is introduced.
+
+If no new replace operation is present, the old wire passes through byte for
+byte and the old decoder retains all its rules. There is no deduplication,
+source invention, fact paraphrase or rescue of the old S05 output. New operations
+must choose the actual introducing source explicitly; scope, active projection,
+literal quotes, ambiguity, supersession and Acceptance still validate. A fact
+index outside the model's original array cannot become legal after application
+expansion. Receipts preserve the original model response and label the expansion
+as a draft representation operation, never a state-acceptance proof.
+
+The setting `interpretation_state_replacements=False` preserves old defaults.
+Enabling it requires the existing relevance-v10, declared-fact writes, state
+actions and lifecycle interfaces. No durable schema migration, OpenAPI change,
+frozen source offset change or frontend change is needed.
+
+Alternatives and references actually read on 2026-12-12:
+
+- [RFC6902 §4.3](https://www.rfc-editor.org/rfc/rfc6902.html#section-4.3)
+  groups the existing target and new value into a replacement operation and
+  requires the target to exist. We adapt that operation shape, not JSON Patch
+  mutation of our immutable snapshots.
+- [LangMem management source, pinned103dbd0](https://github.com/langchain-ai/langmem/blob/103dbd0c9e11eefd652e792bd4597aece8de2456/src/langmem/knowledge/tools.py#L271)
+  presents create/update/delete with a memory ID. Its update path writes through
+  the store; merely supplying an ID is not our active-state/scope/provenance
+  proof. CiteWeave therefore uses an offered active item and its introducing
+  Acceptance rather than a freely supplied memory ID. No code was copied.
+- Reject silent duplicate removal: it would leave the independently invalid
+  current fact. Reject accepting an invented possessive: it would weaken exact
+  origin validation. Reject another generic reminder alone: it leaves the
+  redundant multi-field replacement representation intact.
+
+Local evidence only: authored wires go through real Runtime/PG and immutable
+Acceptance for first write, same-key replacement and withdrawal, with mocked
+HTTP replies and zero provider requests. Exact captured S05 context, original
+request/response and previous Acceptance are revalidated; both old and new
+profiles still reject its unchanged bad output. A deliberately authored new
+operation validates locally. The disabled profile's full captured model wire is
+byte-identical. None of this counts as a real-model Memory PASS.
+
+The proposed S05 Interpreter request is33642 bytes versus32609 for the exact
+old request, not a token bill. A frozen three-turn development conversation and
+one gated bilingual two-turn conversation require at most10 new model requests.
+At phase input bounds40000/14000 and output caps2048/4096, all five complete
+turns reserve at most CNY0.785760 at peak/cache-miss rates; approved cap0.80.
+The phase input bounds include the pre-existing2048 framing allowance; the
+captured new Interpreter input reservation is35690, not33642.
+This fits the old phase's0.910066 fee headroom, but its40 request slots are used.
+[Frozen questions and acceptance criteria](../benchmarks/memory_replacement_cases.json)
+were frozen before model output; the Owner has now approved the finite run.
+No default promotion, new long-chain success or Goal completion is claimed.
+
+Actual follow-through: MR01's original S05 script now writes, replaces the
+still-active item under its real key, then uses corrected False in a real
+browser continuation. MR02's first-use bilingual correction instead inherits
+the replaced old fact and is rejected before retrieval. Nine completed external
+requests; no retry or tuning on confirmation. Retain candidate only;
+[full actual outcomes](MEMORY_REPLACEMENT_RESULT.md).
+
+2026-12-12 bounded contract repair, **not yet real-model confirmed**: keep the
+successful v2 and stable default. An independently enabled `exclusive-v1`
+state-use wire declares one role per offered active ID: `inherit_value`,
+`replace_target`, or `invalidate_target`. Direct active-state facts cannot be
+duplicated in `facts`; identity targets supply no inherited value. Current
+literals, explicit source choice and unchanged action/Guard/reducer/Acceptance
+remain authoritative. Raw legacy replies are never guessed into this version.
+Conflicting roles or old facts remain rejected; no fact is deleted to rescue it.
+
+Exact recorded MR02 controls show that changing dependency alone still fails;
+removing its old inherited fact is a sufficient Oracle intervention. The latter
+is diagnosis only. A deliberately authored identity-only role validates through
+the original core, while the same role plus the real old fact still fails.
+The three real S05 replies replay to exact accepted deltas under retained v2,
+with full old Interpreter inputs byte-identical. Both wire profiles have real
+PG/runtime checks using authored HTTP replies, not provider-quality evidence.
+No reducer, source guard, retrieval or frontend change is made.
+
+[Frozen small confirmation proposal](../benchmarks/memory_transition_cases.json):
+at most8 new requests/CNY0.65, shared CNY1.50 unchanged, old unused slot not
+repurposed. Three new bilingual write/replace/inherit expressions and one
+previously correct ordinary question. Four full turns reserve0.628608 at peak
+cache-miss rates. The Owner subsequently approved exactly this eight-request /
+CNY0.65 batch in chat, with shared CNY1.50 unchanged and the old unused slot
+sealed. That explicit approval, not this file or a previous grant, funds the
+single new phase. Completion settlement and UNKNOWN full-hold/no-resend remain.

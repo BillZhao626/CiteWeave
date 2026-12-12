@@ -88,6 +88,15 @@ S05 已用原始实际 Interpreter wire 做四个本地最小干预：只去重�
 面试时应说明为何不能靠放宽来源校验或自动删重复来宣称修复。
 [后续实际范围](EVIDENCE_SOURCE_CORRIDOR_RESULT.md)。
 
+**2026-12-12 新实际修复，旧成绩不变：** 独立 `replace` 把模型选择的活动ID和新原话
+绑定到原 key，再走原来源与 reducer。原 S05 从空会话重跑，首次取得活动 True→False
+真实替换和第三轮实际使用，原三标准1/3→3/3、父案0/1→1/1；第三轮从浏览器发送。
+不能把模型发出操作当作写入成功：冻结双语题同时继承旧 True，被原 guard 拒绝，
+父案0/1。全批4/5发布、1/2父案Strict；20轮与真实撤回仍未获新验收。没有删除矛盾
+旧事实、回放代替实时写入或放宽来源校验。追问：结构化操作为何减少重复声明，却
+不能保证模型不提出矛盾继承？[源码](../src/citeweave/state_replacements.py) ·
+[真实正负结果与复算](MEMORY_REPLACEMENT_RESULT.md)。
+
 1. **30 秒。** 解释实际场景、三个主要身份和哪种信息属于历史意图。
 2. **90 秒。** 从 D01 问句出发，口述候选组怎样产生，为什么 recent=2 会漏掉第一轮，怎么区分 PG 查询开销与总推理开销。
 3. **3 分钟。** 打开 `conversation_history_pg.py`，解释 admitted Turn、head、owner、fence、scope、group closure。假想新增跨会话检索，列出需要重新验证的权限。

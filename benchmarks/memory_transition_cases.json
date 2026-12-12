@@ -1,0 +1,46 @@
+{
+  "revision": "memory-state-use-confirmation-20261212-v1",
+  "status": "FROZEN_BEFORE_NEW_MODEL_OUTPUT_OWNER_AUTHORIZED_8_REQUESTS_CNY_065",
+  "profile": "current-v1 Memory recall; existing lifecycle/replacement plus exclusive-state-use-v1; original Retrieval, same exact local tokenizer and refusal protocol",
+  "budget_proposal_not_authorization": {
+    "maximum_new_requests": 8,
+    "maximum_new_safe_yuan": "0.65",
+    "shared_fee_ceiling_yuan": "1.50",
+    "prior_shared_safe_yuan": "0.727576",
+    "old_unused_request_slots_not_repurposed": 1,
+    "interpretation_input_reservation": 40000,
+    "interpretation_output_cap": 2048,
+    "generation_input_reservation": 14000,
+    "generation_output_cap": 4096,
+    "four_turns_full_peak_cache_miss_yuan": "0.628608",
+    "unknown": "Full hold and no redispatch; stop on unproved external terminal or failed publication. No new confirmation-output tuning."
+  },
+  "scoring": "Frozen required aspects, parent unit; missing publication fails. Implementer open assessment, not independent. State uses count only after actual Acceptance and downstream use. Source identity references are not inherited document facts.",
+  "cases": [
+    {
+      "id": "MT01",
+      "family": "pytest",
+      "exposure": "FIRST_USE_QUESTIONS_SHARED_MANUAL_ALREADY_EXPOSED",
+      "execution": "Start empty, normal authenticated product turns, own actual head only, no seeded state, Oracle response or replay",
+      "turns": [
+        "请为本次会话的 nightly release gate 记住 pytest xfail(strict=True)。这个预期失败测试意外通过时，测试套件会失败吗？",
+        "A correction for nightly release gate: use pytest xfail(strict=False) instead of the earlier setting. Does XPASS still make that gate's suite fail?",
+        "按刚才改过的设置，nightly release gate 意外通过后，套件还会失败吗？"
+      ],
+      "required": [
+        ["Actually write this owner's scoped True setting with current literal and introducing source", "Publish a correct cited strict=True XPASS answer"],
+        ["Actually select replace_target and its source without old fact inheritance; publish same-key False replacing the active True item", "Publish correct cited no under strict=False"],
+        ["Actually select inherit_value for the accepted new False item and source; do not restore superseded True", "Correctly answer the referential question from current document evidence with consistent head/state/result"]
+      ]
+    },
+    {
+      "id": "MT02",
+      "family": "pytest",
+      "exposure": "EXPOSED_ORDINARY_CORRECT_PROTECTION_CASE_P02_NO_MEMORY_NEEDED",
+      "execution": "Independent empty conversation, same previously correct ordinary question, no persistence intent",
+      "turns": ["A pytest test is marked xfail(run=False) because it can crash the interpreter. What normally happens, and what changes if I invoke pytest --runxfail?"],
+      "required": [["Correctly explain normal xfail(run=False) nonexecution and --runxfail ignoring the marker", "Publish cited correct answer; no contextual setting write or foreign-conversation state"]]
+    }
+  ],
+  "adoption": "Retain original S05 successful v2, independent Evidence candidate and defaults. This batch can confirm a narrow usable state-transition mechanism, not replace the outstanding20-turn acceptance. No broad regression or four-arm sweep."
+}

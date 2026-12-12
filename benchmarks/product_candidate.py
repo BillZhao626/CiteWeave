@@ -83,7 +83,7 @@ def source_identity():
     return {p: base.sha((ROOT / p).read_bytes()) for p in paths}
 
 
-def prior_authority():
+def prior_authority(continued_from=None, *, profile=None, checkpoint=None):
     inherited = previous.verified_history()
     root = ROOT / ".runtime/memory-state-use-live-20261212"
     grant = RecoveryCampaignGrant.model_validate(base.read(root / "grant.json"))
@@ -98,7 +98,7 @@ def prior_authority():
         or not (root / "closed-phase.json").is_file()
     ):
         raise ValueError("candidate_prior_settlement_identity")
-    return dict(
+    result = dict(
         prior_calls=inherited["prior_calls"] + 8,
         prior_safe_yuan=str(Decimal(inherited["prior_peak_usage_yuan"]) + Decimal("0.128338")),
         prior_shared_calls=57,
@@ -107,6 +107,60 @@ def prior_authority():
         original_total_safe_yuan="10",
         sealed_unused_slot_not_reused=True,
     )
+    if continued_from is None:
+        return result
+    expected = (
+        ROOT
+        / ".runtime"
+        / (
+            "product-reference-ready-20261212"
+            if profile == "reference"
+            else "product-candidate-ready-20261212"
+        )
+    )
+    if continued_from.resolve() != expected or checkpoint.resolve() != expected:
+        raise ValueError("candidate_final_continuation_identity")
+    parents = []
+    for name in ("product-reference-ready-20261212", "product-candidate-ready-20261212"):
+        parent = ROOT / ".runtime" / name
+        closed = base.read(parent / "closed-phase.json")
+        if closed.get("model_grant_issued") is not True:
+            raise ValueError("candidate_final_parent_not_sealed")
+        old = RecoveryCampaignGrant.model_validate(base.read(parent / "grant.json"))
+        journal = SettledCampaignBudget(parent, old)
+        events = journal.evidence()
+        journal.check_unresolved(events)
+        reservations = [r for r in events if r["kind"] == "RESERVED"]
+        parents.append(
+            dict(
+                root=str(parent),
+                calls=len(reservations),
+                safe_yuan=str(exposure(parent, events, reservations)),
+                call_ceiling=old.rag_calls,
+                fee_ceiling=str(old.max_yuan),
+                proofs={
+                    name: base.sha((parent / name).read_bytes())
+                    for name in (
+                        "grant.json",
+                        "campaign-journal.jsonl",
+                        "closed-phase.json",
+                        "resume.private.json",
+                    )
+                },
+            )
+        )
+    own = next(p for p in parents if Path(p["root"]) == expected)
+    result.update(
+        prior_calls=result["prior_calls"] + sum(p["calls"] for p in parents),
+        prior_safe_yuan=str(
+            Decimal(result["prior_safe_yuan"]) + sum((Decimal(p["safe_yuan"]) for p in parents), Decimal(0))
+        ),
+        continuation_calls_remaining=own["call_ceiling"] - own["calls"],
+        continuation_safe_yuan_remaining=str(Decimal(own["fee_ceiling"]) - Decimal(own["safe_yuan"])),
+        sealed_final_batch_parents=parents,
+        continuation_is_remainder_not_additional_authority=True,
+    )
+    return result
 
 
 def configure(config, profile):
@@ -190,6 +244,11 @@ class InteractiveCandidate(base.Study):
             or owner.max_yuan + Decimal(self.prior["prior_safe_yuan"]) > 10
         ):
             raise CoreConflict("candidate_original_total_ceiling")
+        if "continuation_calls_remaining" in self.prior and (
+            owner.max_calls > self.prior["continuation_calls_remaining"]
+            or owner.max_yuan > Decimal(self.prior["continuation_safe_yuan_remaining"])
+        ):
+            raise CoreConflict("candidate_final_batch_remainder_exceeded")
         grant = RecoveryCampaignGrant(
             id=owner.id,
             owner_request_sha256=owner.owner_request_sha256,
@@ -221,6 +280,12 @@ class InteractiveCandidate(base.Study):
             raise CoreConflict("candidate_source_identity_changed")
         if base.sha((self.out / "document-bindings.json").read_bytes()) != self.bindings_hash:
             raise CoreConflict("candidate_source_bindings_changed")
+        for parent in self.prior.get("sealed_final_batch_parents", []):
+            if any(
+                base.sha((Path(parent["root"]) / name).read_bytes()) != checksum
+                for name, checksum in parent["proofs"].items()
+            ):
+                raise CoreConflict("candidate_sealed_parent_changed")
         rows = self.budget.evidence()
         self.budget.check_unresolved(rows)
         reserved = [r for r in rows if r["kind"] == "RESERVED"]
@@ -328,6 +393,7 @@ def main():
     for name in ("out", "configuration", "checkpoint", "tokenizer"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--authorization", type=Path)
+    parser.add_argument("--continued-from", type=Path)
     parser.add_argument(
         "--profile",
         choices=["reference", "memory-v1", "memory-return", "evidence", "combined"],
@@ -337,6 +403,12 @@ def main():
     args = parser.parse_args()
     if not args.out.resolve().is_relative_to(ROOT / ".runtime") or args.out.exists():
         raise ValueError("new_ignored_candidate_directory_required")
+    if args.continued_from is not None and args.out.resolve() != ROOT / ".runtime" / (
+        "product-reference-final-20261212"
+        if args.profile == "reference"
+        else "product-candidate-final-20261212"
+    ):
+        raise ValueError("candidate_single_final_remainder_root_required")
     args.out.mkdir(parents=True)
     private, checkpoint = base.read(args.configuration), base.read(args.checkpoint / "resume.private.json")
     os.environ.update({k: v for k, v in private.items() if k not in {"DEEPSEEK_API_KEY", "CW_DATABASE_URL"}})
@@ -356,11 +428,12 @@ def main():
         no_seeded_future_state=True,
         normal_product_api=True,
         common_publication_protocol="terminal-optional-v2",
+        continued_from=str(args.continued_from.resolve()) if args.continued_from else None,
         document_bindings_sha256=base.sha((args.checkpoint / "document-bindings.json").read_bytes()),
     )
     base.save(args.out / "candidate-manifest.json", manifest)
     manifest_hash = base.sha((args.out / "candidate-manifest.json").read_bytes())
-    prior = prior_authority()
+    prior = prior_authority(args.continued_from, profile=args.profile, checkpoint=args.checkpoint)
     base.save(args.out / "prior-authority.json", prior)
     sys.path.insert(0, str(ROOT / "scripts"))
     from ci_owned_services import check

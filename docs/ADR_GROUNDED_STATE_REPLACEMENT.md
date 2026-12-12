@@ -172,3 +172,13 @@ PG lexical eligibility, selector and candidate revalidation share the same
 server-owned query cap; the normal RuntimePolicy fences a query exceeding its
 declared cap. Row/byte/group/scope guards remain. No wider live quality claim
 follows from this local capacity preparation. See the product candidate entry.
+
+The final authorized screening has real writes, same-key restoration,
+replacement and withdrawal, but its sixth Interpreter tries to withdraw the
+already inactive item and inherits its old value. The old output remains rejected.
+A bounded input-only follow-through now exposes latest accepted lifecycle status
+and removes unavailable state aliases from the offered fact grammar. Audit source
+signals remain readable; native declarations still pass unchanged guards. No
+response fact is deleted, dependency rescued, state reactivated or score revised.
+This is the single small repair of the observed screening failure, awaiting
+real confirmation within the final fixed allowance.

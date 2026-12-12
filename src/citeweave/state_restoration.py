@@ -151,6 +151,84 @@ def offer(value, context, payload):
         )
         for entry, fact in candidates.values()
     ]
+    # Source signals establish what was said, not that the old setting remains
+    # current. Expose effective lifecycle status before the model chooses facts.
+    # No provider output, selected source or authoritative state is repaired.
+    entries = (
+        context.previous.state.entries
+        if context.previous and isinstance(context.previous.state, WorkingState)
+        else ()
+    )
+    latest = {binding_key(e): e for e in entries if within(e.scope, context.request.scope)}
+    visible = {s.ref: s for group in context.history.candidates for s in group.sources}
+    statuses = []
+    blocked = []
+    for entry in latest.values():
+        if entry.item.kind not in {"topic", "entity", "constraint"}:
+            continue
+        change = visible.get(entry.changed_by)
+        status = (
+            "ACTIVE"
+            if entry.active
+            else "RETIRED_RESTORABLE"
+            if entry.item.id in candidates
+            else "INACTIVE_NOT_RESTORABLE"
+        )
+        statuses.append(
+            dict(
+                item_id=str(entry.item.id),
+                key=entry.item.key,
+                status=status,
+                value=entry.item.value,
+                introduced_by=entry.introduced_by.model_dump(mode="json"),
+                changed_by=entry.changed_by.model_dump(mode="json") if entry.changed_by else None,
+                change_relation=change.acceptance.state.delta.topic_relation
+                if change and isinstance(change.acceptance.state, WorkingState)
+                else None,
+            )
+        )
+    if len(statuses) > MAX_PROJECTION:
+        raise CoreConflict("state_lifecycle_status_cap")
+    for fact in value["history_fact_catalogue"]:
+        if fact["origin"]["type"] != "history":
+            continue
+        if any(
+            (e.item.kind, e.item.value, e.introduced_by.model_dump(mode="json"))
+            == (fact["kind"], fact["value"], fact["origin"]["source"])
+            and (latest[binding_key(e)].item.id != e.item.id or not e.active and e.item.id not in candidates)
+            for e in entries
+            if within(e.scope, context.request.scope)
+        ):
+            blocked.append(fact)
+    value["unavailable_historical_state_facts"] = blocked
+    value["history_fact_catalogue"] = [f for f in value["history_fact_catalogue"] if f not in blocked]
+    value["output_schema"]["$defs"]["FormatFact"]["allOf"] = [
+        {
+            "anyOf": [
+                {"properties": {"origin": {"properties": {"type": {"const": "current"}}}}},
+                *[
+                    {"properties": {key: {"const": fact[key]} for key in ("kind", "value", "origin")}}
+                    for fact in value["history_fact_catalogue"]
+                ],
+            ]
+        }
+    ]
+    value["effective_state_status"] = dict(
+        authority="accepted_conversation_state_not_documentary_evidence",
+        bindings=statuses,
+        active_ids=[str(e.item.id) for e in payload.working_state if e.active],
+        restoration_ids=[str(i) for i in candidates],
+    )
+    value["state_lifecycle_status_contract"] = (
+        "Historical signals and original questions are audit records, not proof an old value is current. "
+        "effective_state_status reports the latest accepted identity for each scoped key. "
+        "INACTIVE_NOT_RESTORABLE may not be inherited, restored or withdrawn again; its old value is not a current constraint. "
+        "A question about the outcome of a previous withdrawal is not a new withdrawal instruction. "
+        "When both active_ids and restoration_ids are empty, state_uses MUST be []. "
+        "For a self-contained documentary question or reporting the absence of an active override, use the complete current turn_task, dependency=none and no historical facts/source choices. "
+        "Never import unavailable_historical_state_facts through references, ambiguities or another origin. "
+        "Do not infer operational outcomes or execution approval from this contextual state. All existing guards still reject invalid declarations."
+    )
     value["state_restoration_contract"] = CONTRACT
     value["state_action_contract"] += " " + CONTRACT
     value["state_write_contract"] += (

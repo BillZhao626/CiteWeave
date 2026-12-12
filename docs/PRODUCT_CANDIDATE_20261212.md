@@ -81,3 +81,17 @@ unused old slot stay sealed; no part of this proposal is authorization.
 Original cumulative300/CNY10 still applies. Default validation invocation only
 prints a zero-request preparation check; dispatch additionally requires both
 `--execute` and the new bound Owner authorization.
+
+Final-budget screening consumed reference6 requests/safe CNY0.105100 and
+candidate13/safe CNY0.195832. Ordinary hyperfine passes both arms,2/2 required;
+candidate PC01 publishes5/6 with real restoration/replacement/withdrawal, then
+correctly rejects inherited withdrawn intent. Reference PC01 stops after its
+second Writer receives a proven4096-token length terminal with no final content;
+the product UNKNOWN remains, full reserve stays held, and no request is resent.
+These are original outcomes, not final adoption scores.
+
+The lifecycle-input repair uses one sealed-parent continuation per arm. Original
+grants/journals/results stay immutable. Remainder ceilings are reference12 calls/
+CNY0.344900 and candidate45/CNY1.254168, so the total stays76/CNY1.90. New manifests
+bind sealed-parent hashes and the real accepted-state checkpoint. The full batch
+is not reset, and no new funding is inferred. Normal default remains unchanged.

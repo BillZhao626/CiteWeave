@@ -112,6 +112,28 @@ def test_withdrawal_is_not_eligible_and_cannot_be_reinterpreted_as_retirement(mo
         resolve(values)
 
 
+def test_withdrawn_status_is_explicit_before_selection_but_invalid_output_is_still_rejected(
+    monkeypatch, tmp_path
+):
+    values = retired_case(monkeypatch, tmp_path, withdrawal=True)
+    context, candidates, navigation, item, raw = values
+    import citeweave.history_relevance as relevance
+
+    monkeypatch.setattr(relevance, "ROOT", ROOT)
+    wire = json.loads(candidate_messages(context, candidates, navigation=navigation)[1]["content"])
+    assert wire["effective_state_status"]["active_ids"] == []
+    assert wire["effective_state_status"]["restoration_ids"] == []
+    assert wire["effective_state_status"]["bindings"][0]["status"] == "INACTIVE_NOT_RESTORABLE"
+    assert wire["effective_state_status"]["bindings"][0]["change_relation"] == "continue"
+    assert wire["history_fact_catalogue"] == []
+    assert wire["unavailable_historical_state_facts"][0]["value"] == item.value
+    before = copy.deepcopy(raw)
+    monkeypatch.setattr(relevance, "ROOT", tmp_path)
+    with pytest.raises(CoreConflict, match="unavailable_target"):
+        resolve(values)
+    assert raw == before
+
+
 @pytest.mark.parametrize(
     "fault,code",
     [

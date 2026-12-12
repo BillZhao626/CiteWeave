@@ -97,6 +97,15 @@ S05 已用原始实际 Interpreter wire 做四个本地最小干预：只去重�
 不能保证模型不提出矛盾继承？[源码](../src/citeweave/state_replacements.py) ·
 [真实正负结果与复算](MEMORY_REPLACEMENT_RESULT.md)。
 
+后续针对双语失败的实际契约修复：将旧项用途显式分为 `replace_target` /
+`invalidate_target` 的操作身份和 `inherit_value` 的事实继承，三个角色互斥；新设置
+仍须当前原话。原失败加旧事实仍拒绝，不能自动删冲突。保留接口下S05三次真实
+输出与旧输入字节、实际delta均一致。冻结的新表达三轮由模型原生发出目标替换、
+随后新值继承，6/6必要方面并发布3/3；一个原正确普通题2/2且Pack1937完全相同，
+无状态写入。小样本支持独立显式使用，仍不替代20轮验收或默认晋级。
+追问：引用来源只证明目标身份时，为何不能把旧值自动加进检索查询？
+[版本化契约与实际证据](ADR_GROUNDED_STATE_REPLACEMENT.md)。
+
 1. **30 秒。** 解释实际场景、三个主要身份和哪种信息属于历史意图。
 2. **90 秒。** 从 D01 问句出发，口述候选组怎样产生，为什么 recent=2 会漏掉第一轮，怎么区分 PG 查询开销与总推理开销。
 3. **3 分钟。** 打开 `conversation_history_pg.py`，解释 admitted Turn、head、owner、fence、scope、group closure。假想新增跨会话检索，列出需要重新验证的权限。

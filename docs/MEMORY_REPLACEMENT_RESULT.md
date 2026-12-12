@@ -74,3 +74,7 @@ python -m benchmarks.memory_replacement_readout --root .runtime/memory-replaceme
 
 同目录 `readout.md` 为逐字真实问答；`readout.json` 保留原生操作、上下文、状态/
 答案绑定哈希、旧评分、来源检查和完整分母。没有评分文件时只生成模板。
+
+后续状态用途契约修复及新确认结果见 [同一ADR](ADR_GROUNDED_STATE_REPLACEMENT.md)：
+原MR02仍失败，不重新评分；新的独立表达三轮与普通题实际通过。原项身份引用
+不再与事实继承共用声明通道。新模式显式启用，旧S05接口与默认继续保留。

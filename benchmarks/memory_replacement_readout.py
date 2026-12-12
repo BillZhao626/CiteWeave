@@ -29,7 +29,11 @@ def collect(root):
                 arm="M",
                 question=question,
                 required=case["required"][n - 1],
-                cohort="development" if case["id"] == "MR01" else "first_use_bilingual",
+                cohort="development"
+                if case["id"] == "MR01"
+                else "ordinary_protection"
+                if case["id"] == "MT02"
+                else "first_use_bilingual",
             )
             row["published_state_sha256"] = (
                 base.sha((path / "published-state.json").read_bytes())
@@ -123,18 +127,26 @@ def main():
     held = exposure(root, journal, reservations)
     authority = base.read(root / "settlement-authority.json")
     shared = Decimal(authority["prior_shared_peak_yuan"]) + held
-    if len(reservations) > 10 or held > Decimal("0.80") or shared > Decimal("1.50"):
+    limit = authority["maximum_new_calls"]
+    if (
+        len(reservations) > limit
+        or held > Decimal(authority["maximum_new_peak_exposure_yuan"])
+        or shared > Decimal("1.50")
+    ):
         raise ValueError("approved_memory_budget_exceeded")
     development = [r for r in rows if r["parent_id"] == "MR01"]
     old_cover = sum(sum(r["assessment"]["covered"]) for r in old)
-    original_criteria = [
-        development[0]["assessment"]["covered"][0],
-        *[all(r["assessment"]["covered"]) for r in development[1:]],
-    ]
+    original_criteria = (
+        [
+            development[0]["assessment"]["covered"][0],
+            *[all(r["assessment"]["covered"]) for r in development[1:]],
+        ]
+        if development
+        else []
+    )
     physical = source_audit(rows, args.corpus)
     cohorts = {
-        name: cohort([r for r in rows if r["cohort"] == name])
-        for name in ("development", "first_use_bilingual")
+        name: cohort([r for r in rows if r["cohort"] == name]) for name in sorted({r["cohort"] for r in rows})
     }
     result = dict(
         status="GOAL_ACTIVE_NOT_COMPLETE; RETAIN_MEMORY_CANDIDATE_OPT_IN_ONLY",
@@ -151,17 +163,19 @@ def main():
             new_parent_strict=all(original_criteria),
             old_actual_rows=old,
             limitation="Exposed historical development reference, not a new simultaneous A/B; no confirmation success follows",
-        ),
+        )
+        if development
+        else None,
         physical_citations=physical,
         budget=dict(
             new_requests=len(reservations),
-            maximum_new_requests=10,
-            unused_request_slots=10 - len(reservations),
+            maximum_new_requests=limit,
+            unused_request_slots=limit - len(reservations),
             new_peak_safe_yuan=str(held),
-            shared_requests=40 + len(reservations),
+            shared_requests=authority["prior_shared_calls"] + len(reservations),
             shared_peak_safe_yuan=str(shared),
             shared_fee_ceiling="1.50",
-            lifetime_requests=190 + len(reservations),
+            lifetime_requests=authority["prior_calls"] + len(reservations),
             lifetime_peak_safe_yuan=str(Decimal(authority["prior_peak_usage_yuan"]) + held),
             all_external_states=ledger._states(journal),
             no_unknown_request_resent=True,
@@ -169,8 +183,17 @@ def main():
         limitations=[
             "Original20-round chains still fail; no new long-chain PASS",
             "No real withdrawal confirmation in this batch",
-            "MR02 conflicts by inheriting the replaced True value; no retrieval or Writer runs",
-            "Native replace intent is not accepted state; failed action gets no credit",
+            *(
+                [
+                    "MR02 conflicts by inheriting the replaced True value; no retrieval or Writer runs",
+                    "Native replace intent is not accepted state; failed action gets no credit",
+                ]
+                if development
+                else [
+                    "One fresh bilingual trajectory and one exposed ordinary control; no population or long-chain claim",
+                    "Prior MR02 failure remains unchanged; new raw state-use declarations are measured separately",
+                ]
+            ),
             "Independent Evidence candidate and original stable defaults remain unchanged",
         ],
     )
@@ -192,7 +215,9 @@ def main():
         )
     lines += [
         "",
-        "Original S05 frozen criteria remain unchanged: historical1/3 to current3/3; exposed development only.",
+        "Original S05 frozen criteria remain unchanged: historical1/3 to current3/3; exposed development only."
+        if development
+        else "Fresh expressions use a new native role contract; prior failed outputs are unchanged and not rescored.",
         "",
         "## Exact actual turns",
         "",

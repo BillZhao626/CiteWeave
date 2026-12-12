@@ -21,6 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--memory", type=Path, required=True)
+    parser.add_argument("--state-use", type=Path)
     parser.add_argument("--configuration", type=Path, required=True)
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -35,6 +36,9 @@ def main():
     # Historical S05 remains a separately labelled exposed reference; it is not
     # relabelled as an independently executed control in the new batch.
     rows += memory["retained_S05_development_comparison"]["old_actual_rows"]
+    state_use = read(args.state_use) if args.state_use else None
+    if state_use:
+        rows += state_use["rows"]
     blocks = []
 
     def block(title, value, kind):
@@ -54,9 +58,19 @@ def main():
 此包仅为当前续研的实际原始问答/Context/状态/Trace及模型 wire 核查，不替代此前20轮和11父案的完整基线包。开发、首次新题、固定意图及历史参考分开标注。评分者是实施助手，非独立盲审。未发布答案完整列入分母；物理引用有效不冒充语义支持。
 
 当前共享49/50请求，安全费用CNY0.727576/1.50；最新Memory批9/10、0.137642/0.80。未重发不确定请求，1次剩余额度未转作其他题。"""
+    if state_use:
+        current = "当前互斥用途契约的真实确认：新表达 MT01 从空会话完成三轮原生写入/replace_target/inherit_value，3/3发布、6/6方面；普通 P02 正确2/2，原查询/排名/Pack1937不变且未写状态。此前 MR02 失败完整保留，不重评或编辑。新模式可独立显式使用；小样本不替代20轮完整验收，Goal仍未完成，旧默认不变。新批8/8请求、安全费用0.128338/0.65；当前共享57次、安全费用0.855914/1.50，旧未用1次继续封存。"
+        summary = (
+            current
+            + "\n\n以下为此前相邻批次的实际结果，作为历史对照保留：\n\n"
+            + summary.replace("当前共享49/50", "该阶段结束时共享49/50")
+        )
     (review / "REPORT.md").write_text(summary + "\n", encoding="utf8")
     block("Current outcome and adoption boundaries", summary, "assessment_and_status_not_model_output")
-    for label, result in (("Evidence", evidence), ("Memory", memory)):
+    cohorts = [("Evidence", evidence), ("Memory v2", memory)]
+    if state_use:
+        cohorts.append(("Exclusive state-use confirmation", state_use))
+    for label, result in cohorts:
         compact = {
             key: value
             for key, value in result.items()
@@ -162,7 +176,11 @@ def main():
         shutil.copy2(source, target)
         included[digest] = notice
     save(review / "sources/attribution.json", included)
-    for folder in ("evidence-neighborhood-20261212", "memory-replacement-20261212"):
+    for folder in (
+        "evidence-neighborhood-20261212",
+        "memory-replacement-20261212",
+        "memory-state-use-20261212",
+    ):
         for source in (ROOT / "output/playwright" / folder).glob("*.png"):
             target = review / "screenshots" / folder / source.name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -173,8 +191,9 @@ def main():
             receipt="citeweave-independent-continuations-20261212",
             evidence=evidence,
             memory=memory,
+            state_use=state_use,
             exact_blocks=blocks,
-            scope="16 actual positions: eight Evidence, five Memory, three historical S05 reference; no new quality scoring",
+            scope=f"{len(rows)} actual positions: eight Evidence, five Memory v2, three historical S05 reference, plus any supplied state-use confirmation; designs are not pooled",
         ),
     )
     md = ["# CiteWeave · full actual continuation receipts\n\n"]

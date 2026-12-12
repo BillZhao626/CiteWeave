@@ -104,3 +104,37 @@ cache-miss rates. The Owner subsequently approved exactly this eight-request /
 CNY0.65 batch in chat, with shared CNY1.50 unchanged and the old unused slot
 sealed. That explicit approval, not this file or a previous grant, funds the
 single new phase. Completion settlement and UNKNOWN full-hold/no-resend remain.
+
+**Actual first-use confirmation:** the eight-call phase is complete. MT01 starts
+empty with new Chinese/English expressions; native `replace_target` publishes
+False under the real original key without inheriting True, then native
+`inherit_value` uses that accepted False for a question that never repeats it.
+All three answers/states pass frozen aspects. Independent ordinary P02 also
+passes with no state write, exactly the original query, ranks and Pack1937.
+Two parents/4positions publish, necessary8/8; this is one fresh trajectory plus
+one exposed protection case, assessed openly by the implementer, not broad
+independent generalization. Earlier MR02 stays failed, not edited or rescored.
+
+Retain `exclusive-v1` as an independently usable, explicitly enabled product
+mechanism; preserve v2 S05 and the stable default. Actual request/body/response,
+Working State, current evidence and Acceptance are in the ignored
+`.runtime/memory-state-use-live-20261212`; provider-free readout uses the existing
+`benchmarks.memory_replacement_readout` with that root and its hash-bound
+assessments under `.runtime/memory-state-use-readout-20261212`.
+Four answers have37/37 physically re-extracted citations, separate from semantic
+aspect grading. Browser Context confirms the new False item and original source;
+answer/state/head share `eac59009-d120-4720-aa42-ec80728fb283`.
+
+Activation is server-owned: retain existing Runtime authorization and set
+`interpretation_state_use_profile="exclusive-v1"` together with relevance-v10,
+state_writes, state_actions, memory_lifecycle and state_replacements. No new
+client permission or direct state mutation is added. Default remains legacy-v1
+with replacements off. The actual product path is exercised; the post-run
+18752 viewer restores130 immutable Acceptances for reading without model sends.
+
+Actual phase8/8 requests, safe peak0.128338/0.65; shared57 requests/0.855914 of
+CNY1.50; lifetime207/2.875884 of the original300/CNY10. All eight external phases
+COMPLETED. The older unused slot remains sealed. No delay/cost superiority is
+claimed: actual inputs35145/output7256 tokens include reasoning and all calls.
+20-turn closure, real natural withdrawal and wider ordinary regression remain
+unproven. Goal stays active; no default promotion, release or combined adoption.

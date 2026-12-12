@@ -16,18 +16,20 @@ import time
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import uvicorn
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import text
+from sqlalchemy import select, text
+from starlette.responses import JSONResponse
 
 from benchmarks import memory_study as base
 from benchmarks import memory_transition as previous
 from benchmarks import system_quality as quality
 from citeweave import conversations as core
 from citeweave.api import create_app
-from citeweave.conversation_contract import CoreConflict, Scope
+from citeweave.conversation_contract import Acceptance, CoreConflict, Scope
+from citeweave.conversation_models import ConversationAcceptanceRow
 from citeweave.costs import maximum_cost
 from citeweave.db import migrate, transaction
 from citeweave.domain import VersionRow
@@ -69,7 +71,15 @@ def source_identity():
         capture_output=True,
         text=True,
     ).stdout.splitlines()
-    paths.append("benchmarks/product_candidate.py")
+    paths.extend(
+        [
+            "benchmarks/product_candidate.py",
+            "benchmarks/memory_study.py",
+            "benchmarks/system_quality.py",
+            "benchmarks/memory_replacement.py",
+            "benchmarks/memory_transition.py",
+        ]
+    )
     return {p: base.sha((ROOT / p).read_bytes()) for p in paths}
 
 
@@ -133,6 +143,27 @@ class InteractiveCandidate(base.Study):
         self.authority_hash = None
         self.authority = self.budget = None
         self.activation_lock = threading.Lock()
+
+    def capture_durable_run(self, run):
+        with transaction() as db:
+            require_owned_database(db.connection())
+            accepted = db.scalar(
+                select(ConversationAcceptanceRow).where(ConversationAcceptanceRow.run_id == run.id)
+            )
+            phases = [
+                dict(p)
+                for p in db.execute(
+                    text(
+                        "SELECT id,phase,state,request_hash,result_hash,input_tokens,output_tokens,usage,reserved_yuan,error_code,created_at FROM cw4_provider_phases WHERE conversation_run_id=:run ORDER BY created_at,id"
+                    ),
+                    {"run": run.id},
+                ).mappings()
+            ]
+            base.save(
+                self.out / "runs" / str(run.id) / "published-state.json",
+                None if accepted is None else Acceptance.model_validate(accepted).model_dump(mode="json"),
+            )
+            base.save(self.out / "runs" / str(run.id) / "phase-ledger.json", phases)
 
     def activate_authority(self):
         with self.activation_lock:
@@ -256,7 +287,40 @@ class InteractiveCandidate(base.Study):
         try:
             return super().execute(workspace, run)
         finally:
+            try:
+                self.capture_durable_run(run)
+            except Exception as exc:
+                # The business commit stays authoritative. Record the diagnostic
+                # failure and fence further spending rather than hiding it or
+                # converting an accepted answer into a new external retry.
+                self.budget_fault.set()
+                logging.error("candidate_capture_failure class=%s", type(exc).__name__)
             quality.ACTIVE.root = None
+
+
+def candidate_app(study, token=None, workspace=None):
+    app = create_app(token, workspace, conversation_runtime=study)
+
+    @app.middleware("http")
+    async def registered_model_paths(request, call_next):
+        # This composition funds the normal Conversation pipeline. Alternate
+        # model entry points cannot bypass its new authorization and journal.
+        # Original application defaults/read/upload/index/citation routes stay intact.
+        if request.method == "POST" and request.url.path in {"/v1/queries", "/v1/agent-runs"}:
+            identity, code = str(uuid4()), "candidate_model_path_not_authorized"
+            return JSONResponse(
+                {"error": {"code": code, "message": code, "retryable": False}, "request_id": identity},
+                status_code=403,
+                headers={
+                    "X-Request-ID": identity,
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Frame-Options": "DENY",
+                },
+            )
+        return await call_next(request)
+
+    return app
 
 
 def main():
@@ -359,7 +423,7 @@ def main():
         study.bindings_hash = base.sha((args.out / "document-bindings.json").read_bytes())
         if study.bindings_hash != manifest["document_bindings_sha256"]:
             raise ValueError("candidate_source_binding_copy_identity")
-        app = create_app(conversation_runtime=study)
+        app = candidate_app(study)
         logging.getLogger("citeweave").setLevel(logging.WARNING)
         server = uvicorn.Server(
             uvicorn.Config(app, host="127.0.0.1", port=args.port, log_level="critical", access_log=False)
@@ -417,10 +481,59 @@ def main():
             while not (args.out / "stop-requested").exists():
                 time.sleep(0.3)
         finally:
+            study.budget_fault.set()
             server.should_exit = True
-            thread.join(12)
+            while thread.is_alive():
+                thread.join(1)  # Drain already admitted work; never cut a live provider request.
             worker.terminate()
             worker.wait(15)
+            dump = args.out / "database.private.dump"
+            with dump.open("wb") as stream:
+                saved = subprocess.run(
+                    [
+                        "docker",
+                        "exec",
+                        resource["id"],
+                        "pg_dump",
+                        "-U",
+                        "postgres",
+                        "-Fc",
+                        "--dbname",
+                        db.name,
+                    ],
+                    stdout=stream,
+                    stderr=subprocess.PIPE,
+                    timeout=90,
+                )
+            if saved.returncode:
+                raise ValueError("candidate_checkpoint_failed_body_withheld")
+            with transaction() as session:
+                require_owned_database(session.connection())
+                accepted = [
+                    dict(r)
+                    for r in session.execute(
+                        text("SELECT id,run_id,conversation_id,state,result FROM cw5_acceptances ORDER BY id")
+                    ).mappings()
+                ]
+            base.save(
+                args.out / "resume.private.json",
+                dict(
+                    workspace_id=str(config.workspace_id),
+                    blob_root=str(config.blob_root),
+                    dump_sha256=base.sha(dump.read_bytes()),
+                    acceptance_sha256=base.sha(
+                        json.dumps(accepted, sort_keys=True, ensure_ascii=False, default=str).encode("utf8")
+                    ),
+                ),
+            )
+            base.save(
+                args.out / "closed-phase.json",
+                dict(
+                    restored_acceptances=len(rows),
+                    closed_acceptances=len(accepted),
+                    model_grant_issued=study.budget is not None,
+                ),
+            )
             if study.budget is not None:
                 base.save(args.out / "accounting-summary.json", study.budget.summary())
 

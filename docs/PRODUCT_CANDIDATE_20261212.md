@@ -15,11 +15,11 @@ sources cannot be sent to the model merely because they were uploaded.
 
 ```powershell
 python -m benchmarks.product_candidate `
-  --out .runtime/product-candidate-20261212 `
+  --out .runtime/product-candidate-ready-20261212 `
   --configuration .runtime/quality-services/configuration-private.json `
   --checkpoint .runtime/memory-state-use-live-20261212 `
   --tokenizer $env:CW_VERIFIED_TOKENIZER `
-  --authorization .runtime/product-candidate-20261212/owner-authorization.json `
+  --authorization .runtime/product-candidate-ready-20261212/owner-authorization.json `
   --profile combined --port 18754
 ```
 
@@ -30,6 +30,9 @@ after a new Owner approval has been represented by an APPROVED authorization
 bound to this exact manifest, journal directory, expiry, call and fee limits.
 Its immutable grant uses completion settlement; in-flight/UNKNOWN retain full
 holds and block further sends. No automatic retry or old grant amendment exists.
+Graceful stop drains admitted work and saves a private PostgreSQL checkpoint
+with an Acceptance hash before releasing its owned database. Current-run state
+and phase receipts are captured from the actual durable rows, not authored Gold.
 
 Profiles `reference`, `memory-v1`, `memory-return`, `evidence`, `combined` are
 server-owned process choices. Reference and candidate share phase budgets:
@@ -61,3 +64,20 @@ fields and metadata source SHA only. Production parsing remains unchanged.
 [GitHub Actions94](https://github.com/BillZhao626/CiteWeave/actions/runs/48945893937)
 passes Ubuntu, Windows and provider-free Linux wiring. No historical branch or
 main was rewritten. Goal remains active and incomplete.
+
+The integrated source at75d0bf3 also passes all three jobs in
+[Actions95](https://github.com/BillZhao626/CiteWeave/actions/runs/48947121545).
+Browser preparation proves arbitrary input reaches the normal API while missing
+authorization changes none of146 Turns/Runs,130 Acceptances or161 provider phases;
+it is an authorization-boundary observation, not a new model answer or quality gain.
+
+The frozen `product_candidate_validation.json` proposes a paired six-turn mixed
+technical trajectory and an exposed correct hyperfine control, then one existing
+20-turn candidate trajectory and the previously frozen R08 pair after actual
+positive screening. It uses parent units and preserves full-denominator failures.
+The plan proposes76 requests (72 planned plus4 retained) and new CNY1.90 authority,
+split reference18/CNY0.45 and candidate58/CNY1.45. The old57-request phase and
+unused old slot stay sealed; no part of this proposal is authorization.
+Original cumulative300/CNY10 still applies. Default validation invocation only
+prints a zero-request preparation check; dispatch additionally requires both
+`--execute` and the new bound Owner authorization.

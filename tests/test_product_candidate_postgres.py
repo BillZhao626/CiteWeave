@@ -10,9 +10,8 @@ from test_conversation_evidence_postgres import evidence_case as evidence_case
 from test_conversation_postgres import isolated_pg as isolated_pg
 from test_conversation_postgres import pytestmark as pytestmark
 
-from benchmarks.product_candidate import InteractiveCandidate
+from benchmarks.product_candidate import InteractiveCandidate, candidate_app
 from citeweave import conversations as core
-from citeweave.api import create_app
 from citeweave.conversation_models import ConversationAcceptanceRow, ConversationRunRow, ConversationTurnRow
 from citeweave.db import transaction
 from citeweave.domain import ProviderPhaseRow
@@ -27,7 +26,7 @@ def test_new_arbitrary_question_without_authority_has_no_turn_run_phase_or_head_
     worker.activation_lock = threading.Lock()
     token = "synthetic-candidate-admission-control"
     client = TestClient(
-        create_app(token, sample[0], conversation_runtime=worker),
+        candidate_app(worker, token, sample[0]),
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid4())},
     )
 
@@ -57,3 +56,11 @@ def test_new_arbitrary_question_without_authority_has_no_turn_run_phase_or_head_
     assert response.json()["error"]["code"] == "candidate_new_model_authorization_required"
     assert durable_counts() == before
     assert core.read_conversation(*sample[:2]).head == head
+    for path in ("/v1/queries", "/v1/agent-runs"):
+        blocked = client.post(path, json={"question": "A new question"})
+        assert blocked.status_code == 403
+        assert blocked.json()["error"]["code"] == "candidate_model_path_not_authorized"
+        assert blocked.json()["request_id"] == blocked.headers["x-request-id"]
+        assert blocked.headers["cache-control"] == "no-store"
+    assert client.get("/v1/runtime-capabilities").status_code == 200
+    assert durable_counts() == before

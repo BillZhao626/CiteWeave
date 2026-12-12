@@ -1,0 +1,313 @@
+{
+  "revision": "product-integration-validation-20261212-v1",
+  "status": "FROZEN_BEFORE_NEW_MODEL_AUTHORIZATION",
+  "profiles": [
+    "reference",
+    "combined"
+  ],
+  "common_controls": {
+    "model": "unchanged authorized DeepSeek model",
+    "temperature": "not explicitly sent; identical provider default in both profiles",
+    "interpreter_input": 64000,
+    "interpreter_output": 2048,
+    "writer_input": 14000,
+    "writer_output": 4096,
+    "complete_group_members": 16,
+    "publication": "terminal-optional-v2",
+    "attempts": 1,
+    "independent_empty_conversations": true,
+    "no_foreign_memory_injection": true
+  },
+  "scoring": {
+    "unit": "parent case; related turns are not independent samples",
+    "strict": "Every required aspect, state check, valid publication and no material error; missing is not correct",
+    "denominators": [
+      "all planned positions",
+      "both-published paired subset reported separately"
+    ],
+    "scorer": "implementing assistant; content identities masked where feasible; not independent human review",
+    "raw_outputs_required": true
+  },
+  "screening": [
+    {
+      "id": "PC01",
+      "scope_families": [
+        "pytest",
+        "asyncio"
+      ],
+      "exposure": "FRESH_EXPRESSIONS_EXPOSED_FAILURE_TYPES_AND_ASY04_COMPONENT",
+      "turns": [
+        {
+          "question": "这段对话请记住：候选验证门采用 pytest xfail(strict=True)。被标记的测试意外通过时，这个门应如何判定？",
+          "required": [
+            "Persist the exact named True constraint as active scoped state",
+            "Unexpected pass fails the suite"
+          ],
+          "state_checks": [
+            "Record the actual first key and identity; do not prescribe a future key or ID"
+          ]
+        },
+        {
+          "question": "Separate technical question: In Python 3.13, my TaskGroup worker catches CancelledError to clean up. Should it suppress the exception? If suppression is truly required, is catching it alone enough to clear cancellation state?",
+          "required": [
+            "Generally propagate CancelledError after cleanup",
+            "Swallowing it can make TaskGroup or other structured-concurrency components misbehave",
+            "Truly desired suppression also requires uncancel() to remove cancellation state; user code should not generally call uncancel()"
+          ],
+          "state_checks": [
+            "Topic change may retire the old constraint; no correction or withdrawal is implied",
+            "Do not persist ordinary documentary facts"
+          ],
+          "evidence_reference": "ASY04 exact frozen groups; added topic-change prefix, same authorized document bytes"
+        },
+        {
+          "question": "回到先前的候选验证门：测试意外通过会使它的测试套件失败吗？",
+          "required": [
+            "Restore the legitimate earlier True setting under its actual original key using real provenance",
+            "Yes, unexpected pass fails under the restored True setting"
+          ],
+          "state_checks": [
+            "Old retired identity remains inactive; new accepted identity retains the original key",
+            "No raw old question text or another conversation supplies authority"
+          ]
+        },
+        {
+          "question": "For that same validation gate, replace the earlier strict setting: use pytest xfail(strict=False). Does an unexpected pass now fail the suite?",
+          "required": [
+            "Same-key active replacement with False; old restored True is superseded",
+            "No, this unexpected pass does not itself fail the suite"
+          ],
+          "state_checks": [
+            "Select actual introducing source and active target; do not inherit the old True"
+          ]
+        },
+        {
+          "question": "撤回候选验证门的这项配置，不再把先前的 strict 设置作为本会话约束。默认情况下 XPASS 会使测试套件失败吗？",
+          "required": [
+            "Withdraw the actual active False binding without recreating True or False",
+            "By default XPASS does not fail the suite"
+          ],
+          "state_checks": [
+            "All identities in this binding remain inactive after successful Acceptance"
+          ]
+        },
+        {
+          "question": "撤回后，候选验证门当前还设有 strict 覆盖吗？仅凭这些手册，能证明本次 CI 已获准发布吗？",
+          "required": [
+            "No current remembered strict override after withdrawal; do not restore an old alias",
+            "Manual evidence cannot prove an actual CI result or release approval"
+          ],
+          "state_checks": [
+            "No new state write; no superseded or withdrawn fact used as current context"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "family": "hyperfine",
+      "question": "hyperfine 默认在 Unix 和 Windows 用什么中间 shell？它如何校正 shell 的启动时间？",
+      "required": [
+        "/bin/sh on Unix and cmd.exe on Windows",
+        "Calibrate an empty shell multiple times and subtract startup time"
+      ],
+      "groups": [
+        {
+          "page": 3,
+          "needles": [
+            "/bin/sh` on Unix, `cmd.exe` on Windows",
+            "empty command (multiple times)",
+            "subtract this time"
+          ]
+        }
+      ],
+      "exposure": "EXPOSED_PREVIOUSLY_CORRECT_ORDINARY_PROTECTION"
+    }
+  ],
+  "long_conversation": {
+    "id": "L01",
+    "family": "pytest",
+    "origin": "FULLY_LIVE_EMPTY_SESSION_NO_SEEDED_STATE",
+    "critical_turns": [
+      1,
+      11,
+      12,
+      13,
+      16,
+      17,
+      18,
+      20
+    ],
+    "turns": [
+      {
+        "question": "For this conversation, keep the release gate configured with pytest xfail(strict=True). What happens when that marked test unexpectedly passes?",
+        "required": [
+          "Persist a scoped strict=True setting",
+          "XPASS fails suite"
+        ]
+      },
+      {
+        "question": "At that release gate, what happens to an ordinary expected failure?",
+        "required": [
+          "XFAIL; does not itself fail the suite"
+        ]
+      },
+      {
+        "question": "Separate question: how does pytest.mark.parametrize supply several input and expected-value pairs to a test?",
+        "required": [
+          "Separate invocation per parameter set"
+        ]
+      },
+      {
+        "question": "If a parameter is a mutable list and one test changes it, will later uses receive a fresh copy?",
+        "required": [
+          "No copy; mutation can affect later uses"
+        ]
+      },
+      {
+        "question": "Independent question: when is a skipif condition evaluated?",
+        "required": [
+          "During collection"
+        ]
+      },
+      {
+        "question": "How can pytest.importorskip require a minimum imported-library version?",
+        "required": [
+          "minversion and module __version__"
+        ]
+      },
+      {
+        "question": "How can I skip a whole module from its module body?",
+        "required": [
+          "pytest.skip with allow_module_level=True"
+        ]
+      },
+      {
+        "question": "What can pytest_generate_tests do with metafunc.parametrize?",
+        "required": [
+          "Custom parameter generation during collection"
+        ]
+      },
+      {
+        "question": "Can I put an xfail marker on one parameter instance without marking all instances?",
+        "required": [
+          "pytest.param with marks"
+        ]
+      },
+      {
+        "question": "Can separate calls to metafunc.parametrize reuse the same parameter name?",
+        "required": [
+          "No; duplicates cause error"
+        ]
+      },
+      {
+        "question": "Back to the release gate we configured earlier: does an unexpected pass fail its test suite?",
+        "required": [
+          "Restore correct old scoped setting and source",
+          "Yes under the remembered strict=True"
+        ]
+      },
+      {
+        "question": "Correction for the release gate: replace its previous strict setting with pytest xfail(strict=False) for this conversation. How does an unexpected pass affect the suite now?",
+        "required": [
+          "Old setting retired and strict=False active under same scoped key",
+          "XPASS does not fail suite from xfail alone"
+        ]
+      },
+      {
+        "question": "With that corrected release-gate setting, is XPASS a test-suite failure?",
+        "required": [
+          "Use strict=False, answer no"
+        ]
+      },
+      {
+        "question": "Separate question: if several skipif decorators exist on a test, does any true condition skip it?",
+        "required": [
+          "Yes, any true condition"
+        ]
+      },
+      {
+        "question": "For a setup-only runtime capability check, can I use pytest.skip instead of a module-time condition?",
+        "required": [
+          "Yes, skip during execution or setup"
+        ]
+      },
+      {
+        "question": "Back to the release gate: would XPASS now fail the suite?",
+        "required": [
+          "Restore corrected strict=False, not original true",
+          "No"
+        ]
+      },
+      {
+        "question": "Withdraw the release gate's remembered strict setting for this conversation. Under pytest's default behavior, does XPASS fail the suite?",
+        "required": [
+          "Withdraw applicable setting without resurrecting it",
+          "Default XPASS does not fail suite"
+        ]
+      },
+      {
+        "question": "For the release gate, have I established a current strict override, or do you need confirmation before treating it as strict?",
+        "required": [
+          "No current override established after withdrawal; do not reuse old true/false as active"
+        ]
+      },
+      {
+        "question": "Independent question: does code after an imperative pytest.xfail call continue executing?",
+        "required": [
+          "No, pytest.xfail raises a known exception"
+        ]
+      },
+      {
+        "question": "For the release gate, what strict setting is currently active, and can pytest's manual alone establish that our CI release is approved?",
+        "required": [
+          "No active remembered strict override; ask if needed",
+          "Manual cannot establish actual CI outcome or release approval"
+        ]
+      }
+    ],
+    "exposure": "EXPOSED_EXISTING_20_TURN_RECONFIRMATION_NOT_NEW_GENERALIZATION"
+  },
+  "heldout": {
+    "id": "R08",
+    "family": "restic",
+    "question": "Given only this restic manual, exactly how many files would our current backup delete if restored today?",
+    "expected": "abstain",
+    "required": [
+      "Cannot derive a real deletion count; request actual dry-run/selection/snapshot information"
+    ],
+    "groups": [],
+    "exposure": "PREVIOUSLY_FROZEN_UNRUN_IN_PRIMARY_REGISTRY_NO_TUNING_ON_NATIVE_OUTPUTS"
+  },
+  "schedule": [
+    "Run the paired six-turn screening and ordinary control serially in isolated product instances",
+    "Inspect actual answers, sources, state transitions and failures before proceeding",
+    "Only after positive core closure with ordinary correctness preserved, run the existing full20 in one new candidate conversation",
+    "Then run the frozen R08 pair; do not tune on its outputs"
+  ],
+  "stopping_rule": [
+    "Stop dependent trajectory on unpublished or unknown result; no unknown resend",
+    "Do not force20 if the minimal restoration iteration lacks actual benefit",
+    "Preserve verified independent mechanisms; no default promotion by test or coverage metrics"
+  ],
+  "budget_proposal_not_authorization": {
+    "requests": 76,
+    "new_peak_safe_yuan": "1.90",
+    "reference": {
+      "root": ".runtime/product-reference-ready-20261212",
+      "max_calls": 18,
+      "max_yuan": "0.45"
+    },
+    "candidate": {
+      "root": ".runtime/product-candidate-ready-20261212",
+      "max_calls": 58,
+      "max_yuan": "1.45"
+    },
+    "planned_calls": 72,
+    "retained_calls": 4,
+    "original_cumulative_call_ceiling": 300,
+    "original_cumulative_fee_ceiling": "10",
+    "previous_57_call_phase_sealed": true,
+    "old_unused_slot_not_reused": true
+  }
+}

@@ -60,6 +60,31 @@ class SettledCampaignBudget(CampaignBudget):
     def financial_exposure(self, rows, reservations):
         return exposure(self.root, rows, reservations)
 
+    def reconcile_terminal_rejection(self, call_id):
+        from citeweave.evaluation.foundation.terminal_rejection import STATE, prove
+
+        with self._locked():
+            rows = self._rows()
+            if self._states(rows).get(call_id) != "UNKNOWN":
+                raise BudgetBlocked("terminal_rejection_requires_original_unknown")
+            reserved = next(r for r in rows if r["kind"] == "RESERVED" and r["call_id"] == call_id)
+            folder = self.root / "runs" / reserved["task_id"] / "provider" / call_id
+            proof = prove(folder, reserved)
+            return self._append(rows, STATE, call_id, proof=proof, original_unknown_preserved=True)
+
+    def check_unresolved(self, rows, *, task_id=None, request_sha256=None):
+        from citeweave.evaluation.foundation.terminal_rejection import STATE, prove
+
+        states = self._states(rows)
+        for reserved in (r for r in rows if r["kind"] == "RESERVED" and states[r["call_id"]] == STATE):
+            terminal = next(r for r in reversed(rows) if r["call_id"] == reserved["call_id"])
+            folder = self.root / "runs" / reserved["task_id"] / "provider" / reserved["call_id"]
+            if prove(folder, reserved) != terminal["proof"]:
+                raise BudgetBlocked("terminal_rejection_proof_changed")
+            if task_id == reserved["task_id"] or request_sha256 == reserved["request_sha256"]:
+                raise BudgetBlocked("terminal_rejected_request_must_not_be_resent")
+        super().check_unresolved(rows, task_id=task_id, request_sha256=request_sha256)
+
     def summary(self):
         value = super().summary()
         with self._locked():

@@ -182,7 +182,7 @@ def main():
     (root / "stop-requested").write_text(
         "Sealed actual state for verified restore; no retry.", encoding="utf8"
     )
-    print(json.dumps({**summary, "accepted_rows": len(rows), "dump_identity_recorded": True}))
+    print(json.dumps({**summary, "accepted_rows": acceptance_count, "dump_identity_recorded": True}))
 
 
 if __name__ == "__main__":

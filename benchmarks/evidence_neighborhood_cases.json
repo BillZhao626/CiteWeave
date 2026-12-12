@@ -1,6 +1,6 @@
 {
   "revision": "evidence-neighborhood-20261212-v2",
-  "status": "FROZEN_BEFORE_NEW_PRODUCT_OUTPUTS_AUTHORIZATION_PENDING",
+  "status": "FROZEN_BEFORE_NEW_PRODUCT_OUTPUTS_OWNER_AUTHORIZED_16_MORE",
   "arms": {
     "T": "current-v1 Memory, lifecycle off, original Retrieval, pinned exact local BGE tokenizer, existing terminal-optional-v2 refusal protocol",
     "U": "same as T, plus bounded_ranked_source_corridor_v1; original seeds and original expanded Pack protected; same terminal-optional-v2 refusal protocol as T"

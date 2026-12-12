@@ -35,6 +35,14 @@ unseeded partition for the normal-exception case, so this policy cannot promise
 to recover it. Four parent cases are a small, correlated development sample.
 No default adoption or complete-product gain follows from this local result.
 
+Follow-through (2026-12-12): the subsequent frozen real product batch gives
+actual ASY03 development and ASY04 first-use autonomous Strict gains. All four
+paired queries, ranks, original seeds and old Pack members remain exact.
+ASY01 loses publication after length exhaustion; ASY05's fixed-Interpreter
+comparison adds an actual parent-cancel answer but still misses the full frozen
+version/count aspect. Retain this independent opt-in; no default adoption.
+See [actual outcomes and limitations](EVIDENCE_SOURCE_CORRIDOR_RESULT.md).
+
 References actually read (source commit identities retained with private runs):
 
 - [Haystack sentence windows](https://docs.haystack.deepset.ai/docs/sentencewindowretriever)

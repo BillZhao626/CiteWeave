@@ -19,7 +19,12 @@ TaskGroup's special KeyboardInterrupt/SystemExit rule is a real untuned content
 gain; one invalid-citation publication failure has an identical Writer input
 across arms and remains in the full denominator. This is narrow support for
 retaining the successor option, not a broad product/default adoption decision.
-The second source-interval prototype currently has only provider-free evidence.
+The second source-interval prototype subsequently completed its approved16-call
+follow-through. It has real ASY03 development and ASY04 first-use autonomous
+Strict gains, while ASY01 loses publication; three autonomous parents are
+Strict0/3→2/3, necessary1/9→6/9, published3/3→2/3. ASY05 is a separate
+fixed-actual-Interpreter control, not an autonomous baseline; necessary1/3→2/3,
+Strict still partial. [Actual evidence and independent opt-in decision](EVIDENCE_SOURCE_CORRIDOR_RESULT.md).
 
 ## Actual user outcomes and adoption
 

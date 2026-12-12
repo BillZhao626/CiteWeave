@@ -156,7 +156,21 @@ class StudyProvider(DeepSeekProvider):
                 events.append(event)
                 yield event
         except BaseException as exc:
-            transition("UNKNOWN" if dispatched else "KNOWN_NOT_SENT", error_code=type(exc).__name__)
+            # The provider's existing connection classification is made before
+            # any response/HTTP send can occur. Do not turn that proven local
+            # failure into an external UNKNOWN merely because preflight ran.
+            not_connected = (
+                getattr(exc, "code", None) == "llm_connection_failed"
+                and len(self.attempts) == 1
+                and self.attempts[0].get("outcome") == "not_connected"
+                and self.attempts[0].get("response_headers_received") is False
+                and self.attempts[0].get("content_started") is False
+                and not events
+            )
+            transition(
+                "KNOWN_NOT_SENT" if not dispatched or not_connected else "UNKNOWN",
+                error_code="llm_connection_failed" if not_connected else type(exc).__name__,
+            )
             raise
         else:
             usage = next((event["usage"] for event in reversed(events) if event.get("usage")), None)
@@ -173,6 +187,7 @@ class StudyProvider(DeepSeekProvider):
             transition("COMPLETED", usage=usage, response_sha256=sha(actual.encode("utf8")))
         finally:
             save(path / "events.json", events)
+            save(path / "transport-attempts.json", self.attempts)
             save(path / "latency.json", {"ms": round((time.perf_counter() - started) * 1000, 3)})
 
 
@@ -244,6 +259,8 @@ class Study:
             history_query=query,
             **options,
         )
+        if bind_control := getattr(self, "bind_exact_interpreter_control", None):
+            policy = bind_control(workspace, run, request, policy)
         runtime = ProductionRuntime(
             policy,
             self.accounting,

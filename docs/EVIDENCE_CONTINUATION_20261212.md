@@ -9,7 +9,7 @@ additional peak exposure, settle only proven completed responses at real usage
 with peak/cache-miss rates, keep in-flight/UNKNOWN full and never resend them.
 Old CNY9.936726 reservation history is immutable. Prior150 external COMPLETED
 responses have peak usage2.019970; time/cache-aware estimate0.78996324 matches
-the rounded0.79 account delta. Account balance was rechecked privately. This is not
+the rounded0.79 account delta. Account balance was checked locally; the numeric balance remains private. This is not
 a provider invoice. Overall safety ceilings stay300 requests/CNY10.
 
 Local groundwork: reuse the already pinned BGE tokenizer in-process, with full
@@ -93,3 +93,59 @@ shared answer/state/head Acceptance. Twelve focal results match their original
 published identities; a normal new turn returns409 with unchanged head and no
 provider journal. This is product display verification, not another quality run.
 Private raw Oracle controls, API verification and screenshots stay Git-ignored.
+
+Owner explicitly authorized the proposed16 additional product requests on
+2026-12-12: the shared phase is now at most40 requests, still CNY1.50 peak safe
+exposure with proven completed-response settlement. Prior24 used0.318416, leaving
+16 new request slots and1.181584 peak exposure. The lifetime300/CNY10 ceilings
+and full in-flight/UNKNOWN holds stay in force. No uncertain request is resent.
+The second candidate and question/answer-aspect freeze are unchanged. Two
+development pairs precede confirmation, which requires actual Strict benefit
+and no new material scope error. One last-arm confirmation can run through the
+normal browser form from its own empty conversation, under a single exact
+question/scope permit; the readback collector performs no second submission.
+
+The first live source-interval pair is positive: ASY03 baseline is an accepted
+refusal; candidate answers all three inactive-state/method/version aspects.
+Query and full ranks are identical, all original Pack members remain,349→984
+BGE tokens, both publish. The second candidate run exhausts4096 thinking tokens
+without final text. Its failed product result stays UNKNOWN and receives zero
+quality credit. The baseline is then blocked before any external reservation.
+The complete recorded SSE proves a length terminal, so the optional campaign
+adapter appends the narrow terminal-rejection proof while retaining its full
+hold and the old product outcome. See ADR_RECORDED_PROVIDER_LENGTH_TERMINAL.md.
+Six requests have been made; the remaining authorization is10 requests and
+1.085088 peak exposure. Resume from the exact117-Acceptance checkpoint; dispatch
+only the baseline slot proved never sent, then assess the original frozen gate.
+The Evidence candidate source and all answer criteria remain unchanged.
+
+The baseline's first connection attempt then failed before connection. The
+durable Provider phase is REJECTED/llm_connection_failed with zero usage and no
+response bytes/events. A local PG-authoritative append corrects the campaign
+classification to KNOWN_NOT_SENT; its hold and request-count debit stay. TLS/API
+read-only connectivity is healthy again. True unknown or write/read failures
+cannot use this recovery. The ordinary observer now preserves the provider's
+existing not-connected classification on future attempts.
+
+Remaining grant:9 requests/CNY1.018320; no additional authorization is created.
+Keep the candidate source and scoring freeze. Make the baseline's first actual
+dispatch, then ASY04 T/U autonomously (four calls, U through the real browser).
+Before any new confirmation output, allocate ASY05 as a fixed-intent pair:
+U performs both phases, T reuses only U's completed Interpreter output after
+reconstructing and proving byte-identical model input in its own empty
+conversation. Both normal retrieval/Writers/Acceptance remain real. No state or
+history is injected. This shares one actual interpretation phase, fits the
+remaining count, and is reported separately from fully autonomous comparisons.
+
+That frozen allocation is now executed, not a pending proposal. All16 appended
+request slots are counted, completing the shared40 phase at0.589934 peak-safe
+CNY; total190 and2.609904, with no new paid slots. The actual ASY04 browser
+answer becomes complete and cited where baseline refuses. Three autonomous
+parents Strict0/3→2/3, necessary1/9→6/9, publication3/3→2/3. The separate actual
+Interpreter control ASY05 is1/3→2/3 necessary but remains non-Strict under the
+full frozen version/count criterion. No criteria or candidate source changed
+after confirmation exposure. Retain the independent opt-in, keep defaults.
+See [the compact actual product result](EVIDENCE_SOURCE_CORRIDOR_RESULT.md).
+The final122-Acceptance snapshot restores exactly at18750 for reading only;
+the real browser submission occurred before sealing. Goal remains active and
+Memory closure remains PARTIAL. No third quality iteration or formal closeout.

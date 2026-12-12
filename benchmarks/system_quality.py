@@ -336,8 +336,21 @@ def main():
         from benchmarks.evidence_neighborhood import spec as neighborhood_spec
 
         spec = neighborhood_spec()
+        if args.resume_from.resolve() == ROOT / ".runtime/evidence-neighborhood-resume-20261212":
+            spec["execution_control"] = dict(
+                reason="One proved pre-connect reservation still consumes the finite count and full hold",
+                fully_autonomous_confirmation="ASY04 T/U",
+                fixed_actual_interpreter_control="ASY05 U actual Interpreter reused for T only after full request-byte identity proof",
+                classification="ASY05 is a fixed-intent pair; do not report both arms as autonomous",
+                questions_and_required_aspects_unchanged=True,
+            )
         StudyClass = NeighborhoodStudy
-        base.save(args.out / "settlement-authority.json", verified_history())
+        authority = verified_history(args.resume_from)
+        if args.max_calls > authority["maximum_new_calls"] or args.max_yuan > Decimal(
+            authority["maximum_new_peak_exposure_yuan"]
+        ):
+            raise ValueError("neighborhood_cumulative_authorization_exhausted")
+        base.save(args.out / "settlement-authority.json", authority)
         base.save(args.out / "candidate-source-identity.json", source_identity())
     base.save(args.out / "frozen-manifest.json", spec)
     manifest = (args.out / "frozen-manifest.json").read_bytes()

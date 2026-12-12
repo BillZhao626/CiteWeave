@@ -81,6 +81,13 @@ H11 和 H12 的已标注前缀都显式替换旧状态项；两条链只沿当�
 证明新空会话生命周期。真实长会话两臂分别18/20、17/20发布，必要方面均17/26，
 完整父案均0/1。首写是实际进展，Memory closure 仍为 PARTIAL。
 
+2026-12-12 的独立 Evidence 后续固定旧 Memory，不能算 Memory 收尾通过。
+S05 已用原始实际 Interpreter wire 做四个本地最小干预：只去重复仍被捏造的
+当前事实挡下，只修逐字事实仍被重复纠正挡下；两者都修才局部通过同 key
+替换和准确来源验证。这是 Oracle 解释诊断，没有新的自然纠正 PASS。
+面试时应说明为何不能靠放宽来源校验或自动删重复来宣称修复。
+[后续实际范围](EVIDENCE_SOURCE_CORRIDOR_RESULT.md)。
+
 1. **30 秒。** 解释实际场景、三个主要身份和哪种信息属于历史意图。
 2. **90 秒。** 从 D01 问句出发，口述候选组怎样产生，为什么 recent=2 会漏掉第一轮，怎么区分 PG 查询开销与总推理开销。
 3. **3 分钟。** 打开 `conversation_history_pg.py`，解释 admitted Turn、head、owner、fence、scope、group closure。假想新增跨会话检索，列出需要重新验证的权限。

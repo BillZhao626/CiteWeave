@@ -1,3 +1,5 @@
+**Active continuation 2026-12-12:** Owner rejected closure; see [the short continuation record](docs/EVIDENCE_CONTINUATION_20261212.md). Regressing combined candidate paused. New authorization:24 requests/CNY1.50 peak exposure, completed-response settlement, unchanged UNKNOWN protection. Branch `codex/evidence-assembly-20261212`.
+
 # Memory closure and end-to-end retrieval quality · 2026-12-11
 
 Finite batch on `codex/memory-retrieval-20261211`, inherited `875fb7b`.

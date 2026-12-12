@@ -200,7 +200,7 @@ class CampaignBudget:
             pilots = [r for r in rag if r["pilot"]]
             if (
                 len(judges if judge else rag) + 1 > (limits.judge_calls if judge else limits.rag_calls)
-                or sum(Decimal(r["reserved_yuan"]) for r in reservations) + price > limits.max_yuan
+                or self.financial_exposure(rows, reservations) + price > limits.max_yuan
                 or (judge and sum(Decimal(r["reserved_yuan"]) for r in judges) + price > limits.judge_yuan)
                 or (not judge and sum(r["input_tokens"] for r in rag) + input_tokens > limits.input_tokens)
                 or (not judge and sum(r["output_tokens"] for r in rag) + output_tokens > limits.output_tokens)
@@ -233,6 +233,10 @@ class CampaignBudget:
         if values["authorization_lane"] is not None:
             raise BudgetBlocked("campaign_authorization_lane_unsupported")
         return {}
+
+    def financial_exposure(self, rows, reservations):
+        """Historical grants retain their original nonrefundable reservation basis."""
+        return sum((Decimal(r["reserved_yuan"]) for r in reservations), Decimal(0))
 
     def check_reservation(self, rows, *, task_id, judge):
         """Optional narrower admission checks, inside the same durable lock."""

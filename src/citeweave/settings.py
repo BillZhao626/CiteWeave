@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     structural_fallback_line_continuation: bool = False
     structural_fallback_paragraph_completion: bool = False
     structural_scoped_clause_completion: bool = False
+    structural_source_corridor_completion: bool = False
     structural_ordinary_seed_profile: Literal["ranked-five-v1", "adjacent-ranked-v1"] = "ranked-five-v1"
     structural_paragraph_budget_order: bool = False
     structural_fallback_open_boundary_completion: bool = False
@@ -131,6 +132,8 @@ class Settings(BaseSettings):
     model_attempts: int = Field(default=2, ge=1, le=3)
     model_read_timeout_seconds: int = Field(default=15, ge=1, le=120, strict=True)
     structural_retrieval_timeout_seconds: int = Field(default=25, ge=1, le=120, strict=True)
+    structural_context_tokenizer: Literal["gateway", "local-bge-v1"] = "gateway"
+    structural_context_tokenizer_path: Path | None = None
     structural_rerank_timeout_seconds: int = Field(default=10, ge=1, le=90, strict=True)
     retry_backoff_seconds: float = Field(default=0.5, ge=0, le=3)
     breaker_threshold: int = Field(default=3, ge=2, le=10)

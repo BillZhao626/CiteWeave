@@ -1,0 +1,155 @@
+{
+  "revision": "evidence-microstudy-20261212-v1",
+  "authorization": {
+    "max_new_model_requests": 24,
+    "max_new_peak_exposure_yuan": "1.50",
+    "lifetime_calls": 300,
+    "lifetime_safe_yuan": "10",
+    "settlement": "completed proven response+usage peak/cache-miss; all other outcomes full original reservation"
+  },
+  "arms": {
+    "A": "current-v1 Memory, original Retrieval, gateway context tokenizer",
+    "T": "current-v1 Memory, original Retrieval, exact pinned local BGE tokenizer",
+    "E": "current-v1 Memory, independent physical-successor Retrieval, exact pinned local BGE tokenizer"
+  },
+  "development": [
+    "I02",
+    "P02"
+  ],
+  "confirmation": [
+    "ASY01",
+    "ASY02",
+    "ASY03",
+    "F01"
+  ],
+  "schedule": {
+    "I02": [
+      "A",
+      "E"
+    ],
+    "P02": [
+      "A",
+      "T"
+    ],
+    "ASY01": [
+      "A",
+      "E"
+    ],
+    "ASY02": [
+      "E",
+      "A"
+    ],
+    "ASY03": [
+      "A",
+      "E"
+    ],
+    "F01": [
+      "E",
+      "A"
+    ]
+  },
+  "sources": {
+    "asyncio": {
+      "file": "asyncio-task.pdf",
+      "sha256": "11c241064480957c44a56728f88a23c00b227e0170b3e04cd64e5c8752005d60",
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/asyncio-task.rst",
+      "version": "CPython v3.13.7",
+      "license": "PSF-2.0",
+      "original_source_sha256": "6603ce6fdcb36380b1e22eb26bd7f60c919bdae62958448ec56c71783f499b79",
+      "source_lines": [
+        294,
+        463
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "ASY01",
+      "family": "asyncio",
+      "question": "In Python 3.13 TaskGroup, one child raises ValueError while a sibling is still running. Can I add more tasks, and when and how are the non-cancellation exceptions raised?",
+      "required": [
+        "Remaining tasks are cancelled and no further tasks can be added",
+        "Wait until all tasks have finished",
+        "Raise the non-cancellation failures in ExceptionGroup or BaseExceptionGroup as appropriate"
+      ],
+      "exposure": "FROZEN_NEW_DOCUMENT_CONFIRMATION_NOT_FOR_TUNING",
+      "groups": [
+        {
+          "needles": [
+            "No further tasks can then be added"
+          ]
+        },
+        {
+          "needles": [
+            "Once all tasks have finished"
+          ]
+        },
+        {
+          "needles": [
+            "those exceptions are combined"
+          ]
+        }
+      ],
+      "source_required": "11c241064480957c44a56728f88a23c00b227e0170b3e04cd64e5c8752005d60"
+    },
+    {
+      "id": "ASY02",
+      "family": "asyncio",
+      "question": "If a TaskGroup child raises KeyboardInterrupt or SystemExit, are the other children still cancelled and awaited, and is the original exception wrapped in an ExceptionGroup?",
+      "required": [
+        "Cancel the remaining tasks and wait for them",
+        "Re-raise the original KeyboardInterrupt or SystemExit",
+        "Do not wrap that special exception in ExceptionGroup or BaseExceptionGroup"
+      ],
+      "exposure": "FROZEN_NEW_DOCUMENT_CONFIRMATION_NOT_FOR_TUNING",
+      "groups": [
+        {
+          "needles": [
+            "Two base exceptions are treated specially"
+          ]
+        },
+        {
+          "needles": [
+            "waits for them"
+          ]
+        },
+        {
+          "needles": [
+            "is re-raised instead"
+          ]
+        }
+      ],
+      "source_required": "11c241064480957c44a56728f88a23c00b227e0170b3e04cd64e5c8752005d60"
+    },
+    {
+      "id": "ASY03",
+      "family": "asyncio",
+      "question": "For Python 3.13, what happens to a coroutine passed to TaskGroup.create_task before the group is entered or after it is finished? When was that behavior added?",
+      "required": [
+        "The inactive group closes the passed coroutine",
+        "Inactive includes not entered, finished, or shutting down",
+        "The closing behavior is documented as changed in Python 3.13"
+      ],
+      "exposure": "FROZEN_NEW_DOCUMENT_CONFIRMATION_NOT_FOR_TUNING",
+      "groups": [
+        {
+          "needles": [
+            "If the task group is inactive"
+          ]
+        },
+        {
+          "needles": [
+            "we will close the given"
+          ]
+        },
+        {
+          "needles": [
+            "versionchanged:: 3.13"
+          ]
+        }
+      ],
+      "source_required": "11c241064480957c44a56728f88a23c00b227e0170b3e04cd64e5c8752005d60"
+    }
+  ],
+  "stopping_rule": "Run confirmation only after actual development benefit; no candidate tuning on confirmation outputs; two bounded development iterations maximum; missing/unpublished fail."
+}

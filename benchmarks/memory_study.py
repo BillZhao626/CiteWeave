@@ -169,7 +169,7 @@ class StudyProvider(DeepSeekProvider):
                 self.study.budget_fault.set()
                 raise BudgetBlocked("terminal_usage_missing_or_outside_reservation")
             actual = "".join(event.get("text", "") for event in events)
-            (path / "output.txt").write_text(actual, encoding="utf8")
+            (path / "output.txt").write_text(actual, encoding="utf8", newline="\n")
             transition("COMPLETED", usage=usage, response_sha256=sha(actual.encode("utf8")))
         finally:
             save(path / "events.json", events)
@@ -214,7 +214,7 @@ class Study:
         request, _ = core.execution_input(workspace, run)
         entry, binding = self.guard(workspace, run.conversation_id, request)
         profile = entry["arm"]
-        options = {"history_recall": PROFILE[profile]} if profile in {"candidate", "guidance"} else {}
+        options = {"history_recall": PROFILE[profile]} if profile in PROFILE else {}
         query = None
         if profile == "oracle":
             ref = entry["oracle"]
@@ -249,6 +249,7 @@ class Study:
             self.accounting,
             provider_factory=lambda: StudyProvider(self, run.id, binding["attribution"]),
         )
+        save(self.out / "runs" / str(run.id) / "runtime-policy.json", policy.model_dump(mode="json"))
         context = []
         with observe_context_budget(context):
             try:

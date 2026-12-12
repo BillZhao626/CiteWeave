@@ -219,6 +219,14 @@ def local_retrieval(study, command, destination):
 
 
 def execute_command(study, command, destination):
+    if study.args.evidence_neighborhood:
+        from benchmarks.evidence_neighborhood import execute_command as neighborhood_command
+
+        return neighborhood_command(study, command, destination)
+    if study.args.evidence_microstudy:
+        from benchmarks.evidence_microstudy import execute_command as micro_command
+
+        return micro_command(study, command, destination)
     mode = command["mode"]
     if mode == "cases":
         cases = study.spec[command.get("suite", "historical")]
@@ -263,6 +271,8 @@ def main():
     parser.add_argument("--max-calls", type=int, choices=range(1, 301), default=300)
     parser.add_argument("--max-yuan", type=Decimal, default=Decimal(10))
     parser.add_argument("--resume-from", type=Path)
+    parser.add_argument("--evidence-microstudy", action="store_true")
+    parser.add_argument("--evidence-neighborhood", action="store_true")
     parser.add_argument(
         "--read-only",
         action="store_true",
@@ -272,6 +282,17 @@ def main():
         "--retrieval-profile", choices=["ranked-five-v1", "adjacent-ranked-v1"], default="ranked-five-v1"
     )
     args = parser.parse_args()
+    if args.evidence_neighborhood and (
+        args.evidence_microstudy
+        or not args.resume_from
+        or args.max_calls > 16
+        or args.max_yuan > Decimal("1.181584")
+    ):
+        raise ValueError("neighborhood_owner_grant_required")
+    if args.evidence_microstudy and (
+        not args.resume_from or args.max_calls > 24 or args.max_yuan > Decimal("1.50")
+    ):
+        raise ValueError("micro_owner_grant_required")
     if args.read_only and not args.resume_from:
         raise ValueError("read_only_requires_actual_checkpoint")
     if not 0 < args.max_yuan <= 10:
@@ -302,9 +323,26 @@ def main():
     config.structural_rerank_timeout_seconds = 60
     config.structural_retrieval_timeout_seconds = 90
     spec = frozen_spec()
+    StudyClass = QualityStudy
+    if args.evidence_microstudy:
+        from benchmarks.evidence_microstudy import MicroStudy, verified_history
+        from benchmarks.evidence_microstudy import spec as micro_spec
+
+        spec = micro_spec()
+        StudyClass = MicroStudy
+        base.save(args.out / "settlement-authority.json", verified_history())
+    if args.evidence_neighborhood:
+        from benchmarks.evidence_neighborhood import NeighborhoodStudy, source_identity, verified_history
+        from benchmarks.evidence_neighborhood import spec as neighborhood_spec
+
+        spec = neighborhood_spec()
+        StudyClass = NeighborhoodStudy
+        base.save(args.out / "settlement-authority.json", verified_history())
+        base.save(args.out / "candidate-source-identity.json", source_identity())
     base.save(args.out / "frozen-manifest.json", spec)
     manifest = (args.out / "frozen-manifest.json").read_bytes()
-    study = QualityStudy(args, spec, config)
+    study = StudyClass(args, spec, config)
+    study.observation_context = ACTIVE
     base.instrument_history(args.out)
     install_observer()
     with owned_database(private["CW_TEST_POSTGRES_ADMIN_URL"]) as db:
@@ -371,7 +409,17 @@ def main():
         grant = RecoveryCampaignGrant(
             id="system-quality-" + db.name,
             manifest_sha256=base.sha(manifest),
-            owner_request_sha256=base.sha((ROOT / "docs/MEMORY_RETRIEVAL_EXECPLAN.md").read_bytes()),
+            owner_request_sha256=base.sha(
+                (
+                    ROOT
+                    / "docs"
+                    / (
+                        "EVIDENCE_CONTINUATION_20261212.md"
+                        if args.evidence_microstudy or args.evidence_neighborhood
+                        else "MEMORY_RETRIEVAL_EXECPLAN.md"
+                    )
+                ).read_bytes()
+            ),
             journal_directory=args.out,
             owned_database=db.name,
             issued_at=now,
@@ -385,7 +433,12 @@ def main():
             pilot_calls=1,
             pilot_yuan=Decimal("0.01"),
         )
-        study.budget = base.StudyBudget(args.out, grant)
+        if args.evidence_microstudy or args.evidence_neighborhood:
+            from citeweave.evaluation.foundation.settled_budget import SettledCampaignBudget
+
+            study.budget = SettledCampaignBudget(args.out, grant)
+        else:
+            study.budget = base.StudyBudget(args.out, grant)
         base.save(args.out / "grant.json", grant.model_dump(mode="json"))
         app = create_app(conversation_runtime=study)
         logging.getLogger("citeweave").setLevel(logging.WARNING)

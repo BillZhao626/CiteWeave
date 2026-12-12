@@ -1,8 +1,25 @@
 # CiteWeave Memory closure & end-to-end retrieval quality
 
-2026-12-11. **Finite batch completed; product Goal remains PARTIAL. Keep the old defaults.**
+2026-12-11 historical batch; **active development continues. Product Goal remains PARTIAL. Keep the old defaults.**
 Parent `875fb7b`; development branch `codex/memory-retrieval-20261211`.
 No main merge, release, schema migration, frontend source redesign or private-corpus publication.
+
+**2026-12-12 correction and continuation:** the Owner rejected closure; see
+[the active follow-through](EVIDENCE_CONTINUATION_20261212.md). The old driver
+passed recall policy only for literal `candidate`/`guidance`, so B/D letter arms
+enabled the new lifecycle contract but still used `current-v1` recall. Actual
+answers and scores below remain; they do not prove a complete lexical-v1 Memory
+comparison. The new independent Evidence study records effective RuntimePolicy
+and holds old Memory constant. The regressing combination is paused.
+
+Independent Evidence continuation,24 actual completed requests: I02 now has
+old-Memory A/E evidence for wrongYes→qualifiedNo. On four frozen first-use
+confirmation parents, Strict1/4→2/4, necessary3/11→6/11, published4/4→3/4.
+TaskGroup's special KeyboardInterrupt/SystemExit rule is a real untuned content
+gain; one invalid-citation publication failure has an identical Writer input
+across arms and remains in the full denominator. This is narrow support for
+retaining the successor option, not a broad product/default adoption decision.
+The second source-interval prototype currently has only provider-free evidence.
 
 ## Actual user outcomes and adoption
 

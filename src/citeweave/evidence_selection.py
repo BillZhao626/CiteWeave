@@ -157,6 +157,11 @@ def select_evidence(
     if seed_limit is None and parent_expansion and capacity_profile == "legacy-v1":
         from citeweave.settings import settings
 
+        if (
+            settings().structural_scoped_clause_completion
+            and settings().structural_source_corridor_completion
+        ):
+            raise ValueError("source_corridor_requires_original_seed_order")
         if settings().structural_scoped_clause_completion and repository.snapshot.evidence_mode == "single":
             if settings().structural_ordinary_seed_profile == "ranked-five-v1":
                 seed_limit = 5
@@ -834,6 +839,54 @@ def select_evidence(
                 if priority is not None:
                     completion_seeds = [priority, *(i for i in completion_seeds if i != priority)]
                 expand_physical_groups(completion_seeds, closures)
+    from citeweave.settings import settings
+
+    if (
+        settings().structural_source_corridor_completion
+        and parent_expansion
+        and capacity_profile == "legacy-v1"
+        and seed_limit is None
+        and snapshot.evidence_mode == "single"
+        and not degraded
+    ):
+        if boundary_mode:
+            raise ValueError("source_corridor_requires_original_seed_order")
+        from citeweave.source_corridors import EXTRA_CHARACTERS, offers, physical
+
+        for offer in offers(ordered, children, seeds, atoms, base_ids=list(selected), seed_ids=seed_ids):
+            identity = offer["anchor_child_id"]
+            child = children[identity]
+            incoming = offer["original_member_ids"]
+            if missing := set(incoming) - atoms.keys():
+                atoms.update(repository.atoms(missing))
+            if not physical(incoming, atoms, child["row"].version_id):
+                continue
+            proposal, lineage = merge_atoms(selected, incoming, atoms)
+            before, after = union_chars(atoms[e] for e in selected), union_chars(atoms[e] for e in proposal)
+            if (
+                proposal == selected
+                or not set(selected) <= set(proposal)
+                or after - seed_chars > EXTRA_CHARACTERS
+            ):
+                continue
+            proposed_origins = dict(origins)
+            for eid in proposal:
+                proposed_origins.setdefault(
+                    eid,
+                    dict(
+                        seed_child_id=identity,
+                        parent_id=str(child["parent"].id),
+                        origin="sibling",
+                        cross_page=False,
+                        budget_before=before,
+                        budget_after=after,
+                    ),
+                )
+            if fits(proposal, proposed_origins)[0]:
+                offer["added_evidence_ids"] = [e for e in incoming if e not in selected]
+                selected, origins = proposal, proposed_origins
+                decisions.extend(lineage)
+                decisions.append(offer)
     selected, encoded = serialize(selected, origins)
     if "source_parts" in json.loads(encoded):
         decisions.append(dict(PART_IDENTITY_RECEIPT))

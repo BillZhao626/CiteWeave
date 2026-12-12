@@ -1,5 +1,18 @@
 # CiteWeave Memory 面试练习
 
+2026-12-12 更正：本轮 System Quality 驱动器原来只为 `candidate`/`guidance`
+传入 recall policy，B/D 字母臂实际仍是 current-v1 recall，只有 lifecycle
+开关生效。6/11→4/11 等真实回答统计保留，不能称作完整 lexical-v1 因果比较。
+已修正字母映射并逐次保存 RuntimePolicy；此前独立 Memory 研究的16组主确认
+等成果不受这个字母臂错误影响。显式写入、活动状态纠正与长会话仍分开验收，
+不能拿 Evidence 收益替代 Memory 生命周期通过。
+
+S05 的后续最小 Oracle 干预分别检查重复纠正和非原话事实。只去掉
+`corrections` 的重复项仍被 `state_write_reference` 阻止；同时换成当前
+原话后，原 reducer 能在同一 key 下退役 true、激活 false，并保留来源。
+这否定了“只放宽重复纠正检查就能修好”的方案。它不是新模型或实时会话
+通过；应继续检验 Interpreter 的单一操作声明和精确事实抽取，保留守门。
+
 用项目的一条真实轨迹讲清设计。解释阶段先决定当前问题依赖哪条历史，检索阶段从当前授权版本取得证据，发布阶段把答案和下一轮状态绑定到同一个 Acceptance。先用 D01 讲出这三个动作，再用 H08 讲为什么候选增加仍可能回答错。面试资料分布与技术阅读见[专项来源表](MEMORY_RESEARCH_SOURCES.md)。
 
 ## 24 道核心问题

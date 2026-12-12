@@ -1,0 +1,117 @@
+{
+  "revision": "evidence-neighborhood-20261212-v2",
+  "status": "FROZEN_BEFORE_NEW_PRODUCT_OUTPUTS_AUTHORIZATION_PENDING",
+  "arms": {
+    "T": "current-v1 Memory, lifecycle off, original Retrieval, pinned exact local BGE tokenizer, existing terminal-optional-v2 refusal protocol",
+    "U": "same as T, plus bounded_ranked_source_corridor_v1; original seeds and original expanded Pack protected; same terminal-optional-v2 refusal protocol as T"
+  },
+  "development": [
+    "ASY03",
+    "ASY01"
+  ],
+  "confirmation": [
+    "ASY04",
+    "ASY05"
+  ],
+  "schedule": {
+    "ASY03": [
+      "T",
+      "U"
+    ],
+    "ASY01": [
+      "U",
+      "T"
+    ],
+    "ASY04": [
+      "T",
+      "U"
+    ],
+    "ASY05": [
+      "U",
+      "T"
+    ]
+  },
+  "stopping_rule": "At most16 requests, no automatic retry. Run held cases only after a real development Strict improvement and no new material scope error. Stop after this second bounded mechanism iteration; no tuning on held outputs.",
+  "scoring": "Same existing system-quality Strict and necessary-aspect rules. Full parent denominator; missing/unpublished fails. Retain exact Writer inputs, outputs, citation and publication identities. Open-arm implementer assessment, not independent blind review.",
+  "exposure_limit": "ASY01/03 now exposed development. ASY04/05 questions are first-use; the shared document and other sections were already read. Two correlated parents are not independent source-domain transfer.",
+  "cases": [
+    {
+      "id": "ASY04",
+      "family": "asyncio",
+      "question": "In Python 3.13, my TaskGroup worker catches CancelledError to clean up. Should it suppress the exception? If suppression is truly required, is catching it alone enough to clear cancellation state?",
+      "required": [
+        "Generally propagate CancelledError after cleanup",
+        "Swallowing it can make TaskGroup or other structured-concurrency components misbehave",
+        "Truly desired suppression also requires uncancel() to remove cancellation state; user code should not generally call uncancel()"
+      ],
+      "groups": [
+        {
+          "needles": [
+            "it should generally be propagated when",
+            "clean-up is complete"
+          ]
+        },
+        {
+          "needles": [
+            "might misbehave if",
+            "swallows"
+          ]
+        },
+        {
+          "needles": [
+            "necessary to also call",
+            "uncancel()",
+            "remove the cancellation state"
+          ]
+        }
+      ],
+      "source_required": "11c241064480957c44a56728f88a23c00b227e0170b3e04cd64e5c8752005d60",
+      "exposure": "FIRST_USE_QUESTION_SHARED_DOCUMENT_ALREADY_EXPOSED",
+      "source_original_lines": [
+        294,
+        314
+      ]
+    },
+    {
+      "id": "ASY05",
+      "family": "asyncio",
+      "question": "In Python 3.13, a TaskGroup is cancelled externally while it must also raise an ExceptionGroup. How does it keep the external cancellation from being lost, what happens to the cancellation count, and which version documents that improvement?",
+      "required": [
+        "Call the parent task's cancel() so CancelledError is raised at the next await and cancellation is not lost",
+        "Preserve Task.cancelling() cancellation count",
+        "Improved simultaneous internal/external cancellation handling and count preservation are documented in Python 3.13"
+      ],
+      "groups": [
+        {
+          "needles": [
+            "cancelled externally",
+            "parent task's",
+            "cancel",
+            "next",
+            "cancellation is not lost"
+          ]
+        },
+        {
+          "needles": [
+            "preserve the cancellation count",
+            "cancelling"
+          ]
+        },
+        {
+          "needles": [
+            "versionchanged:: 3.13",
+            "simultaneous internal and external cancellations",
+            "preservation of cancellation counts"
+          ]
+        }
+      ],
+      "source_required": "11c241064480957c44a56728f88a23c00b227e0170b3e04cd64e5c8752005d60",
+      "exposure": "FIRST_USE_QUESTION_SHARED_DOCUMENT_ALREADY_EXPOSED",
+      "source_original_lines": [
+        403,
+        414
+      ]
+    }
+  ],
+  "common_reliability_control": "Reuse existing enumerated terminal-optional-v2 in both arms. Actual ASY03 E raw Writer text was a refusal missing only the terminal full stop. No new recognition rule, output repair, citation relaxation or content credit."
+}

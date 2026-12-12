@@ -12,6 +12,12 @@ class ContextTokenizer:
         self.model = model
 
     def count(self, texts):
+        from citeweave.settings import settings
+
+        if settings().structural_context_tokenizer == "local-bge-v1":
+            from citeweave.local_context_tokens import count
+
+            return count(texts, settings().structural_context_tokenizer_path)
         batches, batch = [], []
         for text in texts:
             if batch and (

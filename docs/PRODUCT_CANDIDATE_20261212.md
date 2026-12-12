@@ -95,3 +95,28 @@ grants/journals/results stay immutable. Remainder ceilings are reference12 calls
 CNY0.344900 and candidate45/CNY1.254168, so the total stays76/CNY1.90. New manifests
 bind sealed-parent hashes and the real accepted-state checkpoint. The full batch
 is not reset, and no new funding is inferred. Normal default remains unchanged.
+
+## Final validation status · 2026-12-12
+
+The approved final batch has stopped at70/76 actual model requests, peak-safe
+CNY1.099032/1.90. Reference used12/18 and candidate58/58; the unused six
+reference slots are sealed and cannot fund candidate requests. Old grants stay
+unchanged. Candidate18754 remains available with158 actual Acceptances; new
+model dispatch is blocked by its exhausted call ceiling. Reference18755 stopped
+cleanly and is preserved as a private PostgreSQL checkpoint. No further calls
+are authorized by these startup examples.
+
+The source-bound continuation used `product-candidate-final-20261212`,
+`--continued-from .runtime/product-candidate-ready-20261212`, and the sealed
+parent checkpoint. Do not restart a spent directory as a new grant. The current
+source family registry remains exactly the four authorized document families.
+A future author-owned grant must bind a new manifest and the actual checkpoint;
+no old unused allowance or guessed funding may be reused.
+
+Actual normal-browser new questions produced a persistent two-turn hyperfine
+write/inherit chain,4/4 aspects. PC01 completed five lifecycle turns, then failed
+withdrawn-value handling; L01 stopped at turn17 after a turn16 intent-selection
+miss. Five paired parents remain3/5 Strict in both arms. Independent Evidence
+and state-use mechanisms remain explicitly usable options; historical-return
+and combined profiles are research candidates, with no stable-default promotion.
+[Full outcomes, costs and failure boundaries](PRODUCT_FINAL_RESULT_20261212.md).

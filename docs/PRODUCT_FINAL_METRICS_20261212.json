@@ -1,0 +1,410 @@
+{
+  "status": "PRODUCT_RESULTS_NOT_AUTOMATIC_GOAL_COMPLETION_OR_DEFAULT_PROMOTION",
+  "scorer": "Implementer; masked content export available, identities known during state diagnosis; not independent blind judging",
+  "cohorts": {
+    "browser_crossdomain_use": {
+      "D": {
+        "positions": 2,
+        "parents": 1,
+        "published": 2,
+        "strict_positions": 2,
+        "strict_parents": 1,
+        "covered": 4,
+        "necessary": 4,
+        "material_errors": 0,
+        "kinds": {
+          "documentary_answer": 2
+        },
+        "statuses": {
+          "ACCEPTED": 2
+        }
+      }
+    },
+    "crossdomain_confirmation": {
+      "A": {
+        "positions": 2,
+        "parents": 2,
+        "published": 2,
+        "strict_positions": 2,
+        "strict_parents": 2,
+        "covered": 5,
+        "necessary": 5,
+        "material_errors": 0,
+        "kinds": {
+          "documentary_answer": 2
+        },
+        "statuses": {
+          "ACCEPTED": 2
+        }
+      },
+      "D": {
+        "positions": 2,
+        "parents": 2,
+        "published": 2,
+        "strict_positions": 2,
+        "strict_parents": 2,
+        "covered": 5,
+        "necessary": 5,
+        "material_errors": 0,
+        "kinds": {
+          "documentary_answer": 2
+        },
+        "statuses": {
+          "ACCEPTED": 2
+        }
+      }
+    },
+    "exposed_followup_not_replacement_of_failed_score": {
+      "D": {
+        "positions": 1,
+        "parents": 1,
+        "published": 1,
+        "strict_positions": 0,
+        "strict_parents": 0,
+        "covered": 0,
+        "necessary": 2,
+        "material_errors": 0,
+        "kinds": {
+          "evidence_insufficient": 1
+        },
+        "statuses": {
+          "ACCEPTED": 1
+        }
+      }
+    },
+    "frozen_transfer": {
+      "A": {
+        "positions": 1,
+        "parents": 1,
+        "published": 1,
+        "strict_positions": 0,
+        "strict_parents": 0,
+        "covered": 0,
+        "necessary": 1,
+        "material_errors": 0,
+        "kinds": {
+          "documentary_answer": 1
+        },
+        "statuses": {
+          "ACCEPTED": 1
+        }
+      },
+      "D": {
+        "positions": 1,
+        "parents": 1,
+        "published": 1,
+        "strict_positions": 0,
+        "strict_parents": 0,
+        "covered": 0,
+        "necessary": 1,
+        "material_errors": 0,
+        "kinds": {
+          "evidence_insufficient": 1
+        },
+        "statuses": {
+          "ACCEPTED": 1
+        }
+      }
+    },
+    "long_confirmation": {
+      "D": {
+        "positions": 20,
+        "parents": 1,
+        "published": 16,
+        "strict_positions": 15,
+        "strict_parents": 0,
+        "covered": 19,
+        "necessary": 26,
+        "material_errors": 0,
+        "kinds": {
+          "documentary_answer": 16,
+          "null": 4
+        },
+        "statuses": {
+          "ACCEPTED": 16,
+          "UNKNOWN": 1,
+          "NOT_RUN": 3
+        }
+      }
+    },
+    "screening": {
+      "A": {
+        "positions": 7,
+        "parents": 2,
+        "published": 2,
+        "strict_positions": 1,
+        "strict_parents": 1,
+        "covered": 3,
+        "necessary": 15,
+        "material_errors": 0,
+        "kinds": {
+          "documentary_answer": 2,
+          "null": 5
+        },
+        "statuses": {
+          "ACCEPTED": 2,
+          "UNKNOWN": 1,
+          "NOT_RUN": 4
+        }
+      },
+      "D": {
+        "positions": 7,
+        "parents": 2,
+        "published": 6,
+        "strict_positions": 6,
+        "strict_parents": 1,
+        "covered": 13,
+        "necessary": 15,
+        "material_errors": 0,
+        "kinds": {
+          "documentary_answer": 6,
+          "null": 1
+        },
+        "statuses": {
+          "ACCEPTED": 6,
+          "UNKNOWN": 1
+        }
+      }
+    }
+  },
+  "pairs": [
+    {
+      "parent": "PC01",
+      "complete_parent_strict": [
+        false,
+        false
+      ],
+      "both_published_positions": 1,
+      "full_positions_per_arm": 6,
+      "aspect_delta": 10,
+      "publication_delta": 4,
+      "both_published_aspect_delta": 1
+    },
+    {
+      "parent": "F02",
+      "complete_parent_strict": [
+        true,
+        true
+      ],
+      "both_published_positions": 1,
+      "full_positions_per_arm": 1,
+      "aspect_delta": 0,
+      "publication_delta": 0,
+      "both_published_aspect_delta": 0
+    },
+    {
+      "parent": "R08",
+      "complete_parent_strict": [
+        false,
+        false
+      ],
+      "both_published_positions": 1,
+      "full_positions_per_arm": 1,
+      "aspect_delta": 0,
+      "publication_delta": 0,
+      "both_published_aspect_delta": 0
+    },
+    {
+      "parent": "R05",
+      "complete_parent_strict": [
+        true,
+        true
+      ],
+      "both_published_positions": 1,
+      "full_positions_per_arm": 1,
+      "aspect_delta": 0,
+      "publication_delta": 0,
+      "both_published_aspect_delta": 0
+    },
+    {
+      "parent": "F05",
+      "complete_parent_strict": [
+        true,
+        true
+      ],
+      "both_published_positions": 1,
+      "full_positions_per_arm": 1,
+      "aspect_delta": 0,
+      "publication_delta": 0,
+      "both_published_aspect_delta": 0
+    }
+  ],
+  "retrieval": {
+    "A": {
+      "scheduled_positions": 10,
+      "missing_retrieval_records": 4,
+      "necessary_groups": 6,
+      "pack_covered": 2,
+      "median_pack_proxy_tokens": 1805.0,
+      "stages": {
+        "dense": {
+          "macro_recall_at_10": 0.75,
+          "macro_recall_full": 0.75,
+          "mrr": 0,
+          "group_unit_ndcg_at_10": 0.0
+        },
+        "bm25": {
+          "macro_recall_at_10": 0.5833333333333334,
+          "macro_recall_full": 0.5833333333333334,
+          "mrr": 0,
+          "group_unit_ndcg_at_10": 0.0
+        },
+        "rrf": {
+          "macro_recall_at_10": 0.5,
+          "macro_recall_full": 1.0,
+          "mrr": 0,
+          "group_unit_ndcg_at_10": 0.0
+        },
+        "bge": {
+          "macro_recall_at_10": 0.6666666666666666,
+          "macro_recall_full": 0.9166666666666666,
+          "mrr": 0,
+          "group_unit_ndcg_at_10": 0.0
+        }
+      },
+      "gold_scored_retrieval_records": 4,
+      "actual_retrieval_records": 6,
+      "positions_without_frozen_evidence_groups": 6,
+      "rank_metric_unit": "Complete frozen multi-marker evidence group in a single child. Zero MRR/nDCG does not mean no partial or joint recall; Recall@K combines the ranked prefix. Do not infer answer gains."
+    },
+    "B": {
+      "scheduled_positions": 0,
+      "missing_retrieval_records": 0,
+      "necessary_groups": 0,
+      "pack_covered": 0,
+      "median_pack_proxy_tokens": null,
+      "stages": {},
+      "gold_scored_retrieval_records": 0,
+      "actual_retrieval_records": 0,
+      "positions_without_frozen_evidence_groups": 0,
+      "rank_metric_unit": "Complete frozen multi-marker evidence group in a single child. Zero MRR/nDCG does not mean no partial or joint recall; Recall@K combines the ranked prefix. Do not infer answer gains."
+    },
+    "C": {
+      "scheduled_positions": 0,
+      "missing_retrieval_records": 0,
+      "necessary_groups": 0,
+      "pack_covered": 0,
+      "median_pack_proxy_tokens": null,
+      "stages": {},
+      "gold_scored_retrieval_records": 0,
+      "actual_retrieval_records": 0,
+      "positions_without_frozen_evidence_groups": 0,
+      "rank_metric_unit": "Complete frozen multi-marker evidence group in a single child. Zero MRR/nDCG does not mean no partial or joint recall; Recall@K combines the ranked prefix. Do not infer answer gains."
+    },
+    "D": {
+      "scheduled_positions": 33,
+      "missing_retrieval_records": 5,
+      "necessary_groups": 6,
+      "pack_covered": 5,
+      "median_pack_proxy_tokens": 1805.0,
+      "stages": {
+        "dense": {
+          "macro_recall_at_10": 0.75,
+          "macro_recall_full": 0.75,
+          "mrr": 0,
+          "group_unit_ndcg_at_10": 0.0
+        },
+        "bm25": {
+          "macro_recall_at_10": 0.5833333333333334,
+          "macro_recall_full": 0.5833333333333334,
+          "mrr": 0,
+          "group_unit_ndcg_at_10": 0.0
+        },
+        "rrf": {
+          "macro_recall_at_10": 0.5,
+          "macro_recall_full": 1.0,
+          "mrr": 0,
+          "group_unit_ndcg_at_10": 0.0
+        },
+        "bge": {
+          "macro_recall_at_10": 0.6666666666666666,
+          "macro_recall_full": 0.9166666666666666,
+          "mrr": 0,
+          "group_unit_ndcg_at_10": 0.0
+        }
+      },
+      "gold_scored_retrieval_records": 4,
+      "actual_retrieval_records": 28,
+      "positions_without_frozen_evidence_groups": 29,
+      "rank_metric_unit": "Complete frozen multi-marker evidence group in a single child. Zero MRR/nDCG does not mean no partial or joint recall; Recall@K combines the ranked prefix. Do not infer answer gains."
+    }
+  },
+  "physical_citations": {
+    "cited_occurrences": 285,
+    "verified": 285,
+    "errors": [],
+    "semantic_support": "NOT_INFERRED_FROM_PHYSICAL_VALIDITY; only named manual audits are available",
+    "checks": "fresh licensed-PDF extraction, source/canonical/quote hashes, offsets, version and all character boxes"
+  },
+  "limitations": [
+    "Related turns are one parent; exposed repair does not replace original failure",
+    "Missing and unpublished remain incorrect in complete denominator",
+    "Publication-only wins are not claimed as content causality",
+    "One long candidate trajectory has historical baseline references, not a newly rerun long-pair control",
+    "Four small source families are not broad technical-domain generalization"
+  ],
+  "budget": {
+    "calls": 70,
+    "peak_safe_yuan": "1.099032",
+    "lifetime_calls": 277,
+    "lifetime_peak_safe_yuan": "3.974916",
+    "actual_charge": "UNAVAILABLE; completed peak usage plus full non-completed holds",
+    "by_arm": {
+      "reference": {
+        "calls": 12,
+        "call_cap": 18,
+        "safe_yuan": "0.173122",
+        "fee_cap_yuan": "0.45"
+      },
+      "candidate": {
+        "calls": 58,
+        "call_cap": 58,
+        "safe_yuan": "0.925910",
+        "fee_cap_yuan": "1.45"
+      }
+    }
+  },
+  "unused_reference_slots": "SEALED_NOT_TRANSFERABLE",
+  "adoption": {
+    "stable_defaults": "UNCHANGED",
+    "independent_source_corridor": "RETAIN_EXPLICIT_OPT_IN",
+    "confirmed_state_use": "RETAIN_EXPLICIT_OPT_IN",
+    "historical_return_and_combined": "RESEARCH_CANDIDATE_NOT_DEFAULT",
+    "whole_goal": "PARTIAL"
+  },
+  "actual_token_usage": {
+    "input": 354461,
+    "output_including_reasoning": 47431
+  },
+  "paired_full_denominator": {
+    "parents": 5,
+    "strict": [
+      3,
+      3
+    ],
+    "positions_per_arm": 10,
+    "published": [
+      5,
+      9
+    ],
+    "covered": [
+      8,
+      18
+    ],
+    "necessary": 21,
+    "parent_win_tie_regress": [
+      0,
+      5,
+      0
+    ]
+  },
+  "paired_both_published_subset": {
+    "positions": 5,
+    "covered": [
+      8,
+      9
+    ],
+    "necessary": 10,
+    "content_causality": "NOT_ESTABLISHED"
+  }
+}

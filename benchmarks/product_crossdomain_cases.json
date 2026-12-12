@@ -1,0 +1,48 @@
+{
+  "revision": "product-crossdomain-20261212-v1",
+  "status": "FROZEN_BEFORE_NATIVE_RUNS_NO_FURTHER_TUNING",
+  "budget": "Included within18/58 calls and0.45/1.45; no added authority",
+  "cases": [
+    {
+      "id": "R05",
+      "family": "restic",
+      "question": "Does restic create sparse files by default? With restore --sparse, are hole locations guaranteed to match the original files?",
+      "required": [
+        "Sparse restore is opt-in and requires filesystem support",
+        "Holes return zeros without consuming disk space",
+        "Exact hole locations can differ and are not stored explicitly"
+      ],
+      "groups": [
+        {
+          "page": 3,
+          "needles": [
+            "By default, restic does not restore files as sparse",
+            "if supported by the filesystem",
+            "exact location of the holes can differ"
+          ]
+        }
+      ],
+      "exposure": "PREVIOUSLY_FROZEN_CASE_NOT_USED_FOR_NATIVE_TUNING; OPTIONAL_FINAL_BUDGET_CROSS_DOMAIN_CONFIRMATION"
+    },
+    {
+      "id": "F05",
+      "family": "hyperfine",
+      "question": "I want an easy-to-read benchmark comparison table and also raw data for a runtime histogram. Which hyperfine export formats suit those two uses?",
+      "required": [
+        "Markdown export creates a comparison table",
+        "JSON output supports deeper analysis and scripts/visualization"
+      ],
+      "groups": [
+        {
+          "page": 4,
+          "needles": [
+            "--export-markdown",
+            "JSON output is useful if you want to analyze",
+            "histogram"
+          ]
+        }
+      ],
+      "exposure": "PREVIOUSLY_FROZEN_CASE_NOT_USED_FOR_NATIVE_TUNING; OPTIONAL_FINAL_BUDGET_CROSS_DOMAIN_CONFIRMATION"
+    }
+  ]
+}

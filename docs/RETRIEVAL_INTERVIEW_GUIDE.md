@@ -1,4 +1,4 @@
-# CiteWeave Retrieval · 24 core interview questions
+# CiteWeave Retrieval · 26 core interview questions
 
 Use the actual route and one failure to answer. The current implementation is
 an independently implemented evidence RAG, not a claimed reimplementation of an
@@ -75,7 +75,13 @@ employer system. [Measured results and limitations](SYSTEM_QUALITY_REPORT.md) ·
     两个新开关默认关闭，旧查询、ranking、schema和前端布局保留；候选有独立分支、阶段提交和源代码身份。发布仍经Acceptance。实际快照恢复保持接受行的hash，不预置未来记忆。[检查点](../benchmarks/system_quality_checkpoint.py)。追问：恢复数据库副本与构造历史回放有什么不同？前者恢复真实已提交数据，后者是诊断控制。
 
 24. **最后是否采用？用什么证据回答面试官？**
-    给出最终报告的完整分母、胜平退、普通场景回归、可靠性和成本。五 seed 的局部收益不能晋级，第二轮的少量确认也不足以设为默认。真实负结果、默认保留和可运行 opt-in 同样是研发结果；不要编造独立评测或业务上线。[最终决定](SYSTEM_QUALITY_REPORT.md)。追问：下一笔预算该投哪一个最早失效点？
+    给出完整分母、胜平退、普通保护、可靠性和成本。独立同源补全真实自主Strict0/3→2/3，但发布3/3→2/3，故只显式启用。最终组合五父案仍3/5→3/5；配对发布5/10→9/10不能替代内容胜出证明，长链仍失败。实际机制保留，组合不晋级。[最新决定](PRODUCT_FINAL_RESULT_20261212.md)。追问：为什么不是继续加Recall？L01/16合法状态已在输入，native Interpreter没用。
+
+25. **多证据场景，MRR/nDCG为什么可能全零却仍召回了材料？**
+    本项目旧诊断把一个多marker必要组的完整命中绑定到单child，而Recall@K合并前缀；条件跨child时前者为零、后者有值。保留原口径与零值，解释它不衡量联合组首次完整出现的位置；不要改指标定义制造提升。采用仍看冻结必要方面、材料性错误及真实发布。[统一读数](../benchmarks/product_readout.py) · [原指标](../benchmarks/system_quality_metrics.py)。
+
+26. **怎样区分补全有效、Writer利用有效与模型偶然发布？**
+    固定实际query/全排名/seed，核对旧Pack成员不丢，再读实际Writer输入和答案。本批PC01/2为8片段429→24片段1143 tokens、三组证据完整、候选答案正确；基线Writer却length无正文，只证明发布收益，未排除生成随机性。此前ASY03/ASY04的真实已发布回答对照才支持内容收益。普通F02/R05/F05 Pack与正确方面均相同，支持小范围保护。[独立原结果](EVIDENCE_SOURCE_CORRIDOR_RESULT.md) · [最终读数](PRODUCT_FINAL_RESULT_20261212.md)。
 
 ## Three project stories grounded in this batch
 
@@ -86,3 +92,20 @@ employer system. [Measured results and limitations](SYSTEM_QUALITY_REPORT.md) ·
 2026-12-12 追加独立验证：固定旧 Memory，I02 A/E 再次得到实际错误Yes→限定No；此前未调优的 TaskGroup 特殊异常题从缺少特殊规则变为正确取消并等待其他任务、重新抛原异常。查询和重排完全相同，Pack238→399 tokens，关键限定进入真实 Writer。这支持机制超出 I02，但四父案完整结果只有Strict1/4→2/4、必要3/11→6/11，发布4/4→3/4；后者的两臂 Writer 输入相同，仍须计入产品失败。[独立冻结](../benchmarks/evidence_microstudy_cases.json)。随后独立的原文区间候选保留全部旧Pack，真实修复 ASY03 方法/状态/版本题，并在冻结新题 ASY04 从正常浏览器空会话得到取消传播、吞掉取消的风险和 uncancel 例外完整答案。三个自主父案 Strict0/3→2/3、必要1/9→6/9，但发布3/3→2/3；ASY01 缺失不能丢掉。另一新题 ASY05 共享一个已完成、输入字节完全相同的实际 Interpreter，双方新 Writer，仅作单独固定意图控制，必要1/3→2/3，仍非Strict。讲清原有扩展预算为何不足、连续原文和来源再证明为何有效，以及未选父块和区间尾句为何仍失败。不能声称净可靠性提升、全域泛化或默认可晋级。[实现](../src/citeweave/source_corridors.py) · [实际对照与成本](EVIDENCE_SOURCE_CORRIDOR_RESULT.md)。
 
 **故事三：引用真实，适用范围仍可错误。** R02询问restore的if-newer，基线正确比较文件mtime，却追加“Windows只识别force”的例外。回看原文上下文发现那是backup的变化检测规则，不能迁移到restore。两边必要方面均2/2；两个实际Pack也都含Windows段落，候选少了这个错误追加，Strict从失败变通过。但完整11父案A/D为6/11→4/11、发布10/11→7/11；双方发布子集的Pack必要组同为6/8，不能把一次Writer行为变化归成召回增益。新增评测显式保留材料性错误、完整分母和条件子集；重新从许可PDF解析后543/543引用的哈希/偏移/版本/字符框吻合，也仍不把它叫语义支持通过率。没有据此声称已经修复通用Writer范围判断，保持旧默认。[物理核查](../benchmarks/system_quality_audit.py) · [评分](../benchmarks/system_quality_metrics.py) · [完整包构建器](../benchmarks/system_quality_review.py)。
+
+### 三个故事的最新取舍
+
+故事一的五seed负结果仍保留。故事二后续转为独立同源连续补全：不改变query、
+排名或四seed，保留全部旧Pack，使用immutable父段/成员关系，在已有最终预算内
+补相邻限定；Acceptance重新证明。三个自主父案Strict0/3→2/3，必要1/9→6/9，
+包括ASY04首次新题；发布3/3→2/3暴露Writer终态问题，故不是全产品稳定性通过。
+最终PC01/2的三证据组被正确使用，但基线无正文，单列发布收益；F02/R05/F05
+两臂均正确，7/7方面、Pack完全相同，支持普通保护而非三个新胜出。
+[同源机制](../src/citeweave/source_corridors.py) ·
+[实际整合读数](PRODUCT_FINAL_RESULT_20261212.md)。
+
+故事三仍是适用范围的警示。最终285/285物理引用校验通过，F05的Markdown表格
+局部语义引用仍只有部分支持，R08两边都未完整澄清所需实际数据。不能用引用数或
+物理校验掩盖答案不足。应讲自己如何保留未发布/未执行的完整分母、为何组合五父案
+Strict不增、为何不晋级，以及最早失败已转到Memory意图选择而不是继续重做RRF。
+这些是公开源码和实际回执可核查的取舍；没有独立盲审、生产上线或广泛泛化的结论。

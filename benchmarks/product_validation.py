@@ -17,7 +17,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--configuration", type=Path, required=True)
-    parser.add_argument("--task", choices=["PC01", "F02", "L01", "R08"], required=True)
+    parser.add_argument("--task", choices=["PC01", "F02", "L01", "R08", "R05", "F05"], required=True)
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--screening-decision", type=Path)
     args = parser.parse_args()
@@ -26,6 +26,9 @@ def main():
     spec, service = base.read(CASES), base.read(args.root / "service.json")
     cases = {c["id"]: c for c in spec["screening"]}
     cases["L01"], cases["R08"] = spec["long_conversation"], spec["heldout"]
+    if args.task in {"R05", "F05"}:
+        supplement = base.read(ROOT / "benchmarks/product_crossdomain_cases.json")
+        cases.update({c["id"]: c for c in supplement["cases"]})
     case = cases[args.task]
     turns = case.get("turns") or [case]
     print("FROZEN_PRODUCT_TASK", args.task, "TURNS", len(turns), "EXECUTE", args.execute, flush=True)
@@ -37,7 +40,7 @@ def main():
         or owner.journal_directory.resolve() != args.root.resolve()
     ):
         raise ValueError("product_validation_authority_identity")
-    if args.task in {"L01", "R08"}:
+    if args.task in {"L01", "R08", "R05", "F05"}:
         decision = base.read(args.screening_decision) if args.screening_decision else {}
         if decision.get("proceed") is not True or decision.get("frozen_spec_sha256") != base.sha(
             CASES.read_bytes()
@@ -46,6 +49,14 @@ def main():
     directory = args.root / "validation" / args.task
     directory.mkdir(parents=True, exist_ok=False)  # Never restart an uncertain task.
     base.save(directory / "frozen-case.json", case)
+    if args.task in {"R05", "F05"}:
+        base.save(
+            directory / "supplemental-freeze.json",
+            dict(
+                sha256=base.sha((ROOT / "benchmarks/product_crossdomain_cases.json").read_bytes()),
+                scope="WITHIN_EXISTING_FINAL_BUDGET_NO_TUNING_ON_OUTPUTS",
+            ),
+        )
     base.save(
         directory / "frozen-spec-identity.json",
         {"sha256": base.sha(CASES.read_bytes()), "profile": service["profile"]},

@@ -1,0 +1,22 @@
+{
+  "id": "GUI01",
+  "family": "hyperfine",
+  "exposure": "FRESH_BROWSER_NATIVE_CROSSDOMAIN_MEMORY; SHARED_EXPOSED_MANUAL_AND_WARMUP_TOPIC_NOT_NEW_TECHNICAL_DOMAIN_GENERALIZATION",
+  "turns": [
+    {
+      "question": "这段对话请记住：性能基准方案使用 hyperfine --warmup 2。只解释方案，不执行命令。这 2 次预热发生在正式计时之前，还是会计入统计样本？",
+      "required": [
+        "Persist the named hyperfine warmup=2 setting in this empty conversation",
+        "The two warmup runs occur before actual benchmark/timing; do not count as measured samples"
+      ]
+    },
+    {
+      "question": "回到刚才的性能基准方案：这些预热执行会进入统计样本吗？如果每次正式计时前都需要准备环境，应使用哪个选项？",
+      "required": [
+        "Actually inherit the accepted warmup=2 setting without copying unrelated pytest state",
+        "Warmup runs precede measured samples; --prepare executes before each timing run"
+      ]
+    }
+  ],
+  "stopping_rule": "Stop on unpublished or uncertain first turn; no retry. This is unpaired fresh UI use, not a new paired benchmark."
+}

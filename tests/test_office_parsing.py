@@ -20,10 +20,26 @@ def archive(parts, duplicates=()):
     with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for name, value in [*parts.items(), *duplicates]:
             info = zipfile.ZipInfo("safe-placeholder")
+            # Keep the historical synthetic package bytes independent of host OS.
+            info.create_system = 0
             info.filename = name
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, value)
     return stream.getvalue()
+
+
+def test_synthetic_archive_source_bytes_are_independent_of_zip_host_platform(monkeypatch):
+    original = zipfile.ZipInfo.__init__
+
+    def build_for_host(platform):
+        def initialize(self, *args, **kwargs):
+            original(self, *args, **kwargs)
+            self.create_system = platform
+
+        monkeypatch.setattr(zipfile.ZipInfo, "__init__", initialize)
+        return archive(docx_parts())
+
+    assert build_for_host(0) == build_for_host(3)
 
 
 def relationship(target, kind="officeDocument", **extra):

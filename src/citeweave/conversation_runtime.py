@@ -88,6 +88,7 @@ class RuntimePolicy(DurableDTO):
     reviewed_interpretation: InterpretationDraft | None = None
     history_query: HistoryQuery | None = None
     history_recall: Literal["current-v1", "lexical-v1", "lexical-guidance-v2"] = "current-v1"
+    history_group_member_cap: Literal[8, 16] = 8
     answer_validation: str = Field(default="legacy", pattern="^(legacy|bounded-source-validation-v1)$")
     backend: Literal["deepseek", "llama_cpp_local"] = "deepseek"
     local_model_manifest_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
@@ -550,7 +551,13 @@ class ProductionRuntime:
                 max_yuan=policy.max_yuan,
             ),
         )
-        query = policy.history_query or HistoryQuery(scope=request.scope, expected_head=request.expected_head)
+        query = policy.history_query or HistoryQuery(
+            scope=request.scope,
+            expected_head=request.expected_head,
+            group_member_cap=policy.history_group_member_cap,
+        )
+        if query.group_member_cap > policy.history_group_member_cap:
+            raise CoreConflict("runtime_history_group_capacity_conflict")
         if query.scope != request.scope or query.expected_head != request.expected_head:
             raise CoreConflict("runtime_history_query_conflict")
         with operational_stage("history"):

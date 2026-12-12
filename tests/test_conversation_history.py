@@ -168,6 +168,26 @@ def test_complete_group_member_cap(scope):
     assert select_history(tuple(members), query(scope)).failure == "group_member_cap"
 
 
+def test_explicit_server_capacity_keeps_the_complete_group_and_its_default_bound(scope):
+    from pydantic import ValidationError
+
+    members = [source(scope)]
+    for i in range(2, 18):
+        members.append(
+            source(scope, i, relations=(HistoryRelation(target=members[-1].ref, kind="correction"),))
+        )
+    assert select_history(tuple(members[:9]), query(scope), candidate_mode=True).failure == "group_member_cap"
+    allowed = select_history(tuple(members[:16]), query(scope, group_member_cap=16), candidate_mode=True)
+    assert not allowed.failure
+    assert {s.ref for s in allowed.candidates[0].sources} == {s.ref for s in members[:16]}
+    assert (
+        select_history(tuple(members), query(scope, group_member_cap=16), candidate_mode=True).failure
+        == "group_member_cap"
+    )
+    with pytest.raises(ValidationError):
+        query(scope, group_member_cap=17)
+
+
 def state_step(scope, previous=None, *, put=(), deactivate=(), relations=(), head=None):
     ref = SourceRef(acceptance_id=uuid4(), turn_id=uuid4())
     delta = ResolvedConversationDelta(

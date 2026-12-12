@@ -162,3 +162,13 @@ This proves feasibility and safeguards, not autonomous restoration or product
 quality. One major local modification is retained; real model and long-chain
 claims await a separately authorized bounded confirmation. No extra retrieval
 architecture, migration, UI change or permission expansion is introduced.
+
+The product composition separately declares a common resource envelope for
+reference/candidate:16 complete provenance members instead of the unchanged
+legacy default8, and64k conservative Interpreter input instead of40k. Real
+turn11 local preflight requires42803 input units. More connected corrections
+must retain their entire group; truncation is not an acceptable capacity fix.
+PG lexical eligibility, selector and candidate revalidation share the same
+server-owned query cap; the normal RuntimePolicy fences a query exceeding its
+declared cap. Row/byte/group/scope guards remain. No wider live quality claim
+follows from this local capacity preparation. See the product candidate entry.

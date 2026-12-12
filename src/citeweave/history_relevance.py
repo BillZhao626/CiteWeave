@@ -26,7 +26,6 @@ from citeweave.conversation_contract import (
 )
 from citeweave.conversation_history import (
     MAX_BYTES,
-    MAX_MEMBERS,
     MAX_ROWS,
     MAX_TRIPS,
     C,
@@ -362,7 +361,7 @@ class CandidateHistory(DurableDTO):
             raise CoreConflict("interpretation_candidate_bound")
         if h.payload_bytes > MAX_BYTES or h.materialized_rows > MAX_ROWS or h.round_trips > MAX_TRIPS:
             raise CoreConflict("interpretation_candidate_bound")
-        if any(len(g.sources) > MAX_MEMBERS for g in h.candidates):
+        if any(len(g.sources) > self.query.group_member_cap for g in h.candidates):
             raise CoreConflict("interpretation_candidate_bound")
         # The existing guard checks failure/incompleteness, head, conversation,
         # scope, full correction closure and active-state projection before send.

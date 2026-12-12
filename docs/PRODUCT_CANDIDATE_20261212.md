@@ -1,0 +1,63 @@
+# Explicit local product candidate
+
+This candidate composes retained lexical-v1 recall, explicit state-use and
+source-key restoration, independent source-corridor evidence completion, and
+the common terminal-optional-v2 publication protocol. Defaults remain unchanged.
+The UI, public API, immutable sources, citations and Acceptance are unchanged.
+`benchmarks/product_candidate.py` uses the normal product route with arbitrary
+new questions in the already authorized source scope; it has no question whitelist,
+authored replies, Oracle interpretation or injected future conversation state.
+
+Start from the confirmed130-Acceptance snapshot. Newly created conversations
+still start empty; old conversations are preserved for review. The current
+source families are pytest, Python asyncio, restic and hyperfine. Unregistered
+sources cannot be sent to the model merely because they were uploaded.
+
+```powershell
+python -m benchmarks.product_candidate `
+  --out .runtime/product-candidate-20261212 `
+  --configuration .runtime/quality-services/configuration-private.json `
+  --checkpoint .runtime/memory-state-use-live-20261212 `
+  --tokenizer $env:CW_VERIFIED_TOKENIZER `
+  --authorization .runtime/product-candidate-20261212/owner-authorization.json `
+  --profile combined --port 18754
+```
+
+Configuration and corpus remain local/ignored. The missing authorization file
+intentionally blocks model dispatch before creating a Turn/Run/phase or changing
+the head. It is not permission to reuse any old allowance. The runtime only arms
+after a new Owner approval has been represented by an APPROVED authorization
+bound to this exact manifest, journal directory, expiry, call and fee limits.
+Its immutable grant uses completion settlement; in-flight/UNKNOWN retain full
+holds and block further sends. No automatic retry or old grant amendment exists.
+
+Profiles `reference`, `memory-v1`, `memory-return`, `evidence`, `combined` are
+server-owned process choices. Reference and candidate share phase budgets:
+64k conservative Interpreter input/2048 output;14k Writer input/4096 output;
+one attempt each, low generation reasoning. Per-turn full peak reserve is
+CNY0.205152, then completed requests settle at measured peak usage. This reserve
+is not a bill. Actual turn11 return preflight is42803 conservative input units,
+above the old40k cap; actual usage/cost superiority is not claimed.
+
+All profiles share an explicit16-member complete-group envelope. The legacy
+default remains8; rows64, bytes128KiB, groups8, selected groups2 and scope/
+correction closure stay bounded. This avoids cutting provenance after a valid
+write/return/correction/withdrawal chain joins more than eight Acceptances.
+The full group is preserved or rejected; it is never truncated to fit. Admission,
+selector, PG lexical eligibility and Interpreter revalidation use the same cap.
+
+Local Memory checks are authored feasibility evidence, not real answer scores.
+Previous S05 and fresh exclusive-v1 successes remain; prior failures stay failed.
+Autonomous historical restoration, integrated answer gains, withdrawal and the
+complete20-turn acceptance remain unproven until a bounded new authorization.
+If restoration does not earn actual gains in its one major candidate iteration,
+retain the proven independent mechanisms and its limitations, without expanding
+the same direction indefinitely.
+
+CI repair is independent: `97e7796` fixes only synthetic OOXML ZIP host metadata.
+The original frozen canonical hash remains unchanged. Simulated ZIP hosts0/3
+exactly reproduce Windows/Ubuntu hashes; differences are two block source SHA
+fields and metadata source SHA only. Production parsing remains unchanged.
+[GitHub Actions94](https://github.com/BillZhao626/CiteWeave/actions/runs/48945893937)
+passes Ubuntu, Windows and provider-free Linux wiring. No historical branch or
+main was rewritten. Goal remains active and incomplete.

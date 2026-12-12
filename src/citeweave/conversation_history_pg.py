@@ -25,7 +25,6 @@ from citeweave.conversation_contract import (
 )
 from citeweave.conversation_history import (
     MAX_BYTES,
-    MAX_MEMBERS,
     MAX_ROWS,
     MAX_TRIPS,
     HistoryQuery,
@@ -323,7 +322,7 @@ def _read_local_history(workspace, conversation_id, query, counter, permit, cand
                 params
                 | dict(
                     question=request.question,
-                    member_cap=MAX_MEMBERS,
+                    member_cap=query.group_member_cap,
                     row_cap=MAX_ROWS - result.rows,
                     byte_cap=MAX_BYTES - payload_bytes,
                 ),

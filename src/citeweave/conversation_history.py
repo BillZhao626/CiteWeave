@@ -120,6 +120,7 @@ class HistoryQuery(DurableDTO):
     signals: ResolvedSignals = Field(default_factory=ResolvedSignals)
     explicit: tuple[SourceRef, ...] = ()
     mandatory: tuple[SourceRef, ...] = ()
+    group_member_cap: Literal[8, 16] = MAX_MEMBERS
 
 
 class AcceptedHistory(DurableDTO):
@@ -314,7 +315,7 @@ def select_history(
                 if o in {"A", "explicit", "entity_constraints", "task", "topic"}
             }
         )
-        if len(members) > MAX_MEMBERS:
+        if len(members) > query.group_member_cap:
             return HistorySelection(**base, failure="group_member_cap", search_incomplete=True)
         if any(not within(s.request.scope, query.scope) for s in members):
             if any(s.ref in required for s in members):

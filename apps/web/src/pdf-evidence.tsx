@@ -3,12 +3,46 @@ import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import type { Citation } from "./api";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { NativeEvidence } from "./native-evidence";
+import { CitationPassage } from "./citation-passage";
 
-export function PdfEvidence({ citation }: { citation: Citation }) {
-  return citation.span.boxes.length ? (
-    <PdfEvidenceCanvas citation={citation} />
-  ) : (
-    <NativeEvidence citation={citation} />
+export function PdfEvidence({
+  citation,
+  citations = [citation],
+  onSelect,
+}: {
+  citation: Citation;
+  citations?: Citation[];
+  onSelect?: (citation: Citation) => void;
+}) {
+  const [view, setView] = useState<"original" | "passage">("original");
+  return (
+    <>
+      <nav className="evidence-view-tabs" aria-label="原文阅读方式">
+        <button
+          aria-pressed={view === "original"}
+          onClick={() => setView("original")}
+        >
+          原文定位
+        </button>
+        <button
+          aria-pressed={view === "passage"}
+          onClick={() => setView("passage")}
+        >
+          连续段落
+        </button>
+      </nav>
+      {view === "passage" ? (
+        <CitationPassage
+          citation={citation}
+          citations={citations}
+          onSelect={onSelect}
+        />
+      ) : citation.span.boxes.length ? (
+        <PdfEvidenceCanvas citation={citation} />
+      ) : (
+        <NativeEvidence citation={citation} />
+      )}
+    </>
   );
 }
 
@@ -23,12 +57,14 @@ function PdfEvidenceCanvas({ citation }: { citation: Citation }) {
     anchor = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const [renderWidth, setRenderWidth] = useState(240);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    setPageIndex(initial);
+  }, [initial, citation.evidence_id]);
   useEffect(() => {
     if (!scroll.current) return;
     const observer = new ResizeObserver(([entry]) => {
-      setRenderWidth(
-        Math.min(520, Math.max(160, Math.floor(entry.contentRect.width))),
-      );
+      setRenderWidth(Math.max(160, Math.floor(entry.contentRect.width - 8)));
     });
     observer.observe(scroll.current);
     return () => observer.disconnect();
@@ -62,7 +98,7 @@ function PdfEvidenceCanvas({ citation }: { citation: Citation }) {
       const page = await pdf.getPage(pageIndex + 1);
       const viewport = page.getViewport({ scale: 1 });
       // Evidence boxes use the same post-rotation display page, normalized independently of zoom.
-      const scale = renderWidth / viewport.width,
+      const scale = (renderWidth * zoom) / viewport.width,
         display = page.getViewport({ scale }),
         dpr = window.devicePixelRatio || 1;
       const element = canvas.current;
@@ -98,7 +134,13 @@ function PdfEvidenceCanvas({ citation }: { citation: Citation }) {
       abort.abort();
       cleanup();
     };
-  }, [citation.content_url, pageIndex, renderWidth]);
+  }, [
+    citation.content_url,
+    citation.evidence_id,
+    pageIndex,
+    renderWidth,
+    zoom,
+  ]);
   const boxes = citation.span.boxes.filter(
     (box) => box.page_index === pageIndex,
   );
@@ -136,6 +178,20 @@ function PdfEvidenceCanvas({ citation }: { citation: Citation }) {
         </p>
       </details>
       <div className="pdf-toolbar">
+        <label className="pdf-zoom">
+          缩放
+          <select
+            aria-label="PDF 缩放"
+            value={zoom}
+            onChange={(event) => setZoom(Number(event.target.value))}
+          >
+            <option value={0.75}>75%</option>
+            <option value={1}>适宽</option>
+            <option value={1.25}>125%</option>
+            <option value={1.5}>150%</option>
+            <option value={2}>200%</option>
+          </select>
+        </label>
         <button
           aria-label="上一页"
           disabled={pageIndex === 0}

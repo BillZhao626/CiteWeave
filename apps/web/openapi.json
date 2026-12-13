@@ -2433,6 +2433,61 @@
         }
       }
     },
+    "/v1/document-versions/{version_id}/evidence/{evidence_id}/reading-context": {
+      "get": {
+        "summary": "Source Block",
+        "operationId": "source_block_v1_document_versions__version_id__evidence__evidence_id__reading_context_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Evidence Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceReadingContext"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/versions/{version_id}/structure/nodes/{node_id}": {
       "get": {
         "summary": "Context",
@@ -6716,6 +6771,87 @@
         ],
         "title": "EvidencePack"
       },
+      "EvidenceReadingContext": {
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "title": "Block Id"
+          },
+          "canonical_text": {
+            "type": "string",
+            "title": "Canonical Text"
+          },
+          "canonical_text_sha256": {
+            "type": "string",
+            "title": "Canonical Text Sha256"
+          },
+          "source_sha256": {
+            "type": "string",
+            "title": "Source Sha256"
+          },
+          "normalizer_revision": {
+            "type": "string",
+            "title": "Normalizer Revision"
+          },
+          "role": {
+            "type": "string",
+            "const": "reading_context_not_additional_support",
+            "title": "Role",
+            "default": "reading_context_not_additional_support"
+          },
+          "document_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Version Id"
+          },
+          "evidence_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Evidence Id"
+          },
+          "boundary": {
+            "type": "string",
+            "enum": [
+              "block",
+              "published_parent",
+              "published_parent_window"
+            ],
+            "title": "Boundary",
+            "default": "block"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingBlock"
+            },
+            "type": "array",
+            "title": "Blocks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "block_id",
+          "canonical_text",
+          "canonical_text_sha256",
+          "source_sha256",
+          "normalizer_revision",
+          "document_version_id",
+          "evidence_id"
+        ],
+        "title": "EvidenceReadingContext"
+      },
       "EvidenceSpan": {
         "properties": {
           "id": {
@@ -10034,6 +10170,40 @@
           "question"
         ],
         "title": "QueryCreate"
+      },
+      "ReadingBlock": {
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "title": "Block Id"
+          },
+          "canonical_text": {
+            "type": "string",
+            "title": "Canonical Text"
+          },
+          "canonical_text_sha256": {
+            "type": "string",
+            "title": "Canonical Text Sha256"
+          },
+          "source_sha256": {
+            "type": "string",
+            "title": "Source Sha256"
+          },
+          "normalizer_revision": {
+            "type": "string",
+            "title": "Normalizer Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "block_id",
+          "canonical_text",
+          "canonical_text_sha256",
+          "source_sha256",
+          "normalizer_revision"
+        ],
+        "title": "ReadingBlock"
       },
       "ReferenceObservation": {
         "properties": {

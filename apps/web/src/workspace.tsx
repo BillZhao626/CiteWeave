@@ -281,57 +281,63 @@ function Workspace({ id }: { id: string }) {
     );
   }
   return (
-    <section className="workspace">
+    <section className="workspace knowledge-workspace">
       <div className="workspace-title">
         <div>
-          <p className="eyebrow">ASK / EVIDENCE WORKSPACE</p>
           <h1>
-            研究工作区
+            问答
             <span className="workspace-kb-name">
               {kb.data?.name ?? "正在打开…"}
             </span>
           </h1>
-          <p className="muted">
-            {kb.data?.description || "从文档获取答案，用原文验证答案。"}
-          </p>
         </div>
-        <Link className="ops-link" to={`/documents?kb=${id}`}>
-          {ready} 份可用文档 · 检查结构 →
-        </Link>
+        <div className="workspace-utilities">
+          <Link className="ops-link" to={`/documents?kb=${id}`}>
+            {ready} 份来源 · 查看文档 →
+          </Link>
+          <details className="workspace-options">
+            <summary>问答设置</summary>
+            <div className="workspace-options-body">
+              <p className="muted">
+                {kb.data?.description || "从文档获取答案，用原文验证答案。"}
+              </p>
+              <div className="journey-bar" aria-label="证据链">
+                <span className="journey-current">01 提问 / Answer</span>
+                <span>→</span>
+                <span>02 引用 / Evidence</span>
+                <span>→</span>
+                <span>03 原始来源</span>
+                {surface === "single" && runId && (
+                  <Link to={`/runs/${runId}`}>运行记录 / Trace ↗</Link>
+                )}
+              </div>
+              <label className="workspace-mode">
+                问答方式
+                <select
+                  aria-label="问答方式"
+                  value={surface}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setSelected(null);
+                    setParams({ ask: event.target.value });
+                  }}
+                >
+                  <option value="conversation">会话 · 多轮证据问答</option>
+                  <option value="single">旧单轮 · 兼容问答</option>
+                  <option value="agent">Agent · 只读工具问答</option>
+                </select>
+              </label>
+              {capabilities.data?.model_label && (
+                <p className="source-note">
+                  {surface === "single"
+                    ? "旧单轮保留兼容行为。本地研究模型用于会话和 Agent。"
+                    : `${capabilities.data.model_label}；回答与公式仍需按原文核查。`}
+                </p>
+              )}
+            </div>
+          </details>
+        </div>
       </div>
-      <div className="journey-bar" aria-label="证据链">
-        <span className="journey-current">01 提问 / Answer</span>
-        <span>→</span>
-        <span>02 引用 / Evidence</span>
-        <span>→</span>
-        <span>03 原始来源</span>
-        {surface === "single" && runId && (
-          <Link to={`/runs/${runId}`}>运行记录 / Trace ↗</Link>
-        )}
-      </div>
-      <label className="workspace-mode">
-        问答方式
-        <select
-          aria-label="问答方式"
-          value={surface}
-          disabled={busy}
-          onChange={(event) => {
-            setSelected(null);
-            setParams({ ask: event.target.value });
-          }}
-        >
-          <option value="conversation">会话 · 多轮证据问答</option>
-          <option value="single">旧单轮 · 兼容问答</option>
-          <option value="agent">Agent · 只读工具问答</option>
-        </select>
-      </label>
-      {capabilities.data?.model_label && (
-        <p className="source-note">
-          {surface === "single"
-            ? "旧单轮保留兼容行为。本地研究模型用于会话和 Agent。"
-            : `${capabilities.data.model_label}；回答与公式仍需按原文核查。`}
-        </p>
-      )}
       {(kb.error || docs.error) && (
         <p className="error" role="alert">
           {message(kb.error || docs.error)}
@@ -450,6 +456,8 @@ function Workspace({ id }: { id: string }) {
         ) : surface === "conversation" ? (
           <ConversationPanel
             initialQuestion={params.get("q") ?? ""}
+            initialConversation={params.get("conversation") ?? ""}
+            initialRuns={params.get("runs") ?? ""}
             kbId={id}
             docs={docs.data ?? []}
             selected={selected}

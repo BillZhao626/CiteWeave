@@ -270,7 +270,7 @@ describe("accepted product surfaces", () => {
     fireEvent.change(screen.getByLabelText("下一条问题或澄清回复"), {
       target: { value: "New question" },
     });
-    fireEvent.click(screen.getByText("发送会话问题"));
+    fireEvent.click(screen.getByRole("button", { name: "发送会话问题" }));
     await waitFor(() =>
       expect(session.getSnapshot().notice).toContain("请求未被接受"),
     );
@@ -295,7 +295,11 @@ describe("accepted product surfaces", () => {
     const missing = screen.getByText(/已选版本不在当前可用列表中/);
     expect(missing.closest(".conversation-settings")).toBeNull();
     expect(
-      (screen.getByText("发送会话问题") as HTMLButtonElement).disabled,
+      (
+        screen.getByRole("button", {
+          name: "发送会话问题",
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(true);
     expect(transport.submit).not.toHaveBeenCalled();
   });
@@ -479,7 +483,7 @@ describe("accepted product surfaces", () => {
     fireEvent.change(screen.getByLabelText("下一条问题或澄清回复"), {
       target: { value: "Original question" },
     });
-    fireEvent.click(screen.getByText("发送会话问题"));
+    fireEvent.click(screen.getByRole("button", { name: "发送会话问题" }));
     await waitFor(() => expect(screen.getByText("文档答案")).toBeTruthy());
     view.rerender(panel);
     fireEvent.click(screen.getByText("刷新持久状态"));

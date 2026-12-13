@@ -93,6 +93,8 @@ function safeNotice(error: unknown): string {
   if (error instanceof RecoveryStorageError)
     return "无法保存恢复记录；请检查浏览器存储权限，再使用同一身份恢复。";
   if (error instanceof ApiError) {
+    if (error.message === "candidate_new_model_authorization_required")
+      return "当前模型验证额度未启用。已有回答和引用仍可阅读；新问题未执行。";
     if (error.message === "conversation_runtime_unavailable")
       return "会话运行时不可用；生产执行尚未开放。可使用同一提交身份重新确认。";
     if (error.status === 409)

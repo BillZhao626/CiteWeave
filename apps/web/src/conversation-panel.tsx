@@ -52,7 +52,7 @@ export function AcceptedAnswer({
     );
   return (
     <div>
-      <strong>文档答案</strong>
+      <strong className="sr-only">文档答案</strong>
       <div className="answer-text">
         <ResearchAnswer
           text={result.text}
@@ -354,6 +354,8 @@ export function ConversationPanel({
   onSelect,
   session: suppliedSession,
   initialQuestion = "",
+  initialConversation = "",
+  initialRuns = "",
 }: {
   kbId: string;
   docs: Doc[];
@@ -361,6 +363,8 @@ export function ConversationPanel({
   onSelect: (citation: Citation | null) => void;
   session?: ConversationSession;
   initialQuestion?: string;
+  initialConversation?: string;
+  initialRuns?: string;
 }) {
   const [session] = useState(
     () =>
@@ -376,9 +380,17 @@ export function ConversationPanel({
   const [existingRuns, setExistingRuns] = useState("");
   const [focusedRunId, setFocusedRunId] = useState<string | null>(null);
   const [view, setView] = useState<"answer" | "trace">("answer");
+  const [showHistory, setShowHistory] = useState(false);
   useEffect(() => {
-    void session.refresh();
-  }, [session]);
+    if (initialConversation && initialRuns) {
+      void session.openExisting(
+        initialConversation,
+        initialRuns.split(",").filter(Boolean),
+      );
+    } else {
+      void session.refresh();
+    }
+  }, [session, initialConversation, initialRuns]);
   useEffect(() => {
     if (!state.conversation && selected) onSelect(null);
   }, [state.conversation, selected, onSelect]);
@@ -436,10 +448,19 @@ export function ConversationPanel({
   };
   return (
     <>
-      <aside className="conversation-rail" aria-label="会话导航">
+      <aside
+        className={`conversation-rail ${showHistory ? "mobile-open" : ""}`}
+        aria-label="会话导航"
+      >
         <div className="section-heading">
           <h3>会话</h3>
           <span>{turnIds.length} 轮</span>
+          <button
+            className="conversation-history-toggle"
+            onClick={() => setShowHistory(false)}
+          >
+            收起
+          </button>
         </div>
         <div className="rail-heading">
           <span className="eyebrow">CONVERSATION</span>
@@ -461,6 +482,7 @@ export function ConversationPanel({
                 setFocusedRunId(run.id);
                 setView("answer");
                 onSelect(null);
+                setShowHistory(false);
               }}
             >
               <span className="turn-number">
@@ -492,6 +514,13 @@ export function ConversationPanel({
       </aside>
       <div className="chat-panel conversational-panel">
         <div className="section-heading">
+          <button
+            className="conversation-history-toggle"
+            aria-expanded={showHistory}
+            onClick={() => setShowHistory(!showHistory)}
+          >
+            轮次 · {turnIds.length}
+          </button>
           <h3>
             会话证据问答{" "}
             {focusedNumber > 0 && (
@@ -727,7 +756,11 @@ export function ConversationPanel({
                 <div className="answer-author">
                   <span className="mini-logo">C</span>
                   <strong>CiteWeave</strong>
-                  <span>
+                  <span
+                    className={
+                      run.status === "ACCEPTED" ? "sr-only" : undefined
+                    }
+                  >
                     {run.status} · {labels[run.status]}
                   </span>
                 </div>
@@ -772,19 +805,35 @@ export function ConversationPanel({
               void send();
             }}
           >
-            <label htmlFor="conversation-question">下一条问题或澄清回复</label>
+            <label className="sr-only" htmlFor="conversation-question">
+              下一条问题或澄清回复
+            </label>
             <textarea
               id="conversation-question"
-              rows={2}
+              rows={1}
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
               disabled={disabled}
-              placeholder="输入关于所选文档的问题…"
+              placeholder="继续提问…（Ctrl+Enter 发送）"
+              onKeyDown={(event) => {
+                if (
+                  (event.ctrlKey || event.metaKey) &&
+                  event.key === "Enter" &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault();
+                  void send();
+                }
+              }}
             />
             <div className="composer-foot">
-              <span>仅使用上方明确选择的版本</span>
-              <Button type="submit" disabled={disabled || !question.trim()}>
-                发送会话问题
+              <span className="sr-only">仅使用上方明确选择的版本</span>
+              <Button
+                type="submit"
+                aria-label="发送会话问题"
+                disabled={disabled || !question.trim()}
+              >
+                发送
               </Button>
             </div>
           </form>
@@ -793,11 +842,18 @@ export function ConversationPanel({
       {selected && (
         <EvidenceDrawer
           label={`会话原文证据 · ${selected.label}`}
+          returnFocusLabel={`查看引用 ${selected.label}`}
           onClose={() => onSelect(null)}
         >
           <PdfEvidence
-            key={`${selected.document_version_id}:${selected.evidence_id}:${selected.span.start_offset}:${selected.span.end_offset}`}
+            key={`${selected.document_version_id}:${selected.span.block_id}`}
             citation={selected}
+            citations={
+              focusedRun?.accepted?.result.kind === "documentary_answer"
+                ? focusedRun.accepted.result.citations
+                : [selected]
+            }
+            onSelect={onSelect}
           />
         </EvidenceDrawer>
       )}

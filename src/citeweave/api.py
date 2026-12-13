@@ -487,6 +487,9 @@ def create_app(
     from citeweave.structure_views import mount as mount_structure
 
     mount_structure(app, principal)
+    from citeweave.reading_context import mount as mount_reading_context
+
+    mount_reading_context(app, principal)
     from citeweave.inspection import mount as mount_inspection
 
     mount_inspection(app, principal)

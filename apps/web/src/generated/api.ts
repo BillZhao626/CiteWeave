@@ -706,6 +706,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/document-versions/{version_id}/evidence/{evidence_id}/reading-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Source Block */
+        get: operations["source_block_v1_document_versions__version_id__evidence__evidence_id__reading_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/versions/{version_id}/structure/nodes/{node_id}": {
         parameters: {
             query?: never;
@@ -2356,6 +2373,45 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /** EvidenceReadingContext */
+        EvidenceReadingContext: {
+            /** Block Id */
+            block_id: string;
+            /** Canonical Text */
+            canonical_text: string;
+            /** Canonical Text Sha256 */
+            canonical_text_sha256: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Normalizer Revision */
+            normalizer_revision: string;
+            /**
+             * Role
+             * @default reading_context_not_additional_support
+             * @constant
+             */
+            role: "reading_context_not_additional_support";
+            /**
+             * Document Version Id
+             * Format: uuid
+             */
+            document_version_id: string;
+            /**
+             * Evidence Id
+             * Format: uuid
+             */
+            evidence_id: string;
+            /**
+             * Boundary
+             * @default block
+             * @enum {string}
+             */
+            boundary: "block" | "published_parent" | "published_parent_window";
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Blocks */
+            blocks?: components["schemas"]["ReadingBlock"][];
+        };
         /** EvidenceSpan */
         EvidenceSpan: {
             /**
@@ -3631,6 +3687,19 @@ export interface components {
             evidence_mode: "auto" | "single" | "compare";
             /** Document Ids */
             document_ids?: string[] | null;
+        };
+        /** ReadingBlock */
+        ReadingBlock: {
+            /** Block Id */
+            block_id: string;
+            /** Canonical Text */
+            canonical_text: string;
+            /** Canonical Text Sha256 */
+            canonical_text_sha256: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Normalizer Revision */
+            normalizer_revision: string;
         };
         /** ReferenceObservation */
         ReferenceObservation: {
@@ -5957,6 +6026,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChildView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    source_block_v1_document_versions__version_id__evidence__evidence_id__reading_context_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                evidence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceReadingContext"];
                 };
             };
             /** @description Validation Error */

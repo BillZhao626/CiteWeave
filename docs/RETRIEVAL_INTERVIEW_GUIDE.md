@@ -1,5 +1,30 @@
 # CiteWeave Retrieval · 26 core interview questions
 
+## CW-01 补充：Grounding 与阅读体验
+
+2026-12-13。沿用现有“失败位置—源码—实际证据—局限”的故事结构；不新增整套题库。
+
+**看到证据为什么仍答不好？** 同一文档规则可以支持两个条件，但当前会话已约定
+其中一个。L01/16 丢失合法状态选择后，Writer 即使把默认/strict 两条规则都引用
+正确，仍没有解决用户的具体问题。这是上下文前提与文档事实共同组成任务正确性，
+不能用 Pack 召回或 quote 逐字通过替代。R08 的固定空泛拒答还缺少实际选择集、
+快照和 dry-run 信息请求；本轮未修复或重新计分。
+
+**连续阅读怎样避免虚假引用？** 实际 PDF 的 block 可能只是一行。GUI01 的 E21
+只包含一句前半段，E22 是独立原文身份。阅读端按已发布父节点的完整成员顺序展示
+同页上下文；每个 block 先验证版本、源哈希、逐字 quote、codepoint 偏移与坐标。
+本答案实际引用的区间分别高亮，其他文字作为阅读上下文。不能把邻文新增为证据，
+也不能把跨 block 的两个偏移合成一个假的大范围。JS 用 `Array.from` 处理 Python
+codepoint 偏移，防止 emoji 前缀造成 UTF-16 错位。
+[服务](../src/citeweave/reading_context.py) ·
+[显示与独立身份](../apps/web/src/citation-passage.tsx)。
+
+**能宣称什么收益？** 实际1280×720页面正文由238px变428px，输入与长文滚动可用；
+真实引用→PDF定位→连续段落→Context 路径保持。相同答案文本和引用 JSON 不变，
+这证明阅读交互改善及内容保护。输入组织候选没有新模型结果，因此没有证明回答
+质量提升，更不能外推广泛泛化。讲故事时把产品体验和模型质量两项证据分开。
+[完整结果与未达到项](CW01_RESULT.md)。
+
 Use the actual route and one failure to answer. The current implementation is
 an independently implemented evidence RAG, not a claimed reimplementation of an
 employer system. [Measured results and limitations](SYSTEM_QUALITY_REPORT.md) ·

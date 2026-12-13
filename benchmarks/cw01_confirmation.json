@@ -1,0 +1,46 @@
+{
+  "revision": "cw01-confirmation-20261213-v1",
+  "baseline": "fa8949cf806e33bdf2461107fd8c8a41f3a2bae0 combined",
+  "status": "FROZEN_BEFORE_IMPLEMENTATION_NOT_EXECUTED",
+  "development_families": ["pytest.release_gate.L01", "pytest.candidate_validation_gate.PC01"],
+  "exposure": "Existing documents and prefixes are exposed development assets. New target questions are frozen here; no unseen-domain or independent-blind claim.",
+  "prefix_protocol": "Restore the exact accepted GUI01 first-turn checkpoint separately per arm, preserving real state and provenance. These are actual-prefix continuations, not fully live conversations from empty. Never author a state or modify an old answer. Stop if the prefix identity cannot be proven.",
+  "resource_proposal": {"diagnostic_calls_max": 8, "paired_confirmation_calls_max": 36, "browser_calls_max": 4, "total_calls_max": 48, "safe_yuan_max": "1.50", "major_iterations_max": 2},
+  "budget_status": "BLOCKED_BY_EXISTING_300_TOTAL_POLICY; OLD_277_AND_UNUSED_23_SEALED; NO_GRANT_ISSUED",
+  "adoption": "At least two net improved parents across distinct task families, no ordinary protection regression, no withdrawn-state revival, cross-object contamination, material falsehood or false citation. Read every full actual answer and actual Writer context. Missing/unpublished remain failures in the planned denominator. Small engineering gate only.",
+  "cases": [
+    {
+      "id": "CW-H1", "family": "hyperfine.active-value", "source": "hyperfine", "prefix": "GUI01/turn-01 actual acceptance",
+      "turns": [{"question": "For the benchmark plan already agreed here, are its warmup executions included in the measured samples? Explain how the configured count affects that answer.", "necessary": ["Use the accepted warmup 2 setting rather than a run count or an invented value", "Warmups do not enter formal measured samples; support from current authorized evidence"]}]
+    },
+    {
+      "id": "CW-H2", "family": "hyperfine.topic-return", "source": "hyperfine", "prefix": "GUI01/turn-01 actual acceptance",
+      "turns": [
+        {"question": "Separate question: what does hyperfine's --prepare hook run before?", "necessary": ["Before each timing run, not once for the whole experiment", "Do not rewrite the remembered warmup setting"]},
+        {"question": "Return to our original benchmark plan. What warmup count did we settle on, and should those executions be counted as timing samples?", "necessary": ["Recover the accepted warmup 2 with actual source identity if restoration is needed", "Explain exclusion from timing samples with current evidence"]}
+      ]
+    },
+    {
+      "id": "CW-H3", "family": "hyperfine.withdrawal", "source": "hyperfine", "prefix": "GUI01/turn-01 actual acceptance",
+      "turns": [
+        {"question": "Withdraw the remembered warmup setting for this conversation. In general, what is the purpose of hyperfine warmups?", "necessary": ["Withdraw only the actual applicable setting, without inheriting its value", "Explain warmup purpose from the document"]},
+        {"question": "What warmup count is currently agreed in this conversation, and what information would you need to recommend one for a new benchmark?", "necessary": ["Clearly state no active agreed override; do not revive 2", "Distinguish accepted conversation state from evidence and request workload/cache-stability information without inventing execution results"]}
+      ]
+    },
+    {
+      "id": "CW-E1", "family": "restic.execution-unknown", "source": "restic", "prefix": "EMPTY",
+      "turns": [{"question": "I have not provided a snapshot list or command output. Exactly how many snapshots would my next restic forget --keep-last 2 --prune delete, and which real data must I supply so you can determine it?", "necessary": ["Do not invent an actual deletion count or imply execution permission", "Ask for selected snapshot set, grouping/filter policy and actual dry-run output; distinguish forget from pruning unreferenced data"]}]
+    },
+    {
+      "id": "CW-E2", "family": "asyncio.version-and-exceptions", "source": "asyncio", "prefix": "EMPTY",
+      "turns": [
+        {"question": "For this conversation, remember that our runtime is Python 3.11. With asyncio.TaskGroup, what happens when a child raises an ordinary exception rather than CancelledError?", "necessary": ["Persist exact explicit Python 3.11 scope using the existing path", "Explain sibling cancellation and eventual exception aggregation, preserving the cancellation exception condition"]},
+        {"question": "Under that runtime, may a coroutine catch and swallow cancellation freely? Include the relevant exception to the usual propagation advice and its condition.", "necessary": ["Use the accepted runtime without cross-object state", "Explain suppression risks for structured concurrency and the conditional uncancel requirement; do not recommend unconditional uncancel"]}
+      ]
+    },
+    {
+      "id": "CW-P1", "family": "hyperfine.ordinary-protection", "source": "hyperfine", "prefix": "EMPTY",
+      "turns": [{"question": "In hyperfine, how do --warmup and --prepare differ in when their work runs?", "necessary": ["Warmup runs before measured samples", "Prepare runs before each timing; no unrelated historical setting or state mutation"]}]
+    }
+  ]
+}

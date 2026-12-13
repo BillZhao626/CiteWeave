@@ -1,0 +1,94 @@
+{
+  "decision": "HOLD",
+  "scope": "M1_MEMORY_CLOSURE_ONLY",
+  "source_baseline": "fa8949cf806e33bdf2461107fd8c8a41f3a2bae0",
+  "frozen_confirmation_sha256": "d5b9d13d75cf29d5279359f50a6c7fdefbe649875a4e07939364b88efe4c6ceb",
+  "scoring": "IMPLEMENTER_FULL_ACTUAL_REVIEW_NOT_INDEPENDENT_HUMAN_OR_JUDGE",
+  "summary": {
+    "baseline": {
+      "parents_strict": 3,
+      "parents_total": 6,
+      "memory_parents_strict": 2,
+      "memory_parents_total": 4,
+      "published": 9,
+      "planned_turns": 9,
+      "strict_turns": 5,
+      "necessary_pass": 15,
+      "necessary_total": 18,
+      "state_decision_correct": 6,
+      "state_decision_total": 6,
+      "state_use_answer_correct": 5,
+      "state_use_answer_total": 6,
+      "multi_turn_final_correct": 3,
+      "multi_turn_final_total": 4,
+      "prompt_tokens": 88734,
+      "completion_tokens": 19718,
+      "e2e_median_ms": 18930.09,
+      "known_usage_peak_miss_yuan": "0.335212",
+      "provider_usage_estimate_yuan": "0.13938200"
+    },
+    "repair-v1": {
+      "parents_strict": 3,
+      "parents_total": 6,
+      "memory_parents_strict": 2,
+      "memory_parents_total": 4,
+      "published": 9,
+      "planned_turns": 9,
+      "strict_turns": 5,
+      "necessary_pass": 15,
+      "necessary_total": 18,
+      "state_decision_correct": 6,
+      "state_decision_total": 6,
+      "state_use_answer_correct": 5,
+      "state_use_answer_total": 6,
+      "multi_turn_final_correct": 3,
+      "multi_turn_final_total": 4,
+      "prompt_tokens": 92627,
+      "completion_tokens": 18843,
+      "e2e_median_ms": 14307.625,
+      "known_usage_peak_miss_yuan": "0.335998",
+      "provider_usage_estimate_yuan": "0.12748384"
+    }
+  },
+  "net_improved_frozen_parents": 0,
+  "net_regressed_frozen_parents": 0,
+  "adoption_required_net_improved_parents": 2,
+  "ordinary_protection": {
+    "baseline": "1/1 parents; 2/2 aspects",
+    "candidate": "1/1 parents; 2/2 aspects"
+  },
+  "development": {
+    "original_candidate_published": "0/1",
+    "new_baseline_published": "0/1",
+    "single_repair_published": "1/1",
+    "same_old_baseline_wire": true
+  },
+  "browser": {
+    "actual_ui_turns": 2,
+    "published": 1,
+    "unknown": 1,
+    "provider_requests": 3
+  },
+  "budget": {
+    "new_cumulative_calls": 43,
+    "max_calls": 48,
+    "completed": 43,
+    "provider_unknown": 0,
+    "business_unknown": 3,
+    "usage_based_estimate_yuan": "0.31976368",
+    "safe_yuan": "0.818150",
+    "max_safe_yuan": "1.50",
+    "billed_yuan": null,
+    "sealed_old_calls": 277,
+    "sealed_old_safe_yuan": "3.974916",
+    "unused_new_slots_sealed": 5
+  },
+  "limits": [
+    "exposed development material",
+    "actual accepted-prefix replay for hyperfine and L01; asyncio from empty",
+    "no fully live new 20-turn success",
+    "no Memory-off arm",
+    "no independent Human/Judge/formal Claim Support",
+    "no further quality iteration or Retrieval experiment"
+  ]
+}

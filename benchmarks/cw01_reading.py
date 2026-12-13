@@ -26,6 +26,7 @@ def main():
     for name in ("configuration", "service-root", "checkpoint", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--port", type=int, default=18756)
+    parser.add_argument("--closed-campaign", action="store_true")
     args = parser.parse_args()
     if args.out.exists() or not args.out.resolve().is_relative_to(ROOT / ".runtime"):
         raise ValueError("new_ignored_reading_directory_required")
@@ -78,7 +79,9 @@ def main():
             normal_application=True,
             postgres_readback=True,
             provider_requests=0,
-            model_authorization="BLOCKED_EXISTING_TOTAL_POLICY",
+            model_authorization="CW01_PHASE_CLOSED_NO_MORE_SENDS"
+            if args.closed_campaign
+            else "BLOCKED_EXISTING_TOTAL_POLICY",
             parent_service=str(args.service_root),
             no_database_or_raw_run_copy=True,
             http_mutations="DENIED_EXCEPT_SESSION_AUTH; NORMAL_READBACK_ROW_LOCKS_RETAINED",

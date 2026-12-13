@@ -20,7 +20,7 @@ def test_default_wire_and_all_state_capabilities_survive_organization(monkeypatc
     before = copy.deepcopy(legacy)
     monkeypatch.setattr(settings(), "interpretation_context_profile", "decision-first-v1")
     organized = relevance.candidate_messages(context, candidates, navigation=navigation)
-    assert organized[0]["content"] == DECISION_INSTRUCTIONS + legacy[0]["content"]
+    assert organized[0]["content"] == legacy[0]["content"] + "\n\n" + DECISION_INSTRUCTIONS
     assert json.loads(organized[1]["content"]) == json.loads(legacy[1]["content"])
     assert legacy == before
     keys = list(json.loads(organized[1]["content"]))

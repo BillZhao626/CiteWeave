@@ -1,5 +1,8 @@
 # CW-01: place task and effective state before audit history
 
+Historical initial proposal. The single later repair, actual confirmation and
+HOLD closure are recorded in [ADR0163](0163-memory-context-closure-held-after-real-confirmation.md).
+
 2026-12-13. Experimental, default off; no real-model quality adoption.
 Parent `fa8949c`; confirmation frozen in `benchmarks/cw01_confirmation.json`.
 

@@ -1,9 +1,57 @@
 # CiteWeave Memory 面试练习
 
+## M1 收尾：按 F2 / F4 讲真实工程证据
+
+2026-12-13。框架采用作者本次给定的定义：F2＝定位→需求→取舍→边界；
+F4＝现象→定位→验因→修复→验证。最终量化结果、完整回答和采用决定见
+[M1 收尾报告](M1_MEMORY_CLOSURE.md)。下面的源码都是本项目当前实现，
+不把历史召回、状态合法、物理引用正确或页面展示当作回答质量证明。
+
+收尾结果：冻结 Memory Strict **2/4→2/4**，净改善 **0/6父案**，决定 **HOLD**。
+定点 L01/16 真实恢复/利用 False，但浏览器撤回后的下一轮仍未发布。43次请求完成，
+保守安全费用¥0.818150，五个余槽封存。面试中应同时讲清这项收益与没有过采用门槛的事实。
+
+| F2 技术选型 | 定位 | 需求 | 取舍 | 边界 |
+|---|---|---|---|---|
+| 持久 Memory | [Conversation / Acceptance](../src/citeweave/conversation_models.py) 和 [发布事务](../src/citeweave/conversations.py) | 记住用户明确设置；更正、撤回、回返后仍能说明当前值来自哪里 | PostgreSQL 保存权威事件和状态；Working State 是可重建投影，模型上下文只是一轮输入 | 不是模型 KV Cache；未做跨用户、跨会话自动共享 |
+| 状态选择 | [exclusive roles](../src/citeweave/state_use_contract.py) | 继承值、识别更改目标、恢复合法旧项不能混为一件事 | inherit / replace / invalidate / restore 使用互斥的原生角色，校验后才物化 | replace / invalidate 只需身份，不授权继承旧值；模型声明不是已提交状态 |
+| 纠正与恢复 | [原键恢复](../src/citeweave/state_restoration.py)、[替换](../src/citeweave/state_replacements.py)、[reducer](../src/citeweave/conversation_history.py) | True→False 的更正、主题切换后原键恢复、明确撤回后不复活 | 保留原始来源、原键及改变来源；区分 ACTIVE、RETIRED_RESTORABLE、INACTIVE_NOT_RESTORABLE | 可恢复资格不等于当前问题相关；被替换或撤回的旧别名不能成为后备值 |
+| 长会话上下文 | [PG 有界读取](../src/citeweave/conversation_history_pg.py)、[选择与投影](../src/citeweave/conversation_history.py) | 控制历史成本，同时保留状态来源和完整纠正关系组 | Recent 是候选；Relevant 是实际选择；状态提供当前任务前提，当前文档支持技术事实 | 召回率提高不等于正确利用；本阶段不重新优化文档 Retrieval |
+| 输入组织 | [decision_first_messages](../src/citeweave/decision_context.py) | L01/16 已有合法 False，却被模型忽略 | 保留完整 JSON、冲突和原系统契约；把当前任务与状态提前，并用最终决策检查连接对象、值、来源和角色；不增加模型阶段 | 是有实际失败依据的单次输入修正，不是自动挑值器；默认仍关闭，是否采用由冻结回答对照决定 |
+| 可观察性与预算 | [Context Inspector](../src/citeweave/context_inspection.py)、[本次启动器](../benchmarks/cw01_closure.py)、[累计预算测试](../tests/test_cw01_budget_boundary.py) | 能核对真正发送的输入、原生决定、最终回答和费用；旧授权不被重新使用 | 使用同一个追加账本累计开发、确认和浏览器请求；COMPLETED 按可证明 usage 结算，UNKNOWN 保留风险并阻断后续派发 | 48 次 / ¥1.50 是本次总上限；旧 277 次及余量封存；估算和保守上界都不是供应商账单 |
+
+**F4 故障故事：合法 False 已可见，回答仍不知道当前配置。**
+
+1. **现象。** 历史 L01/16 对“回到 release gate，XPASS 现在是否使套件失败”
+   给出 strict/default 两种条件，并称实际配置未知。完整实际输入中已有更正后的 False。
+2. **定位。** 顺序检查 offered → 原生 Interpreter → 校验/物化 → Writer 实际上下文
+   → 回答/发布。初版 decision-first 的新原生输出仍是 shift / none / 空 state_uses，
+   说明仅把状态移近开头不足以保证语义绑定。另一条精确旧 wire 的新基线发明了未提供
+   的导航别名，在现有校验处停止，不能算作有效状态使用或可用回答。
+3. **验因。** 比较真实请求和响应哈希；新基线请求与原先 L01/16 完全相同，保留模型
+   非确定性的实际差异。区分语义失效和另一个空索引的环境故障：后者只做既有资源恢复，
+   不改文档检索算法，也不拿失败的快速响应当延迟收益。
+4. **修复。** 只使用一次主要修正：在原系统契约末尾要求先辨识当前对象，False/0/disabled
+   是有效值；返回时同时声明原 ID、实际来源、return 和 required；撤回与替换只用目标身份；
+   不发明来源或导航别名。没有改 reducer、来源守门、Writer 或旧模型输出。
+5. **验证。** 新实际产品回答明确应用 `pytest xfail(strict=False)`，原生 restore_value
+   只选择合法来源，Acceptance 在原 key 下激活 False；完整 Writer 输入和输出均保留。
+   这只证明一个已曝光开发位置被修好。冻结六父案、普通问题保护和全分母结果决定能否采用，
+   不能把这一个例子外推为 Memory 普遍提升。
+
+**F4 追问：撤回之后为什么不能检索到旧原话就继续用？**
+现象是旧值仍存在于不可变审计历史；定位时同时检查最新 scoped key、active 标记、
+changed_by 和来源更正链；验因要区分“主题切换退场”与“明确撤回/被新值替换”。
+修复应阻止旧别名的非法继承，保留事件供审计；验证要看当前答案确实不再声称有约定值，
+并检查下一轮 Acceptance，而不是只看目录里少了一个 ID。本阶段沿用已有实现，不增加状态类型。
+
+口述时报告开发与冻结确认的各自样本数、首轮失败、发布率、Token/延迟与费用；
+注明实施者审阅、真实前缀回放和从空会话执行的差别，不声称独立盲评或完整长链均已通过。
+
 ## CW-01 补充：从可见到正确利用
 
-2026-12-13。沿用本指南的“原理—取舍—项目证据—追问—局限”结构，
-不扩写整套题库。F2/F4 原框架定义尚未定位，本节不自行解释其含义。
+以下为本次授权前的早期检查点，保留当时尚未派发的事实；最新 F2/F4 定义和结果见上节。
+沿用“原理—取舍—项目证据—追问—局限”结构，不扩写整套题库。
 [本轮事实与采用边界](CW01_RESULT.md)。
 
 **Context Engineering / Query Understanding。** 当前任务、事实来源、活动值与

@@ -1,5 +1,10 @@
 # CW-01: readable answers delivered, model-quality adoption unconfirmed
 
+This is the earlier zero-dispatch checkpoint. The later Owner-authorized M1
+closure is [HOLD after 43 real requests and the frozen comparison](M1_MEMORY_CLOSURE.md).
+Its new independent accounting supersedes the earlier stop only for that closed
+batch; the old budgets and results below remain unchanged.
+
 2026-12-13. **PARTIAL**. Inherits `fa8949c`; no stable-default promotion.
 One context-mechanism iteration, no new model dispatch, no CW-02 work.
 

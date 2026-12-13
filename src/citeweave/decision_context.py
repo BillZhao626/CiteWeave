@@ -31,11 +31,11 @@ DECISION_ORDER = (
     "published_outline",
 )
 
-DECISION_INSTRUCTIONS = """Decision order for the same unchanged interpretation contract:
-1. Read the complete current question and task_contract. Resolve the requested object and scope before choosing a topic relation.
-2. Compare that task with effective_state_status and the exact eligible identities. ACTIVE, RETIRED_RESTORABLE and INACTIVE_NOT_RESTORABLE are different capabilities, not relevance scores. An audit statement about an old value is not a current constraint. Eligibility alone never selects a fact.
-3. Decide whether a valid prior value is needed, only an identity is needed for a change, or the question is independent. For an actual return, bind the needed value, its actual source and the native operation together under the supplied contracts. Do not choose shift merely because the technical question has new wording. Preserve unresolved ownership/conflicts rather than guessing.
-4. Emit the original output_schema. Check topic_relation, dependency, relevant_sources and state_uses together. Do not infer an operation or an execution outcome from missing information. This ordering adds no source, state authority, mutation permission or documentary evidence.
+DECISION_INSTRUCTIONS = """Final decision check under the unchanged interpretation contract:
+1. Resolve the object and scope named by the COMPLETE current question. Before deciding independence, ask whether this question asks for the consequence of, a return to, or a change to an already agreed setting for that object. The user need not repeat a valid remembered value. A False, zero or disabled setting is a real value, not absence of memory. A new technical subquestion does not by itself mean a new object.
+2. For that object, read effective_state_status before interpreting old audit statements. ACTIVE permits inherit_value when its value is needed. RETIRED_RESTORABLE permits restore_value when the user returns to the still-valid setting: choose its exact item_id AND its actual introducing source, topic_relation=return and dependency=required. Use the ORIGINAL key through the supplied operation, with no duplicate facts or put. Do not answer as if the setting were unknown merely because it is not repeated in this turn. These choices are made by you from the question, never by catalogue membership alone.
+3. A replacement or withdrawal needs the offered ACTIVE target's identity, not its old value. Use only replace_target or invalidate_target, its introducing source and the exact current mention; dependency=none if no independent valid value is inherited. INACTIVE_NOT_RESTORABLE never permits reuse, a fallback to an older alias, restoration or another withdrawal. If ownership, value or scope is unresolved, preserve ambiguity and clarify. A genuinely independent question uses no unrelated state.
+4. Emit the original output_schema and check topic_relation, dependency, relevant_sources and state_uses as ONE consistent decision. Select sources actually needed for the chosen operation, not every historical occurrence of the object. Use only identifiers and navigation aliases actually offered in this input; an empty navigation catalogue requires navigation_queries=[]. Do not infer an execution result or permission from missing data. Memory supplies accepted conversational premises; current authorized documents must still support technical claims. No source, state authority, guard, mutation permission or documentary evidence is added by this check.
 
 """
 
@@ -57,6 +57,6 @@ def decision_first_messages(messages):
     )
     ordered["output_schema"] = value["output_schema"]
     return [
-        {**messages[0], "content": DECISION_INSTRUCTIONS + messages[0]["content"]},
+        {**messages[0], "content": messages[0]["content"] + "\n\n" + DECISION_INSTRUCTIONS},
         {**messages[1], "content": json.dumps(ordered, ensure_ascii=False, separators=(",", ":"))},
     ]

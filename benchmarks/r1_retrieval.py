@@ -85,6 +85,17 @@ class RetrievalStudy(product.InteractiveCandidate):
 
 def registered_cases():
     cases = {}
+
+    def collect(value):
+        if isinstance(value, dict):
+            if {"id", "question", "family"} <= value.keys():
+                cases[value["id"]] = value
+            for nested in value.values():
+                collect(nested)
+        elif isinstance(value, list):
+            for nested in value:
+                collect(nested)
+
     for name in (
         "evidence_microstudy_cases.json",
         "evidence_neighborhood_cases.json",
@@ -93,9 +104,7 @@ def registered_cases():
         "r1_retrieval_development.json",
     ):
         value = base.read(ROOT / "benchmarks" / name)
-        for case in value.get("cases", []):
-            if "question" in case:
-                cases[case["id"]] = case
+        collect(value)
     freeze = ROOT / "benchmarks/r1_retrieval_confirmation.json"
     if freeze.exists():
         cases.update({c["id"]: c for c in base.read(freeze)["cases"]})
@@ -103,6 +112,7 @@ def registered_cases():
 
 
 def run_command(study, command):
+    importlib.reload(importlib.import_module("citeweave.evaluation.foundation.terminal_rejection"))
     if command["case"].startswith("RC"):
         frozen = base.read(study.out / "confirmation-freeze.json")
         if base.sha((ROOT / "benchmarks/r1_retrieval_confirmation.json").read_bytes()) != frozen["sha256"]:
@@ -126,6 +136,17 @@ def run_command(study, command):
     base.save(study.out / "candidate-source-identity.json", product.source_identity())
     base.save(path / "frozen-case.json", case)
     base.save(path / "effective-source-identity.json", product.source_identity())
+    base.save(
+        path / "experiment-command.json",
+        dict(
+            command=command,
+            runner_sha256=base.sha(Path(__file__).read_bytes()),
+            interpretation_context=study.config.interpretation_context_profile,
+            memory_lifecycle=study.config.interpretation_memory_lifecycle,
+            state_use=study.config.interpretation_state_use_profile,
+            sentence_completion=study.config.structural_source_corridor_sentence_completion,
+        ),
+    )
     with base.client_for(study) as client:
         cid = base.new_conversation(client, f"r1-{case['id']}-{position}")
         study.by_conversation[cid] = dict(arm="T", questions={case["question"]: case["family"]}, oracle=None)

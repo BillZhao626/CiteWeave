@@ -14,6 +14,41 @@ REVISION = "recorded-length-terminal-v1"
 STATE = "PROVEN_TERMINAL_REJECTED"
 
 
+def received_length_witness(folder, chunks, usage):
+    """Corroborate SSE DONE when the consumer stopped before the gzip footer.
+
+    This is an application rejection, never a complete HTTP-body claim. Keep
+    the original full reservation and forbid this request from being resent.
+    An arbitrary truncated gzip without matching consumer receipts stays UNKNOWN.
+    """
+    attempts_path, events_path = folder / "transport-attempts.json", folder / "events.json"
+    attempts, events = json.loads(attempts_path.read_bytes()), json.loads(events_path.read_bytes())
+    identity = chunks[0]["id"]
+    if (
+        len(attempts) != 1
+        or attempts[0].get("http_status") != 200
+        or attempts[0].get("error_code") != "llm_output_length"
+        or attempts[0].get("error_category") != "non_retryable"
+        or attempts[0].get("content_started") is not False
+        or not events
+        or any(e.get("text") for e in events)
+        or {e.get("provider_id") for e in events} != {identity}
+    ):
+        raise ValueError
+    for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+        if (
+            attempts[0].get("usage", {}).get(key) != usage[key]
+            or events[-1].get("usage", {}).get(key) != usage[key]
+        ):
+            raise ValueError
+    return dict(
+        attempts_sha256=hashlib.sha256(attempts_path.read_bytes()).hexdigest(),
+        events_sha256=hashlib.sha256(events_path.read_bytes()).hexdigest(),
+        consumer_rejection="llm_output_length",
+        http_body_complete=False,
+    )
+
+
 def prove(folder, reserved):
     try:
         request = (folder / "request.json").read_bytes()
@@ -42,10 +77,12 @@ def prove(folder, reserved):
             or hashlib.sha256(raw).hexdigest() != meta["sha256"]
         ):
             raise ValueError
+        gzip_complete = False
         if meta["content_encoding"] == "gzip":
             decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
             decoded = decoder.decompress(raw, 16 * 1024 * 1024)
-            if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+            gzip_complete = decoder.eof
+            if decoder.unused_data or decoder.unconsumed_tail:
                 raise ValueError
         elif meta["content_encoding"] in (None, "", "identity"):
             decoded = raw
@@ -83,13 +120,18 @@ def prove(folder, reserved):
             or usage["total_tokens"] != usage["prompt_tokens"] + usage["completion_tokens"]
         ):
             raise ValueError
-        return dict(
+        witness = None
+        if meta["content_encoding"] == "gzip" and not gzip_complete:
+            if meta["body_complete"] is not False:
+                raise ValueError
+            witness = received_length_witness(folder, chunks, usage)
+        proof = dict(
             revision=REVISION,
             request_sha256=request_hash,
             metadata_sha256=hashlib.sha256(paths[0].read_bytes()).hexdigest(),
             wire_sha256=meta["sha256"],
             wire_bytes=len(raw),
-            gzip_member_complete=meta["content_encoding"] == "gzip",
+            gzip_member_complete=gzip_complete,
             observed_http_iterator_eof=meta["body_complete"],
             sse_done=True,
             finish_reason="length",
@@ -101,5 +143,8 @@ def prove(folder, reserved):
             product_unknown_unchanged=True,
             redispatch_permitted=False,
         )
+        if witness is not None:
+            proof.update(revision="recorded-length-terminal-witness-v1", application_terminal_witness=witness)
+        return proof
     except (OSError, KeyError, TypeError, ValueError, zlib.error):
         raise BudgetBlocked("recorded_terminal_rejection_not_proven") from None

@@ -4,6 +4,7 @@ import argparse
 import base64
 import gzip
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -49,9 +50,38 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "prior-root", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--resume-partial", action="store_true")
     args = parser.parse_args()
     root = args.root
-    args.out.mkdir(parents=True, exist_ok=False)
+    if args.resume_partial:
+        # Resume only this sealed campaign's identifiable, pre-ZIP derived export.
+        # Never delete a directory or accept an already finalized delivery.
+        allowed = {"review.html", "review.md", "review.json", "LICENSES.md"} | {
+            "sources/" + name + ".pdf" for name in ("asyncio-task", "restic", "pytest", "hyperfine")
+        }
+        if args.out.resolve() != (root / "delivery").resolve() or args.out.is_symlink():
+            raise ValueError("r1_partial_export_path")
+        members = {p.relative_to(args.out).as_posix() for p in args.out.rglob("*") if p.is_file()}
+        old = base.read(args.out / "review.json")
+        seal = base.read(root / "model-dispatch-sealed.json")
+        if (
+            not members <= allowed
+            or old.get("revision") != "r1-owner-receipt-v1"
+            or old.get("seal") != seal
+            or old.get("confirmation_freeze") != base.read(root / "frozen-confirmation.json")
+            or old.get("reserve_freeze") != base.read(root / "frozen-reserve.json")
+        ):
+            raise ValueError("r1_partial_export_identity")
+        base.save(
+            root / "delivery-partial-recovery.json",
+            dict(
+                identified_existing_members=sorted(members),
+                same_sealed_campaign=True,
+                original_runs_untouched=True,
+                deletion_performed=False,
+            ),
+        )
+    args.out.mkdir(parents=True, exist_ok=args.resume_partial)
     readout = base.read(root / "readout.json")
     rows = readout["initial"]["rows"] + readout["reserve"]["rows"]
     seen = {(r["case"], r["arm"]) for r in rows}
@@ -152,6 +182,18 @@ def main():
         raw_policy="Exactly one authoritative local runs directory per Run; no historical Acceptance export. Raw compressed SSE stays at that authority; this package contains exact requests/final text, observed events, actual full contexts/ranks and durable traces. No Gold replaces absent output.",
     )
     data = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    private = base.read(root / "configuration-private.json")
+    secrets = [
+        value
+        for key, value in private.items()
+        if any(marker in key.upper() for marker in ("TOKEN", "API_KEY", "PASSWORD", "POSTGRES"))
+        and isinstance(value, str)
+        and len(value) > 15
+    ]
+    if os.environ.get("DEEPSEEK_API_KEY"):
+        secrets.append(os.environ["DEEPSEEK_API_KEY"])
+    if any(secret in data for secret in secrets):
+        raise ValueError("r1_export_credential_detected")
     (args.out / "review.json").write_text(data, encoding="utf8", newline="\n")
     compressed = base64.b64encode(gzip.compress(data.encode("utf8"), mtime=0)).decode("ascii")
     (args.out / "review.html").write_text(HTML.replace("__DATA__", compressed), encoding="utf8", newline="\n")
@@ -212,7 +254,7 @@ def main():
     ]
     markdown = "\n".join(md) + "\n"
     (args.out / "review.md").write_text(markdown, encoding="utf8", newline="\n")
-    (args.out / "sources").mkdir()
+    (args.out / "sources").mkdir(exist_ok=args.resume_partial)
     notices = [
         "# Authorized source notices",
         "All four existing projections are licensed and version pinned; no private corpus is exported.",
@@ -262,18 +304,18 @@ def main():
             wires += 1
     links = Links()
     links.feed((args.out / "review.html").read_text(encoding="utf8"))
-    for link in links.values:
-        parsed = urlsplit(link)
-        if parsed.scheme or not parsed.path:
-            continue
-        if not (args.out / unquote(parsed.path)).is_file():
-            raise ValueError("r1_nonportable_html_link")
     manifest = {
         str(p.relative_to(args.out)).replace("\\", "/"): base.sha(p.read_bytes())
         for p in args.out.rglob("*")
         if p.is_file()
     }
     base.save(args.out / "hash-manifest.json", manifest)
+    for link in links.values:
+        parsed = urlsplit(link)
+        if parsed.scheme or not parsed.path:
+            continue
+        if not (args.out / unquote(parsed.path)).is_file():
+            raise ValueError("r1_nonportable_html_link")
     archive = args.out / "CiteWeave-R1-Retrieval-20261213.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
         for name in [*manifest, "hash-manifest.json"]:
@@ -294,6 +336,7 @@ def main():
         zip_sha256=base.sha(archive.read_bytes()),
         zip_bytes=archive.stat().st_size,
         no_historical_acceptance_export=True,
+        credential_scan_passed=True,
     )
     base.save(root / "delivery-verification.json", proof)
     print(json.dumps(proof, indent=2))

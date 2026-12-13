@@ -13,13 +13,16 @@ page navigation, keyboard close and originating-citation focus restoration.
 First implementation evidence: actual E21 is a91-codepoint line block. Showing
 its full canonical block still omits the sentence continuation in E22. Do not
 rename that fragment a complete paragraph. The final read-only endpoint uses
-the authorized READY version, its durable READY index and PUBLISHED structure,
+the authorized READY version, its durably PUBLISHED index and PUBLISHED structure,
 then reads the parent membership in its existing order. It validates every
 original block/span with the same source/version/scope/hash/quote/geometry
 identity checks. It returns at most160 original blocks, an explicit boundary
 and independent canonical block identities. Corrupt/missing members fail closed.
 Unstructured READY sources retain the block/original-file fallback. No index or
 partial canonical representation is exposed before the durable READY commit.
+Previously PUBLISHED indexes now marked SUPERSEDED remain eligible for their
+authorized immutable version, preserving older accepted citations. BUILDING is
+rejected; a superseded index is not treated as an unpublished attempt.
 
 The browser only colors exact intervals from this accepted answer's citation
 list. Nearby source text is reading context, never a newly supported assertion.

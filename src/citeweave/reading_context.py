@@ -71,7 +71,9 @@ def reading_context(db, workspace, version_id, evidence_id):
     # PDF line atoms are not semantic paragraphs. Use only the durable,
     # published parent membership; never infer adjacency from labels/UUIDs.
     index = db.get(IndexRow, version.index_collection) if version.index_collection else None
-    if index and index.state != "READY":
+    # Index publication is named PUBLISHED; READY is the source-version commit.
+    # SUPERSEDED retains a previously published immutable version for old cites.
+    if index and index.state not in {"PUBLISHED", "SUPERSEDED"}:
         raise HTTPException(409, "reading_context_index_not_ready")
     artifact = db.get(StructureArtifactRow, index.artifact_id) if index and index.artifact_id else None
     if not artifact or artifact.version_id != version_id or artifact.state != "PUBLISHED":

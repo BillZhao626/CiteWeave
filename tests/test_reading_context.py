@@ -56,7 +56,8 @@ def test_context_cannot_cross_scope_or_repair_corrupt_identity(monkeypatch, faul
 
 
 @pytest.mark.parametrize("fault", [None, "missing_member", "wrong_neighbor_version"])
-def test_published_parent_preserves_member_order_and_fails_closed(monkeypatch, fault):
+@pytest.mark.parametrize("index_state", ["PUBLISHED", "SUPERSEDED"])
+def test_published_parent_preserves_member_order_and_fails_closed(monkeypatch, fault, index_state):
     workspace, version, block, span, first, _ = fixture(monkeypatch)
     second_block = block.model_copy(
         update=dict(block_id="next-original-line", text="This line completes the condition.")
@@ -84,7 +85,7 @@ def test_published_parent_preserves_member_order_and_fails_closed(monkeypatch, f
         if kind is module.ChunkRow:
             return first
         if kind is module.IndexRow:
-            return SimpleNamespace(artifact_id=artifact.id, state="READY")
+            return SimpleNamespace(artifact_id=artifact.id, state=index_state)
         return artifact
 
     rows = [second, first]  # SQL result order is deliberately not reading order.

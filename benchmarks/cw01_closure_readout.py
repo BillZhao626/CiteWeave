@@ -16,11 +16,76 @@ from pathlib import Path
 from benchmarks import system_quality_metrics as existing
 from benchmarks.cw01_closure import CAMPAIGN, FREEZE
 from benchmarks.memory_study import read, save, sha
-from benchmarks.system_quality_review import Blocks, copy_receipts
+from benchmarks.system_quality_review import Blocks
 from citeweave.costs import maximum_cost
 from citeweave.evaluation.foundation.e2_budget import RecoveryCampaignGrant
 from citeweave.evaluation.foundation.settled_budget import SettledCampaignBudget
 from citeweave.settings import ROOT, Settings
+
+
+def compact_receipts(destination):
+    """Reuse the established F-file/source-map pattern for Windows path limits."""
+    sources = {
+        p
+        for folder in ("positions", "runs", "live", "jobs")
+        for p in (CAMPAIGN / folder).rglob("*")
+        if p.is_file()
+    }
+    sources.update(
+        CAMPAIGN / name
+        for name in (
+            "grant.json",
+            "document-bindings.json",
+            "accounting-summary.json",
+            "campaign-journal.jsonl",
+        )
+        if (CAMPAIGN / name).is_file()
+    )
+    run_ids = {
+        read(p)["run_id"] for p in (CAMPAIGN / "positions").rglob("outcome.json") if read(p).get("run_id")
+    }
+    run_ids.update(
+        read(
+            ROOT
+            / ".runtime/product-candidate-final-20261212/validation/L01"
+            / f"turn-{turn:02}"
+            / "outcome.json"
+        )["run_id"]
+        for turn in (16, 17)
+    )
+    for folder in (
+        "interpretation-context",
+        "interpretation-operations",
+        "interpretation-location-operations",
+        "interpretation-state-action-representations",
+        "interpretation-diagnostics",
+    ):
+        sources.update(
+            p
+            for p in (ROOT / ".runtime" / folder).rglob("*")
+            if p.is_file() and any(r in p.parts for r in run_ids)
+        )
+    copied, mapping = [], []
+    for source in sorted(sources):
+        if source.suffix not in {".json", ".jsonl", ".txt", ".bin"} or any(
+            s in source.name.lower() for s in ("private", "authorization", "configuration", "balance")
+        ):
+            continue
+        target = destination / "raw" / f"F{len(copied) + 1:05}{source.suffix}"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        if sha(target.read_bytes()) != sha(source.read_bytes()):
+            raise ValueError("cw01_raw_copy_identity")
+        copied.append(target)
+        mapping.append(
+            dict(
+                original=source.relative_to(ROOT).as_posix(),
+                exported=target.relative_to(destination).as_posix(),
+                sha256=sha(source.read_bytes()),
+            )
+        )
+    save(destination / "source-paths.json", mapping)
+    return copied
 
 
 def collect():
@@ -191,7 +256,7 @@ def export(rows, summary, destination, configuration):
             row["actual_answer"] or "NO PUBLISHED ANSWER · " + row["status"],
         )
         block(row["key"] + " — full actual contexts, native responses, state and trace", row)
-    copied = copy_receipts([CAMPAIGN], destination)
+    copied = compact_receipts(destination)
     for name in (
         "manifest.json",
         "model-dispatch-sealed.json",

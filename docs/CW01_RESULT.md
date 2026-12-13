@@ -91,7 +91,7 @@ and the deselected integration suite are not claimed passed by these results.
 All158 original Acceptances retain the exact saved aggregate hash; all four
 sealed final-batch grant and journal hashes match. Current readback has176 Turns,
 176 Runs and219 provider phases before/after the blocked browser submission.
-Generated local files are about6MiB; the active owned PostgreSQL database is
+Generated local files, including complete readable input/output views, are about20MiB; the active owned PostgreSQL database is
 32,118,463 logical bytes (about30.6MiB). The closed reading checkpoint was moved
 once to D and linked back, with no model/dependency copies. Final exact file
 inventory is in the ignored audit. These are attributable sizes, not a claim

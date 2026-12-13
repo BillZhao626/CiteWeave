@@ -366,6 +366,7 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
             not settings().structural_ranked_paragraph_completion
             or not settings().structural_source_corridor_completion
             or len(ranked_paragraphs) > MAX_ADMISSIONS
+            or len(ranked_paragraphs) > settings().structural_ranked_paragraph_admissions
         ):
             raise CoreConflict("documentary_ranked_paragraph_not_enabled")
         try:

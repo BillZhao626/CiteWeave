@@ -26,6 +26,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("configuration", "service", "previous-probe", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--extra-trace", type=Path, nargs="*", default=[])
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     config = settings()
@@ -47,7 +48,9 @@ def main():
     rows = []
     with Session(engine) as db, db.begin():
         db.execute(text("SET TRANSACTION READ ONLY"))
-        for old in base.read(args.previous_probe)["rows"]:
+        sources = [dict(old, exact="retained") for old in base.read(args.previous_probe)["rows"]]
+        sources.extend(dict(trace=str(path), exact="ranked-paragraph") for path in args.extra_trace)
+        for old in sources:
             actual = base.read(Path(old["trace"]))
             repo = StructuralRepository(StructuralSnapshot.model_validate(actual["snapshot"]), session=db)
             repo.builds()
@@ -56,9 +59,10 @@ def main():
             row = dict(
                 query=actual["query"], trace_sha256=base.sha(Path(old["trace"]).read_bytes()), modes={}
             )
-            for mode in ("retained", "sentence", "ranked-paragraph"):
+            for mode in ("retained", "sentence", "ranked-paragraph", "ranked-paragraph-v2"):
                 config.structural_source_corridor_sentence_completion = mode != "retained"
-                config.structural_ranked_paragraph_completion = mode == "ranked-paragraph"
+                config.structural_ranked_paragraph_completion = mode.startswith("ranked-paragraph")
+                config.structural_ranked_paragraph_admissions = 3 if mode.endswith("-v2") else 2
                 candidates = {
                     c["child_id"]: StructuralCandidate.model_validate(c) for c in actual["candidates"]
                 }
@@ -83,9 +87,12 @@ def main():
                     elif receipt.get("reason") == SENTENCE:
                         verify_sentence(repo, pack, receipt)
                 value = pack.model_dump(mode="json")
-                if mode == "retained" and value != actual["pack"]:
+                if mode == old["exact"] and value != actual["pack"]:
                     raise ValueError("r1_retained_actual_pack_mismatch")
                 row["modes"][mode] = dict(pack=value, ms=round((time.perf_counter() - started) * 1000, 3))
+            before, after = [row["modes"][m]["pack"] for m in ("ranked-paragraph", "ranked-paragraph-v2")]
+            if not {s["evidence_id"] for s in before["spans"]} <= {s["evidence_id"] for s in after["spans"]}:
+                raise ValueError("r1_second_candidate_lost_first_candidate_evidence")
             rows.append(row)
             base.save(
                 args.out / "probe.json", dict(provider_requests=0, answer_quality="NOT_MEASURED", rows=rows)

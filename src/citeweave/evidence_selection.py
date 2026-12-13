@@ -930,7 +930,6 @@ def select_evidence(
                     decisions.extend(lineage)
                     decisions.append(completion)
         if settings().structural_ranked_paragraph_completion:
-            from citeweave.ranked_paragraph_context import MAX_ADMISSIONS
             from citeweave.ranked_paragraph_context import offers as paragraph_offers
 
             admitted = 0
@@ -971,7 +970,7 @@ def select_evidence(
                     decisions.extend(lineage)
                     decisions.append(offer)
                     admitted += 1
-                    if admitted == MAX_ADMISSIONS:
+                    if admitted == settings().structural_ranked_paragraph_admissions:
                         break
     selected, encoded = serialize(selected, origins)
     if "source_parts" in json.loads(encoded):

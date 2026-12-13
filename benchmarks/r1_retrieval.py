@@ -142,6 +142,7 @@ def run_command(study, command):
         importlib.reload(importlib.import_module(name))
     study.config.structural_source_corridor_sentence_completion = arm != "baseline"
     study.config.structural_ranked_paragraph_completion = arm in {"mechanism-1", "mechanism-2"}
+    study.config.structural_ranked_paragraph_admissions = 3 if arm == "mechanism-2" else 2
     study.exact_interpreter_source = (
         study.out / "positions" / case["id"] / command["fixed_from"] if command.get("fixed_from") else None
     )
@@ -157,6 +158,8 @@ def run_command(study, command):
             memory_lifecycle=study.config.interpretation_memory_lifecycle,
             state_use=study.config.interpretation_state_use_profile,
             sentence_completion=study.config.structural_source_corridor_sentence_completion,
+            ranked_paragraph_completion=study.config.structural_ranked_paragraph_completion,
+            ranked_paragraph_admissions=study.config.structural_ranked_paragraph_admissions,
         ),
     )
     with base.client_for(study) as client:

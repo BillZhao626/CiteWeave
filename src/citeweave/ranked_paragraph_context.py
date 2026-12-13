@@ -7,7 +7,7 @@ from citeweave.source_corridors import EXTRA_CHARACTERS, physical
 
 REVISION = "ranked_closed_paragraph_context_v1"
 RANK_WINDOW = 12
-MAX_ADMISSIONS = 2
+MAX_ADMISSIONS = 3
 MAX_ATOMS = 8
 _END = re.compile(r"""[.!?。！？]['")\]}]*\s*$""")
 

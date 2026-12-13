@@ -909,7 +909,11 @@ def select_evidence(
                 proposal, lineage = merge_atoms(selected, incoming, atoms)
                 before = union_chars(atoms[e] for e in selected)
                 after = union_chars(atoms[e] for e in proposal)
-                if not set(selected) <= set(proposal) or after - seed_chars > EXTRA_CHARACTERS:
+                if (
+                    proposal == selected
+                    or not set(selected) <= set(proposal)
+                    or after - seed_chars > EXTRA_CHARACTERS
+                ):
                     continue
                 proposed_origins = dict(origins)
                 for eid in completion["added_evidence_ids"]:
@@ -925,6 +929,50 @@ def select_evidence(
                     selected, origins = proposal, proposed_origins
                     decisions.extend(lineage)
                     decisions.append(completion)
+        if settings().structural_ranked_paragraph_completion:
+            from citeweave.ranked_paragraph_context import MAX_ADMISSIONS
+            from citeweave.ranked_paragraph_context import offers as paragraph_offers
+
+            admitted = 0
+            for offer in paragraph_offers(repository, ordered, children, list(selected), seeds):
+                identity = offer["anchor_child_id"]
+                incoming = offer["original_member_ids"]
+                atoms.update(repository.atoms(set(incoming) - atoms.keys()))
+                proposal, lineage = merge_atoms(selected, incoming, atoms)
+                before, after = (
+                    union_chars(atoms[e] for e in selected),
+                    union_chars(atoms[e] for e in proposal),
+                )
+                if (
+                    proposal == selected
+                    or not set(selected) <= set(proposal)
+                    or after - seed_chars > EXTRA_CHARACTERS
+                ):
+                    continue
+                proposed_origins = dict(origins)
+                for eid in proposal:
+                    proposed_origins.setdefault(
+                        eid,
+                        dict(
+                            seed_child_id=identity,
+                            parent_id=offer["parent_id"],
+                            origin="sibling",
+                            cross_page=False,
+                            budget_before=before,
+                            budget_after=after,
+                        ),
+                    )
+                if fits(proposal, proposed_origins)[0]:
+                    offer["base_evidence_ids"] = list(selected)
+                    offer["added_evidence_ids"] = [eid for eid in incoming if eid not in selected]
+                    selected, origins = proposal, proposed_origins
+                    if identity not in seeds and identity not in physical_anchors:
+                        physical_anchors.append(identity)
+                    decisions.extend(lineage)
+                    decisions.append(offer)
+                    admitted += 1
+                    if admitted == MAX_ADMISSIONS:
+                        break
     selected, encoded = serialize(selected, origins)
     if "source_parts" in json.loads(encoded):
         decisions.append(dict(PART_IDENTITY_RECEIPT))

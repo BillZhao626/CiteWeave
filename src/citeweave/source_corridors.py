@@ -131,8 +131,11 @@ def verify(repository, pack, children, receipt):
     from citeweave.evidence_selection import merge_atoms
 
     base = []
-    seed_atoms = repository.atoms({e for key in pack.seed_child_ids for e in children[key]["span_ids"]})
-    for key in pack.seed_child_ids:
+    from citeweave.ranked_paragraph_context import original_seeds
+
+    seeds = original_seeds(pack)
+    seed_atoms = repository.atoms({e for key in seeds for e in children[key]["span_ids"]})
+    for key in seeds:
         base, _ = merge_atoms(base, children[key]["span_ids"], seed_atoms)
     selected = {s.evidence_id: s for s in pack.spans}
     if (

@@ -127,9 +127,16 @@ def run_command(study, command):
     path = study.out / "positions" / case["id"] / position
     path.mkdir(parents=True, exist_ok=False)
     # A version change is explicit and all arms still share the SAME grant.
-    for name in ("citeweave.evidence_selection", "citeweave.source_corridor_sentence"):
+    for name in (
+        "citeweave.evidence_selection",
+        "citeweave.source_corridor_sentence",
+        "citeweave.source_corridors",
+        "citeweave.ranked_paragraph_context",
+        "citeweave.conversation_evidence_pg",
+    ):
         importlib.reload(importlib.import_module(name))
     study.config.structural_source_corridor_sentence_completion = arm != "baseline"
+    study.config.structural_ranked_paragraph_completion = arm in {"mechanism-1", "mechanism-2"}
     study.exact_interpreter_source = (
         study.out / "positions" / case["id"] / command["fixed_from"] if command.get("fixed_from") else None
     )

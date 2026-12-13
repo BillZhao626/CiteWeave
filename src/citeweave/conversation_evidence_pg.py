@@ -356,6 +356,23 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     # Verify lineage against the same immutable artifact, without selecting or
     # reranking again. Pack contents cannot point to an unrelated frozen span.
     children = repository.children(set(result.evidence_pack.seed_child_ids))
+    from citeweave.ranked_paragraph_context import MAX_ADMISSIONS
+    from citeweave.ranked_paragraph_context import REVISION as PARAGRAPH_REVISION
+    from citeweave.ranked_paragraph_context import verify as verify_ranked_paragraph
+
+    ranked_paragraphs = [d for d in result.evidence_pack.decisions if d.get("reason") == PARAGRAPH_REVISION]
+    if ranked_paragraphs:
+        if (
+            not settings().structural_ranked_paragraph_completion
+            or not settings().structural_source_corridor_completion
+            or len(ranked_paragraphs) > MAX_ADMISSIONS
+        ):
+            raise CoreConflict("documentary_ranked_paragraph_not_enabled")
+        try:
+            for receipt in ranked_paragraphs:
+                verify_ranked_paragraph(repository, result.evidence_pack, receipt)
+        except (KeyError, TypeError, ValueError):
+            raise CoreConflict("documentary_ranked_paragraph_conflict") from None
     from citeweave.source_corridors import MAX_PARENTS
     from citeweave.source_corridors import REVISION as CORRIDOR_REVISION
     from citeweave.source_corridors import verify as verify_corridor

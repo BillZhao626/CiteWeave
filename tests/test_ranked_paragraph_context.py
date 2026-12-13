@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from citeweave.ranked_paragraph_context import members, offers, verify
+from citeweave.ranked_paragraph_context import admission_anchors, members, offers, verify
 
 
 def sample():
@@ -103,3 +103,31 @@ def test_commit_rejects_forged_source_rank_scope_and_lost_base(fault):
         receipt["ranked_child_ids"] = ["old"]
     with pytest.raises(ValueError, match="ranked_paragraph_"):
         verify(repo, pack, receipt)
+
+
+def test_four_original_seeds_and_three_derived_anchors_keep_original_cap():
+    seeds = ["s1", "s2", "s3", "s4"]
+    derived = ["a1", "a2", "a3"]
+    pack = NS(
+        seed_child_ids=seeds + derived,
+        decisions=[
+            dict(reason="ranked_closed_paragraph_context_v1", base_seed_child_ids=seeds, anchor_child_id=key)
+            for key in derived
+        ],
+    )
+    assert admission_anchors(pack) == (seeds, derived)
+    pack.seed_child_ids = seeds + derived[:-1]
+    with pytest.raises(ValueError, match="derived_anchors"):
+        admission_anchors(pack)
+
+
+def test_extra_original_seed_cannot_be_disguised_as_ranked_context():
+    seeds = ["s1", "s2", "s3", "s4", "s5"]
+    pack = NS(
+        seed_child_ids=seeds + ["a"],
+        decisions=[
+            dict(reason="ranked_closed_paragraph_context_v1", base_seed_child_ids=seeds, anchor_child_id="a")
+        ],
+    )
+    with pytest.raises(ValueError, match="original_seeds"):
+        admission_anchors(pack)

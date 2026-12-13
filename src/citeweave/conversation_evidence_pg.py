@@ -284,6 +284,26 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
             raise CoreConflict("documentary_paired_record_layout_source_conflict")
         base_anchors = layout["base_seed_child_ids"]
         additional_children = [s.seed_child_id for s in result.evidence_pack.spans[layout["base_count"] :]]
+    from citeweave.ranked_paragraph_context import REVISION as RANKED_CONTEXT_REVISION
+    from citeweave.ranked_paragraph_context import admission_anchors
+
+    ranked_contexts = [
+        d for d in result.evidence_pack.decisions if d.get("reason") == RANKED_CONTEXT_REVISION
+    ]
+    if ranked_contexts:
+        if (
+            dependencies
+            or layout
+            or extension
+            or not settings().structural_ranked_paragraph_completion
+            or not settings().structural_source_corridor_completion
+            or len(ranked_contexts) > settings().structural_ranked_paragraph_admissions
+        ):
+            raise CoreConflict("documentary_ranked_paragraph_not_enabled")
+        try:
+            base_anchors, additional_children = admission_anchors(result.evidence_pack)
+        except (KeyError, TypeError, ValueError):
+            raise CoreConflict("documentary_ranked_paragraph_anchor_conflict") from None
     scope = context.request.scope
     if (
         snapshot.workspace_id != str(workspace)

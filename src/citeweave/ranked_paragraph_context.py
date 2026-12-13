@@ -80,6 +80,28 @@ def original_seeds(pack):
     return receipts[0]["base_seed_child_ids"]
 
 
+def admission_anchors(pack):
+    """Separate original seed admission from explicitly derived lineage anchors.
+
+    Full immutable membership/lineage proof still runs in verify(). This only
+    keeps derived context from consuming the pre-existing original-seed cap.
+    """
+    receipts = [d for d in pack.decisions if d.get("reason") == REVISION]
+    if not 1 <= len(receipts) <= MAX_ADMISSIONS:
+        raise ValueError("ranked_paragraph_admission_count")
+    seeds = receipts[0]["base_seed_child_ids"]
+    if (
+        not 1 <= len(seeds) <= 4
+        or len(seeds) != len(set(seeds))
+        or any(d["base_seed_child_ids"] != seeds for d in receipts)
+    ):
+        raise ValueError("ranked_paragraph_original_seeds")
+    derived = list(dict.fromkeys(d["anchor_child_id"] for d in receipts if d["anchor_child_id"] not in seeds))
+    if pack.seed_child_ids != seeds + derived:
+        raise ValueError("ranked_paragraph_derived_anchors")
+    return seeds, derived
+
+
 def verify(repository, pack, receipt):
     if set(receipt) != {
         "reason",

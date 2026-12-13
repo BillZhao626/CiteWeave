@@ -114,6 +114,21 @@ def registered_cases():
 
 def run_command(study, command):
     importlib.reload(importlib.import_module("citeweave.evaluation.foundation.terminal_rejection"))
+    if command.get("operation") == "reload-publication-adapter":
+        for name in (
+            "citeweave.ranked_paragraph_context",
+            "citeweave.source_corridors",
+            "citeweave.conversation_evidence_pg",
+        ):
+            importlib.reload(importlib.import_module(name))
+        base.save(study.out / "candidate-source-identity.json", product.source_identity())
+        base.save(
+            study.out / "publication-adapter-reload.json",
+            dict(
+                provider_requests=0, historical_runs_unchanged=True, source_identity=product.source_identity()
+            ),
+        )
+        return
     if command["case"].startswith("RC"):
         frozen = base.read(study.out / "confirmation-freeze.json")
         if base.sha((ROOT / "benchmarks/r1_retrieval_confirmation.json").read_bytes()) != frozen["sha256"]:

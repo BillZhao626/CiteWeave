@@ -63,6 +63,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--tokenizer", type=Path, required=True)
     args = parser.parse_args()
+    if ".runtime" not in args.out.resolve().parts:
+        raise ValueError("ignored_runtime_output_required")
     if args.out.exists():
         raise ValueError("new_output_required_no_overwrite")
     accounting = ConservativeThinkingAccounting(args.tokenizer)

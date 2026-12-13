@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     structural_fallback_paragraph_completion: bool = False
     structural_scoped_clause_completion: bool = False
     structural_source_corridor_completion: bool = False
+    structural_source_corridor_sentence_completion: bool = False
     structural_ordinary_seed_profile: Literal["ranked-five-v1", "adjacent-ranked-v1"] = "ranked-five-v1"
     structural_paragraph_budget_order: bool = False
     structural_fallback_open_boundary_completion: bool = False

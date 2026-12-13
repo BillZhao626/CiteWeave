@@ -158,6 +158,11 @@ def select_evidence(
         from citeweave.settings import settings
 
         if (
+            settings().structural_source_corridor_sentence_completion
+            and not settings().structural_source_corridor_completion
+        ):
+            raise ValueError("source_corridor_sentence_requires_corridor")
+        if (
             settings().structural_scoped_clause_completion
             and settings().structural_source_corridor_completion
         ):
@@ -887,6 +892,39 @@ def select_evidence(
                 selected, origins = proposal, proposed_origins
                 decisions.extend(lineage)
                 decisions.append(offer)
+        if settings().structural_source_corridor_sentence_completion:
+            from citeweave.source_corridor_sentence import offer as sentence_offer
+            from citeweave.source_corridors import REVISION as CORRIDOR_REVISION
+
+            # Complete all original corridors first. A sentence tail must not
+            # consume capacity that the retained profile used for another parent.
+            corridors = [d for d in decisions if d.get("reason") == CORRIDOR_REVISION]
+            for corridor in corridors:
+                completion = sentence_offer(repository, corridor, list(selected))
+                if completion is None:
+                    continue
+                incoming = completion["original_member_ids"]
+                if missing := set(incoming) - atoms.keys():
+                    atoms.update(repository.atoms(missing))
+                proposal, lineage = merge_atoms(selected, incoming, atoms)
+                before = union_chars(atoms[e] for e in selected)
+                after = union_chars(atoms[e] for e in proposal)
+                if not set(selected) <= set(proposal) or after - seed_chars > EXTRA_CHARACTERS:
+                    continue
+                proposed_origins = dict(origins)
+                for eid in completion["added_evidence_ids"]:
+                    proposed_origins[eid] = dict(
+                        seed_child_id=completion["anchor_child_id"],
+                        parent_id=completion["parent_id"],
+                        origin="sibling",
+                        cross_page=False,
+                        budget_before=before,
+                        budget_after=after,
+                    )
+                if fits(proposal, proposed_origins)[0]:
+                    selected, origins = proposal, proposed_origins
+                    decisions.extend(lineage)
+                    decisions.append(completion)
     selected, encoded = serialize(selected, origins)
     if "source_parts" in json.loads(encoded):
         decisions.append(dict(PART_IDENTITY_RECEIPT))

@@ -373,6 +373,23 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
                 verify_corridor(repository, result.evidence_pack, children, receipt)
         except (KeyError, TypeError, ValueError):
             raise CoreConflict("documentary_source_corridor_conflict") from None
+    from citeweave.source_corridor_sentence import REVISION as SENTENCE_REVISION
+    from citeweave.source_corridor_sentence import verify as verify_sentence
+
+    completions = [d for d in result.evidence_pack.decisions if d.get("reason") == SENTENCE_REVISION]
+    if completions:
+        if (
+            not settings().structural_source_corridor_completion
+            or not settings().structural_source_corridor_sentence_completion
+            or len(completions) > MAX_PARENTS
+            or len({d.get("parent_id") for d in completions}) != len(completions)
+        ):
+            raise CoreConflict("documentary_source_corridor_sentence_not_enabled")
+        try:
+            for receipt in completions:
+                verify_sentence(repository, result.evidence_pack, receipt)
+        except (KeyError, TypeError, ValueError):
+            raise CoreConflict("documentary_source_corridor_sentence_conflict") from None
     from citeweave.ranked_boundary import REVISION as BOUNDARY_PRIORITY
     from citeweave.ranked_boundary import verify as verify_boundary_priority
 

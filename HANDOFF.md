@@ -8,6 +8,28 @@
 
 **Prior Evidence continuation 2026-12-12:** Goal is not complete. Regressing combined candidate remains paused; old defaults stay. The approved24+16=40-request phase is fully counted, peak-safe CNY0.589934/1.50; lifetime190/CNY2.609904. No paid slots remain. Independent source-corridor U gives actual ASY03 development and ASY04 first-use autonomous content wins: three autonomous parents Strict0/3→2/3, required1/9→6/9, but publication3/3→2/3. ASY05 is a separate fixed-actual-Interpreter control,1/3→2/3 necessary, Strict still partial. Retain opt-in only. [Actual outcomes and replay command](docs/EVIDENCE_SOURCE_CORRIDOR_RESULT.md); [continuation history](docs/EVIDENCE_CONTINUATION_20261212.md). Branch `codex/evidence-assembly-20261212`. The actual browser answer/quotes/Context/Acceptance are preserved; port18750 now restores122 exact actual acceptances without model dispatch. Local raw receipts remain ignored; no release or main merge.
 
+**Provider-free continuation 2026-12-13:** On existing `codex/cw01-context-20261213`,
+starting clean at `399b7cd`, retain one new default-off corridor sentence-completion
+option. Actual ASY05 source/rank replay restores one truncated original line,
+618→652 BGE tokens; retained Packs8/8 exact and other seven candidate Packs exact.
+No new Writer output or answer-score change. Final backend3105PASS/145SKIP/
+565integrationDESELECTED, isolatedPG6PASS, frontend108PASS and required gates pass.
+First CLI failure from the original venv's import path and its successful explicit-
+PYTHONPATH retest remain recorded. Live accepted-result/source API readbacks pass;
+158 Acceptances,176 Turns/Runs,219 phases,55 sealed files and original dirty11
+hashes remain unchanged. Zero new requests/grants/fees; no budget bypass, default
+promotion, commit/push/release or automatic next experiment. Goal remains PARTIAL.
+See [audit and repair](docs/PROVIDER_FREE_EVIDENCE_CLOSURE_20261213.md) and ADR0162.
+
+Provider-free publication follow-through: the sentence PG suite now actually
+adds/cites a new tail through normal HTTP/production assembly/durable validation.
+Connection restart and a lost commit receipt recover one Acceptance with one
+generation; forged endpoint/disabled-at-commit controls keep head empty and do
+not regenerate on same-key replay. Seven focused PG cases pass. Rank/generation
+replies are authored controls, not new DeepSeek answers or quality scores. Only
+tests/validation notes changed; real CW-01 and ASY05 gaps remain. Exact controls
+stay ignored in `.runtime/evidence-sentence-publication-20261213`.
+
 # Memory closure and end-to-end retrieval quality · 2026-12-11
 
 Finite batch on `codex/memory-retrieval-20261211`, inherited `875fb7b`.

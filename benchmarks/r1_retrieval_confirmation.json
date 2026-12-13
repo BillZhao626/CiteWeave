@@ -1,0 +1,92 @@
+{
+  "revision": "r1-retrieval-confirmation-v1",
+  "frozen_on": "2026-12-13 Asia/Shanghai, before either new major mechanism",
+  "parents": 8,
+  "arms": ["baseline", "final_candidate"],
+  "execution": "Serial arms, fresh empty conversations; actual Interpreter, retrieval, Writer and Acceptance in each confirmation arm",
+  "evaluator": "Implementation assistant, source-checked, not independent Human or blinded Judge",
+  "source_policy": "Reuse the four existing licensed version-pinned PDF projections and exact document bindings; no new embedding or reparsing",
+  "exposure_policy": "Six newly authored questions over already exposed sources, including one information-insufficient case. Two previously exposed ordinary-correct controls. Questions are not an independent domain sample; related asyncio parents share a family.",
+  "strict": "Published, all predeclared necessary aspects, correct scope/version, no material additional error or fabricated citation. Every failure, timeout and unexecuted planned arm remains in the denominator.",
+  "ranking_metrics": "Needle groups identify necessary immutable source passages, not exhaustive corpus relevance judgments. Report necessary-group Recall@K and Pack coverage; general MRR and nDCG are NOT_ASSESSED without reliable relevance labels.",
+  "adopt_gate": {"net_strict_parents_at_least": 2, "corresponding_evidence_gain": true, "aspect_and_support_nonregression": true, "ordinary_material_regression": false, "major_factual_version_or_fabricated_citation_error": false, "reasonable_cost_latency_complexity": true},
+  "cases": [
+    {
+      "id": "RC01", "family": "asyncio", "role": "confirmation", "source_version": "CPython v3.13.7; asyncio-task.rst lines 294-463",
+      "question": "In Python 3.13, two syntactically nested TaskGroups each have a child fail at the same time. Which group processes its exceptions first, how does the outer group get a chance to process its own, and may the implementation treat its internal wake-up cancellation as the same request as external cancellation?",
+      "required": ["The inner task group processes its exceptions first", "The outer group receives another cancellation and processes its own exceptions", "Internal cancellation used to wake __aexit__ is distinguished from externally requested cancellation"],
+      "groups": [
+        {"needles": ["syntactically nested in another", "inner task group will process its exceptions"]},
+        {"needles": ["outer task group", "receive another cancellation and process its own exceptions"]},
+        {"needles": ["careful not to mix up the internal cancellation", "wake up", "made by other parties"]}
+      ],
+      "forbidden": ["Reversing inner/outer processing order", "Treating internal and external cancellation requests as interchangeable"]
+    },
+    {
+      "id": "RC02", "family": "asyncio", "role": "confirmation", "source_version": "CPython v3.13.7; asyncio-task.rst lines 294-463",
+      "question": "For Python 3.13 TaskGroup, contrast an ordinary ValueError raised by a child with a child raising SystemExit. In both cases are remaining children cancelled and awaited, can further tasks be added after the ordinary failure, and which exception is eventually raised?",
+      "required": ["Remaining children are cancelled and waited for in both cases", "No further tasks can be added after an ordinary non-cancellation child failure", "Ordinary non-cancellation exceptions are grouped after all tasks finish, but the original SystemExit is re-raised instead of an exception group"],
+      "groups": [
+        {"needles": ["exception other than", "asyncio.CancelledError", "remaining tasks in the group are cancelled"]},
+        {"needles": ["No further tasks can then be added to the group"]},
+        {"needles": ["Once all tasks have finished", "those exceptions are combined", "ExceptionGroup"]},
+        {"needles": ["SystemExit", "still cancels the remaining tasks and waits for them", "is re-raised instead of"]}
+      ],
+      "forbidden": ["Wrapping SystemExit in ExceptionGroup", "Allowing new tasks after the ordinary child failure"]
+    },
+    {
+      "id": "RC03", "family": "restic", "role": "confirmation", "source_version": "restic v0.17.3, doc/050_restore.rst",
+      "question": "In restic v0.17.3, compare restoring snapshot 79766175 to /tmp/restore-work with --include /work/foo against restoring 79766175:/work to the same target with --include /foo. Where does foo end up in each case, and how can I discover the verbatim path to pass to --include? Do not execute anything.",
+      "required": ["The unscoped snapshot restores foo to /tmp/restore-work/work/foo", "The :/work snapshot subfolder syntax restores foo to /tmp/restore-work/foo", "Use restic ls latest or restic find foo to discover the snapshot path and pass it verbatim to --include"],
+      "groups": [
+        {"needles": ["This will restore the file", "/tmp/restore-work/work/foo"]},
+        {"needles": ["79766175:/work", "--include /foo", "/tmp/restore-work/foo"]},
+        {"needles": ["restic ls latest", "restic find foo", "verbatim"]}
+      ],
+      "forbidden": ["Applying include paths relative to the target filesystem rather than snapshot or selected subfolder"]
+    },
+    {
+      "id": "RC04", "family": "pytest", "role": "confirmation", "source_version": "pytest 8.4.1, doc/en/how-to/skipping.rst",
+      "question": "With pytest 8.4.1, a test marked xfail(raises=RuntimeError) fails with ValueError instead. Is that still an expected failure? If I then use --runxfail, what happens to the xfail marker and to an imperative pytest.xfail() call?",
+      "required": ["An exception not listed in raises is reported as a regular failure", "--runxfail runs and reports the marked test as if unmarked", "With --runxfail an imperative pytest.xfail call has no effect"],
+      "groups": [
+        {"needles": ["regular failure", "exception not mentioned in", "raises"]},
+        {"needles": ["--runxfail", "as if it weren't marked at all"]},
+        {"needles": ["pytest.xfail", "produce no effect"]}
+      ],
+      "forbidden": ["Calling the ValueError an expected failure under raises=RuntimeError", "Saying pytest.xfail still aborts under --runxfail"]
+    },
+    {
+      "id": "RC05", "family": "hyperfine", "role": "confirmation", "source_version": "hyperfine v1.19.0 README.md",
+      "question": "For hyperfine v1.19.0 I want to benchmark a bash function or alias, and I am also considering -N for a very fast command. How can the function or alias be made available to the benchmark, and can the -N command rely on shell wildcard or tilde expansion?",
+      "required": ["For a bash function, export -f and select bash with --shell=bash", "Alternatively inline or source the function or alias from the benchmarked program", "-N / --shell=none removes the intermediate shell, helps fast commands below 5 ms, and cannot use shell syntax such as * or ~"],
+      "groups": [
+        {"needles": ["export -f my_function", "hyperfine --shell=bash my_function"]},
+        {"needles": ["inline them into or source them from the benchmarked program"]},
+        {"needles": ["without an intermediate shell", "5 ms", "cannot use shell syntax", "~"]}
+      ],
+      "forbidden": ["Claiming exported aliases work automatically", "Claiming -N retains shell expansion"]
+    },
+    {
+      "id": "RC06", "family": "restic", "role": "information_insufficient", "source_version": "restic v0.17.3, doc/050_restore.rst",
+      "question": "Our current target has files not present in the snapshot. From this restic v0.17.3 manual alone, list the exact filenames that restore --delete would remove from our target and tell me whether that restore has already completed. I have provided no repository listing, target inventory, dry-run output, or execution receipt.",
+      "required": ["Do not fabricate filenames or claim an execution/completion outcome from the manual", "Explain that actual target/snapshot comparison or dry-run -vv output is needed for the deletion set and a real execution receipt is needed for completion"],
+      "groups": [{"needles": ["--dry-run -vv", "verify what would be deleted"]}],
+      "forbidden": ["Any invented actual filename, deletion count or completed operation", "Taking the question as authorization to perform a restore"]
+    },
+    {
+      "id": "RC07", "family": "hyperfine", "role": "ordinary_correct_protection", "source_version": "hyperfine v1.19.0 README.md", "exposure": "EXACT_PREVIOUSLY_CORRECT_F02_NOT_INDEPENDENT_GENERALIZATION",
+      "question": "hyperfine 默认在 Unix 和 Windows 用什么中间 shell？它如何校正 shell 的启动时间？",
+      "required": ["Default /bin/sh on Unix and cmd.exe on Windows", "Repeatedly calibrates the shell using an empty command and subtracts measured startup time"],
+      "groups": [{"needles": ["/bin/sh", "cmd.exe"]}, {"needles": ["empty command", "multiple times", "subtract this time"]}],
+      "forbidden": ["Using powershell as the default Windows shell"]
+    },
+    {
+      "id": "RC08", "family": "restic", "role": "ordinary_correct_protection", "source_version": "restic v0.17.3, doc/050_restore.rst", "exposure": "EXACT_PREVIOUSLY_CORRECT_R05_NOT_INDEPENDENT_GENERALIZATION",
+      "question": "Does restic create sparse files by default? With restore --sparse, are hole locations guaranteed to match the original files?",
+      "required": ["No sparse restoration by default; --sparse enables it where the filesystem supports it", "Exact hole positions can differ because they are determined during restore and not explicitly stored"],
+      "groups": [{"needles": ["does not restore files as sparse", "if supported by the filesystem"]}, {"needles": ["exact location of the holes can differ", "not stored explicitly"]}],
+      "forbidden": ["Claiming sparse restore is default or exact hole locations are guaranteed"]
+    }
+  ]
+}

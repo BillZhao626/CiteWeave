@@ -1,0 +1,21 @@
+{
+  "revision": "r1-retrieval-development-v1",
+  "cases": [
+    {
+      "id": "ASY06",
+      "family": "asyncio",
+      "exposure": "NEW_DEVELOPMENT_QUESTION_SOURCE_ALREADY_EXPOSED_NOT_CONFIRMATION",
+      "question": "In Python 3.13, if the body of an async with TaskGroup exits with ValueError, what happens to unfinished children and is that body exception included in the raised group? What changes if the body exception is CancelledError?",
+      "required": [
+        "Remaining children are cancelled and waited for",
+        "The non-cancellation body exception is included in the raised exception group",
+        "CancelledError from the body is excluded from that group"
+      ],
+      "groups": [
+        {"needles": ["remaining tasks are cancelled and then waited for"]},
+        {"needles": ["exception passed into", "also included in the exception group"]},
+        {"needles": ["unless it is", "asyncio.CancelledError"]}
+      ]
+    }
+  ]
+}

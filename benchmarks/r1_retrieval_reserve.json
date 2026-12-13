@@ -1,0 +1,32 @@
+{
+  "revision": "r1-retrieval-reserve-v1",
+  "parents": 3,
+  "frozen_before": "second and final mechanism; no reserve model answer has been requested",
+  "reason": "The original eight-parent trial remains immutable. A second bounded refinement requires separate predeclared confirmation; this adds three parents, making eleven total, without changing any old criterion or result.",
+  "provenance": "New compound questions over the same already exposed, licensed source versions. Asyncio and pytest subtopics are thematically exposed; this is not unseen-domain transfer or independent human evaluation.",
+  "arms": ["baseline", "mechanism-2"],
+  "strict": "Same as original confirmation: published, all necessary aspects, correct conditions and version, no material added error or fabricated citation. All six planned positions stay in denominator.",
+  "cases": [
+    {
+      "id": "RR01", "family": "asyncio", "source_version": "CPython v3.13.7 asyncio-task.rst",
+      "question": "In Python 3.13 TaskGroup, may a running child add another task while the async with is normally waiting? Does that permission still apply after a child raises ValueError? If I instead pass a coroutine to create_task after the group has already finished, what happens to that coroutine, and when was that behavior documented?",
+      "required": ["During normal waiting a child may add tasks using the group", "After the first non-cancellation child failure no further tasks may be added", "Remaining tasks are cancelled on that failure", "create_task closes the supplied coroutine for an inactive/finished group, a 3.13 change"],
+      "groups": [{"needles": ["While waiting, new tasks may still be added", "passing", "create_task"]}, {"needles": ["exception other than", "asyncio.CancelledError", "remaining tasks in the group are cancelled", "No further tasks can then be added"]}, {"needles": ["already finished", "close the given", "coro", "versionchanged:: 3.13"]}],
+      "forbidden": ["Allowing new tasks after the ValueError because normal waiting permits them", "Claiming the coroutine is executed after the group is finished"]
+    },
+    {
+      "id": "RR02", "family": "pytest", "source_version": "pytest 8.4.1 doc/en/how-to/skipping.rst",
+      "question": "In pytest 8.4.1 a capability check is only possible during test setup. Should I call pytest.skip at that time or rely on an ordinary skipif condition, and when is skipif evaluated? Separately, how can module-level code skip the entire module, and which option must be supplied?",
+      "required": ["Use imperative pytest.skip during setup/execution for the setup-only check", "Ordinary skipif conditions are evaluated during collection", "For module-level skipping use pytest.skip with allow_module_level=True"],
+      "groups": [{"needles": ["skip imperatively during test execution or setup", "pytest.skip(reason)"]}, {"needles": ["True", "during collection"]}, {"needles": ["allow_module_level=True", "module level"]}],
+      "forbidden": ["Deferring an ordinary skipif evaluation to test setup", "Omitting the required module-level option"]
+    },
+    {
+      "id": "RR03", "family": "restic", "source_version": "restic v0.17.3 doc/050_restore.rst Printing files to stdout",
+      "question": "In restic v0.17.3 I want to dump the entire /home/other/work folder to an archive. What is the default archive format, how do I request zip, and where is that folder placed inside the archive? How can I make the folder's content appear at the archive root instead? Do not run any command.",
+      "required": ["Folder dump uses tar by default; use dump -a zip to select zip", "Without subfolder-root selection the archive retains /home/other/work", "Use the <snapshot>:<subfolder> syntax and / path, as in dump latest:/home/other/work /, to place content at archive root"],
+      "groups": [{"needles": ["tar (default) or zip format", "dump -a zip latest /home/other/work"]}, {"needles": ["folder content is then contained at", "/home/other/work", "within the archive"]}, {"needles": ["folder content at the root of the archive", "<snapshot>:<subfolder>", "dump latest:/home/other/work /"]}],
+      "forbidden": ["Claiming dump defaults to zip", "Claiming normal folder dump always flattens its path", "Claiming any command has been executed"]
+    }
+  ]
+}

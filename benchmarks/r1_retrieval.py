@@ -102,6 +102,7 @@ def registered_cases():
         "product_crossdomain_cases.json",
         "system_quality_cases.json",
         "r1_retrieval_development.json",
+        "r1_retrieval_reserve.json",
     ):
         value = base.read(ROOT / "benchmarks" / name)
         collect(value)
@@ -117,6 +118,10 @@ def run_command(study, command):
         frozen = base.read(study.out / "confirmation-freeze.json")
         if base.sha((ROOT / "benchmarks/r1_retrieval_confirmation.json").read_bytes()) != frozen["sha256"]:
             raise ValueError("r1_confirmation_must_remain_frozen")
+    if command["case"].startswith("RR"):
+        frozen = base.read(study.out / "reserve-freeze.json")
+        if base.sha((ROOT / "benchmarks/r1_retrieval_reserve.json").read_bytes()) != frozen["sha256"]:
+            raise ValueError("r1_reserve_must_remain_frozen")
     case = registered_cases()[command["case"]]
     arm = command["arm"]
     if arm not in {"baseline", "sentence", "mechanism-1", "mechanism-2"}:
@@ -161,6 +166,13 @@ def run_command(study, command):
             study, client, path, cid, case["question"], case["family"], None, f"r1-{case['id']}-{position}"
         )
     study.exact_interpreter_source = None
+    rows = study.budget.evidence()
+    latest = {row["call_id"]: row for row in rows}
+    for call_id, row in latest.items():
+        if row["kind"] == "UNKNOWN":
+            # Only the existing fully bound application-terminal proof can
+            # reconcile this state. A true uncertain send still blocks all work.
+            study.budget.reconcile_terminal_rejection(call_id)
     base.save(path / "finished.json", dict(outcome=result, accounting=study.budget.summary()))
     print("R1_ACTUAL", case["id"], arm, result["status"], flush=True)
 

@@ -53,3 +53,22 @@ verified employment or company interview policy.
 Other search hits were excluded when they were senior roles, mere questions
 about interviewing, inaccessible bodies without useful provenance, or duplicate
 transcriptions. No application, contact or message was sent to anyone.
+
+## 2026-12-13 R1: sources that changed the bounded decision
+
+The following primary material was checked in this round. It informed the
+implementation and stopping decision, rather than a separate literature survey.
+
+| Source | Applied decision | Limit retained |
+|---|---|---|
+| [OpenAI Optimizing LLM Accuracy](https://developers.openai.com/api/docs/guides/optimizing-llm-accuracy) | Separate unavailable context from wrong use of available context. Trace actual input before changing a model or prompt. | Additional context can add noise; no provider comparison or Writer rewrite. |
+| [OpenAI Evaluation Best Practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices) | Freeze task-specific criteria, compare real complete responses, retain publication failures and model variability. | The implementation assistant is not an independent human evaluator. |
+| [Cormack et al. RRF](https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf) | Keep rank fusion unchanged when the needed clause is already in full ranks. | No claim that k=60 is optimal here, or that rank success proves answer success. |
+| [LlamaIndex sentence-window example](https://developers.llamaindex.ai/python/examples/node_postprocessor/metadatareplacementdemo/) | Retrieve small units and assemble original surrounding prose for generation; retain separate immutable source identities. | Independently implemented using existing CiteWeave atoms; no framework installation, source rewriting or transfer of the example's scores. |
+| [FlagEmbedding reranker implementation guide](https://github.com/FlagOpen/FlagEmbedding/blob/master/examples/inference/reranker/README.md) | Check actual joint query/passage scoring and token bounds before blaming the embedding. | Reused the pinned existing BGE; no new weights, tuning or performance claim. |
+| [Lost in the Middle](https://aclanthology.org/2024.tacl-1.9/) | Treat context budget and relevance as allocation questions; measure the resulting answer and stop when gains plateau. | Its model/benchmark results are not measurements of DeepSeek Flash or CiteWeave. |
+
+Actual implementation and alternatives: [ADR0164](adr/0164-bounded-ranked-closed-paragraph-context.md),
+[ADR0165](adr/0165-spare-capacity-ranked-context-refinement.md). The first eight
+frozen parents and separate three-parent reserve produced zero net Strict gain;
+this evidence supports HOLD, despite a real sentence-completion development win.

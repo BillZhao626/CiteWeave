@@ -134,3 +134,82 @@ employer system. [Measured results and limitations](SYSTEM_QUALITY_REPORT.md) ·
 物理校验掩盖答案不足。应讲自己如何保留未发布/未执行的完整分母、为何组合五父案
 Strict不增、为何不晋级，以及最早失败已转到Memory意图选择而不是继续重做RRF。
 这些是公开源码和实际回执可核查的取舍；没有独立盲审、生产上线或广泛泛化的结论。
+
+## 2026-12-13 R1 收尾：按 F1 / F2 / F4 学习实际链路
+
+本节更新上述知识，不另建题库。[本轮结果](R1_RETRIEVAL_RESULT.md)与完整真实回执
+是数字依据；M1 的 HOLD 和全部 Memory 配置保持不变。新机制仍默认关闭。
+
+```mermaid
+flowchart LR
+    Q[原问题与适用条件] --> I[Interpreter / 固定 Memory]
+    I --> H[Dense 与 BM25]
+    H --> R[RRF / BGE 完整排名]
+    R --> S[四个原始 seed]
+    S --> P[原扩展 / 同源区间 / 句尾]
+    R --> C[有界闭合段落补充]
+    P --> E[EvidencePack]
+    C --> E
+    E --> W[实际 Writer]
+    W --> A[持久 Acceptance]
+    A --> U[答案 / 引用 / 原文]
+```
+
+### F1：定义 → 问题 → 原理 → 边界
+
+| 主题 | 可讲清的定义、原理和项目取舍 | 用实际失败检验边界 |
+|---|---|---|
+| Chunking | 将原文形成可索引单元；小单元利于精确定位，大单元提供适用条件。本项目先计真实 token，必要时沿源 codepoint 细分，再构建 child/parent；fallback partition 有24个 child 的约束，不是“每块固定512 tokens”。[源码](../src/citeweave/structure.py) | 同一句或规则可能跨行、partition 或页。ASY05 原区间最后一行不是语义句尾；保留 offset 正确仍可能少一个重要版本限定。重切会改变构建身份与恢复成本，因此本轮先修组装。 |
+| Embedding | 双编码器分别编码 query/passage，文档向量可预计算。运行身份为固定 multilingual-E5-small、384维、归一化及 query/passage 前缀。[身份](../src/citeweave/embeddings.py) | 相似度不是条件蕴含；否定、版本号与函数名可能被稀释。本轮没有换模型、重新训练或把 reranker 称为 embedding。 |
+| BM25 / Dense / Hybrid | BM25 根据词项稀有度、词频饱和、长度归一化匹配；实际 k1=1.5、b=.75，每个不同查询词只投一票。Dense 提供语义候选，两者互补。[实现](../src/citeweave/retrieval.py) | RC02 的禁止规则已经是 BM25第3、BGE第9，新增 embedding 不解决其 Pack 准入失败。精确词项命中同样不能保证规则适用。 |
+| RRF | 对每路去重名次累加 `1/(60+rank)`，按固定ID打破平局，不直接相加不同量纲的原始分数。[实现](../src/citeweave/retrieval.py) | 融合排名不是 Writer 上下文。论文采用过60，不等于已证明它在本语料最优；本轮没有靠改 k 制造收益。 |
+| Reranker / Top-K | Cross-Encoder 联合编码问题和候选，只能重排进入池的内容；当前研究组合最多60个候选，query/body/pair各有真实 token 契约。[链路](../src/citeweave/structural_retrieval.py) · [契约](../src/citeweave/structural_contract.py) | 必须分别看初召、RRF、完整BGE、Top-K、seed 和最终Pack。不能看到BGE第9仍丢失就说“重排模型没召回”。 |
+| Query Rewrite | 改写是意图投影，应保留原问题的版本、对象、否定和条件。实际 wire 和 selected_query 才是诊断依据。[解释器](../src/citeweave/conversation_interpretation.py) | 本轮确认对照保留原问题；没有实证支持再加自由改写。旧 I02 的历史条件丢失与本轮 RC02 的 Pack 丢失是不同起点。 |
+| EvidencePack | 在固定预算内决定模型实际看到什么；source interval、相邻段落、闭合句子与原始 seed 各有职责。最终仍受2048 BGE、6400序列化字符、96 atoms等旧边界限制。[选择器](../src/citeweave/evidence_selection.py) | 第一版补充通道有两段上限，RC02仅1621 BGE就停止；第三段选项在原总预算内继续，但仍可能先花在非必要上下文，不能把长度增长称为必要召回增长。 |
+| 评价 | 必要证据组覆盖定位输入缺口，Strict 检查全部必要方面、条件、发布和材料性错误；引用语义检查还要看断言是否由实际引用支持。[读数](../benchmarks/r1_retrieval_readout.py) | 原8父案Strict7/8→7/8，必要20/21→18/21；补充3父案Strict1/3→1/3，必要7/10→3/10。未发布不能从分母消失。冻结词组组命中不是全语料 relevance Gold，通用MRR/nDCG未计算。 |
+
+### F2：定位 → 需求 → 取舍 → 边界
+
+面试中被问“为什么不直接用更大的模型、更长的chunk或新的检索框架”，先给出
+实际需求：技术问题需要保留完整的条件、例外和版本，最终用户需要可发布的正确
+回答。再讲最早失效点：本轮若干必要规则已进入完整BGE池，却没有进入实际Pack。
+因此比较了重切/重建、扩大seed、扩大同父区间、替换已有证据与小段追加。
+
+选择复用不可变成员关系和物理几何，在旧Pack之后添加最多两个、后续最多三个
+闭合短段落；每段最多8 atoms，只考虑原Top-12，原seed和原证据不删除。
+[新模块](../src/citeweave/ranked_paragraph_context.py)把“原始seed”与“派生谱系锚点”
+分开；[发布校验](../src/citeweave/conversation_evidence_pg.py)重新证明来源，不能
+只信检索阶段的一个布尔值。无迁移、无新服务、无额外模型阶段。代价是更多本地
+读取、更多上下文以及可能的噪声和生成不稳定性。
+
+停止决定是 **HOLD**：句尾补全的开发收益成立，第一版组装也在已曝光ASY01恢复
+禁止规则，但两个冻结批次均没有Strict净改善。第二版在已曝光RC02减少错误肯定，
+仍未完整回答；不能把它算成冻结确认胜出。没有因预算还剩两个槽位而继续调参。
+不要说“采用了行业最佳方案”或“上线提升了准确率”；可以说完成了有限研发、真实
+反证和可回滚候选，并据门槛拒绝晋级。
+
+### F4：现象 → 定位 → 验因 → 修复 → 验证
+
+**案例一：一句话只差末行，版本结论仍不完整。** ASY05 旧回答说3.13改善同时取消，
+但没有明确将计数保留纳入这个版本变化。原证据在句中截止。固定一个真实已完成
+Interpreter、查询、60个排名、四seed、Memory和Writer，只开句尾选项，Pack
+13→14片段、618→652 BGE，两个新Writer均发布，按旧判据2/3→3/3。新增回答明确
+说3.13同时改善计数保留。它是已曝光开发、固定意图控制，不是独立泛化证据。
+
+**案例二：真实引文被用到错误条件下。** RC02 基线把“正常等待时可加任务”用到
+已经有ValueError的场景，错误回答可以继续加任务。禁止句在BM25第3/BGE第9，
+却不在Pack。第一版加了上下文，仍没补到该句，Writer耗尽4096 tokens而没有Final；
+第二版只多准入一个短段，实际新答案不再错误肯定，但明确无法回答禁止点，仍2/3、
+Strict失败。这里同时有输入覆盖和生成终态问题，不能单因length就说证据已完整。
+
+**案例三：组件通过不等于产品通过。** 第二版浏览器新ASY05得到正确native正文，
+却被发布守门拒绝。四个原seed加三个派生锚点被旧检查误计为七个原seed。
+修正的是发布适配，不是第三次检索改造。对同一实际draft和Pack做只读复验：旧校验
+拒绝、修正校验通过、关闭选项和回退两段上限仍拒绝；原Run仍UNKNOWN、Acceptance
+仍零，不追补成功分。随后在正常浏览器发送新hyperfine普通题，实际发布，点击E14
+核对原PDF第3页、125%缩放、连续原文及同一Run的Context Inspector。
+
+复述这些经历时，把原始失效、开发控制、冻结确认、只读重证和新浏览器发布分开。
+RR02两臂Writer wire完全相同，基线给部分正确正文、候选length无正文，直接说明
+非确定性仍存在；不能把这次未发布的差异直接归因于检索算法。后续R2可以研究
+生成利用和终态，但本轮没有启动它，也没有改写Writer。

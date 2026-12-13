@@ -1,0 +1,170 @@
+{
+  "revision": "r1-retrieval-metrics-v1",
+  "decision": "HOLD",
+  "evaluator": "Implementation assistant; not independent Human/Judge",
+  "original_confirmation": {
+    "baseline": {
+      "parents": 8,
+      "strict": 7,
+      "aspects": 20,
+      "aspect_total": 21,
+      "published": 8,
+      "material_errors": 1,
+      "source_groups": {
+        "dense@10": 12,
+        "bm25@10": 17,
+        "rrf@20": 18,
+        "bge@10": 16,
+        "bge_full": 19,
+        "pack": 17
+      },
+      "source_group_denominators": {
+        "dense@10": 21,
+        "bm25@10": 21,
+        "rrf@20": 21,
+        "bge@10": 21,
+        "bge_full": 21,
+        "pack": 21
+      },
+      "pack_bge_median": 1876.0,
+      "e2e_seconds_median": 18.458757499999997,
+      "usage_estimated_yuan": 0.09610948,
+      "unit_strict_answer_estimate": 0.013729925714285714,
+      "semantic_supported": 17,
+      "semantic_asserted": 19,
+      "semantic_partial": 1,
+      "missing_published_answers": 0,
+      "general_mrr_ndcg": "NOT_ASSESSED_NO_EXHAUSTIVE_RELEVANCE_LABELS",
+      "irrelevant_context_ratio": "NOT_ASSESSED_NO_ATOM_RELEVANCE_LABELS"
+    },
+    "mechanism-1": {
+      "parents": 8,
+      "strict": 7,
+      "aspects": 18,
+      "aspect_total": 21,
+      "published": 7,
+      "material_errors": 0,
+      "source_groups": {
+        "dense@10": 12,
+        "bm25@10": 17,
+        "rrf@20": 18,
+        "bge@10": 16,
+        "bge_full": 19,
+        "pack": 17
+      },
+      "source_group_denominators": {
+        "dense@10": 21,
+        "bm25@10": 21,
+        "rrf@20": 21,
+        "bge@10": 21,
+        "bge_full": 21,
+        "pack": 21
+      },
+      "pack_bge_median": 1891.5,
+      "e2e_seconds_median": 17.058619999999998,
+      "usage_estimated_yuan": 0.06800416,
+      "unit_strict_answer_estimate": 0.009714879999999999,
+      "semantic_supported": 15,
+      "semantic_asserted": 16,
+      "semantic_partial": 1,
+      "missing_published_answers": 1,
+      "general_mrr_ndcg": "NOT_ASSESSED_NO_EXHAUSTIVE_RELEVANCE_LABELS",
+      "irrelevant_context_ratio": "NOT_ASSESSED_NO_ATOM_RELEVANCE_LABELS"
+    }
+  },
+  "separate_reserve": {
+    "baseline": {
+      "parents": 3,
+      "strict": 1,
+      "aspects": 7,
+      "aspect_total": 10,
+      "published": 3,
+      "material_errors": 0,
+      "source_groups": {
+        "dense@10": 6,
+        "bm25@10": 6,
+        "rrf@20": 6,
+        "bge@10": 6,
+        "bge_full": 6,
+        "pack": 7
+      },
+      "source_group_denominators": {
+        "dense@10": 9,
+        "bm25@10": 9,
+        "rrf@20": 9,
+        "bge@10": 9,
+        "bge_full": 9,
+        "pack": 9
+      },
+      "pack_bge_median": 1778,
+      "e2e_seconds_median": 19.280265,
+      "usage_estimated_yuan": 0.04206,
+      "unit_strict_answer_estimate": 0.04206,
+      "semantic_supported": 7,
+      "semantic_asserted": 7,
+      "semantic_partial": 0,
+      "missing_published_answers": 0,
+      "general_mrr_ndcg": "NOT_ASSESSED_NO_EXHAUSTIVE_RELEVANCE_LABELS",
+      "irrelevant_context_ratio": "NOT_ASSESSED_NO_ATOM_RELEVANCE_LABELS"
+    },
+    "mechanism-2": {
+      "parents": 3,
+      "strict": 1,
+      "aspects": 3,
+      "aspect_total": 10,
+      "published": 1,
+      "material_errors": 0,
+      "source_groups": {
+        "dense@10": 6,
+        "bm25@10": 6,
+        "rrf@20": 6,
+        "bge@10": 6,
+        "bge_full": 6,
+        "pack": 7
+      },
+      "source_group_denominators": {
+        "dense@10": 9,
+        "bm25@10": 9,
+        "rrf@20": 9,
+        "bge@10": 9,
+        "bge_full": 9,
+        "pack": 9
+      },
+      "pack_bge_median": 1778,
+      "e2e_seconds_median": 26.275363000000002,
+      "usage_estimated_yuan": 0.04137488,
+      "unit_strict_answer_estimate": 0.04137488,
+      "semantic_supported": 3,
+      "semantic_asserted": 3,
+      "semantic_partial": 0,
+      "missing_published_answers": 2,
+      "general_mrr_ndcg": "NOT_ASSESSED_NO_EXHAUSTIVE_RELEVANCE_LABELS",
+      "irrelevant_context_ratio": "NOT_ASSESSED_NO_ATOM_RELEVANCE_LABELS"
+    }
+  },
+  "net_strict_parents": {
+    "original": 0,
+    "reserve": 0
+  },
+  "calls": {
+    "reservations": 62,
+    "max": 64,
+    "completed": 57,
+    "proven_terminal_rejected": 4,
+    "known_not_sent": 1,
+    "unresolved_external_unknown": 0,
+    "unused_sealed": 2
+  },
+  "safe_exposure_yuan": "1.223244",
+  "usage_rate_estimate_yuan": "0.35628760",
+  "not_actual_bill": true,
+  "general_mrr_ndcg": "NOT_ASSESSED_NO_EXHAUSTIVE_RELEVANCE_LABELS",
+  "irrelevant_context_ratio": "NOT_ASSESSED_NO_ATOM_RELEVANCE_LABELS",
+  "source_versions": [
+    "CPython v3.13.7",
+    "restic v0.17.3",
+    "pytest 8.4.1",
+    "hyperfine v1.19.0"
+  ],
+  "scope": "Two separate small frozen cohorts over exposed source domains, plus exposed development. No statistical/general-domain claim."
+}

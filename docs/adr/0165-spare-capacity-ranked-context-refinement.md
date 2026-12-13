@@ -31,3 +31,13 @@ the decision basis; [Lost in the Middle](https://aclanthology.org/2024.tacl-1.9/
 is a reason to measure noise and final answers, not to maximize context size.
 No migration; switch the new admission setting to 2 for the first candidate,
 or disable ranked paragraph completion for the retained sentence candidate.
+
+Browser follow-through exposed an adapter defect: four original seeds plus
+three derived anchors triggered the old >6 original-anchor guard. Fix the
+classification before that guard, preserving the four-original-seed requirement
+and re-proving every derived source separately. This changes no model input,
+ranking, allocation or evaluation criterion. Same actual browser draft/Pack,
+read-only controls: old validator rejects; corrected validator validates only;
+disabled flag and late cap rollback still reject. The original business UNKNOWN
+and zero Acceptance remain unchanged. A subsequent new ordinary browser answer
+publishes normally. This is not a retrospective answer-quality success.

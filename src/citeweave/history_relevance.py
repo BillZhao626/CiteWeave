@@ -627,7 +627,7 @@ def candidate_messages(
         from citeweave.state_replacements import offer_replacements
 
         offer_replacements(value, context=context, payload=payload)
-    return [
+    messages = [
         {
             "role": "system",
             "content": (ROOT / "prompts" / prompt_name).read_text("utf8")
@@ -652,6 +652,16 @@ def candidate_messages(
         },
         {"role": "user", "content": json.dumps(value, ensure_ascii=False, separators=(",", ":"))},
     ]
+    if settings().interpretation_context_profile == "decision-first-v1":
+        from citeweave.decision_context import decision_first_messages
+
+        if (
+            settings().interpretation_contract != "relevance-v10"
+            or settings().interpretation_state_use_profile != "exclusive-return-v2"
+        ):
+            raise CoreConflict("decision_context_requires_exclusive_return_v2")
+        return decision_first_messages(messages)
+    return messages
 
 
 def resolve_response(

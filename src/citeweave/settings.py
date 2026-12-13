@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     interpretation_state_use_profile: Literal["legacy-v1", "exclusive-v1", "exclusive-return-v2"] = (
         "legacy-v1"
     )
+    interpretation_context_profile: Literal["legacy-v1", "decision-first-v1"] = "legacy-v1"
     # Opt-in application routing decision; never expands the three-route wire contract.
     interpretation_route_fallback: bool = False
     interpretation_source_balanced_routes: bool = False

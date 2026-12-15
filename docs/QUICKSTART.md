@@ -1,5 +1,9 @@
 # 本地运行与复现
 
+现有封存运行的零新增推理诊断、临时来源快照恢复和只读 PG 校验，见
+[研究运行入口](RESEARCH_GIT_AND_RUN.md)。它们需要已有私有资产，不包含在新安装中；
+不要用历史已封存启动器发送新请求。M1/R1 采用决定仍为 HOLD。
+
 本页对应当前本地候选源码。最新正式发布仍为v0.2.0；Python 0.3.0rc1，frontend/API/UI 0.3.0-rc.1是同一受限预发布身份，未正式发布。见[能力合同](V03_BOUNDED_RC_CONTRACT.md)及[候选Release Notes](V03_RC_RELEASE_NOTES.md)。
 
 ## 安装依赖与离线检查

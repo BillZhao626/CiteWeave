@@ -33,6 +33,7 @@ FILES = {
     ".gitignore",
     ".env.example",
     "README.md",
+    "RESEARCH_HANDOFF.md",
     "AGENTS.md",
     "HANDOFF.md",
     "alembic.ini",
@@ -64,6 +65,10 @@ FORBIDDEN = {".git", ".runtime", ".cache", ".venv", "node_modules", "dist", "__p
 
 # Explicit reviewed documentation, never an automatic recursive docs publication.
 PUBLIC_DOCS = {
+    "docs/RESEARCH_BOTTLENECKS.md",
+    "docs/RESEARCH_ROUTES_AND_EXPERIMENTS.md",
+    "docs/RESEARCH_SOURCES.md",
+    "docs/RESEARCH_GIT_AND_RUN.md",
     "docs/ADR_C3_STRUCTURAL_QUERY_EVIDENCE.md",
     "docs/ADR_C4_DURABLE_EVALUATION.md",
     "docs/ADR_C5_PRODUCT_INSPECTION.md",

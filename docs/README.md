@@ -1,5 +1,11 @@
 # 工程文档
 
+## 当前研究准备交接
+
+- [简洁入口](../RESEARCH_HANDOFF.md)、[六项真实瓶颈](RESEARCH_BOTTLENECKS.md)、
+  [路线与未运行实验](RESEARCH_ROUTES_AND_EXPERIMENTS.md)、[原始研究资料](RESEARCH_SOURCES.md)、
+  [Git、默认配置与复现命令](RESEARCH_GIT_AND_RUN.md)。M1/R1 均 HOLD，新增推理授权为零。
+
 ## 当前评测数据恢复与人工 Gold 准备
 
 - [交付报告与审核操作](EVALUATION_RECOVERY_REPORT.md)、[版本化状态](EVALUATION_RECOVERY_STATE.json)、[执行计划](EVALUATION_RECOVERY_PLAN.md)

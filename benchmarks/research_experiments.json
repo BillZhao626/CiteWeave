@@ -1,0 +1,59 @@
+{
+  "revision": "research-preparation-20261215-v1",
+  "status": "NOT_RUN_PROPOSED_ONLY",
+  "new_model_calls_authorized": 0,
+  "model": "deepseek-flash",
+  "historical_ledgers": "SEALED_DO_NOT_REOPEN_OR_TRANSFER_UNUSED_SLOTS",
+  "required_before_dispatch": [
+    "Separate explicit authorization and fresh independent ledger",
+    "Verified current pricing, token accounting and finite timeout",
+    "Authorized immutable source identities and actually present index contents",
+    "Pre-frozen tasks, family split, rights, exposure and complete denominator",
+    "Same model/facts and strong equal-budget comparison",
+    "Actual answer, terminal and durable publication recording"
+  ],
+  "experiments": [
+    {
+      "id": "E1",
+      "priority": 1,
+      "problems": ["C-B04", "C-B05"],
+      "factor": "evidence selection under fixed query, source pool and budget",
+      "arms": ["strong existing query-focused baseline", "task-driven candidate", "complete-source diagnostic Oracle"],
+      "component_writer_calls_proposed": 15,
+      "new_family_confirmation_calls_conditional": 24,
+      "new_parent_families_status": "NOT_AUTHORED_NOT_FROZEN",
+      "proposed_total_call_ceiling": 39,
+      "proposed_new_yuan_ceiling": "2.50",
+      "max_reserved_input_per_call": 64000,
+      "max_output_per_call": 4096,
+      "stop": "No complete published benefit; Gold-dependent selection; source/state/material protection failure"
+    },
+    {
+      "id": "E2",
+      "priority": 2,
+      "problems": ["C-B01", "C-B02"],
+      "factor": "Writer projection of an already validated state operation/effect",
+      "component_writer_calls_proposed": 10,
+      "new_family_confirmation_calls_conditional": 24,
+      "new_parent_families_status": "NOT_AUTHORED_NOT_FROZEN",
+      "proposed_total_call_ceiling": 34,
+      "proposed_new_yuan_ceiling": "2.25",
+      "max_reserved_input_per_call": 64000,
+      "max_output_per_call": 4096,
+      "stop": "Effect does not help, or gain revives withdrawn values / loses object or source identity"
+    },
+    {
+      "id": "E3",
+      "priority": 3,
+      "problems": ["C-B03", "C-B06"],
+      "factorial": {"tasks": 4, "evidence_inputs": 2, "output_limits": [4096, 8192], "matched_repetitions": 2},
+      "proposed_total_call_ceiling": 32,
+      "proposed_new_yuan_ceiling": "3.00",
+      "max_reserved_input_per_call": 64000,
+      "stop": "No separation after source-complete controls; material protection failure; proposed ceiling reached"
+    }
+  ],
+  "pricing_boundary": "Historical rate-card estimates only; verify current rates before separate authorization",
+  "outputs_required": ["full published parent Strict", "necessary aspects", "local and elsewhere citation support", "source/state legality", "publication including missing outcomes", "usage and reserved cost separately", "latency including failures"],
+  "promotion": "No promotion authorized by this specification"
+}

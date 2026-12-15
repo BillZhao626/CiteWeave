@@ -60,7 +60,8 @@ families are **not authored or frozen in this preparation**. Related asyncio tas
 count as one family for split purposes. Old exposed cohorts remain development.
 
 **Budget proposal.** 39 new requests at most, 64k conservative input and 4096
-output reservation per call, proposed new cap ¥2.50. This is an estimate under the
+output reservation per call, proposed new cap ¥6.30. The pinned peak/cache-miss
+reservation is ¥6.269952 for the full envelope. This is an estimate under the
 historical fixed Flash rate card, not authorization or a current price promise;
 recheck pricing and policy before issuing any fresh grant. No old slots transfer.
 
@@ -88,7 +89,8 @@ An additional correct-state arm is required if future failures occur before a
 legal operation can be held fixed; do not charge that to the projection comparison.
 
 **Conditional confirmation.** Six pre-frozen new parent families, two full arms,
-two phases = 24 further calls; proposed total 34, new cap ¥2.25 under the same
+two phases = 24 further calls; proposed total 34, new cap ¥5.50 (full peak reservation
+¥5.466112) under the same
 historical accounting assumptions. All turns and publication outcomes count.
 
 **Falsifier / stop.** Stop if denial persists with the correct effect, if the gain
@@ -107,7 +109,9 @@ thinking level, system prompt, facts, question, state and source scope. Randomiz
 paired order; record cache/usage and every length terminal. Changing output cap is
 one factorial factor, not a retrospective repair of an old score.
 
-Proposed fresh cap ¥3.00; conservative input limit 64k and highest output 8192.
+Proposed fresh cap ¥6.20; conservative input limit 64k and highest output 8192.
+Reserving that highest output for all 32 calls costs at most ¥6.193152 under the
+locked historical peak card; the specified mixed-cap factorial reserves less.
 Prices must be revalidated. A correct complete-source answer at 8192 does not
 prove a deployable packing method or meet a release gate. A retained failure with
 complete evidence weakens a retrieval-only explanation. If all variants fail,

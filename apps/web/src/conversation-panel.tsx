@@ -135,6 +135,44 @@ const traceFields: [keyof ConversationTrace, string][] = [
   ["validation", "引用物理校验"],
   ["semantic_support", "语义支持评估"],
 ];
+function SettingReceipt({
+  run,
+  trace,
+}: {
+  run: PublicRun;
+  trace?: ConversationTrace;
+}) {
+  const accepted = run.accepted;
+  const changes = trace?.setting_changes;
+  if (
+    !trace ||
+    !accepted ||
+    !changes ||
+    run.status !== "ACCEPTED" ||
+    trace.status !== run.status ||
+    trace.run_id !== run.id ||
+    accepted.run_id !== run.id ||
+    trace.turn_id !== run.turn_id ||
+    accepted.turn_id !== run.turn_id ||
+    trace.conversation_id !== run.conversation_id ||
+    accepted.conversation_id !== run.conversation_id ||
+    trace.input_head_id !== run.expected_head ||
+    trace.acceptance_id !== accepted.acceptance_id ||
+    trace.output_state_id !== accepted.acceptance_id
+  )
+    return null;
+  const entries = [
+    changes.saved > 0 && `已保存 ${changes.saved} 项`,
+    changes.updated > 0 && `已更新 ${changes.updated} 项`,
+    changes.withdrawn > 0 && `已撤回 ${changes.withdrawn} 项`,
+  ].filter(Boolean);
+  return entries.length ? (
+    <span className="setting-receipt" role="note">
+      本轮会话设置 · {entries.join("、")}
+    </span>
+  ) : null;
+}
+
 function ContextEvidenceSummary({ trace }: { trace: ConversationTrace }) {
   if (trace.metadata_availability !== "documentary_bundle") return null;
   return (
@@ -803,6 +841,7 @@ export function ConversationPanel({
                 <div className="answer-author">
                   <span className="mini-logo">C</span>
                   <strong>CiteWeave</strong>
+                  <SettingReceipt run={run} trace={focusedTrace} />
                   <span
                     className={
                       run.status === "ACCEPTED" ? "sr-only" : undefined

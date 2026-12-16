@@ -5632,6 +5632,16 @@
                 "type": "null"
               }
             ]
+          },
+          "setting_changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingChanges"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -11405,6 +11415,34 @@
           "detail"
         ],
         "title": "ServiceObservation"
+      },
+      "SettingChanges": {
+        "properties": {
+          "saved": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Saved"
+          },
+          "updated": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Updated"
+          },
+          "withdrawn": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Withdrawn"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "saved",
+          "updated",
+          "withdrawn"
+        ],
+        "title": "SettingChanges",
+        "description": "Counts for this acceptance only. No prior values, keys or selected history."
       },
       "SourceCoverage": {
         "properties": {

@@ -216,6 +216,39 @@ describe("accepted product surfaces", () => {
       expect(transport.submit).not.toHaveBeenCalled();
     },
   );
+  it.each([
+    ["a", "ACCEPTED", "本轮会话设置 · 已保存 1 项、已更新 1 项、已撤回 1 项"],
+    ["other", "ACCEPTED", null],
+    ["a", "UNKNOWN", null],
+  ] as const)(
+    "binds the receipt to the displayed acceptance %s and status %s",
+    async (acceptance_id, status, expected) => {
+      const { storage, transport } = restoredTransport();
+      transport.trace.mockResolvedValue({
+        ...trace,
+        acceptance_id,
+        status,
+        setting_changes: { saved: 1, updated: 1, withdrawn: 1 },
+      });
+      const { container } = render(
+        <ConversationPanel
+          kbId="kb"
+          docs={[doc]}
+          selected={null}
+          onSelect={vi.fn()}
+          session={new ConversationSession("kb", storage, transport)}
+        />,
+      );
+      await screen.findByText("文档答案");
+      expect(screen.queryByText(/本轮会话设置/)?.textContent ?? null).toBe(
+        expected,
+      );
+      expect(
+        container.querySelector(".answer-text")?.textContent,
+      ).not.toContain("本轮会话设置");
+      expect(transport.trace).toHaveBeenCalledTimes(1);
+    },
+  );
   it("counts retried Runs with the same Turn as one conversation round", async () => {
     const { storage, transport } = restoredTransport();
     storage.getItem.mockReturnValue(

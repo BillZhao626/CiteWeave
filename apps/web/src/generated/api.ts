@@ -1914,6 +1914,7 @@ export interface components {
              */
             reliability_truncated: boolean;
             operational?: components["schemas"]["OperationalTrace"] | null;
+            setting_changes?: components["schemas"]["SettingChanges"] | null;
         };
         /** DatasetSource */
         DatasetSource: {
@@ -4106,6 +4107,18 @@ export interface components {
             detail: string;
             /** Version */
             version?: string | null;
+        };
+        /**
+         * SettingChanges
+         * @description Counts for this acceptance only. No prior values, keys or selected history.
+         */
+        SettingChanges: {
+            /** Saved */
+            saved: number;
+            /** Updated */
+            updated: number;
+            /** Withdrawn */
+            withdrawn: number;
         };
         /** SourceCoverage */
         SourceCoverage: {

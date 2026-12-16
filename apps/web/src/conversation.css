@@ -70,6 +70,14 @@
 .conversational-panel .answer-author {
   flex-wrap: wrap;
 }
+.conversational-panel .answer-author .setting-receipt {
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: normal;
+  color: var(--cw-accent);
+}
 .workspace-mode {
   margin-bottom: 14px;
   display: flex;

@@ -100,6 +100,29 @@ export interface ConversationState {
   notice: string;
 }
 
+// A link can carry a strict subset of a conversation's runs. Its position
+// in the local list is not an ordinal. Never load missing turns implicitly.
+export function hasHistoryGap({ conversation, runs }: ConversationState) {
+  if (!conversation) return false;
+  let head: string | null = null;
+  const loaded = new Set<string>();
+  for (const run of runs) {
+    if (
+      run.expected_head !== head ||
+      (run.retry_of && !loaded.has(run.retry_of))
+    )
+      return true;
+    loaded.add(run.id);
+    if (run.accepted) head = run.accepted.acceptance_id;
+  }
+  return (
+    head !== conversation.head_id ||
+    [conversation.active_run_id, conversation.review_unpublished_run_id].some(
+      (id) => id != null && !loaded.has(id),
+    )
+  );
+}
+
 // Only offer an existing authorized user question, never response text or
 // a cached draft. Do not carry a correction across heads or version sets.
 export function editableQuestion(state: ConversationState, kb: string) {

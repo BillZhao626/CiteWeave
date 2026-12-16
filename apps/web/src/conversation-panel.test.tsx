@@ -180,6 +180,42 @@ describe("accepted product surfaces", () => {
     };
     return { storage, transport };
   }
+  it.each([
+    ["earlier acceptance", { expected_head: "earlier" }, "a"],
+    ["newer acceptance", {}, "newer"],
+    ["earlier attempt", { retry_of: "failed" }, "a"],
+  ] as const)(
+    "labels a view missing an %s without reading hidden runs",
+    async (_, patch, head) => {
+      const { storage, transport } = restoredTransport();
+      transport.run.mockResolvedValue({ ...run, ...patch });
+      transport.conversation.mockResolvedValue({
+        revision: "conversation-api-v1",
+        id: "c",
+        head_id: head,
+        active_turn_id: null,
+        active_run_id: null,
+      });
+      const { container } = render(
+        <ConversationPanel
+          kbId="kb"
+          docs={[doc]}
+          selected={null}
+          onSelect={vi.fn()}
+          session={new ConversationSession("kb", storage, transport)}
+        />,
+      );
+      await screen.findByText("文档答案");
+      expect(screen.getByText("已载入 1 轮")).toBeTruthy();
+      expect(screen.getByText("/ 部分记录")).toBeTruthy();
+      expect(screen.getByText(/最近一次成功保存的设置/)).toBeTruthy();
+      expect(container.querySelector(".turn-number")).toBeNull();
+      expect(screen.queryByText("/ 第 1 轮")).toBeNull();
+      expect(transport.run.mock.calls).toEqual([["c", "r"]]);
+      expect(transport.trace.mock.calls).toEqual([["c", "r"]]);
+      expect(transport.submit).not.toHaveBeenCalled();
+    },
+  );
   it("counts retried Runs with the same Turn as one conversation round", async () => {
     const { storage, transport } = restoredTransport();
     storage.getItem.mockReturnValue(

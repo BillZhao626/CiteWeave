@@ -7,6 +7,7 @@ import { PdfEvidence } from "./pdf-evidence";
 import {
   ConversationSession,
   editableQuestion,
+  hasHistoryGap,
   type ConversationTrace,
   type PublicRun,
 } from "./conversation-session";
@@ -419,6 +420,7 @@ export function ConversationPanel({
   }, [state.conversation, selected, onSelect]);
   const pendingRun = state.runs.some((run) => run.status === "ADMITTED");
   const turnIds = [...new Set(state.runs.map((run) => run.turn_id))];
+  const partial = hasHistoryGap(state);
   const focusedRun =
     state.runs.find((run) => run.id === focusedRunId) ?? state.runs.at(-1);
   const focusedTrace = focusedRun ? state.traces[focusedRun.id] : undefined;
@@ -484,7 +486,10 @@ export function ConversationPanel({
       >
         <div className="section-heading">
           <h3>会话</h3>
-          <span>{turnIds.length} 轮</span>
+          <span>
+            {partial ? "已载入 " : ""}
+            {turnIds.length} 轮
+          </span>
           <button
             className="conversation-history-toggle"
             onClick={() => setShowHistory(false)}
@@ -515,9 +520,11 @@ export function ConversationPanel({
                 setShowHistory(false);
               }}
             >
-              <span className="turn-number">
-                {String(turnIds.indexOf(run.turn_id) + 1).padStart(2, "0")}
-              </span>
+              {!partial && (
+                <span className="turn-number">
+                  {String(turnIds.indexOf(run.turn_id) + 1).padStart(2, "0")}
+                </span>
+              )}
               <span>
                 <strong>
                   {state.traces[run.id]?.original_question ?? "正在读取问题…"}
@@ -549,12 +556,16 @@ export function ConversationPanel({
             aria-expanded={showHistory}
             onClick={() => setShowHistory(!showHistory)}
           >
-            轮次 · {turnIds.length}
+            {partial ? "已载入" : "轮次"} · {turnIds.length}
           </button>
           <h3>
             会话证据问答{" "}
-            {focusedNumber > 0 && (
-              <span className="turn-heading">/ 第 {focusedNumber} 轮</span>
+            {partial ? (
+              <span className="turn-heading">/ 部分记录</span>
+            ) : (
+              focusedNumber > 0 && (
+                <span className="turn-heading">/ 第 {focusedNumber} 轮</span>
+              )
             )}
           </h3>
           <span>
@@ -564,6 +575,11 @@ export function ConversationPanel({
           </span>
         </div>
         <div className="conversation-controls">
+          {partial && (
+            <p role="note" className="muted">
+              这里只显示部分记录。继续提问时，将以会话最近一次成功保存的设置为准。
+            </p>
+          )}
           {state.notice && (
             <p role="alert" className="warning-banner">
               {state.notice}

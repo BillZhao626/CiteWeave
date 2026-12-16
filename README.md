@@ -1,5 +1,7 @@
 # CiteWeave
 
+当前分支用于评审 `0.3.0-rc.1` 的对话状态、检索与发布改动。最新正式版仍为 [v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)。实验配置默认关闭。使用前请先看[兼容性、失败恢复与验证边界](docs/ARCHITECTURE.md#对话与证据的研发分支)。
+
 **面向技术文档的证据问答工作台：Answer → Citation → Evidence → PDF**
 
 React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant

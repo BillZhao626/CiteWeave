@@ -627,6 +627,21 @@ def candidate_messages(
         from citeweave.state_replacements import offer_replacements
 
         offer_replacements(value, context=context, payload=payload)
+    no_routes = (
+        (settings().turn_memory == "lifecycle-v4" or settings().interpretation_empty_catalogue)
+        and settings().interpretation_contract == "relevance-v10"
+        and navigation is not None
+        and not navigation.nodes
+    )
+    if no_routes:
+        # An empty catalogue cannot offer a locator. Keep the field explicit
+        # and the decoder unchanged; any nonempty proposal must still fail.
+        value["output_schema"]["properties"]["navigation_queries"] = {
+            "type": "array",
+            "const": [],
+            "maxItems": 0,
+        }
+        value["output_schema"]["$defs"].pop("NavigationRoute", None)
     messages = [
         {
             "role": "system",
@@ -652,6 +667,54 @@ def candidate_messages(
         },
         {"role": "user", "content": json.dumps(value, ensure_ascii=False, separators=(",", ":"))},
     ]
+    if no_routes:
+        messages[0]["content"] += (
+            "\n\nThere are no published outline rows for this turn. "
+            "Return navigation_queries=[] exactly. Do not propose any locator. "
+            "Always include state_uses, even for clarifications with no action."
+        )
+    if no_routes and (
+        settings().turn_lookup_topic
+        or settings().turn_scenario_reference
+        or settings().turn_note_intent
+        or settings().turn_subject_offer
+        or settings().turn_owner_change
+        or settings().turn_parallel_quotes
+    ):
+        from citeweave.lookup_topic import hints
+
+        if extra := hints(value, context, settings()):
+            messages[0]["content"] += "\n" + extra
+            if any(
+                k in value
+                for k in (
+                    "current_subject_choice",
+                    "reference_option",
+                    "property_options",
+                    "current_clauses",
+                    "illustration_choices",
+                    "substitution_option",
+                    "available_history",
+                )
+            ):
+                messages[1]["content"] = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    if settings().turn_replacement_binding and settings().turn_memory == "lifecycle-v4":
+        from citeweave.replacement_binding import DISTINCT_COUNT, separate_count
+
+        if separate_count(context.request.question, payload.working_state):
+            messages[0]["content"] += "\n\n" + DISTINCT_COUNT
+    if settings().turn_topic_echo and settings().turn_memory == "lifecycle-v4":
+        from citeweave.turn_memory import explicit_subject
+
+        if explicit_subject(value):
+            messages[0]["content"] += (
+                "\n\nA demonstrative repeating a topic already spelled out in the current request "
+                "is not itself a missing antecedent. When the technical task can be answered "
+                "from the current text alone, use the current task with shift, no references, "
+                "no relevant_sources, dependency none. Do not reactivate retired settings "
+                "or select their retiring source merely for repeating words. Retain real ambiguity "
+                "and explicit requests to restore settings under the existing contract."
+            )
     if settings().interpretation_context_profile == "decision-first-v1":
         from citeweave.decision_context import decision_first_messages
 
@@ -723,6 +786,8 @@ def resolve_response(
                 enabled=True,
                 original_raw=original_raw,
                 audit=action_repairs,
+                bind_reads=settings().turn_lookup_evidence != "off"
+                and settings().interpretation_state_use_profile == "exclusive-return-v2",
             )
             if action_repairs:
                 record_representation_operation(

@@ -117,6 +117,29 @@ function fixture(): { value: Inspection; context: ContextObservation } {
 }
 
 describe("read-only context truth", () => {
+  it("separates a validated rewrite, a literal lookup, committed operations and evidence metadata", () => {
+    const f = fixture();
+    f.context.assembly = {
+      interpreted_query: "Full intent and selected setting",
+      separated_lookup: true,
+      seed_rows: 1,
+      total_rows: 2,
+      serialized_chars: 474,
+      proxy_tokens: 111,
+      added_sentence_labels: ["E2"],
+      expansion_limit_hits: 0,
+      continuation_limit_hits: 1,
+      changes: [{ operation: "remember", key: "job.limit", current: "0" }],
+    };
+    render(<ContextView {...f} />);
+    expect(screen.getByText("Full intent and selected setting")).toBeTruthy();
+    expect(screen.getByText(/已保存 · job.limit · 0/)).toBeTruthy();
+    const panel = screen.getByRole("region", { name: "Current Evidence" });
+    expect(within(panel).getByText(/BGE 估算 111/)).toBeTruthy();
+    expect(within(panel).getByText(/原文补句 · E2/)).toBeTruthy();
+    expect(within(panel).getByText(/续接 1/)).toBeTruthy();
+    expect(within(panel).queryByText(/job.limit/)).toBeNull();
+  });
   it("shows real selection and does not promote recent noise to relevant", () => {
     const f = fixture();
     render(<ContextView {...f} />);

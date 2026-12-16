@@ -75,6 +75,26 @@ def test_unavailable_advisory_uses_full_original_scope_with_separate_rejected_wi
         relevance.RelevanceRouteOnlyDraft.model_validate(value)
 
 
+def test_empty_projection_with_original_history_forbids_forged_locators(setup, monkeypatch):
+    context, candidates, outline, proposal = setup
+    empty = outline.model_copy(update=dict(nodes=()))
+
+    def maximum(catalogue):
+        messages = relevance.candidate_messages(context, candidates, navigation=catalogue)
+        return json.loads(messages[1]["content"])["output_schema"]["properties"]["navigation_queries"][
+            "maxItems"
+        ]
+
+    assert maximum(empty) == 3
+    monkeypatch.setattr(settings(), "interpretation_empty_catalogue", True)
+    assert maximum(empty) == 0 and maximum(outline) == 3
+    proposal["navigation_queries"] = proposal["navigation_queries"][:1]
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="navigation_alias_not_offered"):
+        resolve(setup, navigation=empty)
+
+
 def test_flag_changes_no_prompt_schema_and_no_legal_reply(setup, monkeypatch):
     context, candidates, outline, value = setup
     enabled = relevance.candidate_messages(context, candidates, navigation=outline)

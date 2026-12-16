@@ -119,7 +119,56 @@ def _run_view(run, turn):
     return RunView(**value, expected_head=turn.expected_head)
 
 
-def _view(db, workspace, conversation):
+def _unpublished_run(db, workspace, conversation, *, review_id=None, submission: Admission | None = None):
+    """Review the latest terminal attempt, under the existing conversation lock.
+
+    Never inspect failed wording to decide what it meant. A failed turn is
+    neither validated user state nor permission to put its text on a model wire.
+    """
+    from citeweave.settings import settings
+
+    if not settings().conversation_unpublished_review or not conversation.head_id:
+        return None
+    # Both admission and termination advance the monotonically increasing fence.
+    # A live attempt, a committed answer, and a new head are all excluded.
+    pending = db.execute(
+        select(Run.id, Turn.request, Run.status)
+        .join(Turn, (Run.turn_id == Turn.id) & (Run.conversation_id == Turn.conversation_id))
+        .where(
+            Run.conversation_id == conversation.id,
+            Run.fence == conversation.fence - 1,
+            Run.status.in_(["FAILED", "UNKNOWN", "INTERRUPTED", "CANCELLED", "STALE"]),
+            Turn.expected_head == conversation.head_id,
+        )
+    ).one_or_none()
+    if pending is None:
+        return None
+    previous = db.get(Accepted, conversation.head_id)
+    if not previous or previous.conversation_id != conversation.id:
+        raise CoreConflict("unpublished_review_head")
+    state = Acceptance.model_validate(previous).state
+    if not isinstance(state, WorkingState) or not state.entries:
+        return None
+    _scope(db, workspace, state.scope)
+    attempted = Admission.model_validate(pending.request)
+    if attempted.scope != state.scope:
+        _scope(db, workspace, attempted.scope)
+    if (
+        review_id == pending.id
+        and submission is not None
+        and submission.scope == attempted.scope
+        and submission.question.strip() == attempted.question.strip()
+    ):
+        # Acknowledging a failed change must not bypass the retry guard by
+        # putting the same request under a new idempotency key.
+        from citeweave.conversation_provider import blocks_retry
+
+        if pending.status == "UNKNOWN" or blocks_retry(db, pending.id):
+            raise CoreConflict("unpublished_retry_not_allowed")
+    return pending.id
+
+
+def _view(db, workspace, conversation, *, review=False):
     head = db.get(Accepted, conversation.head_id) if conversation.head_id else None
     if head:
         body = Admission.model_validate(_turn(db, conversation.id, head.turn_id).request)
@@ -134,6 +183,7 @@ def _view(db, workspace, conversation):
         id=conversation.id,
         head=Acceptance.model_validate(head) if head else None,
         active=active_view,
+        review_unpublished_run_id=_unpublished_run(db, workspace, conversation) if review else None,
     )
 
 
@@ -150,7 +200,7 @@ def create(workspace: UUID, key: str) -> ConversationView:
             .where(Conversation.workspace_id == workspace, Conversation.key == key)
             .with_for_update()
         )
-        return _view(db, workspace, row)
+        return _view(db, workspace, row, review=True)
 
 
 def _replay(db, conversation_id, key, digest):
@@ -194,6 +244,8 @@ def admit_once(
     key: str,
     body: Admission,
     execution_factory: Callable[[], Execution],
+    *,
+    reviewed_run_id: UUID | None = None,
 ) -> tuple[RunView, bool]:
     """Core admission receipt: replay never creates or dispatches another attempt.
 
@@ -204,13 +256,22 @@ def admit_once(
     with transaction() as db:
         conversation = _conversation(db, workspace, conversation_id)
         _scope(db, workspace, body.scope)
-        existing = _replay(db, conversation_id, key, fingerprint(body))
+        digest = fingerprint(body)
+        if reviewed_run_id is not None:
+            # A new action binds the acknowledgement. Preserve unreviewed legacy digests.
+            digest = json_fingerprint(dict(request=digest, reviewed_unpublished_run=str(reviewed_run_id)))
+        existing = _replay(db, conversation_id, key, digest)
         if existing:
             return _run_view(existing, _turn(db, conversation_id, existing.turn_id)), False
         require_head(conversation.head_id, body.expected_head)
         if _active(db, conversation_id):
             raise CoreConflict("conversation_busy")
         _scope(db, workspace, body.scope, current=True)
+        if (
+            _unpublished_run(db, workspace, conversation, review_id=reviewed_run_id, submission=body)
+            != reviewed_run_id
+        ):
+            raise CoreConflict("unpublished_review_required")
         execution = execution_factory()
         turn = Turn(
             id=uuid4(),
@@ -220,7 +281,7 @@ def admit_once(
         )
         db.add(turn)
         db.flush()
-        return _new_run(db, conversation, turn, key, fingerprint(body), execution), True
+        return _new_run(db, conversation, turn, key, digest, execution), True
 
 
 def retry(workspace, conversation_id, turn_id, prior_run_id, key, execution: Execution) -> RunView:
@@ -250,6 +311,8 @@ def retry(workspace, conversation_id, turn_id, prior_run_id, key, execution: Exe
         if blocks_retry(db, prior.id):
             raise CoreConflict("retry_not_allowed")
         _scope(db, workspace, body.scope, current=True)
+        if _unpublished_run(db, workspace, conversation) not in (None, prior.id):
+            raise CoreConflict("unpublished_review_required")
         return _new_run(db, conversation, turn, key, digest, execution, prior.id)
 
 
@@ -307,7 +370,25 @@ def accept(
             # Bounded exact identity reads, NOT a second history search/admission.
             # Head lock and immutable bundles make the earlier selection stable;
             # never trust a caller-supplied Acceptance DTO as durable authority.
-            sources = selected_sources(context)
+            from citeweave.conversation_history import MAX_ROWS
+            from citeweave.independent_question import plan_delivery
+            from citeweave.settings import settings
+            from citeweave.turn_memory import delivery_withdrawals
+
+            checked = interpret(
+                context, draft=draft, check_replacement_binding=settings().turn_replacement_binding
+            )
+            # Absence can be established by two unselected historical events.
+            # Rebind both without granting relevance or inheriting their values.
+            required = {s.ref: s for s in selected_sources(context)}
+            withdrawals = delivery_withdrawals(context, checked)
+            for proof in withdrawals:
+                for origin in (proof.origin, proof.removal):
+                    if required.setdefault(origin.ref, origin) != origin:
+                        raise CoreConflict("provenance_identity_conflict")
+            if len(required) > MAX_ROWS:
+                raise CoreConflict("interpretation_source_cap")
+            sources = tuple(required.values())
             rows = (
                 db.execute(
                     select(Accepted, Turn.request, Run.status)
@@ -339,10 +420,11 @@ def accept(
                     RunStatus.ACCEPTED,
                 ):
                     raise CoreConflict("interpretation_durable_provenance_conflict")
-            checked = interpret(context, draft=draft)
+            checked = plan_delivery(context, draft, checked, withdrawals)
             if (
                 checked.delta != delta
                 or (checked.mode == "CLARIFY" and checked.control_result != result)
+                or (checked.mode == "CLARIFY_AND_ANSWER" and not isinstance(result, DocumentaryResult))
                 or (
                     checked.mode != "CLARIFY"
                     and result.kind != "evidence_insufficient"
@@ -520,7 +602,7 @@ def read_conversation(workspace, conversation_id) -> ConversationView:
     # Lock for a consistent multi-query view under the existing READ COMMITTED
     # default. Readback does not dispatch or change execution state.
     with transaction() as db:
-        return _view(db, workspace, _conversation(db, workspace, conversation_id))
+        return _view(db, workspace, _conversation(db, workspace, conversation_id), review=True)
 
 
 def read_run(workspace, conversation_id, key: str) -> Readback:

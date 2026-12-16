@@ -245,6 +245,11 @@ class StructuralRepository:
                 result[str(c.id)] = dict(
                     row=c, span_ids=ids, parent=parent, binding=b, section_path=list(reversed(path))
                 )
+                # The verified ancestor is already in memory. Its end IDs can prove
+                # that a partition boundary is also a physical page boundary.
+                if parent.kind == "partition" and (full := nodes.get(parent.parent_node_id)):
+                    if full.kind == "page" and full.content_ids and full.confidence == "FALLBACK_PAGE":
+                        result[str(c.id)]["physical_edges"] = (full.content_ids[0], full.content_ids[-1])
             if set(result) != set(identities):
                 raise ValueError("child_scope_mismatch")
         return result

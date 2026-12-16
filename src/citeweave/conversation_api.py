@@ -72,6 +72,7 @@ def mount(app, principal, runtime: ConversationalRuntime | None = None):
         conversation_id: UUID,
         body: TurnSubmit,
         response: Response,
+        reviewed_run_id: UUID | None = Header(None, alias="Reviewed-Unpublished-Run"),
         idempotency_key: str = Header(min_length=1, max_length=128),
         workspace=Depends(principal),
     ):
@@ -79,7 +80,9 @@ def mount(app, principal, runtime: ConversationalRuntime | None = None):
         prepare = runtime.prepare
         if contextual := getattr(runtime, "prepare_for", None):
             prepare = partial(contextual, workspace, conversation_id, admission)
-        run, created = core.admit_once(workspace, conversation_id, idempotency_key, admission, prepare)
+        run, created = core.admit_once(
+            workspace, conversation_id, idempotency_key, admission, prepare, reviewed_run_id=reviewed_run_id
+        )
         if created:
             try:
                 runtime.execute(workspace, run)

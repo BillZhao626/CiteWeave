@@ -28,8 +28,33 @@ class Settings(BaseSettings):
     structural_fallback_line_continuation: bool = False
     structural_fallback_paragraph_completion: bool = False
     structural_scoped_clause_completion: bool = False
+    structural_passage_selection: Literal[
+        "off",
+        "relevance-v1",
+        "coverage-v1",
+        "all-seeds-v3",
+        "retain-v3",
+        "retain-local-v3",
+        "retain-structures-v3",
+        "retain-conditions-v4",
+        "retain-units-v4",
+        "retain-examples-v4",
+        "retain-edges-v4",
+        "retain-links-v4",
+        "retain-lookups-v4",
+        "retain-references-v4",
+        "retain-related-v4",
+        "retain-operands-v4",
+        "retain-facets-v4",
+        "retain-rule-blocks-v4",
+        "retain-open-records-v4",
+        "retain-linked-examples-v4",
+        "retain-section-command-v4",
+        "retain-interior-condition-v4",
+    ] = "off"
+    structural_passage_budget: Literal["legacy-v1", "fixed-4096", "adaptive-v3"] = "legacy-v1"
     structural_source_corridor_completion: bool = False
-    structural_source_corridor_sentence_completion: bool = False
+    structural_source_corridor_sentence_completion: bool | Literal["single-passage", "seed-sentences"] = False
     structural_ranked_paragraph_completion: bool = False
     structural_ranked_paragraph_admissions: Literal[2, 3] = 2
     structural_ordinary_seed_profile: Literal["ranked-five-v1", "adjacent-ranked-v1"] = "ranked-five-v1"
@@ -68,6 +93,9 @@ class Settings(BaseSettings):
     interpretation_state_writes: bool = False
     # Explicit development profile; legacy messages and state authority stay available.
     interpretation_memory_lifecycle: bool = False
+    turn_memory: Literal["off", "linked-v4", "effects-v4", "lifecycle-v4"] = "off"
+    conversation_unpublished_review: bool = False
+    provider_pem_in_memory: bool = False
     interpretation_state_replacements: bool = False
     interpretation_state_use_profile: Literal["legacy-v1", "exclusive-v1", "exclusive-return-v2"] = (
         "legacy-v1"
@@ -122,6 +150,40 @@ class Settings(BaseSettings):
         "answer-evidence-first-v2",
     ] = "answer-telecom-v1"
     generation_arithmetic_witnesses: bool = False
+    generation_answerability: bool = False
+    generation_local_claims: bool = False
+    turn_recent_correction: bool | Literal["selected-count"] = False
+    turn_replacement_binding: bool = False
+    turn_lookup_evidence: Literal["off", "bindings", "document"] = "off"
+    turn_topic_echo: bool = False
+    turn_withdrawal_binding: bool = False
+    turn_constraint_scope: bool = False
+    turn_lookup_topic: bool = False
+    turn_subject_offer: bool = False
+    turn_reference_option: bool = False
+    turn_same_predicate: bool = False
+    turn_binary_reference: bool = False
+    turn_owner_change: bool = False
+    turn_scenario_reference: bool = False
+    turn_note_intent: bool = False
+    turn_notes_owner: bool = False
+    turn_parallel_quotes: bool = False
+    turn_note_scope: bool = False
+    turn_example_scope: bool = False
+    turn_example_choices: bool = False
+    turn_joint_subject: bool = False
+    turn_substitution_option: bool = False
+    turn_note_attribution: bool = False
+    turn_independent_question: bool = False
+    turn_first_mention: bool = False
+    turn_require_revision: bool = False
+    turn_empty_roles: bool = False
+    generation_record_output: bool = False
+    generation_consistency: bool = False
+    generation_option_scope: bool = False
+    generation_physical_links: bool = False
+    generation_tex_arithmetic: bool = False
+    interpretation_empty_catalogue: bool = False
     conversation_citation_presentation: Literal[
         "strict-inline-v1",
         "observed-groups-v1",

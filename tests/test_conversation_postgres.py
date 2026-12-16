@@ -246,7 +246,7 @@ def test_unknown_never_redispatches(sample):
     workspace, conversation_id, body = sample
     run = core.admit(workspace, conversation_id, "a", body, execution())
     with transaction() as db:
-        db.get(Run, run.id).deadline = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.get(Run, run.id).deadline = db.scalar(select(func.clock_timestamp())) - timedelta(seconds=1)
     core.finish(*finish_args(sample, run), "UNKNOWN")
     with pytest.raises(CoreConflict, match="retry_not_allowed"):
         core.retry(workspace, conversation_id, run.turn_id, run.id, "retry", execution())
@@ -260,7 +260,7 @@ def test_expiry_is_bounded_idempotent_and_not_socket_death(sample):
     run = core.admit(workspace, conversation_id, "a", body, execution())
     assert core.reconcile_expired(workspace, conversation_id).active.id == run.id
     with transaction() as db:
-        db.get(Run, run.id).deadline = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.get(Run, run.id).deadline = db.scalar(select(func.clock_timestamp())) - timedelta(seconds=1)
     assert core.read_run(workspace, conversation_id, "a").deadline_elapsed
     with pytest.raises(CoreConflict, match="deadline_elapsed"):
         finalize(sample, run)
@@ -479,7 +479,7 @@ def test_history_nonaccepted_runs_excluded(sample, status):
     run = core.admit(workspace, conversation_id, "noise", body, execution())
     if status == "INTERRUPTED":
         with transaction() as db:
-            db.get(Run, run.id).deadline = datetime.now(timezone.utc) - timedelta(seconds=1)
+            db.get(Run, run.id).deadline = db.scalar(select(func.clock_timestamp())) - timedelta(seconds=1)
         core.reconcile_expired(workspace, conversation_id)
     elif status != "ADMITTED":
         core.finish(*finish_args(sample, run), status)

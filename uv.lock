@@ -173,6 +173,7 @@ source = { editable = "." }
 dependencies = [
     { name = "alembic" },
     { name = "celery", extra = ["redis"] },
+    { name = "certifi" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "jieba" },
@@ -211,6 +212,7 @@ dev = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.20.0" },
     { name = "celery", extras = ["redis"], specifier = ">=5.5,<6" },
+    { name = "certifi" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "httpx", specifier = ">=0.27,<1" },
     { name = "huggingface-hub", marker = "extra == 'models'", specifier = ">=0.28,<2" },

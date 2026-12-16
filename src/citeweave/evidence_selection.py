@@ -148,6 +148,7 @@ def select_evidence(
     seed_limit=None,
     seed_anchor_limit=None,
     capacity_profile="legacy-v1",
+    ordinary_final_proxy=2048,
 ):
     boundary_mode = False
     # The explicit ordinary candidate allocates one more already-ranked seed
@@ -202,7 +203,18 @@ def select_evidence(
         else None
     )
     seed_character_limit = declaration["seed_character_limit"] if declaration else 3200
-    final_token_limit = declaration["final_token_proxy_limit"] if declaration else 2048
+    if ordinary_final_proxy not in (2048, 4096) or (
+        ordinary_final_proxy != 2048
+        and (
+            declaration
+            or not parent_expansion
+            or len(repository.snapshot.bindings) != 1
+            or degraded
+            or seed_limit is not None
+        )
+    ):
+        raise ValueError("ordinary_final_proxy_profile")
+    final_token_limit = declaration["final_token_proxy_limit"] if declaration else ordinary_final_proxy
     seed_token_limit = declaration["seed_token_proxy_limit"] if declaration else 1024
     seed_atom_limit = declaration["seed_atom_limit"] if declaration else 64
     serialized_limit = declaration["serialized_character_limit"] if declaration else 6400
@@ -329,7 +341,8 @@ def select_evidence(
             texts.append("\n".join(atoms[i].text for i in sorted_ids))
         counts = tokenizer.count(texts)
         return (
-            counts[0]["bge"] <= final_token_limit and (not seed or counts[1]["bge"] <= seed_token_limit),
+            counts[0]["bge"] <= (2048 if seed and not declaration else final_token_limit)
+            and (not seed or counts[1]["bge"] <= seed_token_limit),
             counts[0]["bge"],
             counts[1]["bge"] if seed else 0,
         )
@@ -851,14 +864,28 @@ def select_evidence(
         and parent_expansion
         and capacity_profile == "legacy-v1"
         and seed_limit is None
-        and snapshot.evidence_mode == "single"
+        and (
+            snapshot.evidence_mode == "single"
+            or (
+                settings().structural_source_corridor_sentence_completion == "seed-sentences"
+                and len(snapshot.bindings) == 1
+                and not settings().structural_ranked_paragraph_completion
+            )
+        )
         and not degraded
     ):
         if boundary_mode:
             raise ValueError("source_corridor_requires_original_seed_order")
         from citeweave.source_corridors import EXTRA_CHARACTERS, offers, physical
 
-        for offer in offers(ordered, children, seeds, atoms, base_ids=list(selected), seed_ids=seed_ids):
+        # A single authorized version may contain two conditions to compare.
+        # Preserve compare quotas and source coverage. No new ranked intervals.
+        intervals = (
+            offers(ordered, children, seeds, atoms, base_ids=list(selected), seed_ids=seed_ids)
+            if snapshot.evidence_mode == "single"
+            else ()
+        )
+        for offer in intervals:
             identity = offer["anchor_child_id"]
             child = children[identity]
             incoming = offer["original_member_ids"]
@@ -893,14 +920,49 @@ def select_evidence(
                 decisions.extend(lineage)
                 decisions.append(offer)
         if settings().structural_source_corridor_sentence_completion:
+            from citeweave.source_corridor_sentence import (
+                SEED_REVISION,
+                failed_seeds,
+                retains_order,
+                seed_offer,
+            )
             from citeweave.source_corridor_sentence import offer as sentence_offer
             from citeweave.source_corridors import REVISION as CORRIDOR_REVISION
 
             # Complete all original corridors first. A sentence tail must not
             # consume capacity that the retained profile used for another parent.
             corridors = [d for d in decisions if d.get("reason") == CORRIDOR_REVISION]
-            for corridor in corridors:
-                completion = sentence_offer(repository, corridor, list(selected))
+            mode = settings().structural_source_corridor_sentence_completion
+            single = mode in ("single-passage", "seed-sentences")
+
+            def completions():
+                for corridor in corridors:
+                    if single and (
+                        len(corridors) != 1
+                        or any(origins[k]["parent_id"] != corridor["parent_id"] for k in selected)
+                    ):
+                        continue
+                    display = ordered_ids(selected, origins) if single else list(selected)
+                    yield sentence_offer(repository, corridor, display, single_passage=single)
+                # A selected page can have no ranked corridor. After all normal
+                # groups have had a turn, try just the interrupted sentence.
+                if (
+                    mode == "seed-sentences"
+                    and len(snapshot.bindings) == 1
+                    and not corridors
+                    and fallback_paragraph_completion
+                    and not settings().structural_ranked_paragraph_completion
+                    and not settings().structural_fallback_markdown_page_opening
+                    and not fallback_labelled_branch_completion
+                ):
+                    rejected = failed_seeds(decisions)
+                    for key in seeds:
+                        if key in rejected:
+                            yield seed_offer(
+                                key, children[key], neighbors, atoms, ordered_ids(selected, origins)
+                            )
+
+            for completion in completions():
                 if completion is None:
                     continue
                 incoming = completion["original_member_ids"]
@@ -925,6 +987,13 @@ def select_evidence(
                         budget_before=before,
                         budget_after=after,
                     )
+                if single:
+                    shown = ordered_ids(proposal, proposed_origins)
+                    if completion["reason"] == SEED_REVISION:
+                        if not retains_order(shown, completion):
+                            continue
+                    elif shown != completion["base_evidence_ids"] + completion["added_evidence_ids"]:
+                        continue
                 if fits(proposal, proposed_origins)[0]:
                     selected, origins = proposal, proposed_origins
                     decisions.extend(lineage)

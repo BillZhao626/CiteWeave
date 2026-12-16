@@ -1,3 +1,24 @@
+.context-assembly,
+.context-changes {
+  margin-block: 16px;
+  border-left: 3px solid var(--cw-accent);
+  padding: 12px 16px;
+  background: var(--cw-soft);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.context-assembly summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.context-assembly small {
+  color: var(--cw-muted);
+}
+.context-query p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .context-page {
   padding: 28px 32px 40px;
   max-width: 2000px;

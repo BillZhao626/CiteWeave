@@ -74,6 +74,109 @@ def flat_outline(selection):
     )
 
 
+class LookupSearch(DurableDTO):
+    """A literal documentary suffix of a user request, not a new source of intent."""
+
+    reason: Literal["bound_lookup_search_v1"] = "bound_lookup_search_v1"
+    original_query: str
+    projected_query: str
+    start: int
+    symbols: tuple[str, ...]
+
+
+def lookup_search(decision):
+    """Keep the full rewrite for the Writer. Omit only a fully bound lookup for search."""
+    from citeweave.conversation_interpretation import NavigationInterpretationResult
+    from citeweave.independent_question import _DEPENDENT, _INTERROGATIVE, _SYMBOL
+    from citeweave.withdrawal_binding import IDENTIFIER, SEPARATE, mentions
+
+    if (
+        not isinstance(decision, NavigationInterpretationResult)
+        or decision.mode != "USE_REWRITE"
+        or decision.topic_relation != "continue"
+        or decision.ambiguities
+        or decision.delta.put
+        or decision.delta.deactivate
+        or not decision.bindings
+        or decision.lexical_hint
+        or not flat_outline(decision.navigation)
+        or len(decision.scope.version_ids) != 1
+        or any(f.kind != "constraint" or not f.source or not f.state_item_id for f in decision.facts)
+        or any(len(b.candidates) != 1 for b in decision.bindings)
+        or tuple(b.candidates[0] for b in decision.bindings) != decision.facts
+    ):
+        return None
+    q = decision.original_question
+    first, end, second = q.partition("?")
+    tail = second.lstrip(" \t")
+    # The first question has no independent technical anchor. The second
+    # has its own and no unaccounted sentence, action or competing reference.
+    if (
+        not end
+        or not first
+        or not tail.endswith("?")
+        or SEPARATE.search(first)
+        or SEPARATE.search(tail[:-1])
+        or _SYMBOL.search(first)
+        or re.search(r'["“”<>«»\n\r]', q)
+        or re.search(r"(?i)\b(?:and|or|I|me|us|ours|update|delete|replace|remove)\b", tail)
+        or not re.search(r"(?i)\b(?:I|we|our|my|saved|stored|now|current|currently)\b", first)
+        or not re.search(r"(?i)\b(?:what|which|when|where|who|how|is|are)\b", first)
+    ):
+        return None
+    symbols = tuple(dict.fromkeys(_SYMBOL.findall(tail)))
+    if not symbols or any(s.casefold() in f.value.casefold() for f in decision.facts for s in symbols):
+        return None
+    # Permit a local singular subject in a leading condition. A bare follow-up
+    # referring to an earlier setting cannot be routed on the strength of a symbol.
+    condition = re.fullmatch(r"(?i:if (?:a|an) [a-z]+ )([^,]+),\s*(.+)", tail)
+    if condition:
+        if not _SYMBOL.search(condition[1]) or _DEPENDENT.search(condition[1]):
+            return None
+        consequent = re.sub(
+            r"(?i)\b(should|does|must|can|will|would|could) it (?=[a-z]+\b)", r"\1 ", condition[2], count=1
+        )
+        if not _INTERROGATIVE.match(consequent) or _DEPENDENT.search(consequent):
+            return None
+    elif not _INTERROGATIVE.match(tail) or _DEPENDENT.search(tail):
+        return None
+    # A leading object may be inside the first quote or separate from it.
+    # In either case every already-bound value must itself name that object.
+    # Never consume an extra qualifier, partial identifier or different owner.
+    prefix = re.match(rf"(?i:for) ({IDENTIFIER}),[ \t]+", first)
+    if prefix:
+        owner = prefix[1]
+        if not owner[0].isupper() or any(
+            list(mentions(f.value)).count(owner.casefold()) != 1 for f in decision.facts
+        ):
+            return None
+    elif re.match(r"(?i:for)\b", first):
+        return None
+    ordered = sorted(decision.bindings, key=lambda b: b.mention.start)
+    cursor = prefix.end() if prefix and ordered[0].mention.start == prefix.end() else 0
+    for i, b in enumerate(ordered):
+        span = b.mention
+        gap = q[cursor : span.start].strip()
+        if (
+            span.start < cursor
+            or span.end > len(first) + 1
+            or span.end <= span.start
+            or re.search(r"(?i)\b(?:and|or)\b", q[span.start : span.end])
+            or (not i and gap)
+            or (i and gap.casefold() not in {",", "and", ", and"})
+        ):
+            return None
+        cursor = span.end
+    if cursor < len(first):
+        return None
+    return LookupSearch(
+        original_query=decision.selected_query,
+        projected_query=tail,
+        start=len(q) - len(tail),
+        symbols=symbols,
+    )
+
+
 def actual_retrieval_query(decision, pack, *, snapshot=None):
     from citeweave.conversation_interpretation import NavigationInterpretationResult
     from citeweave.navigation_contract import NavigationSelection
@@ -84,6 +187,31 @@ def actual_retrieval_query(decision, pack, *, snapshot=None):
     lexical = [d for d in pack.decisions if d.get("reason") == "lexical_query_plan_v1"]
     projected = [d for d in pack.decisions if d.get("reason") == "retired_topic_search_v1"]
     aliases = [d for d in pack.decisions if d.get("reason") == "source-option-aliases-v1"]
+    lookups = [d for d in pack.decisions if d.get("reason") == "bound_lookup_search_v1"]
+    if lookups:
+        proved = lookup_search(decision)
+        if (
+            proved is None
+            or lookups != [proved.model_dump(mode="json")]
+            or type(lookups[0].get("start")) is not int
+            or aliases
+            or projected
+            or routes
+            or unavailable
+            or native
+            or lexical
+            or snapshot is None
+        ):
+            raise CoreConflict("lookup_search_identity")
+        catalogue = decision.navigation.catalogue
+        if (
+            catalogue.scope != decision.scope
+            or str(catalogue.workspace_id) != snapshot.workspace_id
+            or str(catalogue.scope.kb_id) != snapshot.kb_id
+            or catalogue.bindings != tuple(snapshot.bindings)
+        ):
+            raise CoreConflict("lookup_search_scope")
+        return proved.projected_query
     if aliases:
         from citeweave.source_option_aliases import option_alias_receipt
 

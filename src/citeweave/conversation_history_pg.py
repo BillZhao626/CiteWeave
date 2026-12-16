@@ -144,9 +144,8 @@ HISTORY_SQL = _HISTORY_CTES + ", chosen_seeds AS (SELECT id, origin FROM seeds)"
 
 # One optional lookup over the same admitted corpus. A hit is a user-question
 # match, and only a complete, scoped group can become an Interpreter candidate.
-LEXICAL_SQL = (
-    _HISTORY_CTES
-    + r"""
+_LEXICAL_MATCHES = (
+    r"""
 , query_terms AS (SELECT tsvector_to_array(to_tsvector('english', :question)) AS terms),
 occupied AS (SELECT DISTINCT g.gid FROM seeds s JOIN group_map g ON g.root=s.id),
 eligible AS (
@@ -170,6 +169,45 @@ eligible AS (
 )
 """
     + _HISTORY_PAYLOAD
+)
+
+
+LEXICAL_SQL = _HISTORY_CTES + _LEXICAL_MATCHES
+
+# A topic shift is represented by an item-specific correction edge. Its
+# original group may still contain a restorable binding. Never reopen an
+# explicitly corrected item, substitute a different owner, or weaken group
+# closure, scope, result count, lexical overlap or source checks.
+_RETIRED_GROUPS = r"""
+, last_items AS (
+ SELECT DISTINCT ON (s->'item'->>'kind', s->'item'->>'key') s
+ FROM corpus c CROSS JOIN LATERAL jsonb_array_elements(c.entries) WITH ORDINALITY AS item(s,n)
+ WHERE c.id=:head AND s->'item'->>'kind' IN ('entity','constraint')
+ ORDER BY s->'item'->>'kind', s->'item'->>'key', n DESC
+), retired AS (
+ SELECT DISTINCT c.id FROM last_items i
+ JOIN corpus c ON c.id::text=i.s->'introduced_by'->>'acceptance_id'
+ JOIN corpus d ON d.id::text=i.s->'changed_by'->>'acceptance_id'
+ JOIN cw5_acceptances a ON a.id=d.id
+ WHERE i.s->>'change'='deactivated' AND NOT (i.s->>'active')::boolean
+   AND a.state->'delta'->>'topic_relation' IN ('shift','return')
+   AND i.s->'scope'->>'kb_id'=:kb AND i.s->'scope'->'version_ids' <@ CAST(:versions AS jsonb)
+   AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.target=c.id AND e.kind='correction' AND e.source<>d.id)
+   AND EXISTS (
+     SELECT 1 FROM jsonb_array_elements(d.relations) rel
+     WHERE rel->>'kind'='correction' AND rel->'target'=i.s->'introduced_by'
+       AND rel->'state_item_ids' @> jsonb_build_array(i.s->'item'->>'id'))
+   AND NOT EXISTS (
+     SELECT 1 FROM jsonb_array_elements(a.state->'delta'->'put') v
+     WHERE jsonb_array_length(v->'replaces')>0)
+), discoverable AS (
+ SELECT id, fence FROM active UNION SELECT c.id,c.fence FROM corpus c JOIN retired r ON r.id=c.id
+)
+"""
+RETURN_LEXICAL_SQL = (
+    _HISTORY_CTES
+    + _RETIRED_GROUPS
+    + _LEXICAL_MATCHES.replace("FROM active c JOIN group_map", "FROM discoverable c JOIN group_map")
 )
 
 
@@ -317,8 +355,15 @@ def _read_local_history(workspace, conversation_id, query, counter, permit, cand
         payload_bytes = result.bytes if result.body else 0
         optional_cutoff = False
         if production and candidate_mode and lexical_recall and query.expected_head and not limits:
+            from citeweave.settings import settings
+
+            cfg = settings()
+            reopen = (
+                cfg.turn_memory == "lifecycle-v4"
+                and cfg.interpretation_state_use_profile == "exclusive-return-v2"
+            )
             additional = db.execute(
-                text(LEXICAL_SQL),
+                text(RETURN_LEXICAL_SQL if reopen else LEXICAL_SQL),
                 params
                 | dict(
                     question=request.question,

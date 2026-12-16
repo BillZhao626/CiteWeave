@@ -84,7 +84,7 @@ class DocumentaryTrace(DurableDTO):
     original_question: str
     proposed_rewrite: str | None
     selected_query: str
-    interpretation_mode: Literal["USE_ORIGINAL", "USE_REWRITE"]
+    interpretation_mode: Literal["USE_ORIGINAL", "USE_REWRITE", "CLARIFY_AND_ANSWER"]
     interpretation_identity: str
     history_sources: tuple[SourceRef, ...]
     state_item_ids: tuple[UUID, ...]
@@ -104,6 +104,7 @@ class DocumentaryResult(DurableDTO):
     snapshot: StructuralSnapshot
     evidence_pack: EvidencePack
     trace: DocumentaryTrace
+    pending_clarification: str | None = Field(default=None, min_length=1, exclude_if=lambda v: v is None)
 
 
 class ResolvedSignals(DurableDTO):
@@ -199,6 +200,7 @@ class ConversationView(DurableDTO):
     id: UUID
     head: Acceptance | None
     active: RunView | None
+    review_unpublished_run_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Readback(DurableDTO):

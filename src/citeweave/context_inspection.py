@@ -62,6 +62,71 @@ class ContextStateEntry(StateEntry):
     scope: ContextInputScope
 
 
+class ContextChange(DurableDTO):
+    operation: Literal["remember", "replace", "restore", "withdraw"]
+    key: str
+    current: str | None = None
+
+
+class AssemblyObservation(DurableDTO):
+    """Allowlisted counts and identities only. No source bodies or system prompts."""
+
+    interpreted_query: str
+    separated_lookup: bool
+    seed_rows: int
+    total_rows: int
+    serialized_chars: int
+    proxy_tokens: int
+    added_sentence_labels: tuple[str, ...]
+    expansion_limit_hits: int
+    continuation_limit_hits: int
+    changes: tuple[ContextChange, ...]
+
+
+def assembly_observation(accepted, trace, decision, context):
+    from citeweave.conversation_contract import DocumentaryResult, WorkingState
+    from citeweave.retrieval_planning import actual_retrieval_query
+    from citeweave.source_corridor_sentence import REVISION, SEED_REVISION
+    from citeweave.turn_memory import changes_for
+
+    if (
+        accepted.run_id != trace.run_id
+        or accepted.id != trace.acceptance_id
+        or accepted.conversation_id != trace.conversation_id
+        or accepted.turn_id != trace.turn_id
+        or not isinstance(accepted.result, DocumentaryResult)
+        or not isinstance(accepted.state, WorkingState)
+        or accepted.state.delta != decision.delta
+    ):
+        raise ValueError("context_publication_binding")
+    pack = accepted.result.evidence_pack
+    if (
+        fingerprint(pack.model_dump(mode="json")) != trace.evidence_pack_identity
+        or actual_retrieval_query(decision, pack, snapshot=accepted.result.snapshot) != trace.selected_query
+    ):
+        raise ValueError("context_evidence_binding")
+    reasons = [d.get("reason") for d in pack.decisions]
+    added = {
+        eid
+        for d in pack.decisions
+        if d.get("reason") in (REVISION, SEED_REVISION)
+        for eid in d["added_evidence_ids"]
+    }
+    return AssemblyObservation(
+        interpreted_query=decision.selected_query,
+        separated_lookup="bound_lookup_search_v1" in reasons,
+        seed_rows=sum(s.origin == "seed" for s in pack.spans),
+        total_rows=len(pack.spans),
+        serialized_chars=pack.serialized_chars,
+        proxy_tokens=pack.serialized_tokens,
+        added_sentence_labels=tuple(s.label for s in pack.spans if s.evidence_id in added),
+        expansion_limit_hits=reasons.count("expansion_budget"),
+        continuation_limit_hits=reasons.count("continuation_pack_budget")
+        + reasons.count("continuation_addition_budget"),
+        changes=tuple(ContextChange(**v) for v in changes_for(context, decision)),
+    )
+
+
 class ContextObservation(DurableDTO):
     revision: Literal["context-observation-v1"] = "context-observation-v1"
     run_id: UUID
@@ -78,6 +143,7 @@ class ContextObservation(DurableDTO):
     dependency: Literal["none", "required", "unresolved"] | None = None
     candidate_input_identity: str | None = None
     interpretation_identity: str | None = None
+    assembly: AssemblyObservation | None = None
 
 
 def _source_reader(workspace, conversation_id):
@@ -96,7 +162,9 @@ def _source_reader(workspace, conversation_id):
     return read
 
 
-def verified_projection(value: ConversationRunInspection, receipt: dict, read_source) -> ContextObservation:
+def verified_projection(
+    value: ConversationRunInspection, receipt: dict, read_source, *, accepted=None
+) -> ContextObservation:
     trace = value.trace
     if trace.metadata_availability != "documentary_bundle":
         raise ValueError("context_documentary_binding_unavailable")
@@ -200,10 +268,23 @@ def verified_projection(value: ConversationRunInspection, receipt: dict, read_so
         else decode_format(wire.model_dump_json(exclude={"relevant_sources"}), context)
     )
     decision = interpret(context, draft=draft)
+    if trace.interpretation_mode == "CLARIFY_AND_ANSWER":
+        from citeweave.independent_question import independent_document
+        from citeweave.turn_memory import clarification_sources
+
+        mixed = independent_document(context, draft, decision, clarification_sources(context, decision))
+        if (
+            mixed is None
+            or value.run.accepted is None
+            or getattr(value.run.accepted.result, "pending_clarification", None) != mixed.control_result.text
+        ):
+            raise ValueError("context_independent_document_conflict")
+        decision = mixed
     history, state = intent_context(context, decision)
     if (
-        fingerprint(decision.model_dump(mode="json")) != trace.interpretation_identity
-        or decision.selected_query != trace.selected_query
+        decision.mode != trace.interpretation_mode
+        or fingerprint(decision.model_dump(mode="json")) != trace.interpretation_identity
+        or (accepted is None and decision.selected_query != trace.selected_query)
         or tuple(s.source for s in history) != trace.history_sources
         or tuple(s.item.id for s in state) != trace.input_state_item_ids
     ):
@@ -211,6 +292,7 @@ def verified_projection(value: ConversationRunInspection, receipt: dict, read_so
     return ContextObservation(
         run_id=trace.run_id,
         availability="VERIFIED_LOCAL_RECEIPT",
+        assembly=assembly_observation(accepted, trace, decision, context) if accepted else None,
         candidates=tuple(
             ContextSource(
                 source=s.ref,
@@ -260,7 +342,8 @@ def verify_provider_binding(receipt: dict, phase):
 
 def observe_context(workspace, conversation_id: UUID, run_id: UUID) -> ContextObservation:
     # Authorize immutable versions before touching the optional local receipt.
-    value = inspection_view(core.read_run_id(workspace, conversation_id, run_id))
+    durable = core.read_run_id(workspace, conversation_id, run_id)
+    value = inspection_view(durable)
     path = ROOT / ".runtime/interpretation-context" / str(run_id) / "receipt.json"
     if not path.exists():
         return ContextObservation(run_id=run_id, availability="NOT_RECORDED")
@@ -282,7 +365,9 @@ def observe_context(workspace, conversation_id: UUID, run_id: UUID) -> ContextOb
                 )
             ).one_or_none()
         verify_provider_binding(receipt, phase)
-        return verified_projection(value, receipt, _source_reader(workspace, conversation_id))
+        return verified_projection(
+            value, receipt, _source_reader(workspace, conversation_id), accepted=durable.accepted
+        )
     except (OSError, ValueError, KeyError, IndexError, TypeError, HTTPException):
         # Explicit unavailable observation, no raw body or inferred replacement.
         return ContextObservation(run_id=run_id, availability="UNVERIFIABLE")

@@ -151,10 +151,15 @@ def test_redaction_in_actual_failed_pytest_xml_and_console(tmp_path):
             "-m",
             "pytest",
             "-q",
-            str(tmp_path),
+            # A sibling under a shared system temp directory can disappear
+            # during discovery. Treat the synthetic failure as its own suite.
+            "--rootdir=.",
+            "--confcutdir=.",
+            "test_deliberate.py",
             "--log-cli-level=ERROR",
             "--junitxml=" + str(xml),
         ],
+        cwd=tmp_path,
         env=env,
         capture_output=True,
         timeout=30,

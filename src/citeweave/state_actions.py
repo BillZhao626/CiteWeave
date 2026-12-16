@@ -98,7 +98,9 @@ def _binding_conflicts(fact, entry):
     return origin.type == "current" or origin.source == entry.introduced_by
 
 
-def materialize_state_actions(raw, *, context, payload, enabled=False, original_raw=None, audit=None):
+def materialize_state_actions(
+    raw, *, context, payload, enabled=False, original_raw=None, audit=None, bind_reads=False
+):
     """Resolve offered identities before declared-fact writes and core decoding.
 
     Run after optional fact-ID expansion so legacy alias conflicts are visible.
@@ -220,6 +222,7 @@ def materialize_state_actions(raw, *, context, payload, enabled=False, original_
         if len(entries) != len(payload.working_state):
             raise CoreConflict("interpretation_state_actions_projection")
         sources = {s.source for g in payload.groups for s in g.sources}
+        spans = []
         for action in actions:
             entry = entries.get(action.item_id)
             if (
@@ -230,7 +233,9 @@ def materialize_state_actions(raw, *, context, payload, enabled=False, original_
                 or not within(entry.scope, context.request.scope)
             ):
                 raise CoreConflict("interpretation_state_actions_unavailable")
-            quote_span(context.request.question, action.mention.quote, action.mention.occurrence)
+            spans.append(
+                quote_span(context.request.question, action.mention.quote, action.mention.occurrence)
+            )
         withdrawn = correction_ids | {a.item_id for a in actions if a.action == "withdraw"}
         if any(
             _binding_conflicts(fact, entries[item_id])
@@ -261,6 +266,22 @@ def materialize_state_actions(raw, *, context, payload, enabled=False, original_
                         ),
                     )
                 )
+        if (
+            bind_reads
+            and len(actions) == len(retained)
+            and value.get("topic_relation") == "continue"
+            and value.get("dependency") == "required"
+            and all(value.get(k) == [] for k in ("facts", "references", "put", "corrections", "ambiguities"))
+        ):
+            # Preserve the proven current mentions through decode_format.
+            # The same unambiguous facts are consumed once, in declaration order.
+            spans.sort(key=lambda m: m.start)
+            if all(a.end <= b.start for a, b in zip(spans, spans[1:])):
+                value["references"] = [
+                    dict(mention=a.mention.model_dump(mode="json"), candidates=[f])
+                    for a, f in zip(actions, retained, strict=True)
+                ]
+                retained = []
         value["facts"] = [*facts, *retained]
         value["corrections"] = materialized_corrections
         del value["state_actions"]

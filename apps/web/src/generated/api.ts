@@ -1217,6 +1217,32 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * AssemblyObservation
+         * @description Allowlisted counts and identities only. No source bodies or system prompts.
+         */
+        AssemblyObservation: {
+            /** Interpreted Query */
+            interpreted_query: string;
+            /** Separated Lookup */
+            separated_lookup: boolean;
+            /** Seed Rows */
+            seed_rows: number;
+            /** Total Rows */
+            total_rows: number;
+            /** Serialized Chars */
+            serialized_chars: number;
+            /** Proxy Tokens */
+            proxy_tokens: number;
+            /** Added Sentence Labels */
+            added_sentence_labels: string[];
+            /** Expansion Limit Hits */
+            expansion_limit_hits: number;
+            /** Continuation Limit Hits */
+            continuation_limit_hits: number;
+            /** Changes */
+            changes: components["schemas"]["ContextChange"][];
+        };
         /** Box */
         Box: {
             /** Page Index */
@@ -1613,6 +1639,18 @@ export interface components {
              */
             basis: "LEGACY" | "CONTROLLED_RETRIEVAL";
         };
+        /** ContextChange */
+        ContextChange: {
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "remember" | "replace" | "restore" | "withdraw";
+            /** Key */
+            key: string;
+            /** Current */
+            current?: string | null;
+        };
         /**
          * ContextInputScope
          * @description Keep the existing public documentary Scope schema name stable.
@@ -1666,6 +1704,7 @@ export interface components {
             candidate_input_identity?: string | null;
             /** Interpretation Identity */
             interpretation_identity?: string | null;
+            assembly?: components["schemas"]["AssemblyObservation"] | null;
         };
         /** ContextSource */
         ContextSource: {
@@ -1834,7 +1873,7 @@ export interface components {
              */
             metadata_availability: "documentary_bundle" | "control_bundle" | "no_accepted_bundle";
             /** Interpretation Mode */
-            interpretation_mode?: ("USE_ORIGINAL" | "USE_REWRITE") | null;
+            interpretation_mode?: ("USE_ORIGINAL" | "USE_REWRITE" | "CLARIFY_AND_ANSWER") | null;
             /** Interpretation Identity */
             interpretation_identity?: string | null;
             /** Selected Query */
@@ -2087,6 +2126,8 @@ export interface components {
              * @enum {string}
              */
             kind: "documentary_answer";
+            /** Pending Clarification */
+            pending_clarification?: string | null;
             /** Text */
             text: string;
             /** Citations */
@@ -2558,6 +2599,8 @@ export interface components {
              * @enum {string}
              */
             kind: "evidence_insufficient";
+            /** Pending Clarification */
+            pending_clarification?: string | null;
             /** Text */
             text: string;
         };
@@ -3269,6 +3312,8 @@ export interface components {
             active_turn_id: string | null;
             /** Active Run Id */
             active_run_id: string | null;
+            /** Review Unpublished Run Id */
+            review_unpublished_run_id?: string | null;
         };
         /** PublicRun */
         PublicRun: {
@@ -6245,6 +6290,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                "Reviewed-Unpublished-Run"?: string | null;
                 "idempotency-key": string;
             };
             path: {

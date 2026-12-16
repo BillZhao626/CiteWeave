@@ -42,7 +42,7 @@ class StructuralEvidenceRetriever:
 
         return read_published_location(db, workspace, scope, catalogue, alias, read_scope=read_scope)
 
-    def retrieve(self, workspace, scope, query, *, lexical_hint=None, navigation=None):
+    def retrieve(self, workspace, scope, query, *, lexical_hint=None, navigation=None, lookup=None):
         from citeweave.conversations import _scope
 
         # Preserve the existing query admission length/token contracts.
@@ -89,18 +89,31 @@ class StructuralEvidenceRetriever:
             advisory, navigation = navigation, None
             actual_query, plan = query, None
         projection = None
-        if settings().structural_retired_topic_projection and plan is None and flat_outline(navigation):
+        if lookup is not None:
+            from citeweave.retrieval_planning import LookupSearch
+
+            if (
+                not isinstance(lookup, LookupSearch)
+                or settings().turn_lookup_evidence != "document"
+                or lookup.original_query != query
+                or plan is not None
+                or lexical_hint
+                or not flat_outline(navigation)
+            ):
+                raise CoreConflict("lookup_search_unavailable")
+            projection = lookup
+        elif settings().structural_retired_topic_projection and plan is None and flat_outline(navigation):
             projection = retired_topic_search(query)
-            if projection is not None:
-                catalogue = navigation.catalogue
-                if (
-                    catalogue.scope != scope
-                    or str(catalogue.workspace_id) != snapshot.workspace_id
-                    or catalogue.bindings != tuple(snapshot.bindings)
-                ):
-                    raise CoreConflict("retired_topic_search_identity")
-                actual_query = projection.projected_query
-                snapshot = snapshot.model_copy(update={"query_tokens": self.model.query_tokens(actual_query)})
+        if projection is not None:
+            catalogue = navigation.catalogue
+            if (
+                catalogue.scope != scope
+                or str(catalogue.workspace_id) != snapshot.workspace_id
+                or catalogue.bindings != tuple(snapshot.bindings)
+            ):
+                raise CoreConflict("lookup_search_scope" if lookup else "retired_topic_search_identity")
+            actual_query = projection.projected_query
+            snapshot = snapshot.model_copy(update={"query_tokens": self.model.query_tokens(actual_query)})
         retriever: StructuralRetriever | NavigationRetriever
         if navigation is not None and navigation.routes:
             if not settings().structural_navigation_query:
@@ -150,6 +163,15 @@ class StructuralEvidenceRetriever:
                 )
             else:
                 retriever = StructuralRetriever(snapshot, model=self.model, branch_query=self.branch_query)
+                if (
+                    (
+                        settings().structural_passage_selection != "off"
+                        or settings().structural_passage_budget != "legacy-v1"
+                    )
+                    and projection is None
+                    and advisory is None
+                ):
+                    retriever.passage_question = query
         try:
             chunks, _ = retriever.retrieve(actual_query, [str(v) for v in scope.version_ids])
         except NavigationCapacityUnavailable as exc:
@@ -274,6 +296,9 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     additional_children = (
         dependencies[0]["acquisition"]["dependency_child_ids"] if len(dependencies) == 1 else []
     )
+    from citeweave.passage_operands import admit_operand_anchor
+    from citeweave.passage_related import admit_clock_anchor
+
     base_anchors = (
         dependencies[0]["base"]["seed_child_ids"]
         if len(dependencies) == 1
@@ -316,6 +341,13 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
         or result.evidence_pack.seed_child_ids != list(dict.fromkeys(base_anchors + additional_children))
         or (
             len(base_anchors) > 6
+            and not (
+                not (layout or extension or ranked_contexts or dependencies)
+                and (
+                    admit_clock_anchor(result.evidence_pack, settings())
+                    or admit_operand_anchor(result.evidence_pack, settings())
+                )
+            )
             and not any(
                 d.get("reason") == "navigation_unique_anchor_selection_v1"
                 and d.get("actual_anchor_limit") == anchor_limit
@@ -376,6 +408,14 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     # Verify lineage against the same immutable artifact, without selecting or
     # reranking again. Pack contents cannot point to an unrelated frozen span.
     children = repository.children(set(result.evidence_pack.seed_child_ids))
+    from citeweave.passage_evidence import verify as verify_passages
+    from citeweave.retained_passages import verify as verify_retained
+
+    try:
+        verify_retained(repository, result.evidence_pack, decision.selected_query, settings())
+        verify_passages(repository, children, result.evidence_pack, decision.selected_query, settings())
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_passage_identity_conflict") from None
     from citeweave.ranked_paragraph_context import MAX_ADMISSIONS
     from citeweave.ranked_paragraph_context import REVISION as PARAGRAPH_REVISION
     from citeweave.ranked_paragraph_context import verify as verify_ranked_paragraph
@@ -413,6 +453,12 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
             raise CoreConflict("documentary_source_corridor_conflict") from None
     from citeweave.source_corridor_sentence import REVISION as SENTENCE_REVISION
     from citeweave.source_corridor_sentence import verify as verify_sentence
+    from citeweave.source_corridor_sentence import verify_seeds
+
+    try:
+        verify_seeds(repository, result.evidence_pack, children)
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_seed_sentence_source") from None
 
     completions = [d for d in result.evidence_pack.decisions if d.get("reason") == SENTENCE_REVISION]
     if completions:
@@ -424,8 +470,14 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
         ):
             raise CoreConflict("documentary_source_corridor_sentence_not_enabled")
         try:
+            single = settings().structural_source_corridor_sentence_completion in (
+                "single-passage",
+                "seed-sentences",
+            )
+            if single and (len(corridors) != 1 or len(completions) != 1):
+                raise ValueError("source_corridor_sentence_count")
             for receipt in completions:
-                verify_sentence(repository, result.evidence_pack, receipt)
+                verify_sentence(repository, result.evidence_pack, receipt, single_passage=single)
         except (KeyError, TypeError, ValueError):
             raise CoreConflict("documentary_source_corridor_sentence_conflict") from None
     from citeweave.ranked_boundary import REVISION as BOUNDARY_PRIORITY

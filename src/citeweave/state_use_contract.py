@@ -97,13 +97,32 @@ def decode(raw, *, payload, audit, context=None):
 
     restoration = settings().interpretation_state_use_profile == "exclusive-return-v2"
     restorables = {}
+    withheld = []
     if restoration:
         from citeweave.state_restoration import RestorationUse, restoration_candidates
 
         if context is None:
             raise CoreConflict("state_restoration_context_required")
-        restorables = restoration_candidates(context, payload)
+        restorables = restoration_candidates(context, payload, withheld=withheld)
     value = json.loads(raw, object_pairs_hook=_unique_object)
+    if withheld and (
+        not isinstance(value, dict)
+        or value.get("dependency") != "unresolved"
+        or not value.get("ambiguities")
+        or any(
+            value.get(k)
+            for k in ("facts", "put", "state_uses", "references", "relevant_sources", "corrections")
+        )
+    ):
+        raise CoreConflict("state_return_unproven_revision")
+    if restoration and (settings().turn_memory != "off" or settings().turn_empty_roles):
+        from citeweave.turn_memory import independent_empty
+
+        independent_empty(value, context, payload, audit, allow_writes=settings().turn_memory != "off")
+        if settings().turn_memory == "lifecycle-v4" and isinstance(value, dict):
+            from citeweave.turn_memory import disambiguate_owners
+
+            disambiguate_owners(value, context, payload, audit)
     if (
         not isinstance(value, dict)
         or "state_actions" in value
@@ -163,6 +182,28 @@ def decode(raw, *, payload, audit, context=None):
             )
         ):
             raise CoreConflict("state_use_direct_state_fact_forbidden")
+    if restoration and settings().turn_replacement_binding and any(u.use == "replace_target" for u in uses):
+        from citeweave.replacement_binding import bind
+
+        uses = bind(value, uses, context, payload, entries, audit)
+    if restoration and settings().turn_memory != "off":
+        from citeweave.turn_memory import link_existing
+
+        link_existing(
+            value,
+            uses,
+            context,
+            payload,
+            audit,
+            same_mention=settings().turn_memory == "lifecycle-v4",
+            correction_link=settings().turn_recent_correction,
+            same_predicate=settings().turn_same_predicate and settings().turn_memory == "lifecycle-v4",
+            binary=settings().turn_binary_reference and settings().turn_memory == "lifecycle-v4",
+        )
+    if restoration and settings().turn_memory == "lifecycle-v4":
+        from citeweave.turn_memory import withdraw_and_switch
+
+        withdraw_and_switch(value, uses, context, payload, audit)
     actions = []
     for use in uses:
         if use.use == "restore_value":

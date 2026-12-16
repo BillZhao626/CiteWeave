@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Citation, Doc } from "./api";
 import { Button } from "./components/ui/button";
 import { ResearchAnswer } from "./research-answer";
@@ -6,6 +6,7 @@ import { EvidenceDrawer } from "./evidence-drawer";
 import { PdfEvidence } from "./pdf-evidence";
 import {
   ConversationSession,
+  editableQuestion,
   type ConversationTrace,
   type PublicRun,
 } from "./conversation-session";
@@ -42,11 +43,20 @@ export function AcceptedAnswer({
         <p className="muted">可以在下方直接补充说明。</p>
       </div>
     );
+  const pending = result.pending_clarification ? (
+    <aside className="pending-setting" aria-label="待确认的会话设置">
+      <strong>会话设置待确认</strong>
+      <p>{result.pending_clarification}</p>
+    </aside>
+  ) : null;
   if (result.kind === "evidence_insufficient")
     return (
       <div>
         <strong>当前授权证据不足</strong>
-        <p className="answer-text">{result.text}</p>
+        <div className="answer-text">
+          {pending}
+          {result.text}
+        </div>
         <p className="muted">此结果没有可作为支持的文档引用。</p>
       </div>
     );
@@ -54,6 +64,7 @@ export function AcceptedAnswer({
     <div>
       <strong className="sr-only">文档答案</strong>
       <div className="answer-text">
+        {pending}
         <ResearchAnswer
           text={result.text}
           citations={result.citations}
@@ -375,7 +386,19 @@ export function ConversationPanel({
       }),
   );
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
-  const [question, setQuestion] = useState(initialQuestion);
+  const [draft, setDraft] = useState(initialQuestion);
+  const [revision, setRevision] = useState<{ run: string; text: string }>();
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const [reviewed, setReviewed] = useState<string | undefined>();
+  const review = state.conversation?.review_unpublished_run_id ?? undefined;
+  const original = editableQuestion(state, kbId);
+  const editing = original && revision?.run === review && revision;
+  // An edited question is a separate, short-lived draft. If its trace ceases
+  // to be visible it must not become the next conversation's question.
+  if (revision && !editing) setRevision(undefined);
+  const question = editing ? editing.text : draft;
+  const unchanged = !!editing && editing.text.trim() === original?.trim();
+  const needsReview = review !== undefined && reviewed !== review;
   const [existingConversation, setExistingConversation] = useState("");
   const [existingRuns, setExistingRuns] = useState("");
   const [focusedRunId, setFocusedRunId] = useState<string | null>(null);
@@ -434,17 +457,24 @@ export function ConversationPanel({
     !state.versions.length ||
     !!missing.length;
   const send = async () => {
-    if (disabled || !question.trim()) return;
+    if (disabled || needsReview || unchanged || !question.trim()) return;
     const submitted = question;
     onSelect(null);
     setFocusedRunId(null);
     setView("answer");
-    await session.submit(submitted, {
-      kb_id: kbId,
-      version_ids: state.versions,
-    });
-    if (session.getSnapshot().pending || !session.getSnapshot().notice)
-      setQuestion("");
+    setReviewed(undefined);
+    await session.submit(
+      submitted,
+      {
+        kb_id: kbId,
+        version_ids: state.versions,
+      },
+      review,
+    );
+    if (session.getSnapshot().pending || !session.getSnapshot().notice) {
+      setRevision(undefined);
+      setDraft("");
+    }
   };
   return (
     <>
@@ -584,7 +614,8 @@ export function ConversationPanel({
                     }
                     onClick={() => {
                       onSelect(null);
-                      setQuestion("");
+                      setDraft("");
+                      setRevision(undefined);
                       setFocusedRunId(null);
                       setView("answer");
                       void session.start(true);
@@ -805,14 +836,56 @@ export function ConversationPanel({
               void send();
             }}
           >
+            {review && !state.pending && (
+              <div className="unpublished-review" key={review}>
+                <p role="status">
+                  上一轮没有发布，更改未保存。
+                  {editing
+                    ? "请改好原问题，再确认发送。"
+                    : "如需更改，请在下方写明。"}
+                  {original && review && (
+                    <button
+                      type="button"
+                      className="text-button"
+                      disabled={disabled || !!draft}
+                      onClick={() => {
+                        setReviewed(undefined);
+                        setRevision(
+                          editing ? undefined : { run: review, text: original },
+                        );
+                        composer.current?.focus();
+                      }}
+                    >
+                      {editing ? "取消编辑" : "编辑上一问"}
+                    </button>
+                  )}
+                </p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!needsReview}
+                    disabled={state.busy}
+                    onChange={(event) =>
+                      setReviewed(event.target.checked ? review : undefined)
+                    }
+                  />
+                  本次提问沿用最后一次成功提交的会话状态
+                </label>
+              </div>
+            )}
             <label className="sr-only" htmlFor="conversation-question">
               下一条问题或澄清回复
             </label>
             <textarea
               id="conversation-question"
-              rows={1}
+              ref={composer}
+              rows={editing ? 3 : 1}
               value={question}
-              onChange={(event) => setQuestion(event.target.value)}
+              onChange={(event) => {
+                if (editing)
+                  setRevision({ ...editing, text: event.target.value });
+                else setDraft(event.target.value);
+              }}
               disabled={disabled}
               placeholder="继续提问…（Ctrl+Enter 发送）"
               onKeyDown={(event) => {
@@ -831,7 +904,9 @@ export function ConversationPanel({
               <Button
                 type="submit"
                 aria-label="发送会话问题"
-                disabled={disabled || !question.trim()}
+                disabled={
+                  disabled || needsReview || unchanged || !question.trim()
+                }
               >
                 发送
               </Button>

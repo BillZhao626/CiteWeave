@@ -93,6 +93,7 @@ def observation(*, with_state=False, with_noise=False, navigation=False):
         conversation_id=UUID(int=999),
         turn_id=context.turn_id,
         run_id=uuid4(),
+        interpretation_mode=decision.mode,
         interpretation_identity=fingerprint(decision.model_dump(mode="json")),
         selected_query=decision.selected_query,
         history_sources=tuple(s.source for s in history),
@@ -109,6 +110,18 @@ def observation(*, with_state=False, with_noise=False, navigation=False):
         )
 
     return SimpleNamespace(trace=trace), receipt, read
+
+
+@pytest.mark.parametrize("mode", ["CLARIFY_AND_ANSWER", "USE_ORIGINAL", None])
+def test_observation_rejects_wrong_delivery_mode(monkeypatch, mode):
+    monkeypatch.setattr(settings(), "interpretation_contract", "relevance-v10")
+    value, receipt, read = observation(navigation=True)
+    assert value.trace.interpretation_mode != mode
+    value.trace.interpretation_mode = mode
+    with pytest.raises(
+        ValueError, match="context_(independent_document_conflict|accepted_interpretation_binding)"
+    ):
+        verified_projection(value, receipt, read)
 
 
 def test_navigation_observation_binds_provider_declaration_and_applied_draft(monkeypatch):

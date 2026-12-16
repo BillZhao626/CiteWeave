@@ -247,9 +247,16 @@ class RuntimeCalls:
         if purpose == "generation" and getattr(self.policy, "generation_reasoning_effort", None) is not None:
             if self.local_backend is not None:
                 raise CoreConflict("remote_thinking_profile_not_local")
-            body.update(
-                thinking={"type": "enabled"}, reasoning_effort=self.policy.generation_reasoning_effort
-            )
+            from citeweave.generation_context import repeated_measurements
+
+            if not (
+                self.policy.generation_reasoning_effort == "low"
+                and settings().generation_record_output
+                and repeated_measurements(messages)
+            ):
+                body.update(
+                    thinking={"type": "enabled"}, reasoning_effort=self.policy.generation_reasoning_effort
+                )
         if self.local_backend is not None:
             body["model"] = self.local_backend.spec.model
             body.pop("thinking")
@@ -353,6 +360,7 @@ class RuntimeCalls:
             text,
             context.evidence.citations,
             allow_arithmetic_correction=True,
+            tex_arithmetic=settings().generation_tex_arithmetic,
             registered_sources={b.version_id: b.source_metadata for b in context.evidence.snapshot.bindings}
             if getattr(self.policy, "source_identity_resolution", False)
             else None,
@@ -696,13 +704,15 @@ class ProductionGenerator:
         source_identity = bounded_validation and getattr(
             getattr(self.calls, "policy", None), "source_identity_resolution", False
         )
+        from citeweave.independent_question import document_question
+
         messages = generation_messages(context, prompt, source_identity=source_identity)
         identity_lookup = None
         if source_identity:
             from citeweave.source_identity import resolve_identity
 
             identity_lookup = resolve_identity(
-                context.original_question,
+                document_question(context),
                 context.evidence.citations,
                 {b.version_id: b.source_metadata for b in context.evidence.snapshot.bindings},
             )
@@ -794,18 +804,19 @@ class ProductionGenerator:
                 write_review_audit,
             )
 
+            task = document_question(context)
             write_review_audit(
                 context.run_id,
                 "draft",
                 dict(
-                    original_question=context.original_question,
+                    original_question=task,
                     generation_messages=messages,
                     raw_generation_answer=raw_draft,
                     draft=value,
                     actual_pack=context.evidence.pack.model_dump(mode="json"),
                 ),
             )
-            review_input = review_messages(context.original_question, value, messages)
+            review_input = review_messages(task, value, messages)
             reviewed, review_receipt = self.calls.call(
                 "generation_review",
                 review_input,
@@ -832,7 +843,7 @@ class ProductionGenerator:
                 else:
                     checked = bind_review(
                         reviewed,
-                        question=context.original_question,
+                        question=task,
                         draft=value,
                         citations=tuple(context.evidence.citations),
                     )

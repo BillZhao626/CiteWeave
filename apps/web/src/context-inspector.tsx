@@ -29,6 +29,16 @@ export function ContextView({
   const relevant = context.candidates?.filter((s) => s.relevant) ?? [];
   const recent = context.candidates?.filter((s) => s.recent_candidate) ?? [];
   const current = value.run.accepted?.result;
+  const assembly = observed ? context.assembly : null;
+  const failedStages = trace.operational?.timeline?.filter(
+    (e) => e.kind === "stage_failed" || e.kind === "provider_failure",
+  );
+  const operationNames = {
+    remember: "已保存",
+    replace: "已替换",
+    withdraw: "已撤回",
+    restore: "已恢复",
+  };
   const citations =
     current?.kind === "documentary_answer" ? current.citations : [];
   return (
@@ -97,6 +107,32 @@ export function ContextView({
               {context.availability === "NOT_RECORDED" ? "未记录" : "无法核对"}
               ；下方保留已发布 Trace 事实。
             </p>
+          )}
+          {assembly && assembly.interpreted_query !== trace.selected_query && (
+            <div className="context-query">
+              <small>完整意图与选中状态</small>
+              <p>{assembly.interpreted_query}</p>
+              {assembly.separated_lookup && (
+                <small>个人设置留给回答使用，仅用独立的文档子问检索。</small>
+              )}
+            </div>
+          )}
+          {value.publication.decision === "NOT_PUBLISHED" && (
+            <div className="context-query">
+              <small>本次没有提交答案或状态变更</small>
+              <p>
+                {failedStages?.length
+                  ? failedStages
+                      .map((e) =>
+                        [e.phase, e.error_category, e.error_code]
+                          .filter(Boolean)
+                          .join(" · "),
+                      )
+                      .join(" / ")
+                  : (trace.operational?.unknown_reason ??
+                    "没有可核验的失败原因")}
+              </p>
+            </div>
           )}
           <div className="context-query">
             <small>实际检索问题 · SELECTED QUERY</small>
@@ -226,8 +262,24 @@ export function ContextView({
               </p>
             )}
             <p className="context-note">
-              如实显示输入状态；不从历史答案生成或补写状态。
+              此处显示解释器收到的输入。切题停用与用户主动撤回分开记录。
             </p>
+            {assembly && (
+              <div className="context-changes">
+                <h3>本轮已提交的显式操作</h3>
+                {assembly.changes.length ? (
+                  assembly.changes.map((change, i) => (
+                    <p key={i}>
+                      {operationNames[change.operation]} · {change.key}
+                      {change.current != null ? " · " + change.current : ""}
+                    </p>
+                  ))
+                ) : (
+                  <p>无显式操作</p>
+                )}
+              </div>
+            )}
+            <p className="context-note">只读检查不会修改当前会话。</p>
           </section>
         </div>
         <section
@@ -258,6 +310,33 @@ export function ContextView({
             <br />
             Current Evidence → 支持答案
           </p>
+          {assembly && (
+            <details
+              className="context-assembly"
+              open={assembly.separated_lookup || undefined}
+            >
+              <summary>证据选择与引用</summary>
+              <p>
+                {assembly.seed_rows} 个种子片段扩展至 {assembly.total_rows}{" "}
+                个片段。 序列化后 {assembly.serialized_chars} 字符，BGE 估算{" "}
+                {assembly.proxy_tokens} tokens。
+              </p>
+              {!!assembly.added_sentence_labels.length && (
+                <p>原文补句 · {assembly.added_sentence_labels.join("、")}</p>
+              )}
+              {(assembly.expansion_limit_hits > 0 ||
+                assembly.continuation_limit_hits > 0) && (
+                <p>
+                  触及预算上限的次数 · 扩展 {assembly.expansion_limit_hits}
+                  ，续接 {assembly.continuation_limit_hits}
+                </p>
+              )}
+              <p>
+                答案引用 · {citations.map((c) => c.label).join("、") || "无"}
+              </p>
+              <small>仅统计已记录的选择步骤。BGE 估算不用于模型计费。</small>
+            </details>
+          )}
           <div className="context-source-versions">
             {trace.documents?.map((doc) => (
               <p key={doc.document_version_id}>

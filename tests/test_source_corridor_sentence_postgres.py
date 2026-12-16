@@ -82,7 +82,7 @@ def test_forged_sentence_receipt_cannot_publish(evidence_case, monkeypatch, enab
 
 
 @pytest.fixture
-def corridor_case(monkeypatch):
+def corridor_case(monkeypatch, request):
     """Original source laid out as immutable PDF lines; no real-source scoring."""
     workspace, scope = metadata()
     with transaction() as db:
@@ -95,7 +95,7 @@ def corridor_case(monkeypatch):
         "Another complete original line is retained.",
         "The following note records a version change.",
         "Improved handling of both input kinds",
-        "and correct preservation of the counter.",
+        getattr(request, "param", "and correct preservation of the counter."),
     )
     atoms, children = [], []
     for n, line in enumerate(lines):
@@ -218,6 +218,97 @@ def corridor_case(monkeypatch):
     return (workspace, conversation.id, admission), fixture
 
 
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "publish",
+        "compare",
+        "disabled",
+        "anchor",
+        "body",
+        "duplicate",
+        "old_mode",
+        "missing",
+        "erase",
+        "disguise",
+        "counts",
+    ],
+)
+def test_fallback_after_paragraph_rejection(corridor_case, monkeypatch, fault):
+    from citeweave.catalog import fingerprint
+    from citeweave.source_corridor_sentence import SEED_REVISION
+
+    sample, fixture = corridor_case
+    cfg = settings()
+    monkeypatch.setattr(cfg, "structural_fallback_paragraph_completion", True)
+    monkeypatch.setattr(cfg, "structural_paragraph_budget_order", True)
+    monkeypatch.setattr(
+        cfg,
+        "structural_source_corridor_sentence_completion",
+        "single-passage" if fault == "old_mode" else "seed-sentences",
+    )
+    if fault == "compare":
+        sample = (
+            *sample[:2],
+            sample[2].model_copy(update={"question": "Compare ordinary versus intentional outcomes."}),
+        )
+        corridor_case = sample, fixture
+    # Only the interrupted sentence was ranked. No second ranked endpoint.
+    branch = fixture.branch
+    fixture.branch = lambda *a, **kw: branch(*a, **kw)[-1:]
+    prepared = prepare(corridor_case)
+    output = prepared[2].model_copy(deep=True)
+    pack = output.evidence_pack
+    assert any(d.get("reason") == "continuation_addition_budget" for d in pack.decisions)
+    if fault == "old_mode":
+        assert len(pack.spans) == 1 and accept(corridor_case, prepared)
+        return
+    (receipt,) = [d for d in pack.decisions if d.get("reason") == SEED_REVISION]
+    assert len(pack.spans) == 2 and pack.spans[-1].evidence_id == str(fixture.tail.id)
+    if fault in ("publish", "compare"):
+        if fault == "compare":
+            assert pack.evidence_mode == "compare" and pack.source_coverage.coverage_unmet
+        assert accept(corridor_case, prepared).result == output
+        engine().dispose()
+        assert core.read_run_id(*sample[:2], prepared[0].id).accepted.result == output
+        return
+    if fault == "disabled":
+        monkeypatch.setattr(cfg, "structural_source_corridor_sentence_completion", "single-passage")
+    elif fault == "anchor":
+        receipt["anchor_child_id"] = str(uuid4())
+    elif fault == "body":
+        receipt["original_member_ids"].reverse()
+    elif fault == "duplicate":
+        pack.decisions.append(receipt)
+    elif fault in ("missing", "erase", "disguise"):
+        pack.decisions.remove(receipt)
+        if fault != "missing":
+            pack.decisions[:] = [
+                d for d in pack.decisions if d.get("reason") != "continuation_addition_budget"
+            ]
+        if fault == "disguise":
+            pack.decisions.append(
+                dict(
+                    reason="bounded_physical_paragraph_completion",
+                    seed_child_id=receipt["anchor_child_id"],
+                    evidence_ids=receipt["original_member_ids"],
+                )
+            )
+    elif fault == "counts":
+        pack = pack.model_copy(update={"added_chars": pack.added_chars + 1})
+    output = output.model_copy(
+        update={
+            "evidence_pack": pack,
+            "trace": output.trace.model_copy(
+                update={"evidence_identity": fingerprint(pack.model_dump(mode="json"))}
+            ),
+        }
+    )
+    with pytest.raises(CoreConflict):
+        accept(corridor_case, prepared, result=output)
+    assert core.read_conversation(*sample[:2]).head is None
+
+
 class TailGenerator:
     """An authored source quotation, explicitly not a real model answer."""
 
@@ -235,6 +326,87 @@ class TailGenerator:
             prompt_version="SYNTHETIC-SENTENCE-PUBLICATION-CONTROL",
             estimated_yuan=0,
         )
+
+
+@pytest.mark.parametrize(
+    "corridor_case", ["and correct preservation of the PacketReader counter."], indirect=True
+)
+@pytest.mark.parametrize("clarifies", [True, False])
+def test_append_and_withdrawal_share_one_atomic_delivery(corridor_case, clarifies, monkeypatch):
+    import test_conversation_postgres as pg
+    from conversation_evidence_fixtures import FakeModel
+    from test_withdrawal_delivery_postgres import removed_setting
+
+    from citeweave.conversation_evidence import produce
+    from citeweave.conversation_evidence_pg import StructuralEvidenceRetriever
+    from citeweave.conversation_interpretation import Ambiguity, IntentFact, InterpretationTurnDraft, TextSpan
+
+    sample, fixture = corridor_case
+    monkeypatch.setattr(settings(), "structural_source_corridor_sentence_completion", "single-passage")
+    monkeypatch.setattr(settings(), "turn_independent_question", True)
+    operation = "Restore the storage class for Mire."
+    query = "Is the PacketReader counter preserved?"
+    full = operation + " " + query
+    _, head, attempt, ctx = removed_setting(sample, monkeypatch, "", full)
+    draft = InterpretationTurnDraft(
+        turn_task=IntentFact(kind="task", value=full, span=TextSpan(start=0, end=len(full))),
+        topic_relation="return" if clarifies else "shift",
+        dependency="unresolved" if clarifies else "none",
+        ambiguities=(Ambiguity(reason="unresolved_reference", mention=TextSpan(start=0, end=len(operation))),)
+        if clarifies
+        else (),
+    )
+    generator = TailGenerator(fixture.tail.id)
+    reply, plan = produce(
+        sample[0],
+        attempt.id,
+        ctx,
+        draft=draft,
+        retriever=StructuralEvidenceRetriever(model=FakeModel(), branch_query=fixture.branch),
+        generator=generator,
+        max_input_bytes=131072,
+    )
+    assert plan.mode == "CLARIFY_AND_ANSWER" and plan.selected_query == query
+    assert len(generator.inputs) == 1 and "withdrawn" in reply.pending_clarification
+    assert reply.answer.citations[0].evidence_id == fixture.tail.id
+
+    def publish(value):
+        return core.accept(
+            *pg.finish_args(sample, attempt),
+            value,
+            pg.StateSnapshot(source_turn_id=attempt.turn_id, previous_snapshot_id=head.id),
+            delta=plan.delta,
+            interpretation=(ctx, draft),
+        )
+
+    invalid = reply.model_copy(deep=True)
+    proof = next(d for d in invalid.evidence_pack.decisions if d.get("reason") == REVISION)
+    proof["base_evidence_ids"].reverse()
+    with pytest.raises(CoreConflict, match="documentary_source_corridor_sentence_conflict"):
+        publish(invalid)
+    assert core.read_conversation(*sample[:2]).head == head
+    final = publish(reply)
+    engine().dispose()
+    current = core.read_run(*sample[:2], "ask")
+    assert current.accepted == current.conversation.head == final
+    assert current.accepted.result.pending_clarification == reply.pending_clarification
+    assert [e.item.kind for e in final.state.entries if e.active] == (["ambiguity"] if clarifies else [])
+    assert core.admit(*sample[:2], "ask", ctx.request, pg.execution()).id == attempt.id
+
+
+def test_append_only_tail_reloads_from_committed_source(corridor_case, monkeypatch):
+    sample, fixture = corridor_case
+    monkeypatch.setattr(settings(), "structural_source_corridor_sentence_completion", "single-passage")
+    runtime = Runtime(fixture, "documentary_answer")
+    runtime.generator = TailGenerator(fixture.tail.id)
+    first = submit(client(sample[0], runtime), sample, key="append")
+    assert first.status_code == 200
+    run = first.json()
+    assert run["accepted"]["result"]["citations"][0]["evidence_id"] == str(fixture.tail.id)
+    monkeypatch.setattr(settings(), "structural_source_corridor_sentence_completion", False)
+    engine().dispose()
+    assert submit(client(sample[0]), sample, key="append").json() == run
+    assert runtime.calls == len(runtime.generator.inputs) == 1
 
 
 @pytest.mark.parametrize("lost_receipt", [False, True])

@@ -769,8 +769,19 @@ function Workspace({ id }: { id: string }) {
 }
 
 function DocumentCard({ doc, onReplace }: { doc: Doc; onReplace: () => void }) {
-  const latest = doc.versions[0],
-    pending = !["READY", "FAILED_FINAL"].includes(latest.job.status);
+  const latest = doc.versions[0];
+  if (!latest) {
+    return (
+      <article className="document-card">
+        <FileText size={18} />
+        <div>
+          <strong>{doc.title}</strong>
+          <p>暂无可用版本，请检查入库状态。</p>
+        </div>
+      </article>
+    );
+  }
+  const pending = !["READY", "FAILED_FINAL"].includes(latest.job.status);
   return (
     <article className="document-card">
       <FileText size={18} />

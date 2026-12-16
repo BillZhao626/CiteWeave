@@ -11,7 +11,12 @@ export type ConversationScope = components["schemas"]["ConversationScope"];
 export interface ConversationTransport {
   create(key: string): Promise<PublicConversation>;
   conversation(id: string): Promise<PublicConversation>;
-  submit(id: string, key: string, body: TurnSubmit): Promise<PublicRun>;
+  submit(
+    id: string,
+    key: string,
+    body: TurnSubmit,
+    reviewedRunId?: string,
+  ): Promise<PublicRun>;
   run(id: string, run: string): Promise<PublicRun>;
   trace(id: string, run: string): Promise<ConversationTrace>;
 }
@@ -28,12 +33,17 @@ export const conversationApi: ConversationTransport = {
         params: { path: { conversation_id: id } },
       }),
     ),
-  submit: async (id, key, body) =>
+  submit: async (id, key, body, reviewedRunId) =>
     unwrap(
       await api.POST("/v1/conversations/{conversation_id}/turns", {
         params: {
           path: { conversation_id: id },
-          header: { "idempotency-key": key },
+          header: {
+            "idempotency-key": key,
+            ...(reviewedRunId
+              ? { "Reviewed-Unpublished-Run": reviewedRunId }
+              : {}),
+          },
         },
         body,
       }),
@@ -64,6 +74,7 @@ const journalSchema = z.object({
     .object({
       key: z.string(),
       runId: z.string().optional(),
+      reviewedRunId: z.string().optional(),
       body: z.object({
         question: z.string(),
         expected_head: z.string().nullable(),
@@ -89,6 +100,37 @@ export interface ConversationState {
   notice: string;
 }
 
+// Only offer an existing authorized user question, never response text or
+// a cached draft. Do not carry a correction across heads or version sets.
+export function editableQuestion(state: ConversationState, kb: string) {
+  const current = state.conversation;
+  const id = current?.review_unpublished_run_id;
+  if (!id || !current.head_id || current.active_run_id || state.pending) return;
+  const run = state.runs.find((r) => r.id === id);
+  const trace = state.traces[id];
+  if (
+    !run ||
+    !trace ||
+    run.accepted ||
+    trace.acceptance_id ||
+    run.status === "ACCEPTED" ||
+    run.status === "ADMITTED" ||
+    run.status !== trace.status ||
+    trace.run_id !== id ||
+    run.turn_id !== trace.turn_id ||
+    run.conversation_id !== current.id ||
+    trace.conversation_id !== current.id ||
+    current.head_id !== run.expected_head ||
+    trace.input_head_id !== current.head_id ||
+    trace.scope.kb_id !== kb ||
+    !state.versions.length ||
+    trace.scope.version_ids.length !== state.versions.length ||
+    !state.versions.every((v) => trace.scope.version_ids.includes(v))
+  )
+    return;
+  return trace.original_question;
+}
+
 function safeNotice(error: unknown): string {
   if (error instanceof RecoveryStorageError)
     return "无法保存恢复记录；请检查浏览器存储权限，再使用同一身份恢复。";
@@ -97,6 +139,10 @@ function safeNotice(error: unknown): string {
       return "当前模型验证额度未启用。已有回答和引用仍可阅读；新问题未执行。";
     if (error.message === "conversation_runtime_unavailable")
       return "会话运行时不可用；生产执行尚未开放。可使用同一提交身份重新确认。";
+    if (error.message === "unpublished_retry_not_allowed")
+      return "上一轮无法直接重发。请核对原问题，写明新的请求。";
+    if (error.message === "unpublished_review_required")
+      return "上一轮提交状态已变化。请核对最后一次已发布的记录后再发送。";
     if (error.status === 409)
       return "提交冲突；已请求刷新持久会话。请核对当前状态后决定下一次提问。";
     if (error.status === 401) return "会话已过期，请重新登录后读取持久状态。";
@@ -311,7 +357,14 @@ export class ConversationSession {
     if (!pending || !id) return;
     this.save();
     try {
-      const run = await this.transport.submit(id, pending.key, pending.body);
+      const run = pending.reviewedRunId
+        ? await this.transport.submit(
+            id,
+            pending.key,
+            pending.body,
+            pending.reviewedRunId,
+          )
+        : await this.transport.submit(id, pending.key, pending.body);
       pending.runId = run.id;
       this.journal.runIds = [...new Set([...this.journal.runIds, run.id])];
       this.save();
@@ -326,7 +379,14 @@ export class ConversationSession {
     }
     await this.read(); // Derive head from durable Conversation, never increment locally.
   }
-  async submit(question: string, scope: ConversationScope) {
+  async submit(
+    question: string,
+    scope: ConversationScope,
+    reviewedRunId?: string,
+  ) {
+    const review =
+      this.state.conversation?.review_unpublished_run_id ?? undefined;
+    if (review !== reviewedRunId) return;
     if (
       this.state.busy ||
       this.journal.pending ||
@@ -339,6 +399,7 @@ export class ConversationSession {
     await this.operation(async () => {
       this.journal.pending = {
         key: crypto.randomUUID(),
+        ...(reviewedRunId ? { reviewedRunId } : {}),
         body: {
           question,
           scope: {

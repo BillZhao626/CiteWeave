@@ -35,6 +35,7 @@ from citeweave.conversation_interpretation import (
     clarification_recovery_enabled,
     interpret,
 )
+from citeweave.independent_question import IndependentDocument, grounded_symbols, notice, plan_delivery
 from citeweave.query_evidence import EvidencePack, StructuralSnapshot
 from citeweave.schemas import Answer, Citation
 from citeweave.source_metadata import prompt_source
@@ -65,6 +66,14 @@ class GenerationContext(DurableDTO):
     evidence: CurrentEvidence
 
 
+class TurnGenerationContext(GenerationContext):
+    """Ephemeral, recomputed from the validated transition at each assembly."""
+
+    turn_changes: tuple[dict[str, str], ...]
+    withdrawn_settings: tuple[str, ...] = ()
+    first_named: str | None = None
+
+
 class DocumentaryRetriever(Protocol):
     def retrieve(
         self,
@@ -74,6 +83,7 @@ class DocumentaryRetriever(Protocol):
         *,
         lexical_hint: str | None = None,
         navigation=None,
+        lookup=None,
     ) -> CurrentEvidence: ...
 
 
@@ -151,7 +161,15 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
                 raise CoreConflict("documentary_native_frontmatter_identity")
             anchors.append(anchor)
 
-    final_token_limit, serialized_limit = 2048, 6400
+    from citeweave.passage_blocks import serialized_limit as retained_serialization
+    from citeweave.retained_passages import validation_limit
+
+    try:
+        final_token_limit = validation_limit(pack, settings())
+        serialized_limit = retained_serialization(pack, settings())
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_passage_capacity_conflict") from None
+
     try:
         layout = layout_receipt(pack, snapshot)
     except (KeyError, TypeError, ValueError):
@@ -187,6 +205,12 @@ def validate_evidence(workspace: UUID, scope: Scope, material: CurrentEvidence):
             or pack.degraded
         ):
             raise CoreConflict("documentary_labelled_branch_identity")
+    from citeweave.source_corridor_sentence import check_seed_pack
+
+    try:
+        check_seed_pack(pack, settings())
+    except (KeyError, TypeError, ValueError):
+        raise CoreConflict("documentary_seed_sentence_binding") from None
     fragments = [d for d in pack.decisions if d.get("reason") == FRAGMENT_REVISION]
     if fragments:
         if not settings().structural_fallback_open_boundary_completion:
@@ -482,7 +506,37 @@ def assemble(workspace, run_id, context, decision, evidence, *, max_input_bytes)
         raise CoreConflict("documentary_query_required")
     validate_evidence(workspace, context.request.scope, evidence)
     history, state = intent_context(context, decision)
-    assembled = GenerationContext(
+    from citeweave.retrieval_planning import lookup_search
+    from citeweave.settings import settings
+
+    expected_lookup = (
+        settings().turn_lookup_evidence == "document"
+        and not context.required
+        and lookup_search(decision) is not None
+    )
+    if expected_lookup != any(d.get("reason") == "bound_lookup_search_v1" for d in evidence.pack.decisions):
+        raise CoreConflict("lookup_search_not_enabled_or_missing")
+
+    changes = ()
+    withdrawn = ()
+    first_named = None
+    if (
+        not isinstance(decision, IndependentDocument)
+        and settings().turn_memory in {"effects-v4", "lifecycle-v4"}
+        and settings().interpretation_state_use_profile == "exclusive-return-v2"
+    ):
+        from citeweave.turn_memory import changes_for
+
+        changes = changes_for(context, decision)
+        if settings().turn_memory == "lifecycle-v4":
+            from citeweave.turn_memory import delivery_withdrawals
+
+            withdrawn = tuple(x.key for x in delivery_withdrawals(context, decision))
+            if settings().turn_first_mention and not changes and not withdrawn:
+                from citeweave.first_mention import first_mention
+
+                first_named = first_mention(context, decision)
+    args = dict(
         run_id=run_id,
         original_question=context.request.question,
         retrieval_query=actual_retrieval_query(decision, evidence.pack, snapshot=evidence.snapshot),
@@ -490,6 +544,13 @@ def assemble(workspace, run_id, context, decision, evidence, *, max_input_bytes)
         history=history,
         working_state=state,
         evidence=evidence,
+    )
+    assembled = (
+        TurnGenerationContext(
+            **args, turn_changes=changes, withdrawn_settings=withdrawn, first_named=first_named
+        )
+        if changes or withdrawn or first_named
+        else GenerationContext(**args)
     )
     from citeweave.generation_context import generation_user_content, record_context_budget
 
@@ -511,9 +572,6 @@ def assemble(workspace, run_id, context, decision, evidence, *, max_input_bytes)
 
 
 def make_result(context: GenerationContext, answer: Answer) -> DocumentaryResult:
-    from citeweave.refusal_protocol import recognized_refusal
-    from citeweave.settings import settings
-
     answer = Answer.model_validate(answer.model_dump(mode="json"))
     if answer.run_id != context.run_id or not 0 < len(answer.text) <= 8192:
         raise CoreConflict("documentary_answer_identity_conflict")
@@ -522,13 +580,8 @@ def make_result(context: GenerationContext, answer: Answer) -> DocumentaryResult
         raise CoreConflict("documentary_answer_citation_conflict")
     decision = context.interpretation
     return DocumentaryResult(
-        kind="evidence_insufficient"
-        if (
-            recognized_refusal(answer.text)
-            if settings().refusal_protocol != "exact-v1"
-            else answer.text == REFUSAL
-        )
-        else "documentary_answer",
+        kind="documentary_answer" if citations else "evidence_insufficient",
+        pending_clarification=notice(decision, citations),
         text=answer.text,
         answer=answer,
         snapshot=context.evidence.snapshot,
@@ -560,10 +613,19 @@ def produce(
 ):
     """Pure orchestration seam. Supplied DTO fixtures do not prove PG authority."""
     from citeweave.operational_trace import operational_stage
+    from citeweave.settings import settings
+    from citeweave.turn_memory import delivery_withdrawals, restore_boundary
 
     recover_clarification = clarification_recovery_enabled(clarification_profile)
     with operational_stage("interpretation"):
-        decision = interpret(context, draft=draft)
+        decision = interpret(
+            context, draft=draft, check_replacement_binding=settings().turn_replacement_binding
+        )
+
+    if decision.mode == "CLARIFY" or (
+        settings().turn_independent_question and restore_boundary(context, decision)
+    ):
+        decision = plan_delivery(context, draft, decision, delivery_withdrawals(context, decision))
     if decision.mode == "CLARIFY":
         # No documentary generation request exists in this branch. Preserve the
         # complete internal decision for audit; bound the actual control result
@@ -585,12 +647,20 @@ def produce(
         from citeweave.conversation_interpretation import NavigationInterpretationResult
 
         if isinstance(decision, NavigationInterpretationResult):
+            from citeweave.retrieval_planning import lookup_search
+
+            lookup = (
+                lookup_search(decision)
+                if settings().turn_lookup_evidence == "document" and not context.required
+                else None
+            )
             evidence = retriever.retrieve(
                 workspace,
                 context.request.scope,
                 query,
                 lexical_hint=decision.lexical_hint,
                 navigation=decision.navigation,
+                **({"lookup": lookup} if lookup else {}),
             )
         elif isinstance(decision, LexicalInterpretationResult):
             evidence = retriever.retrieve(
@@ -602,7 +672,7 @@ def produce(
         # Detach mutable adapter objects before exposing a copy to generation.
         evidence = CurrentEvidence.model_validate(evidence.model_dump(mode="json"))
         assembled = assemble(workspace, run_id, context, decision, evidence, max_input_bytes=max_input_bytes)
-    if evidence.citations:
+    if evidence.citations and grounded_symbols(decision, evidence.citations):
         with operational_stage("generation"):
             answer = generator.generate(assembled.model_copy(deep=True))
     else:

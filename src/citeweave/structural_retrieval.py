@@ -12,7 +12,6 @@ from qdrant_client import models as qm
 from citeweave.context_tokens import ContextTokenizer
 from citeweave.evaluation.foundation.performance_observation import measured
 from citeweave.evidence import digest
-from citeweave.evidence_selection import select_evidence
 from citeweave.http_transport import TLS_CONTEXT
 from citeweave.index import child_payload
 from citeweave.model_client import GatewayError, ModelGateway
@@ -129,6 +128,7 @@ class StructuralRetriever:
         capture_selection=False,
         rerank_pool_size=None,
         record_layout_question=None,
+        passage_question=None,
     ):
         self.snapshot = StructuralSnapshot.model_validate(snapshot)
         self.model = model or ModelGateway()
@@ -140,6 +140,7 @@ class StructuralRetriever:
         self.parent_expansion = parent_expansion
         self.capture_selection = capture_selection
         self.record_layout_question = record_layout_question
+        self.passage_question = passage_question
         self.selection_inputs = None
         self.rerank_pool_size = (
             settings().structural_rerank_pool_size if rerank_pool_size is None else rerank_pool_size
@@ -330,28 +331,50 @@ class StructuralRetriever:
                     prior_binding_ms=binding_spent * 1000,
                 ),
             ):
-                chunks, self.pack = select_evidence(
+                from citeweave.retained_passages import active, extend, primary
+
+                chunks, self.pack = primary(
+                    self.repository,
+                    children,
                     ordered,
                     candidates,
-                    {i: children[i] for i in ordered},
-                    self.repository,
-                    ContextTokenizer(self.model),
-                    degraded,
-                    reason,
-                    seed_atoms=atoms,
+                    settings(),
+                    model=self.model,
+                    atoms=atoms,
+                    degraded=degraded,
+                    reason=reason,
                     parent_expansion=self.parent_expansion,
-                    fallback_line_continuation=settings().structural_fallback_line_continuation,
-                    fallback_paragraph_completion=settings().structural_fallback_paragraph_completion,
-                    paragraph_budget_order=settings().structural_paragraph_budget_order,
-                    fallback_open_boundary_completion=settings().structural_fallback_open_boundary_completion,
-                    fallback_labelled_branch_completion=(
-                        self.parent_expansion
-                        and settings().structural_fallback_paragraph_completion
-                        and settings().structural_fallback_labelled_branch_completion
-                    ),
-                    native_parent_completion=settings().structural_native_parent_completion,
-                    native_source_identity=settings().structural_native_source_identity,
                 )
+                profile = settings().structural_passage_selection
+                if (
+                    (profile != "off" or active(settings()))
+                    and self.passage_question
+                    and not degraded
+                    and self.parent_expansion
+                    and self.record_layout_question is None
+                    and not settings().structural_ranked_paragraph_completion
+                    and not settings().structural_source_corridor_sentence_completion
+                    and not settings().structural_fallback_markdown_page_opening
+                    and settings().structural_context_tokenizer == "local-bge-v1"
+                ):
+                    from citeweave.passage_evidence import build
+
+                    if active(settings()):
+                        alternative = extend(
+                            self.repository, children, ordered, self.passage_question, self.pack, settings()
+                        )
+                    else:
+                        alternative = build(
+                            self.repository,
+                            children,
+                            self.pack.seed_child_ids,
+                            self.passage_question,
+                            self.pack.source_coverage,
+                            profile,
+                            settings().structural_context_tokenizer_path,
+                        )
+                    if alternative is not None:
+                        chunks, self.pack = alternative
                 if settings().structural_fallback_markdown_page_opening:
                     from citeweave.fallback_markdown_opening import append_markdown_opening
 

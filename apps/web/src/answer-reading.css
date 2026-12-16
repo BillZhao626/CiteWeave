@@ -143,6 +143,43 @@
   align-items: end;
   gap: 8px;
 }
+.knowledge-workspace .pending-setting {
+  margin: 0 0 1rem;
+  border-left: 3px solid var(--cw-accent);
+  padding: 0.5rem 0.875rem;
+  background: color-mix(in srgb, var(--cw-accent) 6%, transparent);
+  white-space: normal;
+}
+.knowledge-workspace .pending-setting strong {
+  color: var(--cw-accent);
+  font-size: 0.875rem;
+}
+.knowledge-workspace .pending-setting p {
+  margin: 0.25rem 0 0;
+}
+.knowledge-workspace .composer .unpublished-review {
+  grid-column: 1 / -1;
+  padding: 8px 12px;
+  background: #fffbeb;
+  color: #713f12;
+  border-left: 3px solid #b45309;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.unpublished-review p {
+  margin: 0 0 4px;
+}
+.knowledge-workspace .unpublished-review label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.knowledge-workspace .unpublished-review input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
 .knowledge-workspace .composer textarea {
   min-height: 40px;
   max-height: 150px;

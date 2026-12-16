@@ -89,7 +89,7 @@ def test_commit_reproof_rejects_changed_membership_dropped_base_and_forged_linea
         verify(repo, pack, receipt)
 
 
-def select_case(monkeypatch, *, counter=None):
+def select_case(monkeypatch, *, counter=None, mode=True):
     children, _, repo, _, _ = case()
     ranked = {k: c for k, c in children.items() if k != "c6"}
     candidates = {
@@ -112,7 +112,7 @@ def select_case(monkeypatch, *, counter=None):
     monkeypatch.setattr(settings(), "structural_source_corridor_completion", True)
     args = list(ranked), candidates, ranked, repo, counter or Counter()
     _, baseline = select_evidence(*deepcopy(args[:3]), *args[3:])
-    monkeypatch.setattr(settings(), "structural_source_corridor_sentence_completion", True)
+    monkeypatch.setattr(settings(), "structural_source_corridor_sentence_completion", mode)
     _, candidate = select_evidence(*deepcopy(args[:3]), *args[3:])
     return repo, baseline, candidate
 
@@ -129,6 +129,42 @@ def test_selector_preserves_original_pack_labels_and_caps(monkeypatch):
     verify(repo, candidate, next(d for d in candidate.decisions if d.get("reason") == REVISION))
 
 
+def test_single_passage_adds_only_a_complete_display_suffix(monkeypatch):
+    repo, base, candidate = select_case(monkeypatch, mode="single-passage")
+    assert candidate.spans[:-1] == base.spans
+    receipt = next(d for d in candidate.decisions if d.get("reason") == REVISION)
+    verify(repo, candidate, receipt, single_passage=True)
+    assert receipt["base_evidence_ids"] == [s.evidence_id for s in base.spans]
+    for fault in ("order", "label", "owner"):
+        bad = candidate.model_copy(deep=True)
+        if fault == "order":
+            bad.spans.reverse()
+        elif fault == "label":
+            bad.spans[0].label = "E42"
+        else:
+            bad.spans[0].parent_id = "wrong"
+        with pytest.raises(ValueError, match="source_corridor_sentence_display_order"):
+            verify(repo, bad, receipt, single_passage=True)
+
+
+@pytest.mark.parametrize("bad", ["gap", "follows", "other", "reversed", "prefix_page"])
+def test_single_passage_rejects_otherwise_eligible_interior_completion(bad):
+    _, atoms, repo, pack, corridor = case()
+    visible = [s.evidence_id for s in pack.spans]
+    if bad == "gap":
+        visible.remove("e3")
+    elif bad == "follows":
+        visible.append("other")
+    elif bad == "other":
+        visible[0] = "other"
+    elif bad == "reversed":
+        visible.reverse()
+    else:
+        atoms["e0"].evidence["boxes"][0]["page_index"] = 1
+    assert offer(repo, corridor, visible) is not None
+    assert offer(repo, corridor, visible, single_passage=True) is None
+
+
 def test_insufficient_final_capacity_retains_exact_original_pack(monkeypatch):
     class Full(Counter):
         def count(self, texts):
@@ -136,6 +172,20 @@ def test_insufficient_final_capacity_retains_exact_original_pack(monkeypatch):
 
     _, baseline, candidate = select_case(monkeypatch, counter=Full())
     assert candidate.model_dump() == baseline.model_dump()
+
+
+@pytest.mark.parametrize(
+    "raw,mode",
+    [
+        ("true", True),
+        ("false", False),
+        ("single-passage", "single-passage"),
+        ("seed-sentences", "seed-sentences"),
+    ],
+)
+def test_legacy_and_narrow_profiles_load_from_environment(monkeypatch, raw, mode):
+    monkeypatch.setenv("CW_STRUCTURAL_SOURCE_CORRIDOR_SENTENCE_COMPLETION", raw)
+    assert Settings(_env_file=None).structural_source_corridor_sentence_completion == mode
 
 
 def test_default_stays_off_and_completion_cannot_be_enabled_alone(monkeypatch):

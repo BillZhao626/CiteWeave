@@ -19,9 +19,13 @@ from citeweave.candidate_validation import CandidateAssessment, assess_candidate
 from citeweave.catalog import fingerprint
 from citeweave.conversation_contract import Admission, CoreConflict, DurableDTO, Scope, require_owner
 from citeweave.db import transaction
+from citeweave.delimited_arithmetic import CHECK as TEX_CHECK
+from citeweave.delimited_arithmetic import LEGACY as TEX_LEGACY
 from citeweave.domain import ChunkRow, ProviderPhaseRow, VersionRow
 from citeweave.provider_accounting import request_hash, serialize_request
+from citeweave.refusal_protocol import REFUSAL_TEXT
 from citeweave.schemas import Citation
+from citeweave.settings import settings
 
 Origin = Literal["conversation", "agent"]
 
@@ -292,8 +296,21 @@ def read_native_candidate(workspace, origin: Origin, run_id):
                 payload.visible_citations,
                 payload.citation_presentation,
             )
+            validations = read_candidate_validations(db, row, payload)
+            historical = _recorded_refusal(row.candidate_text, validations[0]) if validations else None
+            if not validations and row.candidate_text.strip() == REFUSAL_TEXT[:-1]:
+                # Early citation failures never reach the optional second check.
+                historical = (
+                    "terminal-optional-v2"
+                    if origin == "conversation" and parent.status == "ACCEPTED"
+                    else "exact-v1"
+                )
             try:
-                selected = tuple(validate_citations(row.candidate_text, payload.visible_citations))
+                selected = tuple(
+                    validate_citations(
+                        row.candidate_text, payload.visible_citations, refusal_protocol=historical
+                    )
+                )
                 citation_status = "BOUND_LABELS_ONLY" if selected else "NO_LABELS"
             except ValueError:
                 selected, citation_status = (), "INVALID_LABELS"
@@ -311,7 +328,7 @@ def read_native_candidate(workspace, origin: Origin, run_id):
                 raw_output_sha256=payload.raw_output_sha256,
                 candidate_sha256=payload.candidate_sha256,
                 representation=payload.representation,
-                validations=read_candidate_validations(db, row, payload),
+                validations=validations,
             )
         return NativeCandidateReadback(
             run_id=run_id, origin=origin, run_status=parent.status, candidate=candidate
@@ -326,6 +343,18 @@ def _identity_sources(db, payload, assessment):
     # The correction is reconstructed from the authorized immutable versions,
     # never from a caller-supplied metadata copy in the correction receipt.
     return {str(v): db.get(VersionRow, v).source_metadata for v in payload.scope.version_ids}
+
+
+def _recorded_refusal(text, assessment):
+    """The two profiles differ on exactly one string. Only immutable reads use this distinction."""
+    if text.strip() != REFUSAL_TEXT[:-1]:
+        return None
+    rows = [check.status for check in assessment.checks if check.name == "citation_identity"]
+    if rows == ["PASS"]:
+        return "terminal-optional-v2"
+    if rows == ["FAIL"]:
+        return "exact-v1"
+    raise CoreConflict("candidate_validation_refusal_identity")
 
 
 def read_candidate_validations(db, native, payload):
@@ -349,6 +378,10 @@ def read_candidate_validations(db, native, payload):
             payload.visible_citations,
             allow_arithmetic_correction=bool(assessment.corrections),
             registered_sources=_identity_sources(db, payload, assessment),
+            refusal_protocol=_recorded_refusal(native.candidate_text, assessment),
+            tex_arithmetic=next(
+                (c.name for c in assessment.checks if c.name in {TEX_CHECK, TEX_LEGACY}), False
+            ),
         )
         if assessment != expected:
             raise CoreConflict("candidate_validation_receipt_replay")
@@ -378,6 +411,7 @@ def save_candidate_validation(workspace, origin, run_id, *, owner, assessment, f
             payload.visible_citations,
             allow_arithmetic_correction=bool(assessment.corrections),
             registered_sources=_identity_sources(db, payload, assessment),
+            tex_arithmetic=origin == "conversation" and settings().generation_tex_arithmetic,
         )
         if assessment != expected:
             raise CoreConflict("candidate_validation_not_reproducible")

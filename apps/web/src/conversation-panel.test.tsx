@@ -249,6 +249,172 @@ describe("accepted product surfaces", () => {
     expect(transport.create).toHaveBeenCalledTimes(1);
     expect(transport.submit).not.toHaveBeenCalled();
   });
+  function recoverable() {
+    const { storage, transport } = restoredTransport();
+    const failed = {
+      ...run,
+      expected_head: "a",
+      status: "UNKNOWN" as const,
+      accepted: null,
+    };
+    const previous = {
+      ...trace,
+      status: failed.status,
+      input_head_id: "a",
+      acceptance_id: null,
+      output_state_id: null,
+      original_question: "Change the service signal to resume.",
+    };
+    const session = new ConversationSession("kb", storage, {
+      ...transport,
+      conversation: async () => ({
+        ...(await transport.conversation()),
+        review_unpublished_run_id: "r",
+      }),
+      run: async () => failed,
+      trace: async () => previous,
+    });
+    render(
+      <ConversationPanel
+        kbId="kb"
+        docs={[doc]}
+        selected={null}
+        onSelect={vi.fn()}
+        session={session}
+      />,
+    );
+    return { failed, previous, session, storage, transport };
+  }
+
+  it("lets the user edit a failed question without sending it or replacing an existing draft", async () => {
+    const { previous, transport, storage } = recoverable();
+    const restore = await screen.findByRole("button", { name: "编辑上一问" });
+    const field = screen.getByLabelText(
+      "下一条问题或澄清回复",
+    ) as HTMLTextAreaElement;
+    const check = screen.getByLabelText(/本次提问沿用/) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "New question" } });
+    fireEvent.click(restore);
+    expect(field.value).toBe("New question");
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(check);
+    fireEvent.click(restore);
+    expect(field.value).toBe(previous.original_question);
+    expect(check.checked).toBe(false);
+    fireEvent.click(check);
+    fireEvent.change(field, {
+      target: { value: previous.original_question + " " },
+    });
+    fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+    expect(transport.submit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("取消编辑"));
+    expect(field.value).toBe("");
+    expect(check.checked).toBe(false);
+    expect(JSON.stringify(storage.setItem.mock.calls)).not.toContain(
+      previous.original_question,
+    );
+    fireEvent.click(restore);
+    const changed = "For the service, save resume as my signal.";
+    fireEvent.change(field, { target: { value: changed } });
+    fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+    expect(transport.submit).not.toHaveBeenCalled();
+    fireEvent.click(check);
+    fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(transport.submit).toHaveBeenCalledTimes(1));
+    expect(transport.submit).toHaveBeenCalledWith(
+      "c",
+      expect.any(String),
+      {
+        question: changed,
+        expected_head: "a",
+        scope: { kb_id: "kb", version_ids: ["v1"] },
+      },
+      "r",
+    );
+  });
+
+  it.each(["scope", "head", "turn", "run", "status", "workspace", "accepted"])(
+    "discards the edited question when the authorized %s changes",
+    async (change) => {
+      const { previous, failed, session, transport } = recoverable();
+      fireEvent.click(await screen.findByText("编辑上一问"));
+      const field = screen.getByLabelText(
+        "下一条问题或澄清回复",
+      ) as HTMLTextAreaElement;
+      expect(field.value).toBe(previous.original_question);
+      if (change === "scope")
+        previous.scope = { ...previous.scope, version_ids: ["v2"] };
+      if (change === "workspace")
+        previous.scope = { ...previous.scope, kb_id: "kb2" };
+      if (change === "turn") previous.turn_id = "other";
+      if (change === "head") previous.input_head_id = "other";
+      if (change === "run") previous.run_id = "other";
+      if (change === "status") Object.assign(failed, { status: "FAILED" });
+      if (change === "accepted")
+        Object.assign(previous, { acceptance_id: "never" });
+      await session.refresh();
+      await waitFor(() => expect(field.value).toBe(""));
+      expect(screen.queryByText("编辑上一问")).toBeNull();
+      expect(transport.submit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("requires review of the specific unpublished turn before click or shortcut submission", async () => {
+    const { storage, transport } = restoredTransport();
+    let failed = "failure-1";
+    const session = new ConversationSession("kb", storage, {
+      ...transport,
+      conversation: async (id) => ({
+        ...(await transport.conversation()),
+        id,
+        review_unpublished_run_id: failed,
+      }),
+    });
+    render(
+      <ConversationPanel
+        kbId="kb"
+        docs={[doc]}
+        selected={null}
+        onSelect={vi.fn()}
+        session={session}
+      />,
+    );
+    const edit = await screen.findByLabelText("下一条问题或澄清回复");
+    await screen.findByText(/上一轮没有发布/);
+    const check = () => screen.getByLabelText(/本次提问沿用/);
+    const send = () =>
+      screen.getByRole("button", { name: "发送会话问题" }) as HTMLButtonElement;
+    fireEvent.change(edit, {
+      target: { value: "Correct the signal to resume." },
+    });
+    expect(send().disabled).toBe(true);
+    fireEvent.keyDown(edit, { key: "Enter", ctrlKey: true });
+    expect(transport.submit).not.toHaveBeenCalled();
+    fireEvent.click(check());
+    expect(send().disabled).toBe(false);
+    failed = "failure-2";
+    await session.refresh();
+    await waitFor(() => expect(send().disabled).toBe(true));
+    expect(transport.submit).not.toHaveBeenCalled();
+    fireEvent.click(check());
+    fireEvent.click(send());
+    await waitFor(() => expect(transport.submit).toHaveBeenCalledTimes(1));
+    expect(transport.submit.mock.calls[0]).toEqual([
+      "c",
+      expect.any(String),
+      {
+        question: "Correct the signal to resume.",
+        expected_head: "a",
+        scope: { kb_id: "kb", version_ids: ["v1"] },
+      },
+      "failure-2",
+    ]);
+    expect(
+      storage.setItem.mock.calls.some((call) =>
+        String(call[1]).includes("failure-2"),
+      ),
+    ).toBe(true);
+  });
   it("keeps submission errors visible outside collapsed scope settings", async () => {
     const { storage, transport } = restoredTransport();
     transport.submit.mockRejectedValue(new ApiError(422, "invalid_scope"));
@@ -375,6 +541,53 @@ describe("accepted product surfaces", () => {
     expect(screen.getByText(/当前 2/)).toBeTruthy();
     expect(screen.getByText(/usage：未记录/)).toBeTruthy();
     expect(screen.queryByText("Answer [E1]")).toBeNull();
+  });
+  it("separates pending conversation settings from the verified technical answer", () => {
+    const original = run.accepted!.result;
+    if (original.kind !== "documentary_answer") throw new Error("fixture");
+    const pending = "Please supply a fresh setting.";
+    const mixed = {
+      ...run,
+      accepted: {
+        ...run.accepted!,
+        result: { ...original, pending_clarification: pending },
+      },
+    };
+    const onSelect = vi.fn();
+    const { rerender } = render(
+      <AcceptedAnswer run={mixed} selected={null} onSelect={onSelect} />,
+    );
+    expect(screen.getByText(pending).closest("aside")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "查看引用 E1" }));
+    expect(onSelect).toHaveBeenCalledWith(citation);
+    rerender(
+      <AcceptedAnswer
+        run={{ ...mixed, status: "FAILED" }}
+        selected={null}
+        onSelect={onSelect}
+      />,
+    );
+    expect(screen.queryByText(pending)).toBeNull();
+    rerender(
+      <AcceptedAnswer
+        run={{
+          ...mixed,
+          accepted: {
+            ...mixed.accepted,
+            result: {
+              kind: "evidence_insufficient",
+              text: "No supporting material",
+              pending_clarification: pending,
+            },
+          },
+        }}
+        selected={null}
+        onSelect={onSelect}
+      />,
+    );
+    expect(screen.getByText(pending)).toBeTruthy();
+    expect(screen.getByText("No supporting material")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "查看引用 E1" })).toBeNull();
   });
   it("renders documentary text with the existing citation parser and exact location", () => {
     const onSelect = vi.fn();

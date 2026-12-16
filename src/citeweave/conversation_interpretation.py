@@ -139,7 +139,7 @@ def clarification_recovery_enabled(profile):
 class InterpretationResult(DurableDTO):
     revision: Literal["conversation-interpretation-v1"] = "conversation-interpretation-v1"
     authority: Literal["contextual_intent_not_evidence"] = "contextual_intent_not_evidence"
-    mode: Literal["USE_ORIGINAL", "USE_REWRITE", "CLARIFY"]
+    mode: Literal["USE_ORIGINAL", "USE_REWRITE", "CLARIFY", "CLARIFY_AND_ANSWER"]
     input_mode: Literal["supplied_structured_draft", "injected_interpreter"]
     original_question: str
     proposed_rewrite: str | None
@@ -234,6 +234,7 @@ def interpret(
     *,
     draft: InterpretationDraft | None = None,
     interpreter: Interpreter | None = None,
+    check_replacement_binding: bool = False,
 ) -> InterpretationResult:
     sources = {s.ref: s for s in selected_sources(context)}
     if draft is not None and interpreter is not None:
@@ -494,6 +495,12 @@ def interpret(
         relations.append(
             HistoryRelation(target=entry.introduced_by, kind="correction", state_item_ids=(identity,))
         )
+    if check_replacement_binding and not ambiguities:
+        from citeweave.replacement_binding import validate_assignment, validate_separate_count
+
+        if replaced:
+            validate_assignment(context.request.question, draft, entries, sources)
+        validate_separate_count(context.request.question, context.history.state_projection, draft, targets)
     relations.extend(
         HistoryRelation(target=ref, kind="dependency")
         for ref in sorted(used, key=lambda r: (r.acceptance_id, r.turn_id))

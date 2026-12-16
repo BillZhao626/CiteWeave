@@ -2795,6 +2795,23 @@
             }
           },
           {
+            "name": "Reviewed-Unpublished-Run",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reviewed-Unpublished-Run"
+            }
+          },
+          {
             "name": "idempotency-key",
             "in": "header",
             "required": true,
@@ -3797,6 +3814,72 @@
         ],
         "title": "ArtifactView"
       },
+      "AssemblyObservation": {
+        "properties": {
+          "interpreted_query": {
+            "type": "string",
+            "title": "Interpreted Query"
+          },
+          "separated_lookup": {
+            "type": "boolean",
+            "title": "Separated Lookup"
+          },
+          "seed_rows": {
+            "type": "integer",
+            "title": "Seed Rows"
+          },
+          "total_rows": {
+            "type": "integer",
+            "title": "Total Rows"
+          },
+          "serialized_chars": {
+            "type": "integer",
+            "title": "Serialized Chars"
+          },
+          "proxy_tokens": {
+            "type": "integer",
+            "title": "Proxy Tokens"
+          },
+          "added_sentence_labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added Sentence Labels"
+          },
+          "expansion_limit_hits": {
+            "type": "integer",
+            "title": "Expansion Limit Hits"
+          },
+          "continuation_limit_hits": {
+            "type": "integer",
+            "title": "Continuation Limit Hits"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ContextChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "interpreted_query",
+          "separated_lookup",
+          "seed_rows",
+          "total_rows",
+          "serialized_chars",
+          "proxy_tokens",
+          "added_sentence_labels",
+          "expansion_limit_hits",
+          "continuation_limit_hits",
+          "changes"
+        ],
+        "title": "AssemblyObservation",
+        "description": "Allowlisted counts and identities only. No source bodies or system prompts."
+      },
       "Box": {
         "properties": {
           "page_index": {
@@ -4682,6 +4765,42 @@
         ],
         "title": "ComparisonView"
       },
+      "ContextChange": {
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "replace",
+              "restore",
+              "withdraw"
+            ],
+            "title": "Operation"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "operation",
+          "key"
+        ],
+        "title": "ContextChange"
+      },
       "ContextInputScope": {
         "properties": {
           "kb_id": {
@@ -4882,6 +5001,16 @@
               }
             ],
             "title": "Interpretation Identity"
+          },
+          "assembly": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssemblyObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -5315,7 +5444,8 @@
                 "type": "string",
                 "enum": [
                   "USE_ORIGINAL",
-                  "USE_REWRITE"
+                  "USE_REWRITE",
+                  "CLARIFY_AND_ANSWER"
                 ]
               },
               {
@@ -6076,6 +6206,17 @@
             "const": "documentary_answer",
             "title": "Kind",
             "default": "documentary_answer"
+          },
+          "pending_clarification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Clarification"
           },
           "text": {
             "type": "string",
@@ -7207,6 +7348,17 @@
             "const": "evidence_insufficient",
             "title": "Kind",
             "default": "evidence_insufficient"
+          },
+          "pending_clarification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Clarification"
           },
           "text": {
             "type": "string",
@@ -8962,6 +9114,18 @@
               }
             ],
             "title": "Active Run Id"
+          },
+          "review_unpublished_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Unpublished Run Id"
           }
         },
         "additionalProperties": false,

@@ -42,6 +42,7 @@ class PublicConversation(DurableDTO):
     head_id: UUID | None
     active_turn_id: UUID | None
     active_run_id: UUID | None
+    review_unpublished_run_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class DocumentIdentity(DurableDTO):
@@ -56,11 +57,13 @@ class ClarificationResult(DurableDTO):
 
 class InsufficientResult(DurableDTO):
     kind: Literal["evidence_insufficient"] = "evidence_insufficient"
+    pending_clarification: str | None = Field(default=None, exclude_if=lambda v: v is None)
     text: str
 
 
 class DocumentaryAnswer(DurableDTO):
     kind: Literal["documentary_answer"] = "documentary_answer"
+    pending_clarification: str | None = Field(default=None, exclude_if=lambda v: v is None)
     text: str
     citations: tuple[Citation, ...]
     documents: tuple[DocumentIdentity, ...]
@@ -114,7 +117,7 @@ class ConversationTrace(DurableDTO):
     created_at: datetime
     completed_at: datetime | None
     metadata_availability: Literal["documentary_bundle", "control_bundle", "no_accepted_bundle"]
-    interpretation_mode: Literal["USE_ORIGINAL", "USE_REWRITE"] | None = None
+    interpretation_mode: Literal["USE_ORIGINAL", "USE_REWRITE", "CLARIFY_AND_ANSWER"] | None = None
     interpretation_identity: str | None = None
     selected_query: str | None = None
     history_sources: tuple[SourceRef, ...] | None = None
@@ -153,6 +156,7 @@ def conversation_view(view):
         head_id=view.head.id if view.head else None,
         active_turn_id=view.active.turn_id if view.active else None,
         active_run_id=view.active.id if view.active else None,
+        review_unpublished_run_id=view.review_unpublished_run_id,
     )
 
 
@@ -172,12 +176,17 @@ def accepted_result(read: Readback) -> AcceptedResult | None:
     result = accepted.result
     if result.kind == "documentary_answer":
         value = DocumentaryAnswer(
-            text=result.text, citations=tuple(result.answer.citations), documents=documents(result)
+            text=result.text,
+            citations=tuple(result.answer.citations),
+            documents=documents(result),
+            pending_clarification=result.pending_clarification,
         )
     elif result.kind == "clarification":
         value = ClarificationResult(text=result.text)
     else:
-        value = InsufficientResult(text=result.text)
+        value = InsufficientResult(
+            text=result.text, pending_clarification=getattr(result, "pending_clarification", None)
+        )
     return AcceptedResult(
         acceptance_id=accepted.id,
         conversation_id=accepted.conversation_id,

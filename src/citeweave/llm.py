@@ -12,6 +12,7 @@ import httpx
 
 from citeweave.circuit import Circuit
 from citeweave.costs import breakdown
+from citeweave.provider_tls import provider_verification
 from citeweave.reliability import CircuitOpen, error_category
 from citeweave.settings import settings
 from citeweave.trace import network_timeout, record_call
@@ -88,7 +89,9 @@ class DeepSeekProvider:
         read_limit = getattr(config, "deepseek_read_timeout_seconds", 35)
         try:
             async with httpx.AsyncClient(
-                transport=self.transport, timeout=httpx.Timeout(25, connect=5, read=read_limit)
+                transport=self.transport,
+                verify=provider_verification(config) if self.transport is None else True,
+                timeout=httpx.Timeout(25, connect=5, read=read_limit),
             ) as client:
                 uncertain_retry = False
                 for attempt in range(attempts):

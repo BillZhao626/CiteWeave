@@ -74,6 +74,11 @@ def offers(repository, order, children, base_ids, seed_ids):
 
 
 def original_seeds(pack):
+    from citeweave.retained_passages import REVISION as RETAINED
+
+    retained = [d for d in pack.decisions if d.get("reason") == RETAINED]
+    if retained:
+        return retained[0]["original_seeds"]
     receipts = [d for d in pack.decisions if d.get("reason") == REVISION]
     if not receipts:
         return pack.seed_child_ids

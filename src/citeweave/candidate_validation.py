@@ -13,7 +13,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from citeweave.answering import REFUSAL, validate_citations
+from citeweave.answering import validate_citations
 from citeweave.conversation_contract import DurableDTO
 from citeweave.source_arithmetic import UnverifiableCalculation, _calculate, assignment
 
@@ -73,7 +73,14 @@ def literal_value(expression):
 
 
 def assess_candidate(
-    question, draft, citations, *, allow_arithmetic_correction=False, registered_sources=None
+    question,
+    draft,
+    citations,
+    *,
+    allow_arithmetic_correction=False,
+    registered_sources=None,
+    tex_arithmetic=False,
+    refusal_protocol=None,
 ):
     checks, issues, corrections = [], [], []
     text = draft
@@ -100,9 +107,8 @@ def assess_candidate(
                 )
             )
     try:
-        selected = validate_citations(text, citations)
-        if text != REFUSAL and not selected:
-            raise ValueError("missing_documentary_citations")
+        # Empty is a successful protocol refusal. Missing labels otherwise raise.
+        validate_citations(text, citations, refusal_protocol=refusal_protocol)
         checks.append(
             CandidateCheck(
                 name="citation_identity", status="PASS", detail="Observed labels only; not entailment"
@@ -128,8 +134,36 @@ def assess_candidate(
     arithmetic_count = 0
     # In a chain, the RHS may begin the next complete LHS. Consuming even
     # its first operand here would let a later match validate a suffix alone.
+    scanned = text
+    if tex_arithmetic:
+        from citeweave.delimited_arithmetic import CHECK, delimited_equations
+
+        revision = CHECK if tex_arithmetic is True else tex_arithmetic
+        audit = []
+        failed = False
+        for frame, ok, proof in delimited_equations(text, literal_value, revision=revision):
+            # Do not let the legacy decimal grammar parse just a suffix. Span
+            # lengths and newline positions outside the equation stay exact.
+            scanned = scanned[: frame.start()] + re.sub(r"[^\r\n]", "·", frame[0]) + scanned[frame.end() :]
+            audit.append(f"{frame.start()}-{frame.end()} {proof}")
+            if not ok:
+                failed = True
+                issues.append(
+                    CandidateIssue(
+                        code="ARITHMETIC_TEX_INVALID",
+                        severity="BLOCKING",
+                        excerpt=frame[0],
+                        basis=proof,
+                        start=frame.start(),
+                        end=frame.end(),
+                    )
+                )
+        if audit:
+            checks.append(
+                CandidateCheck(name=revision, status="FAIL" if failed else "PASS", detail="\n".join(audit))
+            )
     cursor = 0
-    while match := EQUATION.search(text, cursor):
+    while match := EQUATION.search(scanned, cursor):
         cursor = match.end()
         if re.match(r"[ \t]*[+*×/÷−-]", text[cursor:]):
             cursor = match.start("result")
@@ -254,6 +288,7 @@ def assess_candidate(
                 in {
                     "ARITHMETIC_EQUALITY_FALSE",
                     "ARITHMETIC_UNDEFINED",
+                    "ARITHMETIC_TEX_INVALID",
                     "NUMERIC_COMPARISON_FALSE",
                     "COMPARISON_DENIAL_UNRESOLVED",
                 }
@@ -275,7 +310,14 @@ def assess_candidate(
     if corrections and issues:
         # Atomic correction: an otherwise blocked candidate remains the exact
         # native text. Issue offsets therefore always refer to the returned text.
-        return assess_candidate(question, draft, citations, allow_arithmetic_correction=False)
+        return assess_candidate(
+            question,
+            draft,
+            citations,
+            allow_arithmetic_correction=False,
+            tex_arithmetic=tex_arithmetic,
+            refusal_protocol=refusal_protocol,
+        )
     return CandidateAssessment(
         original_sha256=text_hash(draft),
         candidate_sha256=text_hash(text),

@@ -33,12 +33,13 @@ from citeweave.lifecycle import governance_lock
 from citeweave.llm import DeepSeekProvider
 from citeweave.profiles import STRUCTURAL_PROFILE, query_profile
 from citeweave.query_runtime import check_owned, expire_queries, remaining
+from citeweave.refusal_protocol import REFUSAL_TEXT, recognized_refusal
 from citeweave.reliability import error_category
 from citeweave.settings import ROOT, settings
 from citeweave.trace import RunTrace, bounded_stage, current_trace, runtime_config, stage
 
 PROMPT = ROOT / "prompts/answer-v1.txt"
-REFUSAL = "证据不足，无法回答。"
+REFUSAL = REFUSAL_TEXT
 
 
 def begin_query(workspace, body, key, captured_bindings=None, captured_snapshot=None):
@@ -250,10 +251,9 @@ def citation_for(chunk, label, *, session=None):
         )
 
 
-def validate_citations(answer, selected):
-    from citeweave.refusal_protocol import recognized_refusal
-
-    if recognized_refusal(answer):
+def validate_citations(answer, selected, *, refusal_protocol=None):
+    """Only an enumerated, standalone refusal can succeed without citations."""
+    if recognized_refusal(answer, protocol=refusal_protocol):
         return []
     # Only [E...] is reserved; technical/reference brackets remain ordinary text.
     labels = []
@@ -267,6 +267,8 @@ def validate_citations(answer, selected):
     available = {c.label: c for c in selected}
     if not labels or any(label not in available for label in labels):
         raise ValueError("invalid_or_missing_citation")
+    if answer.lstrip().startswith(REFUSAL_TEXT[:-1]):
+        raise ValueError("invalid_refusal_extension")
     return [available[label] for label in labels]
 
 

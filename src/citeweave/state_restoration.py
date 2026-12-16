@@ -68,7 +68,7 @@ def reject_obsolete_aliases(value, context):
             raise CoreConflict("state_restoration_obsolete_fact_alias")
 
 
-def restoration_candidates(context, payload):
+def restoration_candidates(context, payload, *, withheld=None):
     """No new authority: prove each exact typed fact with the unchanged interpreter."""
     if context.previous is None or not isinstance(context.previous.state, WorkingState):
         return {}
@@ -131,11 +131,34 @@ def restoration_candidates(context, payload):
         output[entry.item.id] = (entry, fact)
         if len(output) > MAX_PROJECTION:
             raise CoreConflict("state_restoration_catalogue_cap")
+    from citeweave.settings import settings
+
+    if (
+        settings().turn_require_revision
+        and settings().turn_memory == "lifecycle-v4"
+        and len(output) == 1
+        and not payload.working_state
+    ):
+        from citeweave.revision_proof import lacks_revision
+
+        entry, _ = next(iter(output.values()))
+        if lacks_revision(context, entry):
+            if withheld is not None:
+                withheld.append(entry.item.id)
+            return {}
     return output
 
 
 def offer(value, context, payload):
-    candidates = restoration_candidates(context, payload)
+    withheld = []
+    candidates = restoration_candidates(context, payload, withheld=withheld)
+    if withheld:
+        value["unverified_revision"] = (
+            "The user asks for a revised setting, but the sole historical candidate has no proven accepted "
+            "replacement. The earlier value cannot stand in for a revision. Ask for clarification using "
+            "dependency=unresolved, a current ambiguity mention with no candidates, topic_relation=continue, "
+            "and empty relevant_sources, references, facts, state_uses, put, corrections and navigation_queries."
+        )
     schema = RestorationUse.model_json_schema()
     schema.pop("$defs", None)
     schema["properties"]["item_id"]["enum"] = [str(i) for i in candidates]
@@ -202,6 +225,39 @@ def offer(value, context, payload):
             blocked.append(fact)
     value["unavailable_historical_state_facts"] = blocked
     value["history_fact_catalogue"] = [f for f in value["history_fact_catalogue"] if f not in blocked]
+    from citeweave.settings import settings
+
+    if settings().turn_memory != "off":
+        from citeweave.turn_memory import restoration_channels
+
+        restoration_channels(value, candidates, visible)
+        if settings().turn_memory == "lifecycle-v4" and payload.working_state:
+            value["transition_effects"] = dict(
+                shift="Ends ALL active settings in this scope for a different topic. A requested withdrawal or replacement takes precedence over a second, separate documentary question: choose continue and declare the exact target. A documentary shift accompanying a sole complete explicit withdrawal is represented as continue for the state change.",
+                keep="On the same subject use continue. A hypothetical or comparison is not permission to retire, change or replace a saved choice. Keep hypothetical values out of put.",
+                ambiguity="When several objects fit and none is specified, declare only a clarification. Use actual candidates for the ambiguous mention. Never choose by recency alone.",
+                binding="An inherit_value entry already binds its exact mention. Do not add an empty reference for a resolved mention.",
+            )
+            owners = [
+                e.item.key
+                for e in payload.working_state
+                if e.active and e.item.kind in ("constraint", "entity")
+            ]
+            if len(owners) > 1:
+                value["owner_choice_contract"] = dict(
+                    active_keys=owners,
+                    clarification=(
+                        "A request to ask which object before editing is itself an unresolved task. "
+                        "Keep topic_relation=continue, dependency=unresolved. "
+                        "Declare the current ambiguous quote in ambiguities, with its offered candidates "
+                        "and their relevant_sources. Return state_uses=[], put=[], corrections=[], facts=[], "
+                        "navigation_queries=[]. No historical value is chosen. Do not switch topics."
+                    ),
+                    explicit=(
+                        "If an owner is explicitly named, match the complete name before considering recency. "
+                        "Choose only the requested object. An unrelated documentary question may still shift."
+                    ),
+                )
     value["output_schema"]["$defs"]["FormatFact"]["allOf"] = [
         {
             "anyOf": [

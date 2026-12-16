@@ -139,6 +139,36 @@ describe("read-only context truth", () => {
     expect(within(panel).getByText(/原文补句 · E2/)).toBeTruthy();
     expect(within(panel).getByText(/续接 1/)).toBeTruthy();
     expect(within(panel).queryByText(/job.limit/)).toBeNull();
+    expect(within(panel).getByText(/没有可核验的生成请求/)).toBeTruthy();
+  });
+  it("keeps original Writer order and example groups separate from published citations", () => {
+    const f = fixture();
+    f.context.assembly = {
+      interpreted_query: "Settings",
+      separated_lookup: false,
+      seed_rows: 1,
+      total_rows: 3,
+      serialized_chars: 211,
+      proxy_tokens: 77,
+      added_sentence_labels: [],
+      expansion_limit_hits: 0,
+      continuation_limit_hits: 0,
+      changes: [],
+    };
+    f.context.writer = {
+      layout: "examples",
+      labels: ["E3", "E1", "E2"],
+      examples: [["E3", "E1", "E2"]],
+      evidence_bytes: 202,
+      input_tokens: 911,
+      output_tokens: 94,
+    };
+    render(<ContextView {...f} />);
+    const panel = screen.getByRole("region", { name: "Current Evidence" });
+    expect(within(panel).getByText("E3 → E1 → E2")).toBeTruthy();
+    expect(within(panel).getByText(/输入顺序 · E3、E1、E2/)).toBeTruthy();
+    expect(within(panel).getByText(/输入 911，输出 94/)).toBeTruthy();
+    expect(within(panel).getByText(/BGE 估算 77/)).toBeTruthy();
   });
   it("shows real selection and does not promote recent noise to relevant", () => {
     const f = fixture();

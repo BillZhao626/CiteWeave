@@ -44,3 +44,24 @@ def test_checked_display_is_durable(evidence_case, monkeypatch, enabled, factor,
     monkeypatch.setattr(settings(), "generation_tex_arithmetic", not enabled)
     assert read() == candidate
     assert (core.read_run_id(*sample[:2], run.id).accepted is not None) is passed
+
+
+@pytest.mark.parametrize("enabled,result,passed", [(True, 7, True), (False, 7, False), (True, -7, False)])
+def test_signed_group_receipt_survives_a_policy_change(evidence_case, monkeypatch, enabled, result, passed):
+    sample, _ = evidence_case
+    native = f"Calculation [E1]\n```\n-(2+(-9)) = {result}\n```"
+    runtime, run, requests = normal(evidence_case, monkeypatch, '{"action":"KEEP"}', native=native)
+    runtime.policy = runtime.policy.model_copy(update=dict(answer_validation="bounded-source-validation-v1"))
+    monkeypatch.setattr(settings(), "generation_signed_groups", enabled)
+    if passed:
+        assert runtime.execute(sample[0], run).result.text == native
+    else:
+        with pytest.raises(CoreConflict, match="candidate_validation_blocked"):
+            runtime.execute(sample[0], run)
+    candidate = read_native_candidate(sample[0], "conversation", run.id).candidate
+    (check,) = candidate.validations
+    assert check.eligible is passed and check.text == native and not check.corrections
+    assert len(requests) == (2 if passed else 1)
+    monkeypatch.setattr(settings(), "generation_signed_groups", not enabled)
+    assert read_native_candidate(sample[0], "conversation", run.id).candidate == candidate
+    assert (core.read_run_id(*sample[:2], run.id).accepted is not None) is passed

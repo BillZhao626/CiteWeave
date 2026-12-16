@@ -32,6 +32,7 @@ from citeweave.llm import completion_payload
 from citeweave.provider_accounting import request_hash
 from citeweave.runtime_inspection import ConversationRunInspection, inspection_view
 from citeweave.settings import ROOT
+from citeweave.writer_inspection import WriterObservation, verified_writer
 
 MAX_RECEIPT_BYTES = 2 * 1024 * 1024
 
@@ -144,6 +145,7 @@ class ContextObservation(DurableDTO):
     candidate_input_identity: str | None = None
     interpretation_identity: str | None = None
     assembly: AssemblyObservation | None = None
+    writer: WriterObservation | None = None
 
 
 def _source_reader(workspace, conversation_id):
@@ -365,9 +367,15 @@ def observe_context(workspace, conversation_id: UUID, run_id: UUID) -> ContextOb
                 )
             ).one_or_none()
         verify_provider_binding(receipt, phase)
-        return verified_projection(
+        observation = verified_projection(
             value, receipt, _source_reader(workspace, conversation_id), accepted=durable.accepted
         )
+        try:
+            writer = verified_writer(workspace, durable.accepted)
+        except (ValueError, KeyError, IndexError, TypeError, HTTPException):
+            # Never infer what was sent. Retain independently verified interpretation.
+            return observation
+        return observation.model_copy(update={"writer": writer})
     except (OSError, ValueError, KeyError, IndexError, TypeError, HTTPException):
         # Explicit unavailable observation, no raw body or inferred replacement.
         return ContextObservation(run_id=run_id, availability="UNVERIFIABLE")

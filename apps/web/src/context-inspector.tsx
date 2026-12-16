@@ -335,6 +335,34 @@ export function ContextView({
                 答案引用 · {citations.map((c) => c.label).join("、") || "无"}
               </p>
               <small>仅统计已记录的选择步骤。BGE 估算不用于模型计费。</small>
+              {context?.writer ? (
+                <details
+                  className="writer-evidence"
+                  open={context.writer.examples.length > 0 || undefined}
+                >
+                  <summary>
+                    模型实际收到的证据 · {context.writer.labels.length} 行
+                  </summary>
+                  <p>
+                    证据正文 {context.writer.evidence_bytes}{" "}
+                    字节。整次生成请求的输入{" "}
+                    {context.writer.input_tokens ?? "未记录"}，输出{" "}
+                    {context.writer.output_tokens ?? "未记录"} tokens。
+                  </p>
+                  {!!context.writer.examples.length && (
+                    <p>每组依次为程序、输入和首行输出</p>
+                  )}
+                  {context.writer.examples.map((group) => (
+                    <p key={group[0]}>{group.join(" → ")}</p>
+                  ))}
+                  <p>输入顺序 · {context.writer.labels.join("、") || "无"}</p>
+                  <small>
+                    已核对原始请求与引用标识。是否支持结论仍需对照原文。
+                  </small>
+                </details>
+              ) : (
+                <p>没有可核验的生成请求，无法确认模型实际收到的证据。</p>
+              )}
             </details>
           )}
           <div className="context-source-versions">

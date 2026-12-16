@@ -20,12 +20,22 @@ from citeweave.source_arithmetic import UnverifiableCalculation, _calculate, ass
 REVISION: Literal["bounded-source-validation-v1"] = "bounded-source-validation-v1"
 NUMBER = r"-?\d{1,12}(?:\.\d{1,9})?"
 # Only explicit numeric operations. Variable substitution/applicability is not inferred.
-EQUATION = re.compile(
-    rf"(?<![\w.])(?P<expression>(?:max|min)\([^\n=]{{1,96}}\)|"
-    rf"\(?{NUMBER}(?:\s*[+*×/÷−-]\s*\(?{NUMBER}\)?)+\)?)\s*=\s*"
-    rf"(?P<emphasis>\*\*|__)?(?P<result>{NUMBER})(?P<unit>\s*(?:ms|us|ns|s|bytes))?"
-    rf"(?(emphasis)(?P=emphasis))(?![A-Za-z0-9_]|\.\d)"
-)
+SIGNED_GROUPS_CHECK = "literal-signed-groups-v1"
+
+
+def _equation(sign):
+    return re.compile(
+        rf"(?<![\w.])(?P<expression>{sign}(?:(?:max|min)\([^\n=]{{1,96}}\)|"
+        rf"\(?{NUMBER}(?:\s*[+*×/÷−-]\s*\(?{NUMBER}\)?)+\)?))\s*=\s*"
+        rf"(?P<emphasis>\*\*|__)?(?P<result>{NUMBER})(?P<unit>\s*(?:ms|us|ns|s|bytes))?"
+        rf"(?(emphasis)(?P=emphasis))(?![A-Za-z0-9_]|\.\d)"
+    )
+
+
+EQUATION = _equation("")
+# A separated hyphen can be a Markdown bullet. Preserve an attached unary
+# sign on the *whole* operand, with its original offset and no text edit.
+SIGNED_EQUATION = _equation(r"(?P<sign>[-−+](?=(?:max|min)?\())?")
 COMPARISON = re.compile(rf"(?P<left>{NUMBER})\s*(?P<op>>=|<=|>|<|≥|≤)\s*(?P<right>{NUMBER})")
 
 
@@ -80,6 +90,7 @@ def assess_candidate(
     allow_arithmetic_correction=False,
     registered_sources=None,
     tex_arithmetic=False,
+    signed_groups=False,
     refusal_protocol=None,
 ):
     checks, issues, corrections = [], [], []
@@ -163,7 +174,9 @@ def assess_candidate(
                 CandidateCheck(name=revision, status="FAIL" if failed else "PASS", detail="\n".join(audit))
             )
     cursor = 0
-    while match := EQUATION.search(scanned, cursor):
+    grammar = SIGNED_EQUATION if signed_groups else EQUATION
+    signed_seen = False
+    while match := grammar.search(scanned, cursor):
         cursor = match.end()
         if re.match(r"[ \t]*[+*×/÷−-]", text[cursor:]):
             cursor = match.start("result")
@@ -173,6 +186,12 @@ def assess_candidate(
         # call, or grouped operand the finite literal grammar did not parse.
         if re.search(r"[\w)\]]\s*[+*×/÷−-]$", prefix):
             continue
+        attached = signed_groups and bool(match["sign"])
+        if attached:
+            # A grouped suffix of e.g. "x -(...) = ..." is not a literal LHS.
+            if re.search(r"[\w)\]]$", prefix):
+                continue
+            signed_seen = True
         try:
             actual = literal_value(match["expression"])
             claimed = Fraction(match["result"])
@@ -205,7 +224,13 @@ def assess_candidate(
             question + "\n" + text[: match.start()] + "\n" + text[match.end() :],
         )
         replacement = str(actual.numerator) if actual.denominator == 1 else None
-        if allow_arithmetic_correction and not quoted and reused is None and replacement is not None:
+        if (
+            allow_arithmetic_correction
+            and not attached
+            and not quoted
+            and reused is None
+            and replacement is not None
+        ):
             replacements.append((match.start("result"), match.end("result"), replacement))
             corrections.append(
                 dict(
@@ -230,6 +255,16 @@ def assess_candidate(
                     end=match.end(),
                 )
             )
+    if signed_seen:
+        checks.append(
+            CandidateCheck(
+                name=SIGNED_GROUPS_CHECK,
+                status="FAIL"
+                if any(i.code in {"ARITHMETIC_EQUALITY_FALSE", "ARITHMETIC_UNDEFINED"} for i in issues)
+                else "PASS",
+                detail="Literal equalities checked with attached signs on grouped operands. Signed results are never rewritten.",
+            )
+        )
     for start, end, value in reversed(replacements):
         text = text[:start] + value + text[end:]
     for match in COMPARISON.finditer(text):
@@ -316,6 +351,7 @@ def assess_candidate(
             citations,
             allow_arithmetic_correction=False,
             tex_arithmetic=tex_arithmetic,
+            signed_groups=signed_groups,
             refusal_protocol=refusal_protocol,
         )
     return CandidateAssessment(

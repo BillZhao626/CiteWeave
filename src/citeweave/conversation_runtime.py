@@ -361,6 +361,7 @@ class RuntimeCalls:
             context.evidence.citations,
             allow_arithmetic_correction=True,
             tex_arithmetic=settings().generation_tex_arithmetic,
+            signed_groups=settings().generation_signed_groups,
             registered_sources={b.version_id: b.source_metadata for b in context.evidence.snapshot.bindings}
             if getattr(self.policy, "source_identity_resolution", False)
             else None,

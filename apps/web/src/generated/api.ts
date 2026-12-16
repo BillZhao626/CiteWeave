@@ -1705,6 +1705,7 @@ export interface components {
             /** Interpretation Identity */
             interpretation_identity?: string | null;
             assembly?: components["schemas"]["AssemblyObservation"] | null;
+            writer?: components["schemas"]["WriterObservation"] | null;
         };
         /** ContextSource */
         ContextSource: {
@@ -4648,6 +4649,31 @@ export interface components {
              */
             campaigns: components["schemas"]["CampaignView"][];
             quality?: components["schemas"]["QualityWorkspaceView"] | null;
+        };
+        /**
+         * WriterObservation
+         * @description Only labels and measured counts can leave the verified request.
+         */
+        WriterObservation: {
+            /**
+             * Layout
+             * @enum {string}
+             */
+            layout: "pack" | "excerpts" | "examples";
+            /** Labels */
+            labels: string[];
+            /** Examples */
+            examples: [
+                string,
+                string,
+                string
+            ][];
+            /** Evidence Bytes */
+            evidence_bytes: number;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
         };
     };
     responses: never;

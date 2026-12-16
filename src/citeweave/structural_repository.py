@@ -109,6 +109,38 @@ def capture(db, workspace, body, versions, query_tokens):
     )
 
 
+class SelectionRead:
+    """A single invocation's already verified rows, scoped to one captured repository.
+
+    Never reuse this projection for authorization, a later retrieval or Acceptance.
+    Full immutable resolution still happens in the backing repository.
+    """
+
+    def __init__(self, repository):
+        self.snapshot = repository.snapshot
+        self._read = repository.atoms
+        self.neighbors = repository.neighbors
+        self.frontmatter_children = repository.frontmatter_children
+        self._repository = repository
+        self._rows = {}
+
+    def page_ends(self, ids):
+        return self._repository.page_ends(ids)
+
+    def atoms(self, identities):
+        if len(identities) > ATOM_READ_LIMIT:
+            raise ValueError("evidence_read_limit")
+        due = set(identities) - self._rows.keys()
+        if due:
+            rows = self._read(due, direct_json=True)
+            if rows.keys() != due:
+                raise ValueError("evidence_membership_missing")
+            if len(self._rows) + len(rows) > ATOM_READ_LIMIT:
+                return {i: rows[i] if i in rows else self._rows[i] for i in identities}
+            self._rows.update(rows)
+        return {i: self._rows[i] for i in identities}
+
+
 class StructuralRepository:
     def __init__(self, snapshot, *, session=None):
         self.snapshot = snapshot
@@ -253,6 +285,28 @@ class StructuralRepository:
             if set(result) != set(identities):
                 raise ValueError("child_scope_mismatch")
         return result
+
+    def page_ends(self, ids):
+        """Look up the already identified final atoms of at most six seed pages."""
+        if not ids:
+            return {}
+        if len(ids) > 6:
+            raise ValueError("page_end_bound")
+        with self._read() as db:
+            keys = list(
+                db.scalars(
+                    select(ChildSpanRow.child_id)
+                    .where(
+                        ChildSpanRow.evidence_id.in_([UUID(i) for i in ids]),
+                        ChildSpanRow.version_id.in_([UUID(v) for v in self.bindings]),
+                    )
+                    .order_by(ChildSpanRow.child_id)
+                    .limit(7)
+                )
+            )
+        if len(keys) > 6:
+            return {}
+        return self.children({str(k) for k in keys}) if keys else {}
 
     def frontmatter_children(self):
         """Two authorized first native parts; no title inference or source expansion."""

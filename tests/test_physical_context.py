@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from citeweave.passage_interior import interiors
-from citeweave.physical_context import line_links
+from citeweave.physical_context import excerpt_text, line_links
 
 
 def evidence(order=(2, 7, 3)):
@@ -40,6 +40,75 @@ def evidence(order=(2, 7, 3)):
         citations.append(Box(evidence_id=i, document_version_id=version, label=label, span=proof))
         spans.append(Box(label=label, evidence_id=str(i), version_id=str(version)))
     return Box(pack=Box(spans=spans, prompt_json=json.dumps(dict(evidence=rows))), citations=citations[::-1])
+
+
+def entry(order=(*range(6, 16), *range(4), 5)):
+    x = evidence(order)
+    x.pack.prompt_json = json.dumps(
+        dict(
+            **json.loads(x.pack.prompt_json),
+            sources=[dict(source="S1", version=str(x.citations[0].document_version_id))],
+            source_gaps=[],
+        ),
+        separators=(",", ":"),
+    )
+    return x
+
+
+def test_pdf_excerpt_groups_are_lossless_even_when_rank_order_is_inverted():
+    x = entry()
+    original = x.pack.prompt_json
+    projected = excerpt_text(x)
+    assert x.pack.prompt_json == original and len(projected.encode()) < len(original.encode())
+    groups = json.loads(projected)["evidence"]
+    assert [(g["page"], g["from_line"], len(g["lines"])) for g in groups] == [(5, 1, 4), (5, 6, 11)]
+    assert groups[1]["lines"][0][0] == "E15"
+    assert {k: s for g in groups for k, s in g["lines"]} == {
+        r["label"]: r["text"] for r in json.loads(original)["evidence"]
+    }
+    assert sum(len(g["lines"]) for g in groups) == len(x.citations)
+
+
+@pytest.mark.parametrize(
+    "change", ["overlap", "different_source", "partial", "duplicate", "unverified", "tiny", "whole"]
+)
+def test_pdf_excerpt_no_guesses(change):
+    x = entry()
+    s = x.citations[0].span
+    if change == "overlap":
+        s.boxes[0].bottom = 15
+    if change == "different_source":
+        s.source_sha256 = "1" * 64
+    if change == "partial":
+        s.start_offset = 1
+    if change == "duplicate":
+        x = entry((0, 0, *range(2, 16)))
+    if change == "unverified":
+        s.canonical_text_sha256 = "0" * 64
+    if change == "tiny":
+        x = entry((1, 5))
+    if change == "whole":
+        x = entry(range(16))
+    assert excerpt_text(x) == x.pack.prompt_json
+
+
+def test_pdf_excerpt_rejects_displaced_labels():
+    x = entry()
+    x.pack.spans[3].label = "E8"
+    with pytest.raises(ValueError):
+        excerpt_text(x)
+
+
+def test_link_records_only_within_one_physical_run():
+    from citeweave.physical_context import example_starts
+
+    lines = [["E8", "Program: sum"], ["E12", "input: [1]"], ["E3", "output: 1"]]
+    assert list(example_starts(lines)) == [["E8", "E12", "E3"]]
+    assert not list(example_starts(lines[1:]))
+    assert not list(example_starts([lines[0], lines[2], lines[1]]))
+    assert not list(example_starts([lines[0], ["E9", "input:"], lines[2]]))
+    x = entry()
+    assert excerpt_text(x, examples=True) == x.pack.prompt_json
 
 
 class Scope(NamedTuple):

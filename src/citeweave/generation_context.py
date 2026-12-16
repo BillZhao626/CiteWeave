@@ -21,8 +21,18 @@ def repeated_measurements(messages):
         return False
     if not isinstance(pack, dict) or not isinstance(pack.get("evidence"), list):
         return False
+    records = pack["evidence"]
+    if "layout" in pack:
+        from citeweave.physical_context import EXAMPLE_LAYOUT, EXCERPT_LAYOUT
+
+        if pack["layout"] not in (EXAMPLE_LAYOUT, EXCERPT_LAYOUT):
+            return False
+        try:
+            records = [dict(text=t) for excerpt in records for _, t in excerpt["lines"]]
+        except (ValueError, KeyError, TypeError):
+            return False
     pairs = {}
-    for record in pack["evidence"]:
+    for record in records:
         if not isinstance(record, dict) or not isinstance(record.get("text"), str):
             return False
         row = record["text"].strip()
@@ -236,8 +246,16 @@ def generation_user_content(context):
         )
         if witnesses:
             intent["verified_arithmetic"] = witnesses
-    return (
-        json.dumps(intent, ensure_ascii=False, separators=(",", ":"))
-        + "\n"
-        + context.evidence.pack.prompt_json
-    )
+    encoded = context.evidence.pack.prompt_json
+    if settings().generation_pdf_excerpts:
+        from citeweave.physical_context import excerpt_text
+
+        examples = settings().generation_pdf_excerpts == "examples"
+        if examples:
+            intent["example_handling"] = (
+                "For documented examples, keep each program with its own input and output. "
+                "Use the exact variable names and signs as printed. Explain with the given values, "
+                "omitting extra symbolic rewrites. Cite the relevant lines like [E1]."
+            )
+        encoded = excerpt_text(context.evidence, examples=examples)
+    return json.dumps(intent, ensure_ascii=False, separators=(",", ":")) + "\n" + encoded

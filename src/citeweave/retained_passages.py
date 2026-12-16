@@ -9,7 +9,7 @@ import re
 from hashlib import sha256
 from types import SimpleNamespace
 
-from citeweave import passage_units
+from citeweave import named_entries, passage_units
 from citeweave.context_tokens import ContextTokenizer
 from citeweave.evidence_selection import select_evidence, union_chars
 from citeweave.local_context_tokens import count
@@ -34,6 +34,8 @@ LINKED_EXAMPLES = "retain-linked-examples-v4"
 SECTION_COMMAND = "retain-section-command-v4"
 INTERIOR = "retain-interior-condition-v4"
 PROFILES = {
+    named_entries.PROFILE,
+    named_entries.RANKED,
     "retain-v3",
     "retain-local-v3",
     passage_units.PROFILE,
@@ -380,7 +382,7 @@ def capacity_control(repo, children, ranked, query, base, cfg):
 
 
 def extend(repo, children, ranked, query, base, config, *, audit=None):
-    from citeweave.passage_blocks import EXTRA_LIMIT, blocks, closes_pair
+    from citeweave.passage_blocks import blocks
 
     block_mode = config.structural_passage_selection == BLOCKS
     profile = FACETS if block_mode else config.structural_passage_selection
@@ -405,6 +407,21 @@ def extend(repo, children, ranked, query, base, config, *, audit=None):
         return capacity_control(repo, children, ranked, query, base, config)
     original = [s.evidence_id for s in base.spans]
     prior = set(original)
+    if profile in {named_entries.PROFILE, named_entries.RANKED}:
+        atoms, candidates = named_entries.entries(
+            repo,
+            children,
+            ranked,
+            base.seed_child_ids,
+            prior,
+            query,
+            binding.version_id,
+            audit,
+            linked=profile == named_entries.RANKED,
+        )
+        if not candidates:
+            return None
+        return admit(candidates, atoms, base, query, ranked, config, binding, audit)
     regions = source_regions(children, ranked, base.seed_child_ids, profile == "retain-local-v3")
     if not regions:
         return None
@@ -525,7 +542,7 @@ def extend(repo, children, ranked, query, base, config, *, audit=None):
                     related(repo, children, ranked, regions, atoms, prior, query, binding.version_id, audit),
                 )
             if profile in {OPERANDS, FACETS}:
-                from citeweave.passage_operands import eligible_operand, operands
+                from citeweave.passage_operands import operands
 
                 candidates = chain(candidates, operands(children, regions, atoms, prior, query))
                 if profile == FACETS:
@@ -542,6 +559,17 @@ def extend(repo, children, ranked, query, base, config, *, audit=None):
                             candidates,
                             blocks(repo, children, ranked, atoms, prior, query, binding.version_id, audit),
                         )
+    return admit(candidates, atoms, base, query, ranked, config, binding, audit)
+
+
+def admit(candidates, atoms, base, query, ranked, config, binding, audit):
+    """Every selector uses the same bounded admission, measurement and replay."""
+    from citeweave.passage_blocks import EXTRA_LIMIT, closes_pair
+    from citeweave.passage_operands import eligible_operand
+
+    original = [s.evidence_id for s in base.spans]
+    block_mode = config.structural_passage_selection == BLOCKS
+    profile = FACETS if block_mode else config.structural_passage_selection
     pending = sorted(
         candidates,
         key=lambda p: (-p["score"], p["ids"]),
@@ -595,7 +623,8 @@ def extend(repo, children, ranked, query, base, config, *, audit=None):
             and closes_pair(p)
             and any(eligible_operand(row, base.seed_child_ids) for row in selected)
         )
-        allowed = 8 if final_block else 7 if extra_clock or use_operand else 6
+        extra_entry = profile == named_entries.RANKED and p.get("unit") == "named_entry"
+        allowed = 8 if final_block else 7 if extra_clock or use_operand or extra_entry else 6
         if len(set(required).union(anchors)) > allowed:
             p["outcome"] = "anchor_limit"
             continue

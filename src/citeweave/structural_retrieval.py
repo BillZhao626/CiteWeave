@@ -155,6 +155,21 @@ class StructuralRetriever:
             settings().structural_multi_source_binding_ms / 1000 if len(self.snapshot.bindings) > 1 else 2
         )
         with bounded_stage(settings().structural_retrieval_timeout_seconds), stage("structural_retrieval"):
+            source = self.repository
+            if (
+                settings().structural_bound_reads
+                and type(source) is StructuralRepository
+                and settings().structural_context_tokenizer == "local-bge-v1"
+                and settings().structural_context_tokenizer_path
+            ):
+                from citeweave.local_context_tokens import load
+                from citeweave.structural_repository import SelectionRead
+
+                # Cold initialization is charged to the end-to-end retrieval
+                # deadline, outside the PG evidence validation slice.
+                with stage("context_tokenizer_load"):
+                    load(str(settings().structural_context_tokenizer_path.resolve()))
+                source = SelectionRead(source)
             binding_started = time.monotonic()
             builds = self.repository.builds()
             binding_spent = time.monotonic() - binding_started
@@ -238,7 +253,7 @@ class StructuralRetriever:
             atoms = {}
             if ordered:
                 # Validate the exact frozen text before any model sees it.
-                atoms = self.repository.atoms({eid for i in ordered for eid in children[i]["span_ids"]})
+                atoms = source.atoms({eid for i in ordered for eid in children[i]["span_ids"]})
                 for i in ordered:
                     text = "\n".join(atoms[eid].text for eid in children[i]["span_ids"])
                     if (
@@ -334,7 +349,7 @@ class StructuralRetriever:
                 from citeweave.retained_passages import active, extend, primary
 
                 chunks, self.pack = primary(
-                    self.repository,
+                    source,
                     children,
                     ordered,
                     candidates,
@@ -361,11 +376,11 @@ class StructuralRetriever:
 
                     if active(settings()):
                         alternative = extend(
-                            self.repository, children, ordered, self.passage_question, self.pack, settings()
+                            source, children, ordered, self.passage_question, self.pack, settings()
                         )
                     else:
                         alternative = build(
-                            self.repository,
+                            source,
                             children,
                             self.pack.seed_child_ids,
                             self.passage_question,

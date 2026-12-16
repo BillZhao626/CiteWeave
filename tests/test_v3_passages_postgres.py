@@ -21,6 +21,8 @@ from citeweave.settings import settings
         "retain-open-records-v4",
         "retain-linked-examples-v4",
         "retain-section-command-v4",
+        "retain-named-entries-v4",
+        "retain-ranked-entries-v4",
     ],
 )
 def test_fabricated_capacity_or_rank_is_not_authority(evidence_case, monkeypatch, profile):
@@ -35,6 +37,8 @@ def test_fabricated_capacity_or_rank_is_not_authority(evidence_case, monkeypatch
         "retain-open-records-v4",
         "retain-linked-examples-v4",
         "retain-section-command-v4",
+        "retain-named-entries-v4",
+        "retain-ranked-entries-v4",
     }:
         bad.evidence_pack.seed_child_ids = [str(i) for i in range(7)]
         with pytest.raises(CoreConflict, match="documentary_scope_or_pack_conflict"):

@@ -5011,6 +5011,16 @@
                 "type": "null"
               }
             ]
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WriterObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -12943,6 +12953,82 @@
           "calibration"
         ],
         "title": "WorkspaceSnapshot"
+      },
+      "WriterObservation": {
+        "properties": {
+          "layout": {
+            "type": "string",
+            "enum": [
+              "pack",
+              "excerpts",
+              "examples"
+            ],
+            "title": "Layout"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "examples": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "title": "Examples"
+          },
+          "evidence_bytes": {
+            "type": "integer",
+            "title": "Evidence Bytes"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layout",
+          "labels",
+          "examples",
+          "evidence_bytes"
+        ],
+        "title": "WriterObservation",
+        "description": "Only labels and measured counts can leave the verified request."
       }
     },
     "securitySchemes": {

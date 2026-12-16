@@ -15,6 +15,8 @@ React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
 ## 多轮问答与上下文检查
 
+在 Context Inspector 的「证据选择与引用」中，展开「模型实际收到的证据」可查看输入次序和已核验的示例分组。对照下方引用，可以分清模型拿到了哪些材料、回答最终用了哪些行。需要已授权的对话、可验证的观察记录与生成回执。旧记录缺少这些材料时界面会明确提示。[本分支的变更与限制](CHANGELOG.md)。
+
 Conversation 保存会话范围与已发布 head，Turn 保存原始请求，Run 保存一次执行。后续问题通过有界历史选择和指代／省略解析形成当前查询，再重新检索文档证据。Relevant History 是实际声明相关的历史来源；Recent History 是近期候选，两者不等同。Working State 只继承实际存在且仍有效的结构化状态。
 
 ![真实第二轮追问：保留两轮问题、已接受结果和当前引用](docs/assets/product/multiturn-followup.png)

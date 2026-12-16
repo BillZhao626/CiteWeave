@@ -17,6 +17,21 @@ from citeweave.structural_retrieval import TRANSIENT, StructuralRetriever, qdran
 from citeweave.trace import bounded_stage, stage
 
 
+def current_citations(chunks):
+    """Bind one read-only set of versions. Each quote still resolves independently."""
+    from citeweave.settings import settings
+
+    if not settings().structural_bound_reads or not chunks:
+        return tuple(citation_for(c, f"E{i}") for i, c in enumerate(chunks, 1))
+    versions = {c.version_id for c in chunks}
+    with transaction() as db:
+        # Keep strong references for Session.get inside citation_for.
+        loaded = list(db.scalars(select(VersionRow).where(VersionRow.id.in_(versions))))
+        if {v.id for v in loaded} != versions:
+            raise CoreConflict("documentary_document_identity_conflict")
+        return tuple(citation_for(c, f"E{i}", session=db) for i, c in enumerate(chunks, 1))
+
+
 class StructuralEvidenceRetriever:
     """No default model: local tests explicitly inject deterministic adapters.
 
@@ -229,7 +244,7 @@ class StructuralEvidenceRetriever:
         return CurrentEvidence(
             snapshot=snapshot,
             pack=retriever.pack,
-            citations=tuple(citation_for(c, f"E{i}") for i, c in enumerate(chunks, 1)),
+            citations=current_citations(chunks),
         )
 
     def _resolve_missing_options(self, workspace, scope, query, baseline, chunks):
@@ -296,6 +311,7 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
     additional_children = (
         dependencies[0]["acquisition"]["dependency_child_ids"] if len(dependencies) == 1 else []
     )
+    from citeweave.named_entries import admits_seventh
     from citeweave.passage_operands import admit_operand_anchor
     from citeweave.passage_related import admit_clock_anchor
 
@@ -346,6 +362,7 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
                 and (
                     admit_clock_anchor(result.evidence_pack, settings())
                     or admit_operand_anchor(result.evidence_pack, settings())
+                    or admits_seventh(result.evidence_pack, settings())
                 )
             )
             and not any(

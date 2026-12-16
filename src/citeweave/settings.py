@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     structural_rerank_pool_size: int = Field(default=20, ge=20, le=60, strict=True)
     structural_multi_source_binding_ms: Literal[2000, 5000] = 2000
     structural_paired_record_layout: bool = False
+    structural_bound_reads: bool = False
     structural_fallback_line_continuation: bool = False
     structural_fallback_paragraph_completion: bool = False
     structural_scoped_clause_completion: bool = False
@@ -51,6 +52,8 @@ class Settings(BaseSettings):
         "retain-linked-examples-v4",
         "retain-section-command-v4",
         "retain-interior-condition-v4",
+        "retain-named-entries-v4",
+        "retain-ranked-entries-v4",
     ] = "off"
     structural_passage_budget: Literal["legacy-v1", "fixed-4096", "adaptive-v3"] = "legacy-v1"
     structural_source_corridor_completion: bool = False
@@ -182,7 +185,9 @@ class Settings(BaseSettings):
     generation_consistency: bool = False
     generation_option_scope: bool = False
     generation_physical_links: bool = False
+    generation_pdf_excerpts: bool | Literal["examples"] = False
     generation_tex_arithmetic: bool = False
+    generation_signed_groups: bool = False
     interpretation_empty_catalogue: bool = False
     conversation_citation_presentation: Literal[
         "strict-inline-v1",

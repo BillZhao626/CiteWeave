@@ -15,7 +15,7 @@ from citeweave.answer_candidate_models import (
     RunValidationPolicyRow,
 )
 from citeweave.answering import citation_for, validate_citations
-from citeweave.candidate_validation import CandidateAssessment, assess_candidate
+from citeweave.candidate_validation import SIGNED_GROUPS_CHECK, CandidateAssessment, assess_candidate
 from citeweave.catalog import fingerprint
 from citeweave.conversation_contract import Admission, CoreConflict, DurableDTO, Scope, require_owner
 from citeweave.db import transaction
@@ -379,6 +379,7 @@ def read_candidate_validations(db, native, payload):
             allow_arithmetic_correction=bool(assessment.corrections),
             registered_sources=_identity_sources(db, payload, assessment),
             refusal_protocol=_recorded_refusal(native.candidate_text, assessment),
+            signed_groups=any(c.name == SIGNED_GROUPS_CHECK for c in assessment.checks),
             tex_arithmetic=next(
                 (c.name for c in assessment.checks if c.name in {TEX_CHECK, TEX_LEGACY}), False
             ),
@@ -412,6 +413,7 @@ def save_candidate_validation(workspace, origin, run_id, *, owner, assessment, f
             allow_arithmetic_correction=bool(assessment.corrections),
             registered_sources=_identity_sources(db, payload, assessment),
             tex_arithmetic=origin == "conversation" and settings().generation_tex_arithmetic,
+            signed_groups=origin == "conversation" and settings().generation_signed_groups,
         )
         if assessment != expected:
             raise CoreConflict("candidate_validation_not_reproducible")

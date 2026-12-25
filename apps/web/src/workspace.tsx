@@ -1,6 +1,7 @@
+import { uploadDocument } from "./upload-document";
 import { CitationStatus } from "./citation-status";
-import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Link, useParams, useSearchParams, useLocation } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp,
@@ -40,8 +41,17 @@ const statuses: Record<string, string> = {
   FAILED_FINAL: "处理失败",
 };
 
+const Reader = lazy(() => import("./reader/desk"));
+
 export function KnowledgeWorkspace() {
   const { id = "" } = useParams();
+  const [params] = useSearchParams();
+  if (params.get("ask") === "read")
+    return (
+      <Suspense fallback={<p role="status">正在准备阅读区…</p>}>
+        <Reader key={id} kbId={id} />
+      </Suspense>
+    );
   return <Workspace key={id} id={id} />;
 }
 
@@ -51,6 +61,11 @@ function Workspace({ id }: { id: string }) {
     queryFn: async () => unwrap(await api.GET("/v1/runtime-capabilities")),
   });
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
+  const draftQuestion =
+    state?.draftKb === id && typeof state.question === "string"
+      ? state.question.slice(0, 4000)
+      : "";
   const surface =
     params.get("ask") === "agent"
       ? "agent"
@@ -144,49 +159,15 @@ function Workspace({ id }: { id: string }) {
       file: File;
       documentId?: string | null;
     }) => {
-      const extension = file.name.toLowerCase().split(".").pop();
-      const native = extension === "docx" || extension === "xlsx";
-      const localPdf = extension === "pdf" && license === "local-review-only";
-      const generalPdf = extension === "pdf" && structuredPdf && !localPdf;
-      if (
-        (!native && extension !== "pdf") ||
-        file.size > (native || localPdf || generalPdf ? 32 : 10) * 1024 * 1024
-      )
-        throw new Error("supported_document_size_required");
-      const mime =
-        extension === "docx"
-          ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          : extension === "xlsx"
-            ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            : "application/pdf";
-      const result = await api.POST("/v1/knowledge-bases/{kb_id}/documents", {
-        params: {
-          path: { kb_id: id },
-          query: {
-            filename: file.name,
-            license,
-            ...(native
-              ? {
-                  ingestion_profile:
-                    extension === "docx"
-                      ? (capabilities.data?.word_ingestion_profile ??
-                        "docx-structure-v2")
-                      : ("xlsx-structure-v1" as const),
-                }
-              : localPdf
-                ? { ingestion_profile: "local-review-pdf-v1" }
-                : generalPdf
-                  ? { ingestion_profile: "general-text-pdf-v1" }
-                  : {}),
-            ...(documentId ? { document_id: documentId } : {}),
-          },
-          header: { "idempotency-key": crypto.randomUUID() },
-        },
-        body: file as unknown as string,
-        bodySerializer: () => file,
-        headers: { "Content-Type": mime },
+      return uploadDocument({
+        id,
+        file,
+        documentId,
+        license,
+        structuredPdf,
+        wordProfile: capabilities.data?.word_ingestion_profile,
+        key: crypto.randomUUID(),
       });
-      return unwrap(result);
     },
     onSuccess: () => {
       setReplacing(null);
@@ -292,6 +273,9 @@ function Workspace({ id }: { id: string }) {
           </h1>
         </div>
         <div className="workspace-utilities">
+          <Link className="ops-link reader-entry" to={`/kb/${id}?ask=read`}>
+            <FileText size={15} /> 文档导读与比较
+          </Link>
           <Link className="ops-link" to={`/documents?kb=${id}`}>
             {ready} 份来源 · 查看文档 →
           </Link>
@@ -455,7 +439,7 @@ function Workspace({ id }: { id: string }) {
           />
         ) : surface === "conversation" ? (
           <ConversationPanel
-            initialQuestion={params.get("q") ?? ""}
+            initialQuestion={params.get("q") ?? draftQuestion}
             initialConversation={params.get("conversation") ?? ""}
             initialRuns={params.get("runs") ?? ""}
             kbId={id}

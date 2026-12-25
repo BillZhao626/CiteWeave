@@ -2488,6 +2488,382 @@
         }
       }
     },
+    "/v1/reading-examples": {
+      "get": {
+        "summary": "Reading Examples",
+        "description": "Preview two original fictional documents. No workspace writes.",
+        "operationId": "reading_examples_v1_reading_examples_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReadingExample"
+                  },
+                  "type": "array",
+                  "title": "Response Reading Examples V1 Reading Examples Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/coverage": {
+      "post": {
+        "summary": "Inspect Scope",
+        "operationId": "inspect_scope_v1_knowledge_bases__kb_id__readings_coverage_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingScope"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReadingCoverage"
+                  },
+                  "title": "Response Inspect Scope V1 Knowledge Bases  Kb Id  Readings Coverage Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings": {
+      "post": {
+        "summary": "Create Reading",
+        "operationId": "create_reading_v1_knowledge_bases__kb_id__readings_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Reading History",
+        "operationId": "reading_history_v1_knowledge_bases__kb_id__readings_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Thread Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReadHistory"
+                  },
+                  "title": "Response Reading History V1 Knowledge Bases  Kb Id  Readings Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}": {
+      "get": {
+        "summary": "Open Reading",
+        "operationId": "open_reading_v1_knowledge_bases__kb_id__readings__turn_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/references/{label}": {
+      "get": {
+        "summary": "Read Reference",
+        "operationId": "read_reference_v1_knowledge_bases__kb_id__readings__turn_id__references__label__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          },
+          {
+            "name": "label",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Label"
+            }
+          },
+          {
+            "name": "center",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Center"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadWindow"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/versions/{version_id}/structure/nodes/{node_id}": {
       "get": {
         "summary": "Context",
@@ -4003,6 +4379,55 @@
         ],
         "title": "BrokerView"
       },
+      "Calculation": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "const": "reading-arithmetic-1",
+            "title": "Revision",
+            "default": "reading-arithmetic-1"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "capacity",
+              "party"
+            ],
+            "title": "Kind"
+          },
+          "result": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Result"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Detail"
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/Measure"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Measures"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "result",
+          "detail",
+          "measures"
+        ],
+        "title": "Calculation"
+      },
       "CalibrationView": {
         "properties": {
           "human_gold": {
@@ -4460,6 +4885,35 @@
         ],
         "title": "CaseRuntime"
       },
+      "CellAddress": {
+        "properties": {
+          "frame": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Frame"
+          },
+          "row": {
+            "type": "integer",
+            "maximum": 1048576.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Row"
+          },
+          "column": {
+            "type": "integer",
+            "maximum": 16384.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Column"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "frame",
+          "row",
+          "column"
+        ],
+        "title": "CellAddress"
+      },
       "ChildView": {
         "properties": {
           "id": {
@@ -4708,6 +5162,46 @@
           "current_version"
         ],
         "title": "CollectionObservation"
+      },
+      "ComparedSection": {
+        "properties": {
+          "headings": {
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Headings"
+          },
+          "same_wording": {
+            "type": "boolean",
+            "title": "Same Wording"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Calculation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "headings",
+          "same_wording"
+        ],
+        "title": "ComparedSection",
+        "description": "One heading per selected version. Paragraphs remain in the source brief."
       },
       "ComparisonView": {
         "properties": {
@@ -7153,6 +7647,25 @@
         ],
         "title": "EvidenceView"
       },
+      "Excerpt": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "Excerpt"
+      },
       "ExpertReviewView": {
         "properties": {
           "status": {
@@ -7904,6 +8417,54 @@
         ],
         "title": "Login"
       },
+      "Measure": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "integer",
+            "maximum": 999999.0,
+            "minimum": 0.0,
+            "title": "Value"
+          },
+          "start_minute": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMaximum": 1440.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Minute"
+          },
+          "end_minute": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Minute"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "Measure",
+        "description": "One cited source value. Minutes are for displaying aligned time ranges."
+      },
       "MetricDefinition": {
         "properties": {
           "id": {
@@ -8392,6 +8953,50 @@
           "details"
         ],
         "title": "NativeSourceLocator"
+      },
+      "NearbyBlock": {
+        "properties": {
+          "ordinal": {
+            "type": "integer",
+            "title": "Ordinal"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "selected": {
+            "type": "boolean",
+            "title": "Selected"
+          },
+          "heading": {
+            "type": "boolean",
+            "title": "Heading"
+          },
+          "cell": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CellAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ordinal",
+          "location",
+          "text",
+          "selected",
+          "heading"
+        ],
+        "title": "NearbyBlock"
       },
       "NodeContext": {
         "properties": {
@@ -10355,6 +10960,790 @@
         ],
         "title": "QueryCreate"
       },
+      "QuoteMark": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "start",
+          "end"
+        ],
+        "title": "QuoteMark",
+        "description": "Half-open Unicode indices within an unchanged original paragraph."
+      },
+      "ReadChapter": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "body_blocks": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Body Blocks"
+          },
+          "can_focus": {
+            "type": "boolean",
+            "title": "Can Focus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "parent",
+          "body_blocks",
+          "can_focus"
+        ],
+        "title": "ReadChapter"
+      },
+      "ReadClaim": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Labels"
+          },
+          "quotes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Quotes",
+            "default": []
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteMark"
+            },
+            "type": "array",
+            "title": "Marks",
+            "default": []
+          },
+          "axis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Axis"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "labels"
+        ],
+        "title": "ReadClaim"
+      },
+      "ReadGrid": {
+        "properties": {
+          "headers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Headers"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Rows"
+          },
+          "available_rows": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Available Rows"
+          },
+          "available_columns": {
+            "type": "integer",
+            "minimum": 2.0,
+            "title": "Available Columns"
+          },
+          "selected": {
+            "type": "boolean",
+            "title": "Selected"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "headers",
+          "rows",
+          "available_rows",
+          "available_columns",
+          "selected"
+        ],
+        "title": "ReadGrid",
+        "description": "A crop of one visible source table. Blank or unverified cells carry no label."
+      },
+      "ReadHistory": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Thread Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "source_count": {
+            "type": "integer",
+            "title": "Source Count"
+          },
+          "version_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "thread_id",
+          "parent_id",
+          "question",
+          "title",
+          "created_at",
+          "source_count"
+        ],
+        "title": "ReadHistory"
+      },
+      "ReadNote": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 6,
+            "title": "Text"
+          },
+          "model": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9:._/-]{1,90}$",
+            "title": "Model"
+          },
+          "model_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Model Sha256"
+          },
+          "request_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Request Sha256"
+          },
+          "response_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Response Sha256"
+          },
+          "source_key": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Key"
+          },
+          "pipeline": {
+            "type": "string",
+            "enum": [
+              "reading-clauses-v2",
+              "reading-editor-v3",
+              "reading-parallel-v1",
+              "reading-scope-v4"
+            ],
+            "title": "Pipeline"
+          },
+          "checks": {
+            "type": "string",
+            "const": "reading-note-check-1",
+            "title": "Checks",
+            "default": "reading-note-check-1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "model",
+          "model_sha256",
+          "request_sha256",
+          "response_sha256",
+          "source_key",
+          "pipeline"
+        ],
+        "title": "ReadNote",
+        "description": "A reusable, machine-checked reading aid, not a human-signed finding."
+      },
+      "ReadPoint": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "identity",
+              "decision",
+              "proposal",
+              "observation",
+              "open",
+              "unapproved",
+              "finding",
+              "summary",
+              "mention"
+            ],
+            "title": "Category"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Labels"
+          },
+          "qualifications": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Qualifications",
+            "default": []
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics",
+            "default": []
+          },
+          "continuation": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Continuation",
+            "default": []
+          },
+          "matches": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matches",
+            "default": []
+          },
+          "note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadNote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chapter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "category",
+          "summary",
+          "labels"
+        ],
+        "title": "ReadPoint"
+      },
+      "ReadRequest": {
+        "properties": {
+          "version_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Version Ids"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id"
+          },
+          "expected_head": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Head"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_ids",
+          "question"
+        ],
+        "title": "ReadRequest"
+      },
+      "ReadResult": {
+        "properties": {
+          "reading": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "excerpts": {
+            "items": {
+              "$ref": "#/components/schemas/Excerpt"
+            },
+            "type": "array",
+            "title": "Excerpts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reading",
+          "excerpts"
+        ],
+        "title": "ReadResult"
+      },
+      "ReadSource": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "source_sha256": {
+            "type": "string",
+            "title": "Source Sha256"
+          },
+          "canonical_sha256": {
+            "type": "string",
+            "title": "Canonical Sha256"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "version_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Label"
+          },
+          "catalogue_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalogue Status"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "blocks": {
+            "type": "integer",
+            "title": "Blocks"
+          },
+          "considered": {
+            "type": "integer",
+            "title": "Considered"
+          },
+          "sections": {
+            "type": "integer",
+            "title": "Sections"
+          },
+          "gaps": {
+            "type": "integer",
+            "title": "Gaps"
+          },
+          "matched": {
+            "type": "integer",
+            "title": "Matched"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "filename",
+          "sequence",
+          "source_sha256",
+          "canonical_sha256",
+          "kind",
+          "publisher",
+          "version_label",
+          "catalogue_status",
+          "format",
+          "blocks",
+          "considered",
+          "sections",
+          "gaps",
+          "matched",
+          "label"
+        ],
+        "title": "ReadSource"
+      },
+      "ReadWindow": {
+        "properties": {
+          "reference": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/NearbyBlock"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/Box"
+            },
+            "type": "array",
+            "title": "Boxes",
+            "default": []
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reference",
+          "blocks",
+          "skipped",
+          "previous",
+          "next"
+        ],
+        "title": "ReadWindow"
+      },
+      "Reading": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "const": "document-brief-1",
+            "title": "Revision",
+            "default": "document-brief-1"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Thread Id"
+          },
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "request": {
+            "$ref": "#/components/schemas/ReadRequest"
+          },
+          "focus": {
+            "$ref": "#/components/schemas/ReadingFocus"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "guidance": {
+            "type": "string",
+            "title": "Guidance"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ReadClaim"
+            },
+            "type": "array",
+            "title": "Claims"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/SourceBrief"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            },
+            "type": "array",
+            "title": "References"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            },
+            "type": "array",
+            "title": "Excluded",
+            "default": []
+          },
+          "compared": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedSection"
+            },
+            "type": "array",
+            "title": "Compared",
+            "default": []
+          },
+          "record_order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Calculation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "thread_id",
+          "kb_id",
+          "created_at",
+          "request",
+          "focus",
+          "title",
+          "guidance",
+          "claims",
+          "documents",
+          "references",
+          "suggestions"
+        ],
+        "title": "Reading"
+      },
       "ReadingBlock": {
         "properties": {
           "block_id": {
@@ -10388,6 +11777,313 @@
           "normalizer_revision"
         ],
         "title": "ReadingBlock"
+      },
+      "ReadingCoverage": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "paragraphs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Paragraphs"
+          },
+          "headings": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Headings"
+          },
+          "table_blocks": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Table Blocks"
+          },
+          "readable_tables": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Readable Tables",
+            "default": 0
+          },
+          "gaps": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Gaps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "paragraphs",
+          "headings",
+          "table_blocks",
+          "gaps"
+        ],
+        "title": "ReadingCoverage"
+      },
+      "ReadingExample": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Sha256"
+          },
+          "content_base64": {
+            "type": "string",
+            "maxLength": 65536,
+            "title": "Content Base64"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "filename",
+          "source_sha256",
+          "content_base64"
+        ],
+        "title": "ReadingExample"
+      },
+      "ReadingFocus": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Terms"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "explicit",
+              "continued",
+              "cleared",
+              "none",
+              "returned",
+              "matched"
+            ],
+            "title": "Origin"
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "compare",
+              "status",
+              "find",
+              "clarify"
+            ],
+            "title": "Purpose"
+          },
+          "refinements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Refinements",
+            "default": []
+          },
+          "aspects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aspects",
+            "default": []
+          },
+          "amount_terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Amount Terms",
+            "default": []
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "passage",
+                  "clock",
+                  "duration",
+                  "people",
+                  "money",
+                  "ratio",
+                  "study",
+                  "table"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "decision",
+                  "proposal",
+                  "open",
+                  "unapproved"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic",
+          "terms",
+          "origin",
+          "turn_id",
+          "purpose"
+        ],
+        "title": "ReadingFocus"
+      },
+      "ReadingScope": {
+        "properties": {
+          "version_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Version Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_ids"
+        ],
+        "title": "ReadingScope"
+      },
+      "RecordOrder": {
+        "properties": {
+          "earlier": {
+            "type": "string",
+            "title": "Earlier"
+          },
+          "later": {
+            "type": "string",
+            "title": "Later"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "ordinal",
+              "date"
+            ],
+            "title": "Basis"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "earlier",
+          "later",
+          "basis"
+        ],
+        "title": "RecordOrder",
+        "description": "A comparison of two cited opening titles, not a version replacement."
+      },
+      "Reference": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "ordinal": {
+            "type": "integer",
+            "title": "Ordinal"
+          },
+          "block_id": {
+            "type": "string",
+            "title": "Block Id"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Evidence Ids"
+          },
+          "text_sha256": {
+            "type": "string",
+            "title": "Text Sha256"
+          },
+          "cell": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CellAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "version_id",
+          "ordinal",
+          "block_id",
+          "location",
+          "section",
+          "evidence_ids",
+          "text_sha256"
+        ],
+        "title": "Reference"
       },
       "ReferenceObservation": {
         "properties": {
@@ -11443,6 +13139,143 @@
         ],
         "title": "SettingChanges",
         "description": "Counts for this acceptance only. No prior values, keys or selected history."
+      },
+      "SourceBrief": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ReadSource"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ReadChapter"
+            },
+            "type": "array",
+            "title": "Chapters",
+            "default": []
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ReadPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "found": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "identity",
+                    "decision",
+                    "proposal",
+                    "observation",
+                    "open",
+                    "unapproved",
+                    "finding",
+                    "summary",
+                    "mention"
+                  ]
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Found",
+            "default": []
+          },
+          "grid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadGrid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "points"
+        ],
+        "title": "SourceBrief"
+      },
+      "SourceChoice": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "named",
+              "continued",
+              "all",
+              "unclear"
+            ],
+            "title": "State"
+          },
+          "record_number": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9999.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Number"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "repeated": {
+            "type": "boolean",
+            "title": "Repeated",
+            "default": false
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "turn_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Turn Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "turn_id"
+        ],
+        "title": "SourceChoice"
       },
       "SourceCoverage": {
         "properties": {

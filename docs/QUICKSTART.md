@@ -6,6 +6,15 @@
 
 本页对应当前本地候选源码。最新正式发布仍为v0.2.0；Python 0.3.0rc1，frontend/API/UI 0.3.0-rc.1是同一受限预发布身份，未正式发布。见[能力合同](V03_BOUNDED_RC_CONTRACT.md)及[候选Release Notes](V03_RC_RELEASE_NOTES.md)。
 
+## 选择评审分支
+
+新工作目录可用下面的命令取回这一分支。若本机已有项目，请保留原工作树、分支、配置、数据库和原文，先确认正在评审的提交。升级前请阅读[迁移和历史兼容范围](ARCHITECTURE.md#本机导读的证据与历史)。
+
+```powershell
+git clone --single-branch --branch codex/v03-local-reader-20261225 https://github.com/BillZhao626/CiteWeave.git
+cd CiteWeave
+```
+
 ## 安装依赖与离线检查
 
 准备 Python 3.12、Node 22.20+、pnpm 11.19.0。在仓库根目录运行：
@@ -68,9 +77,9 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 打开[工作台](http://127.0.0.1:18080/)，使用本机 `.env` 的 `CW_ADMIN_TOKEN` 登录。不要把 token 发送到 issue、日志或前端构建变量。新安装是空知识库；创建知识库、上传 `apps/web/public/original-handbook.pdf`，等待 READY 后可检查文档、结构和原文。
 
-当前前端候选首页用于提出研究问题，知识库管理位于 `/library`。首页进入工作区只携带
-可编辑草稿，不自动调用模型；发送前确认文档范围。深浅主题和答案公式阅读已集成，
-统一候选的最终浏览器验收仍待完成，不能据此认为质量发布门槛已通过。
+也可以从首页直接点「试读两份会议纪要」，预览后确认使用示例库，等待两份 Word 文档就绪。点击「开始对读」并发送问题，再试试逐项比较、纠正范围和引用回查。详见[试读指南](LOCAL_READER.md)。示例库与同名个人库分离。导读使用本地提取与计算，不调用外部生成服务。
+
+首页「本机导读」可以新建资料库或选择已有资料库。知识库管理位于 `/library`。进入工作区只携带可编辑的草稿，发送前确认版本和范围。导读与业务会话的历史彼此独立。
 
 真实生成使用自己的 `DEEPSEEK_API_KEY`，在启动终端配置后执行：
 

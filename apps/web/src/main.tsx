@@ -146,6 +146,8 @@ function Layout() {
     cache = useQueryClient();
   const closeMenu = () => setMenuOpen(false);
   const workspace = location.pathname.startsWith("/kb/");
+  const reading =
+    workspace && new URLSearchParams(location.search).get("ask") === "read";
   const title = workspace
     ? "研究工作区"
     : location.pathname.startsWith("/evaluation")
@@ -175,7 +177,7 @@ function Layout() {
       </div>
     );
   return (
-    <div className="shell">
+    <div className={reading ? "shell with-reader" : "shell"}>
       <a className="skip-link" href="#workspace-content">
         跳到主要内容
       </a>
@@ -296,9 +298,15 @@ function Layout() {
             >
               {menuOpen ? <X size={19} /> : <Menu size={19} />}
             </button>
-            <span className="topbar-project">Workspace</span>
+            {reading ? (
+              <Link to="/" className="reader-brand">
+                <Layers size={21} /> CiteWeave
+              </Link>
+            ) : (
+              <span className="topbar-project">Workspace</span>
+            )}
             <span className="topbar-divider">/</span>
-            <span>{title}</span>
+            <span>{reading ? "文档导读" : title}</span>
           </div>
           <div className="topbar-actions">
             <span className="chip">LOCAL CANDIDATE</span>

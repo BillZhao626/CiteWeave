@@ -1,101 +1,269 @@
-import { useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp,
+  ArrowRight,
   ArrowUpRight,
   BookOpen,
-  ScanLine,
+  FolderOpen,
   Network,
   History,
+  LockKeyhole,
+  MessageSquareText,
   Sparkles,
 } from "lucide-react";
-import { listKBs } from "./api";
+import { listKBs, message } from "./api";
+import { newLibrary } from "./reader/library";
+import { recents, recentKey } from "./reader/service";
+import { exampleQuestion } from "./reader/examples";
+import "./reader/start.css";
 
+const Trial = lazy(() => import("./reader/trial"));
+
+function Resume({ kb }: { kb: string }) {
+  const history = useQuery({
+    queryKey: recentKey(kb),
+    queryFn: () => recents(kb),
+    retry: false,
+    staleTime: 0,
+  });
+  const current = history.data?.[0];
+  if (!current || history.isError) return null;
+  return (
+    <Link
+      to={`/kb/${kb}?ask=read&reading=${current.id}`}
+      className="home-latest"
+    >
+      <span>继续上次导读</span>
+      <strong>{current.question}</strong>
+      <small>
+        {current.source_count} 份资料 ·{" "}
+        {new Date(current.created_at).toLocaleDateString("zh-CN", {
+          month: "short",
+          day: "numeric",
+        })}
+      </small>
+      <ArrowRight size={16} />
+    </Link>
+  );
+}
 export function ResearchHome() {
   const kbs = useQuery({ queryKey: ["kbs"], queryFn: listKBs });
+  const cache = useQueryClient();
   const [selected, setSelected] = useState("");
   const [question, setQuestion] = useState("");
-  const kb = selected || kbs.data?.[0]?.id || "";
+  const [preview, setPreview] = useState(false);
+  const [name, setName] = useState("");
+  const [adding, setAdding] = useState(false);
+  const kb =
+    kbs.data?.find((k) => k.id === selected)?.id || kbs.data?.[0]?.id || "";
   const navigate = useNavigate();
+  const pending = useRef<{ name: string; key: string } | null>(null);
+  const open = (id: string) => void navigate(`/kb/${id}?ask=read`);
+  const create = useMutation({
+    mutationFn: async (title: string) => {
+      if (pending.current?.name !== title)
+        pending.current = { name: title, key: crypto.randomUUID() };
+      return newLibrary(title, "", pending.current.key);
+    },
+    retry: false,
+    onSuccess: (lib) => {
+      void cache.invalidateQueries({ queryKey: ["kbs"] });
+      open(lib.id);
+    },
+  });
+  const creating = !kb || adding;
   return (
-    <section className="research-home">
-      <div className="research-intro">
-        <span className="research-mark">
-          <ScanLine size={26} />
-        </span>
-        <p className="eyebrow">EVIDENCE-NATIVE RESEARCH</p>
-        <h1>
-          从一个好问题，
-          <br />
-          <span>走向有据可查的答案。</span>
-        </h1>
-        <p>深入技术文档。连接关键条件。让每一次研究，都能回到原文。</p>
+    <section className="research-home home-reader">
+      <header className="home-lead">
+        <h1>今天想读什么？</h1>
+        <p>读一份长文，比较两次会议，或回到上次核对的那一页。</p>
+      </header>
+      <div className="home-options">
+        <form
+          className="home-library"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (kbs.isPending || kbs.isError || create.isPending) return;
+            if (!creating) return open(kb);
+            if (name.trim()) create.mutate(name.trim());
+          }}
+        >
+          <div className="home-row">
+            <h2>
+              <FolderOpen size={21} />
+              我的资料
+            </h2>
+            <span>
+              <LockKeyhole size={13} />
+              本机导读
+            </span>
+          </div>
+          <p>打开知识库，选择或添加 PDF、Word 和 Excel 文件。</p>
+          {kbs.isPending ? (
+            <p role="status">正在读取知识库…</p>
+          ) : kbs.isError ? (
+            <p role="alert">
+              {message(kbs.error)}{" "}
+              <button type="button" onClick={() => void kbs.refetch()}>
+                重试
+              </button>
+            </p>
+          ) : (
+            <>
+              <div className="home-prompt">
+                <label htmlFor="home-kb">
+                  {creating ? "新知识库名称" : "选择知识库"}
+                </label>
+                {!!kb && (
+                  <button
+                    disabled={create.isPending}
+                    type="button"
+                    onClick={() => {
+                      setAdding(!adding);
+                      create.reset();
+                    }}
+                  >
+                    {adding ? "返回已有知识库" : "新建知识库"}
+                  </button>
+                )}
+              </div>
+              <div className="home-actions">
+                {creating ? (
+                  <input
+                    id="home-kb"
+                    maxLength={100}
+                    disabled={create.isPending}
+                    placeholder="例如，项目会议"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                ) : (
+                  <select
+                    id="home-kb"
+                    value={kb}
+                    onChange={(e) => setSelected(e.target.value)}
+                  >
+                    {kbs.data.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  disabled={create.isPending || (creating && !name.trim())}
+                  type="submit"
+                >
+                  {create.isPending
+                    ? "创建中…"
+                    : creating
+                      ? "创建并导读"
+                      : "打开导读"}
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+              {create.isError && <p role="alert">{message(create.error)}</p>}
+            </>
+          )}
+        </form>
+        <button
+          className="home-trial"
+          disabled={create.isPending}
+          onClick={() => setPreview(true)}
+        >
+          <span className="home-paper" aria-hidden="true">
+            <i>A</i>
+            <i>B</i>
+          </span>
+          <span className="home-trial-label">河岸书房 · 虚构示例</span>
+          <strong>{exampleQuestion}</strong>
+          <span className="home-try">
+            试读两份会议纪要 <ArrowRight size={16} />
+          </span>
+        </button>
       </div>
-      <form
-        className="research-composer"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (kb && question.trim())
-            void navigate(`/kb/${kb}?q=${encodeURIComponent(question.trim())}`);
-        }}
-      >
-        <label className="sr-only" htmlFor="research-question">
-          你想研究什么？
-        </label>
-        <textarea
-          id="research-question"
-          placeholder="你想研究什么？提出一个具体的技术问题…"
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          rows={3}
-          maxLength={4000}
-        />
-        <div className="research-composer-footer">
-          <label>
-            <BookOpen size={15} />
-            <select
-              aria-label="研究知识库"
-              value={kb}
-              onChange={(event) => setSelected(event.target.value)}
-            >
-              {!kbs.data?.length && <option value="">先创建知识库</option>}
-              {kbs.data?.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="submit"
-            aria-label="进入研究工作区"
-            disabled={!kb || !question.trim()}
+      {!!kb && !adding && !preview && <Resume kb={kb} />}
+      {preview && (
+        <Suspense fallback={<p role="status">正在打开示例…</p>}>
+          <Trial close={() => setPreview(false)} />
+        </Suspense>
+      )}
+      {!!kb && (
+        <section className="home-talk" aria-labelledby="talk-label">
+          <h2 id="talk-label">
+            <MessageSquareText size={18} />
+            会话问答
+          </h2>
+          <form
+            className="research-composer"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (kb && question.trim())
+                void navigate(`/kb/${kb}`, {
+                  state: { draftKb: kb, question: question.trim() },
+                });
+            }}
           >
-            <ArrowUp size={19} />
-          </button>
-        </div>
-      </form>
-      <p className="research-footnote">
-        进入工作区后确认文档范围再发送 · 答案引用绑定不可变来源版本
-      </p>
-      <div className="research-prompts" aria-label="研究问题起点">
-        {[
-          "梳理文档中的核心技术条件",
-          "对比不同章节的适用范围",
-          "定位公式、定义与例外情况",
-        ].map((text) => (
-          <button key={text} onClick={() => setQuestion(text)}>
-            <Sparkles size={13} />
-            {text}
-            <ArrowUpRight size={13} />
-          </button>
-        ))}
-      </div>
+            <label className="sr-only" htmlFor="research-question">
+              你想研究什么？
+            </label>
+            <textarea
+              id="research-question"
+              placeholder="输入技术问题，进入工作区后选择范围并发送…"
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              rows={2}
+              maxLength={4000}
+            />
+            <div className="research-composer-footer">
+              <label>
+                <BookOpen size={15} />
+                <select
+                  aria-label="研究知识库"
+                  value={kb}
+                  onChange={(event) => setSelected(event.target.value)}
+                >
+                  {!kbs.data?.length && <option value="">先创建知识库</option>}
+                  {kbs.data?.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="submit"
+                aria-label="进入研究工作区"
+                disabled={!kb || !question.trim()}
+              >
+                <ArrowUp size={19} />
+              </button>
+            </div>
+          </form>
+          <p className="research-footnote">
+            会话问答使用单独的模型配置和文档权限，进入后再确认发送。
+          </p>
+          <div className="research-prompts" aria-label="研究问题起点">
+            {[
+              "梳理文档中的核心技术条件",
+              "对比不同章节的适用范围",
+              "定位公式、定义与例外情况",
+            ].map((text) => (
+              <button key={text} onClick={() => setQuestion(text)}>
+                <Sparkles size={13} />
+                {text}
+                <ArrowUpRight size={13} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="research-entry-grid">
         <Link to="/library">
           <BookOpen size={19} />
-          <h2>你的研究资料</h2>
+          <h2>浏览资料</h2>
           <p>{kbs.data?.length ?? 0} 个知识库 · 不可变文档版本</p>
           <span>
             浏览知识库 <ArrowUpRight size={14} />
@@ -103,7 +271,7 @@ export function ResearchHome() {
         </Link>
         <Link to="/runs?view=conversation">
           <History size={19} />
-          <h2>回到研究现场</h2>
+          <h2>会话记录</h2>
           <p>读取已有答案、引用与实际运行过程</p>
           <span>
             查看研究记录 <ArrowUpRight size={14} />
@@ -111,26 +279,13 @@ export function ResearchHome() {
         </Link>
         <Link to="/evaluation-workspace">
           <Network size={19} />
-          <h2>理解答案质量</h2>
+          <h2>质量中心</h2>
           <p>真实批次对比 · 保留缺失与失败</p>
           <span>
             打开质量中心 <ArrowUpRight size={14} />
           </span>
         </Link>
       </div>
-      <footer className="research-principle">
-        <span>
-          01 <b>提出问题</b>
-        </span>
-        <i />
-        <span>
-          02 <b>阅读答案</b>
-        </span>
-        <i />
-        <span>
-          03 <b>核查依据</b>
-        </span>
-      </footer>
     </section>
   );
 }

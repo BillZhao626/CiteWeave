@@ -1,0 +1,394 @@
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Upload,
+  X,
+  LoaderCircle,
+  ShieldCheck,
+  CircleCheck,
+  FileText,
+  ArrowRight,
+} from "lucide-react";
+import { api, message, unwrap, type Doc } from "../api";
+import { uploadDocument } from "../upload-document";
+import { exampleFiles, exampleQuestion } from "./examples";
+
+type Entry = {
+  key: string;
+  file: File;
+  sha?: string;
+  id?: string;
+  error?: string;
+  pending?: boolean;
+  reused?: boolean;
+};
+const phases: Record<string, string> = {
+  PENDING: "排队中",
+  PARSING: "解析正文",
+  CHUNKING: "定位段落",
+  EMBEDDING: "向量编码",
+  INDEXING: "建立索引",
+  RETRY_WAIT: "等待重试",
+  READY: "可阅读",
+  FAILED_FINAL: "处理失败",
+};
+
+function findExample(docs: Doc[], file: File, sha: string) {
+  return docs
+    .flatMap((d) => d.versions)
+    .find(
+      ({ version }) =>
+        version.source_sha256 === sha &&
+        version.filename === file.name &&
+        version.license === "local-review-only" &&
+        version.status !== "FAILED_FINAL",
+    )?.version.id;
+}
+
+export function ReaderUpload({
+  kb,
+  docs,
+  close,
+  useFiles,
+  preview = false,
+  destination,
+  retryDocs,
+}: {
+  kb: string;
+  docs: Doc[];
+  close: () => void;
+  useFiles: (ids: string[], question?: string) => void;
+  preview?: boolean;
+  destination?: () => Promise<{ id: string; docs: Doc[] }>;
+  retryDocs?: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [queued, setItems] = useState<Entry[]>([]);
+  const [examples, chooseExamples] = useState(!!destination || preview);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [over, hover] = useState(false);
+  const lock = useRef(false);
+  const query = useQueryClient();
+  const capabilities = useQuery({
+    queryKey: ["runtime-capabilities"],
+    queryFn: async () => unwrap(await api.GET("/v1/runtime-capabilities")),
+  });
+  const existing = docs.flatMap((d) => d.versions);
+  const originals = useQuery({
+    queryKey: ["reader", "examples"],
+    queryFn: exampleFiles,
+    enabled: examples,
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const items: Entry[] =
+    examples && !queued.length
+      ? (originals.data ?? []).map(({ file, sha }) => {
+          const same = findExample(docs, file, sha);
+          const key =
+            "reading-sample-" +
+            (capabilities.data?.word_ingestion_profile ?? "docx-structure-v2") +
+            "-" +
+            sha;
+          return { key, file, sha, id: same, reused: !!same };
+        })
+      : queued;
+  const editable = !sending && !items.some((x) => x.id);
+  const prepare = (files: FileList | null) => {
+    if (!files?.length || !editable) return;
+    const queue = Array.from(files);
+    setItems([]);
+    if (queue.length > 4) {
+      setError("每次最多选择 4 份资料。");
+      return;
+    }
+    if (
+      queue.some(
+        (f) =>
+          !/[.](pdf|docx|xlsx)$/i.test(f.name) ||
+          f.size === 0 ||
+          f.size > 32 * 1024 * 1024,
+      )
+    ) {
+      setError("请选择非空 PDF、DOCX 或 XLSX，单份不超过 32 MB。");
+      return;
+    }
+    setError("");
+    setItems(queue.map((file) => ({ file, key: crypto.randomUUID() })));
+  };
+  function update(row: Entry, patch: Partial<Entry>) {
+    setItems((xs) =>
+      (xs.length ? xs : items).map((x) =>
+        x.key === row.key ? { ...x, ...patch } : x,
+      ),
+    );
+  }
+  const send = async () => {
+    if (lock.current || !items.length || !capabilities.data) return;
+    lock.current = true;
+    setSending(true);
+    setError("");
+    try {
+      let target = kb;
+      let batch = items;
+      if (destination) {
+        if (!examples || items.length !== 2 || items.some((row) => !row.sha))
+          return;
+        const library = await destination();
+        target = library.id;
+        batch = items.map((row) => {
+          const id = row.sha && findExample(library.docs, row.file, row.sha);
+          return id
+            ? { ...row, id, reused: true, pending: false, error: undefined }
+            : row;
+        });
+        if (library.docs.length + batch.filter((row) => !row.id).length > 10) {
+          setError("示例库已满。请在其他知识库中试读。");
+          return;
+        }
+        setItems(batch);
+      }
+      for (const row of batch) {
+        if (row.id) continue;
+        update(row, { pending: true, error: undefined });
+        try {
+          const data = await uploadDocument({
+            file: row.file,
+            id: target,
+            license: "local-review-only",
+            key: row.key,
+            wordProfile: capabilities.data.word_ingestion_profile,
+          });
+          update(row, { id: data.version.id, pending: false });
+          void query.invalidateQueries({ queryKey: ["documents", target] });
+        } catch (reason) {
+          update(row, { pending: false, error: message(reason) });
+        }
+      }
+    } catch (reason) {
+      setError(message(reason));
+    } finally {
+      setSending(false);
+      lock.current = false;
+    }
+  };
+  const rows = items.map((x) => {
+    const v = existing.find((v) => v.version.id === x.id);
+    const state = v?.job.status;
+    const ready = state === "READY" && v?.version.status === "READY";
+    const description =
+      x.error ??
+      (x.pending
+        ? "上传中"
+        : !x.id
+          ? "等待确认"
+          : ready
+            ? x.reused
+              ? "已在资料库"
+              : "可阅读"
+            : state && state !== "READY"
+              ? (phases[state] ?? "处理中")
+              : "正在核对版本");
+    return {
+      ...x,
+      ready,
+      description,
+      bad: !!x.error || state === "FAILED_FINAL",
+    };
+  });
+  const ids = rows.flatMap((x) => (x.id && x.ready ? [x.id] : []));
+  const left = items.filter((x) => !x.id).length;
+  const allSent = items.length > 0 && left === 0;
+  const full = examples && left > 0 && docs.length + left > 10;
+  const allFailed = allSent && rows.every((row) => row.bad);
+  return (
+    <dialog
+      className="rd-pick rd-import"
+      ref={showImport}
+      aria-label="添加参考资料"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!sending) close();
+      }}
+    >
+      <div>
+        <header className="rd-section-head">
+          <h2>{examples ? "试读两次会议纪要" : "添加参考资料"}</h2>
+          <button
+            className="rd-icon"
+            disabled={sending}
+            aria-label="关闭添加资料"
+            onClick={close}
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <p className="rd-file-note">
+          {destination
+            ? "两份原创虚构的 Word 文档。确认后创建或复用“河岸书房 · 试读”示例库，已有文件会直接复用。"
+            : examples
+              ? "河岸书房 · 两份原创虚构的 Word 文档。确认后添加到当前资料库，已有相同示例会直接复用。"
+              : "选入 1 至 4 份有权阅读的文件，处理完成后即可总结或比较。"}
+        </p>
+        <input
+          hidden
+          type="file"
+          ref={input}
+          accept=".pdf,.docx,.xlsx"
+          multiple
+          aria-label="上传文档文件"
+          disabled={!editable || examples}
+          onChange={(e) => {
+            prepare(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        {examples && (
+          <>
+            <div className="rd-example-question">
+              <span>预填问题 · 开始对读后可编辑</span>
+              <strong>{exampleQuestion}</strong>
+            </div>
+            {originals.isPending && <p role="status">正在核对示例原件…</p>}
+            {originals.isError && (
+              <p role="alert">无法核对示例文件。请重新打开或选择自己的资料。</p>
+            )}
+            {full && (
+              <p role="alert">
+                资料库最多放 10 份文档，空间不足。请在新资料库中试读。
+              </p>
+            )}
+          </>
+        )}
+        {editable && !examples && (
+          <button
+            type="button"
+            className="rd-drop"
+            data-over={over}
+            onDragOver={(e) => {
+              e.preventDefault();
+              hover(true);
+            }}
+            onDragLeave={() => hover(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              hover(false);
+              prepare(e.dataTransfer.files);
+            }}
+            onClick={() => input.current?.click()}
+          >
+            <Upload size={22} />
+            <strong>
+              {items.length ? "重新选择文件" : "拖入文件或点此选择"}
+            </strong>
+            <span>PDF、Word、Excel，单份最多 32 MB</span>
+          </button>
+        )}
+        {!destination && !queued.length && !sending && (
+          <button
+            type="button"
+            className="rd-inline rd-example-choice"
+            onClick={() => {
+              setError("");
+              chooseExamples(!examples);
+            }}
+          >
+            {examples ? "改用自己的文件" : "试读两份会议纪要"}
+            <ArrowRight size={14} />
+          </button>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <ul className="rd-import-list" aria-live="polite">
+          {rows.map((row) => (
+            <li key={row.key} data-bad={row.bad} data-ready={row.ready}>
+              {row.ready ? (
+                <CircleCheck size={17} />
+              ) : !row.bad && (row.pending || row.id) ? (
+                <LoaderCircle className="rd-spin" size={17} />
+              ) : (
+                <FileText size={17} />
+              )}
+              <strong>{row.file.name}</strong>
+              <span>{row.description}</span>
+            </li>
+          ))}
+        </ul>
+        {retryDocs && (
+          <p role="alert">
+            无法核对资料处理进度。{" "}
+            <button className="rd-inline" onClick={retryDocs}>
+              重试
+            </button>
+          </p>
+        )}
+        {capabilities.isError && (
+          <p role="alert">无法核对资料处理能力。请稍后再试。</p>
+        )}
+        <p className="rd-file-note">
+          <ShieldCheck size={16} />
+          本入口仅在本机处理，原文不会发送给外部模型。
+        </p>
+        <div className="rd-import-controls">
+          <button className="rd-small" disabled={sending} onClick={close}>
+            {items.some((x) => x.id)
+              ? destination
+                ? "返回首页"
+                : "返回导读"
+              : "取消"}
+          </button>
+          {items.some((x) => !x.id) && (
+            <button
+              disabled={sending || !capabilities.data || full}
+              className="rd-confirm"
+              onClick={send}
+            >
+              {sending
+                ? "正在添加…"
+                : items.some((x) => x.error)
+                  ? "重试未完成的上传"
+                  : destination
+                    ? "确认使用示例库"
+                    : "确认添加 " + left + " 份"}
+            </button>
+          )}
+          {(allFailed || (destination && rows.some((x) => x.bad && x.id))) && (
+            <p role="alert">资料处理失败。可从“管理资料”查看原因。</p>
+          )}
+          {allSent &&
+            !allFailed &&
+            !(destination && rows.some((x) => x.bad)) && (
+              <button
+                disabled={
+                  sending ||
+                  !ids.length ||
+                  (examples && ids.length !== 2 && !rows.some((x) => x.bad))
+                }
+                className="rd-confirm"
+                onClick={() =>
+                  useFiles(
+                    ids,
+                    examples && ids.length === 2 ? exampleQuestion : undefined,
+                  )
+                }
+              >
+                {examples && !rows.some((x) => x.bad)
+                  ? ids.length === 2
+                    ? "开始对读"
+                    : "正在处理 " + ids.length + " / 2"
+                  : ids.length
+                    ? "使用已就绪的 " + ids.length + " 份"
+                    : "正在处理资料"}
+                <ArrowRight size={14} />
+              </button>
+            )}
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function showImport(dialog: HTMLDialogElement | null) {
+  if (dialog && !dialog.open) dialog.showModal();
+}

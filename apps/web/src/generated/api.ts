@@ -723,6 +723,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reading-examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reading Examples
+         * @description Preview two original fictional documents. No workspace writes.
+         */
+        get: operations["reading_examples_v1_reading_examples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect Scope */
+        post: operations["inspect_scope_v1_knowledge_bases__kb_id__readings_coverage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reading History */
+        get: operations["reading_history_v1_knowledge_bases__kb_id__readings_get"];
+        put?: never;
+        /** Create Reading */
+        post: operations["create_reading_v1_knowledge_bases__kb_id__readings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open Reading */
+        get: operations["open_reading_v1_knowledge_bases__kb_id__readings__turn_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/references/{label}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Reference */
+        get: operations["read_reference_v1_knowledge_bases__kb_id__readings__turn_id__references__label__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/versions/{version_id}/structure/nodes/{node_id}": {
         parameters: {
             query?: never;
@@ -1294,6 +1383,26 @@ export interface components {
             /** Task Names */
             task_names?: string[];
         };
+        /** Calculation */
+        Calculation: {
+            /**
+             * Revision
+             * @default reading-arithmetic-1
+             * @constant
+             */
+            revision: "reading-arithmetic-1";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "schedule" | "capacity" | "party";
+            /** Result */
+            result: string;
+            /** Detail */
+            detail: string;
+            /** Measures */
+            measures: components["schemas"]["Measure"][];
+        };
         /** CalibrationView */
         CalibrationView: {
             /** Human Gold */
@@ -1489,6 +1598,15 @@ export interface components {
              */
             authority: string;
         };
+        /** CellAddress */
+        CellAddress: {
+            /** Frame */
+            frame: string;
+            /** Row */
+            row: number;
+            /** Column */
+            column: number;
+        };
         /** ChildView */
         ChildView: {
             /**
@@ -1615,6 +1733,20 @@ export interface components {
              * @default false
              */
             observed: boolean;
+        };
+        /**
+         * ComparedSection
+         * @description One heading per selected version. Paragraphs remain in the source brief.
+         */
+        ComparedSection: {
+            /** Headings */
+            headings: [
+                string,
+                string
+            ];
+            /** Same Wording */
+            same_wording: boolean;
+            calculation?: components["schemas"]["Calculation"] | null;
         };
         /** ComparisonView */
         ComparisonView: {
@@ -2511,6 +2643,13 @@ export interface components {
             /** Sha256 */
             sha256: string;
         };
+        /** Excerpt */
+        Excerpt: {
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+        };
         /** ExpertReviewView */
         ExpertReviewView: {
             /**
@@ -2807,6 +2946,20 @@ export interface components {
              */
             token: string;
         };
+        /**
+         * Measure
+         * @description One cited source value. Minutes are for displaying aligned time ranges.
+         */
+        Measure: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: number;
+            /** Start Minute */
+            start_minute?: number | null;
+            /** End Minute */
+            end_minute?: number | null;
+        };
         /** MetricDefinition */
         MetricDefinition: {
             /** Id */
@@ -3038,6 +3191,20 @@ export interface components {
             details: {
                 [key: string]: unknown;
             };
+        };
+        /** NearbyBlock */
+        NearbyBlock: {
+            /** Ordinal */
+            ordinal: number;
+            /** Location */
+            location: string;
+            /** Text */
+            text: string;
+            /** Selected */
+            selected: boolean;
+            /** Heading */
+            heading: boolean;
+            cell?: components["schemas"]["CellAddress"] | null;
         };
         /** NodeContext */
         NodeContext: {
@@ -3735,6 +3902,286 @@ export interface components {
             /** Document Ids */
             document_ids?: string[] | null;
         };
+        /**
+         * QuoteMark
+         * @description Half-open Unicode indices within an unchanged original paragraph.
+         */
+        QuoteMark: {
+            /** Label */
+            label: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+        };
+        /** ReadChapter */
+        ReadChapter: {
+            /** Label */
+            label: string;
+            /** Parent */
+            parent: string | null;
+            /** Body Blocks */
+            body_blocks: number;
+            /** Can Focus */
+            can_focus: boolean;
+        };
+        /** ReadClaim */
+        ReadClaim: {
+            /** Text */
+            text: string;
+            /** Labels */
+            labels: string[];
+            /**
+             * Quotes
+             * @default []
+             */
+            quotes: string[];
+            /**
+             * Marks
+             * @default []
+             */
+            marks: components["schemas"]["QuoteMark"][];
+            /** Axis */
+            axis?: string | null;
+        };
+        /**
+         * ReadGrid
+         * @description A crop of one visible source table. Blank or unverified cells carry no label.
+         */
+        ReadGrid: {
+            /** Headers */
+            headers: string[];
+            /** Rows */
+            rows: (string | null)[][];
+            /** Available Rows */
+            available_rows: number;
+            /** Available Columns */
+            available_columns: number;
+            /** Selected */
+            selected: boolean;
+        };
+        /** ReadHistory */
+        ReadHistory: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Thread Id
+             * Format: uuid
+             */
+            thread_id: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Question */
+            question: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Source Count */
+            source_count: number;
+            /** Version Ids */
+            version_ids?: string[] | null;
+        };
+        /**
+         * ReadNote
+         * @description A reusable, machine-checked reading aid, not a human-signed finding.
+         */
+        ReadNote: {
+            /** Text */
+            text: string;
+            /** Model */
+            model: string;
+            /** Model Sha256 */
+            model_sha256: string;
+            /** Request Sha256 */
+            request_sha256: string;
+            /** Response Sha256 */
+            response_sha256: string;
+            /** Source Key */
+            source_key: string;
+            /**
+             * Pipeline
+             * @enum {string}
+             */
+            pipeline: "reading-clauses-v2" | "reading-editor-v3" | "reading-parallel-v1" | "reading-scope-v4";
+            /**
+             * Checks
+             * @default reading-note-check-1
+             * @constant
+             */
+            checks: "reading-note-check-1";
+        };
+        /** ReadPoint */
+        ReadPoint: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "identity" | "decision" | "proposal" | "observation" | "open" | "unapproved" | "finding" | "summary" | "mention";
+            /** Summary */
+            summary: string;
+            /** Labels */
+            labels: string[];
+            /**
+             * Qualifications
+             * @default []
+             */
+            qualifications: string[];
+            /**
+             * Topics
+             * @default []
+             */
+            topics: string[];
+            /**
+             * Continuation
+             * @default []
+             */
+            continuation: string[];
+            /**
+             * Matches
+             * @default []
+             */
+            matches: string[];
+            note?: components["schemas"]["ReadNote"] | null;
+            /** Chapter */
+            chapter?: string | null;
+        };
+        /** ReadRequest */
+        ReadRequest: {
+            /** Version Ids */
+            version_ids: string[];
+            /** Question */
+            question: string;
+            /** Thread Id */
+            thread_id?: string | null;
+            /** Expected Head */
+            expected_head?: string | null;
+        };
+        /** ReadResult */
+        ReadResult: {
+            reading: components["schemas"]["Reading"];
+            /** Excerpts */
+            excerpts: components["schemas"]["Excerpt"][];
+        };
+        /** ReadSource */
+        ReadSource: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Filename */
+            filename: string;
+            /** Sequence */
+            sequence: number;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Canonical Sha256 */
+            canonical_sha256: string;
+            /** Kind */
+            kind: string;
+            /** Publisher */
+            publisher: string | null;
+            /** Version Label */
+            version_label: string | null;
+            /** Catalogue Status */
+            catalogue_status: string | null;
+            /** Format */
+            format: string;
+            /** Blocks */
+            blocks: number;
+            /** Considered */
+            considered: number;
+            /** Sections */
+            sections: number;
+            /** Gaps */
+            gaps: number;
+            /** Matched */
+            matched: number;
+            /** Label */
+            label: string;
+            /** Identity */
+            identity?: string | null;
+        };
+        /** ReadWindow */
+        ReadWindow: {
+            reference: components["schemas"]["Reference"];
+            /** Blocks */
+            blocks: components["schemas"]["NearbyBlock"][];
+            /**
+             * Boxes
+             * @default []
+             */
+            boxes: components["schemas"]["Box"][];
+            /** Skipped */
+            skipped: number;
+            /** Previous */
+            previous: number | null;
+            /** Next */
+            next: number | null;
+        };
+        /** Reading */
+        Reading: {
+            /**
+             * Revision
+             * @default document-brief-1
+             * @constant
+             */
+            revision: "document-brief-1";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Thread Id
+             * Format: uuid
+             */
+            thread_id: string;
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            request: components["schemas"]["ReadRequest"];
+            focus: components["schemas"]["ReadingFocus"];
+            /** Title */
+            title: string;
+            /** Guidance */
+            guidance: string;
+            /** Claims */
+            claims: components["schemas"]["ReadClaim"][];
+            /** Documents */
+            documents: components["schemas"]["SourceBrief"][];
+            /** References */
+            references: components["schemas"]["Reference"][];
+            /** Suggestions */
+            suggestions: string[];
+            choice?: components["schemas"]["SourceChoice"] | null;
+            /**
+             * Excluded
+             * @default []
+             */
+            excluded: components["schemas"]["Reference"][];
+            /**
+             * Compared
+             * @default []
+             */
+            compared: components["schemas"]["ComparedSection"][];
+            record_order?: components["schemas"]["RecordOrder"] | null;
+            calculation?: components["schemas"]["Calculation"] | null;
+        };
         /** ReadingBlock */
         ReadingBlock: {
             /** Block Id */
@@ -3747,6 +4194,117 @@ export interface components {
             source_sha256: string;
             /** Normalizer Revision */
             normalizer_revision: string;
+        };
+        /** ReadingCoverage */
+        ReadingCoverage: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Paragraphs */
+            paragraphs: number;
+            /** Headings */
+            headings: number;
+            /** Table Blocks */
+            table_blocks: number;
+            /**
+             * Readable Tables
+             * @default 0
+             */
+            readable_tables: number;
+            /** Gaps */
+            gaps: number;
+        };
+        /** ReadingExample */
+        ReadingExample: {
+            /** Filename */
+            filename: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Content Base64 */
+            content_base64: string;
+        };
+        /** ReadingFocus */
+        ReadingFocus: {
+            /** Topic */
+            topic: string;
+            /** Terms */
+            terms: string[];
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "explicit" | "continued" | "cleared" | "none" | "returned" | "matched";
+            /** Turn Id */
+            turn_id: string | null;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "overview" | "compare" | "status" | "find" | "clarify";
+            /**
+             * Refinements
+             * @default []
+             */
+            refinements: string[];
+            /**
+             * Aspects
+             * @default []
+             */
+            aspects: string[];
+            /**
+             * Amount Terms
+             * @default []
+             */
+            amount_terms: string[];
+            /** Target */
+            target?: ("passage" | "clock" | "duration" | "people" | "money" | "ratio" | "study" | "table") | null;
+            /** Category */
+            category?: ("decision" | "proposal" | "open" | "unapproved") | null;
+        };
+        /** ReadingScope */
+        ReadingScope: {
+            /** Version Ids */
+            version_ids: string[];
+        };
+        /**
+         * RecordOrder
+         * @description A comparison of two cited opening titles, not a version replacement.
+         */
+        RecordOrder: {
+            /** Earlier */
+            earlier: string;
+            /** Later */
+            later: string;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "ordinal" | "date";
+        };
+        /** Reference */
+        Reference: {
+            /** Label */
+            label: string;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Ordinal */
+            ordinal: number;
+            /** Block Id */
+            block_id: string;
+            /** Location */
+            location: string;
+            /** Section */
+            section: string;
+            /** Evidence Ids */
+            evidence_ids: string[];
+            /** Text Sha256 */
+            text_sha256: string;
+            cell?: components["schemas"]["CellAddress"] | null;
         };
         /** ReferenceObservation */
         ReferenceObservation: {
@@ -4119,6 +4677,50 @@ export interface components {
             updated: number;
             /** Withdrawn */
             withdrawn: number;
+        };
+        /** SourceBrief */
+        SourceBrief: {
+            source: components["schemas"]["ReadSource"];
+            /**
+             * Chapters
+             * @default []
+             */
+            chapters: components["schemas"]["ReadChapter"][];
+            /** Points */
+            points: components["schemas"]["ReadPoint"][];
+            /**
+             * Found
+             * @default []
+             */
+            found: [
+                "identity" | "decision" | "proposal" | "observation" | "open" | "unapproved" | "finding" | "summary" | "mention",
+                number
+            ][];
+            grid?: components["schemas"]["ReadGrid"] | null;
+        };
+        /** SourceChoice */
+        SourceChoice: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "named" | "continued" | "all" | "unclear";
+            /** Record Number */
+            record_number?: number | null;
+            /** Task */
+            task?: string | null;
+            /**
+             * Repeated
+             * @default false
+             */
+            repeated: boolean;
+            /** Version Id */
+            version_id?: string | null;
+            /**
+             * Turn Id
+             * Format: uuid
+             */
+            turn_id: string;
         };
         /** SourceCoverage */
         SourceCoverage: {
@@ -6142,6 +6744,200 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvidenceReadingContext"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_examples_v1_reading_examples_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingExample"][];
+                };
+            };
+        };
+    };
+    inspect_scope_v1_knowledge_bases__kb_id__readings_coverage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingScope"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingCoverage"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_history_v1_knowledge_bases__kb_id__readings_get: {
+        parameters: {
+            query?: {
+                thread_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadHistory"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reading_v1_knowledge_bases__kb_id__readings_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_reading_v1_knowledge_bases__kb_id__readings__turn_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_reference_v1_knowledge_bases__kb_id__readings__turn_id__references__label__get: {
+        parameters: {
+            query?: {
+                center?: number | null;
+            };
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+                label: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadWindow"];
                 };
             };
             /** @description Validation Error */

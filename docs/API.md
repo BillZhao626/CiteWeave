@@ -1,8 +1,22 @@
 # 当前 API
 
-FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/openapi.json)和前端[生成类型](../apps/web/src/generated/api.ts)是接口来源；本机 `/docs` 提供交互文档。元数据为 `0.2.0`，`main` 包含发布后的 Unreleased 改进。
+FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/openapi.json)和前端[生成类型](../apps/web/src/generated/api.ts)是接口来源；本机 `/docs` 提供交互文档。该研发分支的接口标记为 `0.3.0-rc.1`，最近正式版为 `0.2.0`。
 
 使用本机 workspace Bearer token 或同源 HttpOnly session cookie。写请求使用 cookie 时必须同源；提供商凭据始终保留在服务器。所有业务读取按 workspace 和固定来源版本授权。
+
+## 本机导读
+
+登录后可用 `GET /v1/reading-examples` 预览原创示例。只预览不会创建资料库或示例文档。下表中的相对路径位于 `/v1/knowledge-bases/{kb_id}/readings`。
+
+| 方法 | 相对路径 | 用途 |
+| --- | --- | --- |
+| POST | `/coverage` | 预览已选版本的可读范围。忙时可返回冲突，不会推进线程。 |
+| POST | 根路径 | 提交导读，需要 `Idempotency-Key`。首轮指定有序的 `version_ids` 和 `question`。后续一并发送 `thread_id` 和当前 `expected_head`。 |
+| GET | 根路径 | 默认列出最新轮，带 `thread_id` 则列出该线程的历史，支持分页。 |
+| GET | `/{turn_id}` | 恢复已存结果，并验证对应原文。 |
+| GET | `/{turn_id}/references/{label}` | 在当前版本检查所选引用和上下文。可用 `center` 查看其他位置。 |
+
+同键重提原请求沿用原结果，换问题或使用过期的末轮会产生冲突。客户端应先加载最新一轮。当前文件的选择与勾选集合分开。只有返回的正文引用可用于核查答案，单独的排除位置不参与计算。阅读范围不会替用户修改会话设置。见[数据类型](../src/citeweave/briefing/contract.py)与[试读指南](LOCAL_READER.md)。
 
 ## Evaluation Workspace
 

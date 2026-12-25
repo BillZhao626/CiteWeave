@@ -1,0 +1,414 @@
+"""Transactional local reading turns. No Prompt, external provider or paid fallback."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from threading import BoundedSemaphore
+from uuid import UUID, uuid4
+
+from fastapi import Depends, Header, HTTPException, Query
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session, aliased
+
+from citeweave.catalog import authorized_kb
+from citeweave.db import transaction
+from citeweave.document_profiles import content_hash
+from citeweave.domain import ReadingTurnRow as Row
+from citeweave.domain import VersionRow
+
+from .amounts import matching_ranges
+from .arithmetic import calculate
+from .choice import resolve_choice
+from .compose import BriefPlan, compose, identify_record
+from .contract import (
+    ReadHistory,
+    Reading,
+    ReadingCoverage,
+    ReadingFocus,
+    ReadingScope,
+    ReadRequest,
+    ReadResult,
+    ReadWindow,
+)
+from .examples import ReadingExample, originals
+from .focus import returning, route
+from .grids import check_grid, frames, grid_window, selected_rows, table_plan
+from .highlights import highlights
+from .notes import annotated
+from .passages import bind_question, measurement
+from .sources import (
+    Binding,
+    ProjectionCache,
+    bindings,
+    opening_title,
+    page_coordinates,
+    project,
+    references,
+    require,
+    resolve,
+    resolved_blocks,
+    window,
+)
+
+PATH = "/v1/knowledge-bases/{kb_id}/readings"
+
+
+@contextmanager
+def guarded():
+    try:
+        with transaction() as db:
+            yield db
+    except (ValueError, KeyError, TypeError, IndexError, OSError) as exc:
+        # Neither an excerpt from a restricted file nor a local path belongs
+        # in the HTTP error. The transaction has already rolled back.
+        raise HTTPException(409, "reading_identity_invalid") from exc
+
+
+def _record(db: Session, workspace: UUID, kb: UUID, turn: UUID) -> Row:
+    row = db.scalar(select(Row).where(Row.id == turn, Row.workspace_id == workspace, Row.kb_id == kb))
+    if row is None:
+        raise HTTPException(404, "reading_not_found")
+    return row
+
+
+def _checked(row: Row) -> Reading:
+    require(row.digest == content_hash(row.payload), "reading_history_invalid")
+    val = Reading.model_validate(row.payload)
+    require(
+        val.id == row.id
+        and val.kb_id == row.kb_id
+        and val.thread_id == row.thread_id
+        and val.request.expected_head == row.parent_id
+        and val.created_at == row.created_at
+        and (val.request.thread_id or val.id) == val.thread_id
+        and row.fingerprint == _fingerprint(row.kb_id, val.request),
+        "reading_history_invalid",
+    )
+    return val
+
+
+def _fingerprint(kb: UUID, request: ReadRequest) -> str:
+    return content_hash([str(kb), request.model_dump(mode="json")])
+
+
+def _hydrate(db: Session, workspace: UUID, row: Row) -> ReadResult:
+    val = _checked(row)
+    checked = bindings(db, workspace, row.kb_id, val.request.version_ids)
+    bound = tuple(b for b in checked if b.source.version_id in val.effective_ids)
+    for brief, b in zip(val.documents, bound, strict=True):
+        _unchanged(brief.source, b)
+        if brief.grid:
+            check_grid(project(db, b), brief.grid, val.references)
+    return ReadResult(reading=val, excerpts=resolve(db, bound, val.references))
+
+
+def _unchanged(source, b: Binding):
+    require(
+        all(
+            getattr(b.source, k) == getattr(source, k)
+            for k in (
+                "version_id",
+                "filename",
+                "sequence",
+                "source_sha256",
+                "canonical_sha256",
+                "kind",
+                "publisher",
+                "version_label",
+                "catalogue_status",
+                "format",
+            )
+        ),
+        "reading_version_changed",
+    )
+
+
+def _existing(db, workspace, kb, key, fp):
+    row = db.scalar(select(Row).where(Row.workspace_id == workspace, Row.key == key))
+    if row is None:
+        return None
+    require(row.kb_id == kb and row.fingerprint == fp, "reading_key_conflict")
+    return _hydrate(db, workspace, row)
+
+
+def _previous(db, workspace, kb, request):
+    if not request.thread_id:
+        return None
+    prior = _record(db, workspace, kb, request.expected_head)
+    require(
+        prior.thread_id == request.thread_id
+        and not db.scalar(select(Row.id).where(Row.parent_id == prior.id)),
+        "reading_stale_head",
+    )
+    return _checked(prior)
+
+
+def _return_to(db: Session, workspace: UUID, kb: UUID, request: ReadRequest):
+    if not request.thread_id or not returning(request.question):
+        return None
+    # One ordered chain per thread. A return is bound to the exact visible
+    # versions. A later explicit clear fences previous topics in that scope.
+    scope = set(request.version_ids)
+    q = (
+        select(Row)
+        .where(Row.workspace_id == workspace, Row.kb_id == kb, Row.thread_id == request.thread_id)
+        .order_by(Row.created_at.desc(), Row.id.desc())
+    )
+    for row in db.scalars(q.execution_options(yield_per=10)):
+        historical = _checked(row)
+        versions = set(historical.effective_ids)
+        if historical.focus.origin == "cleared" and versions & scope:
+            return None
+        if versions == scope and historical.focus.purpose != "clarify":
+            return historical if historical.focus.terms or selected_rows(historical) else None
+    return None
+
+
+def create(
+    workspace: UUID, kb: UUID, request: ReadRequest, key: str, cache: ProjectionCache | None = None
+) -> ReadResult:
+    fp = _fingerprint(kb, request)
+    # No conversation lock or in-flight business run during document reading.
+    # The sole visible transition is the final checked insert.
+    turn = uuid4()
+    with guarded() as db:
+        authorized_kb(db, kb, workspace)
+        existing = _existing(db, workspace, kb, key, fp)
+        if existing:
+            return existing
+        prior = _previous(db, workspace, kb, request)
+        initial = bindings(db, workspace, kb, request.version_ids)
+        scope = resolve_choice(
+            tuple(b.source for b in initial),
+            request,
+            turn,
+            prior,
+            openings=lambda: tuple(opening_title(db, b) for b in initial),
+        )
+        query = scope.request
+        earlier = None if scope.issue else _return_to(db, workspace, kb, query)
+        docs = tuple(
+            project(db, b, cache)
+            for b in initial
+            if not scope.issue and b.source.version_id in query.version_ids
+        )
+    if scope.issue:
+        focus = ReadingFocus(topic="", terms=(), origin="none", turn_id=None, purpose="clarify")
+        plan = BriefPlan("请指定要读的文件", scope.issue, (), (), {})
+    else:
+        context = None if scope.choice and scope.choice.repeated else prior
+        focus, issue = route(query, turn, context, earlier)
+        lookup = table_plan(docs, query, turn, context, earlier, focus)
+        if lookup is not None:
+            focus, plan = lookup
+        else:
+            focus, issue = bind_question(
+                docs, query, turn, focus, issue, active=earlier if returning(query.question) else context
+            )
+            plan = compose(docs, focus, issue, question=query.question)
+        if scope.choice and scope.choice.record_number:
+            identify_record(plan, docs[0])
+    with guarded() as db:
+        # Serialize the same idempotency key across KBs and writers; a second
+        # unique constraint fences two different keys for the same parent.
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:k,0))"), {"k": f"cw-brief:{workspace}:{key}"}
+        )
+        authorized_kb(db, kb, workspace, lock=True)
+        existing = _existing(db, workspace, kb, key, fp)
+        if existing:
+            return existing
+        require(
+            _previous(db, workspace, kb, request) == prior
+            and (bool(scope.issue) or _return_to(db, workspace, kb, query) == earlier),
+            "reading_stale_head",
+        )
+        final = bindings(db, workspace, kb, request.version_ids)
+        require(initial == final, "reading_version_changed")
+        refs = references(db, docs, plan.wanted)
+        excluded = references(db, docs, plan.excluded) if plan.excluded else ()
+        for doc, brief in zip(docs, plan.documents, strict=True):
+            if brief.grid:
+                check_grid(doc, brief.grid, refs)
+        excerpts = resolve(db, tuple(b for b in final if b.source.version_id in query.version_ids), refs)
+        moment = db.scalar(select(func.clock_timestamp()))
+        value = Reading(
+            id=turn,
+            thread_id=request.thread_id or turn,
+            kb_id=kb,
+            created_at=moment,
+            request=request,
+            choice=scope.choice,
+            excluded=excluded,
+            focus=focus,
+            title=plan.title,
+            guidance=plan.guidance,
+            claims=(),
+            documents=plan.documents,
+            references=refs,
+            suggestions=plan.suggestions,
+        )
+        value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
+        value = highlights(value, excerpts)
+        if computed := calculate(value, excerpts):
+            value = value.model_copy(update={"calculation": computed})
+        payload = value.model_dump(mode="json")
+        db.add(
+            Row(
+                id=turn,
+                thread_id=value.thread_id,
+                parent_id=request.expected_head,
+                workspace_id=workspace,
+                kb_id=kb,
+                key=key,
+                fingerprint=fp,
+                created_at=value.created_at,
+                payload=payload,
+                digest=content_hash(payload),
+            )
+        )
+        db.flush()
+        stored = _checked(_record(db, workspace, kb, turn))
+        require(stored == value, "reading_history_invalid")
+        result = ReadResult(reading=stored, excerpts=excerpts)
+    return result
+
+
+def mount(app, principal):
+    cache = ProjectionCache()
+    preview = BoundedSemaphore(1)
+
+    @app.get("/v1/reading-examples", response_model=list[ReadingExample])
+    def reading_examples(workspace=Depends(principal)):
+        """Preview two original fictional documents. No workspace writes."""
+        return originals()
+
+    @app.post(PATH + "/coverage", response_model=list[ReadingCoverage])
+    def inspect_scope(kb_id: UUID, body: ReadingScope, workspace=Depends(principal)):
+        # A single speculative reader per service. Never queue it in front
+        # of an actual reading, issue a claim, or advance the thread here.
+        if not preview.acquire(blocking=False):
+            raise HTTPException(409, "reading_preview_busy")
+        try:
+            with guarded() as db:
+                initial = bindings(db, workspace, kb_id, body.version_ids)
+                rows = []
+                for b in initial:
+                    d = project(db, b, cache)
+                    rows.append(
+                        ReadingCoverage(
+                            version_id=d.source.version_id,
+                            paragraphs=sum(
+                                u.eligible and not u.level and not u.table and bool(u.text.strip())
+                                for u in d.units
+                            ),
+                            headings=d.source.sections,
+                            table_blocks=sum(u.eligible and u.table for u in d.units),
+                            gaps=d.source.gaps,
+                            readable_tables=len(frames(d)),
+                        )
+                    )
+                require(
+                    initial == bindings(db, workspace, kb_id, body.version_ids), "reading_version_changed"
+                )
+                return rows
+        finally:
+            preview.release()
+
+    @app.post(PATH, response_model=ReadResult)
+    def create_reading(
+        kb_id: UUID,
+        body: ReadRequest,
+        idempotency_key: str = Header(min_length=1, max_length=128),
+        workspace=Depends(principal),
+    ):
+        return create(workspace, kb_id, body, idempotency_key, cache)
+
+    @app.get(PATH, response_model=list[ReadHistory])
+    def reading_history(
+        kb_id: UUID,
+        thread_id: UUID | None = None,
+        limit: int = Query(default=50, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        workspace=Depends(principal),
+    ):
+        with guarded() as db:
+            authorized_kb(db, kb_id, workspace)
+            q = select(Row).where(Row.workspace_id == workspace, Row.kb_id == kb_id)
+            if thread_id:
+                q = q.where(Row.thread_id == thread_id)
+            else:
+                successor = aliased(Row)
+                q = q.where(~select(successor.id).where(successor.parent_id == Row.id).exists())
+            data = []
+            for row in db.scalars(
+                q.order_by(Row.created_at.desc(), Row.id.desc()).limit(limit).offset(offset)
+            ):
+                val = _checked(row)
+                data.append(
+                    ReadHistory(
+                        id=row.id,
+                        thread_id=row.thread_id,
+                        parent_id=row.parent_id,
+                        question=val.request.question,
+                        title=val.title,
+                        created_at=row.created_at,
+                        source_count=len(val.documents),
+                        version_ids=val.request.version_ids if thread_id else None,
+                    )
+                )
+            if not thread_id or not data:
+                return data
+            # A shortcut is all-or-nothing and scoped to this thread. A
+            # replaced or missing version must never silently change the set.
+            requested = {vid for item in data for vid in (item.version_ids or ())}
+            ready = set(
+                db.scalars(
+                    select(VersionRow.id).where(
+                        VersionRow.kb_id == kb_id, VersionRow.status == "READY", VersionRow.id.in_(requested)
+                    )
+                )
+            )
+            return [
+                item
+                if item.version_ids and ready.issuperset(item.version_ids)
+                else item.model_copy(update={"version_ids": None})
+                for item in data
+            ]
+
+    @app.get(PATH + "/{turn_id}", response_model=ReadResult)
+    def open_reading(kb_id: UUID, turn_id: UUID, workspace=Depends(principal)):
+        with guarded() as db:
+            authorized_kb(db, kb_id, workspace)
+            return _hydrate(db, workspace, _record(db, workspace, kb_id, turn_id))
+
+    @app.get(PATH + "/{turn_id}/references/{label}", response_model=ReadWindow)
+    def read_reference(
+        kb_id: UUID,
+        turn_id: UUID,
+        label: str,
+        center: int | None = Query(default=None, ge=0),
+        workspace=Depends(principal),
+    ):
+        with guarded() as db:
+            authorized_kb(db, kb_id, workspace)
+            value = _checked(_record(db, workspace, kb_id, turn_id))
+            ref = next((r for r in (*value.references, *value.excluded) if r.label == label), None)
+            if not ref:
+                raise HTTPException(404, "reading_reference_not_found")
+            (b,) = bindings(db, workspace, kb_id, (ref.version_id,))
+            _unchanged(next(d.source for d in value.documents if d.source.version_id == ref.version_id), b)
+            (block,) = resolved_blocks(db, (b,), (ref,))
+            if ref in value.excluded:
+                require(
+                    measurement("money", block.text)
+                    and not matching_ranges(block.text, value.focus.amount_terms, label),
+                    "reading_excluded_invalid",
+                )
+            doc = project(db, b, cache)
+            if ref.cell:
+                grid = next(d.grid for d in value.documents if d.source.version_id == ref.version_id)
+                if not grid:
+                    raise ValueError("reading_orphan_cell")
+                return grid_window(doc, grid, value.references, ref, center)
+            return window(doc, ref, center, boxes=page_coordinates(doc, ref, block))

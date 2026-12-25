@@ -490,6 +490,9 @@ def create_app(
     from citeweave.reading_context import mount as mount_reading_context
 
     mount_reading_context(app, principal)
+    from citeweave.briefing.api import mount as mount_briefing
+
+    mount_briefing(app, principal)
     from citeweave.inspection import mount as mount_inspection
 
     mount_inspection(app, principal)
@@ -529,7 +532,7 @@ def create_app(
 
         @app.get("/{path:path}", include_in_schema=False)
         def frontend(path: str):
-            if path.startswith(("v1/", "health/")):
+            if path.startswith(("v1/", "health/", "pdfjs/")):
                 raise HTTPException(404, "route_not_found")
             return FileResponse(settings().web_root / "index.html", headers={"Cache-Control": "no-store"})
 

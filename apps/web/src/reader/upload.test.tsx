@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+// Synthetic event and wire checks. Processing and readiness are verified on
+// the real import route separately.
+import { beforeEach, afterEach, it, expect, vi } from "vitest";
+import {
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { api } from "../api";
+import { ReaderUpload } from "./upload";
+import { Printed } from "./printed";
+
+const mock = vi.hoisted(() => ({ post: vi.fn() }));
+vi.mock("../api", async (actual) => ({
+  ...(await actual<typeof import("../api")>()),
+  api: { GET: vi.fn(), POST: mock.post },
+}));
+const dialog = HTMLDialogElement.prototype.showModal;
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  vi.mocked(api.GET).mockResolvedValue({
+    data: { word_ingestion_profile: "docx-structure-v2" },
+    response: new Response("{}"),
+  } as never);
+  mock.post.mockImplementation(() => new Promise(() => {}));
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal = dialog;
+});
+function open() {
+  const close = vi.fn();
+  const useFiles = vi.fn();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <ReaderUpload docs={[]} close={close} kb="scope-A" useFiles={useFiles} />
+    </QueryClientProvider>,
+  );
+  return { close, useFiles };
+}
+function choose(...names: string[]) {
+  const files = names.map((name) => new File(["local example"], name));
+  fireEvent.change(screen.getByLabelText("上传文档文件"), {
+    target: { files },
+  });
+  return files;
+}
+const btn = (name: string) =>
+  screen.getByRole("button", { name }) as HTMLButtonElement;
+it("does not send an earlier queue when the next choice is invalid", async () => {
+  open();
+  choose("old.pdf");
+  expect(btn("确认添加 1 份")).toBeTruthy();
+  choose("wrong.exe");
+  expect(screen.getByRole("alert").textContent).toContain("PDF");
+  expect(screen.queryByText("old.pdf")).toBeNull();
+  choose("a.docx", "b.pdf", "c.docx", "d.pdf", "e.docx");
+  expect(screen.getByRole("alert").textContent).toContain("最多选择");
+  expect(screen.queryByText(/确认添加/)).toBeNull();
+  expect(mock.post).not.toHaveBeenCalled();
+});
+it("sends only an explicitly confirmed batch, scoped to local review and locked while sending", async () => {
+  const { close, useFiles } = open();
+  const [f] = choose("local.docx", "other.pdf");
+  const send = btn("确认添加 2 份");
+  await waitFor(() => expect(send.disabled).toBe(false));
+  expect(mock.post).not.toHaveBeenCalled();
+  fireEvent.click(send);
+  fireEvent.click(btn("正在添加…"));
+  fireEvent.click(btn("关闭添加资料"));
+  expect(mock.post).toHaveBeenCalledTimes(1);
+  const [path, req] = mock.post.mock.calls[0];
+  expect(path).toBe("/v1/knowledge-bases/{kb_id}/documents");
+  expect(req.params.path.kb_id).toBe("scope-A");
+  expect(req.params.query).toMatchObject({
+    filename: "local.docx",
+    license: "local-review-only",
+    ingestion_profile: "docx-structure-v2",
+  });
+  expect(req.bodySerializer()).toBe(f);
+  expect(close).not.toHaveBeenCalled();
+  expect(useFiles).not.toHaveBeenCalled();
+});
+it("retries an uncertain file with its original idempotency key and exact bytes", async () => {
+  mock.post.mockRejectedValueOnce(new Error("network"));
+  open();
+  const [f] = choose("policy.pdf");
+  const send = btn("确认添加 1 份");
+  await waitFor(() => expect(send.disabled).toBe(false));
+  fireEvent.click(send);
+  await screen.findByText("重试未完成的上传");
+  fireEvent.click(btn("重试未完成的上传"));
+  expect(mock.post).toHaveBeenCalledTimes(2);
+  const calls = mock.post.mock.calls.map((x) => x[1]);
+  expect(calls[0].params.header["idempotency-key"]).toBeTruthy();
+  expect(calls[1].params).toEqual(calls[0].params);
+  expect(calls[1].params.query.ingestion_profile).toBe("local-review-pdf-v1");
+  expect(calls[1].bodySerializer()).toBe(f);
+});
+it("leaves exact wording and quantities unchanged when marking the two periods", () => {
+  const sample = "第一期 12 人中有 7 位通过，占 58.3%。第二期在 8:30 截止。";
+  const { container } = render(<Printed target="study" text={sample} />);
+  expect(container.textContent).toEqual(sample);
+  expect(
+    [...container.querySelectorAll("mark")].map((m) => m.textContent),
+  ).toEqual(["12 人", "7 位", "58.3%", "8:30"]);
+});
+
+it("does not select or upload examples with corrupted bytes", async () => {
+  const defs = [1, 2].map((n) => ({
+    filename: "example" + n + ".docx",
+    source_sha256: String(n).repeat(64),
+    content_base64: btoa("not the same file"),
+  }));
+  const get = vi.mocked(api.GET);
+  get.mockImplementation(
+    async (path) =>
+      ({
+        response: new Response("{}"),
+        data:
+          path === "/v1/reading-examples"
+            ? defs
+            : { word_ingestion_profile: "docx-structure-v2" },
+      }) as never,
+  );
+  open();
+  expect(
+    get.mock.calls.filter((c) => c[0] === "/v1/reading-examples"),
+  ).toHaveLength(0);
+  fireEvent.click(btn("试读两份会议纪要"));
+  expect((await screen.findByRole("alert")).textContent).toContain("核对示例");
+  expect(screen.queryByText(/确认添加/)).toBeNull();
+  expect(mock.post).not.toHaveBeenCalled();
+  fireEvent.click(btn("改用自己的文件"));
+  choose("user.docx");
+  expect(btn("确认添加 1 份")).toBeTruthy();
+});
+
+it("preserves the preview intent on a retry and never sends an example as a conversation", async () => {
+  const defs = [1, 2].map((n) => ({
+    filename: "example" + n + ".docx",
+    source_sha256: ("0" + n).repeat(32),
+    content_base64: btoa(String.fromCharCode(n)),
+  }));
+  const get = vi.mocked(api.GET);
+  get.mockImplementation(
+    async (path) =>
+      ({
+        response: new Response("{}"),
+        data:
+          path === "/v1/reading-examples"
+            ? defs
+            : { word_ingestion_profile: "docx-structure-v2" },
+      }) as never,
+  );
+  vi.stubGlobal("crypto", {
+    subtle: {
+      digest: async (_: string, data: Uint8Array) =>
+        new Uint8Array(32).fill(data[0]).buffer,
+    },
+  });
+  try {
+    open();
+    fireEvent.click(btn("试读两份会议纪要"));
+    mock.post
+      .mockRejectedValueOnce(new Error("disconnected"))
+      .mockRejectedValueOnce(new Error("disconnected"));
+    const send = await screen.findByRole("button", { name: "确认添加 2 份" });
+    expect(mock.post).not.toHaveBeenCalled();
+    fireEvent.click(send);
+    await screen.findByText("重试未完成的上传");
+    fireEvent.click(btn("重试未完成的上传"));
+    expect(mock.post).toHaveBeenCalledTimes(3);
+    for (const [path, request] of mock.post.mock.calls) {
+      expect(path).toBe("/v1/knowledge-bases/{kb_id}/documents");
+      expect(request.params.query.license).toBe("local-review-only");
+    }
+    expect(mock.post.mock.calls[0][1].params.header).toEqual(
+      mock.post.mock.calls[2][1].params.header,
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

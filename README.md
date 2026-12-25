@@ -1,17 +1,29 @@
 # CiteWeave
 
-当前分支用于评审 `0.3.0-rc.1` 的对话状态、检索与发布改动。最新正式版仍为 [v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)。实验配置默认关闭。使用前请先看[兼容性、失败恢复与验证边界](docs/ARCHITECTURE.md#对话与证据的研发分支)。
+**读一份材料，比较两个版本，把每个数字查回原文。**
 
-**面向技术文档的证据问答工作台：Answer → Citation → Evidence → PDF**
+本分支供评审 `0.3.0-rc.1` 的本机导读、对话状态与证据发布。最新正式版仍为 [v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)。[试读指南](docs/LOCAL_READER.md) · [安装](docs/QUICKSTART.md) · [版本与迁移](CHANGELOG.md)
 
 React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
-[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
+[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-local-reader-20261225)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-选择知识库与不可变文档版本，提问后从答案中的 Citation 回到 Evidence 原文，再定位 PDF 页与高亮。引用绑定授权的版本和精确 span；原文匹配有效，不等于答案已获得语义支持。
+## 用两次会议纪要试读
 
-![CiteWeave 工作台：答案、引用、证据原文与原始 PDF 并排核对](docs/assets/product/product-workspace.png)
+“这次跟上次比，主要改了什么？” 从首页点「试读两份会议纪要」，确认使用示例库。两份 Word 文档就绪后点「开始对读」，再发送问题。界面按同名章节并排显示原文，周六开放时间、预约人数和待定事项各有出处。
+
+![河岸书房两次会议纪要的逐项对照与按原文计算的时长差](docs/assets/product/local-comparison.png)
+
+接着试试「只看第一次会议，周六几点关门？」和「说错了，改看第二次。」从第一次的 16 时切到第二次的 18 时。可以核对本轮只读哪份、沿用了哪句问题，再点引用读前后文。[带图示例与边界](docs/LOCAL_READER.md)
+
+示例是项目原创的虚构材料。截图来自候选工作台。导读在本机提取证据，入库需要本地索引服务，无需提供商密钥。普通问答与 Agent 单独授权。
+
+## 从技术回答回到原文
+
+选择知识库与不可变文档版本，提问后从答案中的 Citation 回到 Evidence 原文，再定位 PDF 页与高亮。引用绑定授权的版本和精确区间。原文位置正确，仍须核对它是否支持相应结论。
+
+![CiteWeave 工作台的答案、引用、证据原文与原始 PDF 并排核对](docs/assets/product/product-workspace.png)
 
 ## 多轮问答与上下文检查
 
@@ -25,7 +37,7 @@ Context Inspector 分开展示历史候选、相关来源、近期来源、输�
 
 ![Context Inspector：实际历史选择、解析查询与当前证据分开展示](docs/assets/product/context-inspection.png)
 
-这三张图片均来自真实运行界面，未重绘产品像素。新安装不包含图片中的语料或历史记录；RFC 9114 摘录归属见[第三方声明](THIRD_PARTY_NOTICES.md)。
+以上三张技术问答图片来自真实运行界面。新安装不包含图片中的语料或历史记录；RFC 9114 摘录归属见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
 ## 架构
 
@@ -56,7 +68,7 @@ Memory M1 与 Retrieval R1 已封存为 **HOLD**，研究候选保持默认关�
 准备 Python 3.12、Node 22.20+、pnpm 11.19.0。在仓库根目录运行：
 
 ```powershell
-git clone https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-local-reader-20261225 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 python -m pip install uv==0.12.13
 uv sync --frozen
@@ -72,9 +84,9 @@ Windows 11 / PowerShell 7 / Docker Desktop Linux containers / NVIDIA CUDA 12.6 �
 
 ## 发布与边界
 
-最新正式发布仍为 **[v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)**；本地分支准备受限预发布候选，公开Tag和正式版本未改变。
+最新正式发布仍为 **[v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)**；此分支供研发评审，未创建新标签或正式发布。
 
-Owner已批准V03 Candidate B受限产品范围；本地候选0.3.0-rc.1（Python 0.3.0rc1），未正式发布。见[批准能力合同](docs/V03_BOUNDED_RC_CONTRACT.md)、[本地RC准备](docs/V03_RC_FINALIZATION.md)、[Release Notes](docs/V03_RC_RELEASE_NOTES.md)和[v04 M0/M1交接](docs/V04_M0_M1_HANDOFF.md)。A1/V2实验默认关闭，Human/Judge科学认证待完成。
+此前获批的范围为 V03 Candidate B。当前分支增加的本机导读仍需单独评审。包标记保留 0.3.0-rc.1（Python 0.3.0rc1）。见[批准能力合同](docs/V03_BOUNDED_RC_CONTRACT.md)、[本地RC准备](docs/V03_RC_FINALIZATION.md)、[Release Notes](docs/V03_RC_RELEASE_NOTES.md)和[v04 M0/M1交接](docs/V04_M0_M1_HANDOFF.md)。A1/V2实验默认关闭，Human/Judge科学认证待完成。
 
 本项目为个人独立实现和维护的证据 RAG。仓库不包含或再分发前雇主／团队内部代码、私有语料、专有文档或凭据，来源边界见[说明](docs/PROVENANCE.md)。本地回归、真实单例运行和引用定位不证明通用语义质量或生产容量；完整 Linux/CPU-only 模型部署及生产数据升级恢复尚未验证。
 

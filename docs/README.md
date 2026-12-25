@@ -1,5 +1,9 @@
 # 工程文档
 
+## 试读与核查
+
+从[两次会议纪要的完整流程](LOCAL_READER.md)开始。查看[安装说明](QUICKSTART.md)、[导读接口](API.md#本机导读)和[数据边界与迁移](ARCHITECTURE.md#本机导读的证据与历史)。
+
 ## 当前研究准备交接
 
 - [简洁入口](../RESEARCH_HANDOFF.md)、[六项真实瓶颈](RESEARCH_BOTTLENECKS.md)、

@@ -173,6 +173,51 @@ def test_invalid_cell_identity_or_bounds_rejected(tmp_path, address):
         parse(tmp_path, xlsx_parts(f'<c r="{address}"><v>1</v></c>'), "XLSX")
 
 
+@pytest.mark.parametrize("kind", ["DOCX", "XLSX"])
+def test_main_content_type_can_be_declared_by_xml_default(tmp_path, kind):
+    parts = docx_parts() if kind == "DOCX" else xlsx_parts()
+    mime = office.DOCX_MAIN if kind == "DOCX" else office.XLSX_MAIN
+    parts["[Content_Types].xml"] = (
+        f'<Types xmlns="{office.CT}"><Default Extension="XmL" ContentType="{mime}"/></Types>'
+    )
+    assert len(parse(tmp_path, parts, kind).blocks) == 1
+
+
+def test_override_controls_opc_type_without_renaming_the_part(tmp_path):
+    parts = xlsx_parts()
+    parts["[Content_Types].xml"] = (
+        f'<Types xmlns="{office.CT}"><Override PartName="/XL/WorkBOOK.xml" ContentType="{office.XLSX_MAIN}"/>'
+        f'<Default Extension="xml" ContentType="{office.DOCX_MAIN}"/></Types>'
+    )
+    assert len(parse(tmp_path, parts, "XLSX").blocks) == 1
+    with pytest.raises(ValueError, match="office_docx_main_type_mismatch"):
+        parse(tmp_path, parts, "DOCX")
+
+
+@pytest.mark.parametrize(
+    ("extra", "error"),
+    [
+        ('<Default Extension="XML" ContentType="x"/>', "duplicate_content_type"),
+        ('<Override PartName="/Word/DOCUMENT.xml" ContentType="x"/>', "duplicate_content_type"),
+        (
+            '<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/>',
+            "macros_unsupported",
+        ),
+        (
+            '<Default Extension="bin" ContentType="application/vnd.ms-word.document.MACROENABLED.main+xml"/>',
+            "macros_unsupported",
+        ),
+    ],
+)
+def test_content_type_defaults_cannot_bypass_guards(tmp_path, extra, error):
+    parts = docx_parts()
+    parts["[Content_Types].xml"] = parts["[Content_Types].xml"].replace(
+        "</Types>", f'<Default Extension="xml" ContentType="application/xml"/>{extra}</Types>'
+    )
+    with pytest.raises(ValueError, match=error):
+        parse(tmp_path, parts)
+
+
 def test_main_format_is_not_guessed_from_extension(tmp_path):
     with pytest.raises(ValueError, match="office_xlsx_main_type_mismatch"):
         parse(tmp_path, docx_parts(), "XLSX")

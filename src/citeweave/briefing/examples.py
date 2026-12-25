@@ -1,0 +1,160 @@
+"""Two entirely fictional meeting records for an optional first reading.
+
+Return originals only. No upload, pre-indexed evidence or answer is shipped.
+"""
+
+from base64 import b64encode
+from functools import lru_cache
+from hashlib import sha256
+from io import BytesIO
+from xml.sax.saxutils import escape
+from zipfile import ZIP_STORED, ZipFile, ZipInfo
+
+from pydantic import Field
+
+from citeweave.office_parsing import CT, DOCX_MAIN, P, R, W
+
+from .contract import Fixed
+
+
+class ReadingExample(Fixed):
+    filename: str
+    source_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    content_base64: str = Field(max_length=65536)
+
+
+# Original, redistributable material. The layout and prose are the only inputs.
+_RECORDS = (
+    (
+        "河岸书房第一次会议纪要",
+        "4 月 8 日，社区阅读组与志愿者小组商定周末开放试点的首期安排。开放四周后，双方将根据候补人数和现场反馈调整时段。",
+        [
+            (
+                "周末开放时间",
+                [
+                    "从 4 月 13 日起，河岸书房每周六 10 时至 16 时开放。试点期间周日闭馆。",
+                    "管理员在闭馆前半小时停止办理新入场，已入场的读者可以继续阅读至闭馆。",
+                ],
+            ),
+            (
+                "预约与入场",
+                [
+                    "每次预约最多登记 2 人。读者到场出示预约号即可入场，同行者须同时到场。",
+                    "预约名额保留 15 分钟。超时未到，工作人员可把名额让给下一位候补读者。",
+                ],
+            ),
+            (
+                "活动与服务",
+                [
+                    "志愿者小组提议在周日下午举办亲子读书会。因场地未落实，会议未批准。",
+                    "试点首月，服务台只提供借阅登记和现场咨询。自助还书箱开放时间待定。",
+                ],
+            ),
+            ("下次会议", ["阅读组将在 5 月 6 日汇总四周的到访记录，再决定是否延长周六开放时间。"]),
+        ],
+    ),
+    (
+        "河岸书房第二次会议纪要",
+        "5 月 6 日，社区阅读组与志愿者小组复盘了首月试点。周六下午候补较多，双方同意延长开放时间，并调整每次预约的人数上限。",
+        [
+            (
+                "周末开放时间",
+                [
+                    "从 5 月 11 日起，河岸书房每周六 9 时至 18 时开放。周日仍然闭馆。",
+                    "停止办理新入场的时间仍是闭馆前半小时。已入场的读者可以继续阅读至闭馆。",
+                ],
+            ),
+            (
+                "预约与入场",
+                [
+                    "每次预约最多登记 4 人，其中须包含预约人本人。同行者不需要另行预约。",
+                    "名额继续保留 15 分钟。亲子读书会如获批准，将另设报名入口。",
+                ],
+            ),
+            (
+                "活动与服务",
+                [
+                    "周日下午的亲子读书会仍在讨论，活动室尚未确定。志愿者将核实场地后再申请。",
+                    "自助还书箱已通过验收，从 5 月 11 日起全天开放。读者无需进馆即可还书。",
+                ],
+            ),
+            ("下次会议", ["阅读组将核对候补及入场人数。是否增开周五夜场，留待 6 月例会决定。"]),
+        ],
+    ),
+)
+
+
+def _doc(title: str, intro: str, sections: list[tuple[str, list[str]]]) -> bytes:
+    def paragraph(text: str, style: str = "Normal") -> str:
+        return f'<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr><w:r><w:t>{escape(text)}</w:t></w:r></w:p>'
+
+    rows = [
+        paragraph(title, "Title"),
+        paragraph("CiteWeave 原创演示资料，场景与数据均为虚构。", "Note"),
+        paragraph(intro),
+    ]
+    for heading, paragraphs in sections:
+        rows.append(paragraph(heading, "Heading1"))
+        rows.extend(paragraph(line) for line in paragraphs)
+
+    def rel(target: str, kind: str) -> str:
+        return f'<Relationships xmlns="{P}"><Relationship Id="rId1" Type="{R}/{kind}" Target="{target}"/></Relationships>'
+
+    styles = []
+    for key, style_name, size, color in (
+        ("Normal", "Normal", 23, "1C3230"),
+        ("Title", "Title", 38, "133930"),
+        ("Heading1", "heading 1", 29, "166654"),
+        ("Note", "Note", 19, "536862"),
+    ):
+        prominent = key in {"Title", "Heading1"}
+        outline = '<w:outlineLvl w:val="0"/>' if key == "Heading1" else ""
+        strong = "<w:b/>" if prominent else ""
+        style_default = ' w:default="1"' if key == "Normal" else ""
+        styles.append(
+            f'<w:style w:type="paragraph" w:styleId="{key}"{style_default}>'
+            f'<w:name w:val="{style_name}"/><w:pPr><w:spacing w:before="{160 if prominent else 0}" w:after="90" w:line="315" w:lineRule="auto"/>{outline}</w:pPr>'
+            f'<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Microsoft YaHei"/>{strong}'
+            f'<w:color w:val="{color}"/><w:sz w:val="{size}"/></w:rPr></w:style>'
+        )
+    parts = {
+        "[Content_Types].xml": (
+            f'<Types xmlns="{CT}">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            f'<Override PartName="/word/document.xml" ContentType="{DOCX_MAIN}"/>'
+            '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'
+        ),
+        "_rels/.rels": rel("word/document.xml", "officeDocument"),
+        "word/_rels/document.xml.rels": rel("styles.xml", "styles"),
+        "word/document.xml": (
+            f'<w:document xmlns:w="{W}"><w:body>{"".join(rows)}'
+            '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+            '<w:pgMar w:top="1110" w:right="1220" w:bottom="1110" w:left="1220" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>'
+        ),
+        "word/styles.xml": f'<w:styles xmlns:w="{W}">{"".join(styles)}</w:styles>',
+    }
+    stream = BytesIO()
+    with ZipFile(stream, "w", compression=ZIP_STORED) as archive:
+        for name, xml in parts.items():
+            # A fixed host marker, timestamp and uncompressed XML yield the
+            # same original bytes across builds and platforms.
+            info = ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.create_system = 0
+            archive.writestr(info, xml.encode("utf-8"))
+    return stream.getvalue()
+
+
+@lru_cache(maxsize=1)
+def originals() -> tuple[ReadingExample, ...]:
+    docs = []
+    for title, intro, sections in _RECORDS:
+        data = _doc(title, intro, sections)
+        docs.append(
+            ReadingExample(
+                filename=title + ".docx",
+                source_sha256=sha256(data).hexdigest(),
+                content_base64=b64encode(data).decode("ascii"),
+            )
+        )
+    return tuple(docs)

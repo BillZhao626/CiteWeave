@@ -1,0 +1,989 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useSearchParams, useLocation } from "react-router";
+import {
+  ArrowRight,
+  ArrowUp,
+  ArrowUpRight,
+  BookOpen,
+  Check,
+  ChevronsUpDown,
+  Columns2,
+  CornerDownRight,
+  FileText,
+  FolderOpen,
+  History,
+  ListChecks,
+  LoaderCircle,
+  LockKeyhole,
+  MessageSquareText,
+  Plus,
+  RefreshCw,
+  Search,
+  Table2,
+  X,
+} from "lucide-react";
+import { api, unwrap } from "../api";
+import { useReaderDocs } from "./library";
+import { exampleQuestion, firstPair } from "./examples";
+import { Answer } from "./answer";
+import { Coverage } from "./coverage";
+import { ReaderUpload } from "./upload";
+import {
+  explain,
+  getTurn,
+  kindName,
+  readingSets,
+  inReadingOrder,
+  names,
+  recents,
+  recentKey,
+  submit,
+  threadKey,
+  turnKey,
+  withReceipt,
+  type History as Entry,
+  type ReadRequest,
+  type Result,
+  type Version,
+} from "./service";
+import "./reader.css";
+
+const tasks = [
+  {
+    label: "快速读懂",
+    info: "提炼主要内容，回到原文确认重点",
+    question: "请总结这份资料，列出最重要的内容。",
+    Icon: BookOpen,
+  },
+  {
+    label: "比较资料",
+    info: "用同一个问题对照不同来源",
+    question: "这几份材料有哪些异同？",
+    Icon: Columns2,
+  },
+  {
+    label: "梳理结论",
+    info: "区分共识、提议与未决事项",
+    question: "哪些已经明确了，哪些还在讨论？",
+    Icon: ListChecks,
+  },
+];
+
+function Library({
+  versions,
+  scope,
+  onChange,
+  busy,
+  kbId,
+  add,
+  history,
+  trail,
+  turn,
+  jump,
+  latest,
+  thread,
+}: {
+  versions: Version[];
+  scope: string[];
+  onChange: (ids: string[], isBatch?: boolean) => void;
+  busy: boolean;
+  kbId: string;
+  add: () => void;
+  turn: string;
+  history: Entry[];
+  trail: Entry[];
+  jump: (id: string) => void;
+  latest?: string;
+  thread?: string;
+}) {
+  const [filter, setFilter] = useState("");
+  const sets = readingSets(versions, trail, thread);
+  const pick = (ids: string[]) => {
+    setFilter("");
+    onChange(ids, true);
+  };
+  const select = (id: string) =>
+    onChange(
+      scope.includes(id) ? scope.filter((v) => v !== id) : [...scope, id],
+    );
+  const filtered = versions.filter((v) =>
+    [v.filename, v.source_metadata?.publisher, v.source_metadata?.version_label]
+      .join(" ")
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
+  );
+  return (
+    <>
+      <div className="rd-section-head">
+        <h2>
+          参考资料{" "}
+          <button className="rd-inline rd-add" disabled={busy} onClick={add}>
+            <Plus size={14} />
+            添加资料
+          </button>
+        </h2>
+        <span>已选 {scope.length} / 4</span>
+      </div>
+      <p className="rd-muted">勾选 1 至 4 份资料，限定下一轮范围。</p>
+      {sets.length > 0 && (
+        <div className="rd-set-list" role="group" aria-label="成组选择资料">
+          {sets.slice(0, 4).map((s) => (
+            <button
+              key={s.ids.join(",")}
+              type="button"
+              className="rd-set"
+              title={s.detail}
+              disabled={busy}
+              data-source={s.source}
+              aria-pressed={scope.join(",") === s.ids.join(",")}
+              onClick={() => pick(s.ids)}
+            >
+              {s.source === "history" ? (
+                <History size={13} />
+              ) : (
+                <Columns2 size={13} />
+              )}
+              <span>{s.label}</span>
+              <b>{s.ids.length}</b>
+            </button>
+          ))}
+        </div>
+      )}
+      {versions.length > 5 && (
+        <label className="rd-filter">
+          <Search size={15} />
+          <input
+            type="search"
+            placeholder="搜索标题、机构"
+            aria-label="筛选参考资料"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </label>
+      )}
+      <div className="rd-doclist">
+        {filtered.map((v) => {
+          const m = v.source_metadata;
+          const n = scope.indexOf(v.id);
+          return (
+            <label
+              key={v.id}
+              className={"rd-check" + (n >= 0 ? " on" : "")}
+              title={v.filename}
+            >
+              <input
+                type="checkbox"
+                checked={n >= 0}
+                disabled={busy || (n < 0 && scope.length >= 4)}
+                onChange={() => select(v.id)}
+                aria-label={v.filename + " · v" + v.sequence}
+              />
+              <span aria-hidden="true" className="rd-check-box">
+                {n >= 0 ? <Check size={13} /> : null}
+              </span>
+              <div className="rd-record">
+                <div className="rd-record-label">
+                  {n >= 0 && <b>{String.fromCharCode(65 + n)}</b>}
+                  {m?.version_label ||
+                    v.filename.split(".").at(-1)?.toUpperCase()}{" "}
+                  <span>· v{v.sequence}</span>
+                </div>
+                <strong>
+                  {(m?.kind === "VENDOR_CONTRIBUTION" && m.publisher) ||
+                    names(v)}
+                </strong>
+                {m?.kind === "VENDOR_CONTRIBUTION" && (
+                  <span className="rd-doc-desc">{names(v)}</span>
+                )}
+                {m?.kind &&
+                  m.kind !== "UNCLASSIFIED" &&
+                  m.kind !== "VENDOR_CONTRIBUTION" && (
+                    <span className="rd-doc-desc">
+                      {kindName(m.kind)}
+                      {m.publisher ? " · " + m.publisher : ""}
+                    </span>
+                  )}
+              </div>
+            </label>
+          );
+        })}
+        {!filtered.length && (
+          <p className="rd-empty-note">
+            {versions.length ? "未找到匹配资料。" : "还没有可阅读的版本。"}
+          </p>
+        )}
+      </div>
+      <div className="rd-manage">
+        <Link className="rd-inline" to={`/documents?kb=${kbId}`}>
+          <FolderOpen size={14} />
+          管理资料 <ArrowUpRight size={13} />
+        </Link>
+        <button disabled={!scope.length || busy} onClick={() => onChange([])}>
+          清空选择
+        </button>
+      </div>
+      <div className="rd-recent">
+        <div className="rd-section-head">
+          <h2>
+            <History size={16} />
+            最近导读
+          </h2>
+        </div>
+        <div className="rd-recent-list">
+          {history.slice(0, 12).map((item) => (
+            <button
+              key={item.id}
+              disabled={busy}
+              aria-current={
+                item.id === turn || thread === item.thread_id
+                  ? "true"
+                  : undefined
+              }
+              onClick={() => jump(item.id)}
+            >
+              <span>{item.question}</span>
+              <small>
+                {item.source_count} 份资料 ·{" "}
+                {item.id === latest
+                  ? "当前记录"
+                  : new Date(item.created_at).toLocaleDateString("zh-CN", {
+                      month: "short",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: false,
+                    })}
+              </small>
+            </button>
+          ))}
+          {history.length === 0 && (
+            <p className="rd-muted">提问后，导读记录将保存在这里。</p>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Welcome({
+  sheet,
+  count,
+  fill,
+  versions,
+  add,
+  example,
+  busy,
+}: {
+  count: number;
+  example: () => void;
+  sheet: boolean;
+  fill: (v: string) => void;
+  versions: Version[];
+  add: () => void;
+  busy: boolean;
+}) {
+  return (
+    <section className="rd-welcome">
+      <div className="rd-hero-symbol">
+        {sheet ? <Table2 size={32} /> : <BookOpen size={32} />}
+      </div>
+      <div className="rd-kicker">CITEWEAVE · 文档导读</div>
+      <h1>
+        {sheet
+          ? "想查表里的哪一项？"
+          : versions.length
+            ? "想从资料里了解什么？"
+            : "先添加一份资料"}
+      </h1>
+      {sheet ? (
+        <>
+          <p>
+            用第一列的名称提问，也可以同时比较几行。点击结果里的格子，回到原表核实。
+          </p>
+          <button
+            className="rd-small rd-add-main"
+            disabled={busy}
+            onClick={() => fill("查看整张表")}
+          >
+            <Table2 size={16} />
+            查看整张表
+            <ArrowRight size={15} />
+          </button>
+        </>
+      ) : versions.length ? (
+        <>
+          <p>
+            {count > 1
+              ? "已选择 " +
+                count +
+                " 份资料。可以直接比较，也可以只问其中的一个主题。"
+              : "先读一份材料，再加入其他来源做比较。点击每一条依据，就能核对原文。"}
+          </p>
+          <div className="rd-prompts">
+            {tasks.map(({ label, info, question, Icon }) => (
+              <button
+                key={label}
+                onClick={() => fill(question)}
+                disabled={busy}
+              >
+                <Icon size={21} />
+                <strong>
+                  {label}
+                  <ArrowUpRight size={15} />
+                </strong>
+                <span>{info}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <p>
+            上传 PDF、Word 或
+            Excel。准备完成后，可以整理重点、比较资料并核对出处。
+          </p>
+          <div className="rd-start-actions">
+            <button
+              className="rd-small rd-add-main"
+              onClick={add}
+              disabled={busy}
+            >
+              选择文件开始导读 <ArrowRight size={15} />
+            </button>
+            <button
+              type="button"
+              className="rd-small"
+              onClick={example}
+              disabled={busy}
+            >
+              <Columns2 size={15} /> 试读两份会议纪要
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Timeline({
+  turns,
+  turn,
+  jump,
+  reset,
+  busy,
+}: {
+  turns: Entry[];
+  turn: string;
+  jump: (turn: string) => void;
+  reset: () => void;
+  busy: boolean;
+}) {
+  const active = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    active.current?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [turn, turns.length]);
+  return (
+    <div className="rd-time">
+      <nav aria-label="阅读历程">
+        {turns.map((x, i) => (
+          <button
+            disabled={busy}
+            key={x.id}
+            ref={turn === x.id ? active : undefined}
+            onClick={() => jump(x.id)}
+            aria-current={turn === x.id ? "step" : undefined}
+            title={x.question}
+          >
+            <span>{String(i + 1).padStart(2, "0")}</span>
+            {turns.some(
+              (other) => other.id !== x.id && other.title === x.title,
+            ) ? (
+              <span className="rd-step-name">{x.question}</span>
+            ) : (
+              x.title
+            )}
+          </button>
+        ))}
+      </nav>
+      <button className="rd-small" disabled={busy} onClick={reset}>
+        <Plus size={15} />
+        新导读
+      </button>
+    </div>
+  );
+}
+
+function Composer({
+  selectedKb,
+  scope,
+  versions,
+  turn,
+  result,
+  busy,
+  send,
+  text,
+  edit,
+  input,
+  disabled,
+  open,
+}: {
+  selectedKb?: string;
+  scope: string[];
+  versions: Version[];
+  turn: string;
+  result?: Result;
+  busy: boolean;
+  send: (v: string) => void;
+  text: string;
+  edit: (v: string) => void;
+  input: React.RefObject<HTMLTextAreaElement | null>;
+  disabled: boolean;
+  open: () => void;
+}) {
+  const choose = (value: string) => {
+    edit(value);
+    input.current?.focus();
+  };
+  const ask = (e: FormEvent) => {
+    e.preventDefault();
+    if (!disabled && !busy && text.trim() && scope.length) send(text);
+  };
+  const meta = new Map(
+    versions.map((v) => [v.id, v.source_metadata?.version_label || names(v)]),
+  );
+  const before = result?.reading.request.version_ids;
+  const changed =
+    !!before &&
+    (scope.length !== before.length || before.some((id, i) => id !== scope[i]));
+  const choice = changed ? undefined : result?.reading.choice;
+  const only = choice?.version_id;
+  const selected =
+    only && scope.includes(only)
+      ? String.fromCharCode(65 + scope.indexOf(only))
+      : undefined;
+  const unresolved = choice?.state === "unclear";
+  const prefix = "全部资料都看，";
+  return (
+    <div className="rd-compose">
+      {!changed && result?.reading.suggestions.length ? (
+        <div className="rd-follow" aria-label="追问建议">
+          {result.reading.suggestions.map((q) => (
+            <button
+              key={q}
+              disabled={disabled || busy}
+              onClick={() => choose(q)}
+            >
+              <CornerDownRight size={13} />
+              {q}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <form onSubmit={ask} className="rd-write">
+        {!changed && (selected || unresolved) && (
+          <div className="rd-pick-trace">
+            {selected && (
+              <span>
+                继续只看 {selected} · {meta.get(only!) ?? "原文件"}
+              </span>
+            )}
+            {unresolved &&
+              scope.map((id, i) => {
+                const mark = String.fromCharCode(65 + i);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    title={meta.get(id)}
+                    disabled={disabled || busy}
+                    onClick={() =>
+                      choose(
+                        "只看 " +
+                          mark +
+                          "，" +
+                          text.replace(/^只看 [A-D]，|^全部资料都看，/u, ""),
+                      )
+                    }
+                  >
+                    只看 {mark}
+                  </button>
+                );
+              })}
+            <button
+              type="button"
+              disabled={disabled || busy || text.startsWith(prefix)}
+              onClick={() =>
+                choose(prefix + text.replace(/^只看 [A-D]，/u, ""))
+              }
+            >
+              {text.startsWith(prefix) ? "已填入全部范围" : "改问全部资料"}
+            </button>
+          </div>
+        )}
+        <div className="rd-ask-line">
+          <textarea
+            ref={input}
+            aria-label="导读问题"
+            maxLength={1200}
+            rows={2}
+            value={text}
+            disabled={disabled || busy}
+            onChange={(e) => edit(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+            placeholder={
+              turn
+                ? "继续追问，或换个主题…"
+                : scope.length === 1 &&
+                    versions.some(
+                      (v) => v.id === scope[0] && /\.xlsx$/i.test(v.filename),
+                    )
+                  ? "输入行名和想核对的字段，或先查看整张表"
+                  : "例如：总结这份材料，重点看看有哪些结论？"
+            }
+          />
+          <button
+            type="submit"
+            className="rd-submit"
+            aria-label={busy ? "正在整理" : "发送导读问题"}
+            disabled={disabled || busy || !scope.length || !text.trim()}
+          >
+            {busy ? (
+              <LoaderCircle className="rd-spin" size={20} />
+            ) : (
+              <ArrowUp size={20} />
+            )}
+          </button>
+        </div>
+        <div className="rd-meta-line">
+          <button
+            type="button"
+            disabled={busy}
+            className="rd-select"
+            data-changed={changed}
+            onClick={open}
+          >
+            <FileText size={13} />
+            {scope.length
+              ? (choice?.version_id || unresolved
+                  ? "已选 "
+                  : result
+                    ? "下轮 "
+                    : "本轮 ") +
+                scope.length +
+                " 份资料"
+              : "选择参考资料"}
+            <ChevronsUpDown size={13} />
+          </button>
+          <span className="rd-current-files" aria-live="polite">
+            {changed ? "已更改 · " : ""}
+            {unresolved
+              ? "请指定阅读范围"
+              : scope.map((id) => meta.get(id) ?? "原版本").join(" · ")}
+          </span>
+          {selectedKb && scope.length && !busy && !disabled ? (
+            <Coverage kb={selectedKb} ids={scope} />
+          ) : (
+            <span className="rd-local">
+              <LockKeyhole size={12} />
+              本地提取
+            </span>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default function Reader({ kbId }: { kbId: string }) {
+  const [params, setParams] = useSearchParams();
+  const turn = params.get("reading") || "";
+  const cache = useQueryClient();
+  const kb = useQuery({
+    queryKey: ["kb", kbId],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/v1/knowledge-bases/{kb_id}", {
+          params: { path: { kb_id: kbId } },
+        }),
+      ),
+  });
+  const docs = useReaderDocs(kbId);
+  const versions = (docs.data ?? []).flatMap((d) =>
+    d.versions
+      .filter((r) => r.version.status === "READY")
+      .map((r) => r.version),
+  );
+  const current = useQuery({
+    queryKey: turnKey(kbId, turn),
+    queryFn: ({ signal }) => getTurn(kbId, turn, signal),
+    enabled: !!turn,
+    retry: false,
+    gcTime: 0,
+    staleTime: 15000,
+    refetchOnWindowFocus: false,
+  });
+  const result =
+    turn && !current.isError && current.data?.reading.id === turn
+      ? current.data
+      : undefined;
+  const thread = result?.reading.thread_id;
+  const history = useQuery({
+    queryKey: recentKey(kbId),
+    queryFn: () => recents(kbId),
+    retry: false,
+  });
+  const trail = useQuery({
+    queryKey: threadKey(kbId, thread),
+    queryFn: () => recents(kbId, thread),
+    enabled: !!thread,
+    retry: false,
+  });
+  const latest = trail.data?.[0];
+  const stale = !!result && !!latest && latest.id !== turn;
+  const nav = useLocation();
+  const initial = !turn ? firstPair(nav.state, kbId) : null;
+  const [manual, change] = useState<{
+    turn: string;
+    ids: string[];
+    order?: string[];
+    trial?: boolean;
+  } | null>(initial);
+  const [draft, edit] = useState(initial ? exampleQuestion : "");
+  const [visible, toggle] = useState(false);
+  const [adding, setAdding] = useState<"files" | "example" | null>(null);
+  const add = () => {
+    picker.current?.close();
+    setAdding("files");
+  };
+  const picker = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const receipt = useRef<{ intent: string; key: string } | null>(null);
+  const locked = useRef(false);
+  const focus = useRef<HTMLElement>(null);
+  const invalidPair =
+    !turn &&
+    manual?.trial &&
+    !manual.ids.every((id) => versions.some((v) => v.id === id));
+  const scope =
+    manual && manual.turn === turn
+      ? invalidPair
+        ? []
+        : manual.ids
+      : (result?.reading.request.version_ids ??
+        (turn ? [] : versions.length === 1 ? [versions[0].id] : []));
+  function jump(id: string) {
+    change(null);
+    setParams(id ? { ask: "read", reading: id } : { ask: "read" });
+    toggle(false);
+    edit("");
+    receipt.current = null;
+    send.reset();
+    if (focus.current) focus.current.scrollTop = 0;
+    picker.current?.close();
+  }
+  const send = useMutation({
+    mutationFn: ({ body, key }: { body: ReadRequest; key: string }) =>
+      submit(kbId, body, key),
+    retry: false,
+    onSuccess: async (r) => {
+      const b = r.reading;
+      await cache.cancelQueries({ queryKey: recentKey(kbId) });
+      cache.setQueryData(turnKey(kbId, b.id), r);
+      cache.setQueryData<Entry[]>(threadKey(kbId, b.thread_id), (rows) =>
+        withReceipt(rows, b, true),
+      );
+      cache.setQueryData<Entry[]>(recentKey(kbId), (rows) =>
+        withReceipt(rows, b, false),
+      );
+      jump(b.id);
+      void cache.invalidateQueries({ queryKey: recentKey(kbId) });
+    },
+    onError: () => {
+      void cache.invalidateQueries({ queryKey: recentKey(kbId) });
+    },
+    onSettled: () => {
+      locked.current = false;
+    },
+  });
+  const ask = (value: string) => {
+    if (
+      locked.current ||
+      !scope.length ||
+      !value.trim() ||
+      stale ||
+      (turn && !result)
+    )
+      return;
+    const body: ReadRequest = {
+      question: value,
+      version_ids: scope,
+      thread_id: thread ?? null,
+      expected_head: result?.reading.id ?? null,
+    };
+    const intent = JSON.stringify(body);
+    if (receipt.current?.intent !== intent)
+      receipt.current = { intent, key: crypto.randomUUID() };
+    locked.current = true;
+    send.mutate({ body, key: receipt.current.key });
+  };
+  const busy = send.isPending;
+  const problem =
+    send.error ??
+    current.error ??
+    docs.error ??
+    kb.error ??
+    trail.error ??
+    history.error;
+  const blocked = !!turn && (!result || !latest);
+  const displayOrder =
+    (manual?.turn === turn ? manual.order : undefined) ??
+    result?.reading.request.version_ids;
+  const library = (
+    <Library
+      versions={inReadingOrder(versions, displayOrder)}
+      scope={scope}
+      busy={busy}
+      kbId={kbId}
+      add={add}
+      onChange={(ids, isBatch) =>
+        change({ turn, ids, order: isBatch ? ids : displayOrder })
+      }
+      history={history.data ?? []}
+      trail={trail.data ?? []}
+      jump={jump}
+      turn={turn}
+      latest={latest?.id}
+      thread={thread}
+    />
+  );
+  const resumeWithSources = () => {
+    if (!result || !latest || !stale || busy) return;
+    if (!scope.length) return;
+    const ids = [...scope];
+    jump(latest.id);
+    change({ turn: latest.id, ids, order: ids });
+    // Copy only the visible selection. Recover a topic at submit time
+    // from the current chain. A later clear remains effective.
+    edit("回到之前那" + ["", "一", "两", "三", "四"][ids.length] + "份资料，");
+  };
+  const open = () => {
+    toggle(true);
+    picker.current?.showModal();
+  };
+  function reset() {
+    const ids = [...scope];
+    jump("");
+    change({ turn: "", ids, order: ids });
+  }
+  return (
+    <div className="rd-desk">
+      <aside className="rd-sidebar" aria-label="资料与记录">
+        <div className="rd-kb">
+          <FolderOpen size={17} />
+          <strong>{kb.data?.name || "正在打开…"}</strong>
+        </div>
+        {library}
+      </aside>
+      <section className="rd-main">
+        <div className="rd-top">
+          <button className="rd-small rd-mobile-sources" onClick={open}>
+            <FolderOpen size={15} />
+            {scope.length} 份资料
+          </button>
+          <div className="rd-views">
+            <span>
+              <BookOpen size={16} />
+              导读与比较
+            </span>
+            <Link to={`/kb/${kbId}`}>
+              <MessageSquareText size={16} />
+              会话问答
+            </Link>
+          </div>
+          <button
+            className="rd-icon rd-mobile-sources"
+            aria-label="新建导读"
+            onClick={reset}
+            disabled={busy}
+          >
+            <Plus size={17} />
+          </button>
+          <span className="rd-local-top">
+            <LockKeyhole size={13} />
+            原文仅在本机处理
+          </span>
+        </div>
+        {turn && (
+          <Timeline
+            turns={[...(trail.data ?? [])].reverse()}
+            turn={turn}
+            jump={jump}
+            reset={reset}
+            busy={busy}
+          />
+        )}
+        <section
+          ref={focus}
+          className="rd-scroll"
+          tabIndex={-1}
+          aria-label="导读正文"
+        >
+          {docs.isPending || (turn && current.isPending) ? (
+            <div role="status" className="rd-loading">
+              正在核对资料与历史…
+            </div>
+          ) : result ? (
+            <Answer
+              key={turn}
+              result={result}
+              jump={jump}
+              follow={
+                stale || blocked || busy
+                  ? undefined
+                  : (version, topic) => {
+                      change({ turn, ids: [version] });
+                      edit("只看“" + topic + "”这一节，帮我整理重点。");
+                      input.current?.focus();
+                    }
+              }
+            />
+          ) : turn ? null : (
+            <Welcome
+              count={scope.length}
+              sheet={
+                scope.length === 1 &&
+                versions.some(
+                  (v) => v.id === scope[0] && /\.xlsx$/i.test(v.filename),
+                )
+              }
+              fill={(s) => {
+                edit(s);
+                input.current?.focus();
+              }}
+              versions={versions}
+              add={add}
+              example={() => setAdding("example")}
+              busy={busy}
+            />
+          )}
+        </section>
+        {busy && (
+          <p className="rd-notice" role="status">
+            <LoaderCircle size={16} className="rd-spin" />
+            正在整理 {scope.length} 份资料并核对出处…
+          </p>
+        )}
+        {invalidPair && !docs.isPending && !problem && (
+          <p className="rd-notice warning" role="alert">
+            这组示例已不可用。请重新选择可阅读的资料。
+          </p>
+        )}
+        {problem && (
+          <div className="rd-notice warning" role="alert">
+            {explain(problem)}
+            <button
+              className="rd-inline"
+              onClick={() => {
+                send.reset();
+                void cache.invalidateQueries({ queryKey: ["reader", kbId] });
+                void docs.refetch();
+              }}
+            >
+              <RefreshCw size={14} />
+              刷新记录
+            </button>
+          </div>
+        )}
+        {stale && latest ? (
+          <div className="rd-notice rd-back-to-head">
+            <span>正在回看较早的一轮。</span>
+            {result && (
+              <button
+                className="rd-reuse"
+                onClick={resumeWithSources}
+                disabled={busy || !scope.length}
+              >
+                <FileText size={14} />{" "}
+                {manual?.turn === turn ? "带所选资料继续" : "带这组资料继续"}
+              </button>
+            )}
+            <button className="rd-inline" onClick={() => jump(latest.id)}>
+              回到最新一轮继续 <ArrowRight size={15} />
+            </button>
+          </div>
+        ) : (
+          <Composer
+            selectedKb={manual?.turn === turn ? kbId : undefined}
+            scope={scope}
+            versions={versions}
+            result={result}
+            turn={turn}
+            busy={busy}
+            send={ask}
+            text={draft}
+            edit={edit}
+            input={input}
+            disabled={blocked}
+            open={open}
+          />
+        )}
+      </section>
+      {adding && (
+        <ReaderUpload
+          kb={kbId}
+          docs={docs.data ?? []}
+          preview={adding === "example"}
+          close={() => setAdding(null)}
+          useFiles={(ids, question) => {
+            if (stale) jump("");
+            change({ turn: stale ? "" : turn, ids, order: ids });
+            if (question && !draft && !turn) edit(question);
+            setAdding(null);
+            input.current?.focus();
+          }}
+        />
+      )}
+      <dialog
+        className="rd-pick"
+        aria-label="选择本轮资料"
+        ref={picker}
+        onClose={() => toggle(false)}
+        onClick={(e) => {
+          if (e.currentTarget === e.target) picker.current?.close();
+        }}
+      >
+        {visible && (
+          <div>
+            <div className="rd-section-head">
+              <h2>{kb.data?.name}</h2>
+              <button
+                className="rd-icon"
+                aria-label="关闭资料选择"
+                onClick={() => picker.current?.close()}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            {library}
+            <button
+              className="rd-confirm"
+              onClick={() => picker.current?.close()}
+            >
+              使用所选资料 · {scope.length}
+            </button>
+          </div>
+        )}
+      </dialog>
+    </div>
+  );
+}

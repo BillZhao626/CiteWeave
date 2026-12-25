@@ -98,6 +98,8 @@ class Settings(BaseSettings):
     interpretation_memory_lifecycle: bool = False
     turn_memory: Literal["off", "linked-v4", "effects-v4", "lifecycle-v4"] = "off"
     conversation_unpublished_review: bool = False
+    # Opt in only for source-bound annotations prepared by the local operator.
+    reading_notes_enabled: bool = False
     provider_pem_in_memory: bool = False
     interpretation_state_replacements: bool = False
     interpretation_state_use_profile: Literal["legacy-v1", "exclusive-v1", "exclusive-return-v2"] = (

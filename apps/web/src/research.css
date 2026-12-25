@@ -373,37 +373,6 @@ main:focus {
   margin: auto;
   animation: content-in 220ms ease-out;
 }
-.research-intro {
-  text-align: center;
-}
-.research-mark {
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
-  border: 1px solid var(--cw-border);
-  background: linear-gradient(140deg, var(--cw-elevated), var(--cw-surface));
-  color: var(--cw-accent);
-  display: grid;
-  place-items: center;
-  margin: 0 auto 22px;
-}
-.research-intro .eyebrow {
-  margin-bottom: 18px;
-  font-size: 10px;
-}
-.research-intro h1 {
-  font-size: clamp(30px, 3.3vw, 44px);
-  line-height: 1.45;
-  letter-spacing: -0.045em;
-}
-.research-intro h1 span {
-  color: var(--cw-muted);
-}
-.research-intro > p:last-child {
-  font-size: 13px;
-  color: var(--cw-muted);
-  margin: 20px 0 28px;
-}
 .research-composer {
   max-width: 760px;
   margin: auto;
@@ -531,24 +500,6 @@ main:focus {
   align-items: center;
   font-size: 11px;
   color: var(--cw-accent);
-}
-.research-principle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  font-size: 10px;
-  color: var(--cw-muted);
-  margin-top: 42px;
-}
-.research-principle b {
-  font-weight: 400;
-  margin-left: 8px;
-}
-.research-principle i {
-  width: 25px;
-  height: 1px;
-  background: var(--cw-border);
 }
 .workspace {
   padding: 28px 32px 24px;
@@ -1433,14 +1384,6 @@ table {
   .research-home {
     padding: 38px 20px 24px;
   }
-  .research-intro h1 {
-    font-size: 31px;
-  }
-  .research-intro > p:last-child {
-    font-size: 12px;
-    max-width: 270px;
-    margin: 18px auto 26px;
-  }
   .research-composer textarea {
     font-size: 13px;
     padding: 14px 10px;
@@ -1472,14 +1415,6 @@ table {
   }
   .research-entry-grid span {
     margin-top: 4px;
-  }
-  .research-principle {
-    gap: 10px;
-    margin-top: 24px;
-    font-size: 9px;
-  }
-  .research-principle i {
-    width: 12px;
   }
   .workspace,
   .ops-page,

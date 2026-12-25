@@ -11,6 +11,7 @@ import io
 import json
 import re
 import stat
+import string
 import zipfile
 import zlib
 from dataclasses import dataclass, field
@@ -19,6 +20,7 @@ from xml.etree import ElementTree as ET
 
 from citeweave.evidence import Block, Scope
 
+_ASCII_FOLD = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -145,15 +147,34 @@ class Package:
         types = self.xml("[Content_Types].xml")
         if types.tag != f"{{{CT}}}Types":
             raise ValueError("office_content_types_namespace")
-        self.types: dict[str, str] = {}
+        defaults: dict[str, str] = {}
+        overrides: dict[str, str] = {}
         for node in types:
             if node.tag == f"{{{CT}}}Override":
                 name = node.attrib.get("PartName", "").lstrip("/")
-                if not name or name in self.types:
-                    raise ValueError("office_duplicate_content_type")
-                self.types[name] = node.attrib.get("ContentType", "")
-        if any("macroEnabled" in t or "vbaProject" in t for t in self.types.values()):
-            raise ValueError("office_macros_unsupported")
+                type_map = overrides
+            elif node.tag == f"{{{CT}}}Default":
+                name = node.attrib.get("Extension", "")
+                type_map = defaults
+            else:
+                continue
+            key = name.translate(_ASCII_FOLD)
+            if not key or key in type_map:
+                raise ValueError("office_duplicate_content_type")
+            mime = node.attrib.get("ContentType", "")
+            if "macroenabled" in mime.lower() or "vbaproject" in mime.lower():
+                raise ValueError("office_macros_unsupported")
+            type_map[key] = mime
+        # Keep the exact physical part name. Only OPC content-type matching
+        # folds ASCII case; a part-specific declaration always takes priority.
+        self.types: dict[str, str] = {}
+        for part in self.parts:
+            key = part.translate(_ASCII_FOLD)
+            extension = PurePosixPath(key).suffix[1:]
+            if key in overrides:
+                self.types[part] = overrides[key]
+            elif extension in defaults:
+                self.types[part] = defaults[extension]
         for name in self.parts:
             if name.lower().endswith("vbaproject.bin"):
                 raise ValueError("office_macros_unsupported")
@@ -178,7 +199,9 @@ class Package:
         ]
         if len(mains) != 1 or mains[0].get("TargetMode") == "External":
             raise ValueError("office_main_relationship_invalid")
-        self.main_part = self.resolve("", mains[0]["Target"])
+        self.main_part = self.resolve("", mains[0].get("Target"))
+        if self.main_part not in self.parts:
+            raise ValueError("office_part_missing")
 
     def read(self, name):
         if name not in self.parts:

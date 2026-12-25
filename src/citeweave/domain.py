@@ -237,6 +237,43 @@ class OperationRow(Stamp, Base):
     detail: Mapped[dict] = mapped_column(JSONB, default=dict)
 
 
+class ReadingTurnRow(Base):
+    """An append-only local brief with frozen source references and a single successor."""
+
+    __tablename__ = "cw1_reading_turns"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "key", name="uq_reading_request"),
+        UniqueConstraint("parent_id", name="uq_reading_successor"),
+        Index("ix_reading_history", "workspace_id", "kb_id", "created_at"),
+        Index("ix_reading_thread", "thread_id", "created_at"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    thread_id: Mapped[UUID] = mapped_column()
+    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("cw1_reading_turns.id"))
+    workspace_id: Mapped[UUID] = mapped_column()
+    kb_id: Mapped[UUID] = mapped_column(ForeignKey("cw1_knowledge_bases.id"))
+    key: Mapped[str] = mapped_column(String(128))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    digest: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ReadingNoteRow(Base):
+    """One local machine interpretation of one immutable, ordered evidence group."""
+
+    __tablename__ = "cw1_reading_notes"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column()
+    kb_id: Mapped[UUID] = mapped_column(ForeignKey("cw1_knowledge_bases.id"))
+    version_id: Mapped[UUID] = mapped_column(ForeignKey("cw1_document_versions.id"))
+    turn_id: Mapped[UUID] = mapped_column(ForeignKey("cw1_reading_turns.id"))
+    binding: Mapped[str] = mapped_column(String(64), unique=True)
+    payload: Mapped[dict] = mapped_column(JSONB)
+    digest: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class CircuitRow(Stamp, Base):
     __tablename__ = "cw2_circuits"
     name: Mapped[str] = mapped_column(String(40), primary_key=True)

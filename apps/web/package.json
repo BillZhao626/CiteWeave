@@ -4,8 +4,8 @@
   "version": "0.3.0-rc.1",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 15173",
-    "build": "vite build",
+    "dev": "node pdf-assets.mjs && vite --host 127.0.0.1 --port 15173",
+    "build": "node pdf-assets.mjs && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

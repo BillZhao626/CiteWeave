@@ -160,6 +160,8 @@ def main():
         "docs/README.md",
         "docs/ARCHITECTURE.md",
         "docs/QUICKSTART.md",
+        "docs/LOCAL_READER.md",
+        "CHANGELOG.md",
         "docs/CORPUS.md",
         "docs/V02_RELEASE_READINESS.md",
     ]

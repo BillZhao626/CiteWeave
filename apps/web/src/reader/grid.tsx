@@ -1,4 +1,5 @@
 import { Table2 } from "lucide-react";
+import { Printed } from "./printed";
 import type { components } from "../generated/api";
 import type { Result, Ref, Source } from "./service";
 import type { Target } from "./quote";
@@ -184,10 +185,12 @@ function columnName(index: number) {
 }
 
 export function TableWindow({
+  match,
   rows,
   refItem,
   excel,
 }: {
+  match?: components["schemas"]["TextLocation"];
   rows: Neighbor[];
   refItem: Ref;
   excel: boolean;
@@ -236,7 +239,21 @@ export function TableWindow({
                     data-missing={!item}
                   >
                     {item?.selected ? (
-                      <mark>{item.text}</mark>
+                      match ? (
+                        <Printed
+                          text={item.text}
+                          target={null}
+                          marks={[
+                            {
+                              label: refItem.label,
+                              start: match.start,
+                              end: match.end,
+                            },
+                          ]}
+                        />
+                      ) : (
+                        <mark>{item.text}</mark>
+                      )
                     ) : (
                       (item?.text ?? <span aria-label="未展示">—</span>)
                     )}

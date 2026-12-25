@@ -319,6 +319,38 @@ class RecordOrder(Fixed):
     basis: Literal["ordinal", "date"]
 
 
+ScheduleAction = Literal["start", "end", "entry", "tickets", "check", "queue", "stay"]
+
+
+ScheduleBasis = Literal["public", "staff", "service"]
+
+
+class ScheduleQuery(Fixed):
+    weekday: str = Field(pattern="^周[一二三四五六日]$")
+    action: ScheduleAction
+    basis: ScheduleBasis | None = None
+    arrival: int | None = Field(default=None, ge=0, lt=1440)
+    inherited_from: UUID | None = None
+
+
+class ScheduleLine(Fixed):
+    source: str
+    rule: str | None
+    start: int | None = Field(ge=0, lt=1440)
+    end: int | None = Field(ge=0, lt=1440)
+    event: int | None = Field(ge=0, lt=1440)
+    event_name: str
+    result: str
+    explanation: str
+
+
+class ScheduleAnswer(Fixed):
+    revision: Literal["reading-schedule-1", "reading-schedule-2"] = "reading-schedule-2"
+    query: ScheduleQuery
+    lines: tuple[ScheduleLine, ...] = Field(min_length=1, max_length=2)
+    comparison: str | None = None
+
+
 class Reading(Fixed):
     revision: Literal["document-brief-1"] = "document-brief-1"
     id: UUID
@@ -338,6 +370,7 @@ class Reading(Fixed):
     compared: tuple[ComparedSection, ...] = ()
     record_order: RecordOrder | None = None
     calculation: Calculation | None = None
+    schedule: ScheduleAnswer | None = None
 
     @property
     def effective_ids(self) -> tuple[UUID, ...]:
@@ -499,6 +532,13 @@ class ReadResult(Fixed):
                 self.reading, self.excerpts
             ):
                 raise ValueError("reading_comparison_invalid")
+        if self.reading.schedule:
+            from .schedule import derive
+
+            if self.reading.calculation or self.reading.schedule != derive(
+                self.reading, self.excerpts, self.reading.schedule.query
+            ):
+                raise ValueError("reading_schedule_invalid")
         if self.reading.calculation:
             from .arithmetic import calculate
 

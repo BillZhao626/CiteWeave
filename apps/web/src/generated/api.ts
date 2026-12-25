@@ -795,6 +795,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find In Sources
+         * @description Look up a literal in the readable parts of the turn, without appending a turn.
+         */
+        post: operations["find_in_sources_v1_knowledge_bases__kb_id__readings__turn_id__find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/find/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Text Hit
+         * @description Recheck the term and original coordinates separately from answer citations.
+         */
+        post: operations["open_text_hit_v1_knowledge_bases__kb_id__readings__turn_id__find_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/references/{label}": {
         parameters: {
             query?: never;
@@ -2695,6 +2735,70 @@ export interface components {
             /** Reference Answer */
             reference_answer?: string | null;
         };
+        /** FindOpen */
+        FindOpen: {
+            /** Query */
+            query: string;
+            /**
+             * Match Case
+             * @default false
+             */
+            match_case: boolean;
+            /**
+             * Ignore Spaces
+             * @default false
+             */
+            ignore_spaces: boolean;
+            location: components["schemas"]["TextLocation"];
+            /** Center */
+            center?: number | null;
+        };
+        /** FindPage */
+        FindPage: {
+            /** Hits */
+            hits: components["schemas"]["TextHit"][];
+            /** Blocks */
+            blocks: number;
+            /** Gaps */
+            gaps: number;
+            /** Matched */
+            matched: number;
+            /** Excerpted */
+            excerpted: number;
+            /** Total */
+            total: number;
+            /** Previous Offset */
+            previous_offset: number | null;
+            /** Next Offset */
+            next_offset: number | null;
+        };
+        /** FindRequest */
+        FindRequest: {
+            /** Query */
+            query: string;
+            /**
+             * Match Case
+             * @default false
+             */
+            match_case: boolean;
+            /**
+             * Ignore Spaces
+             * @default false
+             */
+            ignore_spaces: boolean;
+            /** Version Id */
+            version_id?: string | null;
+            /**
+             * Not Excerpted
+             * @default false
+             */
+            not_excerpted: boolean;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+        };
         /** GCDelete */
         GCDelete: {
             /** Name */
@@ -4181,6 +4285,7 @@ export interface components {
             compared: components["schemas"]["ComparedSection"][];
             record_order?: components["schemas"]["RecordOrder"] | null;
             calculation?: components["schemas"]["Calculation"] | null;
+            schedule?: components["schemas"]["ScheduleAnswer"] | null;
         };
         /** ReadingBlock */
         ReadingBlock: {
@@ -4584,6 +4689,55 @@ export interface components {
              * @constant
              */
             semantic_certification: "NOT_CERTIFIED";
+        };
+        /** ScheduleAnswer */
+        ScheduleAnswer: {
+            /**
+             * Revision
+             * @default reading-schedule-2
+             * @enum {string}
+             */
+            revision: "reading-schedule-1" | "reading-schedule-2";
+            query: components["schemas"]["ScheduleQuery"];
+            /** Lines */
+            lines: components["schemas"]["ScheduleLine"][];
+            /** Comparison */
+            comparison?: string | null;
+        };
+        /** ScheduleLine */
+        ScheduleLine: {
+            /** Source */
+            source: string;
+            /** Rule */
+            rule: string | null;
+            /** Start */
+            start: number | null;
+            /** End */
+            end: number | null;
+            /** Event */
+            event: number | null;
+            /** Event Name */
+            event_name: string;
+            /** Result */
+            result: string;
+            /** Explanation */
+            explanation: string;
+        };
+        /** ScheduleQuery */
+        ScheduleQuery: {
+            /** Weekday */
+            weekday: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "start" | "end" | "entry" | "tickets" | "check" | "queue" | "stay";
+            /** Basis */
+            basis?: ("public" | "staff" | "service") | null;
+            /** Arrival */
+            arrival?: number | null;
+            /** Inherited From */
+            inherited_from?: string | null;
         };
         /** Scope */
         Scope: {
@@ -5051,6 +5205,39 @@ export interface components {
             expert_review?: components["schemas"]["ExpertReviewView"] | null;
             answer_review?: components["schemas"]["AnswerReviewView"] | null;
             development?: components["schemas"]["DevelopmentDiagnosticView"] | null;
+        };
+        /** TextHit */
+        TextHit: {
+            location: components["schemas"]["TextLocation"];
+            source: components["schemas"]["Reference"];
+            /** Before */
+            before: string;
+            /** Match */
+            match: string;
+            /** After */
+            after: string;
+            /** More */
+            more: boolean;
+            /** Label */
+            label: string | null;
+            /** Excerpted */
+            excerpted: boolean;
+        };
+        /** TextLocation */
+        TextLocation: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Ordinal */
+            ordinal: number;
+            /** Text Sha256 */
+            text_sha256: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
         };
         /** TextSpan */
         TextSpan: {
@@ -6908,6 +7095,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_in_sources_v1_knowledge_bases__kb_id__readings__turn_id__find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_text_hit_v1_knowledge_bases__kb_id__readings__turn_id__find_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindOpen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadWindow"];
                 };
             };
             /** @description Validation Error */

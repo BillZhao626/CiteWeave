@@ -174,8 +174,137 @@ export async function passage(
     }),
   );
 }
+export type TextHit = Schemas["TextHit"];
+export type SearchRequest = Schemas["FindRequest"];
+export type ReaderWindow = Schemas["ReadWindow"];
+
+const findPath = "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/find" as const;
+const openPath =
+  "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/find/open" as const;
+
+export async function originalHash(text: string) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  const hex = Array.from(new Uint8Array(digest), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+  return hex;
+}
+
+export function samePosition(left: Ref, right: Ref) {
+  return (
+    left.block_id === right.block_id &&
+    left.version_id === right.version_id &&
+    left.ordinal === right.ordinal &&
+    left.text_sha256 === right.text_sha256 &&
+    left.location === right.location &&
+    left.section === right.section &&
+    left.cell?.frame === right.cell?.frame &&
+    left.cell?.row === right.cell?.row &&
+    left.cell?.column === right.cell?.column &&
+    left.evidence_ids.length === right.evidence_ids.length &&
+    left.evidence_ids.length > 0 &&
+    left.evidence_ids.every((v, i) => right.evidence_ids[i] === v)
+  );
+}
+
+export async function findText(
+  b: Brief,
+  body: SearchRequest,
+  signal?: AbortSignal,
+) {
+  const data = unwrap(
+    await api.POST(findPath, {
+      params: { path: { kb_id: b.kb_id, turn_id: b.id } },
+      body,
+      signal,
+    }),
+  );
+  const pool = [...b.references, ...(b.excluded ?? [])];
+  const shown = new Set(b.claims.flatMap((c) => c.quotes));
+  for (const d of b.documents)
+    if (d.grid) {
+      for (const k of [...d.grid.headers, ...d.grid.rows.flat()])
+        if (k) shown.add(k);
+    }
+  const seen = new Set<string>();
+  for (const hit of data.hits) {
+    const { location: l, source: r, label } = hit;
+    const prior = pool.find(
+      (v) => v.version_id === l.version_id && v.ordinal === l.ordinal,
+    );
+    if (
+      !b.documents.some((d) => d.source.version_id === l.version_id) ||
+      (body.version_id && l.version_id !== body.version_id) ||
+      l.version_id !== r.version_id ||
+      l.text_sha256 !== r.text_sha256 ||
+      l.ordinal !== r.ordinal ||
+      l.start < 0 ||
+      l.end <= l.start ||
+      Array.from(hit.match).length !== Math.min(l.end - l.start, 120) ||
+      (prior?.label ?? null) !== label ||
+      (prior && !samePosition(r, prior)) ||
+      hit.excerpted !== !!(label && shown.has(label)) ||
+      (body.not_excerpted && hit.excerpted) ||
+      seen.has(r.label) ||
+      !r.evidence_ids.length ||
+      r.label !==
+        `F${b.request.version_ids.indexOf(l.version_id) + 1}-${l.ordinal + 1}`
+    )
+      throw new Error("reading_identity_invalid");
+    seen.add(r.label);
+  }
+  return data;
+}
+
+export async function openText(
+  b: Brief,
+  request: SearchRequest,
+  hit: TextHit,
+  center?: number,
+  signal?: AbortSignal,
+) {
+  const { query, match_case, ignore_spaces } = request;
+  const { location } = hit;
+  const data = unwrap(
+    await api.POST(openPath, {
+      params: { path: { kb_id: b.kb_id, turn_id: b.id } },
+      body: { query, match_case, ignore_spaces, location, center },
+      signal,
+    }),
+  );
+  if (
+    !samePosition(data.reference, hit.source) ||
+    data.reference.label !== hit.source.label
+  )
+    throw new Error("reading_identity_invalid");
+  const rows = data.blocks.filter((x) => x.selected);
+  if (!rows.length && center !== undefined) return data;
+  if (rows.length !== 1 || rows[0].ordinal !== location.ordinal)
+    throw new Error("reading_identity_invalid");
+  const { text } = rows[0];
+  const hex = await originalHash(text);
+  const chars = Array.from(text);
+  if (
+    hex !== location.text_sha256 ||
+    location.end > chars.length ||
+    chars
+      .slice(location.start, Math.min(location.start + 120, location.end))
+      .join("") !== hit.match ||
+    chars.slice(Math.max(0, location.start - 34), location.start).join("") !==
+      hit.before ||
+    chars.slice(location.end, location.end + 42).join("") !== hit.after
+  )
+    throw new Error("reading_identity_invalid");
+  return data;
+}
+
 export function explain(err: unknown) {
   const details: Record<string, string> = {
+    reading_match_changed: "查找位置已变化，请重新查找并核对当前版本。",
+    reading_match_not_found: "该段落不在本轮可查的原文中。请重新选择资料。",
     reading_stale_head:
       "另一个窗口已加入新问题。请先打开最新一轮，再确定是否继续。",
     reading_scope_too_large: "选中的资料超过本机单次阅读容量。请减少资料数量。",

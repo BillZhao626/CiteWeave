@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from threading import BoundedSemaphore
 from uuid import UUID, uuid4
 
-from fastapi import Depends, Header, HTTPException, Query
+from fastapi import Depends, Header, HTTPException, Query, Response
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, aliased
 
@@ -15,6 +15,7 @@ from citeweave.db import transaction
 from citeweave.document_profiles import content_hash
 from citeweave.domain import ReadingTurnRow as Row
 from citeweave.domain import VersionRow
+from citeweave.settings import settings
 
 from .amounts import matching_ranges
 from .arithmetic import calculate
@@ -31,11 +32,13 @@ from .contract import (
     ReadWindow,
 )
 from .examples import ReadingExample, originals
+from .find_text import FindOpen, FindPage, FindRequest, find, open_hit
 from .focus import returning, route
 from .grids import check_grid, frames, grid_window, selected_rows, table_plan
 from .highlights import highlights
 from .notes import annotated
 from .passages import bind_question, measurement
+from .schedule import derive, schedule_plan
 from .sources import (
     Binding,
     ProjectionCache,
@@ -99,6 +102,32 @@ def _hydrate(db: Session, workspace: UUID, row: Row) -> ReadResult:
         _unchanged(brief.source, b)
         if brief.grid:
             check_grid(project(db, b), brief.grid, val.references)
+    if val.schedule:
+        # Recheck the exact parent, selector and complete proof group. A
+        # partial list with a valid digest would not rule out an exception.
+        prior = _checked(_record(db, workspace, row.kb_id, row.parent_id)) if row.parent_id else None
+        scope = resolve_choice(
+            tuple(b.source for b in checked),
+            val.request,
+            val.id,
+            prior,
+            openings=lambda: tuple(opening_title(db, b) for b in checked),
+        )
+        require(not scope.issue and scope.choice == val.choice, "reading_history_invalid")
+        docs = tuple(project(db, b) for b in bound)
+        context = None if scope.choice and scope.choice.repeated else prior
+        pair = schedule_plan(docs, scope.request, val.id, context)
+        if pair is None:
+            raise ValueError("reading_schedule_lost")
+        focus, plan = pair
+        if scope.choice and scope.choice.record_number:
+            identify_record(plan, docs[0])
+        require(
+            focus == val.focus
+            and plan.schedule_query == val.schedule.query
+            and plan.wanted == {(r.version_id, r.ordinal): r.label for r in val.references},
+            "reading_history_invalid",
+        )
     return ReadResult(reading=val, excerpts=resolve(db, bound, val.references))
 
 
@@ -199,6 +228,8 @@ def create(
         context = None if scope.choice and scope.choice.repeated else prior
         focus, issue = route(query, turn, context, earlier)
         lookup = table_plan(docs, query, turn, context, earlier, focus)
+        if lookup is None and settings().reading_schedules_enabled:
+            lookup = schedule_plan(docs, query, turn, context)
         if lookup is not None:
             focus, plan = lookup
         else:
@@ -250,7 +281,9 @@ def create(
         )
         value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
         value = highlights(value, excerpts)
-        if computed := calculate(value, excerpts):
+        if plan.schedule_query:
+            value = value.model_copy(update={"schedule": derive(value, excerpts, plan.schedule_query)})
+        elif computed := calculate(value, excerpts):
             value = value.model_copy(update={"calculation": computed})
         payload = value.model_dump(mode="json")
         db.add(
@@ -381,6 +414,52 @@ def mount(app, principal):
         with guarded() as db:
             authorized_kb(db, kb_id, workspace)
             return _hydrate(db, workspace, _record(db, workspace, kb_id, turn_id))
+
+    def search_scope(db: Session, workspace: UUID, kb: UUID, turn: UUID, version: UUID | None):
+        authorized_kb(db, kb, workspace)
+        reading = _checked(_record(db, workspace, kb, turn))
+        ids = reading.effective_ids
+        if not ids or version and version not in ids:
+            raise HTTPException(404, "reading_match_not_found")
+        versions = (version,) if version else ids
+        bound = bindings(db, workspace, kb, versions)
+        for binding in bound:
+            source = next(
+                d.source for d in reading.documents if d.source.version_id == binding.source.version_id
+            )
+            _unchanged(source, binding)
+        return reading, bound
+
+    @app.post(PATH + "/{turn_id}/find", response_model=FindPage)
+    def find_in_sources(
+        kb_id: UUID, turn_id: UUID, body: FindRequest, response: Response, workspace=Depends(principal)
+    ):
+        """Look up a literal in the readable parts of the turn, without appending a turn."""
+        response.headers["Cache-Control"] = "no-store"
+        with guarded() as db:
+            reading, bound = search_scope(db, workspace, kb_id, turn_id, body.version_id)
+            docs = tuple(project(db, item, cache) for item in bound)
+            page = find(db, reading, bound, docs, body)
+            require(
+                bound == bindings(db, workspace, kb_id, tuple(x.source.version_id for x in bound)),
+                "reading_version_changed",
+            )
+            return page
+
+    @app.post(PATH + "/{turn_id}/find/open", response_model=ReadWindow)
+    def open_text_hit(
+        kb_id: UUID, turn_id: UUID, body: FindOpen, response: Response, workspace=Depends(principal)
+    ):
+        """Recheck the term and original coordinates separately from answer citations."""
+        response.headers["Cache-Control"] = "no-store"
+        with guarded() as db:
+            reading, (binding,) = search_scope(db, workspace, kb_id, turn_id, body.location.version_id)
+            result = open_hit(db, reading, binding, project(db, binding, cache), body)
+            require(
+                (binding,) == bindings(db, workspace, kb_id, (body.location.version_id,)),
+                "reading_version_changed",
+            )
+            return result
 
     @app.get(PATH + "/{turn_id}/references/{label}", response_model=ReadWindow)
     def read_reference(

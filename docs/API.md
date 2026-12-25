@@ -17,6 +17,10 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 | GET | 根路径 | 默认列出最新轮，带 `thread_id` 则列出该线程的历史，支持分页。 |
 | GET | `/{turn_id}` | 恢复已存结果，并验证对应原文。 |
 | GET | `/{turn_id}/references/{label}` | 在当前版本检查所选引用和上下文。可用 `center` 查看其他位置。 |
+| POST | `/{turn_id}/find` | 只读逐字查找。正文含 `query`，可选 `version_id`、`match_case`、`ignore_spaces`、`not_excerpted`、`offset`。每页至多 12 个可读块，按 `next_offset` 翻页。 |
+| POST | `/{turn_id}/find/open` | 携带查找结果原有的 `location` 对象、同一原词及对应匹配选项，可选 `center`。验证位置后返回连续原文。 |
+
+查找接口不写入线程，词放在请求体中，响应禁止缓存。`matched` 是过滤前的匹配块数，`excerpted` 是其中已直接摘录的块数，`total` 是过滤后的结果数。`F` 开头的查找位置不能用作回答的引用编号。超出本轮范围的请求返回 404，位置校验冲突返回 409。
 
 同键重提原请求沿用原结果，换问题或使用过期的末轮会产生冲突。客户端应先加载最新一轮。当前文件的选择与勾选集合分开。只有返回的正文引用可用于核查答案，单独的排除位置不参与计算。阅读范围不会替用户修改会话设置。见[数据类型](../src/citeweave/briefing/contract.py)与[试读指南](LOCAL_READER.md)。
 

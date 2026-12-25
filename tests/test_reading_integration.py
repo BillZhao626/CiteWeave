@@ -399,6 +399,19 @@ def test_real_table_quotes_return_and_clear(workspace, profile, name):
         assert not any("HIDDEN-CONTROL" in b["text"] for b in blocks)
         assert [b["text"] for b in blocks if b["selected"]] == ["0"]
         assert stranger.get(ref_url).status_code in (403, 404)
+        look = url + "/" + first["reading"]["id"] + "/find"
+        bad = c.post(look, json={"query": "HIDDEN-CONTROL"}).json()
+        assert not bad["hits"]
+        same = c.post(look, json={"query": "0"}).json()
+        assert same["matched"] == same["excerpted"] == 1
+        assert same["hits"][0]["label"] == ref["label"]
+        assert not c.post(look, json={"query": "0", "not_excerpted": True}).json()["hits"]
+        (loc,) = c.post(look, json={"query": "32", "not_excerpted": True}).json()["hits"]
+        assert loc["label"] is None and loc["source"]["cell"]
+        data = c.post(look + "/open", json={"location": loc["location"], "query": "32"}).json()
+        assert [b["text"] for b in data["blocks"] if b["selected"]] == ["32"]
+        assert [b["text"] for b in data["blocks"] if b["heading"]] == ["房间", "固定席位", "预约时长（小时）"]
+        assert not any("HIDDEN-CONTROL" in b["text"] for b in data["blocks"])
         assert [p["text"] for p in send("不是展厅，改看东展厅的预约时长。")["excerpts"]][-2:] == [
             "东展厅",
             "2",
@@ -595,5 +608,170 @@ def test_reader_only_mode_blocks_admission_and_keeps_existing_snapshot(workspace
         assert failed.json()["error"]["code"] == "conversation_runtime_unavailable"
         assert failed.json()["error"]["retryable"] is False
         assert c.get(base).json() == conversation
-        assert submit(c, base + "/turn-receipt", turn, "blocked-reader").json()["run_id"] is None
+        from uuid import UUID
+
+        from citeweave.conversation_models import (
+            ConversationAcceptanceRow,
+            ConversationRow,
+            ConversationRunRow,
+            ConversationTurnRow,
+        )
+
+        # The public API exposes previously committed runs by ID. Verify
+        # directly that a rejected admission allocated no run or key.
+        with transaction() as db:
+            cid = UUID(conversation["id"])
+            saved = db.get(ConversationRow, cid)
+            assert saved.workspace_id == ws and saved.head_id is None and saved.fence == 0
+            for model in (ConversationTurnRow, ConversationRunRow, ConversationAcceptanceRow):
+                assert not db.scalar(select(model.id).where(model.conversation_id == cid))
         assert c.get(url + "/" + reading["reading"]["id"]).json() == reading
+
+
+def test_distinct_service_deadlines_reopen_scope_and_reject_substitution(workspace, monkeypatch):
+    from copy import deepcopy
+
+    from pydantic import ValidationError
+
+    from citeweave.briefing.examples import _doc
+
+    ws, kb, url, *_ = workspace
+    ids = []
+    for i, stop in enumerate((10, 25)):
+        raw = _doc(
+            f"展馆须知第{i + 1}次会议纪要",
+            "本周议题为参观安排。",
+            [
+                (
+                    "开放时间",
+                    [
+                        "展览中心每周五 10:30 至 17:50 开放。",
+                        "闭馆前 40 分钟停止售票。",
+                        f"闭馆前 {stop} 分钟停止入馆。",
+                    ],
+                ),
+                ("服务设施", ["雨伞寄存处位于东侧走廊。"]),
+            ],
+        )
+        entry = catalog.upload(
+            ws, kb, raw, f"午间说明{i}.docx", "original", str(uuid4()), None, "docx-structure-v2"
+        )
+        run_ingestion(str(entry.job.id))
+        ids.append(str(entry.version.id))
+    with client(ws) as c:
+
+        def turn(q, head=None, versions=None):
+            req = dict(version_ids=versions or ids, question=q)
+            if head:
+                req.update(thread_id=head["thread_id"], expected_head=head["id"])
+            key = str(uuid4())
+            res = submit(c, url, req, key)
+            assert res.status_code == 200
+            data = res.json()
+            assert c.get(url + "/" + data["reading"]["id"]).json() == data == submit(c, url, req, key).json()
+            return data
+
+        before = turn("只看第一次会议，周五几点停止入场？")["reading"]
+        assert before["schedule"]["lines"][0]["event"] == 1060
+        new = turn("改看第二次。", before)["reading"]
+        assert new["choice"]["repeated"] and new["schedule"]["lines"][0]["event"] == 1045
+        assert {r["version_id"] for r in new["references"]} == {ids[1]}
+        scenario = turn("那 17:20 还能买票吗？", new)
+        active = scenario["reading"]
+        line = active["schedule"]["lines"][0]
+        assert line["event"] == 1030 and "晚 10 分钟" in line["result"]
+        assert active["schedule"]["query"]["inherited_from"] == new["id"]
+        assert "售票" in next(e["text"] for e in scenario["excerpts"] if e["label"] == line["rule"])
+        for field, value in (("event", 1045), ("rule", line["source"]), ("result", "可以办理。")):
+            bad = deepcopy(scenario)
+            bad["reading"]["schedule"]["lines"][0][field] = value
+            with pytest.raises(ValidationError):
+                ReadResult.model_validate(bad)
+        bad = deepcopy(scenario)
+        bad["reading"]["request"]["question"] = "那 17:40 还能买票吗？"
+        with pytest.raises(ValidationError):
+            ReadResult.model_validate(bad)
+        switched = turn("那 17:10 呢？", active, [ids[0]])["reading"]
+        assert not switched.get("schedule")
+        monkeypatch.setattr(settings(), "reading_schedules_enabled", False)
+        assert c.get(url + "/" + active["id"]).json() == scenario
+        assert not turn("周五几点停止售票？")["reading"].get("schedule")
+        with client(uuid4()) as other:
+            assert other.get(url + "/" + active["id"]).status_code == 404
+
+
+def test_find_is_scoped_to_the_accepted_answer_and_cannot_become_a_citation(workspace):
+    ws, _, url, first, second = workspace
+    req = dict(question="只看 A，概括要点", version_ids=[first, second])
+    key = str(uuid4())
+    with client(ws) as c, client(uuid4()) as other:
+        payload = submit(c, url, req, key).json()
+        val = payload["reading"]
+        assert [d["source"]["version_id"] for d in val["documents"]] == [first]
+        assert val["choice"]["version_id"] == first
+        turn = url + "/" + val["id"]
+        path = turn + "/find"
+        n = read_count(ws)
+        query = dict(query="VALIDFOR7", ignore_spaces=True)
+        result = c.post(path, json=query)
+        assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
+        page = result.json()
+        assert page["matched"] == page["total"] == 1
+        (hit,) = page["hits"]
+        assert hit["match"] == "valid for 7"
+        p = hit["location"]
+        assert p["version_id"] == first and p["end"] - p["start"] == len(hit["match"])
+        assert hit["source"]["label"].startswith("F1-")
+        assert c.get(turn + "/references/" + hit["source"]["label"]).status_code == 404
+        detail = {**query, "location": p}
+        op = path + "/open"
+        resp = c.post(op, json=detail)
+        assert resp.status_code == 200 and resp.headers["cache-control"] == "no-store"
+        (raw,) = (x["text"] for x in resp.json()["blocks"] if x["selected"])
+        assert raw == "Standard passes are valid for 7 days." and raw[p["start"] : p["end"]] == hit["match"]
+        assert resp.json()["reference"] == hit["source"]
+        assert c.post(path, json=dict(query="8 days")).json()["matched"] == 0
+        assert c.post(path, json={**query, "match_case": True}).json()["total"] == 0
+        assert c.post(path, json={**query, "not_excerpted": True}).json()["total"] == 1 - int(
+            hit["excerpted"]
+        )
+        assert c.post(op, json={**detail, "query": "unknown"}).status_code == 404
+        assert c.post(op, json={**detail, "center": 99_999}).status_code == 422
+        for update, code in (
+            (dict(version_id=second), 404),
+            (dict(start=p["start"] + 1), 409),
+            (dict(end=p["end"] + 1), 409),
+            (dict(ordinal=99_999), 404),
+            (dict(text_sha256="a" * 64), 409),
+        ):
+            tampered = {**detail, "location": {**p, **update}}
+            assert c.post(op, json=tampered).status_code == code
+        assert c.post(path, json={**query, "version_id": second}).status_code == 404
+        assert c.post(path, json={**query, "question": "do not persist"}).status_code == 422
+        for endpoint, body in ((path, query), (op, detail)):
+            refused = other.post(endpoint, json=body)
+            assert refused.status_code in (403, 404) and "valid" not in refused.text
+        assert c.get(turn).json() == submit(c, url, req, key).json() == payload
+        assert read_count(ws) == n
+
+
+def test_find_revisits_both_authorized_versions_but_never_an_unresolved_scope(workspace):
+    ws, _, url, first, second = workspace
+    with client(ws) as c:
+
+        def ask(q):
+            payload = submit(c, url, dict(question=q, version_ids=[first, second])).json()
+            return url + "/" + payload["reading"]["id"] + "/find"
+
+        url_both = ask("比较两份，找出差别。")
+        url_none = ask("只看 C，概括要点。")
+        q = dict(query="days")
+        n = read_count(ws)
+        assert c.post(url_none, json=q).status_code == 404
+        page = c.post(url_both, json=q).json()
+        assert [x["location"]["version_id"] for x in page["hits"]] == [first, second]
+        one = c.post(url_both, json={**q, "version_id": second}).json()
+        assert one["hits"] == page["hits"][1:]
+        assert c.post(url_both, json={**q, "offset": 1}).json()["hits"] == one["hits"]
+        assert c.post(url_both, json={**q, "offset": 12}).json()["hits"] == []
+        assert read_count(ws) == n

@@ -4,6 +4,9 @@ import { primary } from "./service";
 import { GridAnswer } from "./grid";
 import { RecordProgress } from "./progress";
 import { CalculationView } from "./calculation";
+import { ScheduleView } from "./schedule";
+import { RelatedPassages } from "./related";
+import { FindInReading } from "./find";
 import { SectionComparison } from "./comparison";
 import { Printed, labelFor } from "./printed";
 import {
@@ -13,6 +16,7 @@ import {
   Info,
   ListFilter,
   PanelRightOpen,
+  Search,
   FileText,
   ChevronDown,
   CornerDownRight,
@@ -287,6 +291,7 @@ export function Answer({
   const { reading: b } = result;
   const [target, setTarget] = useState<Target>();
   const [expanded, setExpanded] = useState(false);
+  const [finding, setFinding] = useState(false);
   const all = b.references.map((r) => r.label);
   const q = b.focus;
   const choice = b.choice;
@@ -304,6 +309,11 @@ export function Answer({
   const marked = annotations.length > 0;
   const axis = b.claims[0]?.axis;
   const compared = !!b.compared?.length;
+  const linked =
+    b.claims.length > 0 &&
+    b.documents.some((d) =>
+      d.points.some((p) => p.qualifications.includes("另列条款")),
+    );
   const literal =
     !!q.target && b.claims.length > 0 && b.claims.every((c) => c.quotes.length);
   const paired =
@@ -379,7 +389,9 @@ export function Answer({
                   ? "已回到"
                   : matrix
                     ? "沿用所选行"
-                    : "沿用主题"}{" "}
+                    : b.schedule
+                      ? "承接上问"
+                      : "沿用主题"}{" "}
                 · {matrix ? gridTopic : q.topic}
                 <ArrowUpRight size={12} />
               </button>
@@ -396,32 +408,44 @@ export function Answer({
       </header>
       <div className="rd-title-line">
         <h1>{b.title}</h1>
-        {all.length > 0 && (
+        {b.documents.length > 0 && (
           <div className="rd-cta-cluster">
             <button
+              type="button"
               className="rd-small"
-              disabled={isEmpty}
-              aria-pressed={expanded}
-              onClick={() => setExpanded(!expanded)}
+              onClick={() => setFinding(true)}
             >
-              <FileText size={15} />
-              {matrix
-                ? expanded
-                  ? "隐藏引用编号"
-                  : "显示引用编号"
-                : expanded
-                  ? "收起摘录"
-                  : literal
-                    ? "全部摘录"
-                    : "展开摘录"}
+              <Search size={15} />
+              查找原文
             </button>
-            <button
-              className="rd-small"
-              onClick={() => setTarget({ label: all[0], group: all })}
-            >
-              <PanelRightOpen size={15} />
-              对读原文
-            </button>
+            {all.length > 0 && (
+              <>
+                <button
+                  className="rd-small"
+                  disabled={isEmpty}
+                  aria-pressed={expanded}
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  <FileText size={15} />
+                  {matrix
+                    ? expanded
+                      ? "隐藏引用编号"
+                      : "显示引用编号"
+                    : expanded
+                      ? "收起摘录"
+                      : literal
+                        ? "全部摘录"
+                        : "展开摘录"}
+                </button>
+                <button
+                  className="rd-small"
+                  onClick={() => setTarget({ label: all[0], group: all })}
+                >
+                  <PanelRightOpen size={15} />
+                  对读原文
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -449,6 +473,7 @@ export function Answer({
       {!compared &&
         b.documents.some((d) => d.chapters.length > 0) &&
         !isEmpty && <h2 className="rd-examples">代表事项</h2>}
+      {b.schedule && <ScheduleView b={b} show={setTarget} />}
       {b.calculation && (
         <CalculationView calc={b.calculation} show={setTarget} />
       )}
@@ -471,7 +496,8 @@ export function Answer({
       {b.record_order && (
         <RecordProgress b={b} excerpt={excerpt} show={setTarget} />
       )}
-      {!matrix && !compared && !b.record_order && !isEmpty && (
+      {linked && <RelatedPassages result={result} show={setTarget} />}
+      {!matrix && !compared && !b.record_order && !isEmpty && !linked && (
         <div
           className="rd-claims"
           data-parallel={!!axis}
@@ -488,13 +514,15 @@ export function Answer({
                       p.note.text.includes(c.text.split("　").at(-1) ?? ""))) &&
                   p.labels.every((k) => c.labels.includes(k)),
               );
-            const directLabels = exact
-              ? [primary(exact)]
-              : c.labels.filter((label) =>
-                  b.documents.some((d) =>
-                    d.points.some((p) => primary(p) === label),
-                  ),
-                );
+            const directLabels = b.schedule
+              ? c.quotes
+              : exact
+                ? [primary(exact)]
+                : c.labels.filter((label) =>
+                    b.documents.some((d) =>
+                      d.points.some((p) => primary(p) === label),
+                    ),
+                  );
             const locator = b.references.find(
               (r) => r.label === directLabels[0],
             );
@@ -519,7 +547,11 @@ export function Answer({
                   </>
                 ) : c.quotes.length ? (
                   <strong className="rd-actor">
-                    {b.calculation && paired ? (i ? "B · " : "A · ") : ""}
+                    {(b.calculation || b.schedule) && paired
+                      ? i
+                        ? "B · "
+                        : "A · "
+                      : ""}
                     {c.text}
                   </strong>
                 ) : (
@@ -598,6 +630,7 @@ export function Answer({
         <AnswerTable result={result} show={setTarget} extended={expanded} />
       )}
       {b.documents.length > 0 && <SourceScope b={b} />}
+      {finding && <FindInReading b={b} close={() => setFinding(false)} />}
       {target && (
         <QuoteDialog
           result={result}

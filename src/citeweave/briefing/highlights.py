@@ -13,6 +13,7 @@ from .amounts import matching_ranges
 from .bounds import Bound, ask, paired, relation, source_limit
 from .clauses import SPLIT_VERSION
 from .contract import Excerpt, ReadClaim, Reading, ReadPoint, SourceBrief
+from .related import RELATED
 from .series import arrange
 
 _ROLE = {
@@ -183,6 +184,9 @@ def _claim(b: Reading, d: SourceBrief, p: ReadPoint, axis: str | None = None) ->
     if source.identity and "草案" not in name:
         name = name.split(" · ")[0]
     role = _ROLE.get(p.category, "原文")
+    if RELATED in p.qualifications:
+        heading = next(r.section for r in b.references if r.label == p.labels[1])
+        role = f"另见《{heading}》"
     if p.category == "decision" and "研究" in p.qualifications:
         role = "研究事项"
     before = tuple(x for x in (source.identity, p.chapter) if x)
@@ -236,6 +240,7 @@ def _extracted(b: Reading) -> Reading:
             show = d.points[: 4 if len(b.documents) == 1 else 2]
         else:
             show = d.points[:2] if b.focus.purpose == "compare" and not b.focus.terms else d.points[:1]
+        show += tuple(p for p in d.points if RELATED in p.qualifications and p not in show)
         leads.extend(_claim(b, d, p) for p in show)
     changes: dict[str, object] = {"claims": tuple(leads)}
     if all(d.points for d in b.documents):
@@ -249,6 +254,11 @@ def _extracted(b: Reading) -> Reading:
                 if not b.focus.terms
                 else "按选中的版本分别引用原文，先核对各自的适用时间和条件。"
             )
+    if any(RELATED in p.qualifications for d in b.documents for p in d.points):
+        changes["title"] = "规则与相关条款" if len(b.documents) == 1 else "各份资料的规则与相关条款"
+        changes["guidance"] = "请核对适用对象和附加条件。" + (
+            "本轮未摘出例外的文件仍可查阅全文。" if len(b.documents) > 1 else ""
+        )
     return b.model_copy(update=changes)
 
 

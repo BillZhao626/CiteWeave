@@ -14,6 +14,7 @@ from .contract import Category, ReadingFocus
 from .focus import clause_matches, pattern
 from .outline import Area
 from .passages import caution, measurement, section_role, unapproved
+from .related import RELATED, companion
 from .sources import Document, Unit
 from .subjects import subject
 
@@ -714,6 +715,19 @@ def select(
     if focus.target:
         chosen = _passages(doc, focus, groups, areas)
         counts = {k: len(v) for k, v in groups.items() if v}
+        if (
+            chosen
+            and chosen[0].kind == "mention"
+            and (linked := companion(doc, focus, question, chosen[0].body))
+        ):
+            title, body, *more = linked
+            support = Item("mention", body, (title,), (*_status(body.text), RELATED), details=tuple(more))
+            positions = set(support.positions())
+            if body.pos not in {p.body.pos for p in possible}:
+                counts["mention"] = counts.get("mention", 0) + 1
+            # Keep the ordinary lead. Do not count an already selected
+            # passage twice or let it be truncated by the display limit.
+            chosen = tuple(p for p in chosen if p.body.pos not in positions) + (support,)
         excluded = None
         if not chosen and focus.amount_terms and focus.purpose == "find":
             excluded = next(

@@ -148,6 +148,29 @@ def grid_window(
     frame = check_grid(doc, grid, refs)
     if ref not in refs or not ref.cell or ref.label not in grid.labels():
         raise ValueError("reading_grid_not_a_cell")
+    return _frame_window(doc, frame, ref, center)
+
+
+def located_cells(doc: Document, ref: Reference, center: int | None) -> ReadWindow | None:
+    """An ad-hoc lookup can land outside the answer's original crop."""
+    a = ref.cell
+    if not a or ref.version_id != doc.source.version_id:
+        return None
+    frame = next((f for f in frames(doc) if f.key == a.frame), None)
+    if not frame:
+        return None
+    # A worksheet title, orphan or unparsable header is still readable
+    # as an individual cell but cannot authorize column assignments.
+    row = frame.rows.get(a.row, frame.head)
+    current = row.get(a.column)
+    if not current or current.pos != ref.ordinal or current.cell != a or current.block_id != ref.block_id:
+        return None
+    return _frame_window(doc, frame, ref, center)
+
+
+def _frame_window(doc: Document, frame: Frame, ref: Reference, center: int | None) -> ReadWindow:
+    if not ref.cell or ref.cell.frame != frame.key:
+        raise ValueError("reading_grid_not_a_cell")
     ids = list(frame.rows)
     row = ref.cell.row
     if center is not None:

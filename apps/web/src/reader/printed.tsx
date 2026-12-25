@@ -27,7 +27,7 @@ function originalClauses(text: string, marks: Mark[]) {
 }
 
 const values =
-  /((?:\d{1,2}\s*[:：]\s*\d{2}|\d+(?:\.\d+)?\s*(?:个?百分点|%|％|人(?:次)?|名|位|美元|元|工作日|时(?!间)|点(?:半|钟)?|小时|分钟|天|个?月|年|周|次|日)))/u;
+  /((?:前\s*(?:半\s*小时|[一二三四五六七八九十两\d]+\s*(?:分钟|小时))|\d{1,2}\s*[:：]\s*\d{2}|\d+(?:\.\d+)?\s*(?:个?百分点|%|％|人(?:次)?|名|位|美元|元|工作日|时(?!间)|点(?:半|钟)?|小时|分钟|天|个?月|年|周|次|日)))/u;
 
 // Highlight printed values without replacing the sentence or implying
 // which record supersedes another. All characters come from one excerpt.

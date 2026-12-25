@@ -1155,6 +1155,16 @@
   color: var(--rd-ink);
   gap: 4px;
 }
+.rd-cta-cluster {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+@media (max-width: 440px) {
+  .rd-cta-cluster .rd-small {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+}
 .rd-title-line {
   gap: 16px;
   margin-bottom: 12px;
@@ -2657,6 +2667,195 @@
   color: var(--rd-ink);
 }
 
+.rd-provision-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (min-width: 1000px) {
+  .rd-provision-files[data-pair="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.rd-provision-file {
+  --rule-ink: var(--rd-ink);
+  padding: 18px;
+  border: 1px solid var(--cw-border);
+  border-top: 3px solid var(--rule-ink);
+  background: var(--rd-paper);
+  border-radius: 14px;
+}
+.rd-provision-file:nth-child(2) {
+  --rule-ink: var(--rd-tag);
+}
+.rd-rule-tag {
+  color: var(--rule-ink);
+  font-size: 13px;
+  font-weight: 640;
+  overflow-wrap: anywhere;
+}
+.rd-provision h3 {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--cw-muted);
+  margin: 14px 0 4px;
+  overflow-wrap: anywhere;
+}
+.rd-provision-file p {
+  font-size: 16px;
+  line-height: 1.82;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.rd-provision[data-related="true"] {
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: var(--cw-warning-soft);
+  margin-top: 13px;
+}
+.rd-provision[data-related="true"] h3 {
+  margin: 0 0 5px;
+  color: var(--cw-warning);
+}
+.rd-equal-rule {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 0 0 16px;
+  color: var(--cw-muted);
+}
+.rd-schedule {
+  margin: 0 0 16px;
+  border: 1px solid var(--cw-border);
+  border-radius: 14px;
+  padding: clamp(14px, 1.6vw, 22px);
+  background: linear-gradient(
+    118deg,
+    color-mix(in srgb, var(--rd-tint) 52%, var(--rd-paper)),
+    var(--rd-paper) 66%
+  );
+}
+.rd-schedule-heading,
+.rd-hours-links,
+.rd-stamp,
+.rd-stamp span,
+.rd-hours-marker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.rd-schedule-heading,
+.rd-stamp span {
+  color: var(--rd-ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+.rd-schedule h2,
+.rd-schedule h3 {
+  color: var(--cw-text);
+  margin: 0;
+  line-height: 1.48;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(17px, 1.36vw, 21px);
+}
+.rd-schedule h2 {
+  margin: 7px 0;
+  font-size: 23px;
+}
+.rd-schedule h2 ~ .rd-hours-row h3 {
+  font-size: 16px;
+}
+.rd-hours-id {
+  display: inline-block;
+  margin-right: 8px;
+  font-size: 13px;
+  color: var(--rd-ink);
+  background: var(--rd-tint);
+  padding: 1px 6px;
+  border-radius: 5px;
+  vertical-align: 2px;
+}
+.rd-hours-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 308px), 1fr));
+  gap: 12px 22px;
+  align-items: center;
+  margin-top: 9px;
+}
+.rd-hours-row + .rd-hours-row {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--cw-border);
+}
+.rd-hours-row p {
+  margin: 5px 0 0;
+  color: var(--cw-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.rd-hours-track {
+  position: relative;
+  border-radius: 4px;
+  height: 9px;
+  background: var(--cw-soft);
+  margin: 8px 5px 14px;
+}
+.rd-hours-track i {
+  position: absolute;
+  height: 100%;
+  background: var(--rd-ink);
+  border-radius: 3px;
+}
+.rd-hours-track i.rd-hours-after {
+  background: repeating-linear-gradient(
+    115deg,
+    var(--cw-border-strong) 0 2px,
+    var(--cw-soft) 2px 5px
+  );
+  border-radius: 0 3px 3px 0;
+}
+.rd-hours-track span {
+  position: absolute;
+  transform: translate(-50%, -4px);
+  height: 17px;
+  width: 4px;
+  background: var(--rd-tag);
+  box-shadow: 0 0 0 1.5px var(--rd-paper);
+  border-radius: 5px;
+}
+.rd-hours-links {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.rd-stamp {
+  font-size: 13px;
+  font-weight: 550;
+  flex-wrap: wrap;
+  color: var(--cw-text);
+  background: var(--rd-paper);
+  border: 1px solid var(--cw-border);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.rd-stamp:hover {
+  background: var(--rd-tint);
+  border-color: var(--rd-ink);
+}
+.rd-stamp span {
+  gap: 1px;
+}
+.rd-hours-marker {
+  color: var(--rd-tag);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rd-hours-marker:before {
+  content: "";
+  height: 11px;
+  width: 3px;
+  border-radius: 4px;
+  background: currentColor;
+}
 .rd-calculation {
   display: grid;
   grid-template-columns: minmax(250px, 0.9fr) minmax(334px, 1.1fr);

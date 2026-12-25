@@ -2,7 +2,6 @@ import { PdfPage } from "../pdf-page";
 import { Printed } from "./printed";
 import { useEffect, useRef, useState } from "react";
 import { TableWindow, cellRole, cellName, groupAt, citationFor } from "./grid";
-import { primary } from "./service";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUpRight,
@@ -19,10 +18,15 @@ import {
 import {
   explain,
   passage,
+  primary,
+  samePosition,
+  originalHash,
   type Result,
   type Ref,
   type Source,
   type Point,
+  type ReaderWindow,
+  type TextHit,
 } from "./service";
 
 export type Target = { label: string; group: string[] };
@@ -197,15 +201,7 @@ function Compare({
       if (excluded) {
         const text = data.blocks.find((v) => v.selected)?.text;
         if (text !== undefined) {
-          const digest = await crypto.subtle.digest(
-            "SHA-256",
-            new TextEncoder().encode(text),
-          );
-          if (
-            Array.from(new Uint8Array(digest), (n) =>
-              n.toString(16).padStart(2, "0"),
-            ).join("") !== index.text_sha256
-          )
+          if ((await originalHash(text)) !== index.text_sha256)
             throw new Error("reading_identity_invalid");
         } else if (center === undefined) {
           throw new Error("reading_identity_invalid");
@@ -217,24 +213,14 @@ function Compare({
     gcTime: 0,
   });
   const source = query.data;
-  const focus = useRef<HTMLParagraphElement>(null);
-  const [copy, setCopy] = useState("");
-  const viewPdf = !!(doc.source.format === "PDF" && source?.boxes?.length);
   const selected = source?.blocks.find((v) => v.selected);
   const quote = excluded
     ? selected?.text
     : excerpts.find((e) => e.label === index.label)?.text;
   const matches =
     source &&
-    source.reference.version_id === index.version_id &&
-    source.reference.text_sha256 === index.text_sha256 &&
     source.reference.label === index.label &&
-    source.reference.block_id === index.block_id &&
-    source.reference.ordinal === index.ordinal &&
-    source.reference.location === index.location &&
-    source.reference.cell?.row === index.cell?.row &&
-    source.reference.cell?.column === index.cell?.column &&
-    source.reference.cell?.frame === index.cell?.frame &&
+    samePosition(source.reference, index) &&
     ((center !== undefined && !selected) ||
       (!!quote && selected?.text === quote));
   const same = (left: string[], right: string[]) =>
@@ -279,10 +265,6 @@ function Compare({
     : paired
       ? from
       : (point?.labels ?? claim?.labels ?? [index.label]);
-  const isGrid =
-    !!index.cell &&
-    !!source?.blocks.some((x) => x.cell && x.cell.frame === index.cell?.frame);
-  const side = useRef<HTMLDivElement>(null);
   const chain = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if ((doc.grid || paired) && matches)
@@ -290,24 +272,6 @@ function Compare({
         ?.querySelector('[aria-pressed="true"]')
         ?.scrollIntoView?.({ block: "nearest", inline: "center" });
   }, [doc.grid, paired, index.label, matches]);
-  useEffect(() => {
-    if (!matches) return;
-    const pane = side.current;
-    const goal = focus.current;
-    if (!pane) return;
-    if (isGrid) {
-      const active = pane.querySelector("td[data-active=true]");
-      active?.scrollIntoView?.({ block: "nearest", inline: "center" });
-    } else if (goal) {
-      pane.scrollTop = Math.max(
-        0,
-        goal.getBoundingClientRect().top -
-          pane.getBoundingClientRect().top +
-          pane.scrollTop -
-          Math.min(pane.clientHeight / 3, 148),
-      );
-    } else pane.scrollTop = 0;
-  }, [matches, center, source, isGrid, pageView]);
   const url = "/v1/document-versions/" + doc.source.version_id + "/content";
   return (
     <div className="rd-compare">
@@ -455,158 +419,266 @@ function Compare({
           打开原件 <ArrowUpRight size={15} />
         </a>
       </section>
-      <section className="rd-page">
-        <header>
-          <div>
-            <strong>{doc.source.label}</strong>
-            <p>
-              {doc.source.version_label && doc.source.version_label + " · "}v
-              {doc.source.sequence} · {index.location}
-              {index.section && " · " + index.section}
-            </p>
-          </div>
-          {matches && (
-            <span className="rd-proof">
-              <ShieldCheck size={15} />
-              {viewPdf && pageView ? "已核对段落" : "已核对位置"}
-            </span>
-          )}
-        </header>
-        {query.isPending ? (
-          <div className="rd-loading" role="status">
-            正在核对原文与版本…
-          </div>
-        ) : query.isError || !matches ? (
-          <p role="alert">
-            原文未显示。
-            {query.isError ? explain(query.error) : "引用与当前版本未能匹配。"}
-          </p>
-        ) : (
-          <>
-            {viewPdf && (
-              <nav className="rd-page-switch" aria-label="原文阅读方式">
-                <button
-                  type="button"
-                  aria-pressed={!pageView}
-                  onClick={() => setPageView(false)}
-                >
-                  连续原文
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={pageView}
-                  onClick={() => setPageView(true)}
-                >
-                  PDF 原页
-                </button>
-              </nav>
-            )}
-            {viewPdf && pageView ? (
-              <div className="rd-pdf-view">
-                <PdfPage
-                  contentUrl={url}
-                  identity={index.evidence_ids[0]}
-                  expectedHash={doc.source.source_sha256}
-                  ranges={source.boxes}
-                />
-              </div>
-            ) : (
-              <>
-                <div
-                  className="rd-prose"
-                  ref={side}
-                  tabIndex={0}
-                  aria-label="连续原文"
-                >
-                  {isGrid ? (
-                    <TableWindow
-                      rows={source.blocks}
-                      refItem={index}
-                      excel={doc.source.format === "XLSX"}
-                    />
-                  ) : (
-                    source.blocks.map((row) => (
-                      <p
-                        data-active={row.selected}
-                        data-heading={row.heading}
-                        ref={row.selected ? focus : undefined}
-                        key={row.ordinal}
-                      >
-                        <span className="rd-loc">
-                          {row.selected ? index.label + " · " : ""}
-                          {row.location}
-                        </span>
-                        {row.selected ? <mark>{row.text}</mark> : row.text}
-                      </p>
-                    ))
-                  )}
-                  {!source.blocks.length && <p>此处没有可连续展示的正文。</p>}
-                </div>
-                <footer>
-                  <div className="rd-page-nav">
-                    <button
-                      disabled={source.previous == null}
-                      onClick={() => setCenter(source.previous ?? undefined)}
-                    >
-                      <ChevronLeft size={15} />
-                      {isGrid ? "前几行" : "前文"}
-                    </button>
-                    <button
-                      disabled={center === undefined}
-                      onClick={() => setCenter(undefined)}
-                    >
-                      {excluded ? "回到排除位置" : "回到引用"}
-                    </button>
-                    <button
-                      disabled={source.next == null}
-                      onClick={() => setCenter(source.next ?? undefined)}
-                    >
-                      {isGrid ? "后几行" : "后文"}
-                      <ChevronRight size={15} />
-                    </button>
-                  </div>
-                  {source.skipped > 0 && (
-                    <span
-                      className="rd-gap"
-                      title="包含公式、附件或未能完整解析的内容"
-                    >
-                      {isGrid
-                        ? "未核实 " + source.skipped + " 格"
-                        : "跳过 " + source.skipped + " 块"}
-                    </span>
-                  )}
-                  <button
-                    className="rd-inline"
-                    disabled={excluded || (isGrid && !selected)}
-                    onClick={async () => {
-                      try {
-                        if (excluded || !quote) return;
-                        await navigator.clipboard.writeText(
-                          doc.grid
-                            ? citationFor(doc.grid, index, doc.source, excerpts)
-                            : quote,
-                        );
-                        setCopy("已复制");
-                      } catch {
-                        setCopy("请手动复制");
-                      }
-                    }}
-                  >
-                    {copy === "已复制" ? (
-                      <Check size={15} />
-                    ) : (
-                      <Copy size={15} />
-                    )}{" "}
-                    {excluded
-                      ? "未用作引用"
-                      : copy || (doc.grid ? "复制并带出处" : "复制本段")}
-                  </button>
-                </footer>
-              </>
-            )}
-          </>
-        )}
-      </section>
+      <OriginalPage
+        index={index}
+        doc={doc}
+        excerpts={excerpts}
+        query={query}
+        verified={!!matches}
+        center={center}
+        setCenter={setCenter}
+        pageView={pageView}
+        setPageView={setPageView}
+        excluded={excluded}
+        quote={quote}
+      />
     </div>
+  );
+}
+
+export function OriginalPage({
+  doc,
+  index,
+  excerpts,
+  query,
+  verified,
+  center,
+  setCenter,
+  pageView,
+  setPageView,
+  excluded = false,
+  quote,
+  hit,
+}: {
+  doc: Source;
+  index: Ref;
+  excerpts: Result["excerpts"];
+  query: {
+    data?: ReaderWindow;
+    isPending: boolean;
+    isError: boolean;
+    error: unknown;
+  };
+  verified: boolean;
+  center: number | undefined;
+  setCenter: (v: number | undefined) => void;
+  pageView: boolean;
+  setPageView: (open: boolean) => void;
+  excluded?: boolean;
+  quote?: string;
+  hit?: TextHit;
+}) {
+  const matches = verified && !!query.data;
+  const source = query.data;
+  const selected = source?.blocks.find((v) => v.selected);
+  const focus = useRef<HTMLParagraphElement>(null);
+  const [copy, setCopy] = useState("");
+  const viewPdf = !!(doc.source.format === "PDF" && source?.boxes?.length);
+  const isGrid =
+    !!index.cell &&
+    !!source?.blocks.some(
+      (x) =>
+        x.cell && x.cell.frame === index.cell?.frame && (!hit || x.heading),
+    );
+  const side = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!matches) return;
+    const pane = side.current;
+    const goal = hit ? focus.current?.querySelector("mark") : focus.current;
+    if (!pane) return;
+    if (isGrid) {
+      const active = pane.querySelector("td[data-active=true]");
+      active?.scrollIntoView?.({ block: "nearest", inline: "center" });
+    } else if (goal) {
+      pane.scrollTop = Math.max(
+        0,
+        goal.getBoundingClientRect().top -
+          pane.getBoundingClientRect().top +
+          pane.scrollTop -
+          Math.min(pane.clientHeight / 3, 148),
+      );
+    } else pane.scrollTop = 0;
+  }, [matches, center, source, isGrid, pageView, hit]);
+  const url = "/v1/document-versions/" + doc.source.version_id + "/content";
+
+  return (
+    <section className="rd-page">
+      <header>
+        <div>
+          <strong>{doc.source.label}</strong>
+          <p>
+            {doc.source.version_label && doc.source.version_label + " · "}v
+            {doc.source.sequence} · {index.location}
+            {index.section && " · " + index.section}
+          </p>
+        </div>
+        {matches && (
+          <span className="rd-proof">
+            <ShieldCheck size={15} />
+            {viewPdf && pageView
+              ? "已核对段落"
+              : hit
+                ? "已核对原段"
+                : "已核对位置"}
+          </span>
+        )}
+      </header>
+      {query.isPending ? (
+        <div className="rd-loading" role="status">
+          正在核对原文与版本…
+        </div>
+      ) : query.isError || !matches || !source ? (
+        <p role="alert">
+          原文未显示。
+          {query.isError ? explain(query.error) : "引用与当前版本未能匹配。"}
+        </p>
+      ) : (
+        <>
+          {viewPdf && (
+            <nav className="rd-page-switch" aria-label="原文阅读方式">
+              <button
+                type="button"
+                aria-pressed={!pageView}
+                onClick={() => setPageView(false)}
+              >
+                连续原文
+              </button>
+              <button
+                type="button"
+                aria-pressed={pageView}
+                onClick={() => setPageView(true)}
+              >
+                PDF 原页
+              </button>
+            </nav>
+          )}
+          {viewPdf && pageView ? (
+            <div className="rd-pdf-view">
+              <PdfPage
+                contentUrl={url}
+                identity={index.evidence_ids[0]}
+                expectedHash={doc.source.source_sha256}
+                ranges={source.boxes}
+              />
+            </div>
+          ) : (
+            <>
+              <div
+                className="rd-prose"
+                ref={side}
+                tabIndex={0}
+                aria-label="连续原文"
+              >
+                {isGrid ? (
+                  <TableWindow
+                    rows={source.blocks}
+                    refItem={index}
+                    excel={doc.source.format === "XLSX"}
+                    match={hit?.location}
+                  />
+                ) : (
+                  source.blocks.map((row) => (
+                    <p
+                      data-active={row.selected}
+                      data-heading={row.heading}
+                      ref={row.selected ? focus : undefined}
+                      key={row.ordinal}
+                    >
+                      <span className="rd-loc">
+                        {row.selected
+                          ? (hit ? "查找位置" : index.label) + " · "
+                          : ""}
+                        {row.location}
+                      </span>
+                      {row.selected ? (
+                        hit ? (
+                          <Printed
+                            text={row.text}
+                            target={null}
+                            marks={[
+                              {
+                                label: index.label,
+                                start: hit.location.start,
+                                end: hit.location.end,
+                              },
+                            ]}
+                          />
+                        ) : (
+                          <mark>{row.text}</mark>
+                        )
+                      ) : (
+                        row.text
+                      )}
+                    </p>
+                  ))
+                )}
+                {!source.blocks.length && <p>此处没有可连续展示的正文。</p>}
+              </div>
+              <footer>
+                <div className="rd-page-nav">
+                  <button
+                    disabled={source.previous == null}
+                    onClick={() => setCenter(source.previous ?? undefined)}
+                  >
+                    <ChevronLeft size={15} />
+                    {isGrid ? "前几行" : "前文"}
+                  </button>
+                  <button
+                    disabled={center === undefined}
+                    onClick={() => setCenter(undefined)}
+                  >
+                    {hit ? "回到命中" : excluded ? "回到排除位置" : "回到引用"}
+                  </button>
+                  <button
+                    disabled={source.next == null}
+                    onClick={() => setCenter(source.next ?? undefined)}
+                  >
+                    {isGrid ? "后几行" : "后文"}
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+                {source.skipped > 0 && (
+                  <span
+                    className="rd-gap"
+                    title="包含公式、附件或未能完整解析的内容"
+                  >
+                    {isGrid
+                      ? "未核实 " + source.skipped + " 格"
+                      : "跳过 " + source.skipped + " 块"}
+                  </span>
+                )}
+                <button
+                  className="rd-inline"
+                  disabled={excluded || !quote || (isGrid && !selected)}
+                  onClick={async () => {
+                    try {
+                      if (excluded || !quote) return;
+                      await navigator.clipboard.writeText(
+                        doc.grid && !hit
+                          ? citationFor(doc.grid, index, doc.source, excerpts)
+                          : quote,
+                      );
+                      setCopy("已复制");
+                    } catch {
+                      setCopy("请手动复制");
+                    }
+                  }}
+                >
+                  {copy === "已复制" ? <Check size={15} /> : <Copy size={15} />}{" "}
+                  {excluded
+                    ? "未用作引用"
+                    : copy ||
+                      (doc.grid && !hit
+                        ? "复制并带出处"
+                        : hit && index.cell
+                          ? "复制本格"
+                          : "复制本段")}
+                </button>
+              </footer>
+            </>
+          )}
+        </>
+      )}
+    </section>
   );
 }

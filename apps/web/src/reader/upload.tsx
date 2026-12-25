@@ -9,7 +9,8 @@ import {
   FileText,
   ArrowRight,
 } from "lucide-react";
-import { api, message, unwrap, type Doc } from "../api";
+import { message, type Doc } from "../api";
+import { useRuntimeCapabilities } from "../readerMode";
 import { uploadDocument } from "../upload-document";
 import { exampleFiles, exampleQuestion } from "./examples";
 
@@ -70,10 +71,7 @@ export function ReaderUpload({
   const [over, hover] = useState(false);
   const lock = useRef(false);
   const query = useQueryClient();
-  const capabilities = useQuery({
-    queryKey: ["runtime-capabilities"],
-    queryFn: async () => unwrap(await api.GET("/v1/runtime-capabilities")),
-  });
+  const capabilities = useRuntimeCapabilities();
   const existing = docs.flatMap((d) => d.versions);
   const originals = useQuery({
     queryKey: ["reader", "examples"],

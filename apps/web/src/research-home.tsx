@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { listKBs, message } from "./api";
+import { useRuntimeCapabilities } from "./readerMode";
 import { newLibrary } from "./reader/library";
 import { recents, recentKey } from "./reader/service";
 import { exampleQuestion } from "./reader/examples";
@@ -50,6 +51,8 @@ function Resume({ kb }: { kb: string }) {
 }
 export function ResearchHome() {
   const kbs = useQuery({ queryKey: ["kbs"], queryFn: listKBs });
+  const runtime = useRuntimeCapabilities();
+  const readerOnly = runtime.data?.reader_only;
   const cache = useQueryClient();
   const [selected, setSelected] = useState("");
   const [question, setQuestion] = useState("");
@@ -97,7 +100,7 @@ export function ResearchHome() {
             </h2>
             <span>
               <LockKeyhole size={13} />
-              本机导读
+              {readerOnly ? "本机导读 · CPU" : "本机导读"}
             </span>
           </div>
           <p>打开知识库，选择或添加 PDF、Word 和 Excel 文件。</p>
@@ -190,7 +193,13 @@ export function ResearchHome() {
           <Trial close={() => setPreview(false)} />
         </Suspense>
       )}
-      {!!kb && (
+      {readerOnly && (
+        <p className="research-footnote">
+          当前仅启用本机导读。可以比较资料、连续追问和核对原文。生成问答与 Agent
+          已关闭。
+        </p>
+      )}
+      {!!kb && runtime.isSuccess && !readerOnly && (
         <section className="home-talk" aria-labelledby="talk-label">
           <h2 id="talk-label">
             <MessageSquareText size={18} />

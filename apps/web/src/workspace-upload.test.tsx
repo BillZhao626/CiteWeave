@@ -125,7 +125,9 @@ it("keeps the original default PDF profile and ten MiB bound", async () => {
 
 it("uploads a PDF for structural conversation retrieval when selected", async () => {
   show();
-  fireEvent.click(screen.getByRole("checkbox", { name: /为 PDF 建立结构化会话索引/ }));
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: /为 PDF 建立结构化会话索引/ }),
+  );
   upload(file("reference.pdf", 11 * 1024 * 1024));
   await waitFor(() => expect(api.POST).toHaveBeenCalledTimes(1));
   expect(mocks.post.mock.calls[0][1]?.params?.query).toMatchObject({
@@ -188,4 +190,30 @@ it("does not admit an unsupported container through the local-only selection", a
   upload(file("original.zip"));
   await screen.findByRole("alert");
   expect(api.POST).not.toHaveBeenCalled();
+});
+
+it("keeps uploads but disables the old composer for a direct reader-only link", async () => {
+  vi.mocked(api.GET).mockResolvedValueOnce({
+    data: {
+      reader_only: true,
+      conversation: "UNAVAILABLE",
+      agent: "UNAVAILABLE",
+    },
+    response: new Response("{}"),
+  } as never);
+  vi.mocked(listDocs).mockResolvedValue([
+    { active_version_id: "version", versions: [], id: "d", name: "fixture" },
+  ] as never);
+  show();
+  await screen.findByText("去读资料");
+  expect(
+    (screen.getByLabelText("发送问题") as HTMLButtonElement).disabled,
+  ).toBe(true);
+  expect(
+    (screen.getByLabelText("问答方式") as HTMLSelectElement).disabled,
+  ).toBe(true);
+  expect(
+    (screen.getByLabelText("文档使用许可") as HTMLSelectElement).disabled,
+  ).toBe(false);
+  expect(mocks.post).not.toHaveBeenCalled();
 });

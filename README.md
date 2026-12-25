@@ -11,6 +11,8 @@ React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
 ## 用两次会议纪要试读
 
+Windows 电脑可用 `./scripts/m1.ps1 -ReaderCpu -Setup` 启动本机导读。无需独显和生成服务密钥。[查看环境要求和安装前空间检查](docs/QUICKSTART.md#在-windows-上用-cpu-读自己的文件)。
+
 “这次跟上次比，主要改了什么？” 从首页点「试读两份会议纪要」，确认使用示例库。两份 Word 文档就绪后点「开始对读」，再发送问题。界面按同名章节并排显示原文，周六开放时间、预约人数和待定事项各有出处。
 
 ![河岸书房两次会议纪要的逐项对照与按原文计算的时长差](docs/assets/product/local-comparison.png)

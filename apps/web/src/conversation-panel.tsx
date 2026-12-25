@@ -402,6 +402,7 @@ export function ConversationPanel({
   docs,
   selected,
   onSelect,
+  readOnly = false,
   session: suppliedSession,
   initialQuestion = "",
   initialConversation = "",
@@ -411,6 +412,7 @@ export function ConversationPanel({
   docs: Doc[];
   selected: Citation | null;
   onSelect: (citation: Citation | null) => void;
+  readOnly?: boolean;
   session?: ConversationSession;
   initialQuestion?: string;
   initialConversation?: string;
@@ -490,6 +492,7 @@ export function ConversationPanel({
     (id) => !usable.some(({ version }) => version.id === id),
   );
   const disabled =
+    readOnly ||
     state.busy ||
     !state.conversation ||
     !!state.pending ||
@@ -652,7 +655,7 @@ export function ConversationPanel({
               <div className="conversation-actions">
                 {!state.conversation && (
                   <Button
-                    disabled={state.busy}
+                    disabled={readOnly || state.busy}
                     onClick={() => void session.start()}
                   >
                     {state.hasIdentity ? "恢复会话身份" : "开始会话"}
@@ -662,6 +665,7 @@ export function ConversationPanel({
                   <Button
                     variant="outline"
                     disabled={
+                      readOnly ||
                       state.busy ||
                       !!state.pending ||
                       !!state.conversation.active_run_id
@@ -687,7 +691,7 @@ export function ConversationPanel({
                 </Button>
                 {state.pending && (
                   <Button
-                    disabled={state.busy}
+                    disabled={readOnly || state.busy}
                     onClick={() => void session.recover()}
                   >
                     使用同一提交身份恢复

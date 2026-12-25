@@ -88,6 +88,7 @@ PUBLIC_DOCS = {
     "docs/adr/0313-body-subject-overlap.md",
     "docs/adr/0314-order-of-meeting-records.md",
     "docs/adr/0315-record-scope-and-corrections.md",
+    "docs/adr/0316-cpu-document-reader.md",
     "docs/RESEARCH_BOTTLENECKS.md",
     "docs/RESEARCH_ROUTES_AND_EXPERIMENTS.md",
     "docs/RESEARCH_SOURCES.md",

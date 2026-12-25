@@ -91,7 +91,15 @@ def create_app(
     from citeweave.answer_candidates import mount as mount_native_candidates
 
     mount_native_candidates(app, principal)
-    if agent_runtime is None and settings().local_research_manifest is not None:
+    reader_only = settings().reader_only
+    if reader_only:
+        from citeweave.conversation_api import UnavailableRuntime
+
+        # Keep access to committed conversations. No new execution,
+        # even if an operator has a full runtime in another process.
+        conversation_runtime = UnavailableRuntime()
+        agent_runtime = None
+    elif agent_runtime is None and settings().local_research_manifest is not None:
         from citeweave.local_research import build_agent
 
         agent_runtime = build_agent(settings().local_research_manifest)
@@ -110,7 +118,7 @@ def create_app(
     def runtime_capabilities(workspace=Depends(principal)):
         from citeweave.conversation_api import UnavailableRuntime
 
-        local = settings().local_research_manifest is not None
+        local = not reader_only and settings().local_research_manifest is not None
         model_label = None
         if local:
             from citeweave.local_model_identity import MODEL_LABELS
@@ -118,6 +126,7 @@ def create_app(
 
             model_label = MODEL_LABELS[backend_from(settings().local_research_manifest).spec.model]
         return schemas.RuntimeCapabilities(
+            reader_only=reader_only,
             conversation="UNAVAILABLE"
             if isinstance(conversation_runtime, UnavailableRuntime)
             else "LOCAL_RESEARCH"
@@ -204,9 +213,18 @@ def create_app(
         return response
 
     def error(request, code, status):
+        mode_denied = reader_only and code in {
+            "reader_ingestion_only",
+            "conversation_runtime_unavailable",
+            "agent_runtime_not_authorized",
+        }
         return JSONResponse(
             {
-                "error": {"code": code, "message": code, "retryable": status in (429, 503)},
+                "error": {
+                    "code": code,
+                    "message": code,
+                    "retryable": status in (429, 503) and not mode_denied,
+                },
                 "request_id": request.state.request_id,
             },
             status_code=status,
@@ -456,6 +474,8 @@ def create_app(
         idempotency_key: str = Header(min_length=1, max_length=128),
         workspace=Depends(principal),
     ):
+        if reader_only:
+            raise HTTPException(503, "reader_ingestion_only")
         from citeweave.answering import begin_query, stream_answer
 
         run = begin_query(workspace, body, idempotency_key)

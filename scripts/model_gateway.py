@@ -1,4 +1,4 @@
-"""Local authenticated single-GPU adapter, isolated from the business Python environment."""
+"""Authenticated local model adapter, isolated from the business environment."""
 
 import argparse
 import hashlib
@@ -29,6 +29,20 @@ def select_device(requested, cuda_available):
     return "cuda" if available else "cpu"
 
 
+def reader_allows(route, body, contract):
+    """Ingestion only, including legacy document vectors. No query or ranking."""
+    return (
+        isinstance(body, dict)
+        and body.get("query", False) is False
+        and (
+            route == "/tokenize"
+            and body.get("contract") == contract
+            or route == "/embed"
+            and body.get("contract") in (contract, None)
+        )
+    )
+
+
 def main():
     import torch
     from sentence_transformers import CrossEncoder, SentenceTransformer
@@ -41,7 +55,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--embedding", choices=["e5-small", "bge-m3"], default="e5-small")
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
+    parser.add_argument(
+        "--reader-cpu", action="store_true", help="CPU ingestion only, no ranking or query service"
+    )
+    parser.add_argument(
+        "--cache-dir", type=Path, help="Use an existing Hugging Face hub cache for the CPU reader"
+    )
+    parser.add_argument("--port", type=int, default=18081)
     args = parser.parse_args()
+    if not 0 < args.port < 65536 or (args.cache_dir and not args.reader_cpu):
+        parser.error("Invalid port or cache option")
+    if args.reader_cpu:
+        if args.embedding != "e5-small" or args.device == "cuda":
+            parser.error("The CPU reader requires the E5 ingestion profile")
+        args.device = "cpu"
     identity = embedding_identity(args.embedding)
 
     local = {}
@@ -60,30 +87,45 @@ def main():
     torch.set_num_threads(4)
     device = select_device(args.device, torch.cuda.is_available)
     dtype = torch.float16 if device == "cuda" else torch.float32
-    manifest = json.loads((ROOT / ".runtime/models.json").read_text())
-    if args.embedding == "bge-m3":
-        selected_model = json.loads((ROOT / ".runtime/m3-bge-model.json").read_text())
-        if selected_model["model"] != identity["model"] or selected_model["revision"] != identity["revision"]:
-            raise ValueError("embedding_manifest_mismatch")
+    if args.reader_cpu:
+        from reader_assets import HUB, resolve_assets
+        from transformers import AutoTokenizer
+
+        paths = resolve_assets(args.cache_dir or HUB)
+        selected_model = {"local_path": str(paths["e5"])}
+        bge = AutoTokenizer.from_pretrained(str(paths["bge"]), local_files_only=True, trust_remote_code=False)
+        rerank = None
     else:
-        selected_model = manifest[identity["model"]]
-    if (
-        selected_model["revision"] != identity["revision"]
-        or manifest[TOKENIZERS["bge"]["model"]]["revision"] != TOKENIZERS["bge"]["revision"]
-    ):
-        raise ValueError("resident_model_manifest_mismatch")
+        manifest = json.loads((ROOT / ".runtime/models.json").read_text())
+        if args.embedding == "bge-m3":
+            selected_model = json.loads((ROOT / ".runtime/m3-bge-model.json").read_text())
+            if (
+                selected_model["model"] != identity["model"]
+                or selected_model["revision"] != identity["revision"]
+            ):
+                raise ValueError("embedding_manifest_mismatch")
+        else:
+            selected_model = manifest[identity["model"]]
+        if (
+            selected_model["revision"] != identity["revision"]
+            or manifest[TOKENIZERS["bge"]["model"]]["revision"] != TOKENIZERS["bge"]["revision"]
+        ):
+            raise ValueError("resident_model_manifest_mismatch")
     embed = SentenceTransformer(
         selected_model["local_path"],
         device=device,
         model_kwargs={"torch_dtype": dtype},
+        **({"local_files_only": True, "trust_remote_code": False} if args.reader_cpu else {}),
     )
     embed.max_seq_length = 256
-    rerank = CrossEncoder(
-        manifest["BAAI/bge-reranker-v2-m3"]["local_path"],
-        device=device,
-        max_length=512,
-        model_kwargs={"torch_dtype": dtype},
-    )
+    if not args.reader_cpu:
+        rerank = CrossEncoder(
+            manifest["BAAI/bge-reranker-v2-m3"]["local_path"],
+            device=device,
+            max_length=512,
+            model_kwargs={"torch_dtype": dtype},
+        )
+        bge = rerank.tokenizer
     # 160 + 160 codepoints can exceed 256 tokens as a pair; M1 raises pair cap to 512,
     # explicitly rejecting token overflow rather than silently truncating evidence.
     gate = FairGate(max_waiters=4)
@@ -106,7 +148,7 @@ def main():
             return self.reply(
                 200,
                 {
-                    "status": "ready",
+                    "status": "reader_ready" if args.reader_cpu else "ready",
                     "device": device,
                     "concurrency": 1,
                     "embedding_dimension": identity["dimension"],
@@ -117,7 +159,11 @@ def main():
                     "cuda_peak_reserved_mib": torch.cuda.max_memory_reserved() / 2**20
                     if device == "cuda"
                     else None,
-                    "reranker_max_tokens": 512,
+                    **(
+                        {"tokenizers": TOKENIZERS, "ingestion_only": True}
+                        if args.reader_cpu
+                        else {"reranker_max_tokens": 512}
+                    ),
                     "queue": gate.snapshot(),
                 },
             )
@@ -132,6 +178,10 @@ def main():
                     return self.reply(413, {"error": "request_size_limit"})
                 self.connection.settimeout(5)
                 body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict):
+                    return self.reply(422, {"error": "invalid_model_request"})
+                if args.reader_cpu and not reader_allows(self.path, body, CONTRACT):
+                    return self.reply(409, {"error": "reader_ingestion_only"})
                 target = body.get("contract") == QUERY_CONTRACT
                 if not target and self.path != "/tokenize" and size > 32767:
                     return self.reply(413, {"error": "request_size_limit"})
@@ -153,11 +203,7 @@ def main():
                                 tokenizers=TOKENIZERS,
                                 hashes=[hashlib.sha256(t.encode()).hexdigest() for t in texts],
                                 counts=[
-                                    len(
-                                        rerank.tokenizer(t, add_special_tokens=False, truncation=False)[
-                                            "input_ids"
-                                        ]
-                                    )
+                                    len(bge(t, add_special_tokens=False, truncation=False)["input_ids"])
                                     for t in texts
                                 ],
                             ),
@@ -167,11 +213,11 @@ def main():
                         if not body.get("query") or not isinstance(texts, list) or len(texts) != 1:
                             return self.reply(422, {"error": "structural_query_contract"})
                         question = texts[0]
-                    measured = query_counts(question, embed.tokenizer, rerank.tokenizer)
+                    measured = query_counts(question, embed.tokenizer, bge)
                     if self.path == "/query-tokenize":
                         return self.reply(200, dict(measured, contract=QUERY_CONTRACT, tokenizers=TOKENIZERS))
                     if self.path == "/rerank":
-                        measured = pair_counts(question, texts, embed.tokenizer, rerank.tokenizer)
+                        measured = pair_counts(question, texts, embed.tokenizer, bge)
                         waiting = time.perf_counter()
                         gate.acquire(timeout=8)
                         acquired = True
@@ -198,7 +244,7 @@ def main():
                         return self.reply(422, {"error": "tokenizer_identity_mismatch"})
                     gate.acquire(timeout=8)
                     acquired = True
-                    return self.reply(200, tokenize_response(texts, embed.tokenizer, rerank.tokenizer))
+                    return self.reply(200, tokenize_response(texts, embed.tokenizer, bge))
                 structural = body.get("contract") == CONTRACT
                 if body.get("contract") not in (None, CONTRACT, QUERY_CONTRACT):
                     return self.reply(422, {"error": "unknown_model_contract"})
@@ -218,7 +264,7 @@ def main():
                     if structural:
                         if body.get("query") or identity != embedding_identity():
                             return self.reply(422, {"error": "structural_embedding_contract"})
-                        measured = tokenize_response(texts, embed.tokenizer, rerank.tokenizer)
+                        measured = tokenize_response(texts, embed.tokenizer, bge)
                         if any(not fits(t, c) for t, c in zip(texts, measured["rows"], strict=True)):
                             return self.reply(422, {"error": "structural_token_limit"})
                     values = [
@@ -242,7 +288,7 @@ def main():
                     if not isinstance(question, str) or not 0 < len(question) <= 160:
                         return self.reply(422, {"error": "question_limit"})
                     pairs = [(question, t) for t in texts]
-                    if any(len(rerank.tokenizer(a, b)["input_ids"]) > 512 for a, b in pairs):
+                    if any(len(bge(a, b)["input_ids"]) > 512 for a, b in pairs):
                         return self.reply(422, {"error": "reranker_token_limit"})
                     gate.acquire(timeout=8)
                     acquired = True
@@ -300,9 +346,19 @@ def main():
             finally:
                 self.handlers.release()
 
-    bind = os.environ.get("CW_MODEL_BIND", "127.0.0.1")
-    print(json.dumps({"status": "ready", "device": device, "port": 18081}), flush=True)
-    BoundedServer((bind, 18081), Handler).serve_forever()
+    bind = "127.0.0.1" if args.reader_cpu else os.environ.get("CW_MODEL_BIND", "127.0.0.1")
+    with BoundedServer((bind, args.port), Handler) as server:
+        print(
+            json.dumps(
+                {
+                    "status": "reader_ready" if args.reader_cpu else "ready",
+                    "device": device,
+                    "port": args.port,
+                }
+            ),
+            flush=True,
+        )
+        server.serve_forever()
 
 
 if __name__ == "__main__":

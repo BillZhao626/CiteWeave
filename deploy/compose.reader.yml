@@ -1,0 +1,10 @@
+# Compose overlay for the optional local reader. No new images, ports or volumes.
+services:
+  api:
+    environment:
+      CW_READER_ONLY: "true"
+      DEEPSEEK_API_KEY: ""
+  m1-worker:
+    environment:
+      CW_READER_ONLY: "true"
+      DEEPSEEK_API_KEY: ""

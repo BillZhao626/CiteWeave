@@ -94,6 +94,7 @@ class NativeMathSourceView(BaseModel):
 
 
 class RuntimeCapabilities(BaseModel):
+    reader_only: bool = False
     conversation: Literal["LOCAL_RESEARCH", "CONFIGURED", "UNAVAILABLE"]
     agent: Literal["LOCAL_RESEARCH", "CONFIGURED", "UNAVAILABLE"]
     model_label: str | None = None

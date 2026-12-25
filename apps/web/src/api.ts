@@ -56,6 +56,7 @@ export function message(error: unknown): string {
         single_query_capacity: "正在处理另一个问题，请稍后重试。",
         llm_key_missing: "尚未配置 DeepSeek API Key。",
         query_timeout: "本次回答超时，请查看记录后重试。",
+        reader_ingestion_only: "当前仅启用本机导读。请打开文档导读与比较。",
         model_gateway_unavailable: "本地模型服务暂不可用。",
         monthly_budget_reserved: "本月预算已用完或被未完成请求预留。",
         invalid_or_missing_citation: "回答的引用未通过校验，请重新提问。",

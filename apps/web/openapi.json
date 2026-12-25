@@ -12833,6 +12833,11 @@
       },
       "RuntimeCapabilities": {
         "properties": {
+          "reader_only": {
+            "type": "boolean",
+            "title": "Reader Only",
+            "default": false
+          },
           "conversation": {
             "type": "string",
             "enum": [

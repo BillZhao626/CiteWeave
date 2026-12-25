@@ -1,6 +1,8 @@
 """Release selection must preserve historical defaults and retrieval parameters."""
 
-from citeweave.settings import Settings
+import pytest
+
+from citeweave.settings import Settings, settings
 from citeweave.trace import runtime_config
 
 
@@ -65,7 +67,8 @@ def test_portfolio_identity_is_explicit_and_preserves_historical_profile(monkeyp
     assert after == before
 
 
-def test_ingestion_worker_keeps_outbox_dispatch_without_evaluation(monkeypatch):
+@pytest.mark.parametrize("profile", ["explicit", "reader"])
+def test_ingestion_worker_keeps_outbox_dispatch_without_evaluation(monkeypatch, profile):
     from citeweave import worker_runtime as worker
 
     events = []
@@ -108,5 +111,6 @@ def test_ingestion_worker_keeps_outbox_dispatch_without_evaluation(monkeypatch):
         raise AssertionError("portfolio worker must not dispatch evaluation")
 
     monkeypatch.setattr(worker, "reconcile_evaluations", forbidden)
-    worker.main(ingestion_only=True)
+    monkeypatch.setattr(settings(), "reader_only", profile == "reader")
+    worker.main(ingestion_only=profile == "explicit")
     assert events == [{"args": ["original-fixture-job"], "retry": False}, "terminate", "wait"]

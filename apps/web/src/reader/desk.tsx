@@ -604,7 +604,13 @@ function Composer({
   );
 }
 
-export default function Reader({ kbId }: { kbId: string }) {
+export default function Reader({
+  kbId,
+  readerOnly,
+}: {
+  kbId: string;
+  readerOnly?: boolean;
+}) {
   const [params, setParams] = useSearchParams();
   const turn = params.get("reading") || "";
   const cache = useQueryClient();
@@ -805,10 +811,12 @@ export default function Reader({ kbId }: { kbId: string }) {
               <BookOpen size={16} />
               导读与比较
             </span>
-            <Link to={`/kb/${kbId}`}>
-              <MessageSquareText size={16} />
-              会话问答
-            </Link>
+            {!readerOnly && (
+              <Link to={`/kb/${kbId}`}>
+                <MessageSquareText size={16} />
+                会话问答
+              </Link>
+            )}
           </div>
           <button
             className="rd-icon rd-mobile-sources"
@@ -820,7 +828,7 @@ export default function Reader({ kbId }: { kbId: string }) {
           </button>
           <span className="rd-local-top">
             <LockKeyhole size={13} />
-            原文仅在本机处理
+            {readerOnly ? "本机导读 · CPU" : "原文仅在本机处理"}
           </span>
         </div>
         {turn && (

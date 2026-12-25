@@ -330,6 +330,8 @@ def mount(app, principal):
         workspace=Depends(principal),
         idempotency_key: str = Header(min_length=1, max_length=128),
     ):
+        if settings().reader_only:
+            raise HTTPException(503, "reader_ingestion_only")
         return service.create(
             workspace,
             body.kb_id,

@@ -100,6 +100,7 @@ class Settings(BaseSettings):
     conversation_unpublished_review: bool = False
     # Opt in only for source-bound annotations prepared by the local operator.
     reading_notes_enabled: bool = False
+    reader_only: bool = False
     provider_pem_in_memory: bool = False
     interpretation_state_replacements: bool = False
     interpretation_state_use_profile: Literal["legacy-v1", "exclusive-v1", "exclusive-return-v2"] = (

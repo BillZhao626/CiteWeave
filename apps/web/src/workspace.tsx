@@ -1,4 +1,5 @@
 import { uploadDocument } from "./upload-document";
+import { useRuntimeCapabilities } from "./readerMode";
 import { CitationStatus } from "./citation-status";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams, useLocation } from "react-router";
@@ -46,28 +47,32 @@ const Reader = lazy(() => import("./reader/desk"));
 export function KnowledgeWorkspace() {
   const { id = "" } = useParams();
   const [params] = useSearchParams();
-  if (params.get("ask") === "read")
+  const runtime = useRuntimeCapabilities();
+  const surface = params.get("ask");
+  const direct =
+    surface === "single" ||
+    ["run", "runs", "conversation", "q"].some((k) => params.has(k));
+  if (!direct && runtime.isPending) return <p role="status">正在打开资料库…</p>;
+  if (surface === "read" || (!direct && runtime.data?.reader_only))
     return (
       <Suspense fallback={<p role="status">正在准备阅读区…</p>}>
-        <Reader key={id} kbId={id} />
+        <Reader key={id} kbId={id} readerOnly={runtime.data?.reader_only} />
       </Suspense>
     );
   return <Workspace key={id} id={id} />;
 }
 
 function Workspace({ id }: { id: string }) {
-  const capabilities = useQuery({
-    queryKey: ["runtime-capabilities"],
-    queryFn: async () => unwrap(await api.GET("/v1/runtime-capabilities")),
-  });
+  const capabilities = useRuntimeCapabilities();
   const [params, setParams] = useSearchParams();
   const { state } = useLocation();
   const draftQuestion =
     state?.draftKb === id && typeof state.question === "string"
       ? state.question.slice(0, 4000)
       : "";
+  const readerOnly = capabilities.isPending || !!capabilities.data?.reader_only;
   const surface =
-    params.get("ask") === "agent"
+    !readerOnly && params.get("ask") === "agent"
       ? "agent"
       : params.get("ask") === "single" || params.has("run")
         ? "single"
@@ -187,7 +192,7 @@ function Workspace({ id }: { id: string }) {
   });
   const ready = docs.data?.filter((d) => d.active_version_id).length ?? 0;
   const ask = async () => {
-    if (!question.trim() || busy) return;
+    if (readerOnly || !question.trim() || busy) return;
     const q = question.trim();
     setAsked(q);
     setQuestion("");
@@ -300,7 +305,7 @@ function Workspace({ id }: { id: string }) {
                 <select
                   aria-label="问答方式"
                   value={surface}
-                  disabled={busy}
+                  disabled={busy || readerOnly}
                   onChange={(event) => {
                     setSelected(null);
                     setParams({ ask: event.target.value });
@@ -322,6 +327,12 @@ function Workspace({ id }: { id: string }) {
           </details>
         </div>
       </div>
+      {capabilities.data?.reader_only && (
+        <p className="source-note">
+          当前仅启用本机导读，可查阅已有记录。
+          <Link to={`/kb/${id}?ask=read`}>去读资料</Link>
+        </p>
+      )}
       {(kb.error || docs.error) && (
         <p className="error" role="alert">
           {message(kb.error || docs.error)}
@@ -439,6 +450,7 @@ function Workspace({ id }: { id: string }) {
           />
         ) : surface === "conversation" ? (
           <ConversationPanel
+            readOnly={readerOnly}
             initialQuestion={params.get("q") ?? draftQuestion}
             initialConversation={params.get("conversation") ?? ""}
             initialRuns={params.get("runs") ?? ""}
@@ -675,7 +687,7 @@ function Workspace({ id }: { id: string }) {
                 onChange={(e) => setQuestion(e.target.value)}
                 maxLength={profile === "telecom-structural-v1" ? 512 : 160}
                 rows={2}
-                disabled={!ready || busy}
+                disabled={readerOnly || !ready || busy}
                 onKeyDown={(e) => {
                   if (
                     e.key === "Enter" &&
@@ -704,7 +716,7 @@ function Workspace({ id }: { id: string }) {
                   <Button
                     type="submit"
                     aria-label="发送问题"
-                    disabled={!ready || !question.trim()}
+                    disabled={readerOnly || !ready || !question.trim()}
                     size="icon"
                   >
                     <ArrowUp />

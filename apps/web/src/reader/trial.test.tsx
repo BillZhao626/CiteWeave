@@ -199,3 +199,29 @@ it("requires a distinct pair for this library", () => {
   for (const exampleIds of [[], ["x"], ["x", "x"], ["x", 42], ["x", "y", "z"]])
     expect(firstPair({ ...state, exampleIds }, "a")).toBeNull();
 });
+
+it("keeps the reader available while the CPU profile hides generation", async () => {
+  calls.list.mockResolvedValue([library]);
+  calls.get.mockImplementation(async (path) =>
+    response(
+      path === "/v1/runtime-capabilities"
+        ? {
+            reader_only: true,
+            word_ingestion_profile: "docx-structure-v2",
+            agent: "UNAVAILABLE",
+            conversation: "UNAVAILABLE",
+          }
+        : [],
+    ),
+  );
+  home();
+  await screen.findByText("本机导读 · CPU");
+  await screen.findByLabelText("选择知识库");
+  expect(screen.queryByText("会话问答")).toBeNull();
+  await click(/试读两份会议纪要/);
+  await screen.findByText("original2.docx");
+  expect(
+    calls.get.mock.calls.filter(([key]) => key === "/v1/runtime-capabilities"),
+  ).toHaveLength(1);
+  expect(calls.post).not.toHaveBeenCalled();
+});

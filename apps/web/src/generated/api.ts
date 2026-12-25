@@ -4557,6 +4557,11 @@ export interface components {
         /** RuntimeCapabilities */
         RuntimeCapabilities: {
             /**
+             * Reader Only
+             * @default false
+             */
+            reader_only: boolean;
+            /**
              * Conversation
              * @enum {string}
              */

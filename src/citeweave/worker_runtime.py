@@ -12,6 +12,9 @@ from citeweave.ingestion_state import reconcile
 
 
 def main(*, ingestion_only=False):
+    from citeweave.settings import settings
+
+    ingestion_only = ingestion_only or settings().reader_only
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
     stop = threading.Event()
     child = subprocess.Popen(

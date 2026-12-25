@@ -576,3 +576,24 @@ def test_record_numbers_switch_documents_and_reissue_only_the_users_question(wor
         assert recovered["choice"]["state"] == "named" and not recovered["choice"].get("repeated")
         changed = turn("改看 B", 0, True)
         assert not changed["reading"]["choice"].get("repeated")
+
+
+def test_reader_only_mode_blocks_admission_and_keeps_existing_snapshot(workspace, monkeypatch):
+    ws, kb, url, first, _ = workspace
+    monkeypatch.setattr(settings(), "reader_only", True)
+    with client(ws) as c:
+        request = dict(question="哪些已经明确？", version_ids=[first])
+        reading = submit(c, url, request, "persist-reader").json()
+        conversation = submit(c, "/v1/conversations", {}, "reader-conversation").json()
+        base = "/v1/conversations/" + conversation["id"]
+        assert not conversation["active_run_id"] and not conversation["head_id"]
+        turn = dict(
+            question="What changed?", scope=dict(kb_id=str(kb), version_ids=[first]), expected_head=None
+        )
+        failed = submit(c, base + "/turns", turn, "blocked-reader")
+        assert failed.status_code == 503
+        assert failed.json()["error"]["code"] == "conversation_runtime_unavailable"
+        assert failed.json()["error"]["retryable"] is False
+        assert c.get(base).json() == conversation
+        assert submit(c, base + "/turn-receipt", turn, "blocked-reader").json()["run_id"] is None
+        assert c.get(url + "/" + reading["reading"]["id"]).json() == reading

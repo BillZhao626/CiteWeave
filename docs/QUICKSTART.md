@@ -57,7 +57,35 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 `.env.example` 是占位符与安全默认值，不是部署凭据。不要运行会输出完整解析配置的命令分享凭据。
 
-## 完整工作台：已验证的 Windows 环境
+## 在 Windows 上用 CPU 读自己的文件
+
+适合比较文件、查看依据和追问。需要 Windows x64、PowerShell 7、Python 3.12、Node 22.20+、pnpm 11.19.0 和 Docker Desktop 的 Linux 容器。无需 NVIDIA 驱动或模型服务商密钥。首次安装需要网络。
+
+在仓库根目录先看模型文件缺多少，再安装和启动。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -Action Plan
+.\scripts\m1.ps1 -ReaderCpu -Setup
+```
+
+第一条只检查本地文件，不安装依赖。空缓存的 `missing_bytes` 为 514965546，约 491 MiB，对应 14 个文件。还需为 Python 和前端依赖、容器镜像、原件及数据库预留空间。已有缓存时，给两条命令都加 `-ModelCache "D:\Models\hub"`，将示例路径换成你信任的 Hugging Face Hub 缓存目录。之后使用同一参数启动和校验。默认缓存位于项目下的 `.cache/huggingface/hub`。校验发现文件变动会停止，请先检查缓存。
+
+打开[工作台](http://127.0.0.1:18080/)，用本机生成的 `.env` 中的 `CW_ADMIN_TOKEN` 登录。仅在自己的电脑上使用此凭据。看到「本机导读 · CPU」后，可以[试读两份纪要](LOCAL_READER.md)或新建资料库。只有点确认才会上传示例到本地服务。
+
+启动后可分别检查服务、停止、复核依赖和文件，再用现有安装启动。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -Action Status
+.\scripts\m1.ps1 -ReaderCpu -Action Stop
+.\scripts\m1.ps1 -ReaderCpu -Action Verify
+.\scripts\m1.ps1 -ReaderCpu
+```
+
+切换模式前先等任务结束，用当前模式的停止命令关闭服务。两种模式共用数据与端口，不要并行启动。切回完整工作台前按下节安装需要的完整模型。CPU 导读会保留已提交的阅读记录，关闭生成问答、Agent 和新评测执行。已排队的评测需由完整模式的工作进程处理。
+
+已在 Windows 上核对固定 CPU wheel、最小模型文件集、真实入库、连续五轮浏览器回查和 Compose 配置。该试验复用了同版本的其他依赖。首次从空机联网安装全部依赖和在其他硬件上的耗时仍待验证。参见[实现边界](adr/0316-cpu-document-reader.md)。
+
+## 完整工作台的 Windows 环境
 
 前提：Windows 11、PowerShell 7、Python 3.12、Node 22.20+、pnpm 11.19.0、Docker Desktop（Linux containers）及兼容 CUDA 12.6 的 NVIDIA 驱动。参考机器为 16 GB RAM / 8 GB VRAM。首次安装需要网络及模型/依赖磁盘空间；完整 CPU-only 或 Linux 模型部署尚未验证。
 

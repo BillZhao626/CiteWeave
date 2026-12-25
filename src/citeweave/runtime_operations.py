@@ -78,6 +78,20 @@ def observe_model(config):
             raise ValueError("invalid_gateway_health")
         ready = value.get("status") == "ready"
         detail = "Embedding and reranker gateway reports READY" if ready else "Gateway did not report READY"
+        if getattr(config, "reader_only", False):
+            from citeweave.embeddings import E5
+            from citeweave.tokenization import TOKENIZERS
+
+            ready = (
+                value.get("status") == "reader_ready"
+                and value.get("device") == "cpu"
+                and value.get("ingestion_only") is True
+                and value.get("embedding") == E5
+                and value.get("tokenizers") == TOKENIZERS
+            )
+            detail = (
+                "Local ingestion only. Reranking disabled." if ready else "Expected the local reader gateway."
+            )
         return ServiceObservation(
             component="Model gateway", status="available" if ready else "unavailable", detail=detail
         )
@@ -228,7 +242,9 @@ def snapshot(workspace):
             ServiceObservation(
                 component="LLM provider",
                 status="not_checked",
-                detail="Configured; no provider health call"
+                detail="Generation disabled for the local reader"
+                if config.reader_only
+                else "Configured; no provider health call"
                 if config.deepseek_api_key.get_secret_value()
                 else "Provider key not configured",
             ),

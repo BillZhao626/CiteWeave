@@ -6,6 +6,8 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 
 ## 本机导读
 
+登录后的 `GET /v1/runtime-capabilities` 通过 `reader_only` 表明当前是否为 CPU 导读模式，默认值为 `false`。启用时会话生成与 Agent 状态为 `UNAVAILABLE`。导读与原文核对仍可用。禁止执行的生成、Agent 和新建评测请求会返回 503 和不可重试的原因。请确认运行模式，避免盲目重发。
+
 登录后可用 `GET /v1/reading-examples` 预览原创示例。只预览不会创建资料库或示例文档。下表中的相对路径位于 `/v1/knowledge-bases/{kb_id}/readings`。
 
 | 方法 | 相对路径 | 用途 |

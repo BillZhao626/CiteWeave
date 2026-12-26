@@ -439,19 +439,50 @@ def project(
         found = cache.get(cache_key)
         if found is not None and cache_key == current_key():
             return found
-        value = _assemble(db, binding, blob, native_data, with_markers=named)
+        value = None
+        if src.format == "DOCX" and settings().reading_docx_layouts:
+            from .word_layout import prepared
+
+            value = prepared(db, binding, blob, with_markers=named)
+        if value is None:
+            value = _assemble(db, binding, blob, native_data, with_markers=named)
         if cache_key == current_key():
             cache.put(cache_key, value)
         return value
+
+
+def _blocks(binding: Binding, blob: bytes) -> list[dict]:
+    blocks = json.loads(blob)
+    if not isinstance(blocks, list) or not 0 < len(blocks) <= _MAX_BLOCKS:
+        raise HTTPException(413, "reading_scope_too_large")
+    scope = binding.scope.model_dump(mode="json")
+    seen = set()
+    for raw in blocks:
+        key = raw["block_id"]
+        require(
+            key not in seen and raw["scope"] == scope and raw["source_sha256"] == binding.source.source_sha256
+        )
+        seen.add(key)
+    return blocks
+
+
+def _document(binding: Binding, units: list[Unit], gaps: int) -> Document:
+    view = binding.source.model_copy(
+        update=dict(
+            blocks=len(units),
+            considered=sum(u.eligible and bool(u.text.strip()) for u in units),
+            sections=sum(bool(u.level) and u.eligible for u in units),
+            gaps=gaps,
+        )
+    )
+    return Document(view, tuple(units))
 
 
 def _assemble(
     db: Session, binding: Binding, blob: bytes, native_data: bytes | None, *, with_markers: bool = False
 ) -> Document:
     src = binding.source
-    blocks = json.loads(blob)
-    if not isinstance(blocks, list) or not 0 < len(blocks) <= _MAX_BLOCKS:
-        raise HTTPException(413, "reading_scope_too_large")
+    blocks = _blocks(binding, blob)
     info = _root(db, binding)
     numbering = {}
     markers: dict[str, ListMarker] = {}
@@ -474,10 +505,8 @@ def _assemble(
             del body
         elif src.format == "XLSX":
             visible = visible_cells(native_data, info)
-    scope = binding.scope.model_dump(mode="json")
     units = []
     current = None
-    seen = set()
     titles = set()
     if (
         not info
@@ -488,8 +517,6 @@ def _assemble(
         titles = page_titles(blocks)
     for pos, raw in enumerate(blocks):
         key = raw["block_id"]
-        require(key not in seen and raw["scope"] == scope and raw["source_sha256"] == src.source_sha256)
-        seen.add(key)
         place, level, table, eligible, reset = _office(info, raw) if info else _plain(raw, pos)
         if pos in titles:
             level = 1
@@ -532,16 +559,8 @@ def _assemble(
             )
         )
     if info:
-        require(set(info["canonical_blocks"]) == seen)
-    view = src.model_copy(
-        update=dict(
-            blocks=len(units),
-            considered=sum(u.eligible and bool(u.text.strip()) for u in units),
-            sections=sum(bool(u.level) and u.eligible for u in units),
-            gaps=len(info.get("native_coverage", ())),
-        )
-    )
-    return Document(view, tuple(units))
+        require(set(info["canonical_blocks"]) == {u.block_id for u in units})
+    return _document(binding, units, len(info.get("native_coverage", ())))
 
 
 def _chunks(db: Session, version: UUID, selected: list[Unit]) -> dict[str, tuple[UUID, ...]]:

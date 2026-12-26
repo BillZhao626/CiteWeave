@@ -252,8 +252,39 @@ def _explicit(q: str) -> tuple[str, tuple[str, ...]] | None:
     return None
 
 
+def release_filter(question: str) -> bool:
+    """Distinguish dropping a topic from asking a negative question about it."""
+    # A bare release or an explicit return to the whole document. Never drop a
+    # topic inside a quotation, a counterfactual, or a new positive selection.
+    if _QUOTED.search(question) or _UNSUPPORTED.search(question):
+        return False
+    cue = re.fullmatch(
+        r"(?:请|先)?(?:别|不要|不用|不必)(?:再)?(?:只)?(?:限定|限制|局限于|聚焦|只看|只谈|只说)"
+        r"[^？?。!！,，;；]{1,28}?(?:了|啦)?(?:[，,。；;]\s*(.+))?[。！!]*",
+        question.strip(),
+    )
+    if not cue:
+        return False
+    if not cue[1]:
+        return bool(re.search(r"(?:了|啦)[。！!]*$", question.strip())) and not re.search(
+            r"改为|改看|换成|换到|而是|要看|还要|只需|但是|需要", question
+        )
+    if not (_SUMMARY.search(cue[1]) or _COMPARE.search(cue[1])):
+        return False
+    return not re.sub(
+        r"(?:请|帮我|重新|再|一起|大致|分别|全面|看看|读一下|总结|概括|概览|介绍|梳理|一下|比较|对比|看|回到|这|那|几|两|份|每|两次|次|的|主要|内容|主题|重点|议题|会议|报告|纪要|文件|材料|资料|文档|全文|全篇|全部|整体|整份|所有|整场|讲了什么|说了什么|讨论了什么|有哪些|变化|吧|[!?？。！\s])",
+        "",
+        cue[1],
+    )
+
+
 def route(
-    request: ReadRequest, turn: UUID, prior: Reading | None, return_to: Reading | None = None
+    request: ReadRequest,
+    turn: UUID,
+    prior: Reading | None,
+    return_to: Reading | None = None,
+    *,
+    linked: bool = False,
 ) -> tuple[ReadingFocus, str]:
     q = request.question.strip()
     many = len(request.version_ids) > 1
@@ -289,7 +320,7 @@ def route(
     # "What did the meeting discuss?" asks for the report. A user asking what
     # remains under discussion is asking about status.
     status = bool(category or _STATUS.search(q) and not (summary and not (pending or settled)))
-    cleared = bool(_BACK.search(q))
+    cleared = bool(_BACK.search(q)) or (linked and release_filter(q))
     returning_scope = returning(q) and not cleared
     query = _BACK_TO_SOURCE.sub(" ", q)
     active = return_to if returning_scope else prior
@@ -357,6 +388,18 @@ def route(
         issue = NEED_PAIR
     elif not terms and not (summary or compare or status or cleared):
         issue = NO_TOPIC
+    if (
+        linked
+        and issue
+        and prior
+        and prior.focus.origin == "cleared"
+        and can_carry is False
+        and not terms
+        and _REFER.search(q)
+        and not _UNSUPPORTED.search(q)
+        and set(request.version_ids) == set(prior.effective_ids)
+    ):
+        issue = "前一个主题限定已经取消。请说出要核对的事项，或打开之前的回答查看对应条件。"
     if issue:
         purpose = "clarify"
         facets = ()

@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams, useLocation } from "react-router";
 import {
@@ -29,10 +35,17 @@ import { useReaderDocs } from "./library";
 import { useRuntimeCapabilities } from "../readerMode";
 import { HeadingPicker } from "./heading-picker";
 import {
+  useSavedGroup,
+  matchesGroup,
+  groupFiles,
+  GroupBar,
+  type Check as GroupCheck,
+} from "./saved-group";
+import {
   canInspect,
   bindTags,
   displayInfo,
-  headerChecks,
+  continuationChecks,
   reopenTags,
   type ReadingTag,
 } from "./reading-headings";
@@ -93,6 +106,7 @@ function Library({
   add,
   inspect,
   clearTags,
+  groupBar,
   history,
   trail,
   turn,
@@ -107,7 +121,8 @@ function Library({
   kbId: string;
   add: () => void;
   inspect?: () => void;
-  clearTags: () => void;
+  clearTags?: () => void;
+  groupBar?: ReactNode;
   turn: string;
   history: Entry[];
   trail: Entry[];
@@ -158,7 +173,7 @@ function Library({
               按原文分组
             </button>
           )}
-          {!!tagged && (
+          {!!tagged && clearTags && (
             <button
               type="button"
               className="rd-inline"
@@ -170,6 +185,7 @@ function Library({
           )}
         </div>
       )}
+      {groupBar}
       {sets.length > 0 && (
         <div className="rd-set-list" role="group" aria-label="成组选择资料">
           {sets.slice(0, 4).map((s) => (
@@ -797,18 +813,15 @@ export default function Reader({
   const [tags, remember] = useState<{
     kb: string;
     thread?: string;
+    revision?: string;
     tags: ReadingTag[];
   } | null>(null);
   const [inspecting, inspect] = useState<{
     kb: string;
     files: Version[];
     turn: string;
+    restore?: { checks: GroupCheck[]; revision: string };
   } | null>(null);
-  const savedTags =
-    tags?.kb === kbId && tags.thread === thread && (!turn || !!thread)
-      ? tags.tags
-      : reopenTags(result?.reading);
-  const versions = enabled ? bindTags(rawVersions, savedTags) : rawVersions;
   const history = useQuery({
     queryKey: recentKey(kbId),
     queryFn: () => recents(kbId),
@@ -822,6 +835,29 @@ export default function Reader({
   });
   const latest = trail.data?.[0];
   const stale = !!result && !!latest && latest.id !== turn;
+  const kept = useSavedGroup(
+    kbId,
+    thread,
+    turn,
+    enabled &&
+      !stale &&
+      (!!result?.reading.request.header_checks?.length ||
+        rawVersions.some(canInspect)),
+  );
+  const remembered = kept.state;
+  const belongs =
+    tags?.kb === kbId && tags.thread === thread && (!turn || !!thread);
+  const local =
+    belongs && (!tags.revision || tags.revision === remembered?.revision)
+      ? tags.tags
+      : null;
+  const forgotten = !!remembered?.revision && remembered.checks?.length === 0;
+  const savedTags = local ?? (forgotten ? [] : reopenTags(result?.reading));
+  const versions = enabled ? bindTags(rawVersions, savedTags) : rawVersions;
+  const preserved = remembered?.checks ?? [];
+  const restoreFiles = groupFiles(preserved, rawVersions);
+  const activeGroup =
+    preserved.length > 0 && matchesGroup(preserved, savedTags);
   const nav = useLocation();
   const initial = !turn ? firstPair(nav.state, kbId) : null;
   const [manual, change] = useState<{
@@ -905,8 +941,14 @@ export default function Reader({
       locked.current = false;
     },
   });
-  const busy = send.isPending;
-  const blocked = !!turn && (!result || !latest);
+  const busy = send.isPending || kept.pending;
+  const checkingGroup =
+    enabled &&
+    !!result?.reading.request.header_checks?.length &&
+    local === null &&
+    kept.loading &&
+    !kept.state;
+  const blocked = !!turn && (!result || !latest || checkingGroup);
   const offer =
     result &&
     thread &&
@@ -925,6 +967,7 @@ export default function Reader({
       !scope.length ||
       !value.trim() ||
       stale ||
+      blocked ||
       (turn && !result)
     )
       return;
@@ -942,7 +985,18 @@ export default function Reader({
     }
     const chosen = consented ?? scope;
     const body: ReadRequest = {
-      ...headerChecks(chosen, versions),
+      ...continuationChecks(
+        chosen,
+        versions,
+        enabled &&
+          !consented &&
+          local === null &&
+          !forgotten &&
+          !kept.error &&
+          manual?.turn !== turn
+          ? result?.reading.request
+          : undefined,
+      ),
       question: value,
       version_ids: chosen,
       thread_id: thread ?? null,
@@ -1025,7 +1079,30 @@ export default function Reader({
       kbId={kbId}
       add={add}
       inspect={group}
-      clearTags={() => remember({ kb: kbId, thread, tags: [] })}
+      clearTags={
+        activeGroup ? undefined : () => remember({ kb: kbId, thread, tags: [] })
+      }
+      groupBar={
+        !stale &&
+        !blocked &&
+        enabled && (
+          <GroupBar
+            group={kept}
+            tags={local ?? []}
+            disabled={busy || holdForCheck}
+            available={!!restoreFiles.length}
+            changed={(selected, revision) =>
+              remember({
+                kb: kbId,
+                thread,
+                tags: selected,
+                revision: revision ?? undefined,
+              })
+            }
+          />
+        )
+      }
+
       onChange={(ids, isBatch) =>
         change({ turn, ids, order: isBatch ? ids : displayOrder })
       }
@@ -1178,7 +1255,39 @@ export default function Reader({
             />
           )}
         </section>
-        {busy && (
+        {!busy &&
+          !stale &&
+          !blocked &&
+          !holdForCheck &&
+          !activeGroup &&
+          remembered?.revision &&
+          !!restoreFiles.length && (
+            <div className="rd-notice rd-resume">
+              <span>
+                这次导读保存过 {restoreFiles.length}{" "}
+                份资料的分组，当前选择不变。
+              </span>
+              <button
+                type="button"
+                disabled={kept.loading}
+                className="rd-inline"
+                onClick={() =>
+                  inspect({
+                    kb: kbId,
+                    turn,
+                    files: restoreFiles,
+                    restore: {
+                      checks: preserved,
+                      revision: remembered.revision!,
+                    },
+                  })
+                }
+              >
+                <FileSearch size={15} /> 核对已存分组
+              </button>
+            </div>
+          )}
+        {send.isPending && (
           <p className="rd-notice" role="status">
             <LoaderCircle size={16} className="rd-spin" />
             正在整理 {scope.length} 份资料并核对出处…
@@ -1325,6 +1434,16 @@ export default function Reader({
         <HeadingPicker
           kb={kbId}
           files={inspecting.files}
+          saved={inspecting.restore?.checks}
+          verify={async () => {
+            if (!inspecting.restore) return true;
+            const current = await kept.refresh();
+            return (
+              !!current?.checks &&
+              inspecting.restore.revision === current.revision &&
+              matchesGroup(current.checks, inspecting.restore.checks)
+            );
+          }}
           close={() => inspect(null)}
           confirm={(newTags, firstSource) => {
             if (
@@ -1335,12 +1454,17 @@ export default function Reader({
                 !inspecting.files.some((v) => v.id === firstSource)) ||
               inspecting.files.some(
                 (v) =>
-                  !scope.includes(v.id) ||
+                  (!inspecting.restore && !scope.includes(v.id)) ||
                   !versions.some((x) => x.id === v.id && canInspect(x)),
               )
             )
               return;
-            remember({ kb: kbId, thread, tags: newTags });
+            remember({
+              kb: kbId,
+              thread,
+              tags: newTags,
+              revision: inspecting.restore?.revision,
+            });
             if (firstSource)
               change({ turn, ids: [firstSource], order: displayOrder });
             inspect(null);

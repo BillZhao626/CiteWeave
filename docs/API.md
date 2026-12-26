@@ -12,12 +12,16 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 
 `POST /v1/knowledge-bases/{kb_id}/document-versions/{version_id}/retry` 用失败的原版本 ID 作为恢复身份。由用户明确发起，无文件正文。仅适用于未额外登记来源且终态失败的本机摄取版本。202 返回 `UploadResult`，检查任务与版本的实际状态，两个状态均为 READY 才能阅读。针对同一次失败重复操作只取回同一个后续版本。首次请求遇到更新版本或原件校验失败返回 409。详见[恢复协议](adr/0337-local-recovery.md)。
 
+工作区的 `GET /v1/reading-resume` 仅返回最近保存的对话末轮 `id`、`kb_id`、`library` 和 `created_at`。没有记录时返回 `null`。此链接只用于导航，打开回答和引用时重新核验工作区与原件。详见[首页回返](adr/0342-reading-resume.md)。
+
 下表中的相对路径位于 `/v1/knowledge-bases/{kb_id}/readings`。
 
 | 方法 | 相对路径 | 用途 |
 | --- | --- | --- |
 | POST | `/coverage` | 预览已选版本的可读范围。忙时可返回冲突，不会推进线程。 |
 | POST | `/headings` | 显式选中文件后，以有序 `version_ids` 检查标题、署名和原文位置。只读预览。确认的版本与指纹按顺序随本轮 `header_checks` 发送。 |
+| GET | `/{thread_id}/group` | 按根记录读取已存分组。空列表表示未存或已清空，`checks=null` 表示现有分组不可用。 |
+| PUT | `/{thread_id}/group` | 提供 `expected_head`、`expected_revision`（首次为 `null`）和有序 `checks`。空列表清除。重复提交相同内容复用修订。旧头或并发替换冲突返回 409。 |
 | POST | `/receipt` | 带提交时的原请求体和相同 `Idempotency-Key` 核对提交。未查到时 `result` 为空，在途写入仍可能成功。不会重发写请求。 |
 | POST | 根路径 | 提交导读，需要 `Idempotency-Key`。首轮指定有序的 `version_ids` 和 `question`。后续一并发送 `thread_id` 和当前 `expected_head`。 |
 | GET | 根路径 | 默认列出最新轮，带 `thread_id` 则列出该线程的历史，支持分页。 |
@@ -25,6 +29,8 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 | GET | `/{turn_id}/references/{label}` | 在当前版本检查所选引用和上下文。可用 `center` 查看其他位置。 |
 | POST | `/{turn_id}/find` | 只读逐字查找。正文含 `query`，可选 `version_id`、`match_case`、`ignore_spaces`、`not_excerpted`、`offset`。每页至多 12 个可读块，按 `next_offset` 翻页。 |
 | POST | `/{turn_id}/find/open` | 携带查找结果原有的 `location` 对象、同一原词及对应匹配选项，可选 `center`。验证位置后返回连续原文。 |
+
+分组操作要求 `reading_headers` 开启。分组与提交问题各自独立。可选的 `originals` 目标复核同一组已提交引文。若 `choice.state` 为 `missing_reference`，本轮没有证据，已选定的单份文件仍可用于新问题。不能以此填充上一个回答。
 
 查找接口不写入线程，词放在请求体中，响应禁止缓存。`matched` 是过滤前的匹配块数，`excerpted` 是其中已直接摘录的块数，`total` 是过滤后的结果数。`F` 开头的查找位置不能用作回答的引用编号。超出本轮范围的请求返回 404，位置校验冲突返回 409。
 

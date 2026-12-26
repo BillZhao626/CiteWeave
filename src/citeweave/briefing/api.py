@@ -10,11 +10,11 @@ from fastapi import Depends, Header, HTTPException, Query, Response
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, aliased
 
-from citeweave.catalog import authorized_kb
+from citeweave.catalog import authorized_kb, kb_in_workspace
 from citeweave.db import transaction
 from citeweave.document_profiles import content_hash
+from citeweave.domain import KnowledgeBaseRow, VersionRow
 from citeweave.domain import ReadingTurnRow as Row
-from citeweave.domain import VersionRow
 from citeweave.settings import settings
 
 from .amounts import matching_ranges
@@ -28,6 +28,7 @@ from .contract import (
     Reading,
     ReadingCoverage,
     ReadingFocus,
+    ReadingLink,
     ReadingScope,
     ReadReceipt,
     ReadRequest,
@@ -47,6 +48,8 @@ from .proceedings import build_log, proceedings_plan
 from .record_digest import digest as record_digest
 from .record_view import record_claims
 from .report_index import attach_index
+from .revisit import Review, linked_clauses, review
+from .saved_group import GroupChange, SavedGroup, change, saved
 from .schedule import derive, schedule_plan
 from .sources import (
     Binding,
@@ -140,6 +143,12 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
             == tuple(p.model_copy(update={"note": None}) for p in val.documents[0].agenda_examples),
             "reading_agenda_changed",
         )
+    if val.focus.target == "originals":
+        parent = _checked(_record(db, workspace, row.kb_id, row.parent_id)) if row.parent_id else None
+        proof = review(val.request, val.id, parent)
+        if not isinstance(proof, Review):
+            raise ValueError("reading_source_review_changed")
+        proof.verify(tuple(load(b, with_markers=True) for b in bound), val)
     if val.focus.target == "adoption":
         sources = tuple(load(b) for b in bound)
         renewed = assess_sources(sources, val.id)
@@ -318,19 +327,30 @@ def create(
         raw = bindings(db, workspace, kb, request.version_ids)
         prepared: dict[UUID, Document] = {}
         initial = confirm_headers(db, raw, request.header_checks, cache, prepared=prepared)
-        scope = resolve_choice(
-            tuple(b.source for b in initial),
-            request,
-            turn,
-            prior,
-            openings=lambda: tuple(opening_title(db, b) for b in initial),
-            ordered=settings().reading_recorded_agenda_enabled,
-            continue_attribute=settings().reading_proposals_enabled
-            and continues_attribute(request, prior, settings().reading_term_aliases),
-            publisher_aliases=settings().reading_publisher_aliases
-            if settings().reading_proceedings_enabled
-            else None,
-        )
+        followups = settings().reading_linked_followups_enabled
+        proof = review(request, turn, prior) if followups else None
+        if isinstance(proof, Review):
+            for doc in proof.plan.documents:
+                _unchanged(
+                    doc.source, next(b for b in initial if b.source.version_id == doc.source.version_id)
+                )
+            scope = proof.scope
+        elif proof is not None:
+            scope = proof
+        else:
+            scope = resolve_choice(
+                tuple(b.source for b in initial),
+                request,
+                turn,
+                prior,
+                openings=lambda: tuple(opening_title(db, b) for b in initial),
+                ordered=settings().reading_recorded_agenda_enabled,
+                continue_attribute=settings().reading_proposals_enabled
+                and continues_attribute(request, prior, settings().reading_term_aliases),
+                publisher_aliases=settings().reading_publisher_aliases
+                if settings().reading_proceedings_enabled
+                else None,
+            )
         query = scope.request
         earlier = None if scope.issue else _return_to(db, workspace, kb, query)
         docs = tuple(
@@ -339,17 +359,23 @@ def create(
                 db,
                 b,
                 cache,
-                with_markers=settings().reading_proposals_enabled and b.source.kind == "VENDOR_CONTRIBUTION",
+                with_markers=isinstance(proof, Review)
+                or settings().reading_proposals_enabled
+                and b.source.kind == "VENDOR_CONTRIBUTION",
             )
             for b in initial
             if not scope.issue and b.source.version_id in query.version_ids
         )
-    if scope.issue:
+    eligible_clauses = frozenset()
+    if isinstance(proof, Review):
+        focus, plan = proof.focus, proof.plan
+    elif scope.issue:
         focus = ReadingFocus(topic="", terms=(), origin="none", turn_id=None, purpose="clarify")
-        plan = BriefPlan("请指定要读的文件", scope.issue, (), (), {})
+        title = "核对上轮引用" if proof is not None else "请指定要读的文件"
+        plan = BriefPlan(title, scope.issue, (), (), {})
     else:
         context = None if scope.choice and scope.choice.repeated else prior
-        focus, issue = route(query, turn, context, earlier)
+        focus, issue = route(query, turn, context, earlier, linked=followups)
         lookup = table_plan(docs, query, turn, context, earlier, focus)
         if lookup is None and settings().reading_schedules_enabled:
             lookup = schedule_plan(docs, query, turn, context)
@@ -373,7 +399,9 @@ def create(
             focus, issue = bind_question(
                 docs, query, turn, focus, issue, active=earlier if returning(query.question) else context
             )
-            plan = compose(docs, focus, issue, question=query.question)
+            if followups and not issue:
+                eligible_clauses = linked_clauses(context, query, focus)
+            plan = compose(docs, focus, issue, question=query.question, eligible_clauses=eligible_clauses)
             if settings().reading_proceedings_enabled:
                 attach_index(plan, docs, focus, with_examples=True)
                 attach_byline(plan, docs, focus)
@@ -429,7 +457,10 @@ def create(
             references=refs,
             suggestions=plan.suggestions,
         )
-        if value.focus.target == "proceedings":
+        if isinstance(proof, Review):
+            value = value.model_copy(update={"claims": proof.claims})
+            proof.verify(docs, value)
+        elif value.focus.target == "proceedings":
             value = value.model_copy(update={"claims": record_claims(value, excerpts)})
             value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
             value = value.model_copy(update={"claims": record_claims(value, excerpts)})
@@ -444,7 +475,7 @@ def create(
             value = value.model_copy(update={"claims": meeting_claims(value, excerpts)})
         else:
             value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
-            value = highlights(value, excerpts)
+            value = highlights(value, excerpts, eligible_clauses=eligible_clauses)
             if plan.schedule_query:
                 value = value.model_copy(update={"schedule": derive(value, excerpts, plan.schedule_query)})
             elif computed := calculate(value, excerpts):
@@ -481,10 +512,63 @@ def mount(app, principal):
     cache = ProjectionCache()
     preview = BoundedSemaphore(1)
 
+    @app.get("/v1/reading-resume", response_model=ReadingLink | None)
+    def reading_resume(response: Response, workspace=Depends(principal)):
+        """Find the newest saved head without loading any request, answer, or source text."""
+        response.headers["Cache-Control"] = "no-store"
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            child = aliased(Row)
+            link = (
+                db.execute(
+                    select(Row.id, Row.kb_id, KnowledgeBaseRow.name.label("library"), Row.created_at)
+                    .join(KnowledgeBaseRow, kb_in_workspace(Row.kb_id, workspace))
+                    .where(
+                        Row.workspace_id == workspace,
+                        ~select(child.id).where(child.parent_id == Row.id).exists(),
+                    )
+                    .order_by(Row.created_at.desc(), Row.id.desc())
+                    .limit(1)
+                )
+                .mappings()
+                .first()
+            )
+            return ReadingLink.model_validate(link) if link else None
+
     @app.get("/v1/reading-examples", response_model=list[ReadingExample])
     def reading_examples(collection: ExampleSet = "library", workspace=Depends(principal)):
         """Preview an original fictional collection. No workspace writes."""
         return originals(collection)
+
+    def check_thread(db: Session, workspace: UUID, kb_id: UUID, thread_id: UUID):
+        require(headers_enabled(), "reading_headers_disabled")
+        authorized_kb(db, kb_id, workspace)
+        root = _checked(_record(db, workspace, kb_id, thread_id))
+        require(root.thread_id == thread_id and root.request.expected_head is None, "reading_history_invalid")
+
+    @app.get(PATH + "/{thread_id}/group", response_model=SavedGroup)
+    def saved_group(kb_id: UUID, thread_id: UUID, response: Response, workspace=Depends(principal)):
+        response.headers["Cache-Control"] = "no-store"
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            check_thread(db, workspace, kb_id, thread_id)
+            return saved(db, workspace, kb_id, thread_id)
+
+    @app.put(PATH + "/{thread_id}/group", response_model=SavedGroup)
+    def change_group(
+        kb_id: UUID, thread_id: UUID, body: GroupChange, response: Response, workspace=Depends(principal)
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        if not preview.acquire(blocking=False):
+            raise HTTPException(409, "reading_preview_busy")
+        try:
+            with guarded() as db:
+                check_thread(db, workspace, kb_id, thread_id)
+                head = _checked(_record(db, workspace, kb_id, body.expected_head))
+                require(head.thread_id == thread_id, "reading_stale_head")
+                return change(db, workspace, kb_id, thread_id, body, cache)
+        finally:
+            preview.release()
 
     @app.post(PATH + "/headings", response_model=list[HeaderPreview])
     def inspect_headings(kb_id: UUID, body: ReadingScope, response: Response, workspace=Depends(principal)):

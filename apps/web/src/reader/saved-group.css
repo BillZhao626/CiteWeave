@@ -1,0 +1,43 @@
+.rd-saved {
+  display: grid;
+  gap: 5px;
+  padding: 9px 10px;
+  border: 1px solid var(--cw-border);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--cw-muted);
+}
+.rd-saved > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: var(--rd-ink);
+}
+.rd-saved > div button {
+  margin-left: auto;
+}
+.rd-saved > button {
+  justify-self: start;
+}
+.rd-saved .rd-inline {
+  font-size: 12px;
+}
+.rd-notice.rd-resume {
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--cw-border);
+  background: var(--rd-paper);
+  padding: 9px 16px;
+  line-height: 1.5;
+  gap: 5px 14px;
+  flex-wrap: wrap;
+  color: var(--rd-ink);
+}
+.rd-resume button {
+  flex-shrink: 0;
+}
+.rd-resume .rd-inline {
+  font-size: inherit;
+}

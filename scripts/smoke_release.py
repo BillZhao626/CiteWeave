@@ -26,7 +26,7 @@ def release_identity():
     return head, version
 
 
-def ensure_reader_profile(default, reader):
+def ensure_reader_profile(default, reader, *, linked=False):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
     for service in ("api", "m1-worker"):
@@ -34,6 +34,8 @@ def ensure_reader_profile(default, reader):
     expected["services"]["api"]["environment"].update(
         CW_READING_PROCEEDINGS_ENABLED="true", CW_READING_PROPOSALS_ENABLED="true"
     )
+    if linked:
+        expected["services"]["api"]["environment"]["CW_READING_LINKED_FOLLOWUPS_ENABLED"] = "true"
     if reader != expected:
         raise RuntimeError("unexpected reader service configuration")
 
@@ -317,6 +319,9 @@ networks:
             ]
             reader_config = json.loads(run("reader profile", reader + ["config", "--format", "json"]))
             ensure_reader_profile(config, reader_config)
+            linked = reader[:-2] + ["-f", str(ROOT / "deploy/compose.linked-sources.yml"), *reader[-2:]]
+            linked_config = json.loads(run("linked profile", linked + ["config", "--format", "json"]))
+            ensure_reader_profile(config, linked_config, linked=True)
             check(
                 "reader startup",
                 reader + ["up", "-d", "--no-build", "--wait", "--wait-timeout", "120", "api", "m1-worker"],

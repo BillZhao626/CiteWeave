@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from uuid import UUID
 
 from .amounts import matching_ranges
 from .bounds import Bound, ask, paired, relation, source_limit
@@ -139,13 +140,23 @@ def _explain(value: Bound, limit: Bound, cells: list[str], where: str) -> str:
     return f"“{value.text()}”包含符合和不符合“{limit.text()}”的情况，需要知道具体数值。{cells[1]}。"
 
 
-def _bounded(b: Reading, excerpts: tuple[Excerpt, ...], claims: list[ReadClaim]) -> Reading | None:
-    if b.focus.purpose != "find" or len(b.documents) != 1 or len(claims) != 1:
+def _bounded(
+    b: Reading,
+    excerpts: tuple[Excerpt, ...],
+    claims: list[ReadClaim],
+    eligible_clauses: frozenset[tuple[UUID, tuple[int, ...]]] = frozenset(),
+) -> Reading | None:
+    if b.focus.purpose != "find" or len(claims) != 1:
         return None
-    doc = b.documents[0]
-    if len(doc.points) != 1:
+    found = [d for d in b.documents if d.points]
+    if len(found) != 1 or len(found[0].points) != 1:
         return None
+    doc = found[0]
     point = doc.points[0]
+    if len(b.documents) > 1:
+        at = {r.label: r.ordinal for r in b.references}
+        if (doc.source.version_id, tuple(at[k] for k in point.quotation)) not in eligible_clauses:
+            return None
     if not point.note or point.note.pipeline != SPLIT_VERSION or not point.continuation:
         return None
     quote = next((e.text for e in excerpts if e.label == point.continuation[0]), None)
@@ -173,6 +184,8 @@ def _bounded(b: Reading, excerpts: tuple[Excerpt, ...], claims: list[ReadClaim])
         if exact
         else "这里只核对这条数值条件。适用对象、其他限制与附注见下方原文。"
     )
+    if len(b.documents) > 1:
+        guidance = "只按这份资料核对，不能将条件用于其余文件。" + guidance
     return b.model_copy(update={"claims": (lead,), "guidance": guidance})
 
 
@@ -262,7 +275,12 @@ def _extracted(b: Reading) -> Reading:
     return b.model_copy(update=changes)
 
 
-def highlights(b: Reading, excerpts: tuple[Excerpt, ...] = ()) -> Reading:
+def highlights(
+    b: Reading,
+    excerpts: tuple[Excerpt, ...] = (),
+    *,
+    eligible_clauses: frozenset[tuple[UUID, tuple[int, ...]]] = frozenset(),
+) -> Reading:
     if b.focus.amount_terms:
         return _amount_claims(b, excerpts)
     if not any(d.points for d in b.documents):
@@ -360,7 +378,7 @@ def highlights(b: Reading, excerpts: tuple[Excerpt, ...] = ()) -> Reading:
             target = unresolved if p.category == "open" and not b.focus.refinements else claims
             target.append(_claim(b, d, p))
     changes: dict[str, object] = {"claims": tuple(claims + unresolved)}
-    if tailored := _bounded(b, excerpts, claims + unresolved):
+    if tailored := _bounded(b, excerpts, claims + unresolved, eligible_clauses):
         return tailored
     if any(d.chapters for d in b.documents) and all(d.points for d in b.documents):
         changes["guidance"] = (

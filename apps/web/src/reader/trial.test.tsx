@@ -192,6 +192,82 @@ it("does not leak a recent question or draft through another library or a URL", 
   expect(screen.getByText(/draftKb/).textContent).toContain("尚未发送的问题");
   expect(calls.post).not.toHaveBeenCalled();
 });
+it("links the last workspace visit without changing the library, reading its text, or keeping the hint after a choice", async () => {
+  calls.list.mockResolvedValue([
+    { id: "new", name: "新建资料" },
+    { id: "old", name: "会议资料" },
+  ]);
+  calls.get.mockImplementation(async (path, options) => {
+    if (path === "/v1/runtime-capabilities")
+      return response({ reader_only: true });
+    if (path === "/v1/reading-resume")
+      return response({
+        id: "latest",
+        kb_id: "old",
+        library: "会议资料",
+        created_at: "2026-01-01T00:00:00Z",
+      });
+    const here = options.params.path.kb_id;
+    return response([
+      {
+        id: "local",
+        question: here === "old" ? "那份提案呢？" : "这份报告呢？",
+        source_count: 1,
+        created_at: "2025-01-01",
+      },
+    ]);
+  });
+  home();
+  const link = await screen.findByRole("link", { name: /回到最近一次导读/ });
+  expect(link.getAttribute("href")).toBe("/kb/old?ask=read&reading=latest");
+  expect(link.textContent).toContain("会议资料");
+  expect(screen.queryByText("那份提案呢？")).toBeNull();
+  await screen.findByText("这份报告呢？");
+  const picker = screen.getByLabelText("选择知识库") as HTMLSelectElement;
+  expect(picker.value).toBe("new");
+  const reads = calls.get.mock.calls.filter(([p]) => p.endsWith("/readings"));
+  expect(reads).toHaveLength(1);
+  expect(reads[0][1].params).toEqual({
+    path: { kb_id: "new" },
+    query: { limit: 1 },
+  });
+  fireEvent.change(picker, { target: { value: "old" } });
+  await screen.findByText("那份提案呢？");
+  fireEvent.change(picker, { target: { value: "new" } });
+  await screen.findByText("这份报告呢？");
+  expect(screen.queryByText("回到最近一次导读")).toBeNull();
+  expect(calls.post).not.toHaveBeenCalled();
+});
+
+it("cancels an unneeded workspace hint when the reader has picked a different library", async () => {
+  calls.list.mockResolvedValue([
+    { id: "p", name: "前面" },
+    { id: "q", name: "后来" },
+  ]);
+  let signal: AbortSignal | undefined;
+  calls.get.mockImplementation(async (path, options) => {
+    if (path === "/v1/reading-resume") {
+      signal = options.signal;
+      return new Promise((resolve) =>
+        signal?.addEventListener("abort", () => resolve(response(null)), {
+          once: true,
+        }),
+      );
+    }
+    return response(
+      path === "/v1/runtime-capabilities" ? { reader_only: true } : [],
+    );
+  });
+  home();
+  await waitFor(() => expect(signal?.aborted).toBe(false));
+  fireEvent.change(screen.getByLabelText("选择知识库"), {
+    target: { value: "q" },
+  });
+  await waitFor(() => expect(signal?.aborted).toBe(true));
+  expect(screen.queryByText("回到最近一次导读")).toBeNull();
+  expect(calls.post).not.toHaveBeenCalled();
+});
+
 it("requires a distinct pair for this library", () => {
   const state = { exampleKb: "a", exampleIds: ["x", "y"] };
   expect(firstPair(state, "a")?.ids).toEqual(["x", "y"]);

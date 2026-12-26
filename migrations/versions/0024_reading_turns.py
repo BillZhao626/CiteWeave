@@ -31,6 +31,10 @@ def upgrade():
 
 
 def downgrade():
+    # No save may commit between the empty check and DROP. Never wait behind an active reader.
+    if op.get_bind().scalar(sa.text("SHOW transaction_isolation")) != "read committed":
+        raise RuntimeError("reading_downgrade_requires_read_committed")
+    op.execute("LOCK TABLE cw1_reading_turns IN ACCESS EXCLUSIVE MODE NOWAIT")
     if op.get_bind().scalar(sa.text("SELECT EXISTS (SELECT 1 FROM cw1_reading_turns)")):
         raise RuntimeError("reading_history_present_preserve_before_downgrade")
     op.drop_table("cw1_reading_turns")

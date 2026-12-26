@@ -2556,6 +2556,38 @@
         }
       }
     },
+    "/v1/reading-resume": {
+      "get": {
+        "summary": "Reading Resume",
+        "description": "Find the newest saved head without loading any request, answer, or source text.",
+        "operationId": "reading_resume_v1_reading_resume_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ReadingLink"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Reading Resume V1 Reading Resume Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/reading-examples": {
       "get": {
         "summary": "Reading Examples",
@@ -2593,6 +2625,124 @@
                     "$ref": "#/components/schemas/ReadingExample"
                   },
                   "title": "Response Reading Examples V1 Reading Examples Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/{thread_id}/group": {
+      "get": {
+        "summary": "Saved Group",
+        "operationId": "saved_group_v1_knowledge_bases__kb_id__readings__thread_id__group_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Thread Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedGroup"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Change Group",
+        "operationId": "change_group_v1_knowledge_bases__kb_id__readings__thread_id__group_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Thread Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedGroup"
                 }
               }
             }
@@ -8386,6 +8536,43 @@
         ],
         "title": "GCEntry"
       },
+      "GroupChange": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/HeaderCheck"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Checks"
+          },
+          "expected_head": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Expected Head"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "checks",
+          "expected_head",
+          "expected_revision"
+        ],
+        "title": "GroupChange"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -12815,7 +13002,8 @@
                   "agenda",
                   "proceedings",
                   "adoption",
-                  "submissions"
+                  "submissions",
+                  "originals"
                 ]
               },
               {
@@ -12852,6 +13040,39 @@
           "purpose"
         ],
         "title": "ReadingFocus"
+      },
+      "ReadingLink": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "library": {
+            "type": "string",
+            "title": "Library"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kb_id",
+          "library",
+          "created_at"
+        ],
+        "title": "ReadingLink",
+        "description": "Workspace navigation only. A link never authorizes opening or continuing a turn."
       },
       "ReadingScope": {
         "properties": {
@@ -13868,6 +14089,50 @@
         ],
         "title": "RuntimeCapabilities"
       },
+      "SavedGroup": {
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Thread Id"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "checks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HeaderCheck"
+                },
+                "type": "array",
+                "maxItems": 4
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "thread_id",
+          "revision",
+          "checks"
+        ],
+        "title": "SavedGroup"
+      },
       "ScheduleAnswer": {
         "properties": {
           "revision": {
@@ -14439,7 +14704,8 @@
               "named",
               "continued",
               "all",
-              "unclear"
+              "unclear",
+              "missing_reference"
             ],
             "title": "State"
           },

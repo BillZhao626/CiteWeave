@@ -17,27 +17,57 @@ import {
 import { listKBs, message } from "./api";
 import { useRuntimeCapabilities } from "./readerMode";
 import { newLibrary } from "./reader/library";
-import { recents, recentKey } from "./reader/service";
+import { latestReading, recentInLibrary, recentKey } from "./reader/service";
 import { exampleQuestion, type ExampleSet } from "./reader/examples";
 import "./reader/start.css";
 
 const Trial = lazy(() => import("./reader/trial"));
 
+function LatestElsewhere({ kb }: { kb: string }) {
+  const latest = useQuery({
+    queryKey: ["reader", "workspace-resume"],
+    queryFn: ({ signal }) => latestReading(signal),
+    retry: false,
+    gcTime: 0,
+  });
+  const entry = latest.data;
+  if (!entry?.id || !entry.kb_id || entry.kb_id === kb || latest.isError)
+    return null;
+  return (
+    <Link
+      className="home-latest home-elsewhere"
+      to={`/kb/${entry.kb_id}?ask=read&reading=${entry.id}`}
+    >
+      <span>回到最近一次导读</span>
+      <strong>{entry.library}</strong>
+      <small>
+        {new Date(entry.created_at).toLocaleString("zh-CN", {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        })}
+      </small>
+      <ArrowRight size={16} />
+    </Link>
+  );
+}
+
 function Resume({ kb }: { kb: string }) {
   const history = useQuery({
-    queryKey: recentKey(kb),
-    queryFn: () => recents(kb),
+    queryKey: [...recentKey(kb), "home"],
+    queryFn: ({ signal }) => recentInLibrary(kb, signal),
     retry: false,
-    staleTime: 0,
+    gcTime: 0,
   });
-  const current = history.data?.[0];
+  const current = history.data;
   if (!current || history.isError) return null;
   return (
     <Link
       to={`/kb/${kb}?ask=read&reading=${current.id}`}
       className="home-latest"
     >
-      <span>继续上次导读</span>
+      <span>当前库 · 继续上次导读</span>
       <strong>{current.question}</strong>
       <small>
         {current.source_count} 份资料 ·{" "}
@@ -221,7 +251,12 @@ export function ResearchHome() {
           </button>
         )}
       </div>
-      {!!kb && !adding && !preview && <Resume kb={kb} />}
+      {!!kb && !adding && !preview && (
+        <>
+          {!selected && <LatestElsewhere kb={kb} />}
+          <Resume kb={kb} />
+        </>
+      )}
       {preview && (
         <Suspense fallback={<p role="status">正在打开示例…</p>}>
           <Trial collection={preview} close={() => setPreview(null)} />

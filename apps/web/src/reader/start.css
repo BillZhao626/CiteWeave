@@ -215,6 +215,14 @@
   font-size: 14px;
   border: 1px solid var(--cw-border);
 }
+.home-latest.home-elsewhere {
+  border-color: color-mix(in srgb, var(--cw-accent) 32%, var(--cw-border));
+  background: color-mix(in srgb, var(--cw-accent) 6%, var(--cw-surface));
+}
+.home-elsewhere + .home-latest {
+  margin-top: 8px;
+}
+
 .home-latest span,
 .home-latest small,
 .home-latest svg {

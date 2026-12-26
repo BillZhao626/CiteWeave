@@ -21,7 +21,9 @@ React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 2. 问「两家公司的告警上报方案有什么不同？」切换到署名提案。问「会上采纳了吗？」时可以看见证据限度。
 3. 问「回到刚才那两份会议报告，备用电源怎么定的？」确认文件，点击第 18 次报告的待定段，向上读试验安排。
 
-[六轮对读与原文核查](docs/LOCAL_READER.md) · [资料分组的实现](docs/adr/0335-confirmed-opening.md) · [入库失败后的恢复](docs/adr/0337-local-recovery.md)
+关闭页面后也可以接着读。首问后点「保存分组 · 4 份」。重开时从首页回到最近的导读，核对原件后用回这组资料。哪怕上一问只用了某家提案，下一问仍能选回两份会议报告。
+
+[试读、保存与重开](docs/LOCAL_READER.md) · [资料分组的实现](docs/adr/0335-confirmed-opening.md) · [入库失败后的恢复](docs/adr/0337-local-recovery.md)
 
 两套示例均为原创虚构资料。截图是实际工作台操作。导读按原文结构选取证据，用户可以核对并修改每次选择。试读无需生成模型或 API 密钥。
 

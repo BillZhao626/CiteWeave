@@ -259,6 +259,16 @@ class ReadingTurnRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class ReadingGroupRow(Base):
+    """One optional, version-only comparison group for a committed thread root."""
+
+    __tablename__ = "cw1_reading_groups"
+    thread_id: Mapped[UUID] = mapped_column(ForeignKey("cw1_reading_turns.id"), primary_key=True)
+    revision: Mapped[UUID] = mapped_column()
+    payload: Mapped[dict] = mapped_column(JSONB)
+    digest: Mapped[str] = mapped_column(String(64))
+
+
 class ReadingNoteRow(Base):
     """One local machine interpretation of one immutable, ordered evidence group."""
 

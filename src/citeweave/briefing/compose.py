@@ -162,7 +162,12 @@ def _content(doc: Document) -> Document:
 
 
 def compose(
-    documents: tuple[Document, ...], focus: ReadingFocus, issue: str, *, question: str = ""
+    documents: tuple[Document, ...],
+    focus: ReadingFocus,
+    issue: str,
+    *,
+    question: str = "",
+    eligible_clauses: frozenset[tuple[UUID, tuple[int, ...]]] = frozenset(),
 ) -> BriefPlan:
     refs: dict[tuple[UUID, int], str] = {}
 
@@ -185,6 +190,19 @@ def compose(
         else:
             areas = chapters(doc) if focus.purpose == "overview" and not focus.terms else ()
             sel = select(doc, focus, areas, question=question if len(documents) == 1 else "")
+            # Do not pass a different test value as a rule to a sibling version.
+            # Only a complete previously cited group may rescue an empty exact match.
+            if (
+                not sel.items
+                and eligible_clauses
+                and any(vid == doc.source.version_id for vid, _ in eligible_clauses)
+            ):
+                possible = select(doc, focus, areas, question=question)
+                if len(possible.items) == 1:
+                    item = possible.items[0]
+                    whole = (item.body.pos, *(u.pos for u in item.details))
+                    if (doc.source.version_id, whole) in eligible_clauses:
+                        sel = possible
         if sel.excluded:
             excluded[doc.source.version_id, sel.excluded.pos] = f"X{len(excluded) + 1}"
         identity = cite(doc, sel.identity.pos) if sel.identity else None

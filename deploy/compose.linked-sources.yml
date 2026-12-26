@@ -1,0 +1,5 @@
+# Explicit opt-in for the preceding answer's checked source passages. API only.
+services:
+  api:
+    environment:
+      CW_READING_LINKED_FOLLOWUPS_ENABLED: "true"

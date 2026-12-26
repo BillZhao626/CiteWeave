@@ -45,6 +45,9 @@
   align-items: start;
   row-gap: 6px;
 }
+.rd-headings label:has(input:disabled) {
+  cursor: default;
+}
 .rd-headings label:has(input:checked) {
   background: color-mix(in srgb, var(--rd-tint) 38%, var(--rd-paper));
 }

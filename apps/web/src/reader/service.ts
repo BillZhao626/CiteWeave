@@ -73,6 +73,20 @@ export const threadKey = (kb: string, id: string | undefined) =>
 export const turnKey = (kb: string, id: string) =>
   ["reader", kb, "turn", id] as const;
 
+export async function latestReading(signal: AbortSignal) {
+  return unwrap(await api.GET("/v1/reading-resume", { signal }));
+}
+
+export async function recentInLibrary(kb_id: string, signal: AbortSignal) {
+  const entries = unwrap(
+    await api.GET(path, {
+      params: { path: { kb_id }, query: { limit: 1 } },
+      signal,
+    }),
+  );
+  return entries[0] ?? null;
+}
+
 export async function recents(kb_id: string, thread_id?: string) {
   return unwrap(
     await api.GET(path, {
@@ -195,10 +209,15 @@ export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
     ? subset
     : choice?.version_id
       ? [choice.version_id]
-      : choice?.state === "unclear"
+      : choice?.state === "unclear" || choice?.state === "missing_reference"
         ? []
         : request.version_ids;
   if (
+    (choice?.state === "missing_reference" &&
+      (request.version_ids.length !== 1 ||
+        reading.focus.purpose !== "clarify" ||
+        reading.claims.length > 0 ||
+        choice.turn_id !== reading.id)) ||
     (subset.length > 0 &&
       (subset.length < 2 ||
         !!choice?.version_id ||
@@ -220,6 +239,42 @@ export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
       ["continued", "named"].includes(choice?.state ?? "")
   )
     throw new Error("reading_identity_invalid");
+  if (reading.focus?.target === "originals") {
+    if (
+      !request.expected_head ||
+      reading.focus.turn_id !== request.expected_head ||
+      !documents.length ||
+      documents.length !== reading.claims.length ||
+      documents.some((d, i) => {
+        const p = d.points[0],
+          c = reading.claims[i];
+        if (
+          !p ||
+          d.points.length !== 1 ||
+          !c ||
+          !p.labels.length ||
+          !c.quotes.length
+        )
+          return true;
+        const expected = p.labels.slice(-1 - p.continuation.length);
+        return (
+          expected.length !== c.quotes.length ||
+          expected.some((k, j) => k !== c.quotes[j]) ||
+          ![
+            ...p.labels,
+            ...(d.source.identity ? [d.source.identity] : []),
+          ].every((k) => c.labels.includes(k)) ||
+          c.labels.some(
+            (k) =>
+              !reading.references.some(
+                (r) => r.label === k && r.version_id === d.source.version_id,
+              ),
+          )
+        );
+      })
+    )
+      throw new Error("reading_identity_invalid");
+  }
   const order = reading.record_order;
   if (order) {
     const identities = documents.map((d) => d.source.identity);

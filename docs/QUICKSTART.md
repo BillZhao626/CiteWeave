@@ -83,6 +83,8 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 .\scripts\m1.ps1 -ReaderCpu -MeetingDesk
 ```
 
+需要按上一答的引用追问原文时，可在启动和后续管理命令中另加 `-LinkedSources`。例如安装完毕后执行 `.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -LinkedSources`。这个可选项只在 API 打开 [上一答原文核对](adr/0340-previous-answer-originals.md)。普通分组与保存功能不需此参数。关闭后保留兼容的客户端和读取服务。
+
 切换模式前先等任务结束，用当前模式的停止命令关闭服务。两种模式共用数据与端口，不要并行启动。切回完整工作台前按下节安装需要的完整模型。CPU 导读会保留已提交的阅读记录，关闭生成问答、Agent 和新评测执行。已排队的评测需由完整模式的工作进程处理。
 
 在 Windows 上已核对固定 CPU wheel、最小模型文件集、真实入库、六轮跨文件试读、五轮日常纪要回查、失败恢复和 Compose 配置。该试验复用了同版本的其他依赖。首次从空机联网安装全部依赖和在其他硬件上的耗时仍待验证。参见[实现边界](adr/0316-cpu-document-reader.md)。

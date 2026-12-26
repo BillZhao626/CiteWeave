@@ -743,6 +743,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reading-resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reading Resume
+         * @description Find the newest saved head without loading any request, answer, or source text.
+         */
+        get: operations["reading_resume_v1_reading_resume_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reading-examples": {
         parameters: {
             query?: never;
@@ -756,6 +776,24 @@ export interface paths {
          */
         get: operations["reading_examples_v1_reading_examples_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/{thread_id}/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Group */
+        get: operations["saved_group_v1_knowledge_bases__kb_id__readings__thread_id__group_get"];
+        /** Change Group */
+        put: operations["change_group_v1_knowledge_bases__kb_id__readings__thread_id__group_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2895,6 +2933,18 @@ export interface components {
             /** Version Id */
             version_id: string | null;
         };
+        /** GroupChange */
+        GroupChange: {
+            /** Checks */
+            checks: components["schemas"]["HeaderCheck"][];
+            /**
+             * Expected Head
+             * Format: uuid
+             */
+            expected_head: string;
+            /** Expected Revision */
+            expected_revision: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -4540,9 +4590,32 @@ export interface components {
              */
             facets: components["schemas"]["SearchFacet"][];
             /** Target */
-            target?: ("passage" | "clock" | "duration" | "people" | "money" | "ratio" | "study" | "table" | "recap" | "assignments" | "deadline" | "agenda" | "proceedings" | "adoption" | "submissions") | null;
+            target?: ("passage" | "clock" | "duration" | "people" | "money" | "ratio" | "study" | "table" | "recap" | "assignments" | "deadline" | "agenda" | "proceedings" | "adoption" | "submissions" | "originals") | null;
             /** Category */
             category?: ("decision" | "proposal" | "open" | "unapproved") | null;
+        };
+        /**
+         * ReadingLink
+         * @description Workspace navigation only. A link never authorizes opening or continuing a turn.
+         */
+        ReadingLink: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /** Library */
+            library: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** ReadingScope */
         ReadingScope: {
@@ -4903,6 +4976,18 @@ export interface components {
              */
             semantic_certification: "NOT_CERTIFIED";
         };
+        /** SavedGroup */
+        SavedGroup: {
+            /**
+             * Thread Id
+             * Format: uuid
+             */
+            thread_id: string;
+            /** Revision */
+            revision: string | null;
+            /** Checks */
+            checks: components["schemas"]["HeaderCheck"][] | null;
+        };
         /** ScheduleAnswer */
         ScheduleAnswer: {
             /**
@@ -5096,7 +5181,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "named" | "continued" | "all" | "unclear";
+            state: "named" | "continued" | "all" | "unclear" | "missing_reference";
             /** Record Number */
             record_number?: number | null;
             /**
@@ -7226,6 +7311,26 @@ export interface operations {
             };
         };
     };
+    reading_resume_v1_reading_resume_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingLink"] | null;
+                };
+            };
+        };
+    };
     reading_examples_v1_reading_examples_get: {
         parameters: {
             query?: {
@@ -7244,6 +7349,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadingExample"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_group_v1_knowledge_bases__kb_id__readings__thread_id__group_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedGroup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_group_v1_knowledge_bases__kb_id__readings__thread_id__group_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedGroup"];
                 };
             };
             /** @description Validation Error */

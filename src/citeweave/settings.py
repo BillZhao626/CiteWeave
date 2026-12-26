@@ -100,6 +100,9 @@ class Settings(BaseSettings):
     conversation_unpublished_review: bool = False
     # Opt in only for source-bound annotations prepared by the local operator.
     reading_notes_enabled: bool = False
+    reading_linked_followups_enabled: bool = False
+    # Trusted deployment pins for verified Word layout metadata, never user input.
+    reading_docx_layouts: dict[str, str] = Field(default_factory=dict, max_length=8)
     reading_schedules_enabled: bool = True
     reading_meetings_enabled: bool = True
     reading_recorded_agenda_enabled: bool = False

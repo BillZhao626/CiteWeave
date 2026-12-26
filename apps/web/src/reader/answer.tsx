@@ -365,7 +365,9 @@ export function Answer({
             <CircleCheck size={14} />
             已保存
           </span>
-          {choice?.state === "unclear" ? (
+          {choice?.state === "missing_reference" ? (
+            <span>未沿用引文 · 下一问仍读所选文件</span>
+          ) : choice?.state === "unclear" ? (
             <span>尚未读取正文</span>
           ) : choice?.group?.length ? (
             <span className="rd-file-filter">
@@ -394,6 +396,15 @@ export function Answer({
               {choice?.state === "all" ? "已恢复全部 " : ""}
               {b.documents.length} 份资料
             </span>
+          )}
+          {choice?.state === "missing_reference" && b.request.expected_head && (
+            <button
+              type="button"
+              className="rd-trace"
+              onClick={() => jump(b.request.expected_head!)}
+            >
+              查看上一答 <ArrowUpRight size={12} />
+            </button>
           )}
           {choice?.repeated && b.request.expected_head && (
             <button
@@ -634,19 +645,49 @@ export function Answer({
                       {excerpt.get(heading)}
                     </span>
                   )}
-                  {c.quotes.map((k) => (
-                    <span key={k} className="rd-lead-excerpt">
-                      <Printed
-                        text={excerpt.get(k) ?? ""}
-                        target={q.target}
-                        marks={
-                          q.amount_terms?.length
-                            ? c.marks.filter((m) => m.label === k)
-                            : undefined
-                        }
-                      />
-                    </span>
-                  ))}{" "}
+                  {c.quotes.map((k) => {
+                    if (q.target === "originals") {
+                      const ref = b.references.find((r) => r.label === k);
+                      const point = b.documents[i]?.points[0];
+                      const first = k === c.quotes[0];
+                      return (
+                        <button
+                          type="button"
+                          className="rd-quote-link"
+                          key={k}
+                          aria-label={`核对上轮原文 ${k} · ${ref?.location}`}
+                          onClick={() =>
+                            setTarget({ label: k, group: c.labels })
+                          }
+                        >
+                          <span className="rd-quote-position">
+                            <b>{k}</b>
+                            {ref?.location}
+                            {first && point?.marker && (
+                              <span>Word 自动编号</span>
+                            )}
+                            <ArrowUpRight size={13} />
+                          </span>
+                          <span className="rd-quote-body">
+                            {excerpt.get(k)}
+                          </span>
+                        </button>
+                      );
+                    }
+                    return (
+                      <span key={k} className="rd-lead-excerpt">
+                        <Printed
+                          text={excerpt.get(k) ?? ""}
+                          target={q.target}
+                          marks={
+                            q.amount_terms?.length
+                              ? c.marks.filter((m) => m.label === k)
+                              : undefined
+                          }
+                        />
+                      </span>
+                    );
+                  })}{" "}
                   <button
                     className="rd-multi"
                     title="逐处核查原文"

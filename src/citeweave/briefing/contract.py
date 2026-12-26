@@ -35,6 +35,7 @@ Passage = Literal[
     "proceedings",
     "adoption",
     "submissions",
+    "originals",
 ]
 
 
@@ -391,7 +392,7 @@ class ComparedSection(Fixed):
 
 
 class SourceChoice(Fixed):
-    state: Literal["named", "continued", "all", "unclear"]
+    state: Literal["named", "continued", "all", "unclear", "missing_reference"]
     record_number: int | None = Field(default=None, ge=1, le=9999)
     group: tuple[UUID, ...] = Field(default=(), max_length=4)
     task: str | None = Field(default=None, min_length=1, max_length=1200)
@@ -431,7 +432,7 @@ class SourceChoice(Fixed):
             if self.version_id not in ids:
                 raise ValueError("reading_choice_out_of_bounds")
             return (self.version_id,)
-        return () if self.state == "unclear" else ids
+        return () if self.state in {"unclear", "missing_reference"} else ids
 
 
 class RecordOrder(Fixed):
@@ -527,10 +528,11 @@ class Reading(Fixed):
             c = self.choice
             if (
                 (c.turn_id != self.id) != (c.state == "continued")
+                or (c.state == "missing_reference" and len(self.request.version_ids) != 1)
                 or (c.group and any(d.source.kind != "VENDOR_CONTRIBUTION" for d in self.documents))
                 or ((c.state == "continued" or c.repeated) and self.request.expected_head is None)
                 or (
-                    c.state == "unclear"
+                    c.state in {"unclear", "missing_reference"}
                     and (
                         self.focus.purpose != "clarify" or self.focus.terms or self.claims or self.references
                     )
@@ -540,7 +542,7 @@ class Reading(Fixed):
         if bool(self.focus.facets) != (self.focus.target == "submissions") or any(
             p.marker
             and (
-                self.focus.target != "submissions"
+                self.focus.target not in {"submissions", "originals"}
                 or p.category not in ("proposal", "observation")
                 or d.source.format != "DOCX"
                 or d.source.kind != "VENDOR_CONTRIBUTION"
@@ -878,6 +880,15 @@ class ReadReceipt(Fixed):
     """A read-only observation. Null does not rule out an in-flight commit."""
 
     result: ReadResult | None
+
+
+class ReadingLink(Fixed):
+    """Workspace navigation only. A link never authorizes opening or continuing a turn."""
+
+    id: UUID
+    kb_id: UUID
+    library: str
+    created_at: datetime
 
 
 class ReadHistory(Fixed):

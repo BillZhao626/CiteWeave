@@ -2289,6 +2289,41 @@
 .rd-claims[data-reading="pair"] p + p .rd-actor {
   color: var(--rd-tag);
 }
+.rd-quote-link {
+  width: 100%;
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  margin: 10px 0;
+  padding: 9px 4px 8px 12px;
+  border-left: 2px solid var(--cw-border);
+  text-align: left;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.rd-quote-link:hover,
+.rd-quote-link:focus-visible {
+  background: var(--rd-tint);
+  border-color: var(--rd-ink);
+}
+.rd-quote-position {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--cw-muted);
+}
+.rd-quote-position b {
+  color: var(--rd-ink);
+  font-variant-numeric: tabular-nums;
+}
+.rd-quote-body {
+  white-space: pre-wrap;
+  tab-size: 2;
+}
 .rd-snippet-section {
   display: inline-block;
   margin-left: 0.75em;

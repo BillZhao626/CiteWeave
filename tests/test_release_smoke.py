@@ -103,6 +103,17 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
         CW_READING_PROCEEDINGS_ENABLED="true", CW_READING_PROPOSALS_ENABLED="true"
     )
     smoke.ensure_reader_profile(original, profile)
+    with pytest.raises(RuntimeError, match="unexpected reader"):
+        smoke.ensure_reader_profile(original, profile, linked=True)
+    linked = json.loads(json.dumps(profile))
+    flag = "CW_READING_LINKED_FOLLOWUPS_ENABLED"
+    linked["services"]["api"]["environment"][flag] = "true"
+    smoke.ensure_reader_profile(original, linked, linked=True)
+    with pytest.raises(RuntimeError, match="unexpected reader"):
+        smoke.ensure_reader_profile(original, linked)
+    linked["services"]["m1-worker"]["environment"][flag] = "true"
+    with pytest.raises(RuntimeError, match="unexpected reader"):
+        smoke.ensure_reader_profile(original, linked, linked=True)
     assert "CW_READER_ONLY" not in original["services"]["api"]["environment"]
     profile["services"]["api"]["ports"] = [{"published": 8000}]
     with pytest.raises(RuntimeError, match="unexpected reader"):

@@ -58,6 +58,48 @@ export function headerChecks(
   return items.length ? { header_checks: items } : {};
 }
 
+// ReadResult.documents lists evidence actually used after resolving an object.
+// The signed-off selection may be wider. Only a continuation with the exact
+// ordered version list can reuse its opening proofs. No new role is inferred.
+export function continuationChecks(
+  ids: string[],
+  versions: Version[],
+  prior?: ReadRequest,
+): Pick<ReadRequest, "header_checks"> {
+  const picked = headerChecks(ids, versions);
+  const checks = prior?.header_checks;
+  if (
+    !prior ||
+    !checks?.length ||
+    prior.version_ids.length !== ids.length ||
+    !prior.version_ids.every((id, i) => id === ids[i]) ||
+    new Set(ids).size !== ids.length
+  )
+    return picked;
+  const known = ids.filter((id) => checks.some((c) => c.version_id === id));
+  if (
+    known.length !== checks.length ||
+    !checks.every(
+      (c, i) =>
+        known[i] === c.version_id &&
+        versions.some((v) => v.id === c.version_id && canInspect(v)),
+    ) ||
+    picked.header_checks?.some(
+      (p) =>
+        !checks.some(
+          (c) => c.version_id === p.version_id && c.digest === p.digest,
+        ),
+    )
+  )
+    return picked;
+  return {
+    header_checks: checks.map(({ version_id, digest }) => ({
+      version_id,
+      digest,
+    })),
+  };
+}
+
 export function headerIdentity(req: ReadRequest) {
   return (req.header_checks ?? [])
     .map((c) => c.version_id + "=" + c.digest)

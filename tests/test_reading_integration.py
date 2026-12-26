@@ -115,6 +115,42 @@ def test_http_isolation_reopen_and_conflicting_request(workspace):
         assert reopened.get(item).json() == data
 
 
+def test_resume_returns_only_an_authorized_head_not_newest_library_or_full_history(workspace):
+    ws, kb, path, first, _ = workspace
+    resume = "/v1/reading-resume"
+    with client(ws) as c:
+        base = submit(c, path, dict(question="哪些还没有决定？", version_ids=[first])).json()["reading"]
+        child = submit(
+            c,
+            path,
+            dict(
+                question="原文在哪里？", version_ids=[first], thread_id=base["id"], expected_head=base["id"]
+            ),
+        ).json()["reading"]
+        newer, _ = catalog.create_kb(
+            ws, schemas.KnowledgeBaseCreate(name="A deliberately newer empty library"), "resume-empty"
+        )
+        assert newer.id != kb
+        before = read_count(ws)
+        response = c.get(resume)
+        assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+        assert response.json() == {
+            "kb_id": str(kb),
+            "id": child["id"],
+            "library": "Synthetic city policy",
+            "created_at": child["created_at"],
+        }
+        # Looking at another answer cannot change the latest committed head.
+        assert c.get(path + "/" + base["id"]).status_code == 200
+        assert c.get(resume).json() == response.json()
+        assert read_count(ws) == before
+    with client(uuid4()) as outside:
+        assert outside.get(resume).json() is None
+        assert outside.get(path + "/" + child["id"]).status_code == 404
+    with TestClient(create_app(TOKEN, ws)) as guest:
+        assert guest.get(resume).status_code == 401
+
+
 def test_only_one_head_and_one_effective_commit(workspace):
     ws, kb, url, first, _ = workspace
     body = dict(question="总结一下", version_ids=[first])
@@ -1261,3 +1297,245 @@ def test_checked_openings_are_local_to_selected_versions_and_reverified_at_commi
         assert other.post(turn + "/find", json={"query": "收货"}).status_code == 200
         assert other.post(turn + "/find", json={"query": "收货", "version_id": ids[0]}).status_code == 404
         assert read_count(ws) == 1 and metadata() == prior
+
+
+def test_saved_group_is_separate_from_answers_and_forgetting_fences_late_saves(agenda_workspace, monkeypatch):
+    from uuid import UUID
+
+    from citeweave.briefing import header_sources
+    from citeweave.domain import ReadingGroupRow
+
+    ws, kb, url = agenda_workspace
+    ids = []
+    for n, title in enumerate(("湖边社区第1次会议报告草案", "湖边社区第2次会议报告草案")):
+        lines = (title, f"会议决定：巡检间隔为 {10 + n} 天。", "待定：试点范围待讨论。")
+        raw = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in lines)))
+        up = catalog.upload(ws, kb, raw, "minutes.docx", "original", f"meeting{n}", None, "docx-structure-v2")
+        run_ingestion(str(up.job.id))
+        ids.append(str(up.version.id))
+    monkeypatch.setattr(settings(), "reading_proceedings_enabled", True)
+    monkeypatch.setattr(settings(), "reading_proposals_enabled", True)
+    with client(ws) as c, client(uuid4()) as foreign:
+        cards = c.post(url + "/headings", json={"version_ids": ids}).json()
+        assert len(cards) == 2 and [row["version_id"] for row in cards] == ids
+        checks = [{k: row[k] for k in ("version_id", "digest")} for row in cards]
+        body = {"question": "这次会议定了什么？", "version_ids": ids[1:], "header_checks": checks[1:]}
+        key = str(uuid4())
+        data = submit(c, url, body, key).json()
+        root = data["reading"]["id"]
+        other = submit(c, url, body).json()["reading"]["id"]
+        path = f"{url}/{root}/group"
+        clean = {"thread_id": root, "revision": None, "checks": []}
+        update = {"expected_head": root, "expected_revision": None, "checks": checks}
+        assert foreign.get(path).status_code in (403, 404)
+        assert foreign.put(path, json=update).status_code in (403, 404)
+        assert c.get(path).json() == clean
+        assert c.put(path, json={**update, "expected_head": other}).status_code == 409
+        for wrong, code in [
+            (checks * 2, 422),
+            (checks * 3, 422),
+            ([{**checks[0], "kind": "MEETING_RECORD"}], 422),
+            ([{**checks[0], "digest": checks[1]["digest"]}], 409),
+            ([{**checks[0], "version_id": str(uuid4())}], 404),
+        ]:
+            assert c.put(path, json={**update, "checks": wrong}).status_code == code
+        with monkeypatch.context() as patch:
+            original = header_sources.inspect_header
+            calls = []
+
+            def inspect(doc):
+                calls.append(True)
+                if len(calls) > 2:
+                    return None
+                return original(doc)
+
+            patch.setattr(header_sources, "inspect_header", inspect)
+            assert c.put(path, json=update).status_code == 409
+        assert c.get(path).json() == clean
+        first = c.put(path, json=update)
+        assert first.status_code == 200 and first.headers["cache-control"] == "no-store"
+        saved = first.json()
+        assert saved["revision"] and saved["checks"] == checks
+        assert c.put(path, json=update).json() == saved
+        assert c.get(path).json() == saved
+        assert c.get(path).headers["cache-control"] == "no-store"
+        assert c.get(f"{url}/{other}/group").json() == {**clean, "thread_id": other}
+        assert read_count(ws) == 2 and c.get(f"{url}/{root}").json() == data
+        assert submit(c, url, body, key).json() == data
+        assert c.post(f"{url}/{root}/find", json={"version_id": ids[0], "query": "巡检"}).status_code == 404
+        next_turn = submit(c, url, {**body, "thread_id": root, "expected_head": root}).json()["reading"]
+        assert next_turn["request"]["version_ids"] == ids[1:]
+        retry = {**update, "expected_revision": saved["revision"], "checks": []}
+        assert c.put(path, json=retry).status_code == 409
+        assert c.get(f"{url}/{next_turn['id']}/group").status_code == 409
+        latest = {**retry, "expected_head": next_turn["id"]}
+        # A missing member must not turn a saved pair into a different single.
+        with transaction() as db:
+            missing = db.get(VersionRow, UUID(ids[0]))
+            missing.status = "FAILED_FINAL"
+        unavailable = c.get(path).json()
+        assert unavailable == {**saved, "checks": None}
+        assert c.get(f"{url}/{root}").json() == data
+        gone = c.put(path, json=latest).json()
+        assert gone["revision"] != saved["revision"] and gone["checks"] == []
+        assert c.put(path, json=latest).json() == gone
+        with transaction() as db:
+            db.get(VersionRow, UUID(ids[0])).status = "READY"
+        assert c.put(path, json={**update, "expected_head": next_turn["id"]}).status_code == 409
+        assert c.get(path).json() == gone
+        assert read_count(ws) == 3
+        with transaction() as db:
+            row = db.get(ReadingGroupRow, UUID(root))
+            assert row.payload == {"checks": []}
+            assert not (db.get(VersionRow, UUID(ids[0])).source_metadata or {}).get("publisher")
+        monkeypatch.setattr(settings(), "reading_proposals_enabled", False)
+        assert c.get(path).status_code == 409
+        assert c.put(path, json=latest).status_code == 409
+        assert c.get(f"{url}/{root}").json() == data
+
+
+def test_pinned_local_word_layout_keeps_publication_and_access_checks(workspace, monkeypatch):
+    from uuid import UUID
+
+    from citeweave.briefing import sources, word_layout
+
+    ws, kb, url, first, second = workspace
+    ids = (UUID(first), UUID(second))
+    before = read_count(ws)
+    req = dict(question="哪些已经明确，哪些还在讨论？", version_ids=[first, second])
+    monkeypatch.setattr(settings(), "workspace_id", uuid4())
+    with pytest.raises(HTTPException):
+        word_layout.prepare(kb, ids)
+    monkeypatch.setattr(settings(), "workspace_id", ws)
+    pins = word_layout.prepare(kb, ids)
+    assert len(pins) == 2 and read_count(ws) == before
+    monkeypatch.setattr(settings(), "reading_docx_layouts", pins)
+    with transaction() as db:
+        bound = sources.bindings(db, ws, kb, ids)
+        targets = [sources.project(db, b) for b in bound]
+    real = sources._assemble
+    missed = []
+
+    def count(db, b, *args, **kw):
+        missed.append(b.stamp)
+        return real(db, b, *args, **kw)
+
+    monkeypatch.setattr(sources, "_assemble", count)
+    with transaction() as db:
+        assert [sources.project(db, b, sources.ProjectionCache()) for b in bound] == targets
+    with client(uuid4()) as foreign:
+        assert submit(foreign, url, req).status_code in (403, 404)
+    with client(ws) as c:
+        resp = submit(c, url, req, "layout-once")
+        assert resp.status_code == 200
+        val = resp.json()
+        assert submit(c, url, req, "layout-once").json() == val
+        reading = val["reading"]
+        assert [item["source"]["version_id"] for item in reading["documents"]] == [first, second]
+        assert reading["references"] and all(x["text"] for x in val["excerpts"])
+    with client(ws) as reopened:
+        path = url + "/" + reading["id"]
+        assert reopened.get(path).json() == val
+        ref = reading["references"][0]
+        view = reopened.get(path + "/references/" + ref["label"])
+        assert view.status_code == 200 and view.json()["reference"] == ref
+    assert not missed and read_count(ws) == before + 1
+    # A plausible-looking layout from the adjacent version never supplies units.
+    monkeypatch.setattr(settings(), "reading_docx_layouts", {bound[0].stamp: pins[bound[1].stamp]})
+    with transaction() as db:
+        assert sources.project(db, bound[0], sources.ProjectionCache()) == targets[0]
+    assert missed == [bound[0].stamp]
+    monkeypatch.setattr(settings(), "reading_docx_layouts", pins)
+    monkeypatch.setattr(word_layout, "_signature", lambda *_: "new-node-signature")
+    with transaction() as db:
+        assert sources.project(db, bound[1], sources.ProjectionCache()) == targets[1]
+    assert missed == [b.stamp for b in bound]
+
+
+def test_source_question_reopens_only_the_chosen_published_body_and_checked_chain(workspace, monkeypatch):
+    ws, _, url, first, second = workspace
+    monkeypatch.setattr(settings(), "reading_linked_followups_enabled", True)
+
+    def next_input(b, question, versions=(first, second)):
+        return dict(
+            question=question, version_ids=list(versions), thread_id=b["thread_id"], expected_head=b["id"]
+        )
+
+    with client(ws) as c:
+        initial = dict(question="哪些已经明确，哪些还在讨论？", version_ids=[first, second])
+        a = submit(c, url, initial).json()
+        head = a["reading"]
+        point = next(p for p in head["documents"][1]["points"] if p["category"] == "decision")
+        label = point["continuation"][0]
+        data = next_input(head, label + " 的原文呢？")
+        key = str(uuid4())
+        response = submit(c, url, data, key)
+        assert response.status_code == 200
+        saved = response.json()
+        quoted = saved["reading"]
+        assert quoted["focus"]["target"] == "originals"
+        assert quoted["focus"]["turn_id"] == head["id"]
+        assert quoted["choice"]["version_id"] == second
+        assert [d["source"]["version_id"] for d in quoted["documents"]] == [second]
+        assert all(ref in head["references"] and ref["version_id"] == second for ref in quoted["references"])
+        assert all(excerpt in a["excerpts"] for excerpt in saved["excerpts"])
+        assert quoted["claims"][0]["quotes"] == point["labels"][-len(point["continuation"]) - 1 :]
+        assert any("8 days" in x["text"] for x in saved["excerpts"])
+        assert "7 days" not in str(saved["excerpts"])
+        turn = url + "/" + quoted["id"]
+        assert c.get(turn).json() == saved
+        assert submit(c, url, data, key).json() == saved
+        assert submit(c, url, next_input(head, "原文怎么说的？")).status_code == 409
+        with client(uuid4()) as other:
+            assert other.get(turn).status_code in (403, 404)
+            assert other.get(turn + "/references/" + label).status_code in (403, 404)
+        swapped = submit(c, url, next_input(quoted, "原文怎么说的？", (second, first))).json()["reading"]
+        assert swapped["choice"]["state"] == "unclear"
+        assert not swapped["documents"] and not swapped["references"]
+        again = submit(c, url, next_input(swapped, "原文怎么说的？", (second, first))).json()["reading"]
+        assert not again["claims"] and not again["references"]
+        ambiguous = submit(
+            c, url, next_input(submit(c, url, initial).json()["reading"], "原文怎么说的？")
+        ).json()["reading"]
+        assert ambiguous["focus"]["purpose"] == "clarify"
+        assert not ambiguous["documents"] and not ambiguous["references"]
+        missing = submit(c, url, next_input(ambiguous, "E601 的原文呢？")).json()["reading"]
+        assert missing["focus"]["purpose"] == "clarify" and not missing["references"]
+        assert "E601" in missing["guidance"]
+        monkeypatch.setattr(settings(), "reading_linked_followups_enabled", False)
+        assert c.get(turn).json() == saved
+        assert submit(c, url, data, key).json() == saved
+
+
+def test_failed_link_must_not_turn_one_selected_version_into_an_ambiguous_file(workspace, monkeypatch):
+    ws, _, url, first, second = workspace
+    monkeypatch.setattr(settings(), "reading_linked_followups_enabled", True)
+    with client(ws) as c:
+
+        def ask(q, ids, previous=None):
+            body = dict(question=q, version_ids=ids)
+            if previous:
+                body.update(expected_head=previous["id"], thread_id=previous["thread_id"])
+            reply = submit(c, url, body)
+            assert reply.status_code == 200
+            return reply.json()["reading"]
+
+        first_answer = ask("哪些已经明确？", [first])
+        unlinked = ask("上面那句话的出处呢？", [second], first_answer)
+        assert unlinked["choice"]["state"] == "missing_reference"
+        assert not unlinked["documents"] and not unlinked["references"] and not unlinked["claims"]
+        assert "改变" in unlinked["guidance"]
+        renewed = ask("查找“passes”", [second], unlinked)
+        assert not renewed["choice"] and renewed["claims"]
+        assert all(ref["version_id"] == second for ref in renewed["references"])
+        assert c.get(url + "/" + unlinked["id"]).json()["reading"] == unlinked
+        wrong_file = ask("只看 B，查找“passes”", [first])
+        assert wrong_file["choice"]["state"] == "unclear"
+        uncertain = ask("原文呢？", [first], wrong_file)
+        assert uncertain["choice"]["state"] == "unclear"
+        assert not ask("查找“passes”", [first], uncertain)["references"]
+        many = ask("可以看一下原文吗？", [first, second], renewed)
+        assert many["choice"]["state"] == "unclear"
+        assert not ask("查找“passes”", [first, second], many)["references"]
+        monkeypatch.setattr(settings(), "reading_linked_followups_enabled", False)
+        assert c.get(url + "/" + unlinked["id"]).json()["reading"] == unlinked

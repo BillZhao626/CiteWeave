@@ -241,3 +241,92 @@ describe("verification of a successful response", () => {
     }
   });
 });
+
+describe("reopening the previous answer's cited passages", () => {
+  it("carries a single checked selection after a failed citation without exposing evidence", () => {
+    function sample() {
+      return {
+        reading: {
+          ...answer,
+          request: { ...answer.request, version_ids: ["v"] },
+          choice: { state: "missing_reference", turn_id: "two" },
+          focus: { purpose: "clarify" },
+          documents: [],
+          references: [],
+          claims: [] as Array<{ labels: string[] }>,
+        },
+        excerpts: [],
+      };
+    }
+    const run = (x: ReturnType<typeof sample>) =>
+      readResult(x as unknown as Parameters<typeof readResult>[0]);
+    expect(run(sample()).reading.documents).toHaveLength(0);
+    const two = sample();
+    two.reading.request.version_ids.push("w");
+    expect(() => run(two)).toThrow("reading_identity_invalid");
+    const answerable = sample();
+    answerable.reading.focus.purpose = "find";
+    expect(() => run(answerable)).toThrow("reading_identity_invalid");
+    const leaked = sample();
+    leaked.reading.claims.push({ labels: ["E1"] });
+    expect(() => run(leaked)).toThrow("reading_identity_invalid");
+    const stale = sample();
+    stale.reading.choice.turn_id = "one";
+    expect(() => run(stale)).toThrow("reading_identity_invalid");
+  });
+  function wire() {
+    return {
+      reading: {
+        ...answer,
+        request: { ...answer.request, version_ids: ["a", "b"] },
+        choice: { state: "continued", version_id: "b" },
+        focus: { target: "originals", turn_id: "one" },
+        documents: [
+          {
+            found: [],
+            source: { version_id: "b", identity: "E3" },
+            points: [{ labels: ["E5", "E6", "E7"], continuation: ["E7"] }],
+          },
+        ],
+        claims: [{ labels: ["E3", "E5", "E6", "E7"], quotes: ["E6", "E7"] }],
+        references: ["E3", "E5", "E6", "E7"].map((label) => ({
+          label,
+          version_id: "b",
+        })),
+      },
+      excerpts: ["E3", "E5", "E6", "E7"].map((label) => ({
+        label,
+        text: label + " text",
+      })),
+    };
+  }
+  const read = (b: ReturnType<typeof wire>) =>
+    readResult(b as unknown as Parameters<typeof readResult>[0]);
+  it("uses the accepted head and keeps the lead and its continuation in order", () => {
+    expect(read(wire()).reading.claims[0].quotes).toEqual(["E6", "E7"]);
+    for (const change of [
+      (b: ReturnType<typeof wire>) => {
+        b.reading.focus.turn_id = "outdated";
+      },
+      (b: ReturnType<typeof wire>) => {
+        b.reading.claims[0].quotes.reverse();
+      },
+      (b: ReturnType<typeof wire>) => {
+        b.reading.claims[0].quotes.pop();
+      },
+      (b: ReturnType<typeof wire>) => {
+        b.reading.claims[0].labels.shift();
+      },
+      (b: ReturnType<typeof wire>) => {
+        b.reading.references[1].version_id = "a";
+      },
+      (b: ReturnType<typeof wire>) => {
+        b.reading.documents[0].points.length = 0;
+      },
+    ]) {
+      const b = wire();
+      change(b);
+      expect(() => read(b)).toThrow("reading_identity_invalid");
+    }
+  });
+});

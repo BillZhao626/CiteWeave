@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FileSearch, LoaderCircle, RotateCcw, X } from "lucide-react";
 import { inspectHeaders, type ReadingTag } from "./reading-headings";
 import { explain, type Version } from "./service";
+import { matchesGroup, type Check } from "./saved-group";
 import "./heading-picker.css";
 
 export function HeadingPicker({
@@ -10,10 +11,14 @@ export function HeadingPicker({
   files,
   close,
   confirm,
+  saved,
+  verify,
 }: {
   kb: string;
   files: Version[];
   close: () => void;
+  saved?: Check[];
+  verify?: () => Promise<boolean>;
   confirm: (tags: ReadingTag[], initialId?: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -36,6 +41,30 @@ export function HeadingPicker({
   const shown = probe.data ?? [];
   const active = shown.filter((row) => !omitted.includes(row.version_id));
   const reports = active.filter((r) => r.kind === "MEETING_RECORD").length;
+  const [verifying, setVerifying] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const mismatch = !!saved && probe.isSuccess && !matchesGroup(saved, shown);
+  const apply = async () => {
+    if (saved) {
+      if (
+        !verify ||
+        mismatch ||
+        verifying ||
+        changed ||
+        !matchesGroup(saved, active)
+      )
+        return;
+      setVerifying(true);
+      const ok = await verify();
+      setVerifying(false);
+      if (!ok) {
+        setChanged(true);
+        return;
+      }
+      if (!dialog.current?.open) return;
+    }
+    confirm(active, initialId || undefined);
+  };
   return (
     <dialog
       className="rd-pick rd-headings"
@@ -50,16 +79,20 @@ export function HeadingPicker({
         <header className="rd-section-head">
           <h2>
             <FileSearch size={20} />
-            按原文分组
+            {saved ? "核对已存分组" : "按原文分组"}
           </h2>
           <button className="rd-icon" onClick={close} aria-label="关闭原文分组">
             <X size={18} />
           </button>
         </header>
         <p className="rd-heading-note">
-          核对所选文件的开头。确认后可按报告或提案追问，资料库登记不变。
+          {saved
+            ? "重新检查保存时的原件版本、标题与署名。用回分组不会换掉已选资料，也不会发送问题。"
+            : "核对所选文件的开头。确认后可按报告或提案追问，资料库登记不变。"}
         </p>
-        {probe.isPending ? (
+        {mismatch || changed ? (
+          <p role="alert">已存分组或原文发生变化，未恢复。请关闭后重新核对。</p>
+        ) : probe.isPending ? (
           <p role="status">
             <LoaderCircle className="rd-spin" size={16} /> 正在读取标题与署名…
           </p>
@@ -90,6 +123,7 @@ export function HeadingPicker({
                     <label>
                       <input
                         type="checkbox"
+                        disabled={!!saved}
                         checked={!omitted.includes(file.id)}
                         onChange={(e) =>
                           omit(
@@ -98,7 +132,10 @@ export function HeadingPicker({
                               : [...omitted, file.id],
                           )
                         }
-                        aria-label={"采用分组 · " + file.filename}
+                        aria-label={
+                          (saved ? "已存分组 · " : "采用分组 · ") +
+                          file.filename
+                        }
                       />
                       <span className="rd-heading-file">
                         <strong>
@@ -125,7 +162,7 @@ export function HeadingPicker({
                 );
               })}
             </ul>
-            {files.length > 1 && !!active.length && (
+            {!saved && files.length > 1 && !!active.length && (
               <label className="rd-start-source">
                 <span>下一问先读</span>
                 <select
@@ -142,7 +179,10 @@ export function HeadingPicker({
               </label>
             )}
             <p className="rd-heading-note">
-              只用于当前导读。提案署名不能证明会议采纳。原件有误时可取消勾选。
+              {saved
+                ? "此处只读。如需调整，请取消，重新选择文件后点「按原文分组」。"
+                : "只用于当前导读。原件有误时可取消勾选。"}
+              提案署名不能证明会议采纳。
             </p>
           </>
         )}
@@ -157,10 +197,17 @@ export function HeadingPicker({
           </button>
           <button
             className="rd-confirm"
-            disabled={!active.length || !probe.isSuccess || probe.isFetching}
-            onClick={() => confirm(active, initialId || undefined)}
+            disabled={
+              !active.length ||
+              !probe.isSuccess ||
+              probe.isFetching ||
+              mismatch ||
+              changed ||
+              verifying
+            }
+            onClick={() => void apply()}
           >
-            确认分组
+            {verifying ? "核对中…" : saved ? "用回这组资料" : "确认分组"}
           </button>
         </footer>
       </div>

@@ -19,8 +19,11 @@ from citeweave.domain import ReadingNoteRow as NoteRow
 from citeweave.settings import settings
 
 from .clauses import SPLIT_VERSION, translate_request, translated
-from .contract import NotePipeline, Reading, ReadNote, ReadPoint, ReadResult
+from .contract import NotePipeline, Reading, ReadMethod, ReadNote, ReadPoint, ReadResult
 from .gloss import VERSION, request, targets
+from .record_notes import STAGE as LOG_STAGE
+from .record_notes import correction, guard_record, record_request, review_record
+from .record_parts import check_parts, checked_segments, part_request
 from .review import Review, assess, inspect_notes
 from .revise import REVISION, edit_request
 from .scoped import STAGE, inspected, scoped_request, strict
@@ -74,6 +77,7 @@ def source_key(workspace: UUID, b: Reading, p: ReadPoint) -> str:
     return content_hash(
         [
             "clause-1",
+            *([p.marker.model_dump(mode="json")] if p.marker else []),
             str(workspace),
             str(b.kb_id),
             str(source.version_id),
@@ -86,6 +90,10 @@ def source_key(workspace: UUID, b: Reading, p: ReadPoint) -> str:
             [r.model_dump(mode="json", include=set(_CLAUSE_1)) for r in refs],
         ]
     )
+
+
+def _record_key(original: str, p: ReadPoint) -> str:
+    return content_hash(["decision-log-1", original, p.record_role])
 
 
 def evaluate(
@@ -127,6 +135,9 @@ def install(
     repair: Receipt | None = None,
     *,
     parallel_target: str | None = None,
+    record_labels: tuple[str, ...] | None = None,
+    by_part: bool = False,
+    admit: tuple[str, ...] | None = None,
     scoped: bool = False,
     labels: tuple[str, ...] | None = None,
 ) -> dict[str, int]:
@@ -143,7 +154,69 @@ def install(
         base = _hydrate(db, workspace, _record(db, workspace, kb, turn))
         by_label = {r.label: r.version_id for r in base.reading.references}
         verified: tuple[tuple[Review, Receipt, NotePipeline], ...]
-        if parallel_target is not None:
+        if base.reading.focus.target == "proceedings":
+            require(
+                bool(record_labels)
+                and admit is not None
+                and parallel_target is None
+                and not scoped
+                and labels is None,
+                "reading_note_target",
+            )
+            if record_labels is None or admit is None:
+                raise ValueError("reading_log_selection")
+            items = tuple(p for p in targets(base) if p.target in record_labels)
+            require(
+                tuple(p.target for p in items) == record_labels and set(admit) <= set(record_labels),
+                "reading_note_target",
+            )
+            if by_part:
+                require(repair is None, "reading_field_repair")
+                reviewed = check_parts(base, items, first.completion(part_request(base, first.model, items)))
+            else:
+                reviewed = review_record(
+                    base, items, first.completion(record_request(base, first.model, items))
+                )
+            fixed: dict[str, Review] = {}
+            if repair:
+                require(
+                    first.model == repair.model and first.model_sha256 == repair.model_sha256,
+                    "reading_note_repair",
+                )
+                failed_rows = tuple(r for r in reviewed if r.issues)
+                replacement = repair.completion(correction(base, first.model, failed_rows))
+                fixed = {
+                    r.point.target: r
+                    for r in review_record(base, tuple(r.point for r in failed_rows), replacement)
+                }
+            verified = tuple(
+                (
+                    fixed.get(r.point.target, r),
+                    repair if repair and r.point.target in fixed else first,
+                    LOG_STAGE,
+                )
+                for r in reviewed
+                if r.point.target in admit
+            )
+            counts["skipped"] += len(reviewed) - len(verified)
+        elif base.reading.focus.target == "submissions":
+            require(
+                bool(labels)
+                and admit is not None
+                and scoped
+                and not record_labels
+                and not by_part
+                and not parallel_target
+                and set(admit) <= set(labels or ())
+                and len(admit) == len(set(admit)),
+                "reading_proposal_selection",
+            )
+            reviewed_items = evaluate(base, first, repair, scoped=True, labels=labels)
+            verified = tuple(item for item in reviewed_items if item[0].point.target in (admit or ()))
+            counts["skipped"] += len(reviewed_items) - len(verified)
+        elif record_labels is not None or admit is not None or by_part:
+            raise ValueError("reading_log_scope")
+        elif parallel_target is not None:
             matches = [p for d in base.reading.documents for p in d.points if p.target == parallel_target]
             require(
                 labels is None and not scoped and repair is None and len(matches) == 1, "reading_note_target"
@@ -153,12 +226,15 @@ def install(
             verified = ((translated(base, target, projected), first, SPLIT_VERSION),)
         else:
             verified = evaluate(base, first, repair, scoped=scoped, labels=labels)
+        hashes = {r.label: r.text_sha256 for r in base.reading.references}
         for review, receipt, stage in verified:
             if review.issues:
                 counts["skipped"] += 1
                 continue
             p = review.point
             binding = source_key(workspace, base.reading, p)
+            if stage == LOG_STAGE:
+                binding = _record_key(binding, p)
             note = ReadNote(
                 text=review.text,
                 model=receipt.model,
@@ -167,9 +243,14 @@ def install(
                 response_sha256=sha256(receipt.response).hexdigest(),
                 source_key=binding,
                 pipeline=stage,
+                methods=tuple(
+                    ReadMethod(text=line, text_sha256=hashes[p.continuation[i]])
+                    for i, line in enumerate(review.methods)
+                ),
             )
             prev = db.scalar(select(NoteRow).where(NoteRow.binding == binding))
-            payload = note.model_dump(mode="json")
+            # Retain the original JSON and digest on reimport of earlier receipts.
+            payload = note.model_dump(mode="json", exclude=set() if note.methods else {"methods"})
             digest = content_hash(payload)
             if prev:
                 require(prev.payload == payload and prev.digest == digest, "reading_note_conflict")
@@ -197,16 +278,17 @@ def annotated(db: Session, workspace: UUID, result: ReadResult) -> Reading:
     b = result.reading
     if not settings().reading_notes_enabled or not b.references:
         return b
-    keys = {p: source_key(workspace, b, p) for d in b.documents for p in d.points}
+    keys = {p: source_key(workspace, b, p) for d in b.documents for p in (*d.points, *d.agenda_examples)}
     if not keys:
         return b
+    local = {p: _record_key(key, p) for p, key in keys.items() if p.record_role}
     notes = {
         row.binding: row
         for row in db.scalars(
             select(NoteRow).where(
                 NoteRow.workspace_id == workspace,
                 NoteRow.kb_id == b.kb_id,
-                NoteRow.binding.in_(keys.values()),
+                NoteRow.binding.in_((*keys.values(), *local.values())),
             )
         )
     }
@@ -216,8 +298,9 @@ def annotated(db: Session, workspace: UUID, result: ReadResult) -> Reading:
     updated = []
     for d in b.documents:
         points = []
-        for p in d.points:
-            record = notes.get(keys[p])
+        for p in (*d.points, *d.agenda_examples):
+            log_scope = b.focus.target == "proceedings" or p in d.agenda_examples
+            record = notes.get(local.get(p, "")) or notes.get(keys[p])
             if record:
                 require(
                     record.version_id == d.source.version_id
@@ -226,10 +309,33 @@ def annotated(db: Session, workspace: UUID, result: ReadResult) -> Reading:
                 )
                 note = ReadNote.model_validate(record.payload)
                 require(
-                    note.source_key == keys[p] and not assess(p, text, note.text).issues,
+                    note.source_key
+                    == record.binding
+                    == (local.get(p) if note.pipeline == LOG_STAGE else keys[p])
+                    and (bool(note.methods) or not assess(p, text, note.text).issues),
                     "reading_note_invalid",
                 )
+                if note.methods:
+                    require(
+                        log_scope
+                        and not checked_segments(
+                            result, p, note.text, tuple(m.text for m in note.methods)
+                        ).issues,
+                        "reading_note_invalid",
+                    )
+                elif note.pipeline == LOG_STAGE:
+                    require(
+                        log_scope and not guard_record(p, text, note.text),
+                        "reading_note_invalid",
+                    )
                 p = p.model_copy(update={"note": note})
             points.append(p)
-        updated.append(d.model_copy(update={"points": tuple(points)}))
+        updated.append(
+            d.model_copy(
+                update={
+                    "points": tuple(points[: len(d.points)]),
+                    "agenda_examples": tuple(points[len(d.points) :]),
+                }
+            )
+        )
     return b.model_copy(update={"documents": tuple(updated)})

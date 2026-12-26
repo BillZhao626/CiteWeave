@@ -1,0 +1,119 @@
+.rd-scope-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 20px;
+  row-gap: 8px;
+  margin: -6px -7px 12px -10px;
+  padding: 11px 12px 13px;
+  background: var(--rd-tint);
+  border-radius: 10px;
+  color: var(--cw-text);
+  font-size: 13px;
+}
+.rd-scope-offer:focus {
+  outline: 2px solid var(--rd-ink);
+  outline-offset: 1px;
+}
+.rd-offer-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: baseline;
+}
+.rd-offer-copy span,
+.rd-scope-offer small {
+  color: var(--cw-muted);
+  font-size: 12px;
+}
+.rd-scope-offer ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 19px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  max-height: 22dvh;
+  overflow: auto;
+}
+.rd-scope-offer li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  max-width: 100%;
+  line-height: 1.48;
+}
+.rd-scope-offer li b {
+  font:
+    600 12px/1.5 ui-monospace,
+    monospace;
+  color: var(--rd-ink);
+}
+.rd-scope-offer li div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rd-scope-offer li span {
+  display: block;
+  font-weight: 600;
+}
+.rd-offer-choices {
+  grid-area: 1/2/3;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex-direction: column;
+}
+.rd-offer-choices .rd-confirm,
+.rd-offer-choices .rd-small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 13px;
+  gap: 4px;
+  min-height: 34px;
+  margin: 0;
+  border-radius: 8px;
+}
+.rd-offer-choices .rd-confirm {
+  background: var(--rd-ink);
+  color: var(--rd-paper);
+}
+.rd-offer-choices .rd-small {
+  background: var(--rd-paper);
+}
+@media (max-width: 740px) {
+  .rd-scope-offer {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .rd-scope-offer ol {
+    gap: 6px 12px;
+  }
+  .rd-scope-offer li div {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 6px;
+    align-items: baseline;
+  }
+  .rd-offer-choices {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .rd-offer-choices > button {
+    flex: auto;
+  }
+  .rd-offer-choices .rd-confirm,
+  .rd-offer-choices .rd-small {
+    min-height: 40px;
+  }
+  .rd-compose:has(.rd-scope-offer) {
+    overflow-y: auto;
+    max-height: calc(100dvh - var(--rd-head) - 117px);
+  }
+}

@@ -8,6 +8,7 @@ import secrets
 import subprocess
 import tempfile
 import time
+from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
@@ -23,6 +24,55 @@ def release_identity():
 
     version = DISPLAY_VERSION
     return head, version
+
+
+def ensure_reader_profile(default, reader):
+    """Only the documented environment switches may differ inside this namespace."""
+    expected = deepcopy(default)
+    for service in ("api", "m1-worker"):
+        expected["services"][service]["environment"]["CW_READER_ONLY"] = "true"
+    expected["services"]["api"]["environment"].update(
+        CW_READING_PROCEEDINGS_ENABLED="true", CW_READING_PROPOSALS_ENABLED="true"
+    )
+    if reader != expected:
+        raise RuntimeError("unexpected reader service configuration")
+
+
+# Executed inside the isolated API container. No credential travels in argv or a report.
+READER_PREVIEW = """
+import base64, hashlib, json, os, urllib.request, urllib.error
+http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+base = 'http://localhost:8000/v1/'
+def get(path):
+    request = urllib.request.Request(base + path)
+    request.add_header('Authorization', 'Bearer ' + os.environ['CW_ADMIN_TOKEN'])
+    with http.open(request, timeout=5) as reply:
+        return json.load(reply)
+try:
+    http.open(base+'reading-examples', timeout=5)
+except urllib.error.HTTPError as error:
+    assert error.code == 401
+else:
+    raise AssertionError('unauthenticated example access')
+caps = get('runtime-capabilities')
+assert caps['reader_only'] is True and caps['reading_headers'] is True
+assert caps['agent'] == caps['conversation'] == 'UNAVAILABLE'
+assert get('knowledge-bases') == []
+for suffix, count in [('', 2), ('?collection=project', 4)]:
+    originals = get('reading-examples'+suffix)
+    assert len(originals) == len({item['filename'] for item in originals}) == count
+    for item in originals:
+        content = base64.b64decode(item['content_base64'], validate=True)
+        assert hashlib.sha256(content).hexdigest() == item['source_sha256']
+assert get('knowledge-bases') == []
+"""
+
+READER_WORKER = """
+from citeweave.celery_app import app
+queues = app.control.inspect(timeout=3).active_queues()
+assert queues and len(queues) == 1
+assert [q['name'] for q in next(iter(queues.values()))] == ['cw-ingestion']
+"""
 
 
 def main(argv=None):
@@ -250,6 +300,36 @@ networks:
                         "empty-queue Celery worker ping",
                         "from citeweave.celery_app import app; "
                         "r=app.control.ping(timeout=3); assert len(r)==1 and list(r[0].values())==[{'ok':'pong'}]",
+                    )
+                    break
+                except RuntimeError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(1)
+            # Reuse the exact isolated services and image. Only the API and worker
+            # change modes. Validate the entire overlay before switching them.
+            reader = compose[:-2] + [
+                "-f",
+                str(ROOT / "deploy/compose.reader.yml"),
+                "-f",
+                str(ROOT / "deploy/compose.meetings.yml"),
+                *compose[-2:],
+            ]
+            reader_config = json.loads(run("reader profile", reader + ["config", "--format", "json"]))
+            ensure_reader_profile(config, reader_config)
+            check(
+                "reader startup",
+                reader + ["up", "-d", "--no-build", "--wait", "--wait-timeout", "120", "api", "m1-worker"],
+                180,
+            )
+            check(
+                "authenticated reader samples", reader + ["exec", "-T", "api", "python", "-c", READER_PREVIEW]
+            )
+            deadline = time.monotonic() + 30
+            while True:
+                try:
+                    check(
+                        "ingestion-only queue", reader + ["exec", "-T", "api", "python", "-c", READER_WORKER]
                     )
                     break
                 except RuntimeError:

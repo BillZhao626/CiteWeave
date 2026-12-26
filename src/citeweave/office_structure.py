@@ -1,9 +1,15 @@
-"""Native OOXML hierarchy and sidecars in the existing immutable structure contract."""
+"""Native document hierarchy and sidecars in the existing immutable structure contract."""
 
 import re
 from dataclasses import asdict
 
-from citeweave.document_profiles import canonical_blocks_hash, content_hash, native_office, validate_profile
+from citeweave.document_profiles import (
+    canonical_blocks_hash,
+    content_hash,
+    native_source,
+    native_text,
+    validate_profile,
+)
 from citeweave.evidence import EvidenceSpan
 from citeweave.office_parsing import OfficeResult, native_block_identity
 from citeweave.structure import _atom, identity
@@ -13,7 +19,7 @@ from citeweave.tokenization import TOKENIZERS
 def parse_office_structure(result: OfficeResult, profile):
     validate_profile(profile)
     if (
-        not native_office(profile)
+        not native_source(profile)
         or result.metadata["source_format"] != profile["source_format"]
         or result.metadata["revision"] != profile["parser_revision"]
     ):
@@ -60,7 +66,7 @@ def parse_office_structure(result: OfficeResult, profile):
             page_start=0,
             page_end=0,
             confidence="VERIFIED_RULE",
-            reasons=["native_ooxml_authored_structure"],
+            reasons=["native_source_lines"] if native_text(profile) else ["native_ooxml_authored_structure"],
             details=dict(
                 source_format=profile["source_format"],
                 native_locator=location,
@@ -160,7 +166,7 @@ def native_evidence_payload(version, artifact, root_details, chunk, workspace):
 
     validate_profile(version.profile)
     if (
-        not native_office(version.profile)
+        not native_source(version.profile)
         or artifact.state != "PUBLISHED"
         or artifact.version_id != version.id
         or artifact.profile != version.profile
@@ -197,7 +203,9 @@ def native_evidence_payload(version, artifact, root_details, chunk, workspace):
         and native_details["quote_source_unit_end"] == locator["source_unit_codepoint_length"]
     )
     native_details["representation_completeness_scope"] = (
-        "SUPPORTED_CANONICAL_FRAGMENT_ONLY_NOT_FORMULA_SEMANTIC_COMPLETENESS"
+        "LITERAL_UTF8_LINE"
+        if native_text(version.profile)
+        else "SUPPORTED_CANONICAL_FRAGMENT_ONLY_NOT_FORMULA_SEMANTIC_COMPLETENESS"
     )
     from citeweave.equation_source import PARSER_REVISION as EQUATION_REVISION
     from citeweave.omml_source import PARSER_REVISION, REPRESENTATION, validate_math_source

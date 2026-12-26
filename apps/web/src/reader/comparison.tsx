@@ -22,7 +22,7 @@ export function SectionComparison({
   const pairs = b.compared;
   const names = b.documents.map(
     (d) =>
-      d.source.filename.replace(/\.(?:docx|pdf)$/iu, "") +
+      d.source.filename.replace(/\.(?:docx|pdf|md|markdown|txt)$/iu, "") +
       " · v" +
       d.source.sequence,
   );

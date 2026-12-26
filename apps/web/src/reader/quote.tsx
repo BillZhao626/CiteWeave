@@ -1,3 +1,4 @@
+import { LiteralFile } from "./literal-file";
 import { PdfPage } from "../pdf-page";
 import { Printed } from "./printed";
 import { useEffect, useRef, useState } from "react";
@@ -226,7 +227,11 @@ function Compare({
   const same = (left: string[], right: string[]) =>
     left.length === right.length && left.every((k, i) => right[i] === k);
   const within = from.filter((k) => k !== doc.source.identity);
+  const preview = doc.agenda_examples?.find(
+    (p) => p.labels.includes(index.label) && same(p.labels, from),
+  );
   const point =
+    preview ??
     doc.points.find(
       (p) =>
         p.labels.includes(index.label) &&
@@ -241,6 +246,10 @@ function Compare({
         c.labels.includes(index.label) &&
         (!point || point.labels.every((k) => c.labels.includes(k))),
     );
+  const methodIndex = point?.continuation.indexOf(index.label) ?? -1;
+  const method = point?.note?.methods?.[methodIndex];
+  const option = claim?.options?.includes(index.label) && quote;
+  const finding = b.record_digest?.findings.find((x) => same(from, x.anchors));
   const derived = [
     b.calculation,
     ...(b.compared ?? []).map((p) => p.calculation),
@@ -262,16 +271,16 @@ function Compare({
     ? from.length === b.references.length && from.length > 4
       ? groupAt(doc.grid, index.label)
       : from
-    : paired
+    : paired || finding
       ? from
       : (point?.labels ?? claim?.labels ?? [index.label]);
   const chain = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if ((doc.grid || paired) && matches)
+    if ((doc.grid || paired || finding || point?.record_role) && matches)
       chain.current
         ?.querySelector('[aria-pressed="true"]')
         ?.scrollIntoView?.({ block: "nearest", inline: "center" });
-  }, [doc.grid, paired, index.label, matches]);
+  }, [doc.grid, paired, finding, point?.record_role, index.label, matches]);
   const url = "/v1/document-versions/" + doc.source.version_id + "/content";
   return (
     <div className="rd-compare">
@@ -287,7 +296,27 @@ function Compare({
           </div>
         )}
         {derived && <strong className="rd-aim">{derived.result}</strong>}
-        {!paired && claim && <p className="rd-direct">{claim.text}</p>}
+        {preview?.record_role === "评估候选" && (
+          <p className="rd-direct">{preview.summary}</p>
+        )}
+        {finding && (
+          <p className="rd-direct">
+            <b>{finding.subject}</b>
+            {"\u3000"}
+            {finding.text}
+          </p>
+        )}
+        {option && <strong className="rd-aim">评估名单 · {option}</strong>}
+        {method && (
+          <p className="rd-direct">
+            <b>评估条件 {methodIndex + 1}</b>
+            {"\u3000"}
+            {method.text}
+          </p>
+        )}
+        {!paired && !finding && !method && claim && (
+          <p className="rd-direct">{claim.text}</p>
+        )}
         {!paired &&
           claim?.quotes.map((label) => {
             const value = excerpts.find((e) => e.label === label)?.text;
@@ -308,6 +337,7 @@ function Compare({
             );
           })}
         {point &&
+          !(preview?.record_role === "评估候选" && !point.note) &&
           !claim?.quotes.length &&
           (!claim ||
             !claim.text.includes(point.note?.text ?? point.summary)) && (
@@ -355,7 +385,7 @@ function Compare({
           ref={chain}
           className="rd-chain"
           data-table={!!doc.grid}
-          data-paired={paired}
+          data-paired={paired || !!finding}
           hidden={excluded}
           aria-label={excluded ? "排除记录" : "这条结论的依据"}
         >
@@ -373,7 +403,14 @@ function Compare({
                 aria-pressed={index.label === label}
               >
                 <span>{doc.grid ? cellName(reference) : label}</span>
-                {paired ? (
+                {finding ? (
+                  <>
+                    <b>{source?.source.label}</b>
+                    <span className="rd-pair-body">
+                      {excerpts.find((e) => e.label === label)?.text}
+                    </span>
+                  </>
+                ) : paired ? (
                   <>
                     <b>
                       {column ? "B" : "A"} · {source?.source.filename}
@@ -400,6 +437,17 @@ function Compare({
             {doc.source.filename} · v{doc.source.sequence}
           </p>
           <p>{index.block_id}</p>
+          {point?.marker &&
+            point.labels.at(-1 - point.continuation.length) === index.label && (
+              <p>
+                自动编号模板 {point.marker.template} · 列表{" "}
+                {point.marker.number_id} · 定义 {point.marker.definition}
+                <br />
+                编号部件 SHA-256
+                <br />
+                {point.marker.sha256}
+              </p>
+            )}
           <p>
             文件 SHA-256
             <br />
@@ -473,6 +521,8 @@ export function OriginalPage({
   const selected = source?.blocks.find((v) => v.selected);
   const focus = useRef<HTMLParagraphElement>(null);
   const [copy, setCopy] = useState("");
+  const viewText =
+    doc.source.format === "TEXT" || doc.source.format === "MARKDOWN";
   const viewPdf = !!(doc.source.format === "PDF" && source?.boxes?.length);
   const isGrid =
     !!index.cell &&
@@ -534,7 +584,7 @@ export function OriginalPage({
         </p>
       ) : (
         <>
-          {viewPdf && (
+          {(viewText || viewPdf) && (
             <nav className="rd-page-switch" aria-label="原文阅读方式">
               <button
                 type="button"
@@ -548,11 +598,17 @@ export function OriginalPage({
                 aria-pressed={pageView}
                 onClick={() => setPageView(true)}
               >
-                PDF 原页
+                {viewText ? "原文件行" : "PDF 原页"}
               </button>
             </nav>
           )}
-          {viewPdf && pageView ? (
+          {viewText && pageView ? (
+            <LiteralFile
+              key={index.version_id + "-" + index.block_id}
+              index={index}
+              expected={doc.source.source_sha256}
+            />
+          ) : viewPdf && pageView ? (
             <div className="rd-pdf-view">
               <PdfPage
                 contentUrl={url}
@@ -640,7 +696,11 @@ export function OriginalPage({
                 {source.skipped > 0 && (
                   <span
                     className="rd-gap"
-                    title="包含公式、附件或未能完整解析的内容"
+                    title={
+                      viewText
+                        ? "包含引用、预格式文本或未纳入的行，可切换到原文件行"
+                        : "包含公式、附件或未能完整解析的内容"
+                    }
                   >
                     {isGrid
                       ? "未核实 " + source.skipped + " 格"

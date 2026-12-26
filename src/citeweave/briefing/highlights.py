@@ -189,7 +189,7 @@ def _claim(b: Reading, d: SourceBrief, p: ReadPoint, axis: str | None = None) ->
         role = f"另见《{heading}》"
     if p.category == "decision" and "研究" in p.qualifications:
         role = "研究事项"
-    before = tuple(x for x in (source.identity, p.chapter) if x)
+    before = tuple(x for x in (source.identity, p.chapter, p.local_heading) if x)
     scope = tuple(dict.fromkeys(before + p.labels))
     if p.note:
         if p.note.pipeline == SPLIT_VERSION:
@@ -330,7 +330,12 @@ def highlights(b: Reading, excerpts: tuple[Excerpt, ...] = ()) -> Reading:
             )
         )
         limit = 2 if len(b.documents) == 1 and b.focus.purpose != "status" else 1
+        signed = d.source.kind == "VENDOR_CONTRIBUTION" and d.source.identity
         candidates = primary[:limit]
+        if signed and first_kind == "proposal":
+            independent = [p for p in primary if p.note and _has_subject(p.note.text)]
+            if independent:
+                candidates = independent[:limit]
         if b.focus.category == "open" and b.focus.purpose == "status":
             # Show the other checked pending questions instead of silently
             # implying that the first example is the only unresolved one.
@@ -338,7 +343,19 @@ def highlights(b: Reading, excerpts: tuple[Excerpt, ...] = ()) -> Reading:
         if not b.focus.category and first_kind == "decision":
             pending = [p for p in d.points if p.category == "open"]
             if pending and not any("含待定项" in p.qualifications for p in candidates):
-                candidates.append(next((p for p in pending if p.note), pending[0]))
+                open_point = next((p for p in pending if p.note), pending[0])
+                # A pending paragraph can be qualified by a different decision
+                # than the leading example. Use only its own bound antecedent.
+                if b.focus.purpose == "status":
+                    support = set(open_point.labels[: -len(open_point.quotation)])
+                    candidates.extend(
+                        p
+                        for p in primary
+                        if p not in candidates
+                        and set(p.quotation) <= support
+                        and "清单未完整解析" not in p.qualifications
+                    )
+                candidates.append(open_point)
         for p in candidates:
             target = unresolved if p.category == "open" and not b.focus.refinements else claims
             target.append(_claim(b, d, p))

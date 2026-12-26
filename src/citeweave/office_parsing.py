@@ -313,7 +313,9 @@ class Builder:
                 source_format=self.kind,
                 native_locator=native,
                 physical_page=None,
-                geometry="NOT_APPLICABLE_NATIVE_OOXML",
+                geometry="NOT_APPLICABLE_NATIVE_TEXT"
+                if self.kind in ("TEXT", "MARKDOWN")
+                else "NOT_APPLICABLE_NATIVE_OOXML",
             )
 
     def result(self):

@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { ChapterMap, type FollowChapter } from "./chapters";
-import { primary } from "./service";
+import { leadReference, primary } from "./service";
 import { GridAnswer } from "./grid";
 import { RecordProgress } from "./progress";
 import { CalculationView } from "./calculation";
 import { ScheduleView } from "./schedule";
+import { Proceedings } from "./proceedings";
+import { Submissions } from "./submissions";
+import { AgendaNotes } from "./agenda";
+import { MeetingNotes } from "./meeting";
 import { RelatedPassages } from "./related";
 import { FindInReading } from "./find";
 import { SectionComparison } from "./comparison";
@@ -225,7 +229,8 @@ function AnswerTable({
       : heads.length > 1
         ? "按资料对照"
         : "关键依据";
-  const index = (i: number) => String.fromCharCode(65 + i);
+  const slot = (source: Source) =>
+    b.request.version_ids.indexOf(source.source.version_id);
   return (
     <section className="rd-matrix" aria-label={heading}>
       <div className="rd-matrix-tabs">
@@ -235,13 +240,17 @@ function AnswerTable({
         </span>
       </div>
       <div className="rd-grid" data-columns={heads.length}>
-        {heads.map((item, i) => (
+        {heads.map((item) => (
           <article
             key={item.source.version_id}
             className="rd-article"
-            data-order={i}
+            data-order={slot(item)}
           >
-            <SourceHead item={item} show={show} id={index(i)} />
+            <SourceHead
+              item={item}
+              show={show}
+              id={String.fromCharCode(65 + slot(item))}
+            />
             {item.points.length === 0 ? (
               <p className="rd-missing">没有找到符合当前主题的完整段落。</p>
             ) : (
@@ -283,10 +292,12 @@ export function Answer({
   result,
   jump,
   follow,
+  prompt,
 }: {
   result: Result;
   jump: (id: string) => void;
   follow?: FollowChapter;
+  prompt?: (text: string) => void;
 }) {
   const { reading: b } = result;
   const [target, setTarget] = useState<Target>();
@@ -304,11 +315,21 @@ export function Answer({
       )
     : "";
   const annotations = b.documents.flatMap((d) =>
-    d.points.filter((p) => p.note),
+    [
+      ...d.points,
+      ...(d.agenda_examples ?? []).filter((p) => p.record_role !== "评估候选"),
+    ].filter((p) => p.note),
   );
   const marked = annotations.length > 0;
   const axis = b.claims[0]?.axis;
   const compared = !!b.compared?.length;
+  const proceedings = q.target === "proceedings";
+  const submissions = q.target === "submissions";
+  const agenda = q.target === "agenda";
+  const meeting =
+    q.target === "recap" ||
+    q.target === "assignments" ||
+    q.target === "deadline";
   const linked =
     b.claims.length > 0 &&
     b.documents.some((d) =>
@@ -346,6 +367,17 @@ export function Answer({
           </span>
           {choice?.state === "unclear" ? (
             <span>尚未读取正文</span>
+          ) : choice?.group?.length ? (
+            <span className="rd-file-filter">
+              <FileText size={14} />
+              本轮只读{" "}
+              {choice.group
+                .map((id) =>
+                  String.fromCharCode(65 + b.request.version_ids.indexOf(id)),
+                )
+                .join("、")}{" "}
+              · {b.documents.map((d) => d.source.publisher).join(" / ")}
+            </span>
           ) : onlyFile ? (
             <span className="rd-file-filter">
               <FileText size={14} />
@@ -397,7 +429,7 @@ export function Answer({
               </button>
             )}
           {q.origin === "matched" && q.terms.length > 0 && (
-            <span>按标题定位</span>
+            <span>{submissions ? "从共同议题举例" : "按标题定位"}</span>
           )}
           {!!hint && <span>查找{hint}</span>}
           {q.refinements.length > 0 && (
@@ -456,7 +488,35 @@ export function Answer({
           数值和条件经过程序检查，请结合原文判断
         </div>
       )}
-      {compared ? (
+      {q.target === "adoption" && <p className="rd-limit">{b.guidance}</p>}
+      {submissions ? (
+        <Submissions result={result} show={setTarget} expanded={expanded} />
+      ) : proceedings ? (
+        <Proceedings result={result} show={setTarget} expanded={expanded} />
+      ) : agenda ? (
+        <AgendaNotes result={result} show={setTarget} prompt={prompt} />
+      ) : meeting ? (
+        <>
+          {b.claims.length > 0 && (
+            <MeetingNotes result={result} show={setTarget} prompt={prompt} />
+          )}
+          {b.documents.some((d) => d.chapters.length > 0) && (
+            <details className="rd-meeting-outline">
+              <summary>按章节继续阅读</summary>
+              {b.documents.map((d) => (
+                <ChapterMap
+                  key={d.source.version_id}
+                  source={d}
+                  show={setTarget}
+                  excerpt={excerpt}
+                  follow={follow}
+                  many={false}
+                />
+              ))}
+            </details>
+          )}
+        </>
+      ) : compared ? (
         <SectionComparison result={result} show={setTarget} />
       ) : (
         b.documents.map((d) => (
@@ -470,14 +530,17 @@ export function Answer({
           />
         ))
       )}
-      {!compared &&
+      {!proceedings &&
+        !agenda &&
+        !meeting &&
+        !compared &&
         b.documents.some((d) => d.chapters.length > 0) &&
         !isEmpty && <h2 className="rd-examples">代表事项</h2>}
       {b.schedule && <ScheduleView b={b} show={setTarget} />}
       {b.calculation && (
         <CalculationView calc={b.calculation} show={setTarget} />
       )}
-      {axis && (
+      {!proceedings && axis && (
         <div className="rd-axis">
           <span>对照议题</span>
           <strong>{axis}</strong>
@@ -497,108 +560,121 @@ export function Answer({
         <RecordProgress b={b} excerpt={excerpt} show={setTarget} />
       )}
       {linked && <RelatedPassages result={result} show={setTarget} />}
-      {!matrix && !compared && !b.record_order && !isEmpty && !linked && (
-        <div
-          className="rd-claims"
-          data-parallel={!!axis}
-          data-reading={literal ? (paired ? "pair" : "text") : undefined}
-        >
-          {b.claims.map((c, i) => {
-            const exact = b.documents
-              .flatMap((d) => d.points)
-              .find(
-                (p) =>
-                  p.note &&
-                  (c.text.endsWith(p.note.text) ||
-                    (p.note.pipeline === "reading-parallel-v1" &&
-                      p.note.text.includes(c.text.split("　").at(-1) ?? ""))) &&
-                  p.labels.every((k) => c.labels.includes(k)),
+      {!agenda &&
+        !submissions &&
+        !proceedings &&
+        !meeting &&
+        !matrix &&
+        !compared &&
+        !b.record_order &&
+        !isEmpty &&
+        !linked && (
+          <div
+            className="rd-claims"
+            data-parallel={!!axis}
+            data-reading={literal ? (paired ? "pair" : "text") : undefined}
+          >
+            {b.claims.map((c, i) => {
+              const exact = b.documents
+                .flatMap((d) => d.points)
+                .find(
+                  (p) =>
+                    p.note &&
+                    (c.text.endsWith(p.note.text) ||
+                      (p.note.pipeline === "reading-parallel-v1" &&
+                        p.note.text.includes(
+                          c.text.split("　").at(-1) ?? "",
+                        ))) &&
+                    p.labels.every((k) => c.labels.includes(k)),
+                );
+              const directLabels = b.schedule
+                ? c.quotes
+                : exact
+                  ? [primary(exact)]
+                  : c.labels.filter((label) =>
+                      b.documents.some((d) =>
+                        d.points.some((p) => primary(p) === label),
+                      ),
+                    );
+              const lead = leadReference(c, directLabels);
+              const locator = b.references.find((r) => r.label === lead);
+              const location =
+                locator &&
+                b.documents.some(
+                  (d) =>
+                    d.source.version_id === locator.version_id &&
+                    d.source.format === "PDF",
+                )
+                  ? locator.location
+                  : "";
+              const heading = literal && c.labels.find((k) => sections.has(k));
+              const [name, ...rest] = marked ? c.text.split("　") : [];
+              return (
+                <p key={i}>
+                  {rest.length ? (
+                    <>
+                      <strong className="rd-actor">{name}</strong>
+                      {"　"}
+                      {rest.join("　")}
+                    </>
+                  ) : c.quotes.length ? (
+                    <strong className="rd-actor">
+                      {(b.calculation || b.schedule) && paired
+                        ? i
+                          ? "B · "
+                          : "A · "
+                        : ""}
+                      {c.text}
+                    </strong>
+                  ) : (
+                    c.text
+                  )}
+                  {heading && (
+                    <span className="rd-snippet-section">
+                      {excerpt.get(heading)}
+                    </span>
+                  )}
+                  {c.quotes.map((k) => (
+                    <span key={k} className="rd-lead-excerpt">
+                      <Printed
+                        text={excerpt.get(k) ?? ""}
+                        target={q.target}
+                        marks={
+                          q.amount_terms?.length
+                            ? c.marks.filter((m) => m.label === k)
+                            : undefined
+                        }
+                      />
+                    </span>
+                  ))}{" "}
+                  <button
+                    className="rd-multi"
+                    title="逐处核查原文"
+                    onClick={() =>
+                      setTarget({
+                        label: lead,
+                        group: c.labels,
+                      })
+                    }
+                  >
+                    <BookOpen size={13} />
+                    {q.target === "adoption" && !directLabels.length
+                      ? "核对报告标题"
+                      : directLabels.length === 1
+                        ? (location ? location + " · " : "原文 ") + lead
+                        : (directLabels.length || c.labels.length) + " 处依据"}
+                  </button>
+                </p>
               );
-            const directLabels = b.schedule
-              ? c.quotes
-              : exact
-                ? [primary(exact)]
-                : c.labels.filter((label) =>
-                    b.documents.some((d) =>
-                      d.points.some((p) => primary(p) === label),
-                    ),
-                  );
-            const locator = b.references.find(
-              (r) => r.label === directLabels[0],
-            );
-            const location =
-              locator &&
-              b.documents.some(
-                (d) =>
-                  d.source.version_id === locator.version_id &&
-                  d.source.format === "PDF",
-              )
-                ? locator.location
-                : "";
-            const heading = literal && c.labels.find((k) => sections.has(k));
-            const [name, ...rest] = marked ? c.text.split("　") : [];
-            return (
-              <p key={i}>
-                {rest.length ? (
-                  <>
-                    <strong className="rd-actor">{name}</strong>
-                    {"　"}
-                    {rest.join("　")}
-                  </>
-                ) : c.quotes.length ? (
-                  <strong className="rd-actor">
-                    {(b.calculation || b.schedule) && paired
-                      ? i
-                        ? "B · "
-                        : "A · "
-                      : ""}
-                    {c.text}
-                  </strong>
-                ) : (
-                  c.text
-                )}
-                {heading && (
-                  <span className="rd-snippet-section">
-                    {excerpt.get(heading)}
-                  </span>
-                )}
-                {c.quotes.map((k) => (
-                  <span key={k} className="rd-lead-excerpt">
-                    <Printed
-                      text={excerpt.get(k) ?? ""}
-                      target={q.target}
-                      marks={
-                        q.amount_terms?.length
-                          ? c.marks.filter((m) => m.label === k)
-                          : undefined
-                      }
-                    />
-                  </span>
-                ))}{" "}
-                <button
-                  className="rd-multi"
-                  title="逐处核查原文"
-                  onClick={() =>
-                    setTarget({
-                      label: directLabels[0] ?? c.quotes[0] ?? c.labels[0],
-                      group: c.labels,
-                    })
-                  }
-                >
-                  <BookOpen size={13} />
-                  {directLabels.length === 1
-                    ? (location ? location + " · " : "原文 ") + directLabels[0]
-                    : (directLabels.length || c.labels.length) + " 处依据"}
-                </button>
-              </p>
-            );
-          })}
-        </div>
+            })}
+          </div>
+        )}
+      {!proceedings && q.target !== "adoption" && (
+        <p className={"rd-caution" + (isEmpty ? " rd-missing" : "")}>
+          <Info size={15} />
+          {b.guidance}
+        </p>
       )}
-      <p className={"rd-caution" + (isEmpty ? " rd-missing" : "")}>
-        <Info size={15} />
-        {b.guidance}
-      </p>
       {!!b.excluded?.length && (
         <div className="rd-exclusion">
           <strong>检索到了相近段落</strong>
@@ -626,9 +702,12 @@ export function Answer({
           })}
         </div>
       )}
-      {q.target !== "table" && (!literal || expanded) && (
-        <AnswerTable result={result} show={setTarget} extended={expanded} />
-      )}
+      {!proceedings &&
+        q.target !== "adoption" &&
+        q.target !== "table" &&
+        ((!submissions && !literal) || expanded) && (
+          <AnswerTable result={result} show={setTarget} extended={expanded} />
+        )}
       {b.documents.length > 0 && <SourceScope b={b} />}
       {finding && <FindInReading b={b} close={() => setFinding(false)} />}
       {target && (

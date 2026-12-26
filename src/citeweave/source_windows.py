@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import load_only
 
 from citeweave.conversation_contract import CoreConflict
-from citeweave.document_profiles import native_office
+from citeweave.document_profiles import native_source
 from citeweave.domain import (
     ChildSpanRow,
     RetrievalChildRow,
@@ -189,7 +189,7 @@ def read_published_location(db, workspace, scope, catalogue, alias, *, read_scop
     if sum(len(atoms[e].text.encode("utf8")) for e in ordered) > 6000:
         raise CoreConflict("agent_context_bytes_or_anchor_bound")
     version = db.get(VersionRow, UUID(binding.version_id))
-    if native_office(version.profile):
+    if native_source(version.profile):
         selected, location = select_window_atoms(
             db, workspace, version, UUID(binding.artifact_id), atoms[ordered[0]], atoms, ordered
         )
@@ -250,7 +250,7 @@ def bounded_forward_prefix(candidates, children):
 
 def select_window_atoms(db, workspace, version, artifact_id, row, atoms, ids):
     anchor_span = EvidenceSpan.model_validate(row.evidence)
-    if not native_office(version.profile):
+    if not native_source(version.profile):
         pages = {b.page_index for b in anchor_span.boxes}
         if len(pages) != 1:
             raise CoreConflict("agent_context_page_unproven")

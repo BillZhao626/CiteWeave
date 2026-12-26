@@ -101,6 +101,14 @@ class Settings(BaseSettings):
     # Opt in only for source-bound annotations prepared by the local operator.
     reading_notes_enabled: bool = False
     reading_schedules_enabled: bool = True
+    reading_meetings_enabled: bool = True
+    reading_recorded_agenda_enabled: bool = False
+    reading_proceedings_enabled: bool = False
+    # Optional local navigation spellings. Match registered publishers only.
+    reading_publisher_aliases: dict[str, str] = {}
+    # Local glossary for locating terms. No assertions or authority.
+    reading_term_aliases: dict[str, tuple[str, ...]] = {}
+    reading_proposals_enabled: bool = False
     reader_only: bool = False
     provider_pem_in_memory: bool = False
     interpretation_state_replacements: bool = False

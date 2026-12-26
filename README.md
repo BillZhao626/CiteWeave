@@ -1,6 +1,6 @@
 # CiteWeave
 
-**读一份材料，比较两个版本，把每个数字查回原文。**
+**读完两次会议，分清谁提了什么、会上定了什么，再到原文核查。**
 
 本分支供评审 `0.3.0-rc.1` 的本机导读、对话状态与证据发布。最新正式版仍为 [v0.2.0](https://github.com/BillZhao626/CiteWeave/releases/tag/v0.2.0)。[试读指南](docs/LOCAL_READER.md) · [安装](docs/QUICKSTART.md) · [版本与迁移](CHANGELOG.md)
 
@@ -8,6 +8,22 @@ React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
 [![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-local-reader-20261225)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+## 从两次会议读到两家提案
+
+第 17 次会议把 **48 小时**留待讨论，第 18 次决定试验 **72 小时**。这等于正式配置改成 72 小时了吗？
+
+![从提案回到两次会议，右侧同时保留试验安排和正式时长待定的原文](docs/assets/product/local-meeting-return.png)
+
+在 Windows 上按[启动说明](docs/QUICKSTART.md#在-windows-上用-cpu-读自己的文件)运行 `.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -Setup`。从首页试读「岛站通信」的四份原创 Word 文件，核对标题、会议编号和署名，选第 18 次报告先读。
+
+1. 问「这次会议主要定了什么？还有什么没定？」接着问「跟上次比，告警上报有什么变化？」核对并确认要一起看的两份报告。
+2. 问「两家公司的告警上报方案有什么不同？」切换到署名提案。问「会上采纳了吗？」时可以看见证据限度。
+3. 问「回到刚才那两份会议报告，备用电源怎么定的？」确认文件，点击第 18 次报告的待定段，向上读试验安排。
+
+[六轮对读与原文核查](docs/LOCAL_READER.md) · [资料分组的实现](docs/adr/0335-confirmed-opening.md) · [入库失败后的恢复](docs/adr/0337-local-recovery.md)
+
+两套示例均为原创虚构资料。截图是实际工作台操作。导读按原文结构选取证据，用户可以核对并修改每次选择。试读无需生成模型或 API 密钥。
 
 ## 用两次会议纪要试读
 
@@ -19,7 +35,7 @@ Windows 电脑可用 `./scripts/m1.ps1 -ReaderCpu -Setup` 启动本机导读。�
 
 接着试试「只看第一次会议，周六几点关门？」和「说错了，改看第二次。」从第一次的 16 时切到第二次的 18 时。追问「那最晚几点能进去？」可同时核对闭馆时间和提前停办的条款。点「查找原文」，输入「周六」，在本轮资料中检查哪些段落没有被直接摘录。[带图示例与边界](docs/LOCAL_READER.md)
 
-示例是项目原创的虚构材料。截图来自候选工作台。导读在本机提取证据，入库需要本地索引服务，无需提供商密钥。普通问答与 Agent 单独授权。
+入库需要本地索引服务。普通问答与 Agent 单独授权。
 
 ## 从技术回答回到原文
 

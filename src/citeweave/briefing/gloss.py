@@ -20,6 +20,8 @@ def targets(control: ReadResult) -> tuple[ReadPoint, ...]:
             kinds = {b.focus.category}
         elif d.source.kind == "MEETING_RECORD":
             kinds = {"decision", "open"}
+            if b.focus.target == "proceedings":
+                kinds.add("summary")
         elif d.source.kind in ("VENDOR_CONTRIBUTION", "RESEARCH_PROPOSAL"):
             kinds = {"proposal"}
         else:

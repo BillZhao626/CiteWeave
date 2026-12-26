@@ -15,8 +15,12 @@ from citeweave.office_parsing import OfficeLimits, Package, S, W
 from .contract import CellAddress
 
 
-def simple_word_tables(body: Element) -> set[str]:
-    """Only top-level, one-paragraph cells on an unshifted rectangular grid."""
+def simple_word_tables(body: Element, *, narrative: dict[str, str] | None = None) -> set[str]:
+    """Independent cells and, separately, native prose in two supported layouts.
+
+    Never admit a multi-paragraph cell into the value grid. A framed caption
+    is not a data cell either. Roles still require authored text evidence.
+    """
     result: set[str] = set()
     skip = {
         f"{{{W}}}{n}"
@@ -43,6 +47,17 @@ def simple_word_tables(body: Element) -> set[str]:
             continue
         rows = table.findall(f"{{{W}}}tr")
         widths = {len(row.findall(f"{{{W}}}tc")) for row in rows}
+        if narrative is not None and rows and len(widths) == 1:
+            lengths = [[len(c.findall(f"{{{W}}}p")) for c in r.findall(f"{{{W}}}tc")] for r in rows]
+            name = f"/document/body/tbl[{index}]"
+            if lengths == [[1]]:
+                narrative[name] = "caption"
+            elif (
+                widths == {2}
+                and all(a == 1 and b >= 1 for a, b in lengths)
+                and (len(rows) == 1 or any(b > 1 for _, b in lengths))
+            ):
+                narrative[name] = "fields"
         if len(rows) < 2 or len(widths) != 1 or not 2 <= next(iter(widths)) <= 16384:
             continue
         if any(len(cell.findall(f"{{{W}}}p")) != 1 for row in rows for cell in row.findall(f"{{{W}}}tc")):

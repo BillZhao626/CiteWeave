@@ -193,3 +193,25 @@ it("preserves the preview intent on a retry and never sends an example as a conv
     vi.unstubAllGlobals();
   }
 });
+
+it.each([
+  ["notes.md", "markdown-lines-v1", "text/markdown"],
+  ["notes.TXT", "text-lines-v1", "text/plain"],
+])(
+  "posts the unchanged %s file to its own local profile",
+  async (file, profile, mime) => {
+    open();
+    const [f] = choose(file);
+    const send = btn("确认添加 1 份");
+    await waitFor(() => expect(send.disabled).toBe(false));
+    expect(mock.post).not.toHaveBeenCalled();
+    fireEvent.click(send);
+    const [, req] = mock.post.mock.calls[0];
+    expect(req.params.query).toMatchObject({
+      license: "local-review-only",
+      ingestion_profile: profile,
+    });
+    expect(req.bodySerializer()).toBe(f);
+    expect(req.headers["Content-Type"]).toBe(mime);
+  },
+);

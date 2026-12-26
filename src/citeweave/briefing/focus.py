@@ -46,7 +46,7 @@ _STATUS = re.compile(
     re.I,
 )
 _SUMMARY = re.compile(
-    r"总结|概括|概览|写了什么|(?:聊|说|讲|谈|讨论)(?:了|的)?(?:哪些|什么)|主要|要点|重点|梳理|摘要|全篇|全文|整份|讲了什么|核心|导读|大意|\b(?:summary|overview|summari[sz]\w*|main|highlights?|brief|tl;dr)\b",
+    r"总结|小结|概括|概览|写了什么|(?:聊|说|讲|谈|讨论)(?:了|的)?(?:哪些|什么)|主要|要点|重点|梳理|摘要|全篇|全文|整份|讲了什么|核心|导读|大意|\b(?:summary|overview|summari[sz]\w*|main|highlights?|brief|tl;dr)\b",
     re.I,
 )
 _BACK = re.compile(
@@ -58,7 +58,7 @@ _REFER = re.compile(
     re.I,
 )
 _UNSUPPORTED = re.compile(
-    r"(?:保存|记住|撤回|更改|修改|删除).{0,12}(?:我的|设置|参数|开关|偏好|文件名)|(?:发给|通知|联系|邮件给)|\b(?:remember|save|change|delete|withdraw)\s+(?:my|our|the file)|\bsend\s+to\b",
+    r"(?:保存|记住|撤回|更改|修改|删除|写入|录入|更正|设置为).{0,12}(?:我的|设置|参数|开关|偏好|文件名)|(?:发给|通知|联系|邮件给)|\b(?:remember|save|change|delete|withdraw)\s+(?:my|our|the file)|\bsend\s+to\b",
     re.I,
 )
 _QUOTED = re.compile(r'["“「’‘\x60《]([^"”」’\x60》\n]{1,96})["”」’\x60》]')
@@ -93,6 +93,8 @@ def pattern(terms: tuple[str, ...]) -> re.Pattern:
             else ""
         )
         end = r"(?![A-Za-z0-9_-])" if t[-1].isascii() and t[-1].isalnum() else ""
+        if not quantity and t[-1].isdigit():
+            end += r"(?!\.\d)"
         parts.append(head + esc + end)
     return re.compile("|".join(parts) if parts else r"(?!)", re.I)
 
@@ -142,18 +144,50 @@ def table_query(q: str) -> str | None:
     return _wanted(_BACK_TO_SOURCE.sub(" ", q))
 
 
+_NUMBER_TAIL = re.compile(
+    r"[ \t]+[vV]?\d{1,9}(?:\.\d{1,9}){0,5}(?![\w/+-]|\.\d)(?!\s*(?:[xX×]\s*\d|[年月日份项个条次页轮家位组台名种处天套人件章]))",
+    re.ASCII,
+)
+_EDITION = re.compile(r"[A-Za-z][\w.+-]{1,55} [vV]?\d+(?:\.\d+)*", re.ASCII)
+
+
+def _names(text: str) -> tuple[str, ...]:
+    # Quantities have already been separated. Keep an edition number with
+    # its actual name rather than searching every edition or any bare v2.
+    out = []
+    cursor = 0
+    for m in _LITERAL.finditer(text):
+        if m.start() < cursor:
+            continue
+        name = m.group().strip(".")
+        tail = _NUMBER_TAIL.match(text, m.end())
+        marked = bool(tail and tail[0].lstrip().lower().startswith("v"))
+        if not name or (name.casefold() in _IGNORE and not (marked and name[0].isupper())):
+            continue
+        if (
+            tail
+            and name == m.group()
+            and name[0].isalpha()
+            and not name[-1].isdigit()
+            and (any(c.isupper() for c in name) or "." in tail[0] or marked)
+        ):
+            name += " " + tail[0].strip()
+            cursor = tail.end()
+        out.append(name)
+    return tuple(out)
+
+
 def refinements(q: str) -> tuple[str, ...]:
     clean = _wanted(q)
     terms = [v for v in _DIRECTIONS if pattern(VOCABULARY[v]).search(clean)]
     quantities = [m[1] + m[2] for m in _QUANTITY.finditer(clean)]
     clean = _QUANTITY.sub(" ", clean)
     codes = [
-        m.group().strip(".")
-        for m in _LITERAL.finditer(clean)
-        if re.match(r"^[A-Za-z]", m.group())
-        and (m.group().isupper() or re.search(r"\d", m.group()))
-        and m.group().casefold() not in _IGNORE
-        and not any(pattern(VOCABULARY[v]).fullmatch(m.group()) for v in terms)
+        token
+        for token in _names(clean)
+        if re.match(r"^[A-Za-z]", token)
+        and (token.isupper() or re.search(r"\d", token))
+        and not any(pattern(VOCABULARY[v]).fullmatch(token) for v in terms)
     ]
     return tuple(dict.fromkeys(terms + codes + quantities))
 
@@ -177,11 +211,7 @@ def _explicit(q: str) -> tuple[str, tuple[str, ...]] | None:
         if topic:
             return topic, _terms(topic)
     literal = _QUANTITY.sub(" ", desired)
-    tokens = [
-        v.group().strip(".")
-        for v in _LITERAL.finditer(literal)
-        if v.group().strip(".").casefold() not in _IGNORE
-    ]
+    tokens = _names(literal)
     codes = [x for x in tokens if x.isupper() or x.startswith("-") or re.search(r"\d", x)]
     if codes:
         unique = list(dict.fromkeys(codes))[:4]
@@ -237,6 +267,12 @@ def route(
     settled = re.search(
         r"已(?:经)?(?:定|达成|确认|明确)|有了结论|共识|已决定|\b(?:agreement|agreed|decided)\b", q, re.I
     )
+    # An explicit question about decisions and an open question are two
+    # requests. Do not let the pending-only filter erase the first one.
+    if pending and not settled:
+        settled = re.search(
+            r"(?:^|[，。；？,;?]|主要|会议|会上|已经|还)(?:决定|确定|定|通过|敲定)了(?:什么|哪些|哪几|啥)", q
+        )
     if (
         not pending
         and not settled
@@ -271,10 +307,12 @@ def route(
     directed = bool(filters and not _QUOTED.search(query) and (_REFINE.search(query) or len(filters) > 1))
     if directed and not cleared:
         facets = filters
+    edition = any(_EDITION.fullmatch(v) for v in terms)
     if (
         not cleared
         and active is not None
         and can_carry
+        and not edition
         and not global_read
         and (
             not topic

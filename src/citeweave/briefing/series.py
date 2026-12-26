@@ -13,7 +13,7 @@ from datetime import date
 from difflib import SequenceMatcher
 from typing import Literal
 
-from .contract import Category, Excerpt, ReadClaim, Reading, ReadingFocus, RecordOrder
+from .contract import PROSE_FORMATS, Category, Excerpt, ReadClaim, Reading, ReadingFocus, RecordOrder
 from .extract import _OPEN, Item, Selection, candidates
 from .sources import Document
 
@@ -197,7 +197,7 @@ def status_pair(docs: tuple[Document, ...], focus: ReadingFocus, question: str) 
     for d in docs:
         if (
             d.source.kind != "UNCLASSIFIED"
-            or d.source.format not in ("PDF", "DOCX")
+            or d.source.format not in PROSE_FORMATS
             or not d.units
             or not d.units[0].eligible
             or d.units[0].table

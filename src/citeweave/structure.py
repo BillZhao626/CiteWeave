@@ -440,9 +440,9 @@ def build_children(draft, tokenizer):
                         "source_authored": False,
                     },
                 }
-                from citeweave.document_profiles import native_office
+                from citeweave.document_profiles import native_source
 
-                if native_office(draft["artifact"]["profile"]):
+                if native_source(draft["artifact"]["profile"]):
                     parent["page_start"], parent["page_end"] = 0, 0
                     parent["details"]["physical_page_semantics"] = "NOT_APPLICABLE"
                 else:
@@ -506,9 +506,9 @@ def seal(draft):
 def validate_draft(draft):
     artifact = draft["artifact"]
     validate_profile(artifact["profile"])
-    from citeweave.document_profiles import native_office
+    from citeweave.document_profiles import native_source
 
-    if native_office(artifact["profile"]):
+    if native_source(artifact["profile"]):
         from citeweave.office_structure import validate_native_draft
 
         validate_native_draft(draft)

@@ -245,6 +245,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/document-versions/{version_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Local Import
+         * @description Use one failed local version as the idempotency identity for its successor.
+         */
+        post: operations["retry_local_import_v1_knowledge_bases__kb_id__document_versions__version_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{document_id}": {
         parameters: {
             query?: never;
@@ -732,11 +752,31 @@ export interface paths {
         };
         /**
          * Reading Examples
-         * @description Preview two original fictional documents. No workspace writes.
+         * @description Preview an original fictional collection. No workspace writes.
          */
         get: operations["reading_examples_v1_reading_examples_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/headings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inspect Headings
+         * @description Return only the opening evidence of files explicitly chosen for grouping.
+         */
+        post: operations["inspect_headings_v1_knowledge_bases__kb_id__readings_headings_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -772,6 +812,29 @@ export interface paths {
         put?: never;
         /** Create Reading */
         post: operations["create_reading_v1_knowledge_bases__kb_id__readings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Reading Receipt
+         * @description Look up this exact submission after a lost response, without appending.
+         *
+         *     A missing row means no matching commit was visible at the time of the
+         *     check. The original request may still be running.
+         */
+        post: operations["check_reading_receipt_v1_knowledge_bases__kb_id__readings_receipt_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1371,6 +1434,16 @@ export interface components {
             continuation_limit_hits: number;
             /** Changes */
             changes: components["schemas"]["ContextChange"][];
+        };
+        /**
+         * Assignment
+         * @description Only mark what can be rebound to this work clause in this quote.
+         */
+        Assignment: {
+            actor: components["schemas"]["QuoteMark"];
+            timing?: components["schemas"]["QuoteMark"] | null;
+            /** Relation */
+            relation?: ("planned" | "by") | null;
         };
         /** Box */
         Box: {
@@ -2827,6 +2900,44 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HeaderCheck
+         * @description A consent for one exact, server-verified opening. No supplied role or issuer.
+         */
+        HeaderCheck: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Digest */
+            digest: string;
+        };
+        /** HeaderPreview */
+        HeaderPreview: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Digest */
+            digest: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "MEETING_RECORD" | "VENDOR_CONTRIBUTION";
+            /** Title */
+            title: string;
+            /** Title Location */
+            title_location: string;
+            /** Publisher */
+            publisher: string | null;
+            /** Byline */
+            byline: string | null;
+            /** Byline Location */
+            byline_location: string | null;
+        };
         /** HumanReview */
         HumanReview: {
             /**
@@ -3042,6 +3153,20 @@ export interface components {
             type: "lifecycle";
             run: components["schemas"]["PublicRun"];
         };
+        /**
+         * ListMarker
+         * @description Exact template, never a reconstructed list ordinal or body prefix.
+         */
+        ListMarker: {
+            /** Number Id */
+            number_id: number;
+            /** Definition */
+            definition: number;
+            /** Template */
+            template: string;
+            /** Sha256 */
+            sha256: string;
+        };
         /** Login */
         Login: {
             /**
@@ -3211,7 +3336,7 @@ export interface components {
              * Source Format
              * @enum {string}
              */
-            source_format: "DOCX" | "XLSX";
+            source_format: "DOCX" | "XLSX" | "TEXT" | "MARKDOWN";
             /**
              * Document Version Id
              * Format: uuid
@@ -4041,10 +4166,20 @@ export interface components {
              */
             quotes: string[];
             /**
+             * Options
+             * @default []
+             */
+            options: string[];
+            /**
              * Marks
              * @default []
              */
             marks: components["schemas"]["QuoteMark"][];
+            /**
+             * Assignments
+             * @default []
+             */
+            assignments: components["schemas"]["Assignment"][];
             /** Axis */
             axis?: string | null;
         };
@@ -4093,6 +4228,16 @@ export interface components {
             version_ids?: string[] | null;
         };
         /**
+         * ReadMethod
+         * @description One checked detail, in source order and bound to that paragraph.
+         */
+        ReadMethod: {
+            /** Text */
+            text: string;
+            /** Text Sha256 */
+            text_sha256: string;
+        };
+        /**
          * ReadNote
          * @description A reusable, machine-checked reading aid, not a human-signed finding.
          */
@@ -4113,13 +4258,18 @@ export interface components {
              * Pipeline
              * @enum {string}
              */
-            pipeline: "reading-clauses-v2" | "reading-editor-v3" | "reading-parallel-v1" | "reading-scope-v4";
+            pipeline: "reading-clauses-v2" | "reading-editor-v3" | "reading-parallel-v1" | "reading-scope-v4" | "reading-record-v1";
             /**
              * Checks
              * @default reading-note-check-1
              * @constant
              */
             checks: "reading-note-check-1";
+            /**
+             * Methods
+             * @default []
+             */
+            methods: components["schemas"]["ReadMethod"][];
         };
         /** ReadPoint */
         ReadPoint: {
@@ -4153,8 +4303,20 @@ export interface components {
              */
             matches: string[];
             note?: components["schemas"]["ReadNote"] | null;
+            /** Record Role */
+            record_role?: string | null;
             /** Chapter */
             chapter?: string | null;
+            /** Local Heading */
+            local_heading?: string | null;
+            marker?: components["schemas"]["ListMarker"] | null;
+        };
+        /**
+         * ReadReceipt
+         * @description A read-only observation. Null does not rule out an in-flight commit.
+         */
+        ReadReceipt: {
+            result: components["schemas"]["ReadResult"] | null;
         };
         /** ReadRequest */
         ReadRequest: {
@@ -4166,6 +4328,8 @@ export interface components {
             thread_id?: string | null;
             /** Expected Head */
             expected_head?: string | null;
+            /** Header Checks */
+            header_checks?: components["schemas"]["HeaderCheck"][];
         };
         /** ReadResult */
         ReadResult: {
@@ -4284,8 +4448,11 @@ export interface components {
              */
             compared: components["schemas"]["ComparedSection"][];
             record_order?: components["schemas"]["RecordOrder"] | null;
+            record_digest?: components["schemas"]["RecordDigest"] | null;
             calculation?: components["schemas"]["Calculation"] | null;
             schedule?: components["schemas"]["ScheduleAnswer"] | null;
+            /** Meeting Revision */
+            meeting_revision?: ("assigned-work-v1" | "agenda-v1" | "agenda-v2" | "agenda-v3") | null;
         };
         /** ReadingBlock */
         ReadingBlock: {
@@ -4358,13 +4525,22 @@ export interface components {
              * @default []
              */
             aspects: string[];
+            /** Report View */
+            report_view?: ("section-v2" | "overview-v2" | "section-v3") | null;
+            /** Minutes View */
+            minutes_view?: ("record" | "outcomes" | "actions") | null;
             /**
              * Amount Terms
              * @default []
              */
             amount_terms: string[];
+            /**
+             * Facets
+             * @default []
+             */
+            facets: components["schemas"]["SearchFacet"][];
             /** Target */
-            target?: ("passage" | "clock" | "duration" | "people" | "money" | "ratio" | "study" | "table") | null;
+            target?: ("passage" | "clock" | "duration" | "people" | "money" | "ratio" | "study" | "table" | "recap" | "assignments" | "deadline" | "agenda" | "proceedings" | "adoption" | "submissions") | null;
             /** Category */
             category?: ("decision" | "proposal" | "open" | "unapproved") | null;
         };
@@ -4372,6 +4548,41 @@ export interface components {
         ReadingScope: {
             /** Version Ids */
             version_ids: string[];
+        };
+        /** RecordDigest */
+        RecordDigest: {
+            /**
+             * Revision
+             * @default record-digest-v1
+             * @constant
+             */
+            revision: "record-digest-v1";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "comparison" | "progress" | "status" | "authority";
+            /** Order */
+            order: number[];
+            /** Findings */
+            findings: components["schemas"]["RecordFinding"][];
+        };
+        /**
+         * RecordFinding
+         * @description One short answer with direct anchors, in addition to the full cited rows.
+         */
+        RecordFinding: {
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
+            /** Anchors */
+            anchors: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pair" | "evaluation" | "support" | "open" | "boundary";
         };
         /**
          * RecordOrder
@@ -4661,6 +4872,8 @@ export interface components {
         };
         /** RuntimeCapabilities */
         RuntimeCapabilities: {
+            /** Reading Headers */
+            reading_headers?: boolean;
             /**
              * Reader Only
              * @default false
@@ -4789,6 +5002,16 @@ export interface components {
              */
             evidence_refs: string[];
         };
+        /**
+         * SearchFacet
+         * @description A frozen set of literal alternatives, unique within a selected aspect.
+         */
+        SearchFacet: {
+            /** Name */
+            name: string;
+            /** Alternatives */
+            alternatives: string[];
+        };
         /** SemanticAssessment */
         SemanticAssessment: {
             /**
@@ -4845,6 +5068,16 @@ export interface components {
              * @default []
              */
             chapters: components["schemas"]["ReadChapter"][];
+            /**
+             * Agenda Sections
+             * @default []
+             */
+            agenda_sections: string[];
+            /**
+             * Agenda Examples
+             * @default []
+             */
+            agenda_examples: components["schemas"]["ReadPoint"][];
             /** Points */
             points: components["schemas"]["ReadPoint"][];
             /**
@@ -4866,6 +5099,11 @@ export interface components {
             state: "named" | "continued" | "all" | "unclear";
             /** Record Number */
             record_number?: number | null;
+            /**
+             * Group
+             * @default []
+             */
+            group: string[];
             /** Task */
             task?: string | null;
             /**
@@ -4873,6 +5111,11 @@ export interface components {
              * @default false
              */
             repeated: boolean;
+            /**
+             * Ordered
+             * @default false
+             */
+            ordered: boolean;
             /** Version Id */
             version_id?: string | null;
             /**
@@ -5386,7 +5629,7 @@ export interface components {
              * Source Format
              * @enum {string}
              */
-            readonly source_format: "PDF" | "DOCX" | "XLSX";
+            readonly source_format: "PDF" | "DOCX" | "XLSX" | "TEXT" | "MARKDOWN";
             /** Physical Pages Applicable */
             readonly physical_pages_applicable: boolean;
         };
@@ -5962,10 +6205,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/pdf": string;
+                "text/plain": string;
+                "text/markdown": string;
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
             };
         };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_local_import_v1_knowledge_bases__kb_id__document_versions__version_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             202: {
@@ -6951,7 +7228,9 @@ export interface operations {
     };
     reading_examples_v1_reading_examples_get: {
         parameters: {
-            query?: never;
+            query?: {
+                collection?: "library" | "project";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6965,6 +7244,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadingExample"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inspect_headings_v1_knowledge_bases__kb_id__readings_headings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingScope"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeaderPreview"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -7063,6 +7386,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_reading_receipt_v1_knowledge_bases__kb_id__readings_receipt_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadReceipt"];
                 };
             };
             /** @description Validation Error */

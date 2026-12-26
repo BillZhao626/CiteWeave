@@ -13,6 +13,7 @@ from .arithmetic import _CLOCK, _RANGE, _duration
 from .choice import _ALL
 from .compose import BriefPlan
 from .contract import (
+    PROSE_FORMATS,
     Excerpt,
     Reading,
     ReadingFocus,
@@ -41,7 +42,7 @@ _NAMES: dict[ScheduleAction, str] = {
 
 
 def _select(doc: Document) -> tuple[Unit, ...]:
-    if doc.source.kind != "UNCLASSIFIED" or doc.source.format not in ("DOCX", "PDF") or doc.source.gaps:
+    if doc.source.kind != "UNCLASSIFIED" or doc.source.format not in PROSE_FORMATS or doc.source.gaps:
         return ()
     candidates = [s for s in authored(doc) if HEADER.fullmatch("".join(s.heading.text.split()))]
     if len(candidates) != 1 or not candidates[0].unique:
@@ -232,7 +233,7 @@ def derive(b: Reading, excerpts: tuple[Excerpt, ...], query: ScheduleQuery) -> S
         title = snippets[first].strip()
         if (
             doc.source.kind != "UNCLASSIFIED"
-            or doc.source.format not in ("PDF", "DOCX")
+            or doc.source.format not in PROSE_FORMATS
             or doc.source.gaps
             or tuple(body) != claim.quotes
             or point.summary != title

@@ -6,7 +6,16 @@ from collections import Counter
 from dataclasses import dataclass
 
 from .arithmetic import chapter_calculation
-from .contract import ComparedSection, Excerpt, Reading, ReadingFocus, ReadPoint, Reference, SourceBrief
+from .contract import (
+    PROSE_FORMATS,
+    ComparedSection,
+    Excerpt,
+    Reading,
+    ReadingFocus,
+    ReadPoint,
+    Reference,
+    SourceBrief,
+)
 from .extract import Item, Selection, candidates, identity
 from .outline import Area, authored
 from .sources import Document
@@ -74,7 +83,7 @@ def align(documents: tuple[Document, ...], focus: ReadingFocus) -> Aligned | Non
         or focus.refinements
         or focus.category
         or focus.aspects
-        or any(d.source.kind != "UNCLASSIFIED" or d.source.format not in {"PDF", "DOCX"} for d in documents)
+        or any(d.source.kind != "UNCLASSIFIED" or d.source.format not in PROSE_FORMATS for d in documents)
     ):
         return None
     (left, n), (right, m) = (_sections(d, focus) for d in documents)

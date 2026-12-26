@@ -8,6 +8,7 @@ import {
   BookOpen,
   FolderOpen,
   Network,
+  RadioTower,
   History,
   LockKeyhole,
   MessageSquareText,
@@ -17,7 +18,7 @@ import { listKBs, message } from "./api";
 import { useRuntimeCapabilities } from "./readerMode";
 import { newLibrary } from "./reader/library";
 import { recents, recentKey } from "./reader/service";
-import { exampleQuestion } from "./reader/examples";
+import { exampleQuestion, type ExampleSet } from "./reader/examples";
 import "./reader/start.css";
 
 const Trial = lazy(() => import("./reader/trial"));
@@ -56,7 +57,7 @@ export function ResearchHome() {
   const cache = useQueryClient();
   const [selected, setSelected] = useState("");
   const [question, setQuestion] = useState("");
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState<ExampleSet | null>(null);
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
   const kb =
@@ -103,7 +104,7 @@ export function ResearchHome() {
               {readerOnly ? "本机导读 · CPU" : "本机导读"}
             </span>
           </div>
-          <p>打开知识库，选择或添加 PDF、Word 和 Excel 文件。</p>
+          <p>打开知识库，阅读 PDF、Word、Excel、Markdown 或纯文本。</p>
           {kbs.isPending ? (
             <p role="status">正在读取知识库…</p>
           ) : kbs.isError ? (
@@ -171,26 +172,59 @@ export function ResearchHome() {
             </>
           )}
         </form>
-        <button
-          className="home-trial"
-          disabled={create.isPending}
-          onClick={() => setPreview(true)}
-        >
-          <span className="home-paper" aria-hidden="true">
-            <i>A</i>
-            <i>B</i>
-          </span>
-          <span className="home-trial-label">河岸书房 · 虚构示例</span>
-          <strong>{exampleQuestion}</strong>
-          <span className="home-try">
-            试读两份会议纪要 <ArrowRight size={16} />
-          </span>
-        </button>
+        {runtime.data?.reading_headers ? (
+          <div className="home-samples" role="group" aria-label="原创试读资料">
+            <button
+              className="home-project"
+              disabled={create.isPending}
+              onClick={() => setPreview("project")}
+            >
+              <span className="home-sample-mark" aria-hidden="true">
+                <RadioTower size={24} />
+              </span>
+              <span>
+                <small>岛站通信 · 虚构示例</small>
+                <strong>两次会议，哪些事定了？</strong>
+                <span>试读报告与提案</span>
+              </span>
+              <ArrowRight size={17} />
+            </button>
+            <button
+              disabled={create.isPending}
+              onClick={() => setPreview("library")}
+            >
+              <span className="home-sample-mark" aria-hidden="true">
+                <BookOpen size={21} />
+              </span>
+              <span>
+                <small>河岸书房 · 虚构示例</small>
+                <strong>试读两份会议纪要</strong>
+              </span>
+              <ArrowRight size={17} />
+            </button>
+          </div>
+        ) : (
+          <button
+            className="home-trial"
+            disabled={create.isPending}
+            onClick={() => setPreview("library")}
+          >
+            <span className="home-paper" aria-hidden="true">
+              <i>A</i>
+              <i>B</i>
+            </span>
+            <span className="home-trial-label">河岸书房 · 虚构示例</span>
+            <strong>{exampleQuestion}</strong>
+            <span className="home-try">
+              试读两份会议纪要 <ArrowRight size={16} />
+            </span>
+          </button>
+        )}
       </div>
       {!!kb && !adding && !preview && <Resume kb={kb} />}
       {preview && (
         <Suspense fallback={<p role="status">正在打开示例…</p>}>
-          <Trial close={() => setPreview(false)} />
+          <Trial collection={preview} close={() => setPreview(null)} />
         </Suspense>
       )}
       {readerOnly && (

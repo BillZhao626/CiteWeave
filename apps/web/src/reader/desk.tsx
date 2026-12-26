@@ -11,6 +11,7 @@ import {
   Columns2,
   CornerDownRight,
   FileText,
+  FileSearch,
   FolderOpen,
   History,
   ListChecks,
@@ -25,9 +26,22 @@ import {
 } from "lucide-react";
 import { api, unwrap } from "../api";
 import { useReaderDocs } from "./library";
-import { exampleQuestion, firstPair } from "./examples";
+import { useRuntimeCapabilities } from "../readerMode";
+import { HeadingPicker } from "./heading-picker";
+import {
+  canInspect,
+  bindTags,
+  displayInfo,
+  headerChecks,
+  reopenTags,
+  type ReadingTag,
+} from "./reading-headings";
+import { exampleQuestion, firstPair, projectQuestion } from "./examples";
 import { Answer } from "./answer";
 import { Coverage } from "./coverage";
+import { deliver, UnconfirmedReading } from "./delivery";
+import { scopeOffer, type ScopeOffer } from "./scope-offer";
+import "./scope-offer.css";
 import { ReaderUpload } from "./upload";
 import {
   explain,
@@ -38,7 +52,7 @@ import {
   names,
   recents,
   recentKey,
-  submit,
+  UnverifiedReceipt,
   threadKey,
   turnKey,
   withReceipt,
@@ -77,6 +91,8 @@ function Library({
   busy,
   kbId,
   add,
+  inspect,
+  clearTags,
   history,
   trail,
   turn,
@@ -90,6 +106,8 @@ function Library({
   busy: boolean;
   kbId: string;
   add: () => void;
+  inspect?: () => void;
+  clearTags: () => void;
   turn: string;
   history: Entry[];
   trail: Entry[];
@@ -99,6 +117,7 @@ function Library({
 }) {
   const [filter, setFilter] = useState("");
   const sets = readingSets(versions, trail, thread);
+  const tagged = versions.filter((v) => v.readingTag).length;
   const pick = (ids: string[]) => {
     setFilter("");
     onChange(ids, true);
@@ -108,7 +127,7 @@ function Library({
       scope.includes(id) ? scope.filter((v) => v !== id) : [...scope, id],
     );
   const filtered = versions.filter((v) =>
-    [v.filename, v.source_metadata?.publisher, v.source_metadata?.version_label]
+    [v.filename, displayInfo(v)?.publisher, displayInfo(v)?.version_label]
       .join(" ")
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
@@ -126,6 +145,31 @@ function Library({
         <span>已选 {scope.length} / 4</span>
       </div>
       <p className="rd-muted">勾选 1 至 4 份资料，限定下一轮范围。</p>
+      {(inspect || !!tagged) && (
+        <div className="rd-heading-action">
+          {inspect && (
+            <button
+              type="button"
+              className="rd-inline"
+              disabled={busy}
+              onClick={inspect}
+            >
+              <FileSearch size={14} />
+              按原文分组
+            </button>
+          )}
+          {!!tagged && (
+            <button
+              type="button"
+              className="rd-inline"
+              disabled={busy}
+              onClick={clearTags}
+            >
+              清除分组 · {tagged}
+            </button>
+          )}
+        </div>
+      )}
       {sets.length > 0 && (
         <div className="rd-set-list" role="group" aria-label="成组选择资料">
           {sets.slice(0, 4).map((s) => (
@@ -164,7 +208,7 @@ function Library({
       )}
       <div className="rd-doclist">
         {filtered.map((v) => {
-          const m = v.source_metadata;
+          const m = displayInfo(v);
           const n = scope.indexOf(v.id);
           return (
             <label
@@ -185,8 +229,10 @@ function Library({
               <div className="rd-record">
                 <div className="rd-record-label">
                   {n >= 0 && <b>{String.fromCharCode(65 + n)}</b>}
-                  {m?.version_label ||
-                    v.filename.split(".").at(-1)?.toUpperCase()}{" "}
+                  {v.readingTag
+                    ? "按原文 · " + kindName(v.readingTag.kind)
+                    : m?.version_label ||
+                      v.filename.split(".").at(-1)?.toUpperCase()}{" "}
                   <span>· v{v.sequence}</span>
                 </div>
                 <strong>
@@ -273,8 +319,10 @@ function Welcome({
   versions,
   add,
   example,
+  group,
   busy,
 }: {
+  group?: () => void;
   count: number;
   example: () => void;
   sheet: boolean;
@@ -320,6 +368,16 @@ function Welcome({
                 " 份资料。可以直接比较，也可以只问其中的一个主题。"
               : "先读一份材料，再加入其他来源做比较。点击每一条依据，就能核对原文。"}
           </p>
+          {group && (
+            <button
+              className="rd-small rd-add-main"
+              disabled={busy}
+              onClick={group}
+            >
+              <Columns2 size={16} /> 核对分组，选择先读的文件{" "}
+              <ArrowRight size={15} />
+            </button>
+          )}
           <div className="rd-prompts">
             {tasks.map(({ label, info, question, Icon }) => (
               <button
@@ -415,6 +473,7 @@ function Timeline({
 }
 
 function Composer({
+  offer,
   selectedKb,
   scope,
   versions,
@@ -428,13 +487,14 @@ function Composer({
   disabled,
   open,
 }: {
+  offer: ScopeOffer | null;
   selectedKb?: string;
   scope: string[];
   versions: Version[];
   turn: string;
   result?: Result;
   busy: boolean;
-  send: (v: string) => void;
+  send: (v: string, consented?: string[]) => void;
   text: string;
   edit: (v: string) => void;
   input: React.RefObject<HTMLTextAreaElement | null>;
@@ -445,12 +505,26 @@ function Composer({
     edit(value);
     input.current?.focus();
   };
+  const preview = useRef<HTMLElement>(null);
+  const [dismissed, dismiss] = useState("");
+  const offerId = offer
+    ? JSON.stringify([turn, scope, text, offer.rows.map((v) => v.id)])
+    : "";
+  const proposal = offerId !== dismissed ? offer : null;
+  const retain = () => {
+    dismiss(offerId);
+    input.current?.focus();
+  };
   const ask = (e: FormEvent) => {
     e.preventDefault();
+    if (proposal) {
+      preview.current?.focus();
+      return;
+    }
     if (!disabled && !busy && text.trim() && scope.length) send(text);
   };
   const meta = new Map(
-    versions.map((v) => [v.id, v.source_metadata?.version_label || names(v)]),
+    versions.map((v) => [v.id, displayInfo(v)?.version_label || names(v)]),
   );
   const before = result?.reading.request.version_ids;
   const changed =
@@ -462,11 +536,15 @@ function Composer({
     only && scope.includes(only)
       ? String.fromCharCode(65 + scope.indexOf(only))
       : undefined;
+  const activeGroup = choice?.group
+    ?.filter((id) => scope.includes(id))
+    .map((id) => String.fromCharCode(65 + scope.indexOf(id)))
+    .join("、");
   const unresolved = choice?.state === "unclear";
   const prefix = "全部资料都看，";
   return (
     <div className="rd-compose">
-      {!changed && result?.reading.suggestions.length ? (
+      {!proposal && !changed && result?.reading.suggestions.length ? (
         <div className="rd-follow" aria-label="追问建议">
           {result.reading.suggestions.map((q) => (
             <button
@@ -481,8 +559,72 @@ function Composer({
         </div>
       ) : null}
       <form onSubmit={ask} className="rd-write">
-        {!changed && (selected || unresolved) && (
+        {proposal && (
+          <section
+            key={offerId}
+            ref={preview}
+            className="rd-scope-offer"
+            aria-label="建议的参考资料"
+            role="group"
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") retain();
+            }}
+          >
+            <div className="rd-offer-copy">
+              <strong>{proposal.title}</strong>
+              <span>
+                {proposal.source === "thread"
+                  ? "来自本次对话"
+                  : proposal.source === "headings"
+                    ? "来自你核对的分组"
+                    : "按资料类型推荐"}{" "}
+                · 尚未切换
+              </span>
+            </div>
+            <ol>
+              {proposal.rows.map((v, i) => {
+                const m = displayInfo(v);
+                return (
+                  <li key={v.id} title={v.filename + " · v" + v.sequence}>
+                    <b>{String.fromCharCode(65 + i)}</b>
+                    <div>
+                      <span>
+                        {(m?.kind === "VENDOR_CONTRIBUTION" && m.publisher) ||
+                          names(v)}
+                      </span>
+                      <small>
+                        {m?.version_label ?? v.filename} · v{v.sequence}
+                      </small>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="rd-offer-choices">
+              <button
+                type="button"
+                className="rd-confirm"
+                onClick={() =>
+                  send(
+                    text,
+                    proposal.rows.map((v) => v.id),
+                  )
+                }
+              >
+                确认并发送 <ArrowUpRight size={15} />
+              </button>
+              <button type="button" className="rd-small" onClick={retain}>
+                保留当前资料
+              </button>
+            </div>
+          </section>
+        )}
+        {!proposal && !changed && (selected || activeGroup || unresolved) && (
           <div className="rd-pick-trace">
+            {activeGroup && (
+              <span>本轮已读 {activeGroup} · 可继续追问这几家</span>
+            )}
             {selected && (
               <span>
                 继续只看 {selected} · {meta.get(only!) ?? "原文件"}
@@ -529,7 +671,10 @@ function Composer({
             rows={2}
             value={text}
             disabled={disabled || busy}
-            onChange={(e) => edit(e.target.value)}
+            onChange={(e) => {
+              dismiss("");
+              edit(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (
                 e.key === "Enter" &&
@@ -554,11 +699,15 @@ function Composer({
           <button
             type="submit"
             className="rd-submit"
-            aria-label={busy ? "正在整理" : "发送导读问题"}
+            aria-label={
+              busy ? "正在整理" : proposal ? "核对资料选择" : "发送导读问题"
+            }
             disabled={disabled || busy || !scope.length || !text.trim()}
           >
             {busy ? (
               <LoaderCircle className="rd-spin" size={20} />
+            ) : proposal ? (
+              <ListChecks size={20} />
             ) : (
               <ArrowUp size={20} />
             )}
@@ -574,7 +723,7 @@ function Composer({
           >
             <FileText size={13} />
             {scope.length
-              ? (choice?.version_id || unresolved
+              ? (choice?.version_id || activeGroup || unresolved
                   ? "已选 "
                   : result
                     ? "下轮 "
@@ -624,7 +773,7 @@ export default function Reader({
       ),
   });
   const docs = useReaderDocs(kbId);
-  const versions = (docs.data ?? []).flatMap((d) =>
+  const rawVersions = (docs.data ?? []).flatMap((d) =>
     d.versions
       .filter((r) => r.version.status === "READY")
       .map((r) => r.version),
@@ -643,6 +792,23 @@ export default function Reader({
       ? current.data
       : undefined;
   const thread = result?.reading.thread_id;
+  const features = useRuntimeCapabilities();
+  const enabled = !!features.data?.reading_headers;
+  const [tags, remember] = useState<{
+    kb: string;
+    thread?: string;
+    tags: ReadingTag[];
+  } | null>(null);
+  const [inspecting, inspect] = useState<{
+    kb: string;
+    files: Version[];
+    turn: string;
+  } | null>(null);
+  const savedTags =
+    tags?.kb === kbId && tags.thread === thread && (!turn || !!thread)
+      ? tags.tags
+      : reopenTags(result?.reading);
+  const versions = enabled ? bindTags(rawVersions, savedTags) : rawVersions;
   const history = useQuery({
     queryKey: recentKey(kbId),
     queryFn: () => recents(kbId),
@@ -664,7 +830,13 @@ export default function Reader({
     order?: string[];
     trial?: boolean;
   } | null>(initial);
-  const [draft, edit] = useState(initial ? exampleQuestion : "");
+  const [draft, edit] = useState(
+    initial
+      ? initial.collection === "project"
+        ? projectQuestion
+        : exampleQuestion
+      : "",
+  );
   const [visible, toggle] = useState(false);
   const [adding, setAdding] = useState<"files" | "example" | null>(null);
   const add = () => {
@@ -688,20 +860,23 @@ export default function Reader({
       : (result?.reading.request.version_ids ??
         (turn ? [] : versions.length === 1 ? [versions[0].id] : []));
   function jump(id: string) {
+    inspect(null);
     change(null);
     setParams(id ? { ask: "read", reading: id } : { ask: "read" });
     toggle(false);
+    setRecovered("");
     edit("");
     receipt.current = null;
     send.reset();
     if (focus.current) focus.current.scrollTop = 0;
     picker.current?.close();
   }
+  const [recovered, setRecovered] = useState("");
   const send = useMutation({
-    mutationFn: ({ body, key }: { body: ReadRequest; key: string }) =>
-      submit(kbId, body, key),
+    mutationFn: (action: Parameters<typeof deliver>[1]) =>
+      deliver(kbId, action),
     retry: false,
-    onSuccess: async (r) => {
+    onSuccess: async ({ result: r, recovered: restored }) => {
       const b = r.reading;
       await cache.cancelQueries({ queryKey: recentKey(kbId) });
       cache.setQueryData(turnKey(kbId, b.id), r);
@@ -711,7 +886,16 @@ export default function Reader({
       cache.setQueryData<Entry[]>(recentKey(kbId), (rows) =>
         withReceipt(rows, b, false),
       );
+      // A grouping chosen before the first question belongs only to the
+      // conversation that actually committed it, never to another history.
+      remember((current) =>
+        current?.kb === kbId &&
+        (current.thread ?? null) === (b.request.thread_id ?? null)
+          ? { ...current, thread: b.thread_id }
+          : current,
+      );
       jump(b.id);
+      setRecovered(restored ? b.id : "");
       void cache.invalidateQueries({ queryKey: recentKey(kbId) });
     },
     onError: () => {
@@ -721,7 +905,21 @@ export default function Reader({
       locked.current = false;
     },
   });
-  const ask = (value: string) => {
+  const busy = send.isPending;
+  const blocked = !!turn && (!result || !latest);
+  const offer =
+    result &&
+    thread &&
+    !blocked &&
+    !busy &&
+    !stale &&
+    !send.error &&
+    !docs.isError &&
+    !trail.isError &&
+    manual?.turn !== turn
+      ? scopeOffer(draft, scope, versions, trail.data ?? [], thread, turn)
+      : null;
+  const ask = (value: string, consented?: string[]) => {
     if (
       locked.current ||
       !scope.length ||
@@ -730,9 +928,23 @@ export default function Reader({
       (turn && !result)
     )
       return;
+    if (holdForCheck) return;
+    if (consented) {
+      if (
+        !offer ||
+        value !== draft ||
+        offer.rows.map((v) => v.id).join() !== consented.join()
+      )
+        return;
+      // Explicit choice survives a failed POST. Only a checked receipt
+      // can change the thread head or replace the previous answer.
+      change({ turn, ids: consented, order: consented });
+    }
+    const chosen = consented ?? scope;
     const body: ReadRequest = {
+      ...headerChecks(chosen, versions),
       question: value,
-      version_ids: scope,
+      version_ids: chosen,
       thread_id: thread ?? null,
       expected_head: result?.reading.id ?? null,
     };
@@ -740,9 +952,13 @@ export default function Reader({
     if (receipt.current?.intent !== intent)
       receipt.current = { intent, key: crypto.randomUUID() };
     locked.current = true;
-    send.mutate({ body, key: receipt.current.key });
+    send.mutate(
+      send.error instanceof UnverifiedReceipt &&
+        JSON.stringify(send.error.request) === intent
+        ? send.error
+        : { body, key: receipt.current.key },
+    );
   };
-  const busy = send.isPending;
   const problem =
     send.error ??
     current.error ??
@@ -750,17 +966,66 @@ export default function Reader({
     kb.error ??
     trail.error ??
     history.error;
-  const blocked = !!turn && (!result || !latest);
+  const awaitingCheck =
+    problem instanceof UnverifiedReceipt ||
+    problem instanceof UnconfirmedReading;
+  // Check the original identity before allowing a second submission. Do not
+  // infer that a changed thread head is an acknowledgement for this request.
+  const holdForCheck =
+    problem instanceof UnverifiedReceipt ||
+    (problem instanceof UnconfirmedReading && !problem.checked);
+  const carryDraft = stale && !!draft.trim() && !awaitingCheck;
+  const conflict = stale && problem?.message === "reading_stale_head";
+  const available = scope.every((id) => versions.some((v) => v.id === id));
+  const draftSources =
+    carryDraft || (stale && awaitingCheck)
+      ? scope
+          .map((id) => {
+            const v = versions.find((item) => item.id === id);
+            return v
+              ? (displayInfo(v)?.version_label || names(v)) +
+                  " · v" +
+                  v.sequence
+              : "资料版本不可用";
+          })
+          .join("、")
+      : "";
+  const acceptedSources = result?.reading.documents
+    .map(({ source: s }) => s.version_label || s.filename)
+    .join("、");
+  const canRetry =
+    problem instanceof UnconfirmedReading &&
+    problem.checked &&
+    !blocked &&
+    !stale &&
+    available &&
+    problem.kb === kbId &&
+    problem.attempt.body.question === draft &&
+    problem.attempt.body.version_ids.join() === scope.join() &&
+    (problem.attempt.body.expected_head ?? "") === turn &&
+    receipt.current?.key === problem.attempt.key;
   const displayOrder =
     (manual?.turn === turn ? manual.order : undefined) ??
     result?.reading.request.version_ids;
+  const selectedSources = scope.flatMap((id) =>
+    versions.filter((v) => v.id === id && canInspect(v)),
+  );
+  const group =
+    enabled && selectedSources.length && !stale && !blocked
+      ? () => {
+          picker.current?.close();
+          inspect({ kb: kbId, files: selectedSources, turn });
+        }
+      : undefined;
   const library = (
     <Library
       versions={inReadingOrder(versions, displayOrder)}
       scope={scope}
-      busy={busy}
+      busy={busy || holdForCheck}
       kbId={kbId}
       add={add}
+      inspect={group}
+      clearTags={() => remember({ kb: kbId, thread, tags: [] })}
       onChange={(ids, isBatch) =>
         change({ turn, ids, order: isBatch ? ids : displayOrder })
       }
@@ -772,15 +1037,18 @@ export default function Reader({
       thread={thread}
     />
   );
-  const resumeWithSources = () => {
-    if (!result || !latest || !stale || busy) return;
+  const resumeWithSources = (question?: string) => {
+    if (!result || !latest || !stale || busy || awaitingCheck) return;
     if (!scope.length) return;
     const ids = [...scope];
     jump(latest.id);
     change({ turn: latest.id, ids, order: ids });
     // Copy only the visible selection. Recover a topic at submit time
     // from the current chain. A later clear remains effective.
-    edit("回到之前那" + ["", "一", "两", "三", "四"][ids.length] + "份资料，");
+    edit(
+      question ??
+        "回到之前那" + ["", "一", "两", "三", "四"][ids.length] + "份资料，",
+    );
   };
   const open = () => {
     toggle(true);
@@ -790,6 +1058,7 @@ export default function Reader({
     const ids = [...scope];
     jump("");
     change({ turn: "", ids, order: ids });
+    remember(null);
   }
   return (
     <div className="rd-desk">
@@ -855,8 +1124,27 @@ export default function Reader({
               key={turn}
               result={result}
               jump={jump}
+              prompt={
+                (stale && result.reading.focus.target !== "agenda") ||
+                blocked ||
+                awaitingCheck ||
+                busy ||
+                scope.join() !== result.reading.request.version_ids.join()
+                  ? undefined
+                  : (value) => {
+                      // An agenda shortcut names its specific document and topic.
+                      // Prepare it against the actual latest head, never branch
+                      // silently off the older receipt or submit on click.
+                      if (stale) {
+                        resumeWithSources(value);
+                        return;
+                      }
+                      edit(value);
+                      input.current?.focus();
+                    }
+              }
               follow={
-                stale || blocked || busy
+                stale || blocked || busy || awaitingCheck
                   ? undefined
                   : (version, topic) => {
                       change({ turn, ids: [version] });
@@ -867,6 +1155,11 @@ export default function Reader({
             />
           ) : turn ? null : (
             <Welcome
+              group={
+                selectedSources.length > 1 && !savedTags.length
+                  ? group
+                  : undefined
+              }
               count={scope.length}
               sheet={
                 scope.length === 1 &&
@@ -881,7 +1174,7 @@ export default function Reader({
               versions={versions}
               add={add}
               example={() => setAdding("example")}
-              busy={busy}
+              busy={busy || holdForCheck}
             />
           )}
         </section>
@@ -896,41 +1189,123 @@ export default function Reader({
             这组示例已不可用。请重新选择可阅读的资料。
           </p>
         )}
+        {!!recovered && recovered === turn && !problem && !busy && !stale && (
+          <div className="rd-notice rd-recovered" role="status">
+            <Check size={16} /> 已从保存记录找回本次回答，没有再次提交。
+          </div>
+        )}
         {problem && (
-          <div className="rd-notice warning" role="alert">
-            {explain(problem)}
-            <button
-              className="rd-inline"
-              onClick={() => {
-                send.reset();
-                void cache.invalidateQueries({ queryKey: ["reader", kbId] });
-                void docs.refetch();
-              }}
-            >
-              <RefreshCw size={14} />
-              刷新记录
-            </button>
+          <div className="rd-notice warning rd-delivery" role="alert">
+            <span>
+              {explain(problem)}
+              {problem instanceof UnconfirmedReading && (
+                <>
+                  {result && (
+                    <>
+                      上方仍是已核对的上一轮
+                      {acceptedSources ? "（" + acceptedSources + "）" : ""}。
+                    </>
+                  )}
+                  {!stale && "草稿只保留在当前页面。"}
+                </>
+              )}
+            </span>
+            {problem instanceof UnverifiedReceipt ||
+            problem instanceof UnconfirmedReading ? (
+              <>
+                <button
+                  className="rd-inline"
+                  onClick={() => {
+                    if (!locked.current) {
+                      locked.current = true;
+                      send.mutate(problem);
+                    }
+                  }}
+                  disabled={busy}
+                >
+                  <RefreshCw size={14} />
+                  {problem instanceof UnverifiedReceipt
+                    ? "重新核对本轮"
+                    : "核对保存结果"}
+                </button>
+                {canRetry && (
+                  <button
+                    className="rd-reuse"
+                    disabled={busy}
+                    onClick={() => ask(draft)}
+                  >
+                    按原选择重试
+                  </button>
+                )}
+              </>
+            ) : (
+              !conflict && (
+                <button
+                  className="rd-inline"
+                  onClick={() => {
+                    send.reset();
+                    void cache.invalidateQueries({
+                      queryKey: ["reader", kbId],
+                    });
+                    void docs.refetch();
+                  }}
+                >
+                  <RefreshCw size={14} />
+                  刷新记录
+                </button>
+              )
+            )}
           </div>
         )}
         {stale && latest ? (
           <div className="rd-notice rd-back-to-head">
-            <span>正在回看较早的一轮。</span>
-            {result && (
+            {awaitingCheck ? (
+              <div className="rd-conflict">
+                <span>有更新，尚未核实是否为本次提问。</span>
+                <strong>待核对 · {draft}</strong>
+                <span>{draftSources}</span>
+              </div>
+            ) : carryDraft ? (
+              <div className="rd-conflict">
+                <span>最新一轮 · {latest.question}</span>
+                <strong>待确认 · {draft}</strong>
+                <span>{draftSources} · 带过去后需重新确认发送</span>
+              </div>
+            ) : (
+              <span>正在回看较早的一轮。</span>
+            )}
+            {result && !awaitingCheck && (
               <button
                 className="rd-reuse"
-                onClick={resumeWithSources}
-                disabled={busy || !scope.length}
+                onClick={() =>
+                  resumeWithSources(carryDraft ? draft : undefined)
+                }
+                disabled={busy || !scope.length || (!!carryDraft && !available)}
               >
                 <FileText size={14} />{" "}
-                {manual?.turn === turn ? "带所选资料继续" : "带这组资料继续"}
+                {carryDraft
+                  ? "带草稿去最新一轮"
+                  : manual?.turn === turn
+                    ? "带所选资料继续"
+                    : "带这组资料继续"}
               </button>
             )}
-            <button className="rd-inline" onClick={() => jump(latest.id)}>
-              回到最新一轮继续 <ArrowRight size={15} />
+            <button
+              className="rd-inline"
+              disabled={busy}
+              onClick={() => jump(latest.id)}
+            >
+              {awaitingCheck
+                ? "离开核对，查看最新一轮"
+                : carryDraft
+                  ? "放弃草稿并看最新一轮"
+                  : "回到最新一轮继续"}{" "}
+              <ArrowRight size={15} />
             </button>
           </div>
         ) : (
           <Composer
+            offer={offer}
             selectedKb={manual?.turn === turn ? kbId : undefined}
             scope={scope}
             versions={versions}
@@ -941,11 +1316,38 @@ export default function Reader({
             text={draft}
             edit={edit}
             input={input}
-            disabled={blocked}
+            disabled={blocked || holdForCheck}
             open={open}
           />
         )}
       </section>
+      {inspecting?.kb === kbId && inspecting.turn === turn && (
+        <HeadingPicker
+          kb={kbId}
+          files={inspecting.files}
+          close={() => inspect(null)}
+          confirm={(newTags, firstSource) => {
+            if (
+              !enabled ||
+              busy ||
+              stale ||
+              (firstSource &&
+                !inspecting.files.some((v) => v.id === firstSource)) ||
+              inspecting.files.some(
+                (v) =>
+                  !scope.includes(v.id) ||
+                  !versions.some((x) => x.id === v.id && canInspect(x)),
+              )
+            )
+              return;
+            remember({ kb: kbId, thread, tags: newTags });
+            if (firstSource)
+              change({ turn, ids: [firstSource], order: displayOrder });
+            inspect(null);
+            input.current?.focus();
+          }}
+        />
+      )}
       {adding && (
         <ReaderUpload
           kb={kbId}

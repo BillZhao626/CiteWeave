@@ -1,4 +1,4 @@
-"""Two entirely fictional meeting records for an optional first reading.
+"""Original fictional document sets for an optional first reading.
 
 Return originals only. No upload, pre-indexed evidence or answer is shipped.
 """
@@ -7,6 +7,7 @@ from base64 import b64encode
 from functools import lru_cache
 from hashlib import sha256
 from io import BytesIO
+from typing import Literal
 from xml.sax.saxutils import escape
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
@@ -84,6 +85,67 @@ _RECORDS = (
 )
 
 
+_PROJECT = (
+    (
+        "岛站通信第17次会议报告草案",
+        "海岛观测站通信试点工作组于 3 月 8 日讨论春季近海试验。",
+        [
+            (
+                "告警上报",
+                [
+                    "会议决定：试点期间，观测站正常情况下每 30 秒上报一次告警。电量低于 20% 时，每 60 秒上报一次。"
+                ],
+            ),
+            ("备用电源", ["待定：备用电源能否按 48 小时配置，留待下次会议讨论。"]),
+        ],
+    ),
+    (
+        "岛站通信第18次会议报告草案",
+        "海岛观测站通信试点工作组于 4 月 6 日复盘了近海试验，讨论告警上报和备用电源。",
+        [
+            (
+                "告警上报",
+                [
+                    "会议决定：试点期间，观测站正常情况下每 15 秒上报一次告警。电量低于 20% 时，仍每 60 秒上报一次。"
+                ],
+            ),
+            (
+                "备用电源",
+                [
+                    "会议决定：下一轮试验仅验证备用电源能否连续供电 72 小时。",
+                    "待定：备用电源正式配置的时长尚未确定。",
+                ],
+            ),
+        ],
+    ),
+    (
+        "标题：岸帆设备的定时上报提案",
+        "提交方：岸帆设备",
+        [
+            (
+                "告警上报",
+                ["观察：缩短上报间隔可能增加传输耗电。", "提案：试点站点按固定间隔，每 20 秒上报一次告警。"],
+            ),
+        ],
+    ),
+    (
+        "标题：松湾通信的节能上报提案",
+        "提交方：松湾通信",
+        [
+            (
+                "告警上报",
+                [
+                    "提案：试点站点正常情况下每 10 秒上报一次告警，电量低于 20% 时改为每 60 秒一次。",
+                    "观察：现有测量仅覆盖近海试点。",
+                ],
+            ),
+        ],
+    ),
+)
+
+ExampleSet = Literal["library", "project"]
+
+
 def _doc(title: str, intro: str, sections: list[tuple[str, list[str]]]) -> bytes:
     def paragraph(text: str, style: str = "Normal") -> str:
         return f'<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr><w:r><w:t>{escape(text)}</w:t></w:r></w:p>'
@@ -145,14 +207,14 @@ def _doc(title: str, intro: str, sections: list[tuple[str, list[str]]]) -> bytes
     return stream.getvalue()
 
 
-@lru_cache(maxsize=1)
-def originals() -> tuple[ReadingExample, ...]:
+@lru_cache(maxsize=2)
+def originals(collection: ExampleSet = "library") -> tuple[ReadingExample, ...]:
     docs = []
-    for title, intro, sections in _RECORDS:
+    for title, intro, sections in _PROJECT if collection == "project" else _RECORDS:
         data = _doc(title, intro, sections)
         docs.append(
             ReadingExample(
-                filename=title + ".docx",
+                filename=title.removeprefix("标题：") + ".docx",
                 source_sha256=sha256(data).hexdigest(),
                 content_base64=b64encode(data).decode("ascii"),
             )

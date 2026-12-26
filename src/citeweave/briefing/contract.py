@@ -9,14 +9,33 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from citeweave.evidence import Box
 
+PROSE_FORMATS = frozenset(("PDF", "DOCX", "MARKDOWN", "TEXT"))
 Purpose = Literal["overview", "compare", "status", "find", "clarify"]
 Category = Literal[
     "identity", "decision", "proposal", "observation", "open", "unapproved", "finding", "summary", "mention"
 ]
 FilterCategory = Literal["decision", "proposal", "open", "unapproved"]
-NotePipeline = Literal["reading-clauses-v2", "reading-editor-v3", "reading-parallel-v1", "reading-scope-v4"]
+NotePipeline = Literal[
+    "reading-clauses-v2", "reading-editor-v3", "reading-parallel-v1", "reading-scope-v4", "reading-record-v1"
+]
 ContextSource = Literal["explicit", "continued", "cleared", "none", "returned", "matched"]
-Passage = Literal["passage", "clock", "duration", "people", "money", "ratio", "study", "table"]
+Passage = Literal[
+    "passage",
+    "clock",
+    "duration",
+    "people",
+    "money",
+    "ratio",
+    "study",
+    "table",
+    "recap",
+    "assignments",
+    "deadline",
+    "agenda",
+    "proceedings",
+    "adoption",
+    "submissions",
+]
 
 
 class Fixed(BaseModel):
@@ -43,10 +62,29 @@ class ReadingCoverage(Fixed):
     gaps: int = Field(ge=0)
 
 
+class HeaderCheck(Fixed):
+    """A consent for one exact, server-verified opening. No supplied role or issuer."""
+
+    version_id: UUID
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class HeaderPreview(HeaderCheck):
+    kind: Literal["MEETING_RECORD", "VENDOR_CONTRIBUTION"]
+    title: str
+    title_location: str
+    publisher: str | None
+    byline: str | None
+    byline_location: str | None
+
+
 class ReadRequest(ReadingScope):
     question: str = Field(min_length=1, max_length=1200)
     thread_id: UUID | None = None
     expected_head: UUID | None = None
+    header_checks: tuple[HeaderCheck, ...] = Field(
+        default_factory=tuple, max_length=4, exclude_if=lambda rows: not rows
+    )
 
     @field_validator("question")
     @classmethod
@@ -59,7 +97,24 @@ class ReadRequest(ReadingScope):
     def snapshot(self):
         if bool(self.thread_id) != bool(self.expected_head):
             raise ValueError("reading_head_required")
+        checked = tuple(item.version_id for item in self.header_checks)
+        if checked != tuple(v for v in self.version_ids if v in checked):
+            raise ValueError("reading_header_scope")
         return self
+
+
+class SearchFacet(Fixed):
+    """A frozen set of literal alternatives, unique within a selected aspect."""
+
+    name: str = Field(min_length=1, max_length=96)
+    alternatives: tuple[str, ...] = Field(min_length=1, max_length=12)
+
+    @field_validator("alternatives")
+    @classmethod
+    def bounded(cls, items):
+        if any(not item.strip() or len(item) > 96 or any(c in item for c in "\r\n\x00") for item in items):
+            raise ValueError("reading_search_term_invalid")
+        return items
 
 
 class ReadingFocus(Fixed):
@@ -70,7 +125,10 @@ class ReadingFocus(Fixed):
     purpose: Purpose
     refinements: tuple[str, ...] = ()
     aspects: tuple[str, ...] = ()
+    report_view: Literal["section-v2", "overview-v2", "section-v3"] | None = None
+    minutes_view: Literal["record", "outcomes", "actions"] | None = None
     amount_terms: tuple[str, ...] = ()
+    facets: tuple[SearchFacet, ...] = Field(default=(), max_length=6)
     target: Passage | None = None
     category: FilterCategory | None = None
 
@@ -118,6 +176,13 @@ class Excerpt(Fixed):
     text: str
 
 
+class ReadMethod(Fixed):
+    """One checked detail, in source order and bound to that paragraph."""
+
+    text: str = Field(min_length=6, max_length=240)
+    text_sha256: str = Field(pattern="^[a-f0-9]{64}$")
+
+
 class ReadNote(Fixed):
     """A reusable, machine-checked reading aid, not a human-signed finding."""
 
@@ -129,6 +194,22 @@ class ReadNote(Fixed):
     source_key: str = Field(pattern="^[a-f0-9]{64}$")
     pipeline: NotePipeline
     checks: Literal["reading-note-check-1"] = "reading-note-check-1"
+    methods: tuple[ReadMethod, ...] = Field(default=(), max_length=14)
+
+    @model_validator(mode="after")
+    def split_scope(self):
+        if self.methods and self.pipeline != "reading-record-v1":
+            raise ValueError("reading_method_scope")
+        return self
+
+
+class ListMarker(Fixed):
+    """Exact template, never a reconstructed list ordinal or body prefix."""
+
+    number_id: int = Field(gt=0)
+    definition: int = Field(ge=0)
+    template: str = Field(min_length=3, max_length=48)
+    sha256: str = Field(pattern="^[a-f0-9]{64}$")
 
 
 class ReadPoint(Fixed):
@@ -140,7 +221,10 @@ class ReadPoint(Fixed):
     continuation: tuple[str, ...] = ()
     matches: tuple[str, ...] = ()
     note: ReadNote | None = None
+    record_role: str | None = None
     chapter: str | None = None
+    local_heading: str | None = None
+    marker: ListMarker | None = None
 
     @model_validator(mode="after")
     def coherent(self):
@@ -154,6 +238,11 @@ class ReadPoint(Fixed):
         ):
             raise ValueError("reading_group_invalid")
         return self
+
+    @property
+    def quotation(self) -> tuple[str, ...]:
+        """A literal group starts at its lead, immediately before the continuation."""
+        return self.labels[-len(self.continuation) - 1 :]
 
     @property
     def target(self) -> str:
@@ -217,6 +306,8 @@ class ReadGrid(Fixed):
 class SourceBrief(Fixed):
     source: ReadSource
     chapters: tuple[ReadChapter, ...] = ()
+    agenda_sections: tuple[str, ...] = ()
+    agenda_examples: tuple[ReadPoint, ...] = Field(default=(), max_length=3)
     points: tuple[ReadPoint, ...]
     found: tuple[tuple[Category, int], ...] = ()
     grid: ReadGrid | None = None
@@ -230,16 +321,32 @@ class QuoteMark(Fixed):
     end: int = Field(gt=0)
 
 
+class Assignment(Fixed):
+    """Only mark what can be rebound to this work clause in this quote."""
+
+    actor: QuoteMark
+    timing: QuoteMark | None = None
+    relation: Literal["planned", "by"] | None = None
+
+
 class ReadClaim(Fixed):
     text: str
     labels: tuple[str, ...] = Field(min_length=1)
     # A literal quotation is rehydrated, never copied to the journal.
     quotes: tuple[str, ...] = ()
+    options: tuple[str, ...] = ()
     marks: tuple[QuoteMark, ...] = ()
+    assignments: tuple[Assignment, ...] = ()
     axis: str | None = None
 
     @model_validator(mode="after")
     def cited(self):
+        if self.options and (
+            self.quotes
+            or not set(self.options) <= set(self.labels)
+            or len(set(self.options)) != len(self.options)
+        ):
+            raise ValueError("reading_unbound_options")
         if self.quotes and not set(self.quotes) <= set(self.labels):
             raise ValueError("reading_unbound_quote")
         return self
@@ -286,8 +393,10 @@ class ComparedSection(Fixed):
 class SourceChoice(Fixed):
     state: Literal["named", "continued", "all", "unclear"]
     record_number: int | None = Field(default=None, ge=1, le=9999)
+    group: tuple[UUID, ...] = Field(default=(), max_length=4)
     task: str | None = Field(default=None, min_length=1, max_length=1200)
     repeated: bool = False
+    ordered: bool = False
     version_id: UUID | None = None
     turn_id: UUID
 
@@ -297,13 +406,27 @@ class SourceChoice(Fixed):
             self.task is not None and (self.state != "named" or not self.task.strip() or "\x00" in self.task)
         ) or (self.repeated and not self.task):
             raise ValueError("reading_repeat_invalid")
-        if (self.state in {"named", "continued"}) != (self.version_id is not None) or (
+        if self.ordered and (
+            self.version_id is None
+            or self.state not in {"named", "continued"}
+            or self.record_number is not None
+        ):
+            raise ValueError("reading_order_choice_invalid")
+        if self.group and (
+            len(self.group) < 2 or self.version_id or self.repeated or len(set(self.group)) != len(self.group)
+        ):
+            raise ValueError("reading_group_choice_invalid")
+        if (self.state in {"named", "continued"}) != (self.version_id is not None or bool(self.group)) or (
             self.record_number is not None and self.version_id is None
         ):
             raise ValueError("reading_choice_invalid")
         return self
 
     def scope(self, ids: tuple[UUID, ...]) -> tuple[UUID, ...]:
+        if self.group:
+            if tuple(v for v in ids if v in self.group) != self.group:
+                raise ValueError("reading_choice_out_of_bounds")
+            return self.group
         if self.version_id is not None:
             if self.version_id not in ids:
                 raise ValueError("reading_choice_out_of_bounds")
@@ -351,6 +474,25 @@ class ScheduleAnswer(Fixed):
     comparison: str | None = None
 
 
+class RecordFinding(Fixed):
+    """One short answer with direct anchors, in addition to the full cited rows."""
+
+    subject: str = Field(min_length=1, max_length=100)
+    text: str = Field(min_length=1, max_length=380)
+    anchors: tuple[str, ...] = Field(min_length=1, max_length=12)
+    kind: Literal["pair", "evaluation", "support", "open", "boundary"]
+
+
+class RecordDigest(Fixed):
+    revision: Literal["record-digest-v1"] = "record-digest-v1"
+    mode: Literal["comparison", "progress", "status", "authority"]
+    order: tuple[int, ...] = Field(min_length=1, max_length=2)
+    findings: tuple[RecordFinding, ...] = Field(min_length=1, max_length=8)
+
+
+STATUS_ROLES = frozenset({"会议记录", "待定", "研究事项", "含未决项"})
+
+
 class Reading(Fixed):
     revision: Literal["document-brief-1"] = "document-brief-1"
     id: UUID
@@ -369,8 +511,10 @@ class Reading(Fixed):
     excluded: tuple[Reference, ...] = ()
     compared: tuple[ComparedSection, ...] = ()
     record_order: RecordOrder | None = None
+    record_digest: RecordDigest | None = None
     calculation: Calculation | None = None
     schedule: ScheduleAnswer | None = None
+    meeting_revision: Literal["assigned-work-v1", "agenda-v1", "agenda-v2", "agenda-v3"] | None = None
 
     @property
     def effective_ids(self) -> tuple[UUID, ...]:
@@ -383,6 +527,7 @@ class Reading(Fixed):
             c = self.choice
             if (
                 (c.turn_id != self.id) != (c.state == "continued")
+                or (c.group and any(d.source.kind != "VENDOR_CONTRIBUTION" for d in self.documents))
                 or ((c.state == "continued" or c.repeated) and self.request.expected_head is None)
                 or (
                     c.state == "unclear"
@@ -392,6 +537,47 @@ class Reading(Fixed):
                 )
             ):
                 raise ValueError("reading_choice_inconsistent")
+        if bool(self.focus.facets) != (self.focus.target == "submissions") or any(
+            p.marker
+            and (
+                self.focus.target != "submissions"
+                or p.category not in ("proposal", "observation")
+                or d.source.format != "DOCX"
+                or d.source.kind != "VENDOR_CONTRIBUTION"
+            )
+            for d in self.documents
+            for p in (*d.points, *d.agenda_examples)
+        ):
+            raise ValueError("reading_list_proof_invalid")
+        if bool(self.focus.minutes_view) != (self.meeting_revision in {"agenda-v2", "agenda-v3"}) or (
+            self.focus.minutes_view and self.focus.target != "agenda"
+        ):
+            raise ValueError("reading_minutes_layout_invalid")
+        if self.focus.report_view and (
+            self.focus.target != "proceedings"
+            or (
+                self.focus.report_view == "overview-v2"
+                and (len(self.documents) != 2 or any(not d.chapters for d in self.documents))
+            )
+        ):
+            raise ValueError("reading_report_view")
+        if self.focus.report_view == "section-v3" and (
+            len(self.documents) != 2
+            or self.focus.origin != "explicit"
+            or self.focus.category
+            or self.focus.refinements
+            or self.focus.aspects
+            or not all(d.points for d in self.documents)
+            or any(p.record_role not in STATUS_ROLES for d in self.documents for p in d.points)
+        ):
+            raise ValueError("reading_status_pair_scope")
+        if self.record_digest:
+            shown = {key for c in self.claims for key in c.labels}
+            if self.focus.target != "proceedings" or any(
+                not set(f.anchors) <= shown or len(f.anchors) != len(set(f.anchors))
+                for f in self.record_digest.findings
+            ):
+                raise ValueError("reading_digest_scope")
         by_label = {r.label: r for r in self.references}
         if (
             len(by_label) != len(self.references)
@@ -425,7 +611,7 @@ class Reading(Fixed):
                 or proof.ordinal != 0
                 or proof.cell
                 or source.kind != "UNCLASSIFIED"
-                or source.format not in ("DOCX", "PDF")
+                or source.format not in PROSE_FORMATS
             ):
                 raise ValueError("reading_record_proof_missing")
         has_grid = any(d.grid is not None for d in self.documents)
@@ -438,6 +624,21 @@ class Reading(Fixed):
         used: set[str] = set()
         for doc in self.documents:
             heading_ids = {s.label for s in doc.chapters}
+            if doc.agenda_sections:
+                if (
+                    not doc.chapters
+                    or doc.source.kind != "MEETING_RECORD"
+                    or not doc.source.identity
+                    or len(self.documents) != 1
+                    or self.focus.purpose != "overview"
+                    or self.focus.terms
+                    or self.focus.target
+                    or len(set(doc.agenda_sections)) != len(doc.agenda_sections)
+                    or not 2 <= len(doc.agenda_sections) <= 24
+                    or set(doc.agenda_sections)
+                    != {c.label for c in doc.chapters if c.parent == doc.chapters[0].label}
+                ):
+                    raise ValueError("reading_agenda_sections")
             if (
                 len(heading_ids) != len(doc.chapters)
                 or any(
@@ -446,7 +647,36 @@ class Reading(Fixed):
                 or any(p.chapter and p.chapter not in heading_ids for p in doc.points)
             ):
                 raise ValueError("reading_chapter_scope")
-            labels = tuple(x for p in doc.points for x in p.labels) + tuple(heading_ids)
+            if doc.agenda_examples:
+                deep = {c.label for c in doc.chapters if c.parent in doc.agenda_sections}
+                if (
+                    not doc.agenda_sections
+                    or len(set(p.chapter for p in doc.agenda_examples)) != len(doc.agenda_examples)
+                    or any(
+                        p.chapter not in deep
+                        or p.chapter not in p.labels
+                        or p.record_role not in {"评估候选", "阶段记录"}
+                        for p in doc.agenda_examples
+                    )
+                ):
+                    raise ValueError("reading_agenda_example")
+            labels = tuple(x for p in (*doc.points, *doc.agenda_examples) for x in p.labels) + tuple(
+                heading_ids
+            )
+            for p in doc.points:
+                if p.local_heading is not None:
+                    if (
+                        doc.source.kind != "VENDOR_CONTRIBUTION"
+                        or not doc.source.identity
+                        or self.focus.terms
+                        or self.focus.target
+                        or p.category != "proposal"
+                        or p.local_heading in p.labels
+                        or len(p.labels) != 2
+                        or p.continuation
+                    ):
+                        raise ValueError("reading_proposal_section_invalid")
+                    labels += (p.local_heading,)
             if doc.grid:
                 doc.grid.verify(by_label)
                 labels += doc.grid.labels()
@@ -475,7 +705,7 @@ class Reading(Fixed):
                 raise ValueError("reading_operand_scope")
         for claim in self.claims:
             if claim.quotes and not any(
-                p.labels[-len(p.continuation) - 1 :] == claim.quotes and set(p.labels) <= set(claim.labels)
+                p.quotation == claim.quotes and set(p.labels) <= set(claim.labels)
                 for doc in self.documents
                 for p in doc.points
             ):
@@ -532,6 +762,103 @@ class ReadResult(Fixed):
                 self.reading, self.excerpts
             ):
                 raise ValueError("reading_comparison_invalid")
+        from .meeting import MEETING_TARGETS, meeting_claims
+
+        points = [p for d in self.reading.documents for p in d.points]
+        examples = [p for d in self.reading.documents for p in d.agenda_examples]
+        if examples:
+            from .report_index import example_text
+
+            originals = {e.label: e.text for e in self.excerpts}
+            if any(p.summary != example_text(p, originals) for p in examples):
+                raise ValueError("reading_example_mismatch")
+        for point in (*points, *examples):
+            if point.note and point.note.methods:
+                from .record_parts import checked_segments
+
+                detail = point.note.methods
+                if point.record_role != "评估候选" or (
+                    self.reading.focus.target != "proceedings" and point not in examples
+                ):
+                    raise ValueError("reading_method_scope")
+                hashes = {r.label: r.text_sha256 for r in self.reading.references}
+                if (
+                    tuple(m.text_sha256 for m in detail)
+                    != tuple(hashes[k] for k in point.continuation[: len(detail)])
+                    or checked_segments(self, point, point.note.text, tuple(m.text for m in detail)).issues
+                ):
+                    raise ValueError("reading_method_group")
+        if self.reading.focus.target == "proceedings":
+            from .record_view import record_claims
+
+            if (
+                self.reading.choice
+                or self.reading.record_order
+                or self.reading.compared
+                or self.reading.calculation
+                or self.reading.schedule
+                or not all(d.source.kind == "MEETING_RECORD" for d in self.reading.documents)
+                or any(not p.record_role for p in points)
+                or self.reading.claims != record_claims(self.reading, self.excerpts)
+            ):
+                raise ValueError("reading_report_invalid")
+        elif any(p.record_role for p in points) or any(c.options for c in self.reading.claims):
+            raise ValueError("reading_report_scope")
+        if self.reading.record_digest:
+            from .record_digest import digest
+
+            if self.reading.record_digest != digest(self.reading, self.excerpts):
+                raise ValueError("reading_digest_mismatch")
+        if any(p.local_heading for p in points):
+            originals = {e.label: e.text.strip() for e in self.excerpts}
+            refs = {ref.label: ref for ref in self.reading.references}
+            for p in points:
+                if p.local_heading:
+                    area = refs[p.local_heading]
+                    paragraph = refs[p.target]
+                    if (
+                        area.ordinal >= paragraph.ordinal
+                        or area.version_id != paragraph.version_id
+                        or originals[p.local_heading] != paragraph.section
+                    ):
+                        raise ValueError("reading_proposal_section_mismatch")
+        if self.reading.focus.target == "submissions":
+            from .submissions import proposal_claims
+
+            if (
+                not self.reading.documents
+                or any(
+                    d.source.kind != "VENDOR_CONTRIBUTION" or not d.source.identity
+                    for d in self.reading.documents
+                )
+                or self.reading.claims != proposal_claims(self.reading)
+            ):
+                raise ValueError("reading_submission_claim_invalid")
+        if self.reading.focus.target == "adoption":
+            from .approval import status_claims
+
+            if (
+                not any(d.source.kind == "VENDOR_CONTRIBUTION" for d in self.reading.documents)
+                or any(
+                    d.source.kind not in {"MEETING_RECORD", "VENDOR_CONTRIBUTION"}
+                    for d in self.reading.documents
+                )
+                or self.reading.claims != status_claims(self.reading)
+            ):
+                raise ValueError("reading_status_proof")
+        if self.reading.focus.target in MEETING_TARGETS:
+            if (
+                self.reading.schedule
+                or self.reading.calculation
+                or self.reading.compared
+                or self.reading.record_order
+                or (self.reading.focus.target == "agenda")
+                != (self.reading.meeting_revision in {"agenda-v1", "agenda-v2", "agenda-v3"})
+                or self.reading.claims != meeting_claims(self.reading, self.excerpts)
+            ):
+                raise ValueError("reading_meeting_invalid")
+        elif self.reading.meeting_revision or any(c.assignments for c in self.reading.claims):
+            raise ValueError("reading_meeting_scope")
         if self.reading.schedule:
             from .schedule import derive
 
@@ -545,6 +872,12 @@ class ReadResult(Fixed):
             if self.reading.calculation != calculate(self.reading, self.excerpts):
                 raise ValueError("reading_calculation_invalid")
         return self
+
+
+class ReadReceipt(Fixed):
+    """A read-only observation. Null does not rule out an in-flight commit."""
+
+    result: ReadResult | None
 
 
 class ReadHistory(Fixed):

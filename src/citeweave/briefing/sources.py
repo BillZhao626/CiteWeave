@@ -18,19 +18,35 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import String, literal_column, select
-from sqlalchemy.orm import Session, load_only
+from sqlalchemy import Select, String, literal_column, select
+from sqlalchemy.orm import Bundle, Session
 
 from citeweave.blobs import LocalBlobStore
-from citeweave.catalog import authorized_kb
-from citeweave.document_profiles import content_hash, native_office, structural, validate_profile
-from citeweave.domain import ChunkRow, IndexRow, StructureArtifactRow, StructureNodeRow, VersionRow
+from citeweave.catalog import authorized_kb, kb_in_workspace
+from citeweave.document_profiles import content_hash, native_source, native_text, structural, validate_profile
+from citeweave.domain import (
+    ChunkRow,
+    IndexRow,
+    KnowledgeBaseRow,
+    StructureArtifactRow,
+    StructureNodeRow,
+    VersionRow,
+)
 from citeweave.evidence import Block, Box, EvidenceSpan, Scope, resolve_span
 from citeweave.office_parsing import native_block_identity
 from citeweave.settings import settings
 from citeweave.structural_ingestion import values
 
-from .contract import CellAddress, Excerpt, NearbyBlock, ReadSource, ReadWindow, Reference
+from .contract import (
+    PROSE_FORMATS,
+    CellAddress,
+    Excerpt,
+    ListMarker,
+    NearbyBlock,
+    ReadSource,
+    ReadWindow,
+    Reference,
+)
 from .grid_native import simple_word_tables, visible_cells, word_cell
 from .layout import page_titles
 from .numbering import Number, paragraph_numbers, word_body
@@ -58,6 +74,11 @@ class Unit:
     numbering: Number | None = None
     cell: CellAddress | None = None
     position_hash: str | None = None
+    verbatim_only: bool = False
+    # Physical Word prose position. Kept apart from independently addressable
+    # spreadsheet/value cells. Never parsed back from the display label.
+    prose_cell: tuple[str, str, int, int] | None = None
+    marker: ListMarker | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,46 +116,72 @@ class Binding:
 
 
 def bindings(db: Session, workspace: UUID, kb: UUID, ids: tuple[UUID, ...]) -> tuple[Binding, ...]:
-    authorized_kb(db, kb, workspace)
-    rows = {
-        v.id: v for v in db.scalars(select(VersionRow).where(VersionRow.kb_id == kb, VersionRow.id.in_(ids)))
-    }
+    # Column groups leave the session identity map untouched. Both preparation
+    # and commit need fresh evidence of ownership and publication; a cached
+    # mapped entity must not satisfy the second check.
+    statement: Select[tuple[Any, Any, Any]] = (
+        select(
+            Bundle(
+                "version",
+                VersionRow.id,
+                VersionRow.filename,
+                VersionRow.sequence,
+                VersionRow.profile,
+                VersionRow.source_metadata,
+                VersionRow.source_sha256,
+                VersionRow.blob_key,
+                VersionRow.canonical_key,
+                VersionRow.status,
+            ),
+            Bundle(
+                "index_info",
+                IndexRow.name,
+                IndexRow.version_id,
+                IndexRow.workspace_id,
+                IndexRow.state,
+                IndexRow.artifact_id,
+                IndexRow.index_profile_hash,
+                IndexRow.unit_kind,
+            ),
+            Bundle(
+                "artifact",
+                StructureArtifactRow.id,
+                StructureArtifactRow.version_id,
+                StructureArtifactRow.state,
+                StructureArtifactRow.canonical_sha,
+                StructureArtifactRow.profile,
+                StructureArtifactRow.profile_hash,
+                StructureArtifactRow.tree_hash,
+            ),
+        )
+        .select_from(VersionRow)
+        .join(KnowledgeBaseRow, KnowledgeBaseRow.id == VersionRow.kb_id)
+        .outerjoin(
+            IndexRow,
+            (IndexRow.name == VersionRow.index_collection)
+            & (IndexRow.workspace_id == workspace)
+            & (IndexRow.version_id == VersionRow.id),
+        )
+        .outerjoin(
+            StructureArtifactRow,
+            (StructureArtifactRow.id == IndexRow.artifact_id)
+            & (StructureArtifactRow.version_id == VersionRow.id),
+        )
+        .where(kb_in_workspace(kb, workspace), VersionRow.id.in_(ids))
+    )
+    rows = {v.id: (v, idx, art) for v, idx, art in db.execute(statement)}
+    if not rows:
+        # Preserve the public distinction between a missing KB and a missing version.
+        authorized_kb(db, kb, workspace)
     if set(rows) != set(ids):
         raise HTTPException(404, "version_not_found")
-    indexed = {
-        i.name: i
-        for i in db.scalars(
-            select(IndexRow)
-            .options(
-                load_only(
-                    IndexRow.name,
-                    IndexRow.version_id,
-                    IndexRow.workspace_id,
-                    IndexRow.state,
-                    IndexRow.artifact_id,
-                    IndexRow.index_profile_hash,
-                    IndexRow.unit_kind,
-                )
-            )
-            .where(IndexRow.name.in_([v.index_collection for v in rows.values()]))
-        )
-    }
-    arts = {
-        a.id: a
-        for a in db.scalars(
-            select(StructureArtifactRow).where(
-                StructureArtifactRow.id.in_([i.artifact_id for i in indexed.values() if i.artifact_id])
-            )
-        )
-    }
     store = LocalBlobStore(settings().blob_root)
     result = []
     for vid in ids:
-        v = rows[vid]
+        v, idx, art = rows[vid]
         canonical_key = v.canonical_key
-        if v.index_collection not in indexed or not canonical_key:
+        if idx.name is None or not canonical_key:
             raise HTTPException(409, "reading_source_not_ready")
-        idx = indexed[v.index_collection]
         require(
             v.status == "READY"
             and v.source_sha256 == v.blob_key
@@ -144,10 +191,9 @@ def bindings(db: Session, workspace: UUID, kb: UUID, ids: tuple[UUID, ...]) -> t
             "reading_source_not_ready",
         )
         validate_profile(v.profile)
-        art = arts.get(idx.artifact_id) if idx.artifact_id is not None else None
         if structural(v.profile):
             require(
-                art
+                art.id is not None
                 and art.version_id == vid
                 and art.state == "PUBLISHED"
                 and art.canonical_sha == canonical_key
@@ -183,7 +229,7 @@ def bindings(db: Session, workspace: UUID, kb: UUID, ids: tuple[UUID, ...]) -> t
                 src,
                 v.profile,
                 idx.artifact_id,
-                art.tree_hash if art else None,
+                art.tree_hash,
                 size,
             )
         )
@@ -193,7 +239,7 @@ def bindings(db: Session, workspace: UUID, kb: UUID, ids: tuple[UUID, ...]) -> t
 
 
 def _root(db: Session, b: Binding) -> dict:
-    if not native_office(b.profile):
+    if not native_source(b.profile):
         return {}
     # Authenticate the authored hierarchy before consuming native gaps or styles.
     rows = [
@@ -212,6 +258,8 @@ def _root(db: Session, b: Binding) -> dict:
 
 
 def native_location(loc: dict) -> str:
+    if loc.get("kind") == "literal_line":
+        return f"第 {loc['line_number']} 行"
     if loc.get("sheet_name") and loc.get("cell"):
         return f"{loc['sheet_name']} · {loc['cell']}"
     path = loc["path"]
@@ -272,7 +320,7 @@ def opening_title(db: Session, b: Binding) -> str:
     records. The selected block is rechecked and cited in the full projection.
     """
     src = b.source
-    if src.kind != "UNCLASSIFIED" or src.format not in {"DOCX", "PDF"}:
+    if src.kind != "UNCLASSIFIED" or src.format not in PROSE_FORMATS:
         return ""
     blob = LocalBlobStore(settings().blob_root).get(src.canonical_sha256)
     require(len(blob) == b.size)
@@ -333,7 +381,10 @@ class ProjectionCache:
     def put(self, key: str, doc: Document) -> None:
         # A conservative charge for Python unit records, string payloads and indexes.
         cost = 4096 + sum(
-            768 + (640 if u.cell else 0) + 4 * (len(u.text) + len(u.block_id) + len(u.location))
+            768
+            + (640 if u.cell or u.prose_cell else 0)
+            + (1024 if u.marker else 0)
+            + 4 * (len(u.text) + len(u.block_id) + len(u.location))
             for u in doc.units
         )
         if cost > self.capacity or self.limit <= 0:
@@ -346,7 +397,7 @@ class ProjectionCache:
 
 
 def _cache_key(db: Session, b: Binding) -> str:
-    if not native_office(b.profile):
+    if not native_source(b.profile):
         return b.stamp
     nodes = db.execute(
         select(
@@ -358,49 +409,71 @@ def _cache_key(db: Session, b: Binding) -> str:
     return content_hash([b.stamp, [(str(node), xmin, tid) for node, xmin, tid in nodes]])
 
 
-def project(db: Session, binding: Binding, cache: ProjectionCache | None = None) -> Document:
+def project(
+    db: Session, binding: Binding, cache: ProjectionCache | None = None, *, with_markers: bool = False
+) -> Document:
     src = binding.source
     blob = LocalBlobStore(settings().blob_root).get(src.canonical_sha256)
     require(len(blob) == binding.size)
-    office_data = (
+    native_data = (
         LocalBlobStore(settings().blob_root).get(src.source_sha256)
-        if native_office(binding.profile)
+        if native_source(binding.profile)
         else None
     )
-    cache_key = _cache_key(db, binding) if cache is not None else ""
+    # An opt-in opening preview can precede the user-confirmed source role.
+    # Parsing an automatic list marker grants no semantic role to the file.
+    named = with_markers and src.format == "DOCX" and src.kind in {"VENDOR_CONTRIBUTION", "UNCLASSIFIED"}
+
+    def current_key():
+        stamp = _cache_key(db, binding)
+        return "numbered:" + stamp if named else stamp
+
+    cache_key = current_key() if cache is not None else ""
     if cache is not None and (found := cache.get(cache_key)) is not None:
         return found
     if cache is None:
-        return _assemble(db, binding, blob, office_data)
+        return _assemble(db, binding, blob, native_data, with_markers=named)
     with cache.building(cache_key):
         # Waiters have already authenticated and verified both blobs themselves.
         # Do not serve the joined result if a node changed in the meantime.
         found = cache.get(cache_key)
-        if found is not None and cache_key == _cache_key(db, binding):
+        if found is not None and cache_key == current_key():
             return found
-        value = _assemble(db, binding, blob, office_data)
-        if cache_key == _cache_key(db, binding):
+        value = _assemble(db, binding, blob, native_data, with_markers=named)
+        if cache_key == current_key():
             cache.put(cache_key, value)
         return value
 
 
-def _assemble(db: Session, binding: Binding, blob: bytes, office_data: bytes | None) -> Document:
+def _assemble(
+    db: Session, binding: Binding, blob: bytes, native_data: bytes | None, *, with_markers: bool = False
+) -> Document:
     src = binding.source
     blocks = json.loads(blob)
     if not isinstance(blocks, list) or not 0 < len(blocks) <= _MAX_BLOCKS:
         raise HTTPException(413, "reading_scope_too_large")
     info = _root(db, binding)
     numbering = {}
+    markers: dict[str, ListMarker] = {}
     simple: set[str] = set()
+    narrative: dict[str, str] = {}
     visible: dict[tuple[str, str], CellAddress] = {}
-    if info and office_data is not None:
-        if src.format == "DOCX":
-            body = word_body(office_data, info["native_metadata"]["parsed_part_hashes"])
+    if info and native_data is not None:
+        if native_text(binding.profile):
+            from citeweave.text_lines import verify_lines
+
+            verify_lines(native_data, binding.profile, blocks, info)
+        elif src.format == "DOCX":
+            body = word_body(
+                native_data,
+                info["native_metadata"]["parsed_part_hashes"],
+                markers=markers if with_markers else None,
+            )
             numbering = paragraph_numbers(body)
-            simple = simple_word_tables(body)
+            simple = simple_word_tables(body, narrative=narrative)
             del body
         elif src.format == "XLSX":
-            visible = visible_cells(office_data, info)
+            visible = visible_cells(native_data, info)
     scope = binding.scope.model_dump(mode="json")
     units = []
     current = None
@@ -421,6 +494,7 @@ def _assemble(db: Session, binding: Binding, blob: bytes, office_data: bytes | N
         if pos in titles:
             level = 1
         cell = None
+        prose_cell = None
         if info and table:
             loc = info["native_locators"][key]["native_locator"]
             if src.format == "XLSX":
@@ -428,6 +502,9 @@ def _assemble(db: Session, binding: Binding, blob: bytes, office_data: bytes | N
                 eligible = eligible and cell is not None and loc["kind"] == "literal_cell_value"
             elif src.format == "DOCX":
                 cell = word_cell(loc, simple)
+                table_path = loc.get("table_path", "")
+                if table_path in narrative and eligible and word_cell(loc, {table_path}):
+                    prose_cell = (narrative[table_path], table_path, loc["row_index"], loc["column_index"])
         if level:
             current = pos if eligible else None
         number = numbering.get(info["native_locators"][key]["native_locator"]["path"]) if numbering else None
@@ -446,6 +523,11 @@ def _assemble(db: Session, binding: Binding, blob: bytes, office_data: bytes | N
                 cell if eligible else None,
                 content_hash(raw.get("char_boxes") or raw["boxes"])
                 if src.format == "PDF" and raw.get("locator_kind") == "pdf_bbox"
+                else None,
+                verbatim_only=native_text(binding.profile) and not eligible,
+                prose_cell=prose_cell,
+                marker=markers.get(info["native_locators"][key]["native_locator"]["path"])
+                if markers and eligible and not reset and not table
                 else None,
             )
         )
@@ -548,7 +630,40 @@ def resolved_blocks(
         if previous is None or offset != len(previous.text):
             raise HTTPException(409, "reading_incomplete_block")
         output.append(previous)
+    # Saved ordinary turns may skip the full projection on reopen. Rebind
+    # their displayed line numbers directly to the same original bytes.
+    for b in bound:
+        if native_text(b.profile):
+            selected = {
+                ref.ordinal: (ref, block)
+                for ref, block in zip(refs, output, strict=True)
+                if ref.version_id == b.source.version_id
+            }
+            if selected:
+                _check_line_refs(b, selected)
     return tuple(output)
+
+
+def _check_line_refs(b: Binding, selected: dict[int, tuple[Reference, Block]]) -> None:
+    from citeweave.text_lines import PART, TextLimits, lines
+
+    raw = LocalBlobStore(settings().blob_root).get(b.source.source_sha256)
+    limits = TextLimits(**b.profile["text_limits"])
+    pos = 0
+    for line in lines(raw, b.source.format, limits):
+        if pos in selected:
+            ref, block = selected.pop(pos)
+            require(
+                line.role == "BODY"
+                and ref.location == f"第 {line.number} 行"
+                and block.block_id == PART[b.source.format] + ":" + line.path
+                and block.text == line.text,
+                "reading_reference_mismatch",
+            )
+        pos += (len(line.text) + limits.canonical_block_chars - 1) // limits.canonical_block_chars
+        if not selected:
+            return
+    require(not selected, "reading_reference_mismatch")
 
 
 def page_coordinates(doc: Document, ref: Reference, block: Block) -> tuple[Box, ...]:

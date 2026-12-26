@@ -1,0 +1,108 @@
+.rd-facets {
+  color: var(--cw-muted);
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 4px 0 13px;
+}
+.rd-facets summary,
+.rd-author header,
+.rd-recommend footer {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+}
+.rd-facets summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.rd-facets summary span {
+  color: var(--rd-ink);
+  background: var(--rd-wash);
+  border: 1px solid var(--cw-border);
+  border-radius: 6px;
+  padding: 0 7px;
+  font-weight: 600;
+}
+.rd-facets small {
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rd-facets p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.rd-authors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 14px;
+}
+.rd-author {
+  background: var(--rd-paper);
+  border: 1px solid var(--cw-border);
+  border-radius: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rd-author header {
+  padding: 10px 17px;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--cw-muted);
+  border-bottom: 1px solid var(--cw-border);
+  font-weight: 500;
+}
+.rd-author header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--rd-ink);
+}
+.rd-author header button:hover {
+  text-decoration: underline;
+}
+.rd-recommend {
+  margin: 0 17px;
+  padding: 14px 0;
+  line-height: 1.76;
+  font-size: 15px;
+}
+.rd-recommend + .rd-recommend {
+  border-top: 1px solid var(--cw-border);
+}
+.rd-recommend strong {
+  display: block;
+  font-weight: 650;
+  font-size: 16px;
+  color: var(--rd-ink);
+  margin-bottom: 6px;
+}
+.rd-recommend p {
+  margin: 0;
+}
+.rd-recommend blockquote {
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.rd-recommend blockquote[data-child="true"] {
+  border-left: 2px solid var(--cw-border);
+  padding-left: 12px;
+  margin-top: 10px;
+}
+.rd-recommend footer {
+  margin-top: 13px;
+  color: var(--cw-muted);
+  font-size: 12px;
+}
+.rd-recommend footer .rd-multi {
+  min-height: 24px;
+}
+@media (max-width: 900px) {
+  .rd-authors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

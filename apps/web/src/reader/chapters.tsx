@@ -1,5 +1,6 @@
 import { ArrowDownRight, CornerDownRight, ListTree } from "lucide-react";
 import { Pill, type Target } from "./quote";
+import { ReportIndex } from "./report-index";
 import type { Source } from "./service";
 
 export type FollowChapter = (version: string, topic: string) => void;
@@ -19,6 +20,15 @@ export function ChapterMap({
 }) {
   const { chapters } = source;
   if (!chapters.length) return null;
+  if (source.agenda_sections?.length)
+    return (
+      <ReportIndex
+        source={source}
+        show={show}
+        excerpt={excerpt}
+        follow={follow}
+      />
+    );
   const leading = chapters.filter((s) => !s.parent);
   const children = chapters.filter((s) => s.parent);
   const max = Math.max(...leading.map((c) => c.body_blocks), 1);

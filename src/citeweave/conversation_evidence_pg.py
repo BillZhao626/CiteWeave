@@ -83,10 +83,10 @@ class StructuralEvidenceRetriever:
         with transaction() as db:
             _scope(db, workspace, scope, current=True)
             snapshot = capture(db, workspace, body, list(scope.version_ids), tokens)
-            from citeweave.document_profiles import native_office
+            from citeweave.document_profiles import native_source
 
             native = self.navigation_policy == "native-recall-first-v1" and all(
-                native_office(db.get(VersionRow, v).profile) for v in scope.version_ids
+                native_source(db.get(VersionRow, v).profile) for v in scope.version_ids
             )
         advisory = None
         if (
@@ -379,10 +379,10 @@ def validate_durable_result(db, workspace, run_id, context, decision, result):
         for v in db.scalars(select(VersionRow).where(VersionRow.id.in_(context.request.scope.version_ids)))
     }
     if any(d.get("reason") == "native_original_query_recall_v1" for d in result.evidence_pack.decisions):
-        from citeweave.document_profiles import native_office
+        from citeweave.document_profiles import native_source
 
         if len(versions) != len(scope.version_ids) or not all(
-            native_office(v.profile) for v in versions.values()
+            native_source(v.profile) for v in versions.values()
         ):
             raise CoreConflict("documentary_native_recall_profile_conflict")
     for binding in snapshot.bindings:

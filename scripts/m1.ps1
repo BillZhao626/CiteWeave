@@ -1,6 +1,6 @@
 param([ValidateSet('Up','Stop','Status','Verify','Plan')][string]$Action='Up', [switch]$Setup, [switch]$InstallOnly,
       [ValidatePattern('^[a-z0-9][a-z0-9_-]{0,40}$')][string]$ProjectName='citeweave-m0',
-      [switch]$ReaderCpu, [string]$ModelCache)
+      [switch]$ReaderCpu, [string]$ModelCache, [switch]$MeetingDesk)
 $ErrorActionPreference='Stop'
 $cwRoot = Split-Path -Parent $PSScriptRoot
 if ($InstallOnly -and -not $Setup) { throw 'InstallOnly requires Setup.' }
@@ -34,6 +34,7 @@ if ($Action -eq 'Plan') {
 $cwPython = Join-Path $cwRoot '.venv/Scripts/python.exe'
 $cwCompose = @('compose','-p',$ProjectName,'--env-file','.env','-f','deploy/compose.m0.yml','-f','deploy/compose.m1.yml')
 if ($ReaderCpu) { $cwCompose += @('-f','deploy/compose.reader.yml') }
+if ($MeetingDesk) { $cwCompose += @('-f','deploy/compose.meetings.yml') }
 function Get-CwGateway {
     try {
         return (Invoke-RestMethod 'http://127.0.0.1:18081/health' -TimeoutSec 2 -MaximumRedirection 0)

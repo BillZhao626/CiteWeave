@@ -6,13 +6,20 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from citeweave import schemas
 from citeweave.blobs import LocalBlobStore
 from citeweave.db import transaction
-from citeweave.document_profiles import document_profile, local_processing_only, native_office, structural
+from citeweave.document_profiles import (
+    document_profile,
+    local_processing_only,
+    native_office,
+    native_text,
+    structural,
+    validate_profile,
+)
 from citeweave.domain import DocumentRow, IngestionJobRow, KnowledgeBaseRow, OutboxRow, VersionRow
 from citeweave.pipeline import PIPELINE_VERSION
 from citeweave.settings import settings
@@ -23,10 +30,13 @@ def fingerprint(value) -> str:
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
+def kb_in_workspace(identity: UUID, workspace: UUID):
+    """The same ownership predicate for locked lookups and joined reads."""
+    return and_(KnowledgeBaseRow.id == identity, KnowledgeBaseRow.workspace_id == workspace)
+
+
 def authorized_kb(db, identity: UUID, workspace: UUID, lock=False, *, shared=False):
-    query = select(KnowledgeBaseRow).where(
-        KnowledgeBaseRow.id == identity, KnowledgeBaseRow.workspace_id == workspace
-    )
+    query = select(KnowledgeBaseRow).where(kb_in_workspace(identity, workspace))
     row = db.scalar(query.with_for_update(read=shared) if lock else query)
     if row is None:
         raise HTTPException(404, "knowledge_base_not_found")
@@ -52,6 +62,22 @@ def create_kb(workspace: UUID, body: schemas.KnowledgeBaseCreate, key: str):
         return schemas.KnowledgeBase.model_validate(row), identity is not None
 
 
+def _submitted(db, kb_id: UUID, key: str, digest: str) -> schemas.UploadResult | None:
+    row = db.scalar(select(VersionRow).where(VersionRow.kb_id == kb_id, VersionRow.key == key))
+    if row:
+        if row.fingerprint != digest:
+            raise HTTPException(409, "idempotency_conflict")
+        job = db.scalar(
+            select(IngestionJobRow).where(
+                IngestionJobRow.document_version_id == row.id, IngestionJobRow.kind == "ingest"
+            )
+        )
+        return schemas.UploadResult(
+            version=schemas.Version.model_validate(row), job=schemas.Job.model_validate(job)
+        )
+    return None
+
+
 def upload(
     workspace,
     kb_id,
@@ -71,7 +97,27 @@ def upload(
     target = structural(profile)
     if license == "local-review-only" and not local_processing_only(profile):
         raise HTTPException(422, "local_review_license_requires_native_profile")
-    if native_office(profile):
+    if native_text(profile):
+        from citeweave.text_lines import check_text
+
+        try:
+            check_text(data, profile, filename)
+        except ValueError as exc:
+            raise HTTPException(
+                422,
+                str(exc)
+                if str(exc)
+                in {
+                    "text_utf8_required",
+                    "text_control_invalid",
+                    "text_extension_mismatch",
+                    "text_line_limit",
+                    "text_block_limit",
+                    "text_no_complete_prose",
+                }
+                else "text_source_invalid",
+            ) from None
+    elif native_office(profile):
         from citeweave.office_parsing import DOCX_MAIN, XLSX_MAIN, OfficeLimits, Package
 
         try:
@@ -86,7 +132,7 @@ def upload(
             raise HTTPException(422, "native_office_package_invalid") from None
     elif not data.startswith(b"%PDF-") or not 0 < len(data) <= (32 if target else 10) * 1024 * 1024:
         raise HTTPException(422, "pdf_required_max_32_mib" if target else "pdf_required_max_10_mib")
-    parts = [hashlib.sha256(data).hexdigest(), filename, license, str(document_id)]
+    parts: list[object] = [hashlib.sha256(data).hexdigest(), filename, license, str(document_id)]
     if target:
         parts.append(profile)
     if registered_source:
@@ -94,18 +140,8 @@ def upload(
     digest = fingerprint(parts)
     with transaction() as db:
         authorized_kb(db, kb_id, workspace, lock=True)
-        row = db.scalar(select(VersionRow).where(VersionRow.kb_id == kb_id, VersionRow.key == key))
-        if row:
-            if row.fingerprint != digest:
-                raise HTTPException(409, "idempotency_conflict")
-            job = db.scalar(
-                select(IngestionJobRow).where(
-                    IngestionJobRow.document_version_id == row.id, IngestionJobRow.kind == "ingest"
-                )
-            )
-            return schemas.UploadResult(
-                version=schemas.Version.model_validate(row), job=schemas.Job.model_validate(job)
-            )
+        if prior := _submitted(db, kb_id, key, digest):
+            return prior
         if document_id:
             document = db.scalar(
                 select(DocumentRow)
@@ -128,7 +164,7 @@ def upload(
             db.add(document)
             db.flush()
             sequence = 1
-        # Local write is bounded to 10 MiB. Parsing and all model work happen only in Celery.
+        # Parsing and model work remain in the worker.
         blob_key = LocalBlobStore(settings().blob_root).put(data)
         row = VersionRow(
             id=uuid4(),
@@ -144,25 +180,108 @@ def upload(
             key=key,
             fingerprint=digest,
         )
-        db.add(row)
-        db.flush()
-        job = IngestionJobRow(
-            id=uuid4(),
-            document_version_id=row.id,
-            max_attempts=settings().max_attempts,
-            pipeline_version=profile["pipeline"],
-            absolute_deadline=db.scalar(select(func.clock_timestamp()))
-            + timedelta(
-                seconds=profile["limits"]["deadline_seconds"]
-                if target
-                else settings().ingestion_deadline_seconds
-            ),
+        return _submit_ingest(db, row)
+
+
+def _submit_ingest(db, row: VersionRow) -> schemas.UploadResult:
+    profile = row.profile
+    db.add(row)
+    db.flush()
+    job = IngestionJobRow(
+        id=uuid4(),
+        document_version_id=row.id,
+        max_attempts=settings().max_attempts,
+        pipeline_version=profile["pipeline"],
+        absolute_deadline=db.scalar(select(func.clock_timestamp()))
+        + timedelta(
+            seconds=profile["limits"]["deadline_seconds"]
+            if structural(profile)
+            else settings().ingestion_deadline_seconds
+        ),
+    )
+    db.add(job)
+    db.flush()
+    db.add(OutboxRow(job_id=job.id))
+    return schemas.UploadResult(
+        version=schemas.Version.model_validate(row), job=schemas.Job.model_validate(job)
+    )
+
+
+def retry_local_import(workspace: UUID, kb_id: UUID, version_id: UUID) -> schemas.UploadResult:
+    """One explicit successor per failed source. Never reset the exhausted job."""
+    key = f"retry-local-v1:{version_id}"
+    with transaction() as db:
+        # Same serialization point as upload. Replays and concurrent callers
+        # must agree before a new sequence or outbox entry can be allocated.
+        authorized_kb(db, kb_id, workspace, lock=True)
+        failed = db.scalar(select(VersionRow).where(VersionRow.id == version_id, VersionRow.kb_id == kb_id))
+        if failed is None:
+            raise HTTPException(404, "version_not_found")
+        if (
+            failed.status != "FAILED_FINAL"
+            or failed.license != "local-review-only"
+            or failed.source_metadata
+            or failed.blob_key != failed.source_sha256
+            or not local_processing_only(failed.profile)
+        ):
+            raise HTTPException(409, "local_retry_ineligible")
+        job = db.scalar(
+            select(IngestionJobRow).where(
+                IngestionJobRow.document_version_id == version_id, IngestionJobRow.kind == "ingest"
+            )
         )
-        db.add(job)
-        db.flush()
-        db.add(OutboxRow(job_id=job.id))
-        return schemas.UploadResult(
-            version=schemas.Version.model_validate(row), job=schemas.Job.model_validate(job)
+        if (
+            job is None
+            or job.status != "FAILED_FINAL"
+            or job.pipeline_version != failed.profile.get("pipeline")
+        ):
+            raise HTTPException(409, "local_retry_ineligible")
+        digest = fingerprint(
+            {
+                "action": key,
+                "source": failed.source_sha256,
+                "document": str(failed.document_id),
+                "filename": failed.filename,
+                "license": failed.license,
+                "profile": failed.profile,
+            }
+        )
+        if prior := _submitted(db, kb_id, key, digest):
+            return prior
+        document = db.scalar(
+            select(DocumentRow)
+            .where(DocumentRow.id == failed.document_id, DocumentRow.kb_id == kb_id)
+            .with_for_update()
+        )
+        newest = db.scalar(
+            select(func.max(VersionRow.sequence)).where(VersionRow.document_id == failed.document_id)
+        )
+        if document is None or newest != failed.sequence:
+            raise HTTPException(409, "local_retry_superseded")
+        try:
+            profile = validate_profile(failed.profile)
+            store = LocalBlobStore(settings().blob_root)
+            if not 0 < store.path(failed.blob_key).stat().st_size <= profile["limits"]["bytes"]:
+                raise ValueError("invalid_source_length")
+            store.get(failed.blob_key)  # checks the immutable source hash
+        except (OSError, ValueError):
+            raise HTTPException(409, "local_retry_source_invalid") from None
+        return _submit_ingest(
+            db,
+            VersionRow(
+                id=uuid4(),
+                kb_id=kb_id,
+                document_id=document.id,
+                sequence=newest + 1,
+                key=key,
+                fingerprint=digest,
+                filename=failed.filename,
+                license=failed.license,
+                profile=profile,
+                blob_key=failed.blob_key,
+                source_sha256=failed.source_sha256,
+                source_metadata={},
+            ),
         )
 
 

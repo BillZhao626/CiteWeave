@@ -8,7 +8,7 @@
 
 ## 选择评审分支
 
-新工作目录可用下面的命令取回这一分支。若本机已有项目，请保留原工作树、分支、配置、数据库和原文，先确认正在评审的提交。升级前请阅读[迁移和历史兼容范围](ARCHITECTURE.md#本机导读的证据与历史)。
+新工作目录可用下面的命令取回评审分支。若本机已有项目，请保留原工作树、分支、配置、数据库和原文，先确认正在评审的提交。升级前请阅读[迁移和历史兼容范围](ARCHITECTURE.md#本机导读的证据与历史)。
 
 ```powershell
 git clone --single-branch --branch codex/v03-local-reader-20261225 https://github.com/BillZhao626/CiteWeave.git
@@ -47,7 +47,7 @@ uv run --frozen python scripts/check_contracts.py
 uv run --frozen python scripts/smoke_release.py
 ```
 
-脚本使用现有 Dockerfile/Compose、新建临时项目和卷、随机临时凭据及内部网络；验证 PostgreSQL/Redis/Qdrant、迁移、API readiness、静态应用/PDF.js/原创手册和空队列 worker。它不读取本机 `.env`，不提交摄取或生成任务，不连接模型／提供商；结束后仅清理自身的隔离资源。首次镜像构建或拉取可能需要网络。
+脚本使用现有 Dockerfile/Compose、新建临时项目和卷、随机临时凭据及内部网络；验证 PostgreSQL/Redis/Qdrant、迁移、API readiness、静态应用/PDF.js/原创手册和空队列 worker。再复用镜像切到 CPU 会议模式，核对认证、两套示例文件哈希、预览无写入、生成关闭和入库专用队列。它不读取本机 `.env`，不提交摄取或生成任务，不连接模型／提供商；结束后仅清理自身的隔离资源。首次镜像构建或拉取可能需要网络。
 
 只检查 Compose 语法而不启动服务：
 
@@ -64,26 +64,28 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 在仓库根目录先看模型文件缺多少，再安装和启动。
 
 ```powershell
-.\scripts\m1.ps1 -ReaderCpu -Action Plan
-.\scripts\m1.ps1 -ReaderCpu -Setup
+.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -Action Plan
+.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -Setup
 ```
+
+`-MeetingDesk` 是可选的会议阅读入口，开启会议报告和署名提案两个功能。省略时保留普通导读和两份纪要的示例。除下列命令外不需编辑配置文件。
 
 第一条只检查本地文件，不安装依赖。空缓存的 `missing_bytes` 为 514965546，约 491 MiB，对应 14 个文件。还需为 Python 和前端依赖、容器镜像、原件及数据库预留空间。已有缓存时，给两条命令都加 `-ModelCache "D:\Models\hub"`，将示例路径换成你信任的 Hugging Face Hub 缓存目录。之后使用同一参数启动和校验。默认缓存位于项目下的 `.cache/huggingface/hub`。校验发现文件变动会停止，请先检查缓存。
 
-打开[工作台](http://127.0.0.1:18080/)，用本机生成的 `.env` 中的 `CW_ADMIN_TOKEN` 登录。仅在自己的电脑上使用此凭据。看到「本机导读 · CPU」后，可以[试读两份纪要](LOCAL_READER.md)或新建资料库。只有点确认才会上传示例到本地服务。
+打开[工作台](http://127.0.0.1:18080/)，用本机生成的 `.env` 中的 `CW_ADMIN_TOKEN` 登录。仅在自己的电脑上使用此凭据。看到「本机导读 · CPU」后，可以[试读两份报告和两份提案](LOCAL_READER.md)、试读日常纪要或新建资料库。只有点确认才会上传示例到本地服务。
 
 启动后可分别检查服务、停止、复核依赖和文件，再用现有安装启动。
 
 ```powershell
-.\scripts\m1.ps1 -ReaderCpu -Action Status
-.\scripts\m1.ps1 -ReaderCpu -Action Stop
-.\scripts\m1.ps1 -ReaderCpu -Action Verify
-.\scripts\m1.ps1 -ReaderCpu
+.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -Action Status
+.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -Action Stop
+.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -Action Verify
+.\scripts\m1.ps1 -ReaderCpu -MeetingDesk
 ```
 
 切换模式前先等任务结束，用当前模式的停止命令关闭服务。两种模式共用数据与端口，不要并行启动。切回完整工作台前按下节安装需要的完整模型。CPU 导读会保留已提交的阅读记录，关闭生成问答、Agent 和新评测执行。已排队的评测需由完整模式的工作进程处理。
 
-已在 Windows 上核对固定 CPU wheel、最小模型文件集、真实入库、连续五轮浏览器回查和 Compose 配置。该试验复用了同版本的其他依赖。首次从空机联网安装全部依赖和在其他硬件上的耗时仍待验证。参见[实现边界](adr/0316-cpu-document-reader.md)。
+在 Windows 上已核对固定 CPU wheel、最小模型文件集、真实入库、六轮跨文件试读、五轮日常纪要回查、失败恢复和 Compose 配置。该试验复用了同版本的其他依赖。首次从空机联网安装全部依赖和在其他硬件上的耗时仍待验证。参见[实现边界](adr/0316-cpu-document-reader.md)。
 
 ## 完整工作台的 Windows 环境
 

@@ -18,29 +18,39 @@ from citeweave.domain import VersionRow
 from citeweave.settings import settings
 
 from .amounts import matching_ranges
+from .approval import assess_sources, attach_byline, proposal_status, status_claims
 from .arithmetic import calculate
 from .choice import resolve_choice
 from .compose import BriefPlan, compose, identify_record
 from .contract import (
+    HeaderPreview,
     ReadHistory,
     Reading,
     ReadingCoverage,
     ReadingFocus,
     ReadingScope,
+    ReadReceipt,
     ReadRequest,
     ReadResult,
     ReadWindow,
 )
-from .examples import ReadingExample, originals
+from .examples import ExampleSet, ReadingExample, originals
 from .find_text import FindOpen, FindPage, FindRequest, find, open_hit
 from .focus import returning, route
 from .grids import check_grid, frames, grid_window, selected_rows, table_plan
+from .header_sources import confirm_headers, eligible, headers_enabled, inspect_header
 from .highlights import highlights
+from .meeting import MEETING_TARGETS, meeting_claims, meeting_plan
 from .notes import annotated
 from .passages import bind_question, measurement
+from .proceedings import build_log, proceedings_plan
+from .record_digest import digest as record_digest
+from .record_view import record_claims
+from .report_index import attach_index
 from .schedule import derive, schedule_plan
 from .sources import (
     Binding,
+    Document,
     ProjectionCache,
     bindings,
     opening_title,
@@ -52,6 +62,7 @@ from .sources import (
     resolved_blocks,
     window,
 )
+from .submissions import build_submissions, common_focus, continues_attribute, proposal_claims, proposal_plan
 
 PATH = "/v1/knowledge-bases/{kb_id}/readings"
 
@@ -94,15 +105,90 @@ def _fingerprint(kb: UUID, request: ReadRequest) -> str:
     return content_hash([str(kb), request.model_dump(mode="json")])
 
 
-def _hydrate(db: Session, workspace: UUID, row: Row) -> ReadResult:
+def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | None = None) -> ReadResult:
     val = _checked(row)
-    checked = bindings(db, workspace, row.kb_id, val.request.version_ids)
+    prepared: dict[UUID, Document] = {}
+    checked = confirm_headers(
+        db,
+        bindings(db, workspace, row.kb_id, val.request.version_ids),
+        val.request.header_checks,
+        cache,
+        prepared=prepared,
+    )
+
+    def load(b: Binding, *, with_markers: bool = False) -> Document:
+        if doc := prepared.get(b.source.version_id):
+            return doc
+        if with_markers:
+            return project(db, b, cache, with_markers=True)
+        return project(db, b, cache)
+
     bound = tuple(b for b in checked if b.source.version_id in val.effective_ids)
     for brief, b in zip(val.documents, bound, strict=True):
         _unchanged(brief.source, b)
         if brief.grid:
             check_grid(project(db, b), brief.grid, val.references)
-    if val.schedule:
+    if any(d.agenda_sections for d in val.documents):
+        material = tuple(load(b) for b in bound)
+        guide = compose(material, val.focus, "", question=val.request.question)
+        attach_index(guide, material, val.focus, with_examples=bool(val.documents[0].agenda_examples))
+        require(
+            guide.wanted == {(r.version_id, r.ordinal): r.label for r in val.references}
+            and guide.documents[0].chapters == val.documents[0].chapters
+            and guide.documents[0].agenda_sections == val.documents[0].agenda_sections
+            and guide.documents[0].agenda_examples
+            == tuple(p.model_copy(update={"note": None}) for p in val.documents[0].agenda_examples),
+            "reading_agenda_changed",
+        )
+    if val.focus.target == "adoption":
+        sources = tuple(load(b) for b in bound)
+        renewed = assess_sources(sources, val.id)
+        if not renewed:
+            raise ValueError("reading_status_lost")
+        checked_focus, check_plan = renewed
+        require(
+            checked_focus == val.focus
+            and check_plan.documents == val.documents
+            and check_plan.wanted == {(r.version_id, r.ordinal): r.label for r in val.references}
+            and (check_plan.title, check_plan.guidance, check_plan.suggestions)
+            == (val.title, val.guidance, val.suggestions),
+            "reading_status_changed",
+        )
+    if val.focus.target == "submissions":
+        proposals = tuple(load(b, with_markers=True) for b in bound)
+        if val.focus.origin == "matched":
+            require(common_focus(proposals, val.id) == val.focus, "reading_comparison_changed")
+        expected_plan = build_submissions(proposals, val.focus)
+        expected_docs = tuple(
+            d.model_copy(update={"points": tuple(p.model_copy(update={"note": None}) for p in d.points)})
+            for d in val.documents
+        )
+        require(
+            expected_plan
+            and expected_plan.documents == expected_docs
+            and expected_plan.wanted == {(r.version_id, r.ordinal): r.label for r in val.references}
+            and (expected_plan.title, expected_plan.guidance, expected_plan.suggestions)
+            == (val.title, val.guidance, val.suggestions),
+            "reading_submission_changed",
+        )
+    if val.focus.target == "proceedings":
+        docs = tuple(load(b) for b in bound)
+        restored = build_log(docs, val.focus, val.request.question)
+        require(restored is not None, "reading_report_lost")
+        if restored is None:
+            raise ValueError("reading_report_lost")
+        structural = tuple(
+            d.model_copy(update={"points": tuple(p.model_copy(update={"note": None}) for p in d.points)})
+            for d in val.documents
+        )
+        require(
+            restored.wanted == {(r.version_id, r.ordinal): r.label for r in val.references}
+            and restored.documents == structural
+            and (restored.title, restored.guidance, restored.suggestions)
+            == (val.title, val.guidance, val.suggestions),
+            "reading_report_changed",
+        )
+    if val.schedule or val.focus.target in MEETING_TARGETS:
         # Recheck the exact parent, selector and complete proof group. A
         # partial list with a valid digest would not rule out an exception.
         prior = _checked(_record(db, workspace, row.kb_id, row.parent_id)) if row.parent_id else None
@@ -112,19 +198,41 @@ def _hydrate(db: Session, workspace: UUID, row: Row) -> ReadResult:
             val.id,
             prior,
             openings=lambda: tuple(opening_title(db, b) for b in checked),
+            ordered=bool(val.choice and val.choice.ordered),
         )
         require(not scope.issue and scope.choice == val.choice, "reading_history_invalid")
-        docs = tuple(project(db, b) for b in bound)
+    if val.schedule or val.meeting_revision:
+        docs = tuple(load(b) for b in bound)
         context = None if scope.choice and scope.choice.repeated else prior
-        pair = schedule_plan(docs, scope.request, val.id, context)
+        pair = (
+            schedule_plan(docs, scope.request, val.id, context)
+            if val.schedule
+            else meeting_plan(
+                docs,
+                scope.request,
+                val.id,
+                context,
+                allow_agenda=val.meeting_revision in {"agenda-v1", "agenda-v2", "agenda-v3"},
+                allow_records=val.meeting_revision in {"agenda-v2", "agenda-v3"},
+                grouped=val.meeting_revision == "agenda-v3",
+            )
+        )
         if pair is None:
-            raise ValueError("reading_schedule_lost")
+            raise ValueError("reading_schedule_lost" if val.schedule else "reading_meeting_lost")
         focus, plan = pair
         if scope.choice and scope.choice.record_number:
             identify_record(plan, docs[0])
         require(
             focus == val.focus
-            and plan.schedule_query == val.schedule.query
+            and (
+                plan.schedule_query == val.schedule.query
+                if val.schedule
+                else (
+                    plan.documents == val.documents
+                    and (plan.title, plan.guidance, plan.suggestions)
+                    == (val.title, val.guidance, val.suggestions)
+                )
+            )
             and plan.wanted == {(r.version_id, r.ordinal): r.label for r in val.references},
             "reading_history_invalid",
         )
@@ -152,12 +260,12 @@ def _unchanged(source, b: Binding):
     )
 
 
-def _existing(db, workspace, kb, key, fp):
+def _existing(db, workspace, kb, key, fp, cache=None):
     row = db.scalar(select(Row).where(Row.workspace_id == workspace, Row.key == key))
     if row is None:
         return None
     require(row.kb_id == kb and row.fingerprint == fp, "reading_key_conflict")
-    return _hydrate(db, workspace, row)
+    return _hydrate(db, workspace, row, cache)
 
 
 def _previous(db, workspace, kb, request):
@@ -202,22 +310,37 @@ def create(
     turn = uuid4()
     with guarded() as db:
         authorized_kb(db, kb, workspace)
-        existing = _existing(db, workspace, kb, key, fp)
+        existing = _existing(db, workspace, kb, key, fp, cache)
         if existing:
             return existing
         prior = _previous(db, workspace, kb, request)
-        initial = bindings(db, workspace, kb, request.version_ids)
+        require(not request.header_checks or headers_enabled(), "reading_headers_disabled")
+        raw = bindings(db, workspace, kb, request.version_ids)
+        prepared: dict[UUID, Document] = {}
+        initial = confirm_headers(db, raw, request.header_checks, cache, prepared=prepared)
         scope = resolve_choice(
             tuple(b.source for b in initial),
             request,
             turn,
             prior,
             openings=lambda: tuple(opening_title(db, b) for b in initial),
+            ordered=settings().reading_recorded_agenda_enabled,
+            continue_attribute=settings().reading_proposals_enabled
+            and continues_attribute(request, prior, settings().reading_term_aliases),
+            publisher_aliases=settings().reading_publisher_aliases
+            if settings().reading_proceedings_enabled
+            else None,
         )
         query = scope.request
         earlier = None if scope.issue else _return_to(db, workspace, kb, query)
         docs = tuple(
-            project(db, b, cache)
+            prepared.get(b.source.version_id)
+            or project(
+                db,
+                b,
+                cache,
+                with_markers=settings().reading_proposals_enabled and b.source.kind == "VENDOR_CONTRIBUTION",
+            )
             for b in initial
             if not scope.issue and b.source.version_id in query.version_ids
         )
@@ -230,6 +353,20 @@ def create(
         lookup = table_plan(docs, query, turn, context, earlier, focus)
         if lookup is None and settings().reading_schedules_enabled:
             lookup = schedule_plan(docs, query, turn, context)
+        if lookup is None and settings().reading_proceedings_enabled:
+            lookup = proposal_status(docs, request.question, turn, settings().reading_publisher_aliases)
+        if lookup is None and settings().reading_proposals_enabled:
+            lookup = proposal_plan(
+                docs, query, turn, context, focus, settings().reading_term_aliases, contrast=scope.contrast
+            )
+        if lookup is None and settings().reading_meetings_enabled:
+            lookup = meeting_plan(
+                docs, query, turn, context, allow_records=settings().reading_recorded_agenda_enabled
+            )
+        if lookup is None and settings().reading_proceedings_enabled:
+            lookup = proceedings_plan(
+                docs, query, turn, earlier if returning(query.question) else context, focus, issue
+            )
         if lookup is not None:
             focus, plan = lookup
         else:
@@ -237,6 +374,9 @@ def create(
                 docs, query, turn, focus, issue, active=earlier if returning(query.question) else context
             )
             plan = compose(docs, focus, issue, question=query.question)
+            if settings().reading_proceedings_enabled:
+                attach_index(plan, docs, focus, with_examples=True)
+                attach_byline(plan, docs, focus)
         if scope.choice and scope.choice.record_number:
             identify_record(plan, docs[0])
     with guarded() as db:
@@ -246,7 +386,7 @@ def create(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:k,0))"), {"k": f"cw-brief:{workspace}:{key}"}
         )
         authorized_kb(db, kb, workspace, lock=True)
-        existing = _existing(db, workspace, kb, key, fp)
+        existing = _existing(db, workspace, kb, key, fp, cache)
         if existing:
             return existing
         require(
@@ -255,7 +395,8 @@ def create(
             "reading_stale_head",
         )
         final = bindings(db, workspace, kb, request.version_ids)
-        require(initial == final, "reading_version_changed")
+        require(raw == final, "reading_version_changed")
+        require(initial == confirm_headers(db, final, request.header_checks, cache), "reading_header_changed")
         refs = references(db, docs, plan.wanted)
         excluded = references(db, docs, plan.excluded) if plan.excluded else ()
         for doc, brief in zip(docs, plan.documents, strict=True):
@@ -275,17 +416,46 @@ def create(
             title=plan.title,
             guidance=plan.guidance,
             claims=(),
+            meeting_revision=(
+                "agenda-v3"
+                if focus.minutes_view
+                else "agenda-v1"
+                if focus.target == "agenda"
+                else "assigned-work-v1"
+                if focus.target in MEETING_TARGETS
+                else None
+            ),
             documents=plan.documents,
             references=refs,
             suggestions=plan.suggestions,
         )
-        value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
-        value = highlights(value, excerpts)
-        if plan.schedule_query:
-            value = value.model_copy(update={"schedule": derive(value, excerpts, plan.schedule_query)})
-        elif computed := calculate(value, excerpts):
-            value = value.model_copy(update={"calculation": computed})
+        if value.focus.target == "proceedings":
+            value = value.model_copy(update={"claims": record_claims(value, excerpts)})
+            value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
+            value = value.model_copy(update={"claims": record_claims(value, excerpts)})
+            value = value.model_copy(update={"record_digest": record_digest(value, excerpts)})
+        elif value.focus.target == "submissions":
+            value = value.model_copy(update={"claims": proposal_claims(value)})
+            value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
+            value = value.model_copy(update={"claims": proposal_claims(value)})
+        elif value.focus.target == "adoption":
+            value = value.model_copy(update={"claims": status_claims(value)})
+        elif value.focus.target in MEETING_TARGETS:
+            value = value.model_copy(update={"claims": meeting_claims(value, excerpts)})
+        else:
+            value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
+            value = highlights(value, excerpts)
+            if plan.schedule_query:
+                value = value.model_copy(update={"schedule": derive(value, excerpts, plan.schedule_query)})
+            elif computed := calculate(value, excerpts):
+                value = value.model_copy(update={"calculation": computed})
         payload = value.model_dump(mode="json")
+        # Keep the previous stored shape for legacy plans. A v2 turn still
+        # needs a v2-capable reader, even with new v2 writes disabled.
+        if value.focus.minutes_view is None:
+            payload["focus"].pop("minutes_view", None)
+        if value.choice and not value.choice.ordered:
+            payload["choice"].pop("ordered", None)
         db.add(
             Row(
                 id=turn,
@@ -312,9 +482,33 @@ def mount(app, principal):
     preview = BoundedSemaphore(1)
 
     @app.get("/v1/reading-examples", response_model=list[ReadingExample])
-    def reading_examples(workspace=Depends(principal)):
-        """Preview two original fictional documents. No workspace writes."""
-        return originals()
+    def reading_examples(collection: ExampleSet = "library", workspace=Depends(principal)):
+        """Preview an original fictional collection. No workspace writes."""
+        return originals(collection)
+
+    @app.post(PATH + "/headings", response_model=list[HeaderPreview])
+    def inspect_headings(kb_id: UUID, body: ReadingScope, response: Response, workspace=Depends(principal)):
+        """Return only the opening evidence of files explicitly chosen for grouping."""
+        response.headers["Cache-Control"] = "no-store"
+        require(headers_enabled(), "reading_headers_disabled")
+        if not preview.acquire(blocking=False):
+            raise HTTPException(409, "reading_preview_busy")
+        try:
+            with guarded() as db:
+                db.execute(text("SET TRANSACTION READ ONLY"))
+                initial = bindings(db, workspace, kb_id, body.version_ids)
+                cards = [
+                    card
+                    for b in initial
+                    if eligible(b)
+                    and (card := inspect_header(project(db, b, cache, with_markers=True))) is not None
+                ]
+                require(
+                    initial == bindings(db, workspace, kb_id, body.version_ids), "reading_version_changed"
+                )
+                return cards
+        finally:
+            preview.release()
 
     @app.post(PATH + "/coverage", response_model=list[ReadingCoverage])
     def inspect_scope(kb_id: UUID, body: ReadingScope, workspace=Depends(principal)):
@@ -356,6 +550,26 @@ def mount(app, principal):
         workspace=Depends(principal),
     ):
         return create(workspace, kb_id, body, idempotency_key, cache)
+
+    @app.post(PATH + "/receipt", response_model=ReadReceipt)
+    def check_reading_receipt(
+        kb_id: UUID,
+        body: ReadRequest,
+        response: Response,
+        idempotency_key: str = Header(min_length=1, max_length=128),
+        workspace=Depends(principal),
+    ):
+        """Look up this exact submission after a lost response, without appending.
+
+        A missing row means no matching commit was visible at the time of the
+        check. The original request may still be running.
+        """
+        response.headers["Cache-Control"] = "no-store"
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            authorized_kb(db, kb_id, workspace)
+            result = _existing(db, workspace, kb_id, idempotency_key, _fingerprint(kb_id, body), cache)
+            return ReadReceipt(result=result)
 
     @app.get(PATH, response_model=list[ReadHistory])
     def reading_history(
@@ -413,7 +627,7 @@ def mount(app, principal):
     def open_reading(kb_id: UUID, turn_id: UUID, workspace=Depends(principal)):
         with guarded() as db:
             authorized_kb(db, kb_id, workspace)
-            return _hydrate(db, workspace, _record(db, workspace, kb_id, turn_id))
+            return _hydrate(db, workspace, _record(db, workspace, kb_id, turn_id), cache)
 
     def search_scope(db: Session, workspace: UUID, kb: UUID, turn: UUID, version: UUID | None):
         authorized_kb(db, kb, workspace)
@@ -423,7 +637,7 @@ def mount(app, principal):
             raise HTTPException(404, "reading_match_not_found")
         versions = (version,) if version else ids
         bound = bindings(db, workspace, kb, versions)
-        for binding in bound:
+        for binding in confirm_headers(db, bound, reading.request.header_checks, cache):
             source = next(
                 d.source for d in reading.documents if d.source.version_id == binding.source.version_id
             )
@@ -475,7 +689,9 @@ def mount(app, principal):
             ref = next((r for r in (*value.references, *value.excluded) if r.label == label), None)
             if not ref:
                 raise HTTPException(404, "reading_reference_not_found")
-            (b,) = bindings(db, workspace, kb_id, (ref.version_id,))
+            (b,) = confirm_headers(
+                db, bindings(db, workspace, kb_id, (ref.version_id,)), value.request.header_checks, cache
+            )
             _unchanged(next(d.source for d in value.documents if d.source.version_id == ref.version_id), b)
             (block,) = resolved_blocks(db, (b,), (ref,))
             if ref in value.excluded:

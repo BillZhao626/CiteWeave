@@ -116,6 +116,7 @@ def create_app(
 
     @app.get("/v1/runtime-capabilities", response_model=schemas.RuntimeCapabilities)
     def runtime_capabilities(workspace=Depends(principal)):
+        from citeweave.briefing.header_sources import headers_enabled
         from citeweave.conversation_api import UnavailableRuntime
 
         local = not reader_only and settings().local_research_manifest is not None
@@ -126,6 +127,7 @@ def create_app(
 
             model_label = MODEL_LABELS[backend_from(settings().local_research_manifest).spec.model]
         return schemas.RuntimeCapabilities(
+            reading_headers=headers_enabled(),
             reader_only=reader_only,
             conversation="UNAVAILABLE"
             if isinstance(conversation_runtime, UnavailableRuntime)
@@ -319,6 +321,8 @@ def create_app(
                     mime: {"schema": {"type": "string", "format": "binary"}}
                     for mime in (
                         "application/pdf",
+                        "text/plain",
+                        "text/markdown",
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     )
@@ -334,7 +338,7 @@ def create_app(
         document_id: UUID | None = None,
         ingestion_profile: str = Query(
             default="pdf-glyph160-e5small-bm25-rrf60-bgev2-v1",
-            pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[123]|xlsx-structure-v1|local-review-pdf-v1)$",
+            pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[123]|xlsx-structure-v1|local-review-pdf-v1|text-lines-v1|markdown-lines-v1)$",
         ),
         source_metadata: str | None = Query(default=None, max_length=10000),
         idempotency_key: str = Header(min_length=1, max_length=128),
@@ -344,6 +348,7 @@ def create_app(
             document_profile,
             local_processing_only,
             native_office,
+            native_text,
             source_mime,
         )
 
@@ -360,14 +365,26 @@ def create_app(
             raise HTTPException(422, "local_review_license_requires_native_profile")
         if request.headers.get("content-type", "").split(";")[0] != source_mime(profile):
             raise HTTPException(
-                415, "native_office_mime_required" if native_office(profile) else "application_pdf_required"
+                415,
+                "text_mime_required"
+                if native_text(profile)
+                else "native_office_mime_required"
+                if native_office(profile)
+                else "application_pdf_required",
             )
         data = bytearray()
+        limit = (
+            profile["limits"]["bytes"]
+            if native_text(profile)
+            else (10 if ingestion_profile == "pdf-glyph160-e5small-bm25-rrf60-bgev2-v1" else 32) * 1024 * 1024
+        )
         async for part in request.stream():
+            if len(data) + len(part) > limit:
+                raise HTTPException(
+                    413,
+                    "text_size_limit" if native_text(profile) else f"pdf_max_{limit // (1024 * 1024)}_mib",
+                )
             data.extend(part)
-            limit = 10 if ingestion_profile == "pdf-glyph160-e5small-bm25-rrf60-bgev2-v1" else 32
-            if len(data) > limit * 1024 * 1024:
-                raise HTTPException(413, f"pdf_max_{limit}_mib")
         from starlette.concurrency import run_in_threadpool
 
         return await run_in_threadpool(
@@ -382,6 +399,15 @@ def create_app(
             ingestion_profile,
             registered_source,
         )
+
+    @app.post(
+        "/v1/knowledge-bases/{kb_id}/document-versions/{version_id}/retry",
+        response_model=schemas.UploadResult,
+        status_code=202,
+    )
+    def retry_local_import(kb_id: UUID, version_id: UUID, workspace=Depends(principal)):
+        """Use one failed local version as the idempotency identity for its successor."""
+        return catalog.retry_local_import(workspace, kb_id, version_id)
 
     @app.get("/v1/knowledge-bases/{kb_id}/documents", response_model=list[schemas.Document])
     def documents(kb_id: UUID, workspace=Depends(principal)):
@@ -423,13 +449,14 @@ def create_app(
                 raise HTTPException(404, "version_not_found")
             catalog.authorized_kb(db, row.kb_id, workspace)
             data = LocalBlobStore(settings().blob_root).get(row.blob_key)
-            from citeweave.document_profiles import native_office, source_mime
+            from citeweave.document_profiles import native_source, source_mime
 
             return Response(
                 data,
                 media_type=source_mime(row.profile),
                 headers={
-                    "Content-Disposition": ("attachment" if native_office(row.profile) else "inline")
+                    "X-Content-Type-Options": "nosniff",
+                    "Content-Disposition": ("attachment" if native_source(row.profile) else "inline")
                     + "; filename*=UTF-8''"
                     + quote(row.filename),
                     "X-Source-SHA256": row.source_sha256,
@@ -441,7 +468,7 @@ def create_app(
         response_model=schemas.NativeEvidenceView,
     )
     def native_evidence(version_id: UUID, evidence_id: UUID, workspace=Depends(principal)):
-        from citeweave.document_profiles import native_office
+        from citeweave.document_profiles import native_source
         from citeweave.domain import ChunkRow, StructureNodeRow
         from citeweave.office_structure import native_evidence_payload
         from citeweave.structure_views import artifact_for
@@ -449,7 +476,7 @@ def create_app(
         with transaction() as db:
             artifact = artifact_for(db, workspace, version_id, None)
             version = db.get(VersionRow, version_id)
-            if not native_office(version.profile):
+            if not native_source(version.profile):
                 raise HTTPException(409, "native_office_version_required")
             chunk = db.get(ChunkRow, evidence_id)
             if chunk is None or chunk.version_id != version_id:

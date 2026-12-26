@@ -10,7 +10,14 @@ from sqlalchemy import insert, select
 from citeweave import ingestion_state as state
 from citeweave.blobs import LocalBlobStore
 from citeweave.db import transaction
-from citeweave.document_profiles import canonical_block_bytes, content_hash, native_office, validate_profile
+from citeweave.document_profiles import (
+    canonical_block_bytes,
+    content_hash,
+    native_office,
+    native_source,
+    native_text,
+    validate_profile,
+)
 from citeweave.domain import (
     ChildSpanRow,
     ChunkRow,
@@ -126,7 +133,7 @@ def publish_structure(db, version, index, job, draft, chunks, stats, canonical_k
         or index.bm25_hash != content_hash(stats)
         or not (
             page_count == 0
-            if native_office(version.profile)
+            if native_source(version.profile)
             else 0 < page_count <= version.profile["limits"]["pages"]
         )
     ):
@@ -193,30 +200,36 @@ def run_structural_ingestion(lease, lost):
         page_count = lease["page_count"]
         state.stage(job_id, fence, "CHUNKING")
     else:
-        with tempfile.TemporaryDirectory(prefix="cw-structure-") as temporary:
-            path = Path(temporary) / (
-                "source." + profile["source_format"].lower() if native_office(profile) else "source.pdf"
-            )
-            path.write_bytes(blobs.get(lease["blob_key"]))
-            scope = Scope(
-                workspace_id=lease["workspace_id"], kb_id=lease["kb_id"], revision_id=lease["version_id"]
-            )
-            if native_office(profile):
-                from citeweave.office_parsing import OfficeLimits, parse_office
+        scope = Scope(
+            workspace_id=lease["workspace_id"], kb_id=lease["kb_id"], revision_id=lease["version_id"]
+        )
+        if native_text(profile):
+            from citeweave.text_lines import parse_text
 
-                native = parse_office(
-                    path,
-                    scope,
-                    profile["source_format"],
-                    OfficeLimits(**profile["office_limits"]),
-                    revision=profile["parser_revision"],
+            native = parse_text(blobs.get(lease["blob_key"]), scope, profile)
+            blocks, hints, page_count = native.blocks, native.hints, 0
+        else:
+            with tempfile.TemporaryDirectory(prefix="cw-structure-") as temporary:
+                path = Path(temporary) / (
+                    "source." + profile["source_format"].lower() if native_office(profile) else "source.pdf"
                 )
-                blocks, hints, page_count = native.blocks, native.hints, 0
-            else:
-                blocks, hints, page_count = parse_structural_pdf(path, scope, profile)
+                path.write_bytes(blobs.get(lease["blob_key"]))
+                if native_office(profile):
+                    from citeweave.office_parsing import OfficeLimits, parse_office
+
+                    native = parse_office(
+                        path,
+                        scope,
+                        profile["source_format"],
+                        OfficeLimits(**profile["office_limits"]),
+                        revision=profile["parser_revision"],
+                    )
+                    blocks, hints, page_count = native.blocks, native.hints, 0
+                else:
+                    blocks, hints, page_count = parse_structural_pdf(path, scope, profile)
         state.stage(job_id, fence, "CHUNKING")
         canonical_key = blobs.put_stream(canonical_block_bytes(blocks))
-        if native_office(profile):
+        if native_source(profile):
             from citeweave.office_structure import parse_office_structure
 
             draft = parse_office_structure(native, profile)

@@ -110,6 +110,7 @@ class Review:
     point: ReadPoint
     text: str
     issues: tuple[str, ...]
+    methods: tuple[str, ...] = ()
 
 
 def _upgraded(evidence: str, text: str) -> bool:
@@ -127,6 +128,63 @@ def _upgraded(evidence: str, text: str) -> bool:
     assigned = re.compile(r"由[^。，；？！\n]{1,36}会议决定(?=[。；\s]|$)")
     clause = assigned.sub("", text) if delegated else text
     return bool(re.search("会议决定", clause))
+
+
+_MONTHS = "January February March April May June July August September October November December".split()
+_RELATIVE_MONTH = re.compile(r"\b(?i:(after|before))\s+(" + "|".join(_MONTHS) + r")\b(?![ \t]+\d)")
+_MONTH_TARGET = re.compile(r"(?<!\d)(1[0-2]|[1-9])\s*月\s*(?:之|以)?(前|后)")
+
+
+def _translated_months(source: str, translation: str) -> tuple[str, bool]:
+    """Consume only proven calendar literals, never grant a new numeric value."""
+    expected = [
+        (_MONTHS.index(m[2]) + 1, "后" if m[1].casefold() == "after" else "前")
+        for m in _RELATIVE_MONTH.finditer(source)
+    ]
+    actual = [(int(m[1]), m[2]) for m in _MONTH_TARGET.finditer(translation)]
+    if not expected:
+        return translation, True
+    if actual != expected:
+        return translation, False
+    return _MONTH_TARGET.sub(" ", translation), True
+
+
+def _proposal_limits(evidence: str, note: str) -> list[str]:
+    """Preserve a recommendation and its comparator without inventing progress."""
+    errors = []
+    progress = re.search(
+        r"(?:尚|仍|暂)?未(?:完成|结束|开始|进入|进行|开展|启动|通过|采纳)|已(?:经)?(?:完成|结束|开始|进入|开展|启动)|(?:研究|讨论|评估|试验|准备|实施|测试)(?:中|阶段)|正在(?:研究|评估|测试|进行)|尚待(?:确认|评估|研究)",
+        note,
+    )
+    if progress and not re.search(
+        r"\b(?:not yet|already|completed|under way|ongoing|in progress|phase|stage|under (?:study|evaluation|discussion))\b|尚未|已完成|阶段",
+        evidence,
+        re.I,
+    ):
+        errors.append("added_progress")
+    for code in set(_CODE.findall(evidence)):
+        if code not in _CODE.findall(note):
+            errors.append("subject")
+            break
+    if _SCALAR.findall(evidence) != _SCALAR.findall(note):
+        errors.append("parameter_order")
+    if re.search(r"\b(?:as (?:a )?reference|for reference)\b", evidence, re.I):
+        # Only verify explicitly separated sides of a recommendation. A
+        # reference alternative cannot become the recommended primary.
+        aside = re.split(r"\b(?:while|whereas|but)\b", evidence, flags=re.I)
+        if "参考" not in note or re.search(r"\b(?:may|can)\b", evidence, re.I) and "可" not in note:
+            errors.append("reference")
+        if len(aside) == 2 and "reference" in aside[1].lower():
+            left, right = (set(_CODE.findall(k)) for k in aside)
+            titles = re.split(r"[;；,，。]|(?:而|但|同时)", note)
+            if not any(
+                "参考" in s
+                and (right - left) <= set(_CODE.findall(s))
+                and not (left - right) & set(_CODE.findall(s))
+                for s in titles
+            ):
+                errors.append("reference")
+    return errors
 
 
 def assess(p: ReadPoint, excerpts: dict[str, str], text: str) -> Review:
@@ -148,11 +206,24 @@ def assess(p: ReadPoint, excerpts: dict[str, str], text: str) -> Review:
         r"(?:如下|以下(?:内容|条款|选项|方案|建议)?|如下所示|具体如下|以下几点|有以下|[:：])\s*[。.]?$", x
     ):
         errors.append("unfinished")
-    if set(_DIGIT.findall(x)) - set(_DIGIT.findall(evidence)):
+    numeric_text = x
+    if p.record_role:
+        calendar = evidence
+        if p.category == "summary" and source["scope"] and not _RELATIVE_MONTH.search(calendar):
+            # Only the verified row key governs the period in a multicolumn
+            # register. It does not supply numeric results or other conditions.
+            calendar = source["scope"][-1]
+        numeric_text, calendar_ok = _translated_months(calendar, x)
+        if not calendar_ok:
+            errors.append("date_order")
+    if set(_DIGIT.findall(numeric_text)) - set(_DIGIT.findall(evidence)):
         errors.append("number")
     if _units(evidence) != _units(x) or set(_BOUNDED.findall(evidence)) - set(_SCALAR.findall(x)):
         errors.append("quantity")
-    if set(_CODE.findall(x)) - set(_CODE.findall(evidence)):
+    symbols = set(_CODE.findall(evidence))
+    if p.record_role:
+        symbols.update(re.findall(r"\b([A-Z]{2,})s\b", evidence))
+    if set(_CODE.findall(x)) - symbols:
         errors.append("symbol")
     # Keeping the acronym while inventing a Chinese expansion passes the
     # set comparison above. Require the document to introduce the abbreviation.
@@ -163,6 +234,8 @@ def assess(p: ReadPoint, excerpts: dict[str, str], text: str) -> Review:
     for name, rx, want in _RULES:
         if rx.search(evidence) and not want.search(x):
             errors.append(name)
+    if p.marker and p.category == "proposal":
+        errors.extend(_proposal_limits(evidence, x))
     if p.category == "open" and not re.search("待|未|无共识|仍需|讨论|另议|悬而未决|不确定", x):
         errors.append("lost_open")
     if p.category != "decision" and _upgraded(evidence, x):

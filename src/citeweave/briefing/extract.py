@@ -192,17 +192,17 @@ def identity(doc: Document) -> tuple[str, Unit | None]:
     return s.filename, None
 
 
-def _membership(doc: Document, focus: ReadingFocus):
+def _membership(doc: Document, focus: ReadingFocus, units: tuple[Unit, ...]):
     """An authored topic covers its section only, until a heading of equal/higher level."""
     rx = pattern(focus.terms)
-    direct = {x.pos for x in doc.units if x.eligible and rx.search(x.text)}
+    direct = {x.pos for x in units if x.eligible and rx.search(x.text)}
     # Prefer a complete heading over another subject with an overlapping name.
     # Literal hits remain visible in the search count.
-    exact = {u.pos for u in doc.units if u.level and u.pos in direct and rx.fullmatch(u.text.strip())}
+    exact = {u.pos for u in units if u.level and u.pos in direct and rx.fullmatch(u.text.strip())}
     sections = {}
     level = 0
     active = None
-    for u in doc.units:
+    for u in units:
         if u.level:
             if u.level <= level:
                 active = None
@@ -352,14 +352,54 @@ def _scope_of_note(doc: Document, line: Unit) -> tuple[Unit, ...]:
 
 
 def candidates(doc: Document, focus: ReadingFocus):
-    direct, sections, title = _membership(doc, focus)
+    return _collect(doc, focus, doc.units)
+
+
+def section_units(doc: Document, head: Unit) -> tuple[Unit, ...]:
+    stop = head.pos + 1
+    while stop < len(doc.units):
+        u = doc.units[stop]
+        if u.level and u.level <= head.level:
+            break
+        stop += 1
+    return doc.units[head.pos : stop]
+
+
+def chapter_candidates(doc: Document, focus: ReadingFocus, head: Unit) -> list[Item]:
+    """Limit classification to an exact heading without rebasing any source position.
+
+    The caller keeps only entries with this heading as their first anchor. A
+    detached label cannot consume a heading, and an equal or shallower heading
+    ends its authority. The complete document still supplies neighbours, attached
+    conditions, list numbering and tables. No global hit count escapes this view.
+    """
+    rx = pattern(focus.terms)
+    if not (
+        doc.source.kind == "MEETING_RECORD"
+        and head.eligible
+        and head.level
+        and not head.table
+        and not head.boundary
+        and 0 <= head.pos < len(doc.units)
+        and doc.units[head.pos] is head
+        and rx.fullmatch(head.text.strip())
+        and rx.search(head.text)
+    ):
+        return candidates(doc, focus)[0]
+    return _collect(doc, focus, section_units(doc, head))[0]
+
+
+def _collect(doc: Document, focus: ReadingFocus, units: tuple[Unit, ...]):
+    direct, sections, title = _membership(doc, focus, units)
     scoped = bool(focus.terms)
     if scoped and not direct:
         return [], 0
     vendor = doc.source.kind in ("VENDOR_CONTRIBUTION", "RESEARCH_PROPOSAL")
     result = []
     consumed = set()
-    for line in doc.units:
+    # A named assignment can be complete in six Chinese characters.
+    minimum = 5 if focus.target in {"assignments", "deadline"} else 8
+    for line in units:
         txt = line.text.strip()
         if not line.eligible or not txt or line.pos in consumed or line.table or _REFERENCES.match(txt):
             continue
@@ -403,7 +443,7 @@ def candidates(doc: Document, focus: ReadingFocus):
         elif body.section is not None and body.section != body.pos and doc.units[body.section].eligible:
             anchors.insert(0, doc.units[body.section])
         if kind == "mention" and (
-            len(actual) < (8 if direct_hit or focus.target else 30) or len(actual) > 820
+            len(actual) < (minimum if direct_hit or focus.target else 30) or len(actual) > 820
         ):
             continue
         if kind == "open" and len(actual) < 48 and pos > 0:
@@ -425,7 +465,7 @@ def candidates(doc: Document, focus: ReadingFocus):
             kind = "open" if "待定" in qualifiers else "proposal"
         if kind == "mention" and not direct_hit and not section and scoped:
             continue
-        if len(actual) < 8:
+        if len(actual) < minimum:
             continue
         # A terse open note can refer to the immediately preceding option.
         subject = (

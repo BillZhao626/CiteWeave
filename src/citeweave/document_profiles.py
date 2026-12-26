@@ -1,4 +1,4 @@
-"""Explicit opt-in PDF policies; legacy identities and limits are unchanged."""
+"""Explicit opt-in document policies; legacy identities and limits are unchanged."""
 
 import json
 from hashlib import sha256
@@ -11,6 +11,8 @@ STRUCTURAL_PIPELINE = "pdf-structure-e5-child-v1"
 TARGETS = ("general-text-pdf-v1", "telecom-protocol-pdf-v1", "telecom-protocol-pdf-v2")
 OFFICE_TARGETS = ("docx-structure-v1", "xlsx-structure-v1", "docx-structure-v2", "docx-structure-v3")
 LOCAL_PDF_TARGETS = ("local-review-pdf-v1",)
+TEXT_TARGETS = {"text-lines-v1": "TEXT", "markdown-lines-v1": "MARKDOWN"}
+TEXT_MIME = {"TEXT": "text/plain", "MARKDOWN": "text/markdown"}
 OFFICE_MIME = {
     "DOCX": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "XLSX": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -56,6 +58,23 @@ def document_profile(name=PIPELINE_VERSION):
                 "external_model_body": False,
                 "public_redistribution": "NOT_ESTABLISHED",
             },
+        }
+    if name in TEXT_TARGETS:
+        from dataclasses import asdict
+
+        from citeweave.text_lines import REVISION as TEXT_REVISION
+        from citeweave.text_lines import TextLimits
+
+        base = document_profile("local-review-pdf-v1")
+        limits = TextLimits()
+        return {
+            **base,
+            "pipeline": "native-text-e5-child-v1",
+            "document_profile": name,
+            "parser_revision": TEXT_REVISION,
+            "source_format": TEXT_TARGETS[name],
+            "text_limits": asdict(limits),
+            "limits": {**base["limits"], "pages": 0, "bytes": limits.max_bytes},
         }
     if name in OFFICE_TARGETS:
         from dataclasses import asdict
@@ -118,16 +137,24 @@ def document_profile(name=PIPELINE_VERSION):
 
 
 def structural(profile):
-    return profile.get("document_profile") in (*TARGETS, *OFFICE_TARGETS, *LOCAL_PDF_TARGETS)
+    return profile.get("document_profile") in (*TARGETS, *OFFICE_TARGETS, *TEXT_TARGETS, *LOCAL_PDF_TARGETS)
 
 
 def native_office(profile):
     return profile.get("document_profile") in OFFICE_TARGETS
 
 
+def native_text(profile):
+    return profile.get("document_profile") in TEXT_TARGETS
+
+
+def native_source(profile):
+    return native_office(profile) or native_text(profile)
+
+
 def local_processing_only(profile):
     return (
-        profile.get("document_profile") in (*OFFICE_TARGETS, *LOCAL_PDF_TARGETS)
+        profile.get("document_profile") in (*OFFICE_TARGETS, *TEXT_TARGETS, *LOCAL_PDF_TARGETS)
         and profile.get("provider_outbound") is False
         and profile.get("source_policy")
         == {
@@ -140,6 +167,8 @@ def local_processing_only(profile):
 
 
 def source_mime(profile):
+    if native_text(profile):
+        return TEXT_MIME[profile["source_format"]]
     return OFFICE_MIME[profile["source_format"]] if native_office(profile) else "application/pdf"
 
 

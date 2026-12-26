@@ -11,8 +11,19 @@ import {
 } from "lucide-react";
 import { message, type Doc } from "../api";
 import { useRuntimeCapabilities } from "../readerMode";
-import { uploadDocument } from "../upload-document";
-import { exampleFiles, exampleQuestion } from "./examples";
+import { canRetryLocal, RetryLocal } from "../retry-local";
+import {
+  fitsUpload,
+  supportedExtensions,
+  uploadDocument,
+} from "../upload-document";
+import {
+  exampleFiles,
+  exampleQuestion,
+  projectQuestion,
+  setSize,
+  type ExampleSet,
+} from "./examples";
 
 type Entry = {
   key: string;
@@ -35,15 +46,24 @@ const phases: Record<string, string> = {
 };
 
 function findExample(docs: Doc[], file: File, sha: string) {
-  return docs
+  const matches = docs
     .flatMap((d) => d.versions)
-    .find(
+    .filter(
       ({ version }) =>
         version.source_sha256 === sha &&
         version.filename === file.name &&
-        version.license === "local-review-only" &&
-        version.status !== "FAILED_FINAL",
-    )?.version.id;
+        version.license === "local-review-only",
+    );
+  // Reopen an existing failure too. Replaying its upload key cannot create
+  // a fresh attempt. Prefer existing results and in-flight work.
+  return (
+    matches.find(
+      ({ version, job }) =>
+        version.status === "READY" && job.status === "READY",
+    ) ??
+    matches.find(({ version }) => version.status !== "FAILED_FINAL") ??
+    matches[0]
+  )?.version.id;
 }
 
 export function ReaderUpload({
@@ -52,6 +72,7 @@ export function ReaderUpload({
   close,
   useFiles,
   preview = false,
+  collection = "library",
   destination,
   retryDocs,
 }: {
@@ -60,6 +81,7 @@ export function ReaderUpload({
   close: () => void;
   useFiles: (ids: string[], question?: string) => void;
   preview?: boolean;
+  collection?: ExampleSet;
   destination?: () => Promise<{ id: string; docs: Doc[] }>;
   retryDocs?: () => void;
 }) {
@@ -73,9 +95,12 @@ export function ReaderUpload({
   const query = useQueryClient();
   const capabilities = useRuntimeCapabilities();
   const existing = docs.flatMap((d) => d.versions);
+  const project = collection === "project";
+  const sampleSize = setSize(collection);
+  const sampleQuestion = project ? projectQuestion : exampleQuestion;
   const originals = useQuery({
-    queryKey: ["reader", "examples"],
-    queryFn: exampleFiles,
+    queryKey: ["reader", "examples", collection],
+    queryFn: ({ signal }) => exampleFiles({ signal }, collection),
     enabled: examples,
     gcTime: 0,
     staleTime: Infinity,
@@ -102,15 +127,10 @@ export function ReaderUpload({
       setError("每次最多选择 4 份资料。");
       return;
     }
-    if (
-      queue.some(
-        (f) =>
-          !/[.](pdf|docx|xlsx)$/i.test(f.name) ||
-          f.size === 0 ||
-          f.size > 32 * 1024 * 1024,
-      )
-    ) {
-      setError("请选择非空 PDF、DOCX 或 XLSX，单份不超过 32 MB。");
+    if (queue.some((f) => !fitsUpload(f, true))) {
+      setError(
+        "请选择非空 PDF、DOCX、XLSX（单份最多 32 MB）或 UTF-8 的 TXT、Markdown（单份最多 4 MB）。",
+      );
       return;
     }
     setError("");
@@ -132,7 +152,11 @@ export function ReaderUpload({
       let target = kb;
       let batch = items;
       if (destination) {
-        if (!examples || items.length !== 2 || items.some((row) => !row.sha))
+        if (
+          !examples ||
+          items.length !== sampleSize ||
+          items.some((row) => !row.sha)
+        )
           return;
         const library = await destination();
         target = library.id;
@@ -192,6 +216,12 @@ export function ReaderUpload({
     return {
       ...x,
       ready,
+      failure:
+        v &&
+        canRetryLocal(v) &&
+        docs.some((d) => d.versions[0]?.version.id === v.version.id)
+          ? v
+          : undefined,
       description,
       bad: !!x.error || state === "FAILED_FINAL",
     };
@@ -213,7 +243,13 @@ export function ReaderUpload({
     >
       <div>
         <header className="rd-section-head">
-          <h2>{examples ? "试读两次会议纪要" : "添加参考资料"}</h2>
+          <h2>
+            {examples
+              ? project
+                ? "试读会议报告与提案"
+                : "试读两次会议纪要"
+              : "添加参考资料"}
+          </h2>
           <button
             className="rd-icon"
             disabled={sending}
@@ -225,7 +261,9 @@ export function ReaderUpload({
         </header>
         <p className="rd-file-note">
           {destination
-            ? "两份原创虚构的 Word 文档。确认后创建或复用“河岸书房 · 试读”示例库，已有文件会直接复用。"
+            ? project
+              ? "四份原创虚构的 Word 文档。确认后创建或复用“岛站通信 · 试读”示例库，已有相同原件会直接复用。"
+              : "两份原创虚构的 Word 文档。确认后创建或复用“河岸书房 · 试读”示例库，已有文件会直接复用。"
             : examples
               ? "河岸书房 · 两份原创虚构的 Word 文档。确认后添加到当前资料库，已有相同示例会直接复用。"
               : "选入 1 至 4 份有权阅读的文件，处理完成后即可总结或比较。"}
@@ -234,7 +272,7 @@ export function ReaderUpload({
           hidden
           type="file"
           ref={input}
-          accept=".pdf,.docx,.xlsx"
+          accept={supportedExtensions}
           multiple
           aria-label="上传文档文件"
           disabled={!editable || examples}
@@ -246,8 +284,12 @@ export function ReaderUpload({
         {examples && (
           <>
             <div className="rd-example-question">
-              <span>预填问题 · 开始对读后可编辑</span>
-              <strong>{exampleQuestion}</strong>
+              <span>
+                {project
+                  ? "下一步核对分组，先选第 18 次报告 · 问题可编辑"
+                  : "预填问题 · 开始对读后可编辑"}
+              </span>
+              <strong>{sampleQuestion}</strong>
             </div>
             {originals.isPending && <p role="status">正在核对示例原件…</p>}
             {originals.isError && (
@@ -281,7 +323,9 @@ export function ReaderUpload({
             <strong>
               {items.length ? "重新选择文件" : "拖入文件或点此选择"}
             </strong>
-            <span>PDF、Word、Excel，单份最多 32 MB</span>
+            <span>
+              PDF、Word、Excel 最多 32 MB · UTF-8 的 TXT、Markdown 最多 4 MB
+            </span>
           </button>
         )}
         {!destination && !queued.length && !sending && (
@@ -310,6 +354,21 @@ export function ReaderUpload({
               )}
               <strong>{row.file.name}</strong>
               <span>{row.description}</span>
+              {row.failure && (
+                <RetryLocal
+                  key={row.failure.version.id}
+                  item={row.failure}
+                  disabled={sending}
+                  onSuccess={(next) =>
+                    update(row, {
+                      id: next.version.id,
+                      reused: false,
+                      pending: false,
+                      error: undefined,
+                    })
+                  }
+                />
+              )}
             </li>
           ))}
         </ul>
@@ -351,9 +410,10 @@ export function ReaderUpload({
                     : "确认添加 " + left + " 份"}
             </button>
           )}
-          {(allFailed || (destination && rows.some((x) => x.bad && x.id))) && (
-            <p role="alert">资料处理失败。可从“管理资料”查看原因。</p>
-          )}
+          {!rows.some((x) => x.failure) &&
+            (allFailed || (destination && rows.some((x) => x.bad && x.id))) && (
+              <p role="alert">资料处理失败。可从“管理资料”查看原因。</p>
+            )}
           {allSent &&
             !allFailed &&
             !(destination && rows.some((x) => x.bad)) && (
@@ -361,20 +421,24 @@ export function ReaderUpload({
                 disabled={
                   sending ||
                   !ids.length ||
-                  (examples && ids.length !== 2 && !rows.some((x) => x.bad))
+                  (examples &&
+                    ids.length !== sampleSize &&
+                    !rows.some((x) => x.bad))
                 }
                 className="rd-confirm"
                 onClick={() =>
                   useFiles(
                     ids,
-                    examples && ids.length === 2 ? exampleQuestion : undefined,
+                    examples && ids.length === sampleSize
+                      ? sampleQuestion
+                      : undefined,
                   )
                 }
               >
                 {examples && !rows.some((x) => x.bad)
-                  ? ids.length === 2
+                  ? ids.length === sampleSize
                     ? "开始对读"
-                    : "正在处理 " + ids.length + " / 2"
+                    : "正在处理 " + ids.length + " / " + sampleSize
                   : ids.length
                     ? "使用已就绪的 " + ids.length + " 份"
                     : "正在处理资料"}

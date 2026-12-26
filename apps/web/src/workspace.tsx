@@ -1,4 +1,5 @@
 import { uploadDocument } from "./upload-document";
+import { RetryLocal } from "./retry-local";
 import { useRuntimeCapabilities } from "./readerMode";
 import { CitationStatus } from "./citation-status";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -353,7 +354,8 @@ function Workspace({ id }: { id: string }) {
               <strong>添加一份来源文档</strong>
               <p>
                 普通 PDF 最大 10 MB。结构化会话 PDF、仅本地处理的 PDF 和原生
-                Office 文档最大 32 MB。原生 Office 仅本地处理。
+                Office 文档最大 32 MB。UTF-8 的 TXT 和 Markdown 最大 4
+                MB。Office 和文本文件仅限本地处理。
               </p>
               <label className="sr-only" htmlFor="license">
                 文档使用许可
@@ -390,7 +392,7 @@ function Workspace({ id }: { id: string }) {
                 ref={fileInput}
                 aria-label="上传文档文件"
                 type="file"
-                accept="application/pdf,.pdf,.docx,.xlsx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept="application/pdf,.pdf,.docx,.xlsx,.md,.markdown,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="file-input"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -542,7 +544,7 @@ function Workspace({ id }: { id: string }) {
                   </span>
                   <p className="eyebrow">ASK. TRACE. VERIFY.</p>
                   <h2>你想从文档中找到什么？</h2>
-                  <p>提出一个具体问题。回答生成后，点击引用即可回到原 PDF。</p>
+                  <p>提出一个具体问题。回答生成后，点击引用即可核对原文。</p>
                   <button
                     className="suggestion"
                     onClick={() =>
@@ -813,6 +815,7 @@ function DocumentCard({ doc, onReplace }: { doc: Doc; onReplace: () => void }) {
           {latest.job.error_message && (
             <p className="error">{latest.job.error_message}</p>
           )}
+          <RetryLocal key={latest.version.id} item={latest} />
           {!!doc.active_version_id && latest.job.status !== "READY" && (
             <small>先前完成的版本仍可提问。</small>
           )}

@@ -89,3 +89,23 @@ def test_remaining_volume_never_records_cleanup_as_pass(monkeypatch, tmp_path):
     assert any("down" in args for args in calls)
     assert report["status"] == "FAIL" and "cleanup_failure_class" in report
     assert not any(c["name"] == "bounded clean shutdown" and c["status"] == "PASS" for c in report["checks"])
+
+
+def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
+    smoke, _, _ = smoke_fixture(monkeypatch, tmp_path)
+    original = {
+        "services": {name: {"environment": {"DEEPSEEK_API_KEY": ""}} for name in ("api", "m1-worker")}
+    }
+    profile = json.loads(json.dumps(original))
+    for service in profile["services"].values():
+        service["environment"]["CW_READER_ONLY"] = "true"
+    profile["services"]["api"]["environment"].update(
+        CW_READING_PROCEEDINGS_ENABLED="true", CW_READING_PROPOSALS_ENABLED="true"
+    )
+    smoke.ensure_reader_profile(original, profile)
+    assert "CW_READER_ONLY" not in original["services"]["api"]["environment"]
+    profile["services"]["api"]["ports"] = [{"published": 8000}]
+    with pytest.raises(RuntimeError, match="unexpected reader"):
+        smoke.ensure_reader_profile(original, profile)
+    for code in (smoke.READER_PREVIEW, smoke.READER_WORKER):
+        compile(code, "release_check", "exec")

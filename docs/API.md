@@ -8,11 +8,17 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 
 登录后的 `GET /v1/runtime-capabilities` 通过 `reader_only` 表明当前是否为 CPU 导读模式，默认值为 `false`。启用时会话生成与 Agent 状态为 `UNAVAILABLE`。导读与原文核对仍可用。禁止执行的生成、Agent 和新建评测请求会返回 503 和不可重试的原因。请确认运行模式，避免盲目重发。
 
-登录后可用 `GET /v1/reading-examples` 预览原创示例。只预览不会创建资料库或示例文档。下表中的相对路径位于 `/v1/knowledge-bases/{kb_id}/readings`。
+登录后可用 `GET /v1/reading-examples` 预览两份原创纪要。可选 `?collection=project` 返回两份报告和两份提案。只预览不会创建资料库或示例文档。`reading_headers` 表示当前是否可从原件开头核对分组。示例归类与普通文件走同一流程。
+
+`POST /v1/knowledge-bases/{kb_id}/document-versions/{version_id}/retry` 用失败的原版本 ID 作为恢复身份。由用户明确发起，无文件正文。仅适用于未额外登记来源且终态失败的本机摄取版本。202 返回 `UploadResult`，检查任务与版本的实际状态，两个状态均为 READY 才能阅读。针对同一次失败重复操作只取回同一个后续版本。首次请求遇到更新版本或原件校验失败返回 409。详见[恢复协议](adr/0337-local-recovery.md)。
+
+下表中的相对路径位于 `/v1/knowledge-bases/{kb_id}/readings`。
 
 | 方法 | 相对路径 | 用途 |
 | --- | --- | --- |
 | POST | `/coverage` | 预览已选版本的可读范围。忙时可返回冲突，不会推进线程。 |
+| POST | `/headings` | 显式选中文件后，以有序 `version_ids` 检查标题、署名和原文位置。只读预览。确认的版本与指纹按顺序随本轮 `header_checks` 发送。 |
+| POST | `/receipt` | 带提交时的原请求体和相同 `Idempotency-Key` 核对提交。未查到时 `result` 为空，在途写入仍可能成功。不会重发写请求。 |
 | POST | 根路径 | 提交导读，需要 `Idempotency-Key`。首轮指定有序的 `version_ids` 和 `question`。后续一并发送 `thread_id` 和当前 `expected_head`。 |
 | GET | 根路径 | 默认列出最新轮，带 `thread_id` 则列出该线程的历史，支持分页。 |
 | GET | `/{turn_id}` | 恢复已存结果，并验证对应原文。 |

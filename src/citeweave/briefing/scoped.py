@@ -11,7 +11,7 @@ import re
 
 from .contract import NotePipeline, ReadPoint, ReadResult
 from .gloss import key, paragraph, request
-from .review import Review, assess
+from .review import _CODE, Review, assess
 from .revise import _MESSAGES
 
 STAGE: NotePipeline = "reading-scope-v4"
@@ -22,6 +22,9 @@ _OBJECT = re.compile(
 _WORDS = {"IN", "TO", "OR", "OF", "FOR", "WITH", "IF", "THE", "AND", "FFS", "TBD"}
 _HINT = {
     **_MESSAGES,
+    "added_progress": "仅译述提议，不要增补研究所处阶段、已经完成或尚未完成等进度判断。",
+    "parameter_order": "保留原数字、枚举和所在条件的顺序。",
+    "reference": "把建议使用的对象与可以作为参考的对象分开表达，保留各自标识符与条件。",
     "separate_open": "按单独编号翻译待定内容。不能泛化到整组。",
     "subject": "保留适用对象与专业标识符",
     "permitted": "未排除的选项必须仍然可行",
@@ -95,7 +98,7 @@ def _tasks(b: ReadResult, rows: tuple[Review, ...]) -> dict:
         tasks[key(i)] = {
             "entry": entry,
             "clauses": info["clauses"],
-            "keep": subjects(entry),
+            "keep": list(dict.fromkeys(_CODE.findall(entry))) if r.point.marker else subjects(entry),
             "checks": [_HINT[x] for x in r.issues if x != "open" or not pending],
         }
         for j, part in enumerate(pending):

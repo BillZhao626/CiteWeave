@@ -2,8 +2,13 @@ import { api, unwrap } from "../api";
 
 export const exampleQuestion = "这次跟上次比，主要改了什么？";
 
-// Carry only the identities of the two confirmed versions. Reader still verifies
-// both are READY in this library. Existing answers always use their own request.
+export type ExampleSet = "library" | "project";
+export const projectQuestion = "这次会议主要定了什么？还有什么没定？";
+export const setSize = (collection: ExampleSet) =>
+  collection === "project" ? 4 : 2;
+
+// Carry version identities, never an answer or assumed source roles. Resolve
+// current READY status in the reader before allowing these selections.
 export function firstPair(state: unknown, kb: string) {
   if (
     !state ||
@@ -14,19 +19,33 @@ export function firstPair(state: unknown, kb: string) {
   )
     return null;
   const ids = state.exampleIds;
+  const collection = "exampleSet" in state ? state.exampleSet : "library";
+  if (collection !== "library" && collection !== "project") return null;
   if (
     !Array.isArray(ids) ||
-    ids.length !== 2 ||
-    ids[0] === ids[1] ||
+    ids.length !== setSize(collection) ||
+    new Set(ids).size !== ids.length ||
     !ids.every((id): id is string => typeof id === "string" && !!id)
   )
     return null;
-  return { turn: "", ids, order: ids, trial: true };
+  return { turn: "", ids, order: ids, trial: true, collection };
 }
 
-export async function exampleFiles({ signal }: { signal: AbortSignal }) {
-  const data = unwrap(await api.GET("/v1/reading-examples", { signal }));
-  if (data.length !== 2 || new Set(data.map((d) => d.source_sha256)).size !== 2)
+export async function exampleFiles(
+  { signal }: { signal: AbortSignal },
+  collection: ExampleSet = "library",
+) {
+  const data = unwrap(
+    await api.GET("/v1/reading-examples", {
+      signal,
+      params: { query: { collection } },
+    }),
+  );
+  if (
+    data.length !== setSize(collection) ||
+    new Set(data.map((d) => d.source_sha256)).size !== data.length ||
+    new Set(data.map((d) => d.filename)).size !== data.length
+  )
     throw Error("incomplete_examples");
   return Promise.all(
     data.map(async (original) => {

@@ -26,6 +26,10 @@ def public_source_policy_code(error):
 def external_model_allowed(profile):
     if not isinstance(profile, dict):
         return False
+    from citeweave.document_profiles import TEXT_MIME, native_text
+
+    if profile.get("source_format") in TEXT_MIME or native_text(profile):
+        return False
     policy = profile.get("source_policy")
     if policy is not None and (not isinstance(policy, dict) or policy.get("external_model_body") is not True):
         return False

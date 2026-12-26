@@ -1,5 +1,11 @@
 import { api, unwrap } from "../api";
 import type { components } from "../generated/api";
+import {
+  checkedKind,
+  displayInfo,
+  headerIdentity,
+  type ReadingTag,
+} from "./reading-headings";
 type Schemas = components["schemas"];
 export type Brief = Schemas["Reading"];
 export type Result = Schemas["ReadResult"];
@@ -8,9 +14,23 @@ export type ReadRequest = Schemas["ReadRequest"];
 export type Ref = Schemas["Reference"];
 export type Point = Schemas["ReadPoint"];
 export const primary = (point: Point) =>
-  point.continuation[0] ?? point.labels[point.labels.length - 1];
+  point.marker
+    ? point.labels[point.labels.length - 1 - point.continuation.length]
+    : (point.continuation[0] ?? point.labels[point.labels.length - 1]);
+// An earlier clause can qualify the quotation while also being the main
+// evidence for another claim. Keep the whole group, open this claim's text.
+export function leadReference(
+  claim: Pick<Brief["claims"][number], "labels" | "quotes">,
+  direct: readonly string[],
+) {
+  return (
+    claim.quotes.find((label) => claim.labels.includes(label)) ??
+    direct[0] ??
+    claim.labels[0]
+  );
+}
 export type Category = Point["category"];
-export type Version = Schemas["Version"];
+export type Version = Schemas["Version"] & { readingTag?: ReadingTag };
 export type History = Schemas["ReadHistory"];
 
 // A committed response is newer than the previous head observed by this tab.
@@ -63,14 +83,87 @@ export async function recents(kb_id: string, thread_id?: string) {
     }),
   );
 }
+// A successfully acknowledged POST may still fail client-side validation.
+// Only a receipt bound to the entire submitted request can be reopened.
+export class UnverifiedReceipt extends Error {
+  constructor(
+    readonly kb: string,
+    readonly turn: string,
+    readonly request: ReadRequest,
+  ) {
+    super("reading_received_unverified");
+  }
+}
+
+type Wire = Awaited<ReturnType<typeof readWire>>;
+export async function verifiedReceipt(
+  kb: string,
+  wire: Wire,
+  expected?: ReadRequest,
+  turn?: string,
+) {
+  const r = wire?.reading;
+  if (
+    !r ||
+    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(r.id) ||
+    r.kb_id !== kb ||
+    (turn !== undefined && r.id !== turn) ||
+    r.thread_id !== (r.request?.thread_id ?? r.id) ||
+    (expected &&
+      (expected.question !== r.request?.question ||
+        (expected.thread_id ?? null) !== (r.request.thread_id ?? null) ||
+        (expected.expected_head ?? null) !==
+          (r.request.expected_head ?? null) ||
+        headerIdentity(expected) !== headerIdentity(r.request) ||
+        r.request.version_ids?.length !== expected.version_ids.length ||
+        expected.version_ids.some((id, i) => r.request.version_ids[i] !== id)))
+  )
+    throw new Error("reading_identity_invalid");
+  try {
+    const result = readResult(wire);
+    if (
+      r.references.length !== wire.excerpts.length ||
+      new Set(r.references.map((ref) => ref.label)).size !==
+        r.references.length ||
+      !(
+        await Promise.all(
+          r.references.map(async (ref, i) => {
+            const original = wire.excerpts[i];
+            return (
+              original.label === ref.label &&
+              typeof original.text === "string" &&
+              (await originalHash(original.text)) === ref.text_sha256
+            );
+          }),
+        )
+      ).every(Boolean)
+    )
+      throw new Error("reading_identity_invalid");
+    return result;
+  } catch (error) {
+    if (expected) throw new UnverifiedReceipt(kb, r.id, expected);
+    throw error;
+  }
+}
+export async function reopenReceipt(kb: string, receipt: UnverifiedReceipt) {
+  if (kb !== receipt.kb) throw new Error("reading_identity_invalid");
+  return verifiedReceipt(
+    kb,
+    await readWire(kb, receipt.turn),
+    receipt.request,
+    receipt.turn,
+  );
+}
 export async function submit(kb_id: string, body: ReadRequest, key: string) {
-  return readResult(
+  return verifiedReceipt(
+    kb_id,
     unwrap(
       await api.POST(path, {
         params: { path: { kb_id }, header: { "idempotency-key": key } },
         body,
       }),
     ),
+    body,
   );
 }
 async function readWire(kb_id: string, turn_id: string, signal?: AbortSignal) {
@@ -79,7 +172,7 @@ async function readWire(kb_id: string, turn_id: string, signal?: AbortSignal) {
   );
 }
 // openapi-fetch widens tuples to arrays. Check the pair before using it as a count.
-function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
+export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
   const { reading } = wire;
   const documents = reading.documents.map((d) => ({
     ...d,
@@ -97,18 +190,34 @@ function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
     }),
   }));
   const { choice, request } = reading;
-  const scope = choice?.version_id
-    ? [choice.version_id]
-    : choice?.state === "unclear"
-      ? []
-      : request.version_ids;
+  const subset = choice?.group ?? [];
+  const scope = subset.length
+    ? subset
+    : choice?.version_id
+      ? [choice.version_id]
+      : choice?.state === "unclear"
+        ? []
+        : request.version_ids;
   if (
-    choice &&
-    (scope.some((id) => !request.version_ids.includes(id)) ||
-      scope.length !== documents.length ||
-      documents.some((d, i) => d.source.version_id !== scope[i]) ||
-      reading.references.some((r) => !scope.includes(r.version_id)) ||
-      !!choice.version_id !== ["continued", "named"].includes(choice.state))
+    (subset.length > 0 &&
+      (subset.length < 2 ||
+        !!choice?.version_id ||
+        !!choice?.repeated ||
+        !!choice?.record_number ||
+        documents.some((d) => d.source.kind !== "VENDOR_CONTRIBUTION"))) ||
+    new Set(scope).size !== scope.length ||
+    scope.some(
+      (id, i) =>
+        !request.version_ids.includes(id) ||
+        (i > 0 &&
+          request.version_ids.indexOf(scope[i - 1]) >=
+            request.version_ids.indexOf(id)),
+    ) ||
+    scope.length !== documents.length ||
+    documents.some((d, i) => d.source.version_id !== scope[i]) ||
+    reading.references.some((r) => !scope.includes(r.version_id)) ||
+    !!(choice?.version_id || subset.length) !==
+      ["continued", "named"].includes(choice?.state ?? "")
   )
     throw new Error("reading_identity_invalid");
   const order = reading.record_order;
@@ -156,7 +265,7 @@ function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
   return { ...wire, reading: { ...reading, documents, compared } };
 }
 export async function getTurn(kb: string, turn: string, signal?: AbortSignal) {
-  return readResult(await readWire(kb, turn, signal));
+  return verifiedReceipt(kb, await readWire(kb, turn, signal), undefined, turn);
 }
 export async function passage(
   b: Brief,
@@ -306,7 +415,14 @@ export function explain(err: unknown) {
     reading_match_changed: "查找位置已变化，请重新查找并核对当前版本。",
     reading_match_not_found: "该段落不在本轮可查的原文中。请重新选择资料。",
     reading_stale_head:
-      "另一个窗口已加入新问题。请先打开最新一轮，再确定是否继续。",
+      "本次提问未保存。另一个窗口先提交了新问题，请核对最新一轮。",
+    reading_not_observed: "暂未查到本次保存记录，提交仍可能在处理中。",
+    reading_delivery_unknown:
+      "连接中断，无法确认这次是否已保存。请先核对保存结果。",
+    reading_header_changed:
+      "无法从当前版本核实分组。请清除分组，重新核对原文。",
+    reading_headers_disabled: "此服务未开启原文分组。已保存的导读仍可查看。",
+    reading_preview_busy: "正在核对所选资料，请稍后重试。",
     reading_scope_too_large: "选中的资料超过本机单次阅读容量。请减少资料数量。",
     reading_source_not_ready: "资料仍在处理，准备完成后再试。",
     reading_key_conflict: "此提交编号对应另一条请求。请先核对最近的阅读记录。",
@@ -315,6 +431,8 @@ export function explain(err: unknown) {
     unauthorized: "登录已失效，请重新登录。",
     version_not_found: "当前工作区无法读取这个版本。",
     reading_identity_invalid: "原文或版本无法核实，未显示内容。",
+    reading_received_unverified:
+      "已收到本轮回执，但页面校验未通过，答案未显示。请先核对记录，无需重复提交。",
   };
   return (
     (err instanceof Error && details[err.message]) ||
@@ -345,7 +463,10 @@ export const categories: Record<Category, string> = {
 export const names = (version: Version) => {
   const meta = version.source_metadata;
   const prefix = meta?.version_label;
-  const name = version.filename.replace(/\.(pdf|docx|xlsx)$/i, "");
+  const name = version.filename.replace(
+    /\.(pdf|docx|xlsx|md|markdown|txt)$/i,
+    "",
+  );
   return (
     (prefix && name.startsWith(prefix)
       ? name.slice(prefix.length).replace(/^[·\s_-]+/, "")
@@ -357,7 +478,8 @@ type Choice = {
   label: string;
   detail: string;
   ids: string[];
-  source: "registered" | "history";
+  source: "registered" | "headings" | "history";
+  seenHere: boolean;
 };
 
 // Keep the list stable during an individual check/uncheck. Reorder only
@@ -370,8 +492,8 @@ export function inReadingOrder(versions: Version[], accepted: string[] = []) {
   );
 }
 
-// Ordered, complete sets only. No titles, filenames, upload timestamps or text
-// are used to infer a source role, relationship, or which version supersedes one.
+// Keep registered sets apart from user-confirmed openings. None of this
+// ordering implies which file supersedes the other.
 export function readingSets(
   versions: Version[],
   trail: History[],
@@ -382,47 +504,44 @@ export function readingSets(
   );
   const families = new Map<string, Version[]>();
   for (const v of ready.values()) {
-    const m = v.source_metadata;
-    if (
-      !m?.kind ||
-      m.kind === "UNCLASSIFIED" ||
-      m.registration !== "SOURCE_MANIFEST_REGISTERED_NOT_HUMAN_GOLD"
-    )
-      continue;
-    const bucket = families.get(m.kind) ?? [];
+    const kind = checkedKind(v);
+    if (!kind || kind === "UNCLASSIFIED") continue;
+    const key = (v.readingTag ? "header:" : "manifest:") + kind;
+    const bucket = families.get(key) ?? [];
     bucket.push(v);
-    families.set(m.kind, bucket);
+    families.set(key, bucket);
   }
   const sets: Choice[] = [];
   function add(rows: Version[], label: string, source: Choice["source"]) {
     const ids = rows.map((r) => r.id);
-    if (
-      ids.length < 2 ||
-      ids.length > 4 ||
-      new Set(ids).size !== ids.length ||
-      sets.some((x) => x.ids.join(",") === ids.join(","))
-    )
+    if (ids.length < 2 || ids.length > 4 || new Set(ids).size !== ids.length)
       return;
+    const prior = sets.find((x) => x.ids.join(",") === ids.join(","));
+    if (prior) {
+      if (source === "history") prior.seenHere = true;
+      return;
+    }
     const detail = rows
       .map(
         (v, i) =>
           String.fromCharCode(65 + i) + "  " + names(v) + " · v" + v.sequence,
       )
       .join("\n");
-    sets.push({ label, ids, detail, source });
+    sets.push({ label, ids, detail, source, seenHere: source === "history" });
   }
-  for (const [kind, rows] of families) {
+  for (const rows of families.values()) {
+    const kind = checkedKind(rows[0])!;
     if (new Set(rows.map((v) => v.document_id)).size !== rows.length) continue;
     // Sort only for reproducible A/B labels. Chronology is never inferred.
     const sorted = rows.sort(
       (a, b) =>
-        (a.source_metadata?.version_label ?? "").localeCompare(
-          b.source_metadata?.version_label ?? "",
+        (displayInfo(a)?.version_label ?? "").localeCompare(
+          displayInfo(b)?.version_label ?? "",
           "en",
           { numeric: true },
         ) || a.id.localeCompare(b.id),
     );
-    add(sorted, kindName(kind), "registered");
+    add(sorted, kindName(kind), rows[0].readingTag ? "headings" : "registered");
   }
   if (thread)
     for (const entry of trail) {

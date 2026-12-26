@@ -53,7 +53,7 @@ class Version(Contract):
 
     @computed_field
     @property
-    def source_format(self) -> Literal["PDF", "DOCX", "XLSX"]:
+    def source_format(self) -> Literal["PDF", "DOCX", "XLSX", "TEXT", "MARKDOWN"]:
         return self.profile.get("source_format", "PDF")
 
     @computed_field
@@ -94,6 +94,7 @@ class NativeMathSourceView(BaseModel):
 
 
 class RuntimeCapabilities(BaseModel):
+    reading_headers: bool = Field(default_factory=bool)
     reader_only: bool = False
     conversation: Literal["LOCAL_RESEARCH", "CONFIGURED", "UNAVAILABLE"]
     agent: Literal["LOCAL_RESEARCH", "CONFIGURED", "UNAVAILABLE"]
@@ -121,7 +122,7 @@ class EquationNativeMathSourceView(BaseModel):
 class NativeEvidenceView(BaseModel):
     # Exact native quote whitespace is immutable source representation, never stripped.
     model_config = ConfigDict(extra="forbid")
-    source_format: Literal["DOCX", "XLSX"]
+    source_format: Literal["DOCX", "XLSX", "TEXT", "MARKDOWN"]
     document_version_id: UUID
     evidence_id: UUID
     source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")

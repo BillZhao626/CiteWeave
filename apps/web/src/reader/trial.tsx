@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { listDocs } from "../api";
 import { ReaderUpload } from "./upload";
+import type { ExampleSet } from "./examples";
 import { newLibrary, useReaderDocs } from "./library";
 import "./reader.css";
 
@@ -10,16 +11,25 @@ import "./reader.css";
 // named personal library must never receive the example uploads.
 const sampleKey = "reading-original-examples-1";
 
-export default function Trial({ close }: { close: () => void }) {
+export default function Trial({
+  close,
+  collection = "library",
+}: {
+  close: () => void;
+  collection?: ExampleSet;
+}) {
+  const project = collection === "project";
   const navigate = useNavigate();
   const client = useQueryClient();
   const [id, setId] = useState("");
   const docs = useReaderDocs(id);
   async function destination() {
     const kb = await newLibrary(
-      "河岸书房 · 试读",
-      "两份虚构会议纪要，用于核对文档变化。",
-      sampleKey,
+      project ? "岛站通信 · 试读" : "河岸书房 · 试读",
+      project
+        ? "虚构的试点会议报告和两份署名提案。"
+        : "两份虚构会议纪要，用于核对文档变化。",
+      project ? "reading-original-project-1" : sampleKey,
     );
     void client.invalidateQueries({ queryKey: ["kbs"] });
     const catalog = await client.fetchQuery({
@@ -39,10 +49,15 @@ export default function Trial({ close }: { close: () => void }) {
         destination={destination}
         retryDocs={docs.isError ? () => void docs.refetch() : undefined}
         preview
+        collection={collection}
         close={close}
         useFiles={(ids) => {
           void navigate(`/kb/${id}?ask=read`, {
-            state: { exampleKb: id, exampleIds: ids },
+            state: {
+              exampleKb: id,
+              exampleIds: ids,
+              ...(project ? { exampleSet: collection } : {}),
+            },
           });
         }}
       />

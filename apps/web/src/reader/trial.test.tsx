@@ -225,3 +225,201 @@ it("keeps the reader available while the CPU profile hides generation", async ()
   ).toHaveLength(1);
   expect(calls.post).not.toHaveBeenCalled();
 });
+
+function packet() {
+  const fresh = [1, 2, 3, 4].map((n) => ({
+    file: new File([String(n)], "draft " + n + ".docx"),
+    sha: String(n).repeat(64),
+  }));
+  const libraryDocs = fresh.map(({ file, sha }, i) => ({
+    versions: [
+      {
+        version: {
+          id: "p" + i,
+          filename: file.name,
+          source_sha256: sha,
+          status: "READY",
+          license: "local-review-only",
+        },
+        job: { status: "READY" },
+      },
+    ],
+  }));
+  calls.preview.mockResolvedValue(fresh);
+  calls.get.mockImplementation(async (path) =>
+    response(
+      path === "/v1/runtime-capabilities"
+        ? {
+            reader_only: true,
+            reading_headers: true,
+            word_ingestion_profile: "docx-structure-v2",
+          }
+        : [],
+    ),
+  );
+  return libraryDocs;
+}
+it("opens a distinct four-file example without an automatic question or mixed versions", async () => {
+  const originals = packet();
+  const sameName = {
+    versions: [
+      {
+        ...originals[0].versions[0],
+        version: {
+          ...originals[0].versions[0].version,
+          id: "private",
+          source_sha256: "b".repeat(64),
+        },
+      },
+    ],
+  };
+  calls.docs.mockResolvedValue([sameName, ...originals]);
+  home();
+  await click(/试读报告与提案/);
+  await screen.findByText("draft 4.docx");
+  expect(calls.post).not.toHaveBeenCalled();
+  await click("确认使用示例库");
+  await click("开始对读");
+  await screen.findByText("/kb/dedicated?ask=read");
+  const state = JSON.parse(screen.getByText(/exampleIds/).textContent!);
+  expect(firstPair(state, "dedicated")?.ids).toEqual(["p0", "p1", "p2", "p3"]);
+  expect(
+    firstPair({ ...state, exampleIds: ["p0", "p1", "p2", "p2"] }, "dedicated"),
+  ).toBeNull();
+  expect(
+    firstPair({ ...state, exampleSet: "library" }, "dedicated"),
+  ).toBeNull();
+  expect(
+    firstPair({ ...state, exampleSet: "elsewhere" }, "dedicated"),
+  ).toBeNull();
+  expect(firstPair(state, "another")).toBeNull();
+  expect(calls.post).toHaveBeenCalledTimes(1);
+  const [url, opt] = calls.post.mock.calls[0];
+  expect(url).toBe("/v1/knowledge-bases");
+  expect(opt.body.name).toBe("岛站通信 · 试读");
+  expect(JSON.stringify(opt.params.header)).toContain(
+    "reading-original-project-1",
+  );
+});
+it("keeps the full collection pending when a fourth original is still being indexed", async () => {
+  const originals = packet();
+  originals[3].versions[0].job.status = "INDEXING";
+  calls.docs.mockResolvedValue(originals);
+  home();
+  await click(/试读报告与提案/);
+  await click("确认使用示例库");
+  const partial = await screen.findByRole("button", {
+    name: /正在处理 3 \/ 4/,
+  });
+  expect(partial.hasAttribute("disabled")).toBe(true);
+  expect(screen.queryByText("开始对读")).toBeNull();
+  expect(calls.post).toHaveBeenCalledTimes(1);
+});
+
+function partialImport() {
+  const group = packet();
+  const first = group[0].versions[0];
+  const failed = {
+    version: {
+      ...first.version,
+      document_id: "one",
+      kb_id: "dedicated",
+      sequence: 1,
+      status: "FAILED_FINAL",
+      profile: { provider_outbound: false },
+    },
+    job: {
+      status: "FAILED_FINAL",
+      kind: "ingest",
+      document_version_id: "p0",
+      attempt: 3,
+    },
+  };
+  const replacement = {
+    version: { ...failed.version, id: "p0-new", sequence: 2, status: "READY" },
+    job: { ...failed.job, status: "READY", document_version_id: "p0-new" },
+  };
+  const other = group.slice(1);
+  return { failed, replacement, other };
+}
+it("asks before retrying a failed original and does not upload the other three", async () => {
+  const { failed, replacement, other } = partialImport();
+  calls.docs.mockResolvedValue([{ versions: [failed] }, ...other]);
+  calls.post.mockImplementation(async (path) => {
+    if (path === "/v1/knowledge-bases") return response(library);
+    calls.docs.mockResolvedValue([
+      { versions: [replacement, failed] },
+      ...other,
+    ]);
+    return response(replacement);
+  });
+  home();
+  await click(/试读报告与提案/);
+  await click("确认使用示例库");
+  await screen.findByText(/次处理未成功/);
+  expect(calls.post).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("开始对读")).toBeNull();
+  await click(/重新处理 draft 1/);
+  await click("开始对读");
+  await screen.findByText("/kb/dedicated?ask=read");
+  expect(calls.post).toHaveBeenCalledTimes(2);
+  expect(calls.post.mock.calls[1]).toEqual([
+    "/v1/knowledge-bases/{kb_id}/document-versions/{version_id}/retry",
+    { params: { path: { kb_id: "dedicated", version_id: "p0" } } },
+  ]);
+  const state = JSON.parse(screen.getByText(/exampleIds/).textContent!);
+  expect(firstPair(state, "dedicated")?.ids).toEqual([
+    "p0-new",
+    "p1",
+    "p2",
+    "p3",
+  ]);
+});
+it("keeps a lost response bound to the exact failure and rejects a different source", async () => {
+  const { failed, replacement, other } = partialImport();
+  calls.docs.mockResolvedValue([{ versions: [failed] }, ...other]);
+  calls.post
+    .mockResolvedValueOnce(response(library))
+    .mockRejectedValueOnce(new TypeError("transport"))
+    .mockResolvedValue(
+      response({
+        ...replacement,
+        version: { ...replacement.version, source_sha256: "9".repeat(64) },
+      }),
+    );
+  home();
+  await click(/试读报告与提案/);
+  await click("确认使用示例库");
+  await click(/重新处理 draft 1/);
+  await screen.findByText(/尚未确认处理结果/);
+  await click(/重新处理 draft 1/);
+  await screen.findByText(/尚未确认处理结果/);
+  expect(calls.post).toHaveBeenCalledTimes(3);
+  expect(calls.post.mock.calls[1]).toEqual(calls.post.mock.calls[2]);
+  expect(screen.queryByText("开始对读")).toBeNull();
+});
+it("selects a completed retry over an older failure without another request", async () => {
+  const { failed, replacement, other } = partialImport();
+  calls.docs.mockResolvedValue([{ versions: [replacement, failed] }, ...other]);
+  home();
+  await click(/试读报告与提案/);
+  await click("确认使用示例库");
+  await screen.findByText("开始对读");
+  expect(calls.post).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText(/次处理未成功/)).toBeNull();
+});
+it("leaves a newer different file and the original failure alone", async () => {
+  const { failed, replacement, other } = partialImport();
+  const different = {
+    ...replacement,
+    version: { ...replacement.version, source_sha256: "8".repeat(64) },
+  };
+  calls.docs.mockResolvedValue([{ versions: [different, failed] }, ...other]);
+  home();
+  await click(/试读报告与提案/);
+  await click("确认使用示例库");
+  await screen.findByText("处理失败");
+  expect(screen.queryByText("开始对读")).toBeNull();
+  expect(screen.queryByRole("button", { name: /重新处理/ })).toBeNull();
+  expect(calls.post).toHaveBeenCalledTimes(1);
+});

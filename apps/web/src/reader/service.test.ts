@@ -4,7 +4,12 @@ import {
   type History,
   type Version,
   primary,
+  leadReference,
   readingSets,
+  readResult,
+  verifiedReceipt,
+  UnverifiedReceipt,
+  originalHash,
   inReadingOrder,
   withReceipt,
 } from "./service";
@@ -28,6 +33,15 @@ const answer = {
 } as Brief;
 
 describe("document desk", () => {
+  it("opens the actual quotation before the other evidence in the same group", () => {
+    const labels = ["E1", "E4", "E7", "E8"];
+    const group = ["E7", "E8"];
+    expect(leadReference({ labels, quotes: ["E8"] }, group)).toBe("E8");
+    expect(leadReference({ labels, quotes: ["E9"] }, group)).toBe("E7");
+    expect(leadReference({ labels, quotes: [] }, [])).toBe("E1");
+    expect(group).toEqual(["E7", "E8"]);
+    expect(labels).toEqual(["E1", "E4", "E7", "E8"]);
+  });
   it("keeps sidebar A and B in reading order without mutating history or assigning missing versions", () => {
     const raw = ["new", "b", "other", "a"].map((id) => ({ id }) as Version);
     const selected = ["a", "b", "missing"];
@@ -137,5 +151,93 @@ describe("explicit source selection", () => {
         past.thread_id,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("named proposal scope on the returned receipt", () => {
+  function result(group: string[], returned = group, ref = group[0]) {
+    const body = {
+      reading: {
+        ...answer,
+        request: { ...answer.request, version_ids: ["a", "b", "c"] },
+        choice: { state: "named", group },
+        references: [{ version_id: ref }],
+        documents: returned.map((version_id) => ({
+          source: { kind: "VENDOR_CONTRIBUTION", version_id },
+          found: [],
+        })),
+      },
+    };
+    return readResult(body as unknown as Parameters<typeof readResult>[0]);
+  }
+  it("accepts a proper ordered subset and refuses custom, reordered and out-of-scope references", () => {
+    expect(result(["a", "c"]).reading.documents).toHaveLength(2);
+    for (const group of [["a", "d"], ["c", "b"], ["b", "b"], ["a"]]) {
+      expect(() => result(group)).toThrow("reading_identity_invalid");
+    }
+    expect(() => result(["b", "c"], ["c", "b"])).toThrow(
+      "reading_identity_invalid",
+    );
+    expect(() => result(["a", "c"], ["a", "c"], "b")).toThrow(
+      "reading_identity_invalid",
+    );
+  });
+});
+
+describe("verification of a successful response", () => {
+  const id = "09cd7215-1b56-40fb-9a92-603f30b737be";
+  const request = {
+    question: "沿用之前那一份，结论改了吗？",
+    expected_head: "one",
+    thread_id: "start",
+    version_ids: ["a", "b"],
+  };
+  it("permits read-only recovery only after matching the complete submission", async () => {
+    const w = {
+      reading: {
+        ...answer,
+        id,
+        kb_id: "library",
+        request,
+        documents: ["a", "b"].map((version_id) => ({
+          source: { version_id },
+          found: [],
+        })),
+        references: [
+          {
+            label: "E1",
+            version_id: "b",
+            text_sha256: await originalHash("已提交"),
+          },
+        ],
+      },
+      excerpts: [{ label: "E1", text: "已提交" }],
+    } as unknown as Parameters<typeof verifiedReceipt>[1];
+    expect((await verifiedReceipt("library", w, request, id)).reading.id).toBe(
+      id,
+    );
+    w.excerpts[0].text = "通过";
+    await expect(verifiedReceipt("library", w, request)).rejects.toBeInstanceOf(
+      UnverifiedReceipt,
+    );
+    await expect(verifiedReceipt("library", w)).rejects.toThrow(
+      "reading_identity_invalid",
+    );
+    await expect(verifiedReceipt("other", w, request)).rejects.toThrow(
+      "reading_identity_invalid",
+    );
+    await expect(
+      verifiedReceipt("library", w, request, "wrong"),
+    ).rejects.toThrow("reading_identity_invalid");
+    for (const drift of [
+      { question: "其他问题" },
+      { expected_head: "stale" },
+      { thread_id: "other" },
+      { version_ids: ["b", "a"] },
+    ]) {
+      await expect(
+        verifiedReceipt("library", w, { ...request, ...drift }),
+      ).rejects.toThrow("reading_identity_invalid");
+    }
   });
 });

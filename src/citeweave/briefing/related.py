@@ -10,7 +10,7 @@ import re
 
 from citeweave.retrieval import tokenize
 
-from .contract import ReadingFocus
+from .contract import PROSE_FORMATS, ReadingFocus
 from .outline import authored
 from .sources import Document, Unit
 
@@ -53,7 +53,7 @@ def _same(term: str, question: str, first: str, other: str) -> bool:
 def companion(doc: Document, focus: ReadingFocus, question: str, main: Unit) -> tuple[Unit, ...]:
     if (
         doc.source.kind != "UNCLASSIFIED"
-        or doc.source.format not in {"PDF", "DOCX"}
+        or doc.source.format not in PROSE_FORMATS
         or doc.source.gaps
         or focus.target != "passage"
         or focus.purpose not in ("find", "compare")

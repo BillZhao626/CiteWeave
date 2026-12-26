@@ -41,3 +41,27 @@ def test_original_example_catalog_has_no_workspace_dependency_or_answers(tmp_pat
         assert "虚构" in parsed.blocks[1].text
         assert ("10 时至 16 时" if ix == 0 else "9 时至 18 时") in parsed.blocks[4].text
         assert not parsed.gaps
+
+
+def test_project_collection_is_opt_in_and_delivers_only_ordinary_originals():
+    token = "synthetic-document-reader-project-example"
+    with closing(TestClient(create_app(token, uuid4()))) as c:
+        endpoint = "/v1/reading-examples"
+        c.headers["Authorization"] = "Bearer " + token
+        pair = c.get(endpoint).json()
+        assert c.get(endpoint + "?collection=unlisted").status_code == 422
+        rows = c.get(endpoint + "?collection=project").json()
+        assert len(rows) == 4
+        assert len({item["source_sha256"] for item in rows + pair}) == 6
+        assert len({item["filename"] for item in rows + pair}) == 6
+        originals.cache_clear()
+        assert rows == [d.model_dump(mode="json") for d in originals("project")]
+        assert c.get(endpoint).json() == pair
+        for entry in rows:
+            data = b64decode(entry["content_base64"], validate=True)
+            assert sha256(data).hexdigest() == entry["source_sha256"]
+            assert set(entry) == {"filename", "content_base64", "source_sha256"}
+            with ZipFile(BytesIO(data)) as z:
+                assert z.testzip() is None
+                assert all(b'TargetMode="External"' not in z.read(x) for x in z.namelist())
+                assert "原创演示资料" in z.read("word/document.xml").decode("utf-8")

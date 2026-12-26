@@ -1,0 +1,6 @@
+# Optional reader features on the API. No generation or worker settings.
+services:
+  api:
+    environment:
+      CW_READING_PROCEEDINGS_ENABLED: "true"
+      CW_READING_PROPOSALS_ENABLED: "true"

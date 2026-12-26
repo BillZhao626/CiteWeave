@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from .alignment import align
-from .contract import ReadChapter, ReadingFocus, ReadPoint, ScheduleQuery, SourceBrief
+from .contract import PROSE_FORMATS, ReadChapter, ReadingFocus, ReadPoint, ScheduleQuery, SourceBrief
 from .extract import Item, select
 from .outline import belongs, chapters
 from .series import status_pair
@@ -131,6 +131,36 @@ def identify_record(plan: BriefPlan, document: Document) -> None:
     plan.documents = (brief.model_copy(update={"source": source}),)
 
 
+_PEOPLE = re.compile(
+    r"(?:与会人(?:员)?|出席(?:人员|名单)|参会(?:人(?:员)?|名单)|参会者|签到表|通讯录|联系人(?:列表)?|"
+    r"(?:meeting )?(?:participants?|attendees?|attendance|contacts?))"
+    r"(?:\s*[(（][^()（）\r\n]{1,40}[)）])?\s*[:：]?",
+    re.I,
+)
+_PROFILE = re.compile(r"\[\s*@[^]\s]{1,64}\]\s*\(\s*https?://|(?:mailto:|[\w.+-]+@[\w.-]+\.\w+)", re.I)
+
+
+def _content(doc: Document) -> Document:
+    """Selection-only mask. A directory is still accessible in the original."""
+    if doc.source.kind != "UNCLASSIFIED" or doc.source.format not in PROSE_FORMATS:
+        return doc
+    people_level = 0
+    masked = []
+    for row in doc.units:
+        if row.level and row.level <= people_level:
+            people_level = 0
+        if row.level and not people_level and _PEOPLE.fullmatch(row.text.strip(" \t#*_")):
+            people_level = row.level
+        if people_level or ("@" in row.text or "mailto:" in row.text.lower()) and _PROFILE.search(row.text):
+            masked.append(row.pos)
+    if not masked:
+        return doc
+    units = list(doc.units)
+    for pos in masked:
+        units[pos] = replace(units[pos], eligible=False, boundary=True)
+    return replace(doc, units=tuple(units))
+
+
 def compose(
     documents: tuple[Document, ...], focus: ReadingFocus, issue: str, *, question: str = ""
 ) -> BriefPlan:
@@ -142,6 +172,7 @@ def compose(
             refs[key] = f"E{len(refs) + 1}"
         return refs[key]
 
+    documents = tuple(_content(doc) for doc in documents)
     parts = []
     excluded: dict[tuple[UUID, int], str] = {}
     paired = align(documents, focus) if not issue else None

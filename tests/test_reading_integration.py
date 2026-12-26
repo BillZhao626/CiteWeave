@@ -286,12 +286,12 @@ def test_preview_and_send_join_the_same_cold_load_without_losing_a_turn(workspac
     original = sources._assemble
     building = sources.ProjectionCache.building
 
-    def slow(*args):
+    def slow(*args, with_markers=False):
         counter.append(1)
         started.set()
         if not release.wait(12):
             raise ValueError("guard_expired")
-        return original(*args)
+        return original(*args, with_markers=with_markers)
 
     def join(self, key):
         if started.is_set():
@@ -326,7 +326,7 @@ def test_preview_failure_releases_the_slot_and_never_commits(workspace, monkeypa
     before = read_count(ws)
     with client(ws) as c:
 
-        def fail(*args):
+        def fail(*args, with_markers=False):
             raise ValueError("must never echo the body")
 
         with monkeypatch.context() as scope:
@@ -431,9 +431,9 @@ def test_explicit_source_then_continuation_correction_and_clear(workspace, monke
     seen = []
     actual = api.project
 
-    def record(db, b, cache=None):
+    def record(db, b, cache=None, *, with_markers=False):
         seen.append(str(b.source.version_id))
-        return actual(db, b, cache)
+        return actual(db, b, cache, with_markers=with_markers)
 
     monkeypatch.setattr(api, "project", record)
     with client(ws) as c:
@@ -533,9 +533,9 @@ def test_record_numbers_switch_documents_and_reissue_only_the_users_question(wor
     seen = []
     actual = api.project
 
-    def record(db, b, cache=None):
+    def record(db, b, cache=None, *, with_markers=False):
         seen.append(str(b.source.version_id))
-        return actual(db, b, cache)
+        return actual(db, b, cache, with_markers=with_markers)
 
     monkeypatch.setattr(api, "project", record)
     with client(ws) as c:
@@ -775,3 +775,489 @@ def test_find_revisits_both_authorized_versions_but_never_an_unresolved_scope(wo
         assert c.post(url_both, json={**q, "offset": 1}).json()["hits"] == one["hits"]
         assert c.post(url_both, json={**q, "offset": 12}).json()["hits"] == []
         assert read_count(ws) == n
+
+
+def test_bindings_recheck_actual_published_rows_without_refreshing_orm_objects(workspace):
+    from uuid import UUID
+
+    from sqlalchemy import event, update
+    from sqlalchemy.exc import DBAPIError
+
+    from citeweave.domain import IndexRow, StructureArtifactRow
+
+    ws, kb, _, first, second = workspace
+    ids = UUID(second), UUID(first)
+    with transaction() as db:
+        connection = db.connection()
+        queries = []
+
+        def count(_conn, _cursor, statement, *_):
+            queries.append(statement)
+
+        event.listen(connection, "before_cursor_execute", count)
+        try:
+            valid = api.bindings(db, ws, kb, ids)
+        finally:
+            event.remove(connection, "before_cursor_execute", count)
+        assert tuple(b.source.version_id for b in valid) == ids
+        assert len(queries) == 1 and "bm25" not in queries[0].lower()
+
+        def denied(code, owner=ws, versions=ids):
+            with pytest.raises(HTTPException) as problem:
+                api.bindings(db, owner, kb, versions)
+            assert problem.value.status_code == code
+
+        denied(404, uuid4())
+        denied(404, versions=(ids[0], uuid4()))
+        v = db.get(VersionRow, ids[0])
+        i = db.get(IndexRow, v.index_collection)
+        a = db.get(StructureArtifactRow, i.artifact_id)
+        assert v.status == "READY" and i.state == a.state == "PUBLISHED"
+        # SQL outside ORM synchronization models stale in-memory entities.
+        # No modified test row may escape its savepoint.
+        for cls, where, changes in [
+            (VersionRow, VersionRow.id == v.id, dict(status="PENDING")),
+            (VersionRow, VersionRow.id == v.id, dict(index_collection=None)),
+            (IndexRow, IndexRow.name == i.name, dict(state="BUILDING")),
+        ]:
+            nested = db.begin_nested()
+            try:
+                db.execute(
+                    update(cls).where(where).values(**changes).execution_options(synchronize_session=False)
+                )
+                assert v.status == "READY" and i.state == a.state == "PUBLISHED" and i.workspace_id == ws
+                denied(409)
+            finally:
+                nested.rollback()
+            assert valid == api.bindings(db, ws, kb, ids)
+
+        # Immutable bindings are rejected before any read can observe them.
+        for statement, reason in (
+            (
+                update(IndexRow).where(IndexRow.name == i.name).values(workspace_id=uuid4()),
+                "published_index_binding_immutable",
+            ),
+            (
+                update(StructureArtifactRow)
+                .where(StructureArtifactRow.id == a.id)
+                .values(profile_hash="a" * 64),
+                "published_structure_immutable",
+            ),
+        ):
+            with pytest.raises(DBAPIError, match=reason), db.begin_nested():
+                db.execute(statement.execution_options(synchronize_session=False))
+            assert valid == api.bindings(db, ws, kb, ids)
+
+
+@pytest.fixture
+def agenda_workspace(workspace):
+    # Keep each independent set of uploaded minutes inside the actual document cap.
+    ws = uuid4()
+    kb, _ = catalog.create_kb(ws, schemas.KnowledgeBaseCreate(name="Meeting notes"), "reading-sample")
+    return ws, kb.id, f"/v1/knowledge-bases/{kb.id}/readings"
+
+
+def test_meeting_assignment_is_scoped_to_one_record_and_the_original_clause(agenda_workspace, monkeypatch):
+    ws, kb, url = agenda_workspace
+    ids = []
+    for n, work in (
+        (7, "运营部将在 9 月 3 日前提交验收报告。"),
+        (8, "运营部将整理发票。是否报销交通费，留到 10 月 6 日讨论。"),
+    ):
+        lines = [
+            f"溪谷展览第{n}次会议纪要",
+            "筹备组与运营部共同参会。",
+            work,
+            "资料组将在本周五发布活动照片。",
+        ]
+        raw = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in lines)))
+        new = catalog.upload(
+            ws, kb, raw, "活动记录.docx", "original", "exhibition" + str(n), None, "docx-structure-v2"
+        )
+        run_ingestion(str(new.job.id))
+        ids.append(str(new.version.id))
+    with client(ws) as c:
+        parent = None
+        saved = []
+
+        def send(q, scope):
+            nonlocal parent
+            req = dict(question=q, version_ids=ids)
+            if parent:
+                req.update(thread_id=parent["thread_id"], expected_head=parent["id"])
+            key = str(uuid4())
+            response = submit(c, url, req, key)
+            assert response.status_code == 200
+            data = response.json()
+            assert submit(c, url, req, key).json() == data
+            b = data["reading"]
+            assert [d["source"]["version_id"] for d in b["documents"]] == [ids[i] for i in scope]
+            assert {r["version_id"] for r in b["references"]} <= {ids[i] for i in scope}
+            saved.append(data)
+            parent = b
+            return data
+
+        one = send("只看第七次会议，运营部负责什么？", [0])
+        actor = one["reading"]["claims"][0]["assignments"][0]
+        assert actor["relation"] == "by"
+        nxt = send("更正一下，看第八次。", [1])["reading"]
+        assert nxt["choice"]["repeated"] and nxt["focus"]["topic"] == "运营部"
+        assert nxt["claims"][0]["assignments"][0]["timing"] is None
+        date = send("什么时候完成？", [1])["reading"]
+        assert date["focus"]["turn_id"] == nxt["id"] and "没有标出" in date["guidance"]
+        pair = send("两份都看，运营部后续工作有什么不同？", [0, 1])["reading"]
+        assert [x["assignments"][0]["relation"] for x in pair["claims"]] == ["by", None]
+        for field in ("actor", "timing", "relation", "label"):
+            changed = json.loads(json.dumps(one))
+            mark = changed["reading"]["claims"][0]["assignments"][0]
+            if field == "relation":
+                mark[field] = "planned"
+            elif field == "label":
+                mark["actor"]["label"] = "E1"
+            else:
+                mark[field]["end"] += 1
+            with pytest.raises(ValueError, match="meeting"):
+                ReadResult.model_validate(changed)
+        monkeypatch.setattr(settings(), "reading_meetings_enabled", False)
+        for item in saved:
+            assert c.get(url + "/" + item["reading"]["id"]).json() == item
+        normal = submit(c, url, dict(question="谁来跟进？", version_ids=ids)).json()["reading"]
+        assert not normal.get("meeting_revision")
+    with client(uuid4()) as outsider:
+        for item in saved:
+            assert outsider.get(url + "/" + item["reading"]["id"]).status_code == 404
+
+
+def test_agenda_ordinal_is_a_heading_not_a_presenter_and_correction_rechecks_the_documents(
+    agenda_workspace, monkeypatch
+):
+    ws, kb, url = agenda_workspace
+    ids = []
+    for n, two in ((1, ["备选线路讨论"]), (2, ["同意暂用短途车。", "长途车仍需评估。"])):
+        lines = [
+            f"会议日期：2026-08-0{n}",
+            "参会人员：旅行社",
+            "会议议题",
+            "1、交通方案 -- 讲解组",
+            *two,
+            "2、纪念品 -- 票务组",
+        ]
+        raw = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in lines)))
+        new = catalog.upload(ws, kb, raw, "日程.docx", "original", f"agenda-{n}", None, "docx-structure-v2")
+        run_ingestion(str(new.job.id))
+        ids.append(str(new.version.id))
+    with client(ws) as c:
+        history = []
+
+        def send(question, idx):
+            req = dict(version_ids=ids, question=question)
+            if history:
+                req.update(thread_id=history[0]["reading"]["id"], expected_head=history[-1]["reading"]["id"])
+            key = str(uuid4())
+            res = submit(c, url, req, key)
+            assert res.status_code == 200
+            data = res.json()
+            assert submit(c, url, req, key).json() == data
+            history.append(data)
+            b = data["reading"]
+            assert b["focus"]["target"] == "agenda" and b["meeting_revision"] == "agenda-v1"
+            assert set(v["version_id"] for v in b["references"]) == {ids[idx]}
+            assert all(not a["assignments"] for a in b["claims"])
+            return b
+
+        absent = send("只看 A，提到了哪些短途车？", 0)
+        assert not absent["claims"] and "无法据此" in absent["guidance"]
+        update = send("更正一下，看 B。", 1)
+        assert update["choice"]["repeated"] and update["choice"]["task"] == "提到了哪些短途车"
+        assert [c["text"] for c in update["claims"]] == ["会议结论"]
+        assert history[-1]["excerpts"][-1]["text"] == "同意暂用短途车。"
+        pending = send("第一个议题还有哪些没定？", 1)
+        assert [c["text"] for c in pending["claims"]] == ["尚待明确"]
+        assert [e["text"] for e in history[-1]["excerpts"]] == [
+            "会议日期：2026-08-02",
+            "1、交通方案 -- 讲解组",
+            "长途车仍需评估。",
+        ]
+        for change in ("name", "revision", "missing_header"):
+            bad = json.loads(json.dumps(history[-1]))
+            b = bad["reading"]
+            if change == "name":
+                b["claims"][0]["text"] = "会议结论"
+            elif change == "revision":
+                b["meeting_revision"] = "assigned-work-v1"
+            else:
+                b["claims"][0]["labels"].pop(1)
+            with pytest.raises(ValueError):
+                ReadResult.model_validate(bad)
+        masked = send("第2个议题有哪些记录？", 1)
+        assert masked["claims"][0]["text"] == "仅列议题"
+        monkeypatch.setattr(settings(), "reading_meetings_enabled", False)
+        for data in history:
+            assert c.get(url + "/" + data["reading"]["id"]).json() == data
+    with client(uuid4()) as outsider:
+        assert outsider.get(url + "/" + masked["id"]).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "kind,mime,filename,fmt",
+    [
+        ("text-lines-v1", "text/plain", "手册.txt", "TEXT"),
+        ("markdown-lines-v1", "text/markdown", "编辑记录.md", "MARKDOWN"),
+    ],
+)
+def test_literal_lines_rebind_the_uploaded_bytes_and_survive_a_rebuild(
+    agenda_workspace, monkeypatch, kind, mime, filename, fmt
+):
+    from uuid import UUID
+
+    from citeweave import text_lines
+    from citeweave.conversation_contract import CoreConflict
+    from citeweave.lifecycle import rebuild
+    from citeweave.source_policy import require_external_model_versions
+
+    ws, kb, url = agenda_workspace
+    addr = f"/v1/knowledge-bases/{kb}/documents"
+    opts = dict(ingestion_profile=kind, license="local-review-only", filename=filename)
+    raw = "\ufeff会议日期：2026-08-10\r\n参会人员：资料组\r\n\r\n会议议题\n1、英文索引 -- 编目部\n同意保留 Hermes 标记。 \r\n2、城区地图 -- 服务组\r\n".encode()
+    with client(ws) as c:
+
+        def post(key, data=raw, typ=mime):
+            return c.post(
+                addr, params=opts, headers={"idempotency-key": key, "Content-Type": typ}, content=data
+            )
+
+        for invalid in (b"\xffmissing", b"\x00binary", b"", b"  \n "):
+            assert post(str(uuid4()), invalid).status_code == 422
+        assert post(str(uuid4()), typ="application/pdf").status_code == 415
+        key = str(uuid4())
+        first = post(key)
+        assert first.status_code == 202
+        body = first.json()
+        version = body["version"]["id"]
+        assert post(key).json()["version"]["id"] == version
+        assert post(key, raw + b"x").status_code == 409
+        assert body["version"]["source_format"] == fmt
+        assert not body["version"]["physical_pages_applicable"]
+        path = f"/v1/document-versions/{version}"
+        original = c.get(path + "/content")
+        assert original.content == raw and original.headers["content-type"].startswith(mime)
+        assert original.headers["content-disposition"].startswith("attachment")
+        assert original.headers["x-content-type-options"] == "nosniff"
+        question = {"version_ids": [version], "question": "Hermes 还要用吗？"}
+        assert submit(c, url, question).status_code == 409
+        run_ingestion(body["job"]["id"])
+        result = submit(c, url, question)
+        assert result.status_code == 200
+        data = result.json()
+        b = data["reading"]
+        assert b["focus"]["target"] == "agenda"
+        assert data["excerpts"][-1]["text"] == "同意保留 Hermes 标记。 "
+        ref = b["references"][-1]
+        assert ref["location"] == "第 6 行"
+        evidence = path + "/native-evidence/" + ref["evidence_ids"][0]
+        native = c.get(evidence).json()
+        assert native["quote"] == data["excerpts"][-1]["text"]
+        loc = native["native_locator"]["details"]
+        assert loc["line_number"] == 6
+        assert raw[loc["line_byte_start"] : loc["line_byte_end"]].decode() == native["quote"]
+        with transaction() as db:
+            row = db.get(VersionRow, UUID(version))
+            collection = row.index_collection
+            assert row.status == "READY" and row.page_count == 0
+            with pytest.raises(CoreConflict, match="source_external_model_not_authorized"):
+                require_external_model_versions(db, ws, [version])
+        op = rebuild(ws, UUID(version), "lines-rebuild-" + fmt)
+
+        def reject_reparse(*args, **kwargs):
+            raise AssertionError("unexpected reparse")
+
+        monkeypatch.setattr(text_lines, "parse_text", reject_reparse)
+        run_ingestion(op.detail["job_id"])
+        with transaction() as db:
+            row = db.get(VersionRow, UUID(version))
+            assert row.status == "READY" and row.index_collection != collection
+        assert c.get(url + "/" + b["id"]).json() == data
+        assert c.get(evidence).json() == native
+    with client(uuid4()) as other:
+        for endpoint in (evidence, path + "/content", url + "/" + b["id"]):
+            assert other.get(endpoint).status_code == 404
+
+
+def test_receipt_observes_only_the_exact_committed_request(workspace, monkeypatch):
+    ws, kb, url, first, second = workspace
+    check = url + "/receipt"
+    issued = {"question": "What changed?", "version_ids": [first, second]}
+    key = "checked-delivery"
+    before = read_count(ws)
+    with client(ws) as c:
+        missing = submit(c, check, issued, key)
+        assert missing.status_code == 200 and missing.json() == {"result": None}
+        assert missing.headers.get("cache-control") == "no-store"
+        assert c.post(check, json=issued).status_code == 422
+        assert read_count(ws) == before
+        data = submit(c, url, issued, key).json()
+        extra = submit(
+            c,
+            url,
+            {**issued, "thread_id": data["reading"]["thread_id"], "expected_head": data["reading"]["id"]},
+        )
+        assert extra.status_code == 200
+
+        def no_write(*args, **kwargs):
+            raise AssertionError("a missing or acknowledged receipt must not call create()")
+
+        monkeypatch.setattr(api, "create", no_write)
+        for _ in range(2):
+            confirmed = submit(c, check, issued, key)
+            assert confirmed.status_code == 200 and confirmed.json() == {"result": data}
+        assert submit(c, check, issued, "other-uncommitted").json() == {"result": None}
+        for mismatch in [
+            {"question": "Other"},
+            {"version_ids": [second, first]},
+            {"thread_id": data["reading"]["thread_id"], "expected_head": data["reading"]["id"]},
+        ]:
+            assert submit(c, check, {**issued, **mismatch}, key).status_code == 409
+        foreign_kb, _ = catalog.create_kb(
+            ws, schemas.KnowledgeBaseCreate(name="Other receipt collection"), "receipt-only"
+        )
+        assert (
+            submit(c, f"/v1/knowledge-bases/{foreign_kb.id}/readings/receipt", issued, key).status_code == 409
+        )
+        with client(uuid4()) as foreign:
+            assert submit(foreign, check, issued, key).status_code in (403, 404)
+
+        def reject(*args, **kw):
+            raise HTTPException(409, "reading_identity_invalid")
+
+        monkeypatch.setattr(api, "_hydrate", reject)
+        assert submit(c, check, issued, key).status_code == 409
+        assert read_count(ws) == before + 2
+
+
+def test_receipt_does_not_imply_a_delayed_commit_failed(workspace, monkeypatch):
+    from threading import Event
+
+    ws, _, url, first, _ = workspace
+    pending = {"question": "Which deadlines remain open?", "version_ids": [first]}
+    key = "inflight-receipt"
+    ready, release = Event(), Event()
+    old = api.annotated
+
+    def pause(*args, **kwargs):
+        result = old(*args, **kwargs)
+        ready.set()
+        assert release.wait(10)
+        return result
+
+    before = read_count(ws)
+    with client(ws) as c, ThreadPoolExecutor(1) as pool:
+        with monkeypatch.context() as patch:
+            patch.setattr(api, "annotated", pause)
+            future = pool.submit(submit, c, url, pending, key)
+            try:
+                assert ready.wait(10)
+                assert submit(c, url + "/receipt", pending, key).json() == {"result": None}
+                assert read_count(ws) == before
+            finally:
+                release.set()
+            committed = future.result(timeout=15)
+            assert committed.status_code == 200
+        assert submit(c, url + "/receipt", pending, key).json()["result"] == committed.json()
+        assert submit(c, url, pending, key).json() == committed.json()
+    assert read_count(ws) == before + 1
+
+
+def test_checked_openings_are_local_to_selected_versions_and_reverified_at_commit(
+    agenda_workspace, monkeypatch
+):
+    """No registration writes. A preview and a failed final check leave no turn."""
+    from citeweave.briefing import header_sources
+
+    ws, kb, url = agenda_workspace
+    report = ["城南社区第9次会议报告草案", "会议决定：继续试行旧车间收货时段。", "待定：周末时段尚未确定。"]
+    bid = ["标题：晨间收货安排提案", "提交方：西坪纸业", "提案：每天九点前收货。"]
+    ids = []
+    for n, lines in enumerate((report, bid)):
+        raw = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in lines)))
+        new = catalog.upload(
+            ws, kb, raw, "work.docx", "original", "header" + str(n), None, "docx-structure-v2"
+        )
+        run_ingestion(str(new.job.id))
+        ids.append(str(new.version.id))
+
+    def metadata():
+        with transaction() as db:
+            return [
+                (str(row.id), row.source_metadata)
+                for row in db.scalars(
+                    select(VersionRow).where(VersionRow.kb_id == kb).order_by(VersionRow.id)
+                )
+            ]
+
+    prior = metadata()
+    assert len(prior) == 2
+    headings = url + "/headings"
+    query = {"version_ids": ids[::-1]}
+    monkeypatch.setattr(settings(), "reading_proceedings_enabled", True)
+    monkeypatch.setattr(settings(), "reading_proposals_enabled", True)
+    with client(ws) as c, client(uuid4()) as foreign:
+        assert foreign.post(headings, json=query).status_code in (403, 404)
+        resp = c.post(headings, json=query)
+        assert resp.status_code == 200 and resp.headers["cache-control"] == "no-store"
+        two, one = resp.json()
+        assert [two["version_id"], one["version_id"]] == ids[::-1]
+        assert one["title"] == report[0] and one["kind"] == "MEETING_RECORD"
+        assert (two["title"], two["byline"], two["publisher"]) == (bid[0], bid[1], "西坪纸业")
+        assert bid[2] not in resp.text and report[1] not in resp.text
+        assert c.post(headings, json={"version_ids": [ids[0]]}).json() == [one]
+        assert c.post(headings, json={"version_ids": [ids[0], str(uuid4())]}).status_code == 404
+        assert read_count(ws) == 0 and metadata() == prior
+        check = {"version_id": ids[1], "digest": two["digest"]}
+        body = {"version_ids": [ids[1]], "question": "会上采纳了吗？", "header_checks": [check]}
+        assert submit(foreign, url, body).status_code in (403, 404)
+        for tamper, code in (
+            ({"digest": one["digest"]}, 409),
+            ({"kind": "MEETING_RECORD"}, 422),
+            ({"version_id": ids[0]}, 422),
+        ):
+            assert submit(c, url, {**body, "header_checks": [{**check, **tamper}]}).status_code == code
+        key = str(uuid4())
+        with monkeypatch.context() as patch:
+            original = header_sources.inspect_header
+            observations = []
+
+            def change(d):
+                card = original(d)
+                observations.append(card)
+                return card if len(observations) == 1 else None
+
+            patch.setattr(header_sources, "inspect_header", change)
+            assert submit(c, url, body, key).status_code == 409
+            assert len(observations) == 2 and observations[0] == observations[1]
+        assert submit(c, url + "/receipt", body, key).json() == {"result": None}
+        assert read_count(ws) == 0 and metadata() == prior
+        posted = submit(c, url, body, key)
+        assert posted.status_code == 200
+        data = posted.json()
+        read = data["reading"]
+        assert read["focus"]["target"] == "adoption" and "无法确认" in read["guidance"]
+        assert read["documents"][0]["source"]["publisher"] == "西坪纸业"
+        assert read["request"]["header_checks"] == [check]
+        assert read_count(ws) == 1 and metadata() == prior
+        turn = url + "/" + read["id"]
+        ref = turn + "/references/" + read["claims"][0]["labels"][0]
+        assert foreign.get(ref).status_code in (403, 404)
+        for endpoint in (url, url + "/receipt"):
+            assert submit(c, endpoint, {**body, "header_checks": []}, key).status_code == 409
+        monkeypatch.setattr(settings(), "reading_proposals_enabled", False)
+        assert c.post(headings, json=query).status_code == 409
+        assert submit(c, url, body).status_code == 409
+        assert submit(c, url, body, key).json() == data
+        assert submit(c, url + "/receipt", body, key).json() == {"result": data}
+        assert read_count(ws) == 1
+    with client(ws) as other:
+        assert other.get(turn).json() == data
+        assert other.get(ref).status_code == 200
+        assert other.post(turn + "/find", json={"query": "收货"}).status_code == 200
+        assert other.post(turn + "/find", json={"query": "收货", "version_id": ids[0]}).status_code == 404
+        assert read_count(ws) == 1 and metadata() == prior

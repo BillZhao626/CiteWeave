@@ -161,7 +161,7 @@ def _common_subject(runs: list[str], matches: list[set[str]], docs: tuple[Docume
     printed in each body. Shared bigrams only nominate it; the whole phrase
     must occur together. No tie-breaking by document order.
     """
-    if len(docs) < 2 or (title and any(title in run for run in runs)):
+    if not docs or (len(docs) == 1 and not title) or (title and any(title in run for run in runs)):
         return ""
     shared = set.intersection(*matches)
     # A possessive before a generic attribute does not turn that attribute
@@ -174,6 +174,12 @@ def _common_subject(runs: list[str], matches: list[set[str]], docs: tuple[Docume
     if len(best) != 1:
         return ""
     word = best[0]
+    if len(docs) == 1:
+        # With one file there is no independent repetition to break a tie.
+        # Only displace a partial heading with a longer body phrase.
+        inside = {title[i : i + 2] for i in range(len(title) - 1)}
+        if len(word) <= max(map(len, _fragments(runs, inside)), default=0):
+            return ""
     for doc in docs:
         if not any(
             u.eligible

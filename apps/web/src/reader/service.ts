@@ -401,6 +401,46 @@ function validateOriginals(wire: Wire) {
     throw new Error("reading_identity_invalid");
 }
 
+function validateReasonClauses({ reading: r, excerpts }: Wire) {
+  const review = r.rationale_review;
+  if (review == null) return;
+  if (
+    r.focus.target !== "rationale" ||
+    review.revision !== "bounded-clause-v1" ||
+    !Array.isArray(review.causes)
+  ) {
+    throw new Error("reading_identity_invalid");
+  }
+  const causes = r.documents.flatMap((d) =>
+    d.points.filter((p) => p.rationale === "cause"),
+  );
+  if (causes.length !== review.causes.length)
+    throw new Error("reading_identity_invalid");
+  for (const [i, p] of causes.entries()) {
+    const span = review.causes[i];
+    const key = p.labels.at(-1);
+    const chars = Array.from(excerpts.find((e) => e.label === key)?.text ?? "");
+    // The server checked attribution. Here verify the indicated portion of
+    // this exact quotation, in Unicode code points, before showing emphasis.
+    if (
+      !key ||
+      !span ||
+      span.label !== key ||
+      !Number.isSafeInteger(span.start) ||
+      span.start <= 0 ||
+      span.start >= span.end ||
+      span.end !== chars.length ||
+      !/^(?:since\b|because\b|due to\b|因为|原因在于|理由是)/iu.test(
+        chars.slice(span.start).join(""),
+      ) ||
+      (/[a-z0-9_]$/iu.test(chars[span.start - 1]!) &&
+        /^[a-z]/iu.test(chars[span.start]!))
+    ) {
+      throw new Error("reading_identity_invalid");
+    }
+  }
+}
+
 // openapi-fetch widens tuples to arrays. Check the pair before using it as a count.
 export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
   const { reading } = wire;
@@ -567,6 +607,7 @@ export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
     validateOriginals(wire);
   else if (documents.some((d) => d.points?.some((p) => p.rationale)))
     throw new Error("reading_identity_invalid");
+  validateReasonClauses(wire);
   const order = reading.record_order;
   if (order) {
     const identities = documents.map((d) => d.source.identity);

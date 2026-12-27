@@ -12949,6 +12949,30 @@
         "title": "QuoteMark",
         "description": "Half-open Unicode indices within an unchanged original paragraph."
       },
+      "RationaleReview": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "const": "bounded-clause-v1",
+            "title": "Revision"
+          },
+          "causes": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteMark"
+            },
+            "type": "array",
+            "title": "Causes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "causes"
+        ],
+        "title": "RationaleReview",
+        "description": "Revision and spans for the scoped reader, including negative decisions."
+      },
       "ReadChapter": {
         "properties": {
           "label": {
@@ -13857,6 +13881,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ConditionCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rationale_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RationaleReview"
               },
               {
                 "type": "null"

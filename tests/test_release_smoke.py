@@ -151,6 +151,15 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
         env["CW_READING_EXPLICIT_REPLIES_ENABLED"] = "true"
         flags = dict(linked=True, replies=True, conditions=evidence, roles=evidence)
         smoke.ensure_reader_profile(original, explained, reasons=True, authors=True, **flags)
+        scoped = json.loads(json.dumps(explained))
+        scoped["services"]["api"]["environment"]["CW_READING_REASON_CLAUSES_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, scoped, scope=True, reasons=True, authors=True, **flags)
+        with pytest.raises(RuntimeError, match="requires proposal explanations"):
+            smoke.ensure_reader_profile(original, scoped, scope=True, authors=True, **flags)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, scoped, authors=True, reasons=True, **flags)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, explained, scope=True, reasons=True, authors=True, **flags)
         with pytest.raises(RuntimeError, match="explicit replies"):
             smoke.ensure_reader_profile(original, explained, reasons=True, authors=True, linked=True)
         with pytest.raises(RuntimeError, match="author comparison"):

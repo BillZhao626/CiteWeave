@@ -86,6 +86,11 @@ export function RationaleView({
               const items = before ? c.quotes.slice(1, -1) : c.quotes.slice(1);
               const intro = before ? c.quotes[0] : undefined;
               const context = p.labels.slice(1, -c.quotes.length);
+              const start = b.rationale_review?.causes.find(
+                (m) => m.label === anchor,
+              )?.start;
+              const paragraph = text.get(anchor)!;
+              const chars = start == null ? null : Array.from(paragraph);
               return (
                 <article
                   key={anchor}
@@ -106,7 +111,18 @@ export function RationaleView({
                   <div className="rd-why-body">
                     <div className="rd-why-line rd-why-anchor">
                       {link(anchor, c.labels)}
-                      <p dir="auto">{text.get(anchor)}</p>
+                      <p dir="auto">
+                        {chars ? (
+                          <>
+                            {chars.slice(0, start).join("")}
+                            <mark className="rd-why-reason">
+                              {chars.slice(start).join("")}
+                            </mark>
+                          </>
+                        ) : (
+                          paragraph
+                        )}
+                      </p>
                     </div>
                     {intro && (
                       <div className="rd-why-line rd-why-intro">

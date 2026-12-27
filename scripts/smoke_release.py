@@ -36,6 +36,7 @@ def ensure_reader_profile(
     roles=False,
     authors=False,
     reasons=False,
+    scope=False,
 ):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
@@ -69,6 +70,10 @@ def ensure_reader_profile(
         if not (authors and replies):
             raise RuntimeError("proposal explanations require author comparison and explicit replies")
         expected["services"]["api"]["environment"]["CW_READING_PROPOSAL_REASONS_ENABLED"] = "true"
+    if scope:
+        if not reasons:
+            raise RuntimeError("reason scope requires proposal explanations")
+        expected["services"]["api"]["environment"]["CW_READING_REASON_CLAUSES_ENABLED"] = "true"
     if reader != expected:
         raise RuntimeError("unexpected reader service configuration")
 
@@ -371,6 +376,23 @@ networks:
                 overlay(linked, "reading-reasons", "reading-authors", *review),
                 authors=True,
                 reasons=True,
+                **check_all,
+            )
+            verify_profile(
+                "reason scope",
+                overlay(explanations, "reading-reason-scope"),
+                linked=True,
+                replies=True,
+                authors=True,
+                reasons=True,
+                scope=True,
+            )
+            verify_profile(
+                "reason scope with evidence review",
+                overlay(linked, "reading-reasons", "reading-reason-scope", "reading-authors", *review),
+                authors=True,
+                reasons=True,
+                scope=True,
                 **check_all,
             )
             verify_profile("explicit reply profile", replies, linked=True, replies=True)

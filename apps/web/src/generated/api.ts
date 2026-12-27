@@ -4546,6 +4546,19 @@ export interface components {
             /** End */
             end: number;
         };
+        /**
+         * RationaleReview
+         * @description Revision and spans for the scoped reader, including negative decisions.
+         */
+        RationaleReview: {
+            /**
+             * Revision
+             * @constant
+             */
+            revision: "bounded-clause-v1";
+            /** Causes */
+            causes: components["schemas"]["QuoteMark"][];
+        };
         /** ReadChapter */
         ReadChapter: {
             /** Label */
@@ -4860,6 +4873,7 @@ export interface components {
             /** Scope Notice */
             scope_notice?: string | null;
             condition_check?: components["schemas"]["ConditionCheck"] | null;
+            rationale_review?: components["schemas"]["RationaleReview"] | null;
             calculation?: components["schemas"]["Calculation"] | null;
             schedule?: components["schemas"]["ScheduleAnswer"] | null;
             /** Meeting Revision */

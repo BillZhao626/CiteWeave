@@ -15,8 +15,19 @@ from uuid import UUID
 from .approval import _signature
 from .choice import Resolved
 from .compose import BriefPlan
-from .contract import ReadClaim, Reading, ReadingFocus, ReadPoint, ReadRequest, SourceBrief, SourceChoice
-from .explanation import explanation
+from .contract import (
+    Excerpt,
+    QuoteMark,
+    RationaleReview,
+    ReadClaim,
+    Reading,
+    ReadingFocus,
+    ReadPoint,
+    ReadRequest,
+    SourceBrief,
+    SourceChoice,
+)
+from .explanation import cause_start, explanation
 from .sources import Document, Unit, require
 
 # A deliberately closed follow-up. Any additional subject, condition, negation,
@@ -108,7 +119,9 @@ def select_proposals(request: ReadRequest, turn: UUID, prior: Reading | None) ->
     return Selected(Resolved(request.model_copy(update={"version_ids": ids}), choice), prior, tuple(choices))
 
 
-def rationale_plan(selected: Selected, docs: tuple[Document, ...]) -> tuple[ReadingFocus, BriefPlan] | None:
+def rationale_plan(
+    selected: Selected, docs: tuple[Document, ...], *, scoped: bool = False
+) -> tuple[ReadingFocus, BriefPlan] | None:
     """Re-read original blocks on both publication and reopen. Preserve the
     parent labels, allocating fresh ones only for newly proved rows.
     """
@@ -157,7 +170,7 @@ def rationale_plan(selected: Selected, docs: tuple[Document, ...]) -> tuple[Read
                     )
                 )
             )
-            kind, group = explanation(doc, anchored)
+            kind, group = explanation(doc, anchored, scoped=scoped)
             body = tuple(cite(u) for u in group)
             if p.continuation and (kind not in {"benefits_after", "reasons_after"} or body != p.quotation):
                 return None
@@ -189,6 +202,22 @@ def rationale_plan(selected: Selected, docs: tuple[Document, ...]) -> tuple[Read
     )
     title = "各方为什么这样建议" if len(result) > 1 else "提案里的依据与目标"
     return focus, BriefPlan(title, _LIMIT, tuple(result), ("原文是哪几句？",), labels)
+
+
+def review_clauses(documents: tuple[SourceBrief, ...], excerpts: tuple[Excerpt, ...]) -> RationaleReview:
+    """Index the cause inside its existing quote. No new or detached wording."""
+    text = {e.label: e.text for e in excerpts}
+    clauses = []
+    for d in documents:
+        for p in d.points:
+            if p.rationale != "cause":
+                continue
+            original = text.get(p.target, "")
+            start = cause_start(original)
+            if start is None:
+                raise ValueError("reading_cause_unverified")
+            clauses.append(QuoteMark(label=p.target, start=start, end=len(original)))
+    return RationaleReview(revision="bounded-clause-v1", causes=tuple(clauses))
 
 
 def describe(point: ReadPoint) -> str:

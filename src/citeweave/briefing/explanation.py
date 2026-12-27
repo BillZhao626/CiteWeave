@@ -54,6 +54,44 @@ _OTHER = re.compile(
 )
 
 
+# A sentence may mention an older event or quote someone else's explanation.
+# Only link an author's own action to an explicit cause in that same sentence.
+_REASON_LINK = re.compile(r"\b(?:since|because|due to)\b|原因在于|因为|理由是", re.I)
+_ACTION = re.compile(r"\b(?:propose[sd]?|recommend[s]?|suggest[s]?|should|must)\b|建议|提议|应当|需要", re.I)
+_BOUNDARY = re.compile(
+    r"[;；。!?！？“”\"「」\n]|\.(?=\s)|\b(?:but|however|whereas|although|if|unless)\b|但是|然而|如果|若",
+    re.I,
+)
+_DENIED = re.compile(
+    r"\b(?:not|never|no|cannot|without|reject\w*|withdraw\w*)\b|n['’]t\b|并非|没有|不(?:是|建议|应|为)|撤回|否决",
+    re.I,
+)
+# For an ambiguous "since", require a subject followed by a present-tense
+# predicate. A date, noun phrase, past event or perfect tense is insufficient.
+_PRESENT = re.compile(
+    r"^[^,;:.!?，。；：！？]*?[^,;:.!?，。；：！？\s]\s+(?:is|are|can(?:not)?|must|may|(?:do|does)\s+not)\s+\S",
+    re.I,
+)
+
+
+def cause_start(text: str) -> int | None:
+    """Start of the supported suffix in the unchanged paragraph, in code points."""
+    body = text.rstrip()
+    if not body:
+        return None
+    core = body[:-1] if body.endswith((".", "。")) else body
+    link = _REASON_LINK.search(core)
+    if not link or _REASON_LINK.search(core, link.end()) or _BOUNDARY.search(core):
+        return None
+    action = core[: link.start()].strip()
+    basis = core[link.end() :].strip()
+    if not _ACTION.search(action) or _DENIED.search(action) or not basis:
+        return None
+    if link[0].lower() == "since" and not _PRESENT.match(basis):
+        return None
+    return link.start()
+
+
 def _clear(u: Unit, anchor: Unit) -> bool:
     return bool(
         u.eligible
@@ -114,7 +152,7 @@ def declared_action(doc: Document, anchor: Unit) -> str | None:
     return action
 
 
-def explanation(doc: Document, anchor: Unit) -> tuple[Rationale, tuple[Unit, ...]]:
+def explanation(doc: Document, anchor: Unit, *, scoped: bool = False) -> tuple[Rationale, tuple[Unit, ...]]:
     """Return a physical-order quotation including the original statement."""
     s = anchor.text.strip()
     missing: tuple[Rationale, tuple[Unit, ...]] = ("unlinked", (anchor,))
@@ -149,7 +187,9 @@ def explanation(doc: Document, anchor: Unit) -> tuple[Rationale, tuple[Unit, ...
         if (forward["en"] or forward["zh"] or forward["end"]).casefold() in {"reasons", "原因", "理由"}:
             return "reasons_after", (anchor, *items)
         return "benefits_after", (anchor, *items)
-    if _CAUSE.search(s):
+    if scoped and _REASON_LINK.search(s):
+        return ("cause", (anchor,)) if cause_start(anchor.text) is not None else missing
+    if not scoped and _CAUSE.search(s):
         return "cause", (anchor,)
     if _INLINE.search(s):
         return "purpose", (anchor,)

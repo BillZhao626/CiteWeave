@@ -131,6 +131,8 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 .\scripts\m1.ps1 -ReaderCpu -ExplainProposals -Action Stop
 ```
 
+要试用[给原因划线的对照](LOCAL_READER.md#同一句里的原因和时间)，把启动和停止命令中的 `-ExplainProposals` 都换成 `-CheckReasonScope`。这个选项已包含理由追问，另外为 API 开启 `CW_READING_REASON_CLAUSES_ENABLED`。仅开启原选项仍使用旧判定。切换前等待处理结束并停掉当前实例。[记录兼容与回退](adr/0368-cause-clauses.md#限制和回退)。
+
 无新增数据库迁移。写入提案依据后，请保留能读取新记录的版本。停用新写入和整套降级的区别见[兼容说明](adr/0364-proposal-rationale.md)。
 
 切换模式前先等任务结束，用当前模式的停止命令关闭服务。两种模式共用数据与端口，不要并行启动。切回完整工作台前按下节安装需要的完整模型。CPU 导读会保留已提交的阅读记录，关闭生成问答、Agent 和新评测执行。已排队的评测需由完整模式的工作进程处理。

@@ -383,6 +383,13 @@ class QuoteMark(Fixed):
     end: int = Field(gt=0)
 
 
+class RationaleReview(Fixed):
+    """Revision and spans for the scoped reader, including negative decisions."""
+
+    revision: Literal["bounded-clause-v1"]
+    causes: tuple[QuoteMark, ...]
+
+
 class Assignment(Fixed):
     """Only mark what can be rebound to this work clause in this quote."""
 
@@ -591,6 +598,7 @@ class Reading(Fixed):
     record_digest: RecordDigest | None = None
     scope_notice: str | None = Field(default=None, exclude_if=lambda x: x is None)
     condition_check: ConditionCheck | None = Field(default=None, exclude_if=lambda x: x is None)
+    rationale_review: RationaleReview | None = Field(default=None, exclude_if=lambda x: x is None)
     calculation: Calculation | None = None
     schedule: ScheduleAnswer | None = None
     meeting_revision: Literal["assigned-work-v1", "agenda-v1", "agenda-v2", "agenda-v3"] | None = None
@@ -835,6 +843,8 @@ class Reading(Fixed):
             raise ValueError("reading_orphan_cell")
         if used != set(by_label) or any(lab not in used for c in self.claims for lab in c.labels):
             raise ValueError("reading_unsupported_label")
+        if self.rationale_review and self.focus.target != "rationale":
+            raise ValueError("reading_rationale_scope")
         if self.focus.target == "rationale":
             from .rationale import verify_rationale
 
@@ -878,6 +888,11 @@ class ReadResult(Fixed):
             for ref, excerpt in zip(self.reading.references, self.excerpts, strict=True)
         ):
             raise ValueError("reading_excerpt_mismatch")
+        if self.reading.rationale_review is not None:
+            from .rationale import review_clauses
+
+            if self.reading.rationale_review != review_clauses(self.reading.documents, self.excerpts):
+                raise ValueError("reading_cause_mismatch")
         if self.reading.scope_notice is not None:
             from .record_view import scope_notice
 

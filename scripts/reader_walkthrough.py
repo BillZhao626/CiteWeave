@@ -178,10 +178,43 @@ def editions() -> dict[str, bytes]:
     }
 
 
-def write(folder: Path, *, conditions: bool = False, reasons: bool = False, versions: bool = False) -> None:
-    if sum((conditions, reasons, versions)) > 1:
+def counters() -> dict[str, bytes]:
+    """Compare two uses of the same connective in original, fictional proposals."""
+    documents = (
+        ("海湾书店", "We suggest two RX4 desks, since one desk cannot cover the lobby."),
+        ("星河书园", "We recommend retaining RX4 receipts issued since this month began."),
+    )
+    return {
+        f"{issuer} · 图书节.docx": _doc(
+            "标题：图书节借阅办法提案",
+            f"提交方：{issuer}",
+            [("服务安排", ("Proposal 1: " + proposal, "观察：一楼入口较窄。"))],
+        )
+        for issuer, proposal in documents
+    }
+
+
+def write(
+    folder: Path,
+    *,
+    conditions: bool = False,
+    reasons: bool = False,
+    versions: bool = False,
+    scope: bool = False,
+) -> None:
+    selected = [
+        factory
+        for enabled, factory in (
+            (versions, editions),
+            (reasons, stations),
+            (conditions, meeting),
+            (scope, counters),
+        )
+        if enabled
+    ]
+    if len(selected) > 1:
         raise ValueError("choose a single walkthrough")
-    files = editions() if versions else stations() if reasons else meeting() if conditions else proposals()
+    files = (selected[0] if selected else proposals)()
     folder.mkdir()
     if versions:
         print("本示例的场景与数据均为虚构。请把 v2 作为 v1 的新版本上传。")
@@ -204,8 +237,15 @@ if __name__ == "__main__":
     )
     demo.add_argument("--reasons", action="store_true", help="生成两份带原生编号清单的客运站提案。")
     demo.add_argument("--versions", action="store_true", help="生成两版同名手册和一张器材表。")
+    demo.add_argument("--scope", action="store_true", help="生成两份图书节提案，比较原因和时间。")
     args = parser.parse_args()
     try:
-        write(args.directory, conditions=args.conditions, reasons=args.reasons, versions=args.versions)
+        write(
+            args.directory,
+            conditions=args.conditions,
+            reasons=args.reasons,
+            versions=args.versions,
+            scope=args.scope,
+        )
     except FileExistsError:
         parser.error("指定位置已经存在。请换一个空闲目录名。")

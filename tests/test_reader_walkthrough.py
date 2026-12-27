@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from scripts.reader_walkthrough import editions, meeting, proposals, stations, write
+from scripts.reader_walkthrough import counters, editions, meeting, proposals, stations, write
 
 
 def test_walkthrough_uses_original_docx_and_refuses_to_replace_a_directory(tmp_path):
@@ -95,3 +95,20 @@ def test_handbook_has_two_editions_and_a_real_table(tmp_path):
         ["南台", "0", "2"],
         ["北台", "6", "3"],
     ]
+
+
+def test_counter_proposals_have_different_meanings_of_since(tmp_path):
+    files = counters()
+    assert set(files) == {"海湾书店 · 图书节.docx", "星河书园 · 图书节.docx"}
+    target = tmp_path / "counters"
+    with pytest.raises(ValueError, match="single walkthrough"):
+        write(target, scope=True, reasons=True)
+    write(target, scope=True)
+    for name, data in files.items():
+        assert (target / name).read_bytes() == data
+        with ZipFile(BytesIO(data)) as document:
+            text = "".join(ElementTree.fromstring(document.read("word/document.xml")).itertext())
+        assert "提交方：" + name.split()[0] in text
+        assert text.count("since") == text.count("Proposal 1:") == 1
+        phrase = "one desk cannot" if name.startswith("海湾") else "this month began"
+        assert "since " + phrase in text

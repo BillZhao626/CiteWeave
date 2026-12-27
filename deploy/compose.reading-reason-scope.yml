@@ -1,0 +1,5 @@
+# Additional opt-in on top of signed proposal explanations.
+services:
+  api:
+    environment:
+      CW_READING_REASON_CLAUSES_ENABLED: "true"

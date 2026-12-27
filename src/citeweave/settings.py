@@ -118,6 +118,7 @@ class Settings(BaseSettings):
     reading_proposal_headings_enabled: bool = False
     reading_proposal_scope_enabled: bool = False
     reading_proposal_reasons_enabled: bool = False
+    reading_reason_clauses_enabled: bool = False
     reader_only: bool = False
     provider_pem_in_memory: bool = False
     interpretation_state_replacements: bool = False

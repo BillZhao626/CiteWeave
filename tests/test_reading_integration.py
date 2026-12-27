@@ -2447,6 +2447,70 @@ def test_reason_is_valid_before_publication_and_replays_with_features_disabled(a
             assert c.get(url + "/" + stored["reading"]["id"]).json() == stored
 
 
+def test_causal_and_temporal_clauses_reopen_under_their_own_revision(agenda_workspace, monkeypatch):
+    ws, kb, url = agenda_workspace
+    facts = (
+        "We suggest two RX4 desks, since one desk cannot cover the lobby.",
+        "We recommend retaining RX4 receipts issued since this month began.",
+    )
+    ids = []
+    for n, statement in enumerate(facts):
+        rows = (
+            "标题：图书节借阅办法提案",
+            "提交方：" + ("海湾书店", "星河书园")[n],
+            "Proposal 1: " + statement,
+            "观察：一楼入口较窄。",
+        )
+        doc = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in rows)))
+        uploaded = catalog.upload(
+            ws, kb, doc, "loans.docx", "original", f"book-{n}", None, "docx-structure-v2"
+        )
+        run_ingestion(str(uploaded.job.id))
+        ids.append(str(uploaded.version.id))
+    for flag in (
+        "reading_proceedings_enabled",
+        "reading_proposals_enabled",
+        "reading_proposal_scope_enabled",
+        "reading_linked_followups_enabled",
+        "reading_proposal_reasons_enabled",
+    ):
+        monkeypatch.setattr(settings(), flag, True)
+    with client(ws) as c:
+        headers = c.post(url + "/headings", json={"version_ids": ids}).json()
+        base = dict(
+            version_ids=ids, header_checks=[{k: x[k] for k in ("version_id", "digest")} for x in headers]
+        )
+        saved = []
+        for enabled in (False, True):
+            monkeypatch.setattr(settings(), "reading_reason_clauses_enabled", enabled)
+            initial = submit(c, url, dict(base, question="这两家对 RX4 分别提了什么建议？")).json()["reading"]
+            request = dict(
+                base,
+                thread_id=initial["thread_id"],
+                expected_head=initial["id"],
+                question="各家提出这些建议的理由是什么？",
+            )
+            key = str(uuid4())
+            val = submit(c, url, request, key).json()
+            b = val["reading"]
+            assert b["focus"]["target"] == "rationale"
+            kinds = [p["rationale"] for d in b["documents"] for p in d["points"]]
+            if enabled:
+                assert kinds == ["cause", "unlinked"]
+                (span,) = b["rationale_review"]["causes"]
+                sel = next(t["text"] for t in val["excerpts"] if t["label"] == span["label"])
+                assert sel[span["start"] : span["end"]] == "since one desk cannot cover the lobby."
+            else:
+                assert "rationale_review" not in b
+                assert kinds == ["unlinked", "cause"]
+            saved.append((val, request, key))
+        for enabled in (False, True):
+            monkeypatch.setattr(settings(), "reading_reason_clauses_enabled", enabled)
+            for val, request, key in saved:
+                assert c.get(url + "/" + val["reading"]["id"]).json() == val
+                assert submit(c, url, request, key).json() == val
+
+
 def test_quoted_reply_follows_selected_evidence_but_commits_only_at_tip(workspace, monkeypatch):
     from uuid import UUID
 

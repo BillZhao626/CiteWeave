@@ -106,6 +106,16 @@
     550 11px/1.6 ui-monospace,
     monospace;
 }
+.rd-why-reason {
+  color: var(--rd-ink);
+  background: var(--rd-tint);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
+  box-decoration-break: clone;
+}
 .rd-why-anchor b {
   background: var(--rd-ink);
   color: var(--rd-paper);

@@ -169,7 +169,11 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
         if not isinstance(why, rationale.Selected) or why.scope.choice != val.choice:
             raise ValueError("reading_rationale_changed")
         _verify_context(why.parent, checked)
-        expected = rationale.rationale_plan(why, tuple(load(b, with_markers=True) for b in bound))
+        # An absent review belongs to the earlier reader. Reopening a record
+        # must never change its meaning when the write policy changes.
+        expected = rationale.rationale_plan(
+            why, tuple(load(b, with_markers=True) for b in bound), scoped=val.rationale_review is not None
+        )
         if not expected:
             raise ValueError("reading_rationale_changed")
         topic, answer = expected
@@ -503,8 +507,9 @@ def create(
         )
     eligible_clauses = frozenset()
     reasons = None
+    scoped_reasons = settings().reading_reason_clauses_enabled
     if isinstance(why, rationale.Selected):
-        reasons = rationale.rationale_plan(why, docs)
+        reasons = rationale.rationale_plan(why, docs, scoped=scoped_reasons)
         if reasons is None:
             scope = rationale.unavailable(
                 request, turn, "没有核对到唯一署名与对应的建议原段。请打开原文核对。"
@@ -632,6 +637,11 @@ def create(
             # The relation and the statements it supports are one invariant.
             # Bind them before validation, including when no annotation runs.
             claims=rationale.claims(plan.documents) if focus.target == "rationale" else (),
+            rationale_review=(
+                rationale.review_clauses(plan.documents, excerpts)
+                if focus.target == "rationale" and scoped_reasons
+                else None
+            ),
             meeting_revision=(
                 "agenda-v3"
                 if focus.minutes_view

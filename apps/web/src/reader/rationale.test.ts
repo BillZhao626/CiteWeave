@@ -149,3 +149,73 @@ describe("Proposal explanations and their verified source review", () => {
     expect(() => read(x)).toThrow(/identity/);
   });
 });
+
+function reasonExample() {
+  const x = fixture();
+  const p = x.reading.documents[0].points[0];
+  p.rationale = "cause";
+  p.labels.splice(3);
+  p.continuation = [];
+  x.reading.claims[0] = {
+    text: "建议中写明的原因",
+    labels: p.labels,
+    quotes: ["E5"],
+  };
+  x.reading.references.splice(3, 2);
+  x.excerpts.splice(3, 2);
+  const prefix = "We suggest a 🚌 lane, ",
+    tail = "since buses cannot turn here.";
+  x.excerpts[2].text = prefix + tail;
+  const span = {
+    label: "E5",
+    start: Array.from(prefix).length,
+    end: Array.from(prefix + tail).length,
+  };
+  return {
+    ...x,
+    reading: {
+      ...x.reading,
+      rationale_review: { revision: "bounded-clause-v1", causes: [span] },
+    },
+  };
+}
+
+describe("Reason clauses stay attached to the original", () => {
+  it("emphasizes the complete suffix once with Unicode indices", () => {
+    const x = reasonExample();
+    const result = read(x);
+    const html = renderToStaticMarkup(
+      createElement(RationaleView, { result, show() {} }),
+    );
+    expect(html).toContain(
+      'a 🚌 lane, <mark class="rd-why-reason">since buses cannot turn here.</mark>',
+    );
+    // The source button also has the full quote in its title attribute.
+    expect(html).toContain('title="' + x.excerpts[2].text + '"');
+    expect(html.replace(/<[^>]+>/g, "").match(/cannot turn/g)).toHaveLength(1);
+    const old = structuredClone(x);
+    Reflect.deleteProperty(old.reading, "rationale_review");
+    const legacy = renderToStaticMarkup(
+      createElement(RationaleView, { result: read(old), show() {} }),
+    );
+    expect(legacy).not.toContain("rd-why-reason");
+    expect(legacy).toContain(x.excerpts[2].text);
+  });
+  it("refuses orphan, shifted, clipped and cross-answer emphasis", () => {
+    const checks: Array<(x: ReturnType<typeof reasonExample>) => unknown> = [
+      (x) => x.reading.rationale_review.causes[0].start++,
+      (x) => (x.reading.rationale_review.causes[0].start = 0),
+      (x) => x.reading.rationale_review.causes[0].end--,
+      (x) => (x.reading.rationale_review.causes[0].label = "E3"),
+      (x) => x.reading.rationale_review.causes.splice(0),
+      (x) => (x.reading.rationale_review.revision = "invented"),
+      (x) => (x.reading.focus.target = "originals"),
+      (x) => (x.reading.documents[0].points[0].rationale = "unlinked"),
+    ];
+    for (const change of checks) {
+      const x = reasonExample();
+      change(x);
+      expect(() => read(x)).toThrow("reading_identity_invalid");
+    }
+  });
+});

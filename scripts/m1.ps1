@@ -1,7 +1,8 @@
 param([ValidateSet('Up','Stop','Status','Verify','Plan')][string]$Action='Up', [switch]$Setup, [switch]$InstallOnly,
       [ValidatePattern('^[a-z0-9][a-z0-9_-]{0,40}$')][string]$ProjectName='citeweave-m0',
       [switch]$ReaderCpu, [string]$ModelCache, [switch]$MeetingDesk, [switch]$LinkedSources, [switch]$CompactReader,
-      [switch]$ReplyToAnswer, [switch]$CheckConditions, [switch]$ReviewEvidence, [switch]$CompareAuthors, [switch]$ExplainProposals)
+      [switch]$ReplyToAnswer, [switch]$CheckConditions, [switch]$ReviewEvidence, [switch]$CompareAuthors, [switch]$ExplainProposals,
+      [switch]$CheckReasonScope)
 $ErrorActionPreference='Stop'
 $cwRoot = Split-Path -Parent $PSScriptRoot
 if ($InstallOnly -and -not $Setup) { throw 'InstallOnly requires Setup.' }
@@ -37,6 +38,7 @@ if ($Action -eq 'Plan') {
 $cwPython = Join-Path $cwRoot '.venv/Scripts/python.exe'
 $cwCompose = @('compose','-p',$ProjectName,'--env-file','.env','-f','deploy/compose.m0.yml','-f','deploy/compose.m1.yml')
 if ($ReaderCpu) { $cwCompose += @('-f','deploy/compose.reader.yml') }
+if ($CheckReasonScope) { $ExplainProposals = $true }
 if ($ExplainProposals) {
     $CompareAuthors = $true
     $ReplyToAnswer = $true
@@ -52,6 +54,7 @@ if ($ReviewEvidence) {
 }
 if ($LinkedSources -or $ReplyToAnswer -or $CheckConditions) { $cwCompose += @('-f','deploy/compose.linked-sources.yml') }
 if ($ExplainProposals) { $cwCompose += @('-f','deploy/compose.reading-reasons.yml') }
+if ($CheckReasonScope) { $cwCompose += @('-f','deploy/compose.reading-reason-scope.yml') }
 if ($CompareAuthors) { $cwCompose += @('-f','deploy/compose.reading-authors.yml') }
 if ($ReplyToAnswer) { $cwCompose += @('-f','deploy/compose.reading-replies.yml') }
 if ($CheckConditions) { $cwCompose += @('-f','deploy/compose.reading-conditions.yml') }

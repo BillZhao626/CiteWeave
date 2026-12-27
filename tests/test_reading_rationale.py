@@ -328,3 +328,69 @@ def test_restore_only_an_unambiguous_first_person_statement_on_the_empty_side():
         "To meet the above requirements, we propose a ramp.",
     )
     assert not build_submissions((indirect, docs[1]), f, declarations=True).documents[0].points
+
+
+@pytest.mark.parametrize(
+    ("statement", "linked"),
+    [
+        ("We propose a lamp, since one bulb cannot cover the lobby.", True),
+        ("We suggest a path since it is safer.", True),
+        ("We recommend two desks because one does not suffice.", True),
+        ("建议分开入场，因为通道太窄。", True),
+        ("We have proposed using lamps since this year began.", False),
+        ("We do not recommend an awning, since this site is windy.", False),
+        ("We propose a lamp. It has been here since this building opened.", False),
+        ("We suggest a ramp, but our neighbor proposes a lift because doors are narrow.", False),
+        ("We suggest posting “since this is a trial” on the noticeboard.", False),
+        ("We suggest shade, not because the bench is too hot.", False),
+    ],
+)
+def test_cause_belongs_to_the_action_in_one_sentence(statement, linked):
+    d = paper(statement)
+    assertion = explanation(d, d.units[2], scoped=True)
+    assert assertion == ("cause" if linked else "unlinked", (d.units[2],))
+
+
+def test_scope_does_not_rewrite_legacy_meaning_and_preserves_unicode_offsets():
+    from citeweave.briefing.rationale import review_clauses
+
+    prefix = "We propose a 🚌 service, "
+    cause = "since workers cannot walk home."
+    doc = paper(prefix + cause)
+    assert explanation(doc, doc.units[2])[0] == "unlinked"
+    old = parent(doc)
+    request = follow(old)
+    turn = uuid4()
+    selection = select_proposals(request, turn, old)
+    assert isinstance(selection, Selected)
+    focus, plan = rationale_plan(selection, (doc,), scoped=True)
+    refs = labels(doc, [(k, i) for (_, i), k in plan.wanted.items()])
+    quotes = tuple(Excerpt(label=r.label, text=doc.units[r.ordinal].text) for r in refs)
+    review = review_clauses(plan.documents, quotes)
+    (mark,) = review.causes
+    assert (mark.label, mark.start, mark.end) == ("E8", len(prefix), len(prefix + cause))
+    reading = old.model_copy(
+        update=dict(
+            id=turn,
+            request=request,
+            focus=focus,
+            documents=plan.documents,
+            references=refs,
+            claims=claims(plan.documents),
+            suggestions=plan.suggestions,
+            title=plan.title,
+            guidance=plan.guidance,
+            rationale_review=review,
+        )
+    )
+    result = ReadResult.model_validate(dict(reading=reading.model_dump(mode="json"), excerpts=quotes))
+    assert result.reading.documents[0].points[0].rationale == "cause"
+    for change in ({"label": "E3"}, {"start": mark.start + 1}, {"end": mark.end - 1}):
+        invalid = result.model_dump(mode="json")
+        invalid["reading"]["rationale_review"]["causes"][0].update(change)
+        with pytest.raises(ValueError, match="reading_cause_mismatch"):
+            ReadResult.model_validate(invalid)
+    foreign = old.model_dump(mode="json")
+    foreign["rationale_review"] = review.model_dump(mode="json")
+    with pytest.raises(ValueError, match="reading_rationale_scope"):
+        Reading.model_validate(foreign)

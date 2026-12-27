@@ -243,7 +243,10 @@ def review(
         ]
         if not selected and key:
             continue
-        if not selected or (len(selected) != 1 and (key or prior.revision != "signed-brief-2")):
+        if not selected or (
+            len(selected) != 1
+            and (key or (prior.revision != "signed-brief-2" and prior.focus.target != "rationale"))
+        ):
             return clarify(_HELP)
         points = []
         for p in selected:
@@ -257,6 +260,7 @@ def review(
                 continuation=p.continuation,
                 marker=p.marker,
                 proposal_heading=p.proposal_heading,
+                rationale=p.rationale,
             )
             docs_labels = ((d.source.identity,) if d.source.identity else ()) + point.labels
             used.update(docs_labels)

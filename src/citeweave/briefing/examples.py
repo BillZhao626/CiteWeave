@@ -4,6 +4,8 @@ Return originals only. No upload, pre-indexed evidence or answer is shipped.
 """
 
 from base64 import b64encode
+from collections.abc import Sequence
+from dataclasses import dataclass
 from functools import lru_cache
 from hashlib import sha256
 from io import BytesIO
@@ -195,18 +197,35 @@ ExampleSet = Literal["library", "project", "forum"]
 _COLLECTIONS = {"library": _RECORDS, "project": _PROJECT, "forum": _FORUM}
 
 
-def _doc(title: str, intro: str, sections: list[tuple[str, list[str]]]) -> bytes:
-    def paragraph(text: str, style: str = "Normal") -> str:
-        return f'<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr><w:r><w:t>{escape(text)}</w:t></w:r></w:p>'
+@dataclass(frozen=True)
+class Numbered:
+    """A native Word list in an original walkthrough document."""
+
+    items: tuple[str, ...]
+
+
+def _doc(title: str, intro: str, sections: Sequence[tuple[str, Sequence[str | Numbered]]]) -> bytes:
+    def paragraph(text: str, style: str = "Normal", group: int = 0) -> str:
+        num = f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{group}"/></w:numPr>' if group else ""
+        return (
+            f'<w:p><w:pPr><w:pStyle w:val="{style}"/>{num}</w:pPr><w:r><w:t>{escape(text)}</w:t></w:r></w:p>'
+        )
 
     rows = [
         paragraph(title, "Title"),
         paragraph("CiteWeave 原创演示资料，场景与数据均为虚构。", "Note"),
         paragraph(intro),
     ]
+    groups = []
     for heading, paragraphs in sections:
         rows.append(paragraph(heading, "Heading1"))
-        rows.extend(paragraph(line) for line in paragraphs)
+        for line in paragraphs:
+            if isinstance(line, Numbered):
+                group = len(groups) + 1
+                groups.append(f'<w:num w:numId="{group}"><w:abstractNumId w:val="0"/></w:num>')
+                rows.extend(paragraph(text, group=group) for text in line.items)
+            else:
+                rows.append(paragraph(line))
 
     def rel(target: str, kind: str) -> str:
         return f'<Relationships xmlns="{P}"><Relationship Id="rId1" Type="{R}/{kind}" Target="{target}"/></Relationships>'
@@ -245,6 +264,23 @@ def _doc(title: str, intro: str, sections: list[tuple[str, list[str]]]) -> bytes
         ),
         "word/styles.xml": f'<w:styles xmlns:w="{W}">{"".join(styles)}</w:styles>',
     }
+    if groups:
+        parts["[Content_Types].xml"] = parts["[Content_Types].xml"].replace(
+            "</Types>",
+            '<Override PartName="/word/numbering.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>',
+        )
+        parts["word/_rels/document.xml.rels"] = parts["word/_rels/document.xml.rels"].replace(
+            "</Relationships>",
+            f'<Relationship Id="rId2" Type="{R}/numbering" Target="numbering.xml"/></Relationships>',
+        )
+        parts["word/numbering.xml"] = (
+            f'<w:numbering xmlns:w="{W}"><w:abstractNum w:abstractNumId="0">'
+            '<w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/>'
+            '<w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/>'
+            '<w:pPr><w:ind w:left="420" w:hanging="420"/></w:pPr></w:lvl></w:abstractNum>'
+            f"{''.join(groups)}</w:numbering>"
+        )
     stream = BytesIO()
     with ZipFile(stream, "w", compression=ZIP_STORED) as archive:
         for name, xml in parts.items():

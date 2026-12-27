@@ -20,7 +20,14 @@ from .extract import Item
 from .find_text import lookup_label
 from .notes import proposal_aids
 from .sources import Binding, Document, Unit, page_coordinates, references, require, resolved_blocks, window
-from .submissions import heading_point, heading_proposal, matching_proposals, opening_proposal, proposal_point
+from .submissions import (
+    declared_item,
+    heading_point,
+    heading_proposal,
+    matching_proposals,
+    opening_proposal,
+    proposal_point,
+)
 
 _PAGE = 6
 
@@ -82,6 +89,11 @@ class ProposalList:
         require(prior.get(author.pos) == proof, "reading_submission_changed")
         resolved_blocks(db, (binding,), (proof,))
         items = tuple(matching_proposals(doc, reading.focus))
+        if brief.declaration:
+            located = declared_item(doc, reading.focus)
+            if items or not located:
+                raise HTTPException(409, "reading_submission_changed")
+            items = (located,)
         # Do not display a new interpretation under an older answer's count.
         require(len(items) == brief.source.matched, "reading_submission_changed")
         indexed = {x.body.pos: x for x in items}

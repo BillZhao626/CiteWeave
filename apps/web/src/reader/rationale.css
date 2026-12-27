@@ -1,0 +1,124 @@
+.rd-why {
+  container: why / inline-size;
+  margin-block: 18px 12px;
+  overflow-wrap: anywhere;
+}
+.rd-why-source + .rd-why-source {
+  margin-block-start: 30px;
+}
+.rd-why-source > header,
+.rd-why-header,
+.rd-why-header > div {
+  display: flex;
+  gap: 4px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rd-why-source > header {
+  padding: 0 0 7px;
+  border-bottom: 1px solid var(--cw-border-strong);
+}
+.rd-why-source > header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--cw-text);
+}
+.rd-why-source header small {
+  font-size: 12px;
+  color: var(--cw-muted);
+  margin-right: auto;
+}
+.rd-why-entry {
+  padding-block: 16px 10px;
+  border-bottom: 1px solid var(--cw-border);
+}
+.rd-why-header {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.rd-why-header h3 {
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 620;
+  color: var(--rd-ink);
+  margin: 0;
+}
+.rd-why-entry[data-kind="unlinked"] h3 {
+  color: var(--cw-muted);
+  font-weight: 530;
+}
+.rd-why-entry .rd-why-note {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.75;
+  padding-left: 11px;
+  border-left: 2px solid var(--rd-ink);
+}
+.rd-why-note > span {
+  font-size: 12px;
+  color: var(--cw-muted);
+  margin-right: 10px;
+}
+.rd-why-body ol {
+  padding: 0;
+  margin: 3px 0 0;
+}
+.rd-why .rd-why-line {
+  margin: 0;
+  padding: 7px 0;
+  display: grid;
+  grid-template-columns: 8.8rem minmax(0, 1fr);
+  gap: 0 9px;
+  align-items: start;
+  font-size: 14px;
+  line-height: 1.72;
+}
+.rd-why-line + .rd-why-line {
+  border-top: 1px solid var(--cw-border);
+}
+.rd-why-line p {
+  margin: 0;
+}
+.rd-why-line strong {
+  font-weight: 620;
+}
+.rd-why .rd-why-ref {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--cw-muted);
+  line-height: 1.5;
+  justify-self: start;
+  text-align: start;
+  gap: 4px;
+  min-height: 24px;
+  border-radius: 4px;
+}
+.rd-why-ref b {
+  padding: 1px 5px;
+  color: var(--rd-ink);
+  background: var(--rd-tint);
+  border-radius: 4px;
+  font:
+    550 11px/1.6 ui-monospace,
+    monospace;
+}
+.rd-why-anchor b {
+  background: var(--rd-ink);
+  color: var(--rd-paper);
+}
+.rd-why .rd-why-ref:hover {
+  color: var(--rd-ink);
+}
+@container why (max-width: 560px) {
+  .rd-why .rd-why-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .rd-why .rd-why-ref {
+    min-height: 32px;
+  }
+}

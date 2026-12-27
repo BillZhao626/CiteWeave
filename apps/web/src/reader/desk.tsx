@@ -497,6 +497,7 @@ function Timeline({
 function Composer({
   reply,
   topicsEnabled,
+  canExplain,
   offer,
   selectedKb,
   scope,
@@ -513,6 +514,7 @@ function Composer({
 }: {
   reply?: { question: string; cancel: () => void };
   topicsEnabled: boolean;
+  canExplain: boolean;
   offer: ScopeOffer | null;
   selectedKb?: string;
   scope: string[];
@@ -568,6 +570,33 @@ function Composer({
     .join("、");
   const unresolved = choice?.state === "unclear";
   const prefix = "全部资料都看，";
+  const why =
+    canExplain &&
+    result &&
+    !reply &&
+    !changed &&
+    (!result.reading.focus.target ||
+      result.reading.focus.target === "submissions") &&
+    result.reading.documents.length > 0 &&
+    result.reading.documents.every((d) => {
+      const proposals = d.points.filter((p) => p.category === "proposal");
+      return (
+        d.source.kind === "VENDOR_CONTRIBUTION" &&
+        d.source.publisher &&
+        proposals.length > 0 &&
+        proposals.every(
+          (p) =>
+            !p.proposal_heading &&
+            !p.local_heading &&
+            !p.marker &&
+            !p.qualifications.includes("清单未完整解析"),
+        )
+      );
+    })
+      ? result.reading.documents.length === 1
+        ? "他们为什么这样建议？"
+        : "各家提出这些建议的理由是什么？"
+      : undefined;
   const browse =
     topicsEnabled &&
     result &&
@@ -582,7 +611,7 @@ function Composer({
       !proposal &&
       !changed &&
       result &&
-      (browse || !!result.reading.suggestions.length) ? (
+      (browse || why || !!result.reading.suggestions.length) ? (
         <div className="rd-follow" aria-label="追问建议">
           {browse && (
             <TopicButton
@@ -592,7 +621,10 @@ function Composer({
               choose={choose}
             />
           )}
-          {result.reading.suggestions.map((q) => (
+          {(why
+            ? [why, ...result.reading.suggestions]
+            : result.reading.suggestions
+          ).map((q) => (
             <button
               key={q}
               disabled={disabled || busy}
@@ -1529,6 +1561,12 @@ export default function Reader({
                     cancel: () => link(null),
                   }
                 : undefined
+            }
+            canExplain={
+              !!features.data?.reading_proposal_reasons &&
+              !stale &&
+              !awaitingCheck &&
+              !blocked
             }
             topicsEnabled={
               enabled &&

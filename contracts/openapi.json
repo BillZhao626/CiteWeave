@@ -13329,6 +13329,26 @@
             ],
             "title": "Local Heading"
           },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "criteria_before",
+                  "reasons_before",
+                  "reasons_after",
+                  "benefits_after",
+                  "purpose",
+                  "cause",
+                  "unlinked"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
           "marker": {
             "anyOf": [
               {
@@ -14086,7 +14106,8 @@
                   "proceedings",
                   "adoption",
                   "submissions",
-                  "originals"
+                  "originals",
+                  "rationale"
                 ]
               },
               {
@@ -15119,6 +15140,10 @@
             "type": "boolean",
             "title": "Reading Explicit Replies"
           },
+          "reading_proposal_reasons": {
+            "type": "boolean",
+            "title": "Reading Proposal Reasons"
+          },
           "reader_only": {
             "type": "boolean",
             "title": "Reader Only",
@@ -15702,6 +15727,18 @@
         "properties": {
           "source": {
             "$ref": "#/components/schemas/ReadSource"
+          },
+          "declaration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "authored-list-1"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declaration"
           },
           "chapters": {
             "items": {

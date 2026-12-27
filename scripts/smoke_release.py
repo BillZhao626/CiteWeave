@@ -27,7 +27,15 @@ def release_identity():
 
 
 def ensure_reader_profile(
-    default, reader, *, linked=False, replies=False, conditions=False, roles=False, authors=False
+    default,
+    reader,
+    *,
+    linked=False,
+    replies=False,
+    conditions=False,
+    roles=False,
+    authors=False,
+    reasons=False,
 ):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
@@ -57,6 +65,10 @@ def ensure_reader_profile(
         if not (replies and conditions):
             raise RuntimeError("evidence review requires explicit replies and condition checks")
         expected["services"]["api"]["environment"]["CW_READING_EVIDENCE_ROLES_ENABLED"] = "true"
+    if reasons:
+        if not (authors and replies):
+            raise RuntimeError("proposal explanations require author comparison and explicit replies")
+        expected["services"]["api"]["environment"]["CW_READING_PROPOSAL_REASONS_ENABLED"] = "true"
     if reader != expected:
         raise RuntimeError("unexpected reader service configuration")
 
@@ -350,6 +362,17 @@ networks:
             verify_profile("reader profile", reader)
             verify_profile("linked profile", linked, linked=True)
             verify_profile("proposal comparison", authors, linked=True, authors=True)
+            explanations = overlay(linked, "reading-reasons", "reading-authors", "reading-replies")
+            verify_profile(
+                "proposal explanations", explanations, linked=True, replies=True, authors=True, reasons=True
+            )
+            verify_profile(
+                "proposal explanations with evidence review",
+                overlay(linked, "reading-reasons", "reading-authors", *review),
+                authors=True,
+                reasons=True,
+                **check_all,
+            )
             verify_profile("explicit reply profile", replies, linked=True, replies=True)
             verify_profile("evidence profile", overlay(linked, *review), **check_all)
             verify_profile("proposal evidence review", overlay(authors, *review), authors=True, **check_all)

@@ -1,0 +1,5 @@
+# Opt-in follow-up for the rationale in a signed proposal. No generator or new service.
+services:
+  api:
+    environment:
+      CW_READING_PROPOSAL_REASONS_ENABLED: "true"

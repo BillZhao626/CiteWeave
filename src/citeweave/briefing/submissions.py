@@ -23,6 +23,7 @@ from .contract import (
     SearchFacet,
     SourceBrief,
 )
+from .explanation import declared_action
 from .extract import _CUES, _FORWARD, _MARK, Item, _details, _inside, _status, topic_labels
 from .focus import _QUOTED, _UNSUPPORTED, VOCABULARY, pattern
 from .highlights import _claim
@@ -468,6 +469,26 @@ def matching_proposals(d: Document, focus: ReadingFocus) -> list[Item]:
     return [p for p in statements(d) if p.kind == "proposal" and _support(p, tests)]
 
 
+def declared_item(doc: Document, focus: ReadingFocus) -> Item | None:
+    """An empty side may contribute one separately proved recommendation."""
+    if focus.origin != "explicit" or focus.purpose != "compare" or not focus.facets:
+        return None
+    tests = tuple(pattern(x.alternatives) for x in focus.facets)
+    found = None
+    for row in doc.units:
+        if not 8 <= len(row.text.strip()) <= 1250:
+            continue
+        action = declared_action(doc, row)
+        if not action or not all(t.search(action) for t in tests):
+            continue
+        if found:
+            return None
+        found = Item(
+            "proposal", row, qualifiers=_status(row.text), topics=topic_labels(row.text), signal=True
+        )
+    return found
+
+
 def proposal_point(d: Document, item: Item, cite: Callable[[Unit], str]) -> ReadPoint:
     """Keep the same verified title, optional heading and full recommendation in either view."""
     titles = [
@@ -597,6 +618,7 @@ def build_submissions(
     headings: bool = False,
     retain_empty: bool = False,
     openings: bool = False,
+    declarations: bool = False,
 ) -> BriefPlan | None:
     if (
         not docs
@@ -663,7 +685,25 @@ def build_submissions(
             point = heading_point(supplement, locate, opening=True)
             sides[i] = side.model_copy(update={"points": (*side.points, point)})
             opened = True
-    empty = not any(pools) and not (extended or opened)
+    # Bind after all ordinary positions. Even an empty first source must
+    # not renumber the other sources when it acquires a new statement.
+    linked = False
+    if declarations and len(docs) > 1:
+        for i, (d, side) in enumerate(zip(docs, sides, strict=True)):
+            if side.points or not side.source.publisher or not (item := declared_item(d, focus)):
+                continue
+
+            def append_link(u: Unit, v: UUID = d.source.version_id) -> str:
+                return wanted.setdefault((v, u.pos), f"E{len(wanted) + 1}")
+
+            sides[i] = SourceBrief(
+                source=side.source.model_copy(update={"matched": 1}),
+                points=(proposal_point(d, item, append_link),),
+                declaration="authored-list-1",
+                found=(("proposal", 1),),
+            )
+            linked = True
+    empty = not any(pools) and not (extended or opened or linked)
     within_subject = focus.origin == "continued" and len(focus.facets) > 1
     if empty and not (retain_empty and len(docs) > 1 and (focus.origin == "explicit" or within_subject)):
         return None
@@ -757,6 +797,7 @@ def proposal_plan(
     contrast: bool = False,
     headings: bool = False,
     explicit_proposals: bool = False,
+    declarations: bool = False,
     original_request: ReadRequest | None = None,
 ) -> tuple[ReadingFocus, BriefPlan] | None:
     if not docs or not all(d.source.kind == "VENDOR_CONTRIBUTION" for d in docs):
@@ -788,7 +829,15 @@ def proposal_plan(
         if contrast
         else proposal_focus(request, initial, prior, turn, aliases, subject=subject)
     )
-    if f and (plan := build_submissions(docs, f, headings=headings, retain_empty=bool(subject))):
+    if f and (
+        plan := build_submissions(
+            docs,
+            f,
+            headings=headings,
+            retain_empty=bool(subject),
+            declarations=declarations and bool(subject),
+        )
+    ):
         return f, plan
     return None
 

@@ -9,6 +9,8 @@ React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 [![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-reader-context-20261227)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+[两家为什么提出不同建议？](docs/LOCAL_READER.md#追问两家为什么这样建议) 一份提案先说做法，再列预期好处。另一份写着「为满足上述设计要求」。点开引用，核对它指的是前面哪几条。
+
 [试读一份会议草案](docs/LOCAL_READER.md#在一条摘要下核对完整条件)，点开摘要旁的「看条件」，检查哪些人可以例外、哪几天适用、还有谁需要作决定。
 
 ## 追问「那时延方面呢」，仍只看刚才两家的方案

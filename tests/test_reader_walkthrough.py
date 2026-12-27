@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from scripts.reader_walkthrough import meeting, proposals, write
+from scripts.reader_walkthrough import meeting, proposals, stations, write
 
 
 def test_walkthrough_uses_original_docx_and_refuses_to_replace_a_directory(tmp_path):
@@ -47,3 +47,25 @@ def test_meeting_example_keeps_one_exception_and_the_unrelated_neighbour_separat
         assert "except for school groups" in paragraphs[-4]
         assert "weekdays only" in paragraphs[-2]
         assert "Food" in paragraphs[-1]
+
+
+def test_station_walkthrough_contains_native_numbering_and_no_written_list_prefixes(tmp_path):
+    target = tmp_path / "stations"
+    with pytest.raises(ValueError):
+        write(target, conditions=True, reasons=True)
+    assert not target.exists()
+    write(target, reasons=True)
+    files = {p.name: p.read_bytes() for p in target.iterdir()}
+    assert files == stations() and len(files) == 2
+    for data in files.values():
+        with ZipFile(BytesIO(data)) as archive:
+            assert archive.testzip() is None
+            root = ElementTree.fromstring(archive.read("word/document.xml"))
+            assert len(root.findall(".//{*}numPr")) == 2
+            assert "场景与数据均为虚构" in "".join(root.itertext())
+            items = [p for p in root.findall(".//{*}p") if p.find(".//{*}numPr") is not None]
+            assert all(not "".join(p.itertext())[0].isdigit() for p in items)
+            numbering = ElementTree.fromstring(archive.read("word/numbering.xml"))
+            assert len(numbering.findall(".//{*}num")) == 1
+            assert b"numbering.xml" in archive.read("word/_rels/document.xml.rels")
+            assert b"/word/numbering.xml" in archive.read("[Content_Types].xml")

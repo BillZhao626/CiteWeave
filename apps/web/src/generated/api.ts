@@ -4704,6 +4704,8 @@ export interface components {
             chapter?: string | null;
             /** Local Heading */
             local_heading?: string | null;
+            /** Rationale */
+            rationale?: ("criteria_before" | "reasons_before" | "reasons_after" | "benefits_after" | "purpose" | "cause" | "unlinked") | null;
             marker?: components["schemas"]["ListMarker"] | null;
             proposal_heading?: components["schemas"]["ProposalHeading"] | null;
         };
@@ -4941,7 +4943,7 @@ export interface components {
              */
             facets: components["schemas"]["SearchFacet"][];
             /** Target */
-            target?: ("passage" | "clock" | "duration" | "people" | "money" | "ratio" | "study" | "table" | "recap" | "assignments" | "deadline" | "agenda" | "proceedings" | "adoption" | "submissions" | "originals") | null;
+            target?: ("passage" | "clock" | "duration" | "people" | "money" | "ratio" | "study" | "table" | "recap" | "assignments" | "deadline" | "agenda" | "proceedings" | "adoption" | "submissions" | "originals" | "rationale") | null;
             /** Category */
             category?: ("decision" | "proposal" | "open" | "unapproved") | null;
         };
@@ -5300,6 +5302,8 @@ export interface components {
             reading_headers?: boolean;
             /** Reading Explicit Replies */
             reading_explicit_replies?: boolean;
+            /** Reading Proposal Reasons */
+            reading_proposal_reasons?: boolean;
             /**
              * Reader Only
              * @default false
@@ -5501,6 +5505,8 @@ export interface components {
         /** SourceBrief */
         SourceBrief: {
             source: components["schemas"]["ReadSource"];
+            /** Declaration */
+            declaration?: "authored-list-1" | null;
             /**
              * Chapters
              * @default []

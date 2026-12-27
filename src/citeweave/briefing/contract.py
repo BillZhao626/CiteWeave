@@ -36,6 +36,10 @@ Passage = Literal[
     "adoption",
     "submissions",
     "originals",
+    "rationale",
+]
+Rationale = Literal[
+    "criteria_before", "reasons_before", "reasons_after", "benefits_after", "purpose", "cause", "unlinked"
 ]
 
 
@@ -255,11 +259,22 @@ class ReadPoint(Fixed):
     record_role: str | None = None
     chapter: str | None = None
     local_heading: str | None = None
+    rationale: Rationale | None = Field(default=None, exclude_if=lambda x: x is None)
     marker: ListMarker | None = None
     proposal_heading: ProposalHeading | None = Field(default=None, exclude_if=lambda x: x is None)
 
     @model_validator(mode="after")
     def coherent(self):
+        if self.rationale and (
+            self.category != "proposal"
+            or self.record_role
+            or self.chapter
+            or self.local_heading
+            or self.marker
+            or self.proposal_heading
+            or self.matches
+        ):
+            raise ValueError("reading_rationale_invalid")
         if self.proposal_heading and (
             self.category != "proposal"
             or self.note
@@ -289,6 +304,8 @@ class ReadPoint(Fixed):
 
     @property
     def target(self) -> str:
+        if self.rationale:
+            return self.quotation[-1 if self.rationale.endswith("_before") else 0]
         return self.continuation[0] if self.continuation else self.labels[-1]
 
 
@@ -348,6 +365,8 @@ class ReadGrid(Fixed):
 
 class SourceBrief(Fixed):
     source: ReadSource
+    # Only a newly recovered side opts into the extended selection on replay.
+    declaration: Literal["authored-list-1"] | None = Field(default=None, exclude_if=lambda x: x is None)
     chapters: tuple[ReadChapter, ...] = ()
     agenda_sections: tuple[str, ...] = ()
     agenda_examples: tuple[ReadPoint, ...] = Field(default=(), max_length=3)
@@ -689,6 +708,24 @@ class Reading(Fixed):
             raise ValueError("reading_grid_mixing")
         used: set[str] = set()
         for doc in self.documents:
+            if doc.declaration and (
+                self.focus.target != "submissions"
+                or self.focus.purpose != "compare"
+                or self.focus.origin != "explicit"
+                or not self.focus.facets
+                or len(self.documents) < 2
+                or not doc.source.identity
+                or not doc.source.publisher
+                or doc.source.kind != "VENDOR_CONTRIBUTION"
+                or doc.source.matched != 1
+                or len(doc.points) != 1
+                or doc.points[0].category != "proposal"
+                or doc.points[0].continuation
+                or doc.points[0].marker
+                or doc.points[0].proposal_heading
+                or doc.found != (("proposal", 1),)
+            ):
+                raise ValueError("reading_declaration_invalid")
             if any(p.proposal_heading for p in doc.agenda_examples):
                 raise ValueError("reading_proposal_heading_invalid")
             for p in doc.points:
@@ -798,6 +835,16 @@ class Reading(Fixed):
             raise ValueError("reading_orphan_cell")
         if used != set(by_label) or any(lab not in used for c in self.claims for lab in c.labels):
             raise ValueError("reading_unsupported_label")
+        if self.focus.target == "rationale":
+            from .rationale import verify_rationale
+
+            verify_rationale(self)
+        elif any(p.rationale for d in self.documents for p in (*d.points, *d.agenda_examples)):
+            # A literal review keeps the same body intervals but no independent reasons.
+            if self.focus.target != "originals" or any(
+                not p.rationale or p.note for d in self.documents for p in d.points
+            ):
+                raise ValueError("reading_rationale_scope")
         if self.calculation:
             expected = tuple(c.quotes[0] for c in self.claims if len(c.quotes) == 1)
             actual = tuple(m.label for m in self.calculation.measures)

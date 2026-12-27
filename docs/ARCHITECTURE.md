@@ -4,6 +4,8 @@
 
 同一知识库提供「导读与比较」和「会话问答」两个入口。两者复用授权、不可变版本、已发布索引的身份和原文校验，分别维护阅读记录和业务会话。导读不创建模型调用，也不推进 Conversation head。参见[完整试读流程](LOCAL_READER.md)。
 
+追问建议理由时，[select_proposals](../src/citeweave/briefing/rationale.py) 先解析选中回答里的引用。只有同一版本、同一署名的建议正文才进入[原文关系核对](../src/citeweave/briefing/explanation.py)。清单可能在前，也可能在后。原生编号和小节边界限定可以引用的段落。保存和重开都会复核这些段落与原回答的关系。[示例](LOCAL_READER.md#追问两家为什么这样建议) · [取舍和兼容性](adr/0364-proposal-rationale.md)
+
 1. [检查可读范围](../src/citeweave/briefing/sources.py)。先在 PostgreSQL 验证工作区、知识库、READY 版本和索引绑定。规范化文件提供顺序，原生文档还需校验结构树。读取受总字节、块数和来源数限制。进程内缓存只复用不可变投影，命中仍重验文件身份和发布状态。
 2. [确定本轮资料](../src/citeweave/briefing/choice.py)。保留完整勾选顺序，另外记录实际读取范围、沿用的问题和主题来源。明确的会议序号需从第一块原文标题核对。题意不清时保存澄清，不引用其他文件凑答案。[按标题选会次](adr/0315-record-scope-and-corrections.md)
 3. [选择原文](../src/citeweave/briefing/compose.py)。按文档结构组织有界摘录。对照优先核对同名章节。若两个标题能证明为同一系列的不同记录，区分较早与较晚的待定项。不从沉默推断决议。表格、金额与时长另有可复查条件。[章节对照](adr/0309-reader-comparison.md) · [记录先后](adr/0314-order-of-meeting-records.md)

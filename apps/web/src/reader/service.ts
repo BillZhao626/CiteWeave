@@ -17,9 +17,11 @@ export type ReadRequest = Schemas["ReadRequest"];
 export type Ref = Schemas["Reference"];
 export type Point = Schemas["ReadPoint"];
 export const primary = (point: Point) =>
-  point.marker
-    ? point.labels[point.labels.length - 1 - point.continuation.length]
-    : (point.continuation[0] ?? point.labels[point.labels.length - 1]);
+  point.rationale?.endsWith("_before")
+    ? point.labels.at(-1)!
+    : point.rationale || point.marker
+      ? point.labels[point.labels.length - 1 - point.continuation.length]
+      : (point.continuation[0] ?? point.labels[point.labels.length - 1]);
 // An earlier clause can qualify the quotation while also being the main
 // evidence for another claim. Keep the whole group, open this claim's text.
 export function leadReference(
@@ -255,11 +257,24 @@ async function readWire(kb_id: string, turn_id: string, signal?: AbortSignal) {
 function validateOriginals(wire: Wire) {
   const { reading: r } = wire;
   const many = r.documents.some((d) => d.points.length > 1);
+  const reasons =
+    r.focus.target === "rationale" ||
+    r.documents.some((d) => d.points.some((p) => !!p.rationale));
   if (
     !r.request.expected_head ||
     r.focus.turn_id !== (r.request.reply_to ?? r.request.expected_head) ||
     !r.documents.length ||
-    (many && r.documents.length < 2)
+    (many && !reasons && r.documents.length < 2) ||
+    (reasons &&
+      (r.focus.origin !== "continued" ||
+        r.focus.purpose !== "find" ||
+        r.documents.some((d) => !d.points.length) ||
+        r.references.length !== wire.excerpts.length ||
+        r.references.some(
+          (ref, i) =>
+            ref.label !== wire.excerpts[i].label ||
+            !wire.excerpts[i].text?.trim(),
+        )))
   )
     throw new Error("reading_identity_invalid");
   let index = 0;
@@ -296,7 +311,7 @@ function validateOriginals(wire: Wire) {
       continue;
     }
     if (
-      many &&
+      (many || reasons) &&
       (!identity ||
         kind !== "VENDOR_CONTRIBUTION" ||
         d.points.length > 3 ||
@@ -309,6 +324,36 @@ function validateOriginals(wire: Wire) {
         ...new Set([...(identity ? [identity] : []), ...p.labels]),
       ];
       const expected = p.labels.slice(-1 - p.continuation.length);
+      if (reasons) {
+        const kind = p.rationale;
+        const head = r.references.find((ref) => ref.label === expected[0]);
+        const lengthOk =
+          kind === "criteria_before" || kind === "reasons_before"
+            ? expected.length >= 3
+            : kind === "benefits_after" || kind === "reasons_after"
+              ? expected.length >= 2
+              : (kind === "purpose" ||
+                  kind === "cause" ||
+                  kind === "unlinked") &&
+                expected.length === 1;
+        if (
+          !head ||
+          !lengthOk ||
+          !d.source.publisher ||
+          p.labels[0] !== identity ||
+          p.marker ||
+          p.local_heading ||
+          p.chapter ||
+          p.record_role ||
+          (r.focus.target === "originals" && p.note) ||
+          expected.some(
+            (k, i) =>
+              r.references.find((ref) => ref.label === k)?.ordinal !==
+              head.ordinal + i,
+          )
+        )
+          throw new Error("reading_identity_invalid");
+      }
       if (
         !claim ||
         !p.labels.length ||
@@ -396,6 +441,44 @@ export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
   )
     throw new Error("reading_identity_invalid");
   for (const d of documents) {
+    if (d.declaration != null) {
+      // Verify the response shape and the local reference identity. Only
+      // the server can re-read the complete signed list from this version.
+      const p = d.points?.[0];
+      const who = d.source.identity;
+      const body = p?.labels.at(-1);
+      if (
+        d.declaration !== "authored-list-1" ||
+        reading.focus.target !== "submissions" ||
+        reading.focus.origin !== "explicit" ||
+        reading.focus.purpose !== "compare" ||
+        !reading.focus.facets?.length ||
+        documents.length < 2 ||
+        d.source.kind !== "VENDOR_CONTRIBUTION" ||
+        !who ||
+        !d.source.publisher ||
+        d.source.matched !== 1 ||
+        d.points?.length !== 1 ||
+        p?.category !== "proposal" ||
+        p.proposal_heading ||
+        p.marker ||
+        p.continuation.length ||
+        !body ||
+        body === who ||
+        [who, ...p.labels].some(
+          (k) =>
+            reading.references.find((r) => r.label === k)?.version_id !==
+            d.source.version_id,
+        ) ||
+        !reading.claims.some(
+          (c) =>
+            c.quotes.length === 1 &&
+            c.quotes[0] === body &&
+            c.labels.includes(who),
+        )
+      )
+        throw new Error("reading_identity_invalid");
+    }
     for (const p of d.points ?? []) {
       const h = p.proposal_heading;
       if (!h) continue;
@@ -462,7 +545,13 @@ export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
         throw new Error("reading_identity_invalid");
     }
   }
-  if (reading.focus?.target === "originals") validateOriginals(wire);
+  if (
+    reading.focus?.target === "originals" ||
+    reading.focus?.target === "rationale"
+  )
+    validateOriginals(wire);
+  else if (documents.some((d) => d.points?.some((p) => p.rationale)))
+    throw new Error("reading_identity_invalid");
   const order = reading.record_order;
   if (order) {
     const identities = documents.map((d) => d.source.identity);

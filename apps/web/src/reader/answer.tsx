@@ -10,6 +10,7 @@ import { RecordProgress } from "./progress";
 import { CalculationView } from "./calculation";
 import { ScheduleView } from "./schedule";
 import { Proceedings } from "./proceedings";
+import { RationaleView } from "./rationale";
 import { Submissions, ProposalSection } from "./submissions";
 import { AgendaNotes } from "./agenda";
 import { MeetingNotes } from "./meeting";
@@ -382,6 +383,7 @@ export function Answer({
   const compared = !!b.compared?.length;
   const proceedings = q.target === "proceedings";
   const submissions = q.target === "submissions";
+  const rationale = q.target === "rationale";
   const agenda = q.target === "agenda";
   const meeting =
     q.target === "recap" ||
@@ -574,7 +576,9 @@ export function Answer({
         </div>
       )}
       {q.target === "adoption" && <p className="rd-limit">{b.guidance}</p>}
-      {submissions ? (
+      {rationale ? (
+        <RationaleView result={result} show={setTarget} />
+      ) : submissions ? (
         <Submissions
           result={result}
           show={setTarget}
@@ -654,6 +658,7 @@ export function Answer({
       {!merged &&
         !agenda &&
         !submissions &&
+        !rationale &&
         !proceedings &&
         !meeting &&
         !matrix &&

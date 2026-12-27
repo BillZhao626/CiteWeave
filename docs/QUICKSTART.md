@@ -117,6 +117,22 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 已使用环境变量控制提案范围的部署仍按原设置工作。独立的 `CW_READING_PROPOSAL_HEADINGS_ENABLED` 仅用于[满足条件的单条小节](adr/0352-proposal-sections.md)，此演示不需要打开。停用新写入不会删除历史。写过新记录的数据库需要[兼容读取器](adr/0359-signed-positions.md)，整套降级使用升级前的备份。
 
+### 可选的理由追问
+
+适用于[两份带编号清单的提案](LOCAL_READER.md#追问两家为什么这样建议)。先停掉当前实例，升级前端和 API，保留升级前的数据库及原件备份。使用以下配置启动。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -ExplainProposals
+```
+
+该配置包含 `-CompareAuthors` 和 `-ReplyToAnswer`，在服务端开启 `CW_READING_PROPOSAL_REASONS_ENABLED`。默认关闭。入库照常需要本机嵌入模型。理由来自原件，追问不调用外部生成服务。退出时执行以下命令。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -ExplainProposals -Action Stop
+```
+
+无新增数据库迁移。写入提案依据后，请保留能读取新记录的版本。停用新写入和整套降级的区别见[兼容说明](adr/0364-proposal-rationale.md)。
+
 切换模式前先等任务结束，用当前模式的停止命令关闭服务。两种模式共用数据与端口，不要并行启动。切回完整工作台前按下节安装需要的完整模型。CPU 导读会保留已提交的阅读记录，关闭生成问答、Agent 和新评测执行。已排队的评测需由完整模式的工作进程处理。
 
 在 Windows 上已核对固定 CPU wheel、最小模型文件集、真实入库、六轮跨文件试读、五轮日常纪要回查、失败恢复和 Compose 配置。该试验复用了同版本的其他依赖。首次从空机联网安装全部依赖和在其他硬件上的耗时仍待验证。参见[实现边界](adr/0316-cpu-document-reader.md)。

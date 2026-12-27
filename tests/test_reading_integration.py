@@ -2275,6 +2275,81 @@ def test_signed_multi_body_originals_and_independent_short_handoff(agenda_worksp
         assert submit(c, url, q, key).json() == val
 
 
+def test_reason_is_valid_before_publication_and_replays_with_features_disabled(agenda_workspace, monkeypatch):
+    ws, kb, url = agenda_workspace
+    ids = []
+    for index, (owner, point) in enumerate((("海湾书店", "阅览室"), ("星河书园", "服务台"))):
+        lines = (
+            "标题：图书节借阅办法提案",
+            "提交方：" + owner,
+            f"建议：RX4 书架设在{point}，以便归还绘本。",
+            "建议：RX4 在周末开放。",
+            "建议：RX5 配置电子检索牌。",
+            "观察：一楼入口较窄。",
+        )
+        body = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in lines)))
+        new = catalog.upload(
+            ws, kb, body, "loans.docx", "original", "loans-" + str(index), None, "docx-structure-v2"
+        )
+        run_ingestion(str(new.job.id))
+        ids.append(str(new.version.id))
+    for flag in (
+        "reading_proceedings_enabled",
+        "reading_proposals_enabled",
+        "reading_proposal_scope_enabled",
+        "reading_linked_followups_enabled",
+        "reading_proposal_reasons_enabled",
+    ):
+        monkeypatch.setattr(settings(), flag, True)
+    with client(ws) as c:
+        heads = c.post(url + "/headings", json={"version_ids": ids}).json()
+        base = dict(
+            version_ids=ids, header_checks=[{k: x[k] for k in ("version_id", "digest")} for x in heads]
+        )
+        proposals = submit(c, url, dict(base, question="这两家对 RX4 分别提了什么建议？")).json()["reading"]
+        assert len(proposals["claims"]) == 4
+        body = dict(
+            base,
+            thread_id=proposals["thread_id"],
+            expected_head=proposals["id"],
+            question="各家提出这些建议的理由是什么？",
+        )
+        key = str(uuid4())
+        with monkeypatch.context() as fault:
+            original_claims = api.rationale.claims
+
+            def missing_first(docs):
+                # Simulate an incomplete projection, keep the real validator.
+                fault.setattr(api.rationale, "claims", original_claims)
+                return ()
+
+            fault.setattr(api.rationale, "claims", missing_first)
+            rejected = submit(c, url, body, key)
+            assert rejected.status_code == 409
+        with transaction() as db:
+            assert (
+                db.scalar(select(func.count()).select_from(ReadingTurnRow).where(ReadingTurnRow.key == key))
+                == 0
+            )
+        ok = submit(c, url, body, key)
+        assert ok.status_code == 200
+        receipt = ok.json()
+        r = receipt["reading"]
+        assert r["focus"]["target"] == "rationale" and len(r["claims"]) == 4
+        assert [[p["rationale"] for p in d["points"]] for d in r["documents"]] == [
+            ["purpose", "unlinked"],
+            ["purpose", "unlinked"],
+        ]
+        assert submit(c, url, body).status_code == 409
+        originals = submit(c, url, {**body, "expected_head": r["id"], "question": "原文是哪几句？"}).json()
+        assert originals["reading"]["focus"]["target"] == "originals"
+        assert [p["quotes"] for p in originals["reading"]["claims"]] == [p["quotes"] for p in r["claims"]]
+        monkeypatch.setattr(settings(), "reading_proposal_reasons_enabled", False)
+        assert submit(c, url, body, key).json() == receipt
+        for stored in (receipt, originals):
+            assert c.get(url + "/" + stored["reading"]["id"]).json() == stored
+
+
 def test_quoted_reply_follows_selected_evidence_but_commits_only_at_tip(workspace, monkeypatch):
     from uuid import UUID
 

@@ -8,7 +8,7 @@ from argparse import ArgumentParser
 from hashlib import sha256
 from pathlib import Path
 
-from citeweave.briefing.examples import _doc
+from citeweave.briefing.examples import Numbered, _doc
 
 _PAPERS = (
     (
@@ -76,8 +76,59 @@ def meeting() -> dict[str, bytes]:
     }
 
 
-def write(folder: Path, *, conditions: bool = False) -> None:
-    files = meeting() if conditions else proposals()
+def stations() -> dict[str, bytes]:
+    """Two pieces of ordinary business writing. No scores, labels or saved answers."""
+    return {
+        "01-沿河客运站.docx": _doc(
+            "标题：旅客服务改进提案",
+            "提交方：沿河客运站",
+            [
+                (
+                    "到站服务",
+                    [
+                        "建议：失物招领窗口移到出站口，以便下车的旅客顺路登记。",
+                        "建议：失物招领登记表保留三十天。",
+                    ],
+                ),
+                (
+                    "末班车之后",
+                    [
+                        "建议：夜间取件改为预约制，预期有以下好处：",
+                        Numbered(("减少旅客在站外等候的时间。", "值班员可以提前把物品从库房取出。")),
+                        "观察：夜班车的到站时间也有变化。",
+                    ],
+                ),
+            ],
+        ),
+        "02-花园客运站.docx": _doc(
+            "标题：客运服务区试点提案",
+            "提交方：花园客运站",
+            [
+                (
+                    "大厅服务",
+                    [
+                        "建议：失物招领暂留在服务台，原因在于出站口正在施工。",
+                        "建议：失物招领提供线上登记，以便旅客离站后补充信息。",
+                    ],
+                ),
+                (
+                    "闭站后的安排",
+                    [
+                        "服务应满足以下设计要求：",
+                        Numbered(("闭站后仍能领取小件物品。", "取件时不用进入候车厅。")),
+                        "为满足上述设计要求，我们建议在站外设置夜间取件柜。",
+                        "观察：出租车候车区需要重新划线。",
+                    ],
+                ),
+            ],
+        ),
+    }
+
+
+def write(folder: Path, *, conditions: bool = False, reasons: bool = False) -> None:
+    if conditions and reasons:
+        raise ValueError("choose a single walkthrough")
+    files = stations() if reasons else meeting() if conditions else proposals()
     folder.mkdir()
     for filename, data in files.items():
         with (folder / filename).open("xb") as stream:
@@ -88,13 +139,15 @@ def write(folder: Path, *, conditions: bool = False) -> None:
 if __name__ == "__main__":
     parser = ArgumentParser(description="生成 CiteWeave 原创虚构的 Word 演示资料，仅写入新建目录。")
     parser.add_argument("directory", type=Path, help="父目录必须存在，目标目录不能已存在。")
-    parser.add_argument(
+    demo = parser.add_mutually_exclusive_group()
+    demo.add_argument(
         "--conditions",
         action="store_true",
         help="生成一份有例外条件的美术馆会议草案。默认生成三份终端测试提案。",
     )
+    demo.add_argument("--reasons", action="store_true", help="生成两份带原生编号清单的客运站提案。")
     args = parser.parse_args()
     try:
-        write(args.directory, conditions=args.conditions)
+        write(args.directory, conditions=args.conditions, reasons=args.reasons)
     except FileExistsError:
         parser.error("指定位置已经存在。请换一个空闲目录名。")

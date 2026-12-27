@@ -145,6 +145,18 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             smoke.ensure_reader_profile(original, author, linked=True, **options)
         with pytest.raises(RuntimeError, match="requires linked"):
             smoke.ensure_reader_profile(original, author, authors=True, **options)
+        explained = json.loads(json.dumps(author))
+        env = explained["services"]["api"]["environment"]
+        env["CW_READING_PROPOSAL_REASONS_ENABLED"] = "true"
+        env["CW_READING_EXPLICIT_REPLIES_ENABLED"] = "true"
+        flags = dict(linked=True, replies=True, conditions=evidence, roles=evidence)
+        smoke.ensure_reader_profile(original, explained, reasons=True, authors=True, **flags)
+        with pytest.raises(RuntimeError, match="explicit replies"):
+            smoke.ensure_reader_profile(original, explained, reasons=True, authors=True, linked=True)
+        with pytest.raises(RuntimeError, match="author comparison"):
+            smoke.ensure_reader_profile(original, explained, reasons=True, **flags)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, explained, authors=True, **flags)
     linked["services"]["m1-worker"]["environment"][flag] = "true"
     with pytest.raises(RuntimeError, match="unexpected reader"):
         smoke.ensure_reader_profile(original, linked, linked=True)

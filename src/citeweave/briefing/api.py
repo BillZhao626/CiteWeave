@@ -17,6 +17,7 @@ from citeweave.domain import KnowledgeBaseRow, VersionRow
 from citeweave.domain import ReadingTurnRow as Row
 from citeweave.settings import settings
 
+from . import rationale
 from .amounts import matching_ranges
 from .approval import assess_sources, attach_byline, proposal_status, status_claims
 from .arithmetic import calculate
@@ -114,7 +115,7 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
         context_for_replay(db, workspace, row.kb_id, val.request)
         if val.request.reply_to
         or val.condition_check
-        or val.focus.target == "originals"
+        or val.focus.target in {"originals", "rationale"}
         or val.schedule
         or val.focus.target in MEETING_TARGETS
         else None
@@ -163,6 +164,23 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
         if not isinstance(proof, Review):
             raise ValueError("reading_source_review_changed")
         proof.verify(tuple(load(b, with_markers=True) for b in bound), val)
+    if val.focus.target == "rationale":
+        why = rationale.select_proposals(val.request, val.id, context)
+        if not isinstance(why, rationale.Selected) or why.scope.choice != val.choice:
+            raise ValueError("reading_rationale_changed")
+        _verify_context(why.parent, checked)
+        expected = rationale.rationale_plan(why, tuple(load(b, with_markers=True) for b in bound))
+        if not expected:
+            raise ValueError("reading_rationale_changed")
+        topic, answer = expected
+        require(
+            topic == val.focus
+            and answer.documents == val.documents
+            and answer.wanted == {(r.version_id, r.ordinal): r.label for r in val.references}
+            and (answer.title, answer.guidance, answer.suggestions)
+            == (val.title, val.guidance, val.suggestions),
+            "reading_rationale_changed",
+        )
     if val.focus.target == "adoption":
         sources = tuple(load(b) for b in bound)
         renewed = assess_sources(sources, val.id)
@@ -189,6 +207,7 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
                 p.proposal_heading and p.proposal_heading.is_opening for d in val.documents for p in d.points
             ),
             retain_empty=not any(d.points for d in val.documents),
+            declarations=any(d.declaration for d in val.documents),
         )
         expected_docs = tuple(
             d.model_copy(update={"points": tuple(p.model_copy(update={"note": None}) for p in d.points)})
@@ -440,8 +459,21 @@ def create(
         followups = settings().reading_linked_followups_enabled
         roles = followups and settings().reading_evidence_roles_enabled
         proof = review(request, turn, prior, evidence_roles=roles) if followups else None
+        why = (
+            rationale.select_proposals(request, turn, prior)
+            if followups
+            and proof is None
+            and settings().reading_proposals_enabled
+            and settings().reading_proposal_reasons_enabled
+            else None
+        )
         task = None
-        if isinstance(proof, Review):
+        if isinstance(why, rationale.Selected):
+            _verify_context(why.parent, initial)
+            scope = why.scope
+        elif why is not None:
+            scope = why
+        elif isinstance(proof, Review):
             for doc in proof.plan.documents:
                 _unchanged(
                     doc.source, next(b for b in initial if b.source.version_id == doc.source.version_id)
@@ -470,13 +502,25 @@ def create(
             if not scope.issue and b.source.version_id in query.version_ids
         )
     eligible_clauses = frozenset()
-    if isinstance(proof, Review):
+    reasons = None
+    if isinstance(why, rationale.Selected):
+        reasons = rationale.rationale_plan(why, docs)
+        if reasons is None:
+            scope = rationale.unavailable(
+                request, turn, "没有核对到唯一署名与对应的建议原段。请打开原文核对。"
+            )
+            docs = ()
+    if reasons is not None:
+        focus, plan = reasons
+    elif isinstance(proof, Review):
         focus, plan = proof.focus, proof.plan
     elif scope.issue:
         focus = ReadingFocus(topic="", terms=(), origin="none", turn_id=None, purpose="clarify")
         title = "核对上轮引用" if proof is not None else "请指定要读的文件"
         if request.reply_to and proof is not None:
             title = "核对所选回答的引用"
+        if why is not None:
+            title = "请核对要追问的建议"
         plan = BriefPlan(title, scope.issue, (), (), {})
     else:
         context = None if scope.choice and scope.choice.repeated else prior
@@ -497,6 +541,7 @@ def create(
                 contrast=scope.contrast,
                 headings=settings().reading_proposal_headings_enabled,
                 explicit_proposals=settings().reading_proposal_scope_enabled,
+                declarations=followups and settings().reading_proposal_reasons_enabled,
                 original_request=request,
             )
         if lookup is None and settings().reading_meetings_enabled:
@@ -584,7 +629,9 @@ def create(
             focus=focus,
             title=plan.title,
             guidance=plan.guidance,
-            claims=(),
+            # The relation and the statements it supports are one invariant.
+            # Bind them before validation, including when no annotation runs.
+            claims=rationale.claims(plan.documents) if focus.target == "rationale" else (),
             meeting_revision=(
                 "agenda-v3"
                 if focus.minutes_view
@@ -616,7 +663,7 @@ def create(
             value = value.model_copy(update={"claims": status_claims(value)})
         elif value.focus.target in MEETING_TARGETS:
             value = value.model_copy(update={"claims": meeting_claims(value, excerpts)})
-        else:
+        elif value.focus.target != "rationale":
             value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
             cfg = settings()
             value = highlights(

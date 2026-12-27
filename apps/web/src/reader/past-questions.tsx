@@ -4,19 +4,29 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  FileText,
   History,
   LoaderCircle,
   Search,
   X,
 } from "lucide-react";
-import { literalRange, pastQuestions, type PastPage } from "./service";
+import { displayInfo } from "./reading-headings";
+import {
+  literalRange,
+  names,
+  pastQuestions,
+  type PastPage,
+  type Version,
+} from "./service";
 import "./past-questions.css";
 
 export function PastButton({
   kb,
   thread,
   turn,
+  versions = [],
 }: {
+  versions?: Version[];
   kb: string;
   thread?: string;
   turn: string;
@@ -39,6 +49,7 @@ export function PastButton({
       </button>
       {open && (
         <PastDialog
+          versions={versions}
           kb={kb}
           thread={thread}
           turn={turn}
@@ -52,7 +63,13 @@ export function PastButton({
   );
 }
 
-type Props = { kb: string; thread?: string; turn: string; close: () => void };
+type Props = {
+  versions: Version[];
+  kb: string;
+  thread?: string;
+  turn: string;
+  close: () => void;
+};
 
 type Match = PastPage["items"][number];
 
@@ -67,12 +84,43 @@ function grouped(items: Match[], thread?: string) {
   return batches;
 }
 
-function PastDialog({ kb, thread, turn, close }: Props) {
+const contentNames = {
+  outline: "章节",
+  passage: "正文",
+  scope: "范围说明",
+  table: "表格",
+};
+
+function filters(versions: Version[]) {
+  const labels = new Set<string>();
+  const duplicates = new Set<string>();
+  const choices = versions
+    .filter((v) => v.status === "READY")
+    .map((v) => {
+      const m = displayInfo(v);
+      const label = [m?.publisher, m?.version_label, "v" + v.sequence, names(v)]
+        .filter(Boolean)
+        .join(" · ");
+      if (labels.has(label)) duplicates.add(label);
+      labels.add(label);
+      return { id: v.id, label };
+    });
+  return choices.map(({ id, label }) => ({
+    id,
+    label: duplicates.has(label) ? id + " · " + label : label,
+  }));
+}
+
+function PastDialog({ kb, thread, turn, close, versions }: Props) {
   const modal = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const controller = useRef<AbortController | null>(null);
   const [text, edit] = useState("");
+  const [version, select] = useState("");
+  const files = filters(versions);
+  const unavailable = !!version && !files.some((v) => v.id === version);
+  const canFind = !unavailable && (!!version || !!text.trim());
   const [state, set] = useState<"idle" | "pending" | "error" | PastPage>(
     "idle",
   );
@@ -90,8 +138,13 @@ function PastDialog({ kb, thread, turn, close }: Props) {
     modal.current?.close();
     close();
   }
+  function reset() {
+    controller.current?.abort();
+    set("idle");
+    navigate([]);
+  }
   async function find(history: string[]) {
-    if (!text.trim()) return;
+    if (!canFind) return;
     controller.current?.abort();
     const req = new AbortController();
     controller.current = req;
@@ -100,9 +153,10 @@ function PastDialog({ kb, thread, turn, close }: Props) {
     try {
       const data = await pastQuestions(
         kb,
-        text,
+        text.trim() ? text : "",
         history.at(-1) ?? null,
         req.signal,
+        version || undefined,
       );
       if (!req.signal.aborted) {
         set(data);
@@ -113,9 +167,9 @@ function PastDialog({ kb, thread, turn, close }: Props) {
       if (!req.signal.aborted) set("error");
     }
   }
-  const page = typeof state === "object" ? state : undefined;
+  const page = !unavailable && typeof state === "object" ? state : undefined;
   function renderMatch(x: Match) {
-    const [a, b] = literalRange(x.question, text)!;
+    const [a, b] = literalRange(x.question, text) ?? [0, 0];
     const content = (
       <>
         <small>
@@ -127,6 +181,7 @@ function PastDialog({ kb, thread, turn, close }: Props) {
             minute: "2-digit",
             hour12: false,
           })}
+          {x.evidence_kind && <em>{contentNames[x.evidence_kind]}</em>}
           {x.id === turn ? (
             <em>当前查看</em>
           ) : x.thread_id === thread ? (
@@ -136,11 +191,15 @@ function PastDialog({ kb, thread, turn, close }: Props) {
         </small>
         <strong>
           {x.question.slice(0, a)}
-          <mark>{x.question.slice(a, b)}</mark>
+          {b > a && <mark>{x.question.slice(a, b)}</mark>}
           {x.question.slice(b)}
         </strong>
-        {x.previous && (
-          <span className="rd-past-prior">上一问 · {x.previous}</span>
+        {x.reply_to_question ? (
+          <span className="rd-past-anchor">追问自 · {x.reply_to_question}</span>
+        ) : (
+          x.previous && (
+            <span className="rd-past-prior">上一问 · {x.previous}</span>
+          )
         )}
         <span>
           {x.sources === null
@@ -189,6 +248,32 @@ function PastDialog({ kb, thread, turn, close }: Props) {
             <X size={18} />
           </button>
         </header>
+        {(files.length > 0 || version) && (
+          <label className="rd-past-source">
+            <FileText size={16} aria-hidden="true" />
+            <span>按资料查找</span>
+            <select
+              aria-label="按资料版本查找"
+              value={version}
+              onChange={(e) => {
+                reset();
+                select(e.target.value);
+              }}
+            >
+              <option value="">全部提问</option>
+              {unavailable && (
+                <option value={version} disabled>
+                  该版本已不可用
+                </option>
+              )}
+              {files.map(({ id, label }) => (
+                <option value={id} key={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <form
           role="search"
           onSubmit={(e) => {
@@ -201,25 +286,34 @@ function PastDialog({ kb, thread, turn, close }: Props) {
             <input
               ref={input}
               aria-label="过去问过的内容"
-              placeholder="输入当时问题中的一段话"
+              placeholder={
+                version ? "还记得问过什么？可选填" : "输入当时问题中的一段话"
+              }
               autoComplete="off"
               maxLength={1200}
               value={text}
               onChange={(e) => {
-                controller.current?.abort();
+                reset();
                 edit(e.target.value);
-                set("idle");
-                navigate([]);
               }}
             />
           </label>
-          <button type="submit" disabled={!text.trim() || state === "pending"}>
+          <button type="submit" disabled={!canFind || state === "pending"}>
             搜索
           </button>
         </form>
-        <p className="rd-past-hint">
-          只查本资料库的提问，忽略空格和英文大小写。原回答在新标签页打开。
-        </p>
+        {unavailable ? (
+          <p role="alert">原来的版本已不可用，请重新选择资料。</p>
+        ) : (
+          <p className="rd-past-hint">
+            {version
+              ? "只看含这版正文、章节或表格的回答。可用原问缩小范围。"
+              : files.length
+                ? "按原问查找，忽略空格和英文大小写。只记得文件也可按资料查找。"
+                : "只查本资料库的提问，忽略空格和英文大小写。"}
+            原回答在新标签页打开。
+          </p>
+        )}
         <div
           ref={list}
           tabIndex={-1}
@@ -233,7 +327,7 @@ function PastDialog({ kb, thread, turn, close }: Props) {
               正在查找…
             </p>
           )}
-          {state === "error" && (
+          {!unavailable && state === "error" && (
             <p role="alert">
               暂时无法核对这批记录。
               <button onClick={() => void find(pages)}>重试</button>
@@ -247,7 +341,11 @@ function PastDialog({ kb, thread, turn, close }: Props) {
                   " 页 · 本页 " +
                   page.items.length +
                   " 条，由新到旧"
-                : "没有匹配的提问。试试缩短词组，或核对当前资料库。"}
+                : version
+                  ? text.trim()
+                    ? "这版资料没有匹配的提问。试试清空关键词。"
+                    : "还没有含这版资料内容的回答。"
+                  : "没有匹配的提问。试试缩短词组，或核对当前资料库。"}
             </p>
           )}
           {page &&

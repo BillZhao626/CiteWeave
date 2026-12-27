@@ -1295,7 +1295,13 @@ export default function Reader({
               </Link>
             )}
           </div>
-          <PastButton key={kbId} kb={kbId} thread={thread} turn={turn} />
+          <PastButton
+            key={kbId}
+            kb={kbId}
+            thread={thread}
+            turn={turn}
+            versions={versions}
+          />
           <button
             className="rd-icon rd-mobile-sources"
             aria-label="新建导读"

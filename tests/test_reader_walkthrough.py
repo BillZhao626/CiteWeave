@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from scripts.reader_walkthrough import meeting, proposals, stations, write
+from scripts.reader_walkthrough import editions, meeting, proposals, stations, write
 
 
 def test_walkthrough_uses_original_docx_and_refuses_to_replace_a_directory(tmp_path):
@@ -69,3 +69,29 @@ def test_station_walkthrough_contains_native_numbering_and_no_written_list_prefi
             assert len(numbering.findall(".//{*}num")) == 1
             assert b"numbering.xml" in archive.read("word/_rels/document.xml.rels")
             assert b"/word/numbering.xml" in archive.read("[Content_Types].xml")
+
+
+def test_handbook_has_two_editions_and_a_real_table(tmp_path):
+    target = tmp_path / "history"
+    with pytest.raises(ValueError):
+        write(target, reasons=True, versions=True)
+    write(target, versions=True)
+    with pytest.raises(FileExistsError):
+        write(target, versions=True)
+    assert {f.relative_to(target).as_posix(): f.read_bytes() for f in target.rglob("*.docx")} == editions()
+
+    def document(file):
+        with ZipFile(target / file) as package:
+            assert package.testzip() is None
+            return ElementTree.fromstring(package.read("word/document.xml"))
+
+    first = "".join(document("v1/云岭观测夜手册.docx").itertext())
+    second = "".join(document("v2/云岭观测夜手册.docx").itertext())
+    assert "18 时 30 分到东门" in first and "西门" not in first
+    assert "19 时 15 分到西门" in second and "东门" not in second
+    table = document("值班器材表.docx").findall(".//{*}tr")
+    assert [["".join(cell.itertext()) for cell in row.findall("./{*}tc")] for row in table] == [
+        ["观测台", "备用电池", "脚架"],
+        ["南台", "0", "2"],
+        ["北台", "6", "3"],
+    ]

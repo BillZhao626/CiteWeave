@@ -10925,6 +10925,18 @@
           "more": {
             "type": "boolean",
             "title": "More"
+          },
+          "evidence_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Version"
           }
         },
         "additionalProperties": false,
@@ -10942,7 +10954,6 @@
           "text": {
             "type": "string",
             "maxLength": 1200,
-            "minLength": 1,
             "title": "Text"
           },
           "before": {
@@ -10956,6 +10967,18 @@
               }
             ],
             "title": "Before"
+          },
+          "evidence_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Version"
           }
         },
         "additionalProperties": false,
@@ -11014,6 +11037,34 @@
           "repeated_display": {
             "type": "boolean",
             "title": "Repeated Display"
+          },
+          "evidence_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "passage",
+                  "outline",
+                  "table",
+                  "scope"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Kind"
+          },
+          "reply_to_question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To Question"
           }
         },
         "additionalProperties": false,

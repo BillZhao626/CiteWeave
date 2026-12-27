@@ -124,20 +124,35 @@ export async function pastQuestions(
   text: string,
   before: string | null,
   signal: AbortSignal,
+  evidenceVersion?: string,
 ) {
+  if (!text.trim() && !(evidenceVersion && !text))
+    throw new Error("question_fragment_required");
   const data = unwrap(
     await api.POST("/v1/knowledge-bases/{kb_id}/readings/search", {
       params: { path: { kb_id } },
-      body: { text, before },
+      body: evidenceVersion
+        ? { text, before, evidence_version: evidenceVersion }
+        : { text, before },
       signal,
     }),
   );
   if (
     data.kb_id !== kb_id ||
     data.before !== before ||
+    (data.evidence_version ?? undefined) !== evidenceVersion ||
     (data.more && !data.items.length) ||
     new Set(data.items.map((x) => x.id)).size !== data.items.length ||
-    data.items.some((x) => x.id === before || !literalRange(x.question, text))
+    data.items.some(
+      (x) =>
+        x.id === before ||
+        (text && !literalRange(x.question, text)) ||
+        (evidenceVersion
+          ? !["outline", "passage", "scope", "table"].includes(
+              x.evidence_kind ?? "",
+            ) || x.sources?.length === 0
+          : x.evidence_kind || x.reply_to_question),
+    )
   ) {
     throw new Error("reading_identity_invalid");
   }

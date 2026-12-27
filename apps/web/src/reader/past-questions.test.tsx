@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { PastButton } from "./past-questions";
-import { literalRange, pastQuestions } from "./service";
+import { literalRange, pastQuestions, type Version } from "./service";
 
 const post = vi.hoisted(() => vi.fn());
 vi.mock("../api", async (actual) => ({
@@ -172,4 +172,131 @@ it("keeps separate links to repeated replies and never folds an active thread", 
   const modal = screen.getByRole("dialog");
   fireEvent(modal, new Event("cancel"));
   expect(document.activeElement?.getAttribute("aria-label")).toBe("搜索提问");
+});
+
+const books = ["edition-1", "other", "edition-2", "unfinished"].map(
+  (id, i) =>
+    ({
+      id,
+      filename: "studio.docx",
+      status: i === 3 ? "PENDING" : "READY",
+      sequence: i === 2 ? 2 : 1,
+      source_metadata: { publisher: "City workshop", version_label: "D-14" },
+    }) as Version,
+);
+function panel(versions = books) {
+  return (
+    <MemoryRouter>
+      <PastButton kb="library" turn="current" versions={versions} />
+    </MemoryRouter>
+  );
+}
+function byFile() {
+  const view = render(panel());
+  fireEvent.click(screen.getByRole("button", { name: "搜索提问" }));
+  const select = screen.getByLabelText("按资料版本查找");
+  const search = screen.getByRole("button", { name: "搜索" });
+  expect(search.hasAttribute("disabled")).toBe(true);
+  fireEvent.change(select, { target: { value: "edition-1" } });
+  return { ...view, select, search };
+}
+const scoped = {
+  ...payload,
+  evidence_version: "edition-1",
+  items: [
+    { ...sample, evidence_kind: "passage", reply_to_question: "有几种工坊？" },
+  ],
+};
+it("finds an earlier source without a keyword and shows the question it replied to", async () => {
+  post
+    .mockResolvedValueOnce(response({ ...scoped, more: true }))
+    .mockResolvedValueOnce(
+      response({
+        ...scoped,
+        before: "first",
+        items: [],
+      }),
+    );
+  const { select, search } = byFile();
+  const labels = within(select)
+    .getAllByRole("option")
+    .map((x) => x.textContent);
+  expect(new Set(labels).size).toBe(4);
+  expect(labels[1]).toContain("edition-1");
+  expect(labels[3]).toContain("City workshop · D-14 · v2");
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.click(search);
+  const a = await screen.findByRole("link");
+  expect(a.querySelector("mark")).toBeNull();
+  expect(a.textContent).toContain("正文");
+  expect(a.textContent).toContain("追问自 · 有几种工坊？");
+  expect(a.textContent).not.toContain(sample.previous);
+  expect(post.mock.calls[0][1].body).toEqual({
+    text: "",
+    before: null,
+    evidence_version: "edition-1",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+  await screen.findByText(/还没有含这版/);
+  expect(post.mock.calls[1][1].body).toEqual({
+    text: "",
+    before: "first",
+    evidence_version: "edition-1",
+  });
+});
+it("combines a literal with exactly one version and never broadens a missing filter", async () => {
+  post.mockResolvedValueOnce(response(scoped));
+  const { select, search, rerender } = byFile();
+  ask(screen.getByLabelText("过去问过的内容"));
+  expect(
+    (await screen.findByRole("link")).querySelector("mark")?.textContent,
+  ).toBe("3 D");
+  expect(post.mock.calls[0][1].body).toEqual({
+    text: term,
+    before: null,
+    evidence_version: "edition-1",
+  });
+  rerender(panel(books.slice(1)));
+  expect(screen.getByRole("alert").textContent).toContain("重新选择");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(search.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(search);
+  expect(post).toHaveBeenCalledTimes(1);
+  fireEvent.change(select, { target: { value: "edition-2" } });
+  expect(search.hasAttribute("disabled")).toBe(false);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
+});
+it("discards a late reply on a file change, even with the same question", async () => {
+  let done!: (r: unknown) => void;
+  post.mockImplementationOnce(
+    () =>
+      new Promise((r) => {
+        done = r;
+      }),
+  );
+  const { select, search } = byFile();
+  fireEvent.click(search);
+  fireEvent.change(select, { target: { value: "edition-2" } });
+  expect(post.mock.calls[0][1].signal.aborted).toBe(true);
+  done(response(scoped));
+  await waitFor(() => expect(screen.queryByRole("link")).toBeNull());
+});
+it.each([
+  payload,
+  { ...scoped, evidence_version: "other" },
+  { ...scoped, items: [sample] },
+  { ...scoped, items: [{ ...sample, evidence_kind: "byline" }] },
+  { ...scoped, items: [{ ...scoped.items[0], sources: [] }] },
+])("fails closed for a mismatched source lookup", async (data) => {
+  post.mockResolvedValueOnce(response(data));
+  await expect(
+    pastQuestions(
+      "library",
+      "",
+      null,
+      new AbortController().signal,
+      "edition-1",
+    ),
+  ).rejects.toThrow("reading_identity_invalid");
 });

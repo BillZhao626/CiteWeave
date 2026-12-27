@@ -1712,6 +1712,103 @@ def test_find_earlier_questions_and_keep_the_current_head(workspace, monkeypatch
         assert read_count(ws) == n + 1
 
 
+def test_source_history_pages_the_content_version_and_distinguishes_reply_from_head(workspace, monkeypatch):
+    from uuid import UUID
+
+    from citeweave.briefing import history
+
+    ws, kb, url, first, second = workspace  # Two city files share the same name.
+    monkeypatch.setattr(settings(), "reading_linked_followups_enabled", True)
+    monkeypatch.setattr(settings(), "reading_explicit_replies_enabled", True)
+    monkeypatch.setattr(history, "PAGE", 1)
+    route = url + "/search"
+    by_file = {"text": "", "evidence_version": second}
+
+    with client(ws) as c:
+        body = {"question": "哪些已经明确，哪些还在讨论？", "version_ids": [first, second]}
+        start = submit(c, url, body).json()["reading"]
+        away = submit(
+            c,
+            url,
+            dict(
+                question="查找“passes”", version_ids=[first], thread_id=start["id"], expected_head=start["id"]
+            ),
+        ).json()["reading"]
+        label = next(
+            p["continuation"][0] for p in start["documents"][1]["points"] if p["category"] == "decision"
+        )
+        question = label + " 的原文呢？"
+        saved = submit(
+            c,
+            url,
+            {
+                **body,
+                "thread_id": start["id"],
+                "expected_head": away["id"],
+                "reply_to": start["id"],
+                "question": question,
+            },
+        ).json()
+        hit = saved["reading"]["id"]
+        n = read_count(ws)
+        raw = c.post(route, json=by_file)
+        assert raw.status_code == 200 and raw.headers["cache-control"] == "no-store"
+        page = raw.json()
+        assert page["evidence_version"] == second and page["more"]
+        (item,) = page["items"]
+        assert item["id"] == hit and item["question"] == question
+        assert item["previous"] == away["request"]["question"]
+        assert item["reply_to_question"] == body["question"] and item["evidence_kind"] == "passage"
+        assert not {"claims", "references", "excerpts", "version_ids"} & item.keys()
+        assert c.get(url + "/" + hit).json() == saved
+        # Do not cross-match first's presence in the request with second's evidence.
+        assert (
+            c.post(route, json={"text": "", "evidence_version": first}).json()["items"][0]["id"] == away["id"]
+        )
+        assert c.post(route, json={**by_file, "text": label.lower()}).json()["items"] == [item]
+        assert not c.post(route, json={**by_file, "text": "zzz%_"}).json()["items"]
+        assert c.post(route, json={**by_file, "before": away["id"]}).status_code == 409
+        assert c.post(route, json={**by_file, "before": hit, "text": "unrelated"}).status_code == 409
+        assert c.post(route, json={**by_file, "evidence_version": str(uuid4())}).status_code == 404
+        other, _ = catalog.create_kb(
+            ws, schemas.KnowledgeBaseCreate(name="Different library"), "other-reading"
+        )
+        assert c.post(route.replace(str(kb), str(other.id)), json=by_file).status_code == 404
+        with client(uuid4()) as outsider:
+            assert outsider.post(route, json=by_file).status_code in (403, 404)
+        for bad in [
+            {"text": ""},
+            {"text": " "},
+            {**by_file, "text": "\x00"},
+            {**by_file, "text": "x" * 1201},
+            {**by_file, "evidence_version": "$payload"},
+        ]:
+            assert c.post(route, json=bad).status_code == 422
+        plain = c.post(route, json={"text": question}).json()
+        assert "evidence_version" not in plain and plain["items"][0]["id"] == hit
+        assert not {"reply_to_question", "evidence_kind"} & plain["items"][0].keys()
+        assert read_count(ws) == n
+        # A later write and an unrelated intervening turn cannot shift the next page.
+        assert submit(c, url, body).status_code == 200
+        older = c.post(route, json={**by_file, "before": hit}).json()
+        assert older["items"][0]["id"] == start["id"] and read_count(ws) == n + 1
+
+    with transaction() as db:
+        for entity, uid, attr, value, status in [
+            (VersionRow, second, "status", "FAILED", 404),
+            (ReadingTurnRow, start["id"], "digest", "0" * 64, 409),
+        ]:
+            change = db.begin_nested()
+            setattr(db.get(entity, UUID(uid)), attr, value)
+            db.flush()
+            with pytest.raises(HTTPException) as exc:
+                history.search_questions(
+                    db, ws, kb, history.PastQuery(text=question, evidence_version=UUID(second))
+                )
+            assert exc.value.status_code == status
+            change.rollback()
+
+
 def test_past_question_checks_the_predecessor_and_hides_unavailable_metadata(workspace):
     from uuid import UUID
 

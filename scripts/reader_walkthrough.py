@@ -6,7 +6,9 @@ Run in the installed project, with a new directory as the only argument.
 
 from argparse import ArgumentParser
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
 from citeweave.briefing.examples import Numbered, _doc
 
@@ -125,11 +127,66 @@ def stations() -> dict[str, bytes]:
     }
 
 
-def write(folder: Path, *, conditions: bool = False, reasons: bool = False) -> None:
-    if conditions and reasons:
+def _inventory() -> bytes:
+    rows = [("观测台", "备用电池", "脚架"), ("南台", "0", "2"), ("北台", "6", "3")]
+    table = (
+        "<w:tbl>"
+        + "".join(
+            "<w:tr>"
+            + "".join(f"<w:tc><w:p><w:r><w:t>{item}</w:t></w:r></w:p></w:tc>" for item in row)
+            + "</w:tr>"
+            for row in rows
+        )
+        + "</w:tbl>"
+    )
+    # Use the same deterministic package as the other examples. Only the
+    # fixed example above is inserted, before the final section properties.
+    original = _doc("观测台值班器材表", "截至领用前的剩余件数。", [])
+    output = BytesIO()
+    with ZipFile(BytesIO(original)) as doc, ZipFile(output, "w") as new:
+        for entry in doc.infolist():
+            data = doc.read(entry)
+            if entry.filename == "word/document.xml":
+                body, marker, rest = data.partition(b"<w:sectPr")
+                if not marker:
+                    raise ValueError("missing example section")
+                data = body + table.encode() + marker + rest
+            new.writestr(entry, data)
+    return output.getvalue()
+
+
+def editions() -> dict[str, bytes]:
+    def manual(intro: str, meeting_time: str, gate: str) -> bytes:
+        return _doc(
+            "云岭观测夜手册",
+            intro,
+            [
+                ("集合地点与时间", [f"参加者须在 {meeting_time}到{gate}集合。迟到者请先联系领队。"]),
+                ("携带物品", ["参加者自带水和保暖衣物。望远镜由值班员统一发放。"]),
+                ("返程安排", ["结束后按小组清点人数，乘校车返回。"]),
+            ],
+        )
+
+    return {
+        "v1/云岭观测夜手册.docx": manual(
+            "天文社的秋季夜间观测对新成员开放。遇雨取消活动。", "18 时 30 分", "东门"
+        ),
+        "v2/云岭观测夜手册.docx": manual(
+            "因施工围挡调整秋季夜间观测安排。遇雨取消活动。", "19 时 15 分", "西门"
+        ),
+        "值班器材表.docx": _inventory(),
+    }
+
+
+def write(folder: Path, *, conditions: bool = False, reasons: bool = False, versions: bool = False) -> None:
+    if sum((conditions, reasons, versions)) > 1:
         raise ValueError("choose a single walkthrough")
-    files = stations() if reasons else meeting() if conditions else proposals()
+    files = editions() if versions else stations() if reasons else meeting() if conditions else proposals()
     folder.mkdir()
+    if versions:
+        print("本示例的场景与数据均为虚构。请把 v2 作为 v1 的新版本上传。")
+        (folder / "v1").mkdir()
+        (folder / "v2").mkdir()
     for filename, data in files.items():
         with (folder / filename).open("xb") as stream:
             stream.write(data)
@@ -146,8 +203,9 @@ if __name__ == "__main__":
         help="生成一份有例外条件的美术馆会议草案。默认生成三份终端测试提案。",
     )
     demo.add_argument("--reasons", action="store_true", help="生成两份带原生编号清单的客运站提案。")
+    demo.add_argument("--versions", action="store_true", help="生成两版同名手册和一张器材表。")
     args = parser.parse_args()
     try:
-        write(args.directory, conditions=args.conditions, reasons=args.reasons)
+        write(args.directory, conditions=args.conditions, reasons=args.reasons, versions=args.versions)
     except FileExistsError:
         parser.error("指定位置已经存在。请换一个空闲目录名。")

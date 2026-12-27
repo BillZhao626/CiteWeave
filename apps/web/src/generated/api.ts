@@ -3874,6 +3874,8 @@ export interface components {
             items: components["schemas"]["PastQuestion"][];
             /** More */
             more: boolean;
+            /** Evidence Version */
+            evidence_version?: string | null;
         };
         /** PastQuery */
         PastQuery: {
@@ -3881,6 +3883,8 @@ export interface components {
             text: string;
             /** Before */
             before?: string | null;
+            /** Evidence Version */
+            evidence_version?: string | null;
         };
         /** PastQuestion */
         PastQuestion: {
@@ -3907,6 +3911,10 @@ export interface components {
             sources: string[] | null;
             /** Repeated Display */
             repeated_display: boolean;
+            /** Evidence Kind */
+            evidence_kind?: ("passage" | "outline" | "table" | "scope") | null;
+            /** Reply To Question */
+            reply_to_question?: string | null;
         };
         /** PhaseView */
         PhaseView: {

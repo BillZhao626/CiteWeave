@@ -1,0 +1,5 @@
+# Use with the section reader. Reopening a saved answer always uses its own revision.
+services:
+  api:
+    environment:
+      CW_READING_QUESTION_GUIDES_ENABLED: "true"

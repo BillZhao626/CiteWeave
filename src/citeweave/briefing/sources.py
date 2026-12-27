@@ -11,7 +11,7 @@ import json
 import re
 from collections import OrderedDict
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from threading import Lock
 from typing import Any
@@ -50,6 +50,7 @@ from .contract import (
 from .grid_native import simple_word_tables, visible_cells, word_cell
 from .layout import page_titles
 from .numbering import Number, paragraph_numbers, word_body
+from .paragraphs import Series, complete_runs
 from .word_scope import WordOutline
 
 _MAX_TOTAL_BYTES = 128 * 1024 * 1024
@@ -87,6 +88,21 @@ class Document:
     source: ReadSource
     units: tuple[Unit, ...]
     word_outline: WordOutline | None = None
+    # Base projections still hide every fragmented unit. The guide explicitly
+    # opens complete groups and must reference all of their members.
+    runs: Series = ()
+
+    def with_paragraphs(self) -> Document:
+        if not self.runs:
+            return self
+        units = list(self.units)
+        for first, pieces in self.runs:
+            for pos, text in enumerate(pieces, first):
+                u = units[pos]
+                require(not (u.eligible or u.text or u.table or u.level))
+                units[pos] = replace(u, text=text, eligible=True, boundary=False)
+        count = sum(u.eligible and bool(u.text.strip()) for u in units)
+        return replace(self, source=self.source.model_copy(update={"considered": count}), units=tuple(units))
 
     def heading(self, u: Unit) -> str:
         if u.section is None:
@@ -389,6 +405,7 @@ class ProjectionCache:
             + 4 * (len(u.text) + len(u.block_id) + len(u.location))
             for u in doc.units
         )
+        cost += sum(128 + sum(96 + 4 * len(s) for s in parts) for _, parts in doc.runs)
         if view := doc.word_outline:
             cost += 2048 + len(view.levels) + 4 * len(view.main_part)
         if cost > self.capacity or self.limit <= 0:
@@ -568,7 +585,30 @@ def _assemble(
         )
     if info:
         require(set(info["canonical_blocks"]) == {u.block_id for u in units})
-    return _document(binding, units, len(info.get("native_coverage", ())), outlines[0] if outlines else None)
+    doc = _document(binding, units, len(info.get("native_coverage", ())), outlines[0] if outlines else None)
+    if (
+        info
+        and src.format == "DOCX"
+        and src.kind == "UNCLASSIFIED"
+        and any(h["native_locator"].get("segmented") for h in info["native_locators"].values())
+    ):
+        doc = replace(doc, runs=complete_runs(blocks, info["native_locators"]))
+    return doc
+
+
+def grouped_headers(db: Session, binding: Binding, doc: Document):
+    from .grouped_tables import header_tables
+
+    require(
+        doc.source.source_sha256 == binding.source.source_sha256
+        and doc.source.version_id == binding.source.version_id
+    )
+    info = _root(db, binding)
+    if not info or binding.source.format != "DOCX" or not native_source(binding.profile):
+        return ()
+    raw = LocalBlobStore(settings().blob_root).get(binding.source.source_sha256)
+    body = word_body(raw, info["native_metadata"]["parsed_part_hashes"])
+    return header_tables(body, info["native_locators"], doc)
 
 
 def _chunks(db: Session, version: UUID, selected: list[Unit]) -> dict[str, tuple[UUID, ...]]:
@@ -594,6 +634,13 @@ def references(
         selected = [doc.units[pos] for version, pos in wanted if version == v]
         if not selected:
             continue
+        if doc.runs:
+            positions = {u.pos for u in selected}
+            for start, pieces in doc.runs:
+                members = set(range(start, start + len(pieces)))
+                require(
+                    not positions.intersection(members) or members <= positions, "reading_partial_paragraph"
+                )
         ids = _chunks(db, v, selected)
         for u in selected:
             require(u.eligible and u.text.strip() and ids.get(u.block_id), "reading_membership_invalid")

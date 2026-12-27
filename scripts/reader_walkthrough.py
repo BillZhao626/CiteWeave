@@ -194,6 +194,26 @@ def counters() -> dict[str, bytes]:
     }
 
 
+def field_test() -> dict[str, bytes]:
+    """A local test report with a deliberately limited comparison."""
+    return {
+        "山谷步道 · 语音回传试验.docx": _doc(
+            "两种语音回传设置的试验记录",
+            "本研究比较 Pine 和 Reed 在步道上的语音回传延迟。为此，两台终端采用相同的发射功率。",
+            [
+                ("测试安排", ("Pine 和 Reed 是两种设置的代号。试验共走了三趟。",)),
+                (
+                    "研究结果 · 白天的开阔路段",
+                    (
+                        "在无雨且没有其他业务的开阔路段，Pine 的中位延迟低于 Reed，"
+                        "分别为 180 毫秒和 230 毫秒。隧道和夜间没有测量，不能据此判断哪一种在全程更快。",
+                    ),
+                ),
+            ],
+        )
+    }
+
+
 def write(
     folder: Path,
     *,
@@ -201,6 +221,7 @@ def write(
     reasons: bool = False,
     versions: bool = False,
     scope: bool = False,
+    study: bool = False,
 ) -> None:
     selected = [
         factory
@@ -209,6 +230,7 @@ def write(
             (reasons, stations),
             (conditions, meeting),
             (scope, counters),
+            (study, field_test),
         )
         if enabled
     ]
@@ -238,6 +260,7 @@ if __name__ == "__main__":
     demo.add_argument("--reasons", action="store_true", help="生成两份带原生编号清单的客运站提案。")
     demo.add_argument("--versions", action="store_true", help="生成两版同名手册和一张器材表。")
     demo.add_argument("--scope", action="store_true", help="生成两份图书节提案，比较原因和时间。")
+    demo.add_argument("--study", action="store_true", help="生成带场景限制的语音回传试验记录。")
     args = parser.parse_args()
     try:
         write(
@@ -246,6 +269,7 @@ if __name__ == "__main__":
             reasons=args.reasons,
             versions=args.versions,
             scope=args.scope,
+            study=args.study,
         )
     except FileExistsError:
         parser.error("指定位置已经存在。请换一个空闲目录名。")

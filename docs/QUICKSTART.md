@@ -11,7 +11,7 @@
 新工作目录可用下面的命令取回评审分支。若本机已有项目，请保留原工作树、分支、配置、数据库和原文，先确认正在评审的提交。升级前请阅读[迁移和历史兼容范围](ARCHITECTURE.md#本机导读的证据与历史)。
 
 ```powershell
-git clone --single-branch --branch codex/v03-reader-context-20261227 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-meeting-walkthrough-20261228 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 ```
 
@@ -47,7 +47,7 @@ uv run --frozen python scripts/check_contracts.py
 uv run --frozen python scripts/smoke_release.py
 ```
 
-脚本使用现有 Dockerfile/Compose、新建临时项目和卷、随机临时凭据及内部网络；验证 PostgreSQL/Redis/Qdrant、迁移、API readiness、静态应用/PDF.js/原创手册和空队列 worker。再复用镜像切到 CPU 会议模式，核对认证、三套示例文件哈希、预览无写入、生成关闭和入库专用队列。它不读取本机 `.env`，不提交摄取或生成任务，不连接模型／提供商；结束后仅清理自身的隔离资源。首次镜像构建或拉取可能需要网络。
+脚本使用现有 Dockerfile/Compose、新建临时项目和卷、随机临时凭据及内部网络；验证 PostgreSQL/Redis/Qdrant、迁移、API readiness、静态应用/PDF.js/原创手册和空队列 worker。再复用镜像切到 CPU 会议模式，核对认证、五套示例文件哈希、预览无写入、生成关闭和入库专用队列。它不读取本机 `.env`，不提交摄取或生成任务，不连接模型／提供商；结束后仅清理自身的隔离资源。首次镜像构建或拉取可能需要网络。
 
 只检查 Compose 语法而不启动服务：
 
@@ -56,6 +56,26 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 ```
 
 `.env.example` 是占位符与安全默认值，不是部署凭据。不要运行会输出完整解析配置的命令分享凭据。
+
+## 从空库试读会议和提案
+
+在满足[Windows 本地运行条件](#在-windows-上用-cpu-读自己的文件)的仓库根目录，选择这一组启动参数即可试读风港无线。首次安装执行前两条。已有同一套 CPU 依赖和模型文件可直接用第三条。复用自己信任的缓存时，在每条命令上加相同的 `-ModelCache` 路径。先停止同端口上的其他工作台。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -GuidedReview -Action Plan
+.\scripts\m1.ps1 -ReaderCpu -GuidedReview -Setup
+# 再次使用已有安装
+.\scripts\m1.ps1 -ReaderCpu -GuidedReview
+```
+
+在[首页](http://127.0.0.1:18080/)登录。看到「告警该重发几次？」后，按[六个问题的试读步骤](LOCAL_READER.md#从本次会议追问到上一次)操作。只有「我的资料」和早期示例时，核对是否启动了新版本 API 和网页、是否用了上面的开关。预览后可以取消。确认后资料会写入本机，已有相同版本可以复用。看不到「试读下一问」时也可以手动选择文件和输入问题。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -GuidedReview -Action Status
+.\scripts\m1.ps1 -ReaderCpu -GuidedReview -Action Stop
+```
+
+开关默认关闭，组合启用会议与提案、历史引用、条件核查、章节与问题导读。不会启用生成、人工版式或本地译注。关闭时保留当前可读旧记录的程序，用原来的启动组合重新启动。已有新格式记录的库不能直接切换到无法识别其版本的旧程序。[字段和回退](adr/0372-guided-review.md)
 
 ## 在 Windows 上用 CPU 读自己的文件
 
@@ -138,6 +158,20 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 切换模式前先等任务结束，用当前模式的停止命令关闭服务。两种模式共用数据与端口，不要并行启动。切回完整工作台前按下节安装需要的完整模型。CPU 导读会保留已提交的阅读记录，关闭生成问答、Agent 和新评测执行。已排队的评测需由完整模式的工作进程处理。
 
 在 Windows 上已核对固定 CPU wheel、最小模型文件集、真实入库、六轮跨文件试读、五轮日常纪要回查、失败恢复和 Compose 配置。该试验复用了同版本的其他依赖。首次从空机联网安装全部依赖和在其他硬件上的耗时仍待验证。参见[实现边界](adr/0316-cpu-document-reader.md)。
+
+## 可选的章节选读
+
+使用[步道试验的虚构报告](LOCAL_READER.md#试验报告里的结论能用在哪些场景)，可以先核查两种设置的测量差异，再沿用上一答确认适用条件。按上面的 Windows CPU 准备步骤操作，启动与停止都使用同一组参数。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -CheckReasonScope -ReviewEvidence -SectionGuides -Action Plan
+.\scripts\m1.ps1 -ReaderCpu -CheckReasonScope -ReviewEvidence -SectionGuides -Setup
+.\scripts\m1.ps1 -ReaderCpu -CheckReasonScope -ReviewEvidence -SectionGuides -Action Stop
+```
+
+演示时在第二条与第三条命令之间使用工作台。已有环境按上文正常启动流程，不用重复安装。章节选读默认关闭。它使用可核查的 DOCX 原段，不改变文件的登记身份，不联网生成总结。升级和回退时保留能读取新记录的前后端，见 [兼容范围](adr/0369-evidence-sections.md#取舍与恢复)。
+
+如需试用[按问题选择原文](adr/0370-question-evidence.md)，把三条命令中的 `-SectionGuides` 一致替换成 `-QuestionGuides`。它包含章节选读。此选项默认关闭。试验范围包括有原文对照和限制条件的报告、可逐项对应的会议记录及部分有两层表头的数值比较。请核对具体条件。文件格式或主题不匹配时仍可能只显示原段或要求补充信息。换回旧策略时，先用原参数停止，再去掉新开关启动同一版程序，避免旧程序误读新记录。
 
 ## 完整工作台的 Windows 环境
 

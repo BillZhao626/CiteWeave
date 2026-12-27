@@ -51,7 +51,7 @@ import {
   reopenTags,
   type ReadingTag,
 } from "./reading-headings";
-import { firstPair, trials } from "./examples";
+import { firstPair, practiceStep, trials } from "./examples";
 import { PastButton } from "./past-questions";
 import {
   ChosenProposal,
@@ -978,6 +978,9 @@ export default function Reader({
     preserved.length > 0 && matchesGroup(preserved, savedTags);
   const nav = useLocation();
   const initial = !turn ? firstPair(nav.state, kbId) : null;
+  const tour = features.data?.reading_scoped_guides
+    ? practiceStep(nav.state, kbId, turn)
+    : null;
   const [manual, change] = useState<{
     turn: string;
     ids: string[];
@@ -1002,7 +1005,9 @@ export default function Reader({
   const invalidPair =
     !turn &&
     manual?.trial &&
-    !manual.ids.every((id) => versions.some((v) => v.id === id));
+    !(manual.order ?? manual.ids).every((id) =>
+      versions.some((v) => v.id === id),
+    );
   const scope =
     manual && manual.turn === turn
       ? invalidPair
@@ -1010,12 +1015,18 @@ export default function Reader({
         : manual.ids
       : (result?.reading.request.version_ids ??
         (turn ? [] : versions.length === 1 ? [versions[0].id] : []));
-  function jump(id: string) {
+  function jump(
+    id: string,
+    practice?: ReturnType<NonNullable<typeof tour>["after"]>,
+  ) {
     prepare(undefined);
     link(null);
     inspect(null);
     change(null);
-    setParams(id ? { ask: "read", reading: id } : { ask: "read" });
+    setParams(
+      id ? { ask: "read", reading: id } : { ask: "read" },
+      practice ? { state: practice } : undefined,
+    );
     toggle(false);
     setRecovered("");
     edit("");
@@ -1047,7 +1058,7 @@ export default function Reader({
           ? { ...current, thread: b.thread_id }
           : current,
       );
-      jump(b.id);
+      jump(b.id, tour?.after(b.id, b.request.version_ids, b.request.question));
       setRecovered(restored ? b.id : "");
       void cache.invalidateQueries({ queryKey: recentKey(kbId) });
     },
@@ -1413,6 +1424,40 @@ export default function Reader({
             busy={busy}
           />
         )}
+        {tour?.item &&
+          result &&
+          !blocked &&
+          !stale &&
+          !busy &&
+          !problem &&
+          !replying &&
+          !pick &&
+          !draft &&
+          !docs.isError &&
+          !trail.isError &&
+          manual?.turn !== turn &&
+          !preserved.length &&
+          tour.order.every((id) => versions.some((v) => v.id === id)) && (
+            <div className="rd-practice">
+              <span>试读下一问</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (locked.current || !tour.item) return;
+                  change({ turn, ids: tour.ids, order: tour.order });
+                  edit(tour.item.question);
+                  input.current?.focus();
+                }}
+              >
+                <span>
+                  {tour.item.scope} · {tour.item.question}
+                </span>
+                <span>
+                  填入问题 <CornerDownRight size={14} aria-hidden="true" />
+                </span>
+              </button>
+            </div>
+          )}
         <section
           ref={focus}
           className="rd-scroll"

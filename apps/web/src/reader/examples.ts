@@ -26,6 +26,24 @@ export const trials = {
     intro: "下一步核对分组，先选第 18 次报告 · 问题可编辑",
     question: "这次会议主要定了什么？还有什么没定？",
   },
+  reports: {
+    size: 2,
+    name: "风港无线 · 报告试读",
+    blurb: "虚构的园区无线工作组两次例会草案。",
+    key: "reading-original-reports-1",
+    title: "告警回传，会上定了什么？",
+    intro: "先读第 8 次报告 · 追问时可加选第 7 次",
+    question: "这次会议主要讨论了哪些告警回传问题？",
+  },
+  positions: {
+    size: 2,
+    name: "风港无线 · 提案试读",
+    blurb: "虚构的园区试验中两家不同的意见。",
+    key: "reading-original-positions-1",
+    title: "两方意见，依据在哪里？",
+    intro: "先比较两家 · 再选一家追问原因",
+    question: "两家对告警重传的建议有什么不同？",
+  },
   forum: {
     size: 3,
     name: "夜读提案 · 试读",
@@ -76,7 +94,79 @@ export function firstPair(state: unknown, kb: string) {
     !ids.every((id): id is string => typeof id === "string" && !!id)
   )
     return null;
-  return { turn: "", ids, order: ids, trial: true, collection };
+  return {
+    turn: "",
+    ids: collection === "reports" ? ids.slice(0, 1) : ids,
+    order: ids,
+    trial: true,
+    collection,
+  };
+}
+
+// The walkthrough is an optional prompt sheet. IDs come from the ordinary
+// upload flow. Only a reader's explicit submission can create a new turn.
+const practice = {
+  reports: [
+    {
+      select: [0],
+      scope: "保留本次草案",
+      question: "短的 ACK 怎么处理，定了吗？",
+    },
+    {
+      select: [0, 1],
+      scope: "加选上次草案",
+      question: "上次也提过这个问题吗？",
+    },
+  ],
+  positions: [
+    { select: [0], scope: "只选第一家", question: "第一家为什么这么建议？" },
+    { select: [0, 1], scope: "选回两家", question: "这些建议已经被采纳了吗？" },
+  ],
+} as const;
+
+// Keep optional navigation hints in this browser history entry only. No
+// example marker, role, step number or suggested answer goes to the reader.
+export function practiceStep(state: unknown, kb: string, turn: string) {
+  const start = firstPair(state, kb);
+  if (!start || typeof state !== "object" || !state) return null;
+  const { collection, order } = start;
+  if (collection !== "reports" && collection !== "positions") return null;
+  const at = "practiceIndex" in state ? state.practiceIndex : 0;
+  if (at !== 0 && at !== 1 && at !== 2) return null;
+  if (
+    at === 0
+      ? !!turn
+      : !turn || !("practiceTurn" in state) || state.practiceTurn !== turn
+  )
+    return null;
+  const steps = practice[collection];
+  const item = at === 0 ? null : steps[at - 1];
+  const ids = item ? item.select.map((i) => order[i]) : start.ids;
+  return {
+    item,
+    ids,
+    order,
+    // A changed question leaves the practice flow, even on the same files.
+    // This compares the saved request with the editable suggestion only in the UI.
+    after(id: string, submitted: string[], question: string) {
+      if (
+        !id ||
+        id === turn ||
+        at === steps.length ||
+        question !== (item?.question ?? trials[collection].question) ||
+        ids.length !== submitted.length ||
+        !ids.every((v, i) => submitted[i] === v)
+      )
+        return undefined;
+      return {
+        exampleKb: kb,
+        exampleSet: collection,
+        exampleIds: order,
+        practiceIndex: at + 1,
+        practiceTurn: id,
+      };
+    },
+  };
 }
 
 export async function exampleFiles(

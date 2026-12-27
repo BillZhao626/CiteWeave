@@ -1,3 +1,4 @@
+import { SectionGuide, DraftNotice } from "./section-guide";
 import { ConditionView } from "./condition-view";
 import { SourceProof } from "./source-proof-view";
 import { annotationSides } from "./source-proof";
@@ -392,6 +393,7 @@ export function Answer({
   const axis = b.claims[0]?.axis;
   const compared = !!b.compared?.length;
   const proceedings = q.target === "proceedings";
+  const guided = q.target === "section-guide-v1";
   const submissions = q.target === "submissions";
   const rationale = q.target === "rationale";
   const agenda = q.target === "agenda";
@@ -516,12 +518,14 @@ export function Answer({
               <button className="rd-trace" onClick={() => jump(q.turn_id!)}>
                 {q.origin === "returned"
                   ? "已回到"
-                  : matrix
-                    ? "沿用所选行"
-                    : b.schedule
-                      ? "承接上问"
-                      : "沿用主题"}{" "}
-                · {matrix ? gridTopic : q.topic}
+                  : guided && !q.topic
+                    ? "承接上问"
+                    : matrix
+                      ? "沿用所选行"
+                      : b.schedule
+                        ? "承接上问"
+                        : "沿用主题"}{" "}
+                {(matrix || q.topic) && <>· {matrix ? gridTopic : q.topic}</>}
                 <ArrowUpRight size={12} />
               </button>
             )}
@@ -586,7 +590,10 @@ export function Answer({
         </div>
       )}
       {q.target === "adoption" && <p className="rd-limit">{b.guidance}</p>}
-      {rationale ? (
+      <DraftNotice result={result} show={setTarget} />
+      {guided ? (
+        <SectionGuide result={result} show={setTarget} expanded={expanded} />
+      ) : rationale ? (
         <RationaleView result={result} show={setTarget} />
       ) : submissions ? (
         <Submissions
@@ -667,6 +674,7 @@ export function Answer({
       )}
       {linked && <RelatedPassages result={result} show={setTarget} />}
       {!merged &&
+        !guided &&
         !agenda &&
         !submissions &&
         !rationale &&
@@ -838,7 +846,7 @@ export function Answer({
           subject="署名方的译注"
         />
       )}
-      {!proceedings && q.target !== "adoption" && (
+      {!guided && !proceedings && q.target !== "adoption" && (
         <p className={"rd-caution" + (isEmpty ? " rd-missing" : "")}>
           <Info size={15} />
           {b.guidance}
@@ -871,7 +879,8 @@ export function Answer({
           })}
         </div>
       )}
-      {!proceedings &&
+      {!guided &&
+        !proceedings &&
         q.target !== "adoption" &&
         q.target !== "table" &&
         ((!submissions && !literal) || expanded) && (

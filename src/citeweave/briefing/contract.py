@@ -37,6 +37,7 @@ Passage = Literal[
     "submissions",
     "originals",
     "rationale",
+    "section-guide-v1",
 ]
 Rationale = Literal[
     "criteria_before", "reasons_before", "reasons_after", "benefits_after", "purpose", "cause", "unlinked"
@@ -247,9 +248,17 @@ class ProposalHeading(Fixed):
         return self.revision == "word-opening-v1"
 
 
+class DisplayRange(Fixed):
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+
+
 class ReadPoint(Fixed):
     category: Category
     summary: str
+    # Optional display interval within one fully referenced native paragraph.
+    # Unicode codepoints, half-open. It never changes a frozen evidence span.
+    display_range: DisplayRange | None = Field(default=None, exclude_if=lambda x: x is None)
     labels: tuple[str, ...] = Field(min_length=1)
     qualifications: tuple[str, ...] = ()
     topics: tuple[str, ...] = ()
@@ -596,6 +605,12 @@ class Reading(Fixed):
     compared: tuple[ComparedSection, ...] = ()
     record_order: RecordOrder | None = None
     record_digest: RecordDigest | None = None
+    guide_revision: Literal["relations-v2", "questions-v3", "scopes-v4", "scopes-v5"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    draft_titles: tuple[str, ...] | None = Field(
+        default=None, min_length=1, max_length=4, exclude_if=lambda v: v is None
+    )
     scope_notice: str | None = Field(default=None, exclude_if=lambda x: x is None)
     condition_check: ConditionCheck | None = Field(default=None, exclude_if=lambda x: x is None)
     rationale_review: RationaleReview | None = Field(default=None, exclude_if=lambda x: x is None)
@@ -610,6 +625,29 @@ class Reading(Fixed):
 
     @model_validator(mode="after")
     def chain(self):
+        if self.guide_revision is not None and self.focus.target != "section-guide-v1":
+            raise ValueError("reading_guide_revision")
+        if self.focus.target == "section-guide-v1":
+            from .guide import claims
+
+            if (
+                not self.documents
+                or self.claims != claims(self.documents)
+                or self.revision != "document-brief-1"
+                or any(
+                    d.source.kind != "UNCLASSIFIED"
+                    or d.source.format != "DOCX"
+                    or not d.points
+                    or d.agenda_examples
+                    or d.chapters
+                    or d.source.identity
+                    or any(p.note or p.marker or p.quotation != p.labels for p in d.points)
+                    for d in self.documents
+                )
+            ):
+                raise ValueError("reading_guide_invalid")
+        elif any(p.display_range for d in self.documents for p in (*d.points, *d.agenda_examples)):
+            raise ValueError("reading_guide_range_invalid")
         if self.revision == "signed-brief-2":
             from .submissions import detailed_proposals
 
@@ -888,6 +926,10 @@ class ReadResult(Fixed):
             for ref, excerpt in zip(self.reading.references, self.excerpts, strict=True)
         ):
             raise ValueError("reading_excerpt_mismatch")
+        if self.reading.focus.target == "section-guide-v1":
+            from .guide import verify_quotes
+
+            verify_quotes(self.reading, self.excerpts)
         if self.reading.rationale_review is not None:
             from .rationale import review_clauses
 
@@ -982,6 +1024,11 @@ class ReadResult(Fixed):
                 raise ValueError("reading_report_invalid")
         elif any(p.record_role for p in points) or any(c.options for c in self.reading.claims):
             raise ValueError("reading_report_scope")
+        if self.reading.draft_titles:
+            from .guide import draft_titles
+
+            if self.reading.draft_titles != draft_titles(self.reading, self.excerpts):
+                raise ValueError("reading_draft_identity_invalid")
         if self.reading.record_digest:
             from .record_digest import digest
 

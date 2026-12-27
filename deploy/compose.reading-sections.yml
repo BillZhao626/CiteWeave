@@ -1,0 +1,5 @@
+# Explicit, local section reading. No external model or translated notes.
+services:
+  api:
+    environment:
+      CW_READING_SECTION_GUIDES_ENABLED: "true"

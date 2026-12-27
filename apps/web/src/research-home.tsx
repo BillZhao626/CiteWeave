@@ -13,6 +13,7 @@ import {
   History,
   LockKeyhole,
   MessageSquareText,
+  MessagesSquare,
   Sparkles,
 } from "lucide-react";
 import { listKBs, message } from "./api";
@@ -203,6 +204,37 @@ export function ResearchHome() {
             </>
           )}
         </form>
+        {runtime.data?.reading_headers &&
+          runtime.data.reading_scoped_guides && (
+            <section className="home-radio" aria-label="风港无线试读">
+              <div>
+                <span className="home-sample-mark" aria-hidden="true">
+                  <MessagesSquare size={23} />
+                </span>
+                <div>
+                  <small>风港无线 · 虚构试读</small>
+                  <strong>告警该重发几次？</strong>
+                </div>
+              </div>
+              <p>跟着三句提问回看上次会议，或对照两方提案的理由。</p>
+              <div className="home-radio-actions">
+                <button
+                  disabled={create.isPending}
+                  onClick={() => setPreview("reports")}
+                >
+                  <span>读两次会议</span>
+                  <ArrowRight size={15} />
+                </button>
+                <button
+                  disabled={create.isPending}
+                  onClick={() => setPreview("positions")}
+                >
+                  <span>看两方意见</span>
+                  <ArrowRight size={15} />
+                </button>
+              </div>
+            </section>
+          )}
         {runtime.data?.reading_headers ? (
           <div className="home-samples" role="group" aria-label="原创试读资料">
             <button

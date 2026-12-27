@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { BookOpenCheck, LoaderCircle, Info } from "lucide-react";
+import { preview } from "./preview";
 import { api, unwrap } from "../api";
 
 function settled(signal: AbortSignal) {
@@ -25,11 +26,12 @@ export function Coverage({ kb, ids }: { kb: string; ids: string[] }) {
     queryFn: async ({ signal }) => {
       await settled(signal);
       const result = unwrap(
-        await api.POST("/v1/knowledge-bases/{kb_id}/readings/coverage", {
-          params: { path: { kb_id: kb } },
-          body: { version_ids: ids },
-          signal,
-        }),
+        await preview(signal, () =>
+          api.POST("/v1/knowledge-bases/{kb_id}/readings/coverage", {
+            params: { path: { kb_id: kb } },
+            body: { version_ids: ids },
+          }),
+        ),
       );
       if (
         result.length !== ids.length ||

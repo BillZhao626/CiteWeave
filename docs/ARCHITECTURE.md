@@ -4,6 +4,8 @@
 
 同一知识库提供「导读与比较」和「会话问答」两个入口。两者复用授权、不可变版本、已发布索引的身份和原文校验，分别维护阅读记录和业务会话。导读不创建模型调用，也不推进 Conversation head。参见[完整试读流程](LOCAL_READER.md)。
 
+[两次会议的跟读](adr/0372-guided-review.md)把可编辑的操作提示保留在浏览器端。文件经常规上传、解析和入库，后续只提交普通问题和选择。原有规则未接手时，可按[章节](adr/0369-evidence-sections.md)、[问题](adr/0370-question-evidence.md)和[范围](adr/0371-scoped-reading.md)核查一组连续段落。外部模型不参与这条导读路径。重开旧答使用保存时的解释规则，不能用新出的短句替换旧记录。
+
 追问建议理由时，[select_proposals](../src/citeweave/briefing/rationale.py) 先解析选中回答里的引用。只有同一版本、同一署名的建议正文才进入[原文关系核对](../src/citeweave/briefing/explanation.py)。清单可能在前，也可能在后。原生编号和小节边界限定可以引用的段落。保存和重开都会复核这些段落与原回答的关系。[示例](LOCAL_READER.md#追问两家为什么这样建议) · [取舍和兼容性](adr/0364-proposal-rationale.md)
 
 1. [检查可读范围](../src/citeweave/briefing/sources.py)。先在 PostgreSQL 验证工作区、知识库、READY 版本和索引绑定。规范化文件提供顺序，原生文档还需校验结构树。读取受总字节、块数和来源数限制。进程内缓存只复用不可变投影，命中仍重验文件身份和发布状态。

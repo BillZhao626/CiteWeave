@@ -11,7 +11,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { ResearchHome } from "../research-home";
-import { firstPair } from "./examples";
+import { firstPair, practiceStep, trials } from "./examples";
 
 const calls = vi.hoisted(() => ({
   list: vi.fn(),
@@ -302,7 +302,7 @@ it("keeps the reader available while the CPU profile hides generation", async ()
   expect(calls.post).not.toHaveBeenCalled();
 });
 
-function packet(count = 4) {
+function packet(count = 4, guided = false) {
   const fresh = [1, 2, 3, 4].slice(0, count).map((n) => ({
     file: new File([String(n)], "draft " + n + ".docx"),
     sha: String(n).repeat(64),
@@ -328,6 +328,7 @@ function packet(count = 4) {
         ? {
             reader_only: true,
             reading_headers: true,
+            reading_scoped_guides: guided,
             word_ingestion_profile: "docx-structure-v2",
           }
         : [],
@@ -525,4 +526,55 @@ it("keeps the three-author collection distinct and waits for an explicit submit"
   expect(JSON.stringify(opt.params.header)).toContain(
     "reading-original-forum-1",
   );
+});
+
+it.each([
+  ["reports", /读两次会议/, ["p0"]],
+  ["positions", /看两方意见/, ["p0", "p1"]],
+] as const)(
+  "keeps %s navigation separate from submitting a reading",
+  async (collection, link, ids) => {
+    calls.docs.mockResolvedValue(packet(2, true));
+    home();
+    await click(link);
+    expect(calls.preview.mock.calls[0][1]).toBe(collection);
+    expect(calls.post).not.toHaveBeenCalled();
+    await click("确认使用示例库");
+    await click("开始对读");
+    await screen.findByText("/kb/dedicated?ask=read");
+    const state = JSON.parse(screen.getByText(/exampleIds/).textContent!);
+    expect(firstPair(state, "dedicated")?.ids).toEqual(ids);
+    const start = practiceStep(state, "dedicated", "");
+    expect(start?.item).toBeNull();
+    const prompt = trials[collection].question;
+    expect(start?.after("q", ["p1"], prompt)).toBeUndefined();
+    expect(start?.after("q", [...ids], "查一下日期")).toBeUndefined();
+    const saved = start?.after("q", [...ids], prompt);
+    expect(practiceStep(saved, "other", "q")).toBeNull();
+    expect(practiceStep(saved, "dedicated", "other")).toBeNull();
+    expect(practiceStep(saved, "dedicated", "")).toBeNull();
+    const second = practiceStep(saved, "dedicated", "q");
+    expect(second?.ids).toEqual(["p0"]);
+    expect(second?.item?.question).toContain(
+      collection === "positions" ? "为什么" : "ACK",
+    );
+    expect(second?.after("q2", ["p0"], "换个问题")).toBeUndefined();
+    const third = practiceStep(
+      second?.after("q2", ["p0"], second.item!.question),
+      "dedicated",
+      "q2",
+    );
+    expect(third?.ids).toEqual(["p0", "p1"]);
+    expect(
+      third?.after("q3", ["p0", "p1"], third.item!.question),
+    ).toBeUndefined();
+    expect(calls.post).toHaveBeenCalledTimes(1);
+  },
+);
+it("does not advertise guided steps on a legacy reader", async () => {
+  calls.docs.mockResolvedValue(packet(2));
+  home();
+  await screen.findByText("试读三份署名提案");
+  expect(screen.queryByText("读两次会议")).toBeNull();
+  expect(screen.queryByText("看两方意见")).toBeNull();
 });

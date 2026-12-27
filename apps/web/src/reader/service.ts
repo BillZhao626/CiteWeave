@@ -269,6 +269,102 @@ async function readWire(kb_id: string, turn_id: string, signal?: AbortSignal) {
 // A source can supply more than one separately quoted position. Keep the
 // source order, point order, and the complete lead + condition relation.
 // Titles and bylines may be shared; a body cannot be spent twice.
+function validateGuide({ reading: b, excerpts }: Wire) {
+  const guide = b.focus?.target === "section-guide-v1";
+  if (
+    b.guide_revision != null &&
+    (!guide ||
+      !["relations-v2", "questions-v3", "scopes-v4", "scopes-v5"].includes(
+        b.guide_revision,
+      ))
+  )
+    throw new Error("reading_identity_invalid");
+  if (!guide && b.documents.some((d) => d.points?.some((p) => p.display_range)))
+    throw new Error("reading_identity_invalid");
+  if (!guide && b.draft_titles == null) return;
+  const refs = new Map(b.references.map((r) => [r.label, r]));
+  const body = new Map(excerpts.map((e) => [e.label, e.text]));
+  if (b.draft_titles != null) {
+    const expected = b.documents.flatMap((d) => {
+      const k = d.source.identity;
+      return k &&
+        d.source.kind === "MEETING_RECORD" &&
+        d.source.label.endsWith("报告草案") &&
+        refs.get(k)?.version_id === d.source.version_id &&
+        /\bdraft\b|草案|初稿/i.test(body.get(k) ?? "")
+        ? [k]
+        : [];
+    });
+    if (
+      b.focus.target !== "proceedings" ||
+      !b.record_digest ||
+      !expected.length ||
+      expected.length !== b.draft_titles.length ||
+      expected.some((k, i) => k !== b.draft_titles?.[i])
+    )
+      throw new Error("reading_identity_invalid");
+  }
+  if (!guide) return;
+  const used = new Set<string>();
+  let index = 0;
+  if (!b.documents.length || b.choice)
+    throw new Error("reading_identity_invalid");
+  for (const d of b.documents) {
+    if (
+      !d.points.length ||
+      d.source.kind !== "UNCLASSIFIED" ||
+      d.source.format !== "DOCX" ||
+      d.grid ||
+      d.chapters.length ||
+      d.agenda_examples?.length ||
+      d.source.identity
+    )
+      throw new Error("reading_identity_invalid");
+    for (const p of d.points) {
+      const c = b.claims[index++];
+      const range = p.display_range;
+      if (
+        !c ||
+        !p.labels.length ||
+        c.text !== p.summary ||
+        p.note ||
+        p.marker ||
+        c.labels.length !== p.labels.length ||
+        c.quotes.length !== p.labels.length ||
+        p.continuation.length !== p.labels.length - 1 ||
+        p.labels.some((k, i) => {
+          const ref = refs.get(k);
+          used.add(k);
+          return (
+            !ref ||
+            ref.version_id !== d.source.version_id ||
+            !body.get(k)?.trim() ||
+            c.labels[i] !== k ||
+            c.quotes[i] !== k ||
+            (i > 0 &&
+              (k !== p.continuation[i - 1] ||
+                refs.get(p.labels[i - 1])?.ordinal !== ref.ordinal - 1)) ||
+            (range && refs.get(p.labels[0])?.location !== ref.location)
+          );
+        })
+      )
+        throw new Error("reading_identity_invalid");
+      if (
+        range &&
+        (!Number.isSafeInteger(range.start) ||
+          !Number.isSafeInteger(range.end) ||
+          range.start < 0 ||
+          range.start >= range.end ||
+          range.end >
+            Array.from(p.labels.map((k) => body.get(k)).join("")).length)
+      )
+        throw new Error("reading_identity_invalid");
+    }
+  }
+  if (index !== b.claims.length || used.size !== refs.size)
+    throw new Error("reading_identity_invalid");
+}
+
 function validateOriginals(wire: Wire) {
   const { reading: r } = wire;
   const many = r.documents.some((d) => d.points.length > 1);
@@ -607,6 +703,7 @@ export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
     validateOriginals(wire);
   else if (documents.some((d) => d.points?.some((p) => p.rationale)))
     throw new Error("reading_identity_invalid");
+  validateGuide(wire);
   validateReasonClauses(wire);
   const order = reading.record_order;
   if (order) {

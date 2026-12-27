@@ -2669,3 +2669,220 @@ def test_numeric_exception_commits_source_offsets_and_reopens_with_switch_off(wo
         monkeypatch.setattr(settings(), "reading_linked_followups_enabled", False)
         assert c.get(url + "/" + body["id"]).json() == submit(c, url, request, key).json() == wire
         assert "condition_check" not in original
+
+
+def test_guide_reopens_segmented_result_with_switch_off_and_no_cross_file_scope(
+    agenda_workspace, monkeypatch
+):
+    ws, kb, url = agenda_workspace
+    abstract = "We examine how the choices affect response time. " * 24
+    result = "For the short run, Lake was faster than Cove. " + "More detail about observations. " * 37
+    raw = archive(
+        docx_parts(
+            "<w:p><w:r><w:t>Storage performance</w:t></w:r></w:p>"
+            f"<w:p><w:r><w:t>{abstract}</w:t></w:r></w:p>"
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Results under load</w:t></w:r></w:p>'
+            f"<w:p><w:r><w:t>{result}</w:t></w:r></w:p>"
+        )
+    )
+    new = catalog.upload(ws, kb, raw, "bench.docx", "original", "guide-unit", None, "docx-structure-v2")
+    run_ingestion(str(new.job.id))
+    monkeypatch.setattr(settings(), "reading_linked_followups_enabled", True)
+    body = dict(question="Lake 和 Cove 表现有什么区别？", version_ids=[str(new.version.id)])
+    before = read_count(ws)
+    with client(ws) as c, client(uuid4()) as other:
+        legacy = submit(c, url, body).json()
+        assert legacy["reading"]["focus"]["target"] != "section-guide-v1"
+        monkeypatch.setattr(settings(), "reading_section_guides_enabled", True)
+        key = str(uuid4())
+        wire = submit(c, url, body, key).json()
+        answer = wire["reading"]
+        assert answer["focus"]["target"] == "section-guide-v1"
+        refs = answer["references"]
+        assert len(refs) == 3 and refs[1]["location"] == refs[2]["location"]
+        assert "".join(e["text"] for e in wire["excerpts"][1:]).strip() == result.strip()
+        req = dict(
+            body, question="这个结论有哪些条件？", thread_id=answer["thread_id"], expected_head=answer["id"]
+        )
+        reply = submit(c, url, req).json()
+        assert reply["reading"]["focus"]["turn_id"] == answer["id"]
+        assert reply["excerpts"] == wire["excerpts"]
+        monkeypatch.setattr(settings(), "reading_section_guides_enabled", False)
+        monkeypatch.setattr(settings(), "reading_linked_followups_enabled", False)
+        for saved in (legacy, wire, reply):
+            path = f"{url}/{saved['reading']['id']}"
+            assert c.get(path).json() == saved
+            assert other.get(path).status_code == 404
+        assert submit(c, url, body, key).json() == wire
+        for ref, excerpt in zip(refs, wire["excerpts"], strict=True):
+            path = f"{url}/{answer['id']}/references/{ref['label']}"
+            assert other.get(path).status_code == 404
+            window = c.get(path).json()
+            assert [x["text"] for x in window["blocks"] if x["selected"]] == [excerpt["text"]]
+        assert read_count(ws) == before + 3
+
+
+def test_guide_compares_displayed_proofs_only_within_one_authorized_document(agenda_workspace, monkeypatch):
+    ws, kb, url = agenda_workspace
+
+    def new(n, parent=None):
+        rows = [
+            "Source: Library",
+            "Title: Trial plans",
+            "Document for: Discussion",
+            "Proposal 1: Keep the central desk.",
+            f"Note: Edition {n}.",
+        ]
+        payload = archive(docx_parts("".join(f"<w:p><w:r><w:t>{x}</w:t></w:r></w:p>" for x in rows)))
+        created = catalog.upload(
+            ws, kb, payload, "plans.docx", "original", "trial-ed" + str(n), parent, "docx-structure-v2"
+        )
+        run_ingestion(str(created.job.id))
+        return created.version
+
+    a = new(1)
+    b = new(2, a.document_id)
+    other = new(3)
+    unrelated = new(4, other.document_id)
+    assert a.document_id != unrelated.document_id and b.sequence == unrelated.sequence
+    for flag in ("reading_section_guides_enabled", "reading_linked_followups_enabled"):
+        monkeypatch.setattr(settings(), flag, True)
+    with client(ws) as c:
+
+        def send(versions, q, parent=None):
+            req = dict(version_ids=[str(v.id) for v in versions], question=q)
+            if parent:
+                req.update(expected_head=parent["id"], thread_id=parent["thread_id"])
+            reply = submit(c, url, req)
+            assert reply.status_code == 200
+            return reply.json()["reading"]
+
+        initial = send([a], "这份材料主要讲了什么？")
+        matched = send([b], "换到新版，建议相同吗？", initial)
+        assert "逐字相同" in matched["guidance"] and "全文" in matched["guidance"]
+        assert {r["version_id"] for r in matched["references"]} == {str(b.id)}
+        back = send([a], "看看上一版的原文。", matched)
+        assert {r["version_id"] for r in back["references"]} == {str(a.id)}
+        separate = send([unrelated], "换到新版，建议相同吗？", back)
+        assert "逐字相同" not in separate["guidance"]
+        monkeypatch.setattr(settings(), "reading_section_guides_enabled", False)
+        assert c.get(f"{url}/{matched['id']}").json()["reading"] == matched
+
+
+def test_reading_walkthrough_comparison_retains_the_measurement_limit(agenda_workspace, monkeypatch):
+    from scripts.reader_walkthrough import field_test
+
+    ws, kb, url = agenda_workspace
+    name, raw = next(iter(field_test().items()))
+    new = catalog.upload(ws, kb, raw, name, "original", "walk-study", None, "docx-structure-v2")
+    run_ingestion(str(new.job.id))
+    monkeypatch.setattr(settings(), "reading_linked_followups_enabled", True)
+    monkeypatch.setattr(settings(), "reading_section_guides_enabled", True)
+    body = dict(question="Pine 和 Reed 表现有什么区别？", version_ids=[str(new.version.id)])
+    with client(ws) as c:
+        wire = submit(c, url, body).json()
+        answer = wire["reading"]
+        assert answer["focus"]["target"] == "section-guide-v1"
+        title, result = (x["text"] for x in wire["excerpts"])
+        assert "白天" in title and "180 毫秒" in result
+        req = dict(
+            body,
+            question="这一结论适用于什么条件？",
+            thread_id=answer["thread_id"],
+            expected_head=answer["id"],
+        )
+        again = submit(c, url, req).json()
+        assert again["reading"]["focus"]["turn_id"] == answer["id"]
+        assert "隧道和夜间没有测量" in again["excerpts"][-1]["text"]
+        assert not again["reading"]["documents"][0]["points"][-1].get("display_range")
+        assert c.get(f"{url}/{answer['id']}").json() == wire
+
+
+def test_grouped_header_is_rebound_after_rollback(agenda_workspace, monkeypatch):
+    from test_reading_grouped_tables import Q, matrix_markup
+
+    ws, kb, url = agenda_workspace
+    raw = archive(docx_parts(matrix_markup()))
+    new = catalog.upload(ws, kb, raw, "columns.docx", "original", "guide-axis", None, "docx-structure-v2")
+    run_ingestion(str(new.job.id))
+    s = settings()
+    monkeypatch.setattr(s, "reading_linked_followups_enabled", True)
+    monkeypatch.setattr(s, "reading_section_guides_enabled", True)
+    question = dict(question=Q, version_ids=[str(new.version.id)])
+    key = str(uuid4())
+    before = read_count(ws)
+    with client(ws) as c, client(uuid4()) as other:
+        legacy = submit(c, url, question).json()
+        assert "questions-v3" != legacy["reading"].get("guide_revision")
+        monkeypatch.setattr(s, "reading_question_guides_enabled", True)
+        out = submit(c, url, question, key)
+        assert out.is_success
+        saved = out.json()
+        b = saved["reading"]
+        assert b["guide_revision"] == "questions-v3" and "15 km 高于 4 km" in b["title"]
+        assert b["focus"]["terms"] == ["4 km", "15 km"]
+        assert [x["text"] for x in saved["excerpts"]][-6:] == ["4", "8.5", "4.0", "8.50", "15", "11.4"]
+        monkeypatch.setattr(s, "reading_question_guides_enabled", False)
+        monkeypatch.setattr(s, "reading_section_guides_enabled", False)
+        assert submit(c, url, question, key).json() == saved
+        old = f"{url}/{legacy['reading']['id']}"
+        assert c.get(old).json() == legacy
+        p = f"{url}/{b['id']}"
+        assert c.get(p).json() == saved
+        assert other.get(p).status_code == 404
+        for ref, original in zip(b["references"], saved["excerpts"], strict=True):
+            loc = f"{p}/references/{ref['label']}"
+            assert other.get(loc).status_code == 404
+            data = c.get(loc).json()
+            assert [x["text"] for x in data["blocks"] if x["selected"]] == [original["text"]]
+        assert read_count(ws) == before + 2
+
+
+def test_continued_reading_keeps_its_original_subject_across_switches(agenda_workspace, monkeypatch):
+    from test_reading_scoped_guides import CUE, NEXT, OPTIONS, TARGET, Q, header
+
+    ws, kb, url = agenda_workspace
+    rows = "".join(f"<w:p><w:r><w:t>{v}</w:t></w:r></w:p>" for v in header("30b", "(June 1, 2030)"))
+    rows += '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Budget</w:t></w:r></w:p>'
+    rows += "".join(f"<w:p><w:r><w:t>{v}</w:t></w:r></w:p>" for v in (*OPTIONS, CUE, TARGET))
+    raw = archive(docx_parts(rows))
+    job = catalog.upload(ws, kb, raw, "review.docx", "original", "scope-v4", None, "docx-structure-v2")
+    run_ingestion(str(job.job.id))
+    s = settings()
+    toggles = [
+        "reading_linked_followups_enabled",
+        "reading_section_guides_enabled",
+        "reading_question_guides_enabled",
+    ]
+    for name in toggles:
+        monkeypatch.setattr(s, name, True)
+    before = read_count(ws)
+    body = dict(question=Q, version_ids=[str(job.version.id)])
+    key = str(uuid4())
+    with client(ws) as c, client(uuid4()) as other:
+        legacy = submit(c, url, body).json()
+        assert legacy["reading"].get("guide_revision") not in ("scopes-v4", "scopes-v5")
+        monkeypatch.setattr(s, "reading_scoped_guides_enabled", True)
+        first = submit(c, url, body, key).json()
+        a = first["reading"]
+        assert a["guide_revision"] == "scopes-v5" and a["focus"]["terms"] == ["Budget"]
+        assert [x["text"] for x in first["excerpts"]][: len(OPTIONS)] == list(OPTIONS)
+        follow = dict(body, question=NEXT, thread_id=a["thread_id"], expected_head=a["id"])
+        second = submit(c, url, follow).json()
+        b = second["reading"]
+        assert b["guide_revision"] == "scopes-v5" and b["focus"]["turn_id"] == a["id"]
+        assert b["focus"]["terms"] == ["Budget", "EDV"]
+        assert [x["text"] for x in second["excerpts"]][:2] == [TARGET, CUE]
+        assert c.get(f"{url}/{legacy['reading']['id']}").json() == legacy
+        for name in ["reading_scoped_guides_enabled", *reversed(toggles)]:
+            monkeypatch.setattr(s, name, False)
+        assert submit(c, url, body, key).json() == first
+        for wire in (legacy, first, second):
+            path = f"{url}/{wire['reading']['id']}"
+            assert c.get(path).json() == wire
+            assert other.get(path).status_code == 404
+            for ref, excerpt in zip(wire["reading"]["references"], wire["excerpts"], strict=True):
+                link = f"{path}/references/{ref['label']}"
+                assert other.get(link).status_code == 404
+                assert [x["text"] for x in c.get(link).json()["blocks"] if x["selected"]] == [excerpt["text"]]
+        assert read_count(ws) == before + 3

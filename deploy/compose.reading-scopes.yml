@@ -1,0 +1,5 @@
+# Source-bound questions. Used with the linked, section and question profiles.
+services:
+  api:
+    environment:
+      CW_READING_SCOPED_GUIDES_ENABLED: "true"

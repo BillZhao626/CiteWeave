@@ -364,6 +364,8 @@ def resolve_choice(
     continue_attribute: bool = False,
     explicit_proposals: bool = False,
     ordered: bool = True,
+    deictic: bool = False,
+    edition: bool = False,
 ) -> Resolved:
     if tuple(s.version_id for s in sources) != request.version_ids:
         raise ValueError("reading_scope_invalid")
@@ -482,6 +484,31 @@ def resolve_choice(
                 SourceChoice(state="named", version_id=key, turn_id=turn, ordered=directional), start, end
             )
         for m in (*_LOOKUP.finditer(text), *_CODE.finditer(text)):
+            # An explicit change has already been resolved against one
+            # checked version and the previous document's database identity.
+            if (
+                edition
+                and deictic
+                and len(sources) == 1
+                and not old
+                and m.re is _LOOKUP
+                and not text[: m.start()].strip()
+                and re.fullmatch(r"(?:请)?(?:改看|换到|换成|切到|回到)(?:新|旧|上(?:一)?|下(?:一)?)版", m[0])
+                and not re.search(r"不看|排除|取消|换错|不要", text)
+            ):
+                continue
+            # "In this edition" can name the currently checked file. Never
+            # strip a specific edition, a negative correction or a file code.
+            if (
+                deictic
+                and len(sources) == 1
+                and sources[0].kind == "UNCLASSIFIED"
+                and m.re is _LOOKUP
+                and not old
+                and re.fullmatch(r"(?:[一-鿿]{1,8}在)?(?:这(?:一)?|当前|本|所选)版", m[0])
+                and not re.search(r"不|别|除|换|改|仅|只|版.+版", text)
+            ):
+                continue
             if (
                 _CUE.search(text[: m.start()])
                 or (

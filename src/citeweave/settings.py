@@ -99,6 +99,9 @@ class Settings(BaseSettings):
     turn_memory: Literal["off", "linked-v4", "effects-v4", "lifecycle-v4"] = "off"
     conversation_unpublished_review: bool = False
     # Opt in only for source-bound annotations prepared by the local operator.
+    reading_section_guides_enabled: bool = False
+    reading_question_guides_enabled: bool = False
+    reading_scoped_guides_enabled: bool = False
     reading_notes_enabled: bool = False
     reading_linked_followups_enabled: bool = False
     reading_explicit_replies_enabled: bool = False

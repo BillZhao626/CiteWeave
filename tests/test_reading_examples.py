@@ -98,3 +98,51 @@ def test_three_proposals_use_unmodified_word_ingest_and_no_inferred_roles(tmp_pa
             assert body.blocks[2].text.startswith("提交方：")
             bylines.add(body.blocks[2].text)
         assert len(bylines) == 3
+
+
+def test_field_trial_delivers_readable_originals_without_granting_a_capability(tmp_path, monkeypatch):
+    from citeweave.settings import settings
+
+    token = uuid4().hex
+    features = [
+        "reading_section_guides_enabled",
+        "reading_question_guides_enabled",
+        "reading_linked_followups_enabled",
+        "reading_scoped_guides_enabled",
+    ]
+    with closing(TestClient(create_app(token, uuid4()))) as c:
+        endpoint = "/v1/reading-examples?collection="
+        assert c.get(endpoint + "reports").status_code == 401
+        c.headers["Authorization"] = "Bearer " + token
+        known = {d.source_sha256 for n in ("library", "project", "forum") for d in originals(n)}
+        assert len(known) == 9
+        for name in ("reports", "positions"):
+            docs = c.get(endpoint + name).json()
+            assert len(docs) == 2
+            for entry in docs:
+                assert set(entry) == {"filename", "content_base64", "source_sha256"}
+                data = b64decode(entry["content_base64"], validate=True)
+                assert sha256(data).hexdigest() == entry["source_sha256"] not in known
+                known.add(entry["source_sha256"])
+                with ZipFile(BytesIO(data)) as z:
+                    assert z.testzip() is None
+                    assert all(b'TargetMode="External"' not in z.read(item) for item in z.namelist())
+                file_path = tmp_path / entry["filename"]
+                assert file_path.parent == tmp_path and not file_path.exists()
+                file_path.write_bytes(data)
+                body = parse_office(
+                    file_path, Scope(workspace_id=uuid4(), kb_id=uuid4(), revision_id=uuid4()), "DOCX"
+                )
+                assert not body.gaps
+                assert "虚构" in body.blocks[1].text
+                assert [b.text.split(":")[0] for b in body.blocks[2:4]] == ["Source", "Title"]
+            originals.cache_clear()
+            assert docs == c.get(endpoint + name).json()
+        for flag in features:
+            monkeypatch.setattr(settings(), flag, True)
+        path = "/v1/runtime-capabilities"
+        assert c.get(path).json()["reading_scoped_guides"]
+        for flag in features:
+            monkeypatch.setattr(settings(), flag, False)
+            assert not c.get(path).json()["reading_scoped_guides"]
+            monkeypatch.setattr(settings(), flag, True)

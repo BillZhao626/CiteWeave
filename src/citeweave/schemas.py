@@ -97,6 +97,7 @@ class RuntimeCapabilities(BaseModel):
     reading_headers: bool = Field(default_factory=bool)
     reading_explicit_replies: bool = Field(default_factory=bool)
     reading_proposal_reasons: bool = Field(default_factory=bool)
+    reading_scoped_guides: bool = Field(default_factory=bool)
     reader_only: bool = False
     conversation: Literal["LOCAL_RESEARCH", "CONFIGURED", "UNAVAILABLE"]
     agent: Literal["LOCAL_RESEARCH", "CONFIGURED", "UNAVAILABLE"]

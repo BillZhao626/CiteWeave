@@ -2,7 +2,7 @@ param([ValidateSet('Up','Stop','Status','Verify','Plan')][string]$Action='Up', [
       [ValidatePattern('^[a-z0-9][a-z0-9_-]{0,40}$')][string]$ProjectName='citeweave-m0',
       [switch]$ReaderCpu, [string]$ModelCache, [switch]$MeetingDesk, [switch]$LinkedSources, [switch]$CompactReader,
       [switch]$ReplyToAnswer, [switch]$CheckConditions, [switch]$ReviewEvidence, [switch]$CompareAuthors, [switch]$ExplainProposals,
-      [switch]$CheckReasonScope)
+      [switch]$CheckReasonScope, [switch]$SectionGuides, [switch]$QuestionGuides, [switch]$GuidedReview)
 $ErrorActionPreference='Stop'
 $cwRoot = Split-Path -Parent $PSScriptRoot
 if ($InstallOnly -and -not $Setup) { throw 'InstallOnly requires Setup.' }
@@ -30,14 +30,16 @@ function Invoke-Cw([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Command failed: $Exe (exit $LASTEXITCODE)" }
 }
-if ($Action -eq 'Plan') {
-    if (-not $ReaderCpu -or $Setup) { throw 'Use -ReaderCpu -Action Plan without Setup.' }
-    Invoke-Cw 'python' (@('-B') + $cwAssetArgs + @('--plan'))
-    exit
+if ($GuidedReview) {
+    $QuestionGuides = $true
+    $CheckReasonScope = $true
+    $ReviewEvidence = $true
 }
 $cwPython = Join-Path $cwRoot '.venv/Scripts/python.exe'
 $cwCompose = @('compose','-p',$ProjectName,'--env-file','.env','-f','deploy/compose.m0.yml','-f','deploy/compose.m1.yml')
 if ($ReaderCpu) { $cwCompose += @('-f','deploy/compose.reader.yml') }
+if ($QuestionGuides) { $SectionGuides = $true }
+if ($SectionGuides) { $LinkedSources = $true }
 if ($CheckReasonScope) { $ExplainProposals = $true }
 if ($ExplainProposals) {
     $CompareAuthors = $true
@@ -54,11 +56,23 @@ if ($ReviewEvidence) {
 }
 if ($LinkedSources -or $ReplyToAnswer -or $CheckConditions) { $cwCompose += @('-f','deploy/compose.linked-sources.yml') }
 if ($ExplainProposals) { $cwCompose += @('-f','deploy/compose.reading-reasons.yml') }
+if ($SectionGuides) { $cwCompose += @('-f','deploy/compose.reading-sections.yml') }
+if ($QuestionGuides) { $cwCompose += @('-f','deploy/compose.reading-questions.yml') }
+if ($GuidedReview) { $cwCompose += @('-f','deploy/compose.reading-scopes.yml') }
 if ($CheckReasonScope) { $cwCompose += @('-f','deploy/compose.reading-reason-scope.yml') }
 if ($CompareAuthors) { $cwCompose += @('-f','deploy/compose.reading-authors.yml') }
 if ($ReplyToAnswer) { $cwCompose += @('-f','deploy/compose.reading-replies.yml') }
 if ($CheckConditions) { $cwCompose += @('-f','deploy/compose.reading-conditions.yml') }
 if ($ReviewEvidence) { $cwCompose += @('-f','deploy/compose.reading-roles.yml') }
+if ($Action -eq 'Plan') {
+    if (-not $ReaderCpu -or $Setup) { throw 'Use -ReaderCpu -Action Plan without Setup.' }
+    if ($GuidedReview) {
+        Write-Host 'Guided review: two sample journeys, explicit replies, conditions and source checks.'
+        Write-Host ('Compose profiles: ' + (($cwCompose | Where-Object { $_ -like 'deploy/compose.*' }) -join ', '))
+    }
+    Invoke-Cw 'python' (@('-B') + $cwAssetArgs + @('--plan'))
+    exit
+}
 function Get-CwGateway {
     try {
         return (Invoke-RestMethod 'http://127.0.0.1:18081/health' -TimeoutSec 2 -MaximumRedirection 0)

@@ -2485,6 +2485,13 @@ export interface components {
             /** Task Id */
             task_id: string | null;
         };
+        /** DisplayRange */
+        DisplayRange: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+        };
         /** Document */
         Document: {
             /**
@@ -4696,6 +4703,7 @@ export interface components {
             category: "identity" | "decision" | "proposal" | "observation" | "open" | "unapproved" | "finding" | "summary" | "mention";
             /** Summary */
             summary: string;
+            display_range?: components["schemas"]["DisplayRange"] | null;
             /** Labels */
             labels: string[];
             /**
@@ -4870,6 +4878,10 @@ export interface components {
             compared: components["schemas"]["ComparedSection"][];
             record_order?: components["schemas"]["RecordOrder"] | null;
             record_digest?: components["schemas"]["RecordDigest"] | null;
+            /** Guide Revision */
+            guide_revision?: ("relations-v2" | "questions-v3" | "scopes-v4" | "scopes-v5") | null;
+            /** Draft Titles */
+            draft_titles?: string[] | null;
             /** Scope Notice */
             scope_notice?: string | null;
             condition_check?: components["schemas"]["ConditionCheck"] | null;
@@ -4965,7 +4977,7 @@ export interface components {
              */
             facets: components["schemas"]["SearchFacet"][];
             /** Target */
-            target?: ("passage" | "clock" | "duration" | "people" | "money" | "ratio" | "study" | "table" | "recap" | "assignments" | "deadline" | "agenda" | "proceedings" | "adoption" | "submissions" | "originals" | "rationale") | null;
+            target?: ("passage" | "clock" | "duration" | "people" | "money" | "ratio" | "study" | "table" | "recap" | "assignments" | "deadline" | "agenda" | "proceedings" | "adoption" | "submissions" | "originals" | "rationale" | "section-guide-v1") | null;
             /** Category */
             category?: ("decision" | "proposal" | "open" | "unapproved") | null;
         };
@@ -5326,6 +5338,8 @@ export interface components {
             reading_explicit_replies?: boolean;
             /** Reading Proposal Reasons */
             reading_proposal_reasons?: boolean;
+            /** Reading Scoped Guides */
+            reading_scoped_guides?: boolean;
             /**
              * Reader Only
              * @default false
@@ -7715,7 +7729,7 @@ export interface operations {
     reading_examples_v1_reading_examples_get: {
         parameters: {
             query?: {
-                collection?: "library" | "project" | "forum";
+                collection?: "library" | "project" | "forum" | "reports" | "positions";
             };
             header?: never;
             path?: never;

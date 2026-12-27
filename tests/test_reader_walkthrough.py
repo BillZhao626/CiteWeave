@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from scripts.reader_walkthrough import counters, editions, meeting, proposals, stations, write
+from scripts.reader_walkthrough import counters, editions, field_test, meeting, proposals, stations, write
 
 
 def test_walkthrough_uses_original_docx_and_refuses_to_replace_a_directory(tmp_path):
@@ -112,3 +112,16 @@ def test_counter_proposals_have_different_meanings_of_since(tmp_path):
         assert text.count("since") == text.count("Proposal 1:") == 1
         phrase = "one desk cannot" if name.startswith("海湾") else "this month began"
         assert "since " + phrase in text
+
+
+def test_reproducible_study_example_keeps_the_unmeasured_conditions(tmp_path):
+    target = tmp_path / "study"
+    write(target, study=True)
+    assert {f.name: f.read_bytes() for f in target.iterdir()} == field_test()
+    with ZipFile(next(target.iterdir())) as z:
+        parsed = ElementTree.fromstring(z.read("word/document.xml"))
+    lines = ["".join(p.itertext()) for p in parsed.findall(".//{*}p")]
+    assert "白天" in lines[-2]
+    assert "Pine" in lines[-1] and "低于 Reed" in lines[-1] and "没有测量" in lines[-1]
+    with pytest.raises(ValueError):
+        write(tmp_path / "mixed", study=True, scope=True)

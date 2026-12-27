@@ -1821,6 +1821,15 @@
     white-space: nowrap;
     margin: 8px 0;
   }
+  /* Keep short navigation chips reachable while the quotation scrolls. */
+  .rd-chain[data-table="false"][data-paired="false"] {
+    position: sticky;
+    bottom: -12px;
+    padding-block: 6px;
+    margin-bottom: 0;
+    background: var(--cw-bg);
+    border-top: 1px solid var(--cw-border);
+  }
   .rd-chain-link {
     padding: 6px 9px;
     font-size: 12px;
@@ -3623,5 +3632,49 @@
   }
   .rd-line > span {
     padding-right: 0.8em;
+  }
+}
+
+.rd-practice {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  background: var(--rd-tint);
+  flex: 0 0 auto;
+  padding: 9px clamp(14px, 2vw, 28px);
+  font-size: 13px;
+  color: var(--rd-ink);
+}
+.rd-practice > span {
+  font-size: 12px;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.rd-practice button {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: inherit;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  justify-content: space-between;
+}
+.rd-practice button:hover > span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rd-practice button > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+@media (max-width: 580px) {
+  .rd-practice > span {
+    display: none;
+  }
+  .rd-practice button {
+    font-size: 12px;
   }
 }

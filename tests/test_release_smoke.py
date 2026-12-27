@@ -154,6 +154,30 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
         scoped = json.loads(json.dumps(explained))
         scoped["services"]["api"]["environment"]["CW_READING_REASON_CLAUSES_ENABLED"] = "true"
         smoke.ensure_reader_profile(original, scoped, scope=True, reasons=True, authors=True, **flags)
+        annotated = json.loads(json.dumps(scoped))
+        annotated["services"]["api"]["environment"]["CW_READING_SECTION_GUIDES_ENABLED"] = "true"
+        smoke.ensure_reader_profile(
+            original, annotated, sections=True, scope=True, reasons=True, authors=True, **flags
+        )
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, annotated, scope=True, reasons=True, authors=True, **flags)
+        with pytest.raises(RuntimeError, match="requires linked"):
+            smoke.ensure_reader_profile(original, annotated, sections=True)
+        questions = json.loads(json.dumps(annotated))
+        questions["services"]["api"]["environment"]["CW_READING_QUESTION_GUIDES_ENABLED"] = "true"
+        complete = dict(sections=True, scope=True, reasons=True, authors=True, **flags)
+        smoke.ensure_reader_profile(original, questions, questions=True, **complete)
+        with pytest.raises(RuntimeError, match="requires section reading"):
+            smoke.ensure_reader_profile(original, questions, linked=True, questions=True)
+        with pytest.raises(RuntimeError, match="requires question reading"):
+            smoke.ensure_reader_profile(original, annotated, scoped=True, **complete)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, questions, questions=True, scoped=True, **complete)
+        questions["services"]["api"]["environment"]["CW_READING_SCOPED_GUIDES_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, questions, questions=True, scoped=True, **complete)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, questions, questions=True, **complete)
+
         with pytest.raises(RuntimeError, match="requires proposal explanations"):
             smoke.ensure_reader_profile(original, scoped, scope=True, authors=True, **flags)
         with pytest.raises(RuntimeError, match="unexpected reader"):

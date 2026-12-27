@@ -193,9 +193,6 @@ _FORUM = (
     ),
 )
 
-ExampleSet = Literal["library", "project", "forum"]
-_COLLECTIONS = {"library": _RECORDS, "project": _PROJECT, "forum": _FORUM}
-
 
 @dataclass(frozen=True)
 class Numbered:
@@ -204,7 +201,108 @@ class Numbered:
     items: tuple[str, ...]
 
 
-def _doc(title: str, intro: str, sections: Sequence[tuple[str, Sequence[str | Numbered]]]) -> bytes:
+# Both sets explore the same fictional field trial. Filenames are for the
+# reader's convenience. As in arbitrary uploads the attribution lives in the text.
+_REPORTS = (
+    (
+        "风港 08 · 本次无线例会草案",
+        (
+            "Source: Windhaven Radio Forum",
+            "Title: Draft Report of Forum #8 v1.1",
+            "October 16, 2031",
+            "Document for: review",
+        ),
+        (
+            (
+                "告警回传",
+                (
+                    "园区把电梯故障通知称为 ALERT，把收到通知后发回的短回执称为 ACK。",
+                    "Decision:",
+                    "For ALERT with payload size greater than 96 bytes, the retry limit will be selected from the following options at Forum #9.",
+                    "Option A: 1",
+                    "Option B: 3",
+                    "Note: The need for extra retries needs to be confirmed by the field crew.",
+                    "The short ACK carries 8–16 bytes in this trial.",
+                    "Assess whether the reported drawbacks of FIXED timing are justified for 8–16 ACK bytes at Forum #9 and, if justified, recommend an alternative.",
+                ),
+            ),
+            ("停车引导", ("For parking sensors the fixed retry limit is 2.",)),
+        ),
+    ),
+    (
+        "风港 07 · 上次无线例会草案",
+        (
+            "Source: Windhaven Radio Forum",
+            "Title: Draft Report of Forum #7 v1.0",
+            "August 19, 2031",
+            "Document for: review",
+        ),
+        (
+            (
+                "告警回传",
+                (
+                    "Agreement:",
+                    "For the evaluation of short ACK messages carrying 8–16 bytes, use these criteria:",
+                    "Measure missing receipts in the lift lobby with the doors closed.",
+                    "Note: Measurements with the doors open are optional.",
+                ),
+            ),
+            ("停车引导", ("Keep the parking trial outside the lift lobby.",)),
+        ),
+    ),
+)
+_POSITIONS = (
+    (
+        "苔桥无线 · 告警重传建议",
+        (
+            "Source: 苔桥无线",
+            "Title: Windhaven alert delivery in the lift lobby",
+            "Document for: discussion",
+        ),
+        (
+            (
+                "电梯厅的遮挡",
+                (
+                    "Observation: ALERT packets larger than 96 bytes cannot reach the receiver reliably because the closing lift doors briefly block the signal.",
+                    "Proposal: For ALERT packets larger than 96 bytes, consider the following changes:",
+                    Numbered(("Allow up to three retries.", "Wait 60 ms before the first retry.")),
+                ),
+            ),
+            ("车库试验", ("The parking sensors use a separate timer.",)),
+        ),
+    ),
+    (
+        "银汀运维 · 告警重传意见",
+        (
+            "Source: 银汀运维",
+            "Title: Checking alert delivery in the lift lobby",
+            "Document for: review",
+        ),
+        (
+            (
+                "试点范围",
+                (
+                    "Our view is that the need for extra retries for ALERT packets larger than 96 bytes should be checked and confirmed by other field teams.",
+                    "The lobby trial covers the morning shift only.",
+                ),
+            ),
+        ),
+    ),
+)
+
+ExampleSet = Literal["library", "project", "forum", "reports", "positions"]
+_COLLECTIONS = {
+    "library": _RECORDS,
+    "project": _PROJECT,
+    "forum": _FORUM,
+    "reports": _REPORTS,
+    "positions": _POSITIONS,
+}
+
+
+def _doc(
+    title: str, intro: str | tuple[str, ...], sections: Sequence[tuple[str, Sequence[str | Numbered]]]
+) -> bytes:
     def paragraph(text: str, style: str = "Normal", group: int = 0) -> str:
         num = f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{group}"/></w:numPr>' if group else ""
         return (
@@ -214,7 +312,7 @@ def _doc(title: str, intro: str, sections: Sequence[tuple[str, Sequence[str | Nu
     rows = [
         paragraph(title, "Title"),
         paragraph("CiteWeave 原创演示资料，场景与数据均为虚构。", "Note"),
-        paragraph(intro),
+        *(paragraph(line) for line in ((intro,) if isinstance(intro, str) else intro)),
     ]
     groups = []
     for heading, paragraphs in sections:

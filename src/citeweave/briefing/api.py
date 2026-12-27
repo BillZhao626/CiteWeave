@@ -17,7 +17,7 @@ from citeweave.domain import KnowledgeBaseRow, VersionRow
 from citeweave.domain import ReadingTurnRow as Row
 from citeweave.settings import settings
 
-from . import rationale
+from . import guide, rationale
 from .amounts import matching_ranges
 from .approval import assess_sources, attach_byline, proposal_status, status_claims
 from .arithmetic import calculate
@@ -51,6 +51,7 @@ from .find_text import (
 )
 from .focus import returning, route
 from .grids import check_grid, frames, grid_window, selected_rows, table_plan
+from .guide_quantities import quantities
 from .header_sources import confirm_headers, eligible, headers_enabled, inspect_header
 from .highlights import highlights
 from .history import PastPage, PastQuery, context_for_replay, reply_context, search_questions
@@ -74,6 +75,7 @@ from .sources import (
     Document,
     ProjectionCache,
     bindings,
+    grouped_headers,
     opening_title,
     page_coordinates,
     project,
@@ -109,13 +111,55 @@ def guarded():
         raise HTTPException(409, "reading_identity_invalid") from exc
 
 
+def _same_document(db: Session, kb: UUID, request: ReadRequest, prior: Reading | None) -> bool:
+    """Permit comparing a previously shown digest only inside the same document."""
+    if not prior or not guide.version_request(request, prior) or prior.kb_id != kb:
+        return False
+    previous = prior.documents[0].source
+    selected = aliased(VersionRow)
+    return bool(
+        db.scalar(
+            select(VersionRow.id)
+            .join(selected, selected.document_id == VersionRow.document_id)
+            .where(
+                VersionRow.id == previous.version_id,
+                VersionRow.kb_id == kb,
+                VersionRow.status == "READY",
+                VersionRow.source_sha256 == previous.source_sha256,
+                VersionRow.sequence == previous.sequence,
+                selected.id == request.version_ids[0],
+                selected.status == "READY",
+                selected.kb_id == kb,
+            )
+        )
+    )
+
+
+def _tables(
+    db: Session, bound: tuple[Binding, ...], docs: tuple[Document, ...], question: str, enabled: bool
+):
+    # Only a requested comparison can reopen the authenticated native table.
+    if not enabled or len(bound) != 1 or len(docs) != 1 or not quantities(question):
+        return ()
+    binding = bound[0]
+    doc = docs[0]
+    if (
+        binding.source.version_id != doc.source.version_id
+        or doc.source.format != "DOCX"
+        or doc.source.kind != "UNCLASSIFIED"
+        or not any(u.table for u in doc.units)
+    ):
+        return ()
+    return grouped_headers(db, binding, doc)
+
+
 def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | None = None) -> ReadResult:
     val = _checked(row)
     context = (
         context_for_replay(db, workspace, row.kb_id, val.request)
         if val.request.reply_to
         or val.condition_check
-        or val.focus.target in {"originals", "rationale"}
+        or val.focus.target in {"originals", "rationale", "section-guide-v1"}
         or val.schedule
         or val.focus.target in MEETING_TARGETS
         else None
@@ -143,13 +187,13 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
             check_grid(project(db, b), brief.grid, val.references)
     if any(d.agenda_sections for d in val.documents):
         material = tuple(load(b) for b in bound)
-        guide = compose(material, val.focus, "", question=val.request.question)
-        attach_index(guide, material, val.focus, with_examples=bool(val.documents[0].agenda_examples))
+        agenda_plan = compose(material, val.focus, "", question=val.request.question)
+        attach_index(agenda_plan, material, val.focus, with_examples=bool(val.documents[0].agenda_examples))
         require(
-            guide.wanted == {(r.version_id, r.ordinal): r.label for r in val.references}
-            and guide.documents[0].chapters == val.documents[0].chapters
-            and guide.documents[0].agenda_sections == val.documents[0].agenda_sections
-            and guide.documents[0].agenda_examples
+            agenda_plan.wanted == {(r.version_id, r.ordinal): r.label for r in val.references}
+            and agenda_plan.documents[0].chapters == val.documents[0].chapters
+            and agenda_plan.documents[0].agenda_sections == val.documents[0].agenda_sections
+            and agenda_plan.documents[0].agenda_examples
             == tuple(p.model_copy(update={"note": None}) for p in val.documents[0].agenda_examples),
             "reading_agenda_changed",
         )
@@ -159,6 +203,37 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
         from .conditions import linked
 
         require(linked(context, val), "reading_condition_changed")
+    if val.focus.target == "section-guide-v1":
+        originals = tuple(load(b).with_paragraphs() for b in bound)
+        restored_guide = (
+            guide.scoped(
+                originals, val.request, val.id, context, legacy_choices=val.guide_revision == "scopes-v4"
+            )
+            if val.guide_revision in ("scopes-v4", "scopes-v5")
+            else guide.build(
+                originals,
+                val.request,
+                val.id,
+                context,
+                same_document=_same_document(db, row.kb_id, val.request, context),
+                resolve_relations=val.guide_revision in ("relations-v2", "questions-v3"),
+                questions=val.guide_revision == "questions-v3",
+                tables=_tables(
+                    db, bound, originals, val.request.question, val.guide_revision == "questions-v3"
+                ),
+            )
+        )
+        if not restored_guide:
+            raise ValueError("reading_guide_lost")
+        view, selection = restored_guide
+        require(
+            view == val.focus
+            and selection.documents == val.documents
+            and selection.wanted == {(r.version_id, r.ordinal): r.label for r in val.references}
+            and (selection.title, selection.guidance, selection.suggestions)
+            == (val.title, val.guidance, val.suggestions),
+            "reading_guide_changed",
+        )
     if val.focus.target == "originals":
         proof = review(val.request, val.id, context, evidence_roles=True)
         if not isinstance(proof, Review):
@@ -409,7 +484,13 @@ def _reviewed_task(
 
 
 def _choose_sources(
-    db, initial: tuple[Binding, ...], request: ReadRequest, turn: UUID, prior: Reading | None
+    db,
+    initial: tuple[Binding, ...],
+    request: ReadRequest,
+    turn: UUID,
+    prior: Reading | None,
+    *,
+    edition: bool = False,
 ) -> Resolved:
     """Use one interpretation of the checked file set for discovery and submission."""
     return resolve_choice(
@@ -419,6 +500,8 @@ def _choose_sources(
         prior,
         openings=lambda: tuple(opening_title(db, b) for b in initial),
         ordered=settings().reading_recorded_agenda_enabled,
+        deictic=settings().reading_section_guides_enabled and settings().reading_linked_followups_enabled,
+        edition=edition,
         explicit_proposals=settings().reading_proposals_enabled and settings().reading_proposal_scope_enabled,
         continue_attribute=settings().reading_proposals_enabled
         and (
@@ -472,6 +555,7 @@ def create(
             else None
         )
         task = None
+        related = False
         if isinstance(why, rationale.Selected):
             _verify_context(why.parent, initial)
             scope = why.scope
@@ -489,7 +573,13 @@ def create(
             task = _reviewed_task(db, workspace, kb, request, prior)
             if task:
                 _verify_context(task, initial)
-            scope = _choose_sources(db, initial, request, turn, task or prior)
+            related = bool(
+                settings().reading_section_guides_enabled
+                and followups
+                and not task
+                and _same_document(db, kb, request, prior)
+            )
+            scope = _choose_sources(db, initial, request, turn, task or prior, edition=related)
         query = scope.request
         earlier = None if scope.issue else _return_to(db, workspace, kb, query, prior)
         docs = tuple(
@@ -505,6 +595,14 @@ def create(
             for b in initial
             if not scope.issue and b.source.version_id in query.version_ids
         )
+        guides = (
+            settings().reading_section_guides_enabled
+            and followups
+            and query == request
+            and not (scope.issue or scope.choice or task or proof or why)
+        )
+        questions = guides and settings().reading_question_guides_enabled
+        with_tables = _tables(db, initial, docs, query.question, questions)
     eligible_clauses = frozenset()
     reasons = None
     scoped_reasons = settings().reading_reason_clauses_enabled
@@ -515,6 +613,7 @@ def create(
                 request, turn, "没有核对到唯一署名与对应的建议原段。请打开原文核对。"
             )
             docs = ()
+    scoped_guide = False
     if reasons is not None:
         focus, plan = reasons
     elif isinstance(proof, Review):
@@ -530,6 +629,8 @@ def create(
     else:
         context = None if scope.choice and scope.choice.repeated else prior
         focus, issue = route(query, turn, context, earlier, linked=followups)
+        if guides:
+            focus = guide.whole_record(docs, query.question, focus)
         lookup = table_plan(docs, query, turn, context, earlier, focus)
         if lookup is None and settings().reading_schedules_enabled:
             lookup = schedule_plan(docs, query, turn, context)
@@ -557,6 +658,16 @@ def create(
             lookup = proceedings_plan(
                 docs, query, turn, earlier if returning(query.question) else context, focus, issue
             )
+        if lookup is None and guides:
+            opened = tuple(d.with_paragraphs() for d in docs)
+            lookup = guide.build(
+                opened, query, turn, context, same_document=related, questions=questions, tables=with_tables
+            )
+            if lookup is None and questions and settings().reading_scoped_guides_enabled:
+                lookup = guide.scoped(opened, query, turn, context)
+                scoped_guide = lookup is not None
+            if lookup is not None:
+                docs = opened
         if lookup is not None:
             focus, plan = lookup
         else:
@@ -611,6 +722,8 @@ def create(
         final = bindings(db, workspace, kb, request.version_ids)
         require(raw == final, "reading_version_changed")
         require(initial == confirm_headers(db, final, request.header_checks, cache), "reading_header_changed")
+        if focus.target == "section-guide-v1" and guide.version_request(request, prior):
+            require(related and _same_document(db, kb, request, prior), "reading_edition_changed")
         refs = references(db, docs, plan.wanted)
         excluded = references(db, docs, plan.excluded) if plan.excluded else ()
         for doc, brief in zip(docs, plan.documents, strict=True):
@@ -636,7 +749,13 @@ def create(
             guidance=plan.guidance,
             # The relation and the statements it supports are one invariant.
             # Bind them before validation, including when no annotation runs.
-            claims=rationale.claims(plan.documents) if focus.target == "rationale" else (),
+            claims=(
+                guide.claims(plan.documents)
+                if focus.target == "section-guide-v1"
+                else rationale.claims(plan.documents)
+                if focus.target == "rationale"
+                else ()
+            ),
             rationale_review=(
                 rationale.review_clauses(plan.documents, excerpts)
                 if focus.target == "rationale" and scoped_reasons
@@ -651,6 +770,9 @@ def create(
                 if focus.target in MEETING_TARGETS
                 else None
             ),
+            guide_revision=("scopes-v5" if scoped_guide else "questions-v3" if questions else "relations-v2")
+            if focus.target == "section-guide-v1"
+            else None,
             documents=plan.documents,
             references=refs,
             suggestions=plan.suggestions,
@@ -663,6 +785,8 @@ def create(
             value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
             value = value.model_copy(update={"claims": record_claims(value, excerpts)})
             value = value.model_copy(update={"record_digest": record_digest(value, excerpts)})
+            if guides and (drafts := guide.draft_titles(value, excerpts)):
+                value = value.model_copy(update={"draft_titles": drafts})
             if roles and (notice := scope_notice(value)):
                 value = value.model_copy(update={"scope_notice": notice})
         elif value.focus.target == "submissions":
@@ -673,7 +797,7 @@ def create(
             value = value.model_copy(update={"claims": status_claims(value)})
         elif value.focus.target in MEETING_TARGETS:
             value = value.model_copy(update={"claims": meeting_claims(value, excerpts)})
-        elif value.focus.target != "rationale":
+        elif value.focus.target not in {"rationale", "section-guide-v1"}:
             value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
             cfg = settings()
             value = highlights(
@@ -1111,6 +1235,8 @@ def mount(app, principal):
                     "reading_excluded_invalid",
                 )
             doc = project(db, b, cache)
+            if value.focus.target == "section-guide-v1":
+                doc = doc.with_paragraphs()
             if ref.cell:
                 grid = next(d.grid for d in value.documents if d.source.version_id == ref.version_id)
                 if not grid:

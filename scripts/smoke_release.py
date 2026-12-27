@@ -37,6 +37,9 @@ def ensure_reader_profile(
     authors=False,
     reasons=False,
     scope=False,
+    sections=False,
+    questions=False,
+    scoped=False,
 ):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
@@ -74,6 +77,18 @@ def ensure_reader_profile(
         if not reasons:
             raise RuntimeError("reason scope requires proposal explanations")
         expected["services"]["api"]["environment"]["CW_READING_REASON_CLAUSES_ENABLED"] = "true"
+    if sections:
+        if not linked:
+            raise RuntimeError("section reading requires linked sources")
+        expected["services"]["api"]["environment"]["CW_READING_SECTION_GUIDES_ENABLED"] = "true"
+    if questions:
+        if not sections:
+            raise RuntimeError("question reading requires section reading")
+        expected["services"]["api"]["environment"]["CW_READING_QUESTION_GUIDES_ENABLED"] = "true"
+    if scoped:
+        if not questions:
+            raise RuntimeError("scoped reading requires question reading")
+        expected["services"]["api"]["environment"]["CW_READING_SCOPED_GUIDES_ENABLED"] = "true"
     if reader != expected:
         raise RuntimeError("unexpected reader service configuration")
 
@@ -98,7 +113,8 @@ caps = get('runtime-capabilities')
 assert caps['reader_only'] is True and caps['reading_headers'] is True
 assert caps['agent'] == caps['conversation'] == 'UNAVAILABLE'
 assert get('knowledge-bases') == []
-for suffix, count in [('', 2), ('?collection=project', 4), ('?collection=forum', 3)]:
+for suffix, count in [('', 2), ('?collection=project', 4), ('?collection=forum', 3),
+                      ('?collection=reports', 2), ('?collection=positions', 2)]:
     originals = get('reading-examples'+suffix)
     assert len(originals) == len({item['filename'] for item in originals}) == count
     for item in originals:
@@ -393,6 +409,45 @@ networks:
                 authors=True,
                 reasons=True,
                 scope=True,
+                **check_all,
+            )
+            verify_profile("section reading", overlay(linked, "reading-sections"), linked=True, sections=True)
+            verify_profile(
+                "section reading with publisher checks",
+                overlay(
+                    linked,
+                    "reading-sections",
+                    "reading-reasons",
+                    "reading-reason-scope",
+                    "reading-authors",
+                    *review,
+                ),
+                authors=True,
+                reasons=True,
+                scope=True,
+                sections=True,
+                **check_all,
+            )
+            questions = overlay(linked, "reading-sections", "reading-questions")
+            verify_profile("question reading", questions, linked=True, sections=True, questions=True)
+            verify_profile(
+                "guided review",
+                overlay(
+                    linked,
+                    "reading-reasons",
+                    "reading-sections",
+                    "reading-questions",
+                    "reading-scopes",
+                    "reading-reason-scope",
+                    "reading-authors",
+                    *review,
+                ),
+                authors=True,
+                reasons=True,
+                scope=True,
+                sections=True,
+                questions=True,
+                scoped=True,
                 **check_all,
             )
             verify_profile("explicit reply profile", replies, linked=True, replies=True)

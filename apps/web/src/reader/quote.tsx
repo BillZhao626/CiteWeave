@@ -287,9 +287,17 @@ function Compare({
       : (point?.labels ?? claim?.labels ?? [index.label]);
   const chain = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if ((doc.grid || paired || finding || point?.record_role) && matches)
-      chain.current
-        ?.querySelector('[aria-pressed="true"]')
+    const list = chain.current;
+    if (!matches || !list) return;
+    if (
+      doc.grid ||
+      paired ||
+      finding ||
+      point?.record_role ||
+      list.scrollWidth > list.clientWidth
+    )
+      list
+        .querySelector('[aria-pressed="true"]')
         ?.scrollIntoView?.({ block: "nearest", inline: "center" });
   }, [doc.grid, paired, finding, point?.record_role, index.label, matches]);
   const url = "/v1/document-versions/" + doc.source.version_id + "/content";

@@ -2607,7 +2607,9 @@
               "enum": [
                 "library",
                 "project",
-                "forum"
+                "forum",
+                "reports",
+                "positions"
               ],
               "type": "string",
               "default": "library",
@@ -7566,6 +7568,27 @@
           "task_id"
         ],
         "title": "DispatchView"
+      },
+      "DisplayRange": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "DisplayRange"
       },
       "Document": {
         "properties": {
@@ -13321,6 +13344,16 @@
             "type": "string",
             "title": "Summary"
           },
+          "display_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DisplayRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "labels": {
             "items": {
               "type": "string"
@@ -13866,6 +13899,39 @@
               }
             ]
           },
+          "guide_revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "relations-v2",
+                  "questions-v3",
+                  "scopes-v4",
+                  "scopes-v5"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guide Revision"
+          },
+          "draft_titles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 4,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Titles"
+          },
           "scope_notice": {
             "anyOf": [
               {
@@ -14192,7 +14258,8 @@
                   "adoption",
                   "submissions",
                   "originals",
-                  "rationale"
+                  "rationale",
+                  "section-guide-v1"
                 ]
               },
               {
@@ -15228,6 +15295,10 @@
           "reading_proposal_reasons": {
             "type": "boolean",
             "title": "Reading Proposal Reasons"
+          },
+          "reading_scoped_guides": {
+            "type": "boolean",
+            "title": "Reading Scoped Guides"
           },
           "reader_only": {
             "type": "boolean",

@@ -8,7 +8,9 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 
 登录后的 `GET /v1/runtime-capabilities` 通过 `reader_only` 表明当前是否为 CPU 导读模式，默认值为 `false`。启用时会话生成与 Agent 状态为 `UNAVAILABLE`。导读与原文核对仍可用。禁止执行的生成、Agent 和新建评测请求会返回 503 和不可重试的原因。请确认运行模式，避免盲目重发。
 
-登录后可用 `GET /v1/reading-examples` 预览两份原创纪要。可选 `?collection=project` 返回两份报告和两份提案，`?collection=forum` 返回三份署名提案。只预览不会创建资料库或示例文档。`reading_headers` 表示当前是否可从原件开头核对分组。示例归类与普通文件走同一流程。
+登录后可用 `GET /v1/reading-examples` 预览两份原创纪要。可选 `?collection=project` 返回两份报告和两份提案，`?collection=forum` 返回三份署名提案。`?collection=reports` 和 `?collection=positions` 分别返回风港无线的两份报告、两份提案。只预览不会创建资料库或示例文档。`reading_headers` 表示当前是否可从原件开头核对分组。示例归类与普通文件走同一流程。
+
+`reading_scoped_guides` 是可选的运行能力，要求关联追问、章节、问题和范围四项已启用。跟读入口还要能核对原件开头。缺失按未开启处理。阅读请求不包含跟读步骤。已保存回答的 `guide_revision` 可能包含 `relations-v2`、`questions-v3`、`scopes-v4` 或 `scopes-v5`。新读法和旧记录恢复的区别见 [0372](adr/0372-guided-review.md)。
 
 `POST /v1/knowledge-bases/{kb_id}/document-versions/{version_id}/retry` 用失败的原版本 ID 作为恢复身份。由用户明确发起，无文件正文。仅适用于未额外登记来源且终态失败的本机摄取版本。202 返回 `UploadResult`，检查任务与版本的实际状态，两个状态均为 READY 才能阅读。针对同一次失败重复操作只取回同一个后续版本。首次请求遇到更新版本或原件校验失败返回 409。详见[恢复协议](adr/0337-local-recovery.md)。
 

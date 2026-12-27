@@ -1,3 +1,4 @@
+import { preview } from "./preview";
 import { api, unwrap } from "../api";
 import type { components } from "../generated/api";
 import type { Brief, ReadRequest, Version } from "./service";
@@ -135,11 +136,12 @@ export async function inspectHeaders(
   signal: AbortSignal,
 ) {
   const rows = unwrap(
-    await api.POST("/v1/knowledge-bases/{kb_id}/readings/headings", {
-      params: { path: { kb_id: kb } },
-      body: { version_ids: ids },
-      signal,
-    }),
+    await preview(signal, () =>
+      api.POST("/v1/knowledge-bases/{kb_id}/readings/headings", {
+        params: { path: { kb_id: kb } },
+        body: { version_ids: ids },
+      }),
+    ),
   );
   if (
     new Set(rows.map((c) => c.version_id)).size !== rows.length ||

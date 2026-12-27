@@ -6,6 +6,7 @@
 
 ### 本机导读
 
+- [核对未能验证的导读回执](docs/adr/0365-reading-delivery-identity.md)。文件切换和跨轮追问遇到异常时，保留原选择，先查询保存结果。正常路径不增加请求。
 - 支持从已保存的提案追问理由，按署名核查原建议、预期好处和设计要求。新增[两家客运站的原创试读资料](docs/LOCAL_READER.md#追问两家为什么这样建议)。`-ExplainProposals` 默认关闭。读取端需支持新增可选字段和阅读类型，无表结构变更。
 - 在会议摘要下[就地核对条件](docs/LOCAL_READER.md#在一条摘要下核对完整条件)。可用 `reader_walkthrough.py --conditions` 生成一份原创的美术馆草案。无存储或接口迁移。
 

@@ -100,6 +100,134 @@ describe("idempotent delivery", () => {
     }
     expect(post).toHaveBeenCalledTimes(4);
   });
+  it.each([
+    ["question", { ...attempt.body, question: "some other request" }],
+    ["versions", { ...attempt.body, version_ids: ["b"] }],
+    [
+      "group",
+      {
+        ...attempt.body,
+        header_checks: [{ version_id: "a", digest: "wrong" }],
+      },
+    ],
+    ["parent", { ...attempt.body, expected_head: "different" }],
+    ["reply", { ...attempt.body, reply_to: "different" }],
+  ] as const)(
+    "reconciles a changed %s without using the response id",
+    async (_, request) => {
+      const wrong = {
+        ...good,
+        reading: { ...reading, id: crypto.randomUUID(), request },
+      };
+      post
+        .mockResolvedValueOnce(ok(wrong))
+        .mockResolvedValueOnce(ok({ result: good }));
+      const restored = await deliver(kb, attempt);
+      expect(restored).toMatchObject({ recovered: true, result: good });
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(post.mock.calls[1][0]).toBe(post.mock.calls[0][0] + "/receipt");
+      expect(post.mock.calls[1][1]).toEqual(post.mock.calls[0][1]);
+      expect(get).not.toHaveBeenCalled();
+    },
+  );
+  it("uses the same identity for an explicit old reply after head advancement", async () => {
+    const thread = crypto.randomUUID();
+    const body = {
+      ...attempt.body,
+      thread_id: thread,
+      expected_head: crypto.randomUUID(),
+      reply_to: thread,
+    };
+    const right = {
+      ...good,
+      reading: { ...reading, thread_id: thread, request: body },
+    };
+    const wrong = {
+      ...good,
+      reading: { ...right.reading, request: { ...body, reply_to: undefined } },
+    };
+    post
+      .mockResolvedValueOnce(ok(wrong))
+      .mockResolvedValueOnce(ok({ result: right }));
+    const r = await deliver(kb, { ...attempt, body });
+    expect(r.result.reading.request).toEqual(body);
+    expect(post.mock.calls[1][1].body).toEqual(body);
+    expect(get).not.toHaveBeenCalled();
+  });
+  it("requires a new explicit same-key action even after an empty result", async () => {
+    post
+      .mockRejectedValueOnce(new ApiError(409, "reading_identity_invalid"))
+      .mockResolvedValueOnce(ok({ result: null }))
+      .mockResolvedValueOnce(ok({ result: good }));
+    const uncertain = await deliver(kb, attempt).catch((e) => e);
+    expect(uncertain).toBeInstanceOf(UnconfirmedReading);
+    expect(uncertain).toMatchObject({
+      checked: true,
+      integrity: true,
+      attempt,
+    });
+    expect(post).toHaveBeenCalledTimes(2);
+    expect((await deliver(kb, uncertain)).recovered).toBe(true);
+    expect(post.mock.calls.map((c) => c[0].endsWith("/receipt"))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(post.mock.calls.every((c) => c[1].body === attempt.body)).toBe(true);
+  });
+  it("preserves the original intent through more than one rejected lookup", async () => {
+    const changed = { ...good, reading: { ...reading, kb_id: "different" } };
+    post
+      .mockResolvedValueOnce(ok(changed))
+      .mockRejectedValueOnce(new ApiError(409, "reading_identity_invalid"))
+      .mockResolvedValueOnce(ok({ result: changed }))
+      .mockResolvedValueOnce(ok({ result: good }));
+    const first = await deliver(kb, attempt).catch((e) => e);
+    expect(first).toBeInstanceOf(UnconfirmedReading);
+    expect(first).toMatchObject({ checked: false, integrity: true, attempt });
+    const second = await deliver(kb, first).catch((e) => e);
+    expect(second).toBeInstanceOf(UnconfirmedReading);
+    expect(second).toMatchObject({ checked: false, integrity: true, attempt });
+    expect((await deliver(kb, second)).recovered).toBe(true);
+    expect(
+      post.mock.calls.slice(1).every((c) => c[0].endsWith("/receipt")),
+    ).toBe(true);
+    expect(get).not.toHaveBeenCalled();
+  });
+  it.each([
+    new ApiError(403, "reading_identity_invalid"),
+    new ApiError(409, "reading_stale_head"),
+    new ApiError(409, "reading_key_conflict"),
+    new ApiError(422, "reading_identity_invalid"),
+  ])("keeps refusal %s terminal and never probes it", async (error) => {
+    post.mockRejectedValueOnce(error);
+    await expect(deliver(kb, attempt)).rejects.toBe(error);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+  it("ignores a corrupt response on repeated, turn-bound reads", async () => {
+    const seen = new UnverifiedReceipt(kb, id, attempt.body);
+    get
+      .mockResolvedValueOnce(
+        ok({ ...good, reading: { ...reading, id: crypto.randomUUID() } }),
+      )
+      .mockRejectedValueOnce(new ApiError(409, "reading_identity_invalid"))
+      .mockResolvedValueOnce(ok(good));
+    await expect(deliver("different", seen)).rejects.toThrow(
+      "reading_identity_invalid",
+    );
+    await expect(deliver(kb, seen)).rejects.toBe(seen);
+    await expect(deliver(kb, seen)).rejects.toBe(seen);
+    expect((await deliver(kb, seen)).recovered).toBe(true);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(post).not.toHaveBeenCalled();
+  });
+  it("checks an empty success response exactly once", async () => {
+    post
+      .mockResolvedValueOnce({ response: { ok: true, status: 200 } })
+      .mockResolvedValueOnce(ok({ result: good }));
+    expect((await deliver(kb, attempt)).recovered).toBe(true);
+    expect(post).toHaveBeenCalledTimes(2);
+  });
   it("blocks corrupt excerpts on both paths; recovery by known id is read-only", async () => {
     const bad = {
       reading: {

@@ -1079,30 +1079,9 @@ export default function Reader({
     manual?.turn !== turn
       ? scopeOffer(draft, scope, versions, trail.data ?? [], thread, turn)
       : null;
-  const ask = (value: string, consented?: string[]) => {
-    if (
-      locked.current ||
-      !scope.length ||
-      !value.trim() ||
-      (stale && !replying) ||
-      blocked ||
-      (turn && !result)
-    )
-      return;
-    if (holdForCheck) return;
-    if (consented) {
-      if (
-        !offer ||
-        value !== draft ||
-        offer.rows.map((v) => v.id).join() !== consented.join()
-      )
-        return;
-      // Explicit choice survives a failed POST. Only a checked receipt
-      // can change the thread head or replace the previous answer.
-      change({ turn, ids: consented, order: consented });
-    }
+  const makeRequest = (value: string, consented?: string[]): ReadRequest => {
     const chosen = consented ?? scope;
-    const body: ReadRequest = {
+    return {
       ...continuationChecks(
         chosen,
         versions,
@@ -1126,6 +1105,30 @@ export default function Reader({
           }
         : {}),
     };
+  };
+  const ask = (value: string, consented?: string[]) => {
+    if (
+      locked.current ||
+      !scope.length ||
+      !value.trim() ||
+      (stale && !replying) ||
+      blocked ||
+      (turn && !result)
+    )
+      return;
+    if (holdForCheck) return;
+    if (consented) {
+      if (
+        !offer ||
+        value !== draft ||
+        offer.rows.map((v) => v.id).join() !== consented.join()
+      )
+        return;
+      // Explicit choice survives a failed POST. Only a checked receipt
+      // can change the thread head or replace the previous answer.
+      change({ turn, ids: consented, order: consented });
+    }
+    const body = makeRequest(value, consented);
     const intent = JSON.stringify(body);
     if (receipt.current?.intent !== intent)
       receipt.current = { intent, key: crypto.randomUUID() };
@@ -1169,21 +1172,23 @@ export default function Reader({
           .join("、")
       : "";
   const acceptedSources = result?.reading.documents
-    .map(({ source: s }) => s.version_label || s.filename)
+    .map(
+      ({ source: s }) => (s.version_label || s.filename) + " · v" + s.sequence,
+    )
     .join("、");
-  const canRetry =
+  // On a confirmed empty lookup, keep retry bound to the original selection,
+  // including the ordered header checks, thread head and optional reply.
+  const retry =
     problem instanceof UnconfirmedReading &&
     problem.checked &&
     !blocked &&
     (!stale || replying) &&
     available &&
     problem.kb === kbId &&
-    problem.attempt.body.question === draft &&
-    problem.attempt.body.version_ids.join() === scope.join() &&
-    (problem.attempt.body.expected_head ?? "") ===
-      (replying ? reply.head : turn) &&
-    (problem.attempt.body.reply_to ?? null) === (replying ? turn : null) &&
-    receipt.current?.key === problem.attempt.key;
+    receipt.current?.key === problem.attempt.key &&
+    receipt.current.intent === JSON.stringify(makeRequest(draft))
+      ? problem.attempt
+      : null;
   const displayOrder =
     (manual?.turn === turn ? manual.order : undefined) ??
     result?.reading.request.version_ids;
@@ -1433,16 +1438,25 @@ export default function Reader({
         {problem && (
           <div className="rd-notice warning rd-delivery" role="alert">
             <span>
-              {explain(problem)}
+              {problem instanceof UnconfirmedReading &&
+              problem.integrity &&
+              !problem.checked
+                ? "未能核实本次回执。请先核对保存结果，暂勿重新提交。"
+                : explain(problem)}
+              {awaitingCheck && result && (
+                <span className="rd-previous-reading">
+                  上方仍显示
+                  {problem instanceof UnconfirmedReading &&
+                  problem.attempt.body.reply_to
+                    ? "你选中的旧回答"
+                    : "先前的回答"}
+                  {acceptedSources ? "（" + acceptedSources + "）" : ""}。
+                </span>
+              )}
               {problem instanceof UnconfirmedReading && (
                 <>
-                  {result && (
-                    <>
-                      上方仍是已核对的上一轮
-                      {acceptedSources ? "（" + acceptedSources + "）" : ""}。
-                    </>
-                  )}
-                  {!stale && "草稿只保留在当前页面。"}
+                  {retry && "核对只查询记录。重试会沿用原问题和资料。"}
+                  {(!stale || replying) && "草稿只保留在当前页面。"}
                 </>
               )}
             </span>
@@ -1464,11 +1478,15 @@ export default function Reader({
                     ? "重新核对本轮"
                     : "核对保存结果"}
                 </button>
-                {canRetry && (
+                {retry && (
                   <button
                     className="rd-reuse"
                     disabled={busy}
-                    onClick={() => ask(draft)}
+                    onClick={() => {
+                      if (locked.current) return;
+                      locked.current = true;
+                      send.mutate(retry);
+                    }}
                   >
                     按原选择重试
                   </button>
@@ -1497,7 +1515,14 @@ export default function Reader({
           <div className="rd-notice rd-back-to-head">
             {awaitingCheck ? (
               <div className="rd-conflict">
-                <span>有更新，尚未核实是否为本次提问。</span>
+                <span>
+                  {latest.id ===
+                  (problem instanceof UnconfirmedReading
+                    ? problem.attempt.body.expected_head
+                    : problem.request.expected_head)
+                    ? "仍按原来的回答和提交位置核对。"
+                    : "有更新，尚未核实是否为本次提问。"}
+                </span>
                 <strong>待核对 · {draft}</strong>
                 <span>{draftSources}</span>
               </div>

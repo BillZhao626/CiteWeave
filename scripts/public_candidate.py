@@ -152,6 +152,7 @@ PUBLIC_DOCS = {
     "docs/adr/0362-reading-evidence.md",
     "docs/adr/0363-reading-record-context.md",
     "docs/adr/0364-proposal-rationale.md",
+    "docs/adr/0365-reading-delivery-identity.md",
     "docs/RESEARCH_BOTTLENECKS.md",
     "docs/RESEARCH_ROUTES_AND_EXPERIMENTS.md",
     "docs/RESEARCH_SOURCES.md",

@@ -2419,7 +2419,14 @@
   overflow-wrap: anywhere;
 }
 .rd-delivery > span {
+  min-width: 0;
   max-width: 74ch;
+  max-height: 19dvh;
+  overflow: auto;
+}
+.rd-previous-reading {
+  display: block;
+  margin-block: 2px;
 }
 .rd-conflict {
   min-width: 0;

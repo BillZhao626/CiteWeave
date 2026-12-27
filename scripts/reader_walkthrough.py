@@ -1,4 +1,4 @@
-"""Write three original, fictional Word proposals for the reader walkthrough.
+"""Write original, fictional Word documents for the reader walkthroughs.
 
 No services, database, credentials, model, precomputed answers or user files.
 Run in the installed project, with a new directory as the only argument.
@@ -53,8 +53,31 @@ def proposals() -> dict[str, bytes]:
     }
 
 
-def write(folder: Path) -> None:
-    files = proposals()
+def meeting() -> dict[str, bytes]:
+    return {
+        "01-city-gallery.docx": _doc(
+            "Draft report of City Gallery #12",
+            "The committee reviewed visitor access for the spring exhibition.",
+            [
+                (
+                    "Visitor access",
+                    [
+                        "Agreement:",
+                        "For the KS4 pass, the following is supported:",
+                        "Registration with KS4 is mandatory for visitors except for school groups, "
+                        "for whom it is optional.",
+                        "Note: Whether any additional exception is needed is up to the steering committee decision.",
+                        "Note: This access rule applies on weekdays only.",
+                        "Food must stay outside.",
+                    ],
+                )
+            ],
+        )
+    }
+
+
+def write(folder: Path, *, conditions: bool = False) -> None:
+    files = meeting() if conditions else proposals()
     folder.mkdir()
     for filename, data in files.items():
         with (folder / filename).open("xb") as stream:
@@ -63,10 +86,15 @@ def write(folder: Path) -> None:
 
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description="生成三份原创虚构的终端测试提案，仅写入新建目录。")
+    parser = ArgumentParser(description="生成 CiteWeave 原创虚构的 Word 演示资料，仅写入新建目录。")
     parser.add_argument("directory", type=Path, help="父目录必须存在，目标目录不能已存在。")
+    parser.add_argument(
+        "--conditions",
+        action="store_true",
+        help="生成一份有例外条件的美术馆会议草案。默认生成三份终端测试提案。",
+    )
     args = parser.parse_args()
     try:
-        write(args.directory)
+        write(args.directory, conditions=args.conditions)
     except FileExistsError:
         parser.error("指定位置已经存在。请换一个空闲目录名。")

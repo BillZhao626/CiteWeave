@@ -9,6 +9,8 @@ React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 [![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-reader-context-20261227)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+[试读一份会议草案](docs/LOCAL_READER.md#在一条摘要下核对完整条件)，点开摘要旁的「看条件」，检查哪些人可以例外、哪几天适用、还有谁需要作决定。
+
 ## 追问「那时延方面呢」，仍只看刚才两家的方案
 
 三份提案都谈了同一型号，提问只点名两家。一家从按下对讲键开始计时，另一家从设备唤醒后计时。点回答旁的段落，可以核对起点、统计方法和断线后的处理。

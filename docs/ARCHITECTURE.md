@@ -59,6 +59,8 @@
 
 `conditions.recover_condition` 在已引用的正文中检查[带单位和边界的条件](adr/0361-source-condition.md)。`record_view` 区分[适用范围、候选与可直接引用的主句](adr/0362-reading-evidence.md)。客户端 `validateOriginals` 逐条核对正文和位置。只提供标题的文件不必虚构一条正文来通过校验。
 
+`recordSides` 在同一文档版本上核对正文点和声明的完整标签序列，从[同一条会议记录](adr/0363-reading-record-context.md)展开主句和条件。无须改写摘要或再次调用导读。
+
 [四问复现](LOCAL_READER.md#从三份提案里只追问两家)走本地导读路径，沿用原始文档与已提交引用。常规向量召回、重排与生成问答的成绩不能由此推算。
 
 ## 对话与证据的研发分支

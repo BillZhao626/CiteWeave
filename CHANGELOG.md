@@ -6,6 +6,8 @@
 
 ### 本机导读
 
+- 在会议摘要下[就地核对条件](docs/LOCAL_READER.md#在一条摘要下核对完整条件)。可用 `reader_walkthrough.py --conditions` 生成一份原创的美术馆草案。无存储或接口迁移。
+
 - [四轮实操练习](docs/LOCAL_READER.md#从三份提案里只追问两家)通过 `-CompareAuthors` 选择署名范围，提供三份原创 Word 提案的生成脚本。示例不需要远程生成服务。
 - 通过 `-ReplyToAnswer` 指定历史回答，仍按最新位置提交。`-CheckConditions` 支持核对部分数值条件。`-ReviewEvidence` 组合这两项与原文范围复核，在仅有一处正文时仍允许其他文件只有标题。选项默认关闭，旧客户端可能无法读取新记录。[升级与回退](docs/V03_RC_RELEASE_NOTES.md#升级与使用边界)。
 

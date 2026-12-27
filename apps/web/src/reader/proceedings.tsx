@@ -1,5 +1,6 @@
 import { SourceProof } from "./source-proof-view";
-import { findingSides } from "./source-proof";
+import { findingSides, recordSides } from "./source-proof";
+import { RecordContext, evaluationNotice } from "./record-context";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -166,6 +167,11 @@ function ShortAnswer({ proof, show }: { proof: Result; show: Show }) {
               sides={findingSides(proof, fact)}
               show={show}
               subject={fact.subject}
+            />{" "}
+            <RecordContext
+              sides={recordSides(proof, fact)}
+              show={show}
+              subject={fact.subject}
             />
           </div>
         </div>
@@ -243,9 +249,7 @@ function Passage({
         </button>
       </div>
       {!!c.options?.length && (
-        <p className="rd-methodstatus">
-          以下是评估安排，列为候选或基线并不代表方案已获采用。
-        </p>
+        <p className="rd-methodstatus">{evaluationNotice}</p>
       )}
       <div className="rd-rowtext">
         {c.text === role && c.quotes.length > 0 ? null : c.text}

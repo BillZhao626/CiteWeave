@@ -136,3 +136,86 @@ export function annotationSides(result: Result): Side[] {
   }
   return collect(result, order, [...paths.keys()], paths);
 }
+
+// Mirror ReadPoint.quotation. A title or a nearby excerpt cannot establish
+// ownership. The digest and ordered suffix have been checked by ReadResult.
+// Fail closed locally if a projection cannot be joined unambiguously.
+export type RecordSide = {
+  source: Source;
+  role: string;
+  note?: string;
+  evaluation: boolean;
+  passages: Array<Passage & { method?: string }>;
+};
+export function recordSides(result: Result, fact: Finding): RecordSide[] {
+  const b = result.reading;
+  const digest = b.record_digest;
+  if (fact.kind === "boundary" || !digest?.findings.includes(fact)) return [];
+  const anchors = new Set(fact.anchors);
+  const refs = new Map(b.references.map((r) => [r.label, r]));
+  const details = new Map<string, Omit<RecordSide, "source" | "passages">>();
+  const methods = new Map<string, string>();
+  const sources: Source[] = [];
+  const paths = new Map<string, string[]>();
+  let hasTail = false;
+  if (!anchors.size || anchors.size !== fact.anchors.length) return [];
+  for (const index of digest.order) {
+    const doc = b.documents[index];
+    if (!doc || doc.source.kind !== "MEETING_RECORD") return [];
+    const id = doc.source.version_id;
+    const local = fact.anchors.filter((k) => refs.get(k)?.version_id === id);
+    if (!local.length) continue;
+    const candidates = doc.points.filter((p) =>
+      local.includes(p.labels[p.labels.length - p.continuation.length - 1]),
+    );
+    if (candidates.length !== 1) return [];
+    const point = candidates[0];
+    const { labels, continuation, record_role: role, note } = point;
+    const body = labels.slice(-1 - continuation.length);
+    const matches = b.claims.filter(
+      (c) =>
+        c.labels.length === labels.length &&
+        c.labels.every((k, i) => k === labels[i]),
+    );
+    if (
+      !role ||
+      point.category === "mention" ||
+      matches.length !== 1 ||
+      !local.every((k) => body.includes(k)) ||
+      continuation.some((k, i) => k !== body[i + 1]) ||
+      new Set(labels).size !== labels.length ||
+      labels.some((k) => refs.get(k)?.version_id !== id) ||
+      matches[0].options?.some((k) => !continuation.includes(k)) ||
+      (note && note.text !== matches[0].text)
+    )
+      return [];
+    for (const k of body) {
+      if (paths.has(k)) return [];
+      paths.set(k, labels);
+    }
+    // ReadResult binds each method translation to a specific original.
+    // An equal-looking sentence elsewhere never inherits it.
+    for (const [i, method] of (note?.methods ?? []).entries()) {
+      const k = continuation[i];
+      if (!k || method.text_sha256 !== refs.get(k)?.text_sha256) return [];
+      methods.set(k, method.text);
+    }
+    sources.push(doc.source);
+    details.set(id, {
+      role,
+      note: note?.text,
+      evaluation: !!matches[0].options?.length,
+    });
+    if (continuation.length) hasTail = true;
+  }
+  if (!hasTail || fact.anchors.some((k) => !paths.has(k))) return [];
+  return collect(result, sources, [...paths.keys()], paths).map((side) => ({
+    source: side.source,
+    ...details.get(side.source.version_id)!,
+    passages: side.passages.map((p) => ({
+      ...p,
+      direct: anchors.has(p.label),
+      method: methods.get(p.label),
+    })),
+  }));
+}

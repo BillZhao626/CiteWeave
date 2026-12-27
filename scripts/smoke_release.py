@@ -26,16 +26,37 @@ def release_identity():
     return head, version
 
 
-def ensure_reader_profile(default, reader, *, linked=False):
+def ensure_reader_profile(
+    default, reader, *, linked=False, replies=False, conditions=False, roles=False, authors=False
+):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
     for service in ("api", "m1-worker"):
         expected["services"][service]["environment"]["CW_READER_ONLY"] = "true"
     expected["services"]["api"]["environment"].update(
-        CW_READING_PROCEEDINGS_ENABLED="true", CW_READING_PROPOSALS_ENABLED="true"
+        CW_READING_PROCEEDINGS_ENABLED="true",
+        CW_READING_PROPOSALS_ENABLED="true",
+        CW_READING_PROPOSAL_HEADINGS_ENABLED="false",
+        CW_READING_PROPOSAL_SCOPE_ENABLED="false",
     )
     if linked:
         expected["services"]["api"]["environment"]["CW_READING_LINKED_FOLLOWUPS_ENABLED"] = "true"
+    if authors:
+        if not linked:
+            raise RuntimeError("author comparison requires linked sources")
+        expected["services"]["api"]["environment"]["CW_READING_PROPOSAL_SCOPE_ENABLED"] = "true"
+    if replies:
+        if not linked:
+            raise RuntimeError("explicit replies require linked sources")
+        expected["services"]["api"]["environment"]["CW_READING_EXPLICIT_REPLIES_ENABLED"] = "true"
+    if conditions:
+        if not linked:
+            raise RuntimeError("condition checks require linked sources")
+        expected["services"]["api"]["environment"]["CW_READING_CONDITION_CHECKS_ENABLED"] = "true"
+    if roles:
+        if not (replies and conditions):
+            raise RuntimeError("evidence review requires explicit replies and condition checks")
+        expected["services"]["api"]["environment"]["CW_READING_EVIDENCE_ROLES_ENABLED"] = "true"
     if reader != expected:
         raise RuntimeError("unexpected reader service configuration")
 
@@ -60,7 +81,7 @@ caps = get('runtime-capabilities')
 assert caps['reader_only'] is True and caps['reading_headers'] is True
 assert caps['agent'] == caps['conversation'] == 'UNAVAILABLE'
 assert get('knowledge-bases') == []
-for suffix, count in [('', 2), ('?collection=project', 4)]:
+for suffix, count in [('', 2), ('?collection=project', 4), ('?collection=forum', 3)]:
     originals = get('reading-examples'+suffix)
     assert len(originals) == len({item['filename'] for item in originals}) == count
     for item in originals:
@@ -308,20 +329,30 @@ networks:
                     if time.monotonic() >= deadline:
                         raise
                     time.sleep(1)
+
             # Reuse the exact isolated services and image. Only the API and worker
             # change modes. Validate the entire overlay before switching them.
-            reader = compose[:-2] + [
-                "-f",
-                str(ROOT / "deploy/compose.reader.yml"),
-                "-f",
-                str(ROOT / "deploy/compose.meetings.yml"),
-                *compose[-2:],
-            ]
-            reader_config = json.loads(run("reader profile", reader + ["config", "--format", "json"]))
-            ensure_reader_profile(config, reader_config)
-            linked = reader[:-2] + ["-f", str(ROOT / "deploy/compose.linked-sources.yml"), *reader[-2:]]
-            linked_config = json.loads(run("linked profile", linked + ["config", "--format", "json"]))
-            ensure_reader_profile(config, linked_config, linked=True)
+            def overlay(command, *names):
+                # Keep the isolated port/volume override last for every profile.
+                files = [v for name in names for v in ("-f", str(ROOT / f"deploy/compose.{name}.yml"))]
+                return [*command[:-2], *files, *command[-2:]]
+
+            def verify_profile(label, command, **flags):
+                actual = json.loads(run(label, command + ["config", "--format", "json"]))
+                ensure_reader_profile(config, actual, **flags)
+
+            reader = overlay(compose, "reader", "meetings")
+            linked = overlay(reader, "linked-sources")
+            authors = overlay(linked, "reading-authors")
+            replies = overlay(linked, "reading-replies")
+            review = ("reading-replies", "reading-conditions", "reading-roles")
+            check_all = dict(linked=True, replies=True, conditions=True, roles=True)
+            verify_profile("reader profile", reader)
+            verify_profile("linked profile", linked, linked=True)
+            verify_profile("proposal comparison", authors, linked=True, authors=True)
+            verify_profile("explicit reply profile", replies, linked=True, replies=True)
+            verify_profile("evidence profile", overlay(linked, *review), **check_all)
+            verify_profile("proposal evidence review", overlay(authors, *review), authors=True, **check_all)
             check(
                 "reader startup",
                 reader + ["up", "-d", "--no-build", "--wait", "--wait-timeout", "120", "api", "m1-worker"],

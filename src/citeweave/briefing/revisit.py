@@ -24,6 +24,7 @@ from .contract import (
     SourceChoice,
 )
 from .sources import Document, require
+from .word_scope import section_owners
 
 # Intentionally a closed request grammar. Anything that adds an object,
 # quantity, negation or action must still pass through ordinary interpretation.
@@ -85,7 +86,8 @@ class Review:
     claims: tuple[ReadClaim, ...]
     links: tuple[Reference, ...]
 
-    def verify(self, docs: tuple[Document, ...], value: Reading) -> None:
+    def verify_receipt(self, value: Reading) -> None:
+        """Check the stored relation to its parent, before checking physical locations."""
         require(
             self.scope.choice == value.choice
             and value.focus == self.focus
@@ -97,10 +99,40 @@ class Review:
             and value.suggestions == self.plan.suggestions,
             "reading_source_review_changed",
         )
+
+    def verify(self, docs: tuple[Document, ...], value: Reading) -> None:
+        self.verify_receipt(value)
         anchors = {r.label: r for r in value.references}
         for doc, brief in zip(docs, value.documents, strict=True):
             require(doc.source.version_id == brief.source.version_id, "reading_source_review_changed")
             for point in brief.points:
+                if heading := point.proposal_heading:
+                    body = tuple(doc.units[anchors[k].ordinal] for k in point.quotation)
+                    if heading.is_opening:
+                        from .submissions import opening_proposal
+
+                        pair = opening_proposal(doc, value.focus.topic)
+                        require(
+                            pair
+                            and pair[1].heading.pos == anchors[heading.label].ordinal
+                            and pair[1].styles_sha256 == heading.styles_sha256
+                            and pair[1].level == heading.level
+                            and pair[0].body.marker == point.marker
+                            and (pair[0].body, *pair[0].details) == body,
+                            "reading_source_review_changed",
+                        )
+                        continue
+                    owners = section_owners(doc, {u.block_id for u in body})
+                    require(
+                        all(
+                            (scope := owners.get(u.block_id))
+                            and scope.heading.pos == anchors[heading.label].ordinal
+                            and scope.level == heading.level
+                            and scope.styles_sha256 == heading.styles_sha256
+                            for u in body
+                        ),
+                        "reading_source_review_changed",
+                    )
                 if point.marker:
                     unit = doc.units[anchors[point.quotation[0]].ordinal]
                     require(unit.marker == point.marker, "reading_source_review_changed")
@@ -116,7 +148,39 @@ class Review:
             )
 
 
-def review(request: ReadRequest, turn: UUID, prior: Reading | None) -> Review | Resolved | None:
+def _one_cited_body(prior: Reading) -> bool:
+    """Keep a title-only sibling in scope, never treat it as a second answer."""
+    if (
+        len(prior.documents) < 2
+        or len(prior.claims) != 1
+        or prior.request.version_ids != prior.effective_ids
+        or prior.excluded
+        or prior.calculation
+        or prior.schedule
+        or prior.record_digest
+        or prior.record_order
+        or prior.compared
+        or any(d.grid or d.chapters or d.agenda_sections or d.agenda_examples for d in prior.documents)
+    ):
+        return False
+    points = [(d, p) for d in prior.documents for p in d.points]
+    if len(points) != 1:
+        return False
+    doc, point = points[0]
+    claim = prior.claims[0]
+    if point.record_role or (claim.quotes != point.quotation and (claim.quotes or not point.note)):
+        return False
+    allowed = set(point.labels) | {doc.source.identity}
+    return (
+        set(point.labels) <= set(claim.labels) <= allowed
+        and not claim.options
+        and all(d.points or not d.found for d in prior.documents)
+    )
+
+
+def review(
+    request: ReadRequest, turn: UUID, prior: Reading | None, *, evidence_roles: bool = False
+) -> Review | Resolved | None:
     key = source_request(request.question)
     if key is None:
         return None
@@ -136,9 +200,11 @@ def review(request: ReadRequest, turn: UUID, prior: Reading | None) -> Review | 
             if len(request.version_ids) == 1 and not unresolved
             else SourceChoice(state="unclear", turn_id=turn)
         )
+        if request.reply_to:
+            reason = reason.replace("上一答", "所选回答").replace("上轮", "所选回答")
         return Resolved(request, choice, reason)
 
-    if not prior or request.expected_head != prior.id or request.thread_id != prior.thread_id:
+    if not prior or request.context_id != prior.id or request.thread_id != prior.thread_id:
         return clarify(_MISSING)
     if (
         prior.request.version_ids != request.version_ids
@@ -150,12 +216,26 @@ def review(request: ReadRequest, turn: UUID, prior: Reading | None) -> Review | 
     if not prior.claims or prior.focus.purpose == "clarify" or any(d.grid for d in prior.documents):
         return clarify(_MISSING)
 
+    if prior.focus.target == "submissions" and not any(d.points for d in prior.documents):
+        return clarify(
+            "上一答只定位了署名，未找到满足全部条件的建议正文，没有可直接引用的建议。"
+            "请回到上一答，按署名方核对原文中的检索词。"
+        )
+
     # Do not quote a chapter title, byline, search hit or an unrelated
     # neighbouring paragraph as the support for a claim.
     documents = []
     claims = []
     used = set()
+    sole = evidence_roles and not key and _one_cited_body(prior)
     for d in prior.documents:
+        if sole and not d.points:
+            # A selected file can contribute only its identity. Keep the
+            # original file selection, but do not quote its header as evidence.
+            if d.source.identity:
+                used.add(d.source.identity)
+            documents.append(SourceBrief(source=d.source, points=()))
+            continue
         selected = [
             p
             for p in d.points
@@ -163,32 +243,35 @@ def review(request: ReadRequest, turn: UUID, prior: Reading | None) -> Review | 
         ]
         if not selected and key:
             continue
-        if len(selected) != 1:
+        if not selected or (len(selected) != 1 and (key or prior.revision != "signed-brief-2")):
             return clarify(_HELP)
-        p = selected[0]
-        if "清单未完整解析" in p.qualifications or len(p.quotation) > 12:
-            return clarify(_HELP)
-        before = tuple(k for k in (p.chapter, p.local_heading) if k and k not in p.labels)
-        point = ReadPoint(
-            category=p.category,
-            summary="上轮引用的原文",
-            labels=before + p.labels,
-            continuation=p.continuation,
-            marker=p.marker,
-        )
-        docs_labels = ((d.source.identity,) if d.source.identity else ()) + point.labels
-        used.update(docs_labels)
-        documents.append(SourceBrief(source=d.source, points=(point,)))
-        name = d.source.label
-        if d.source.version_label and d.source.version_label not in name:
-            name += f" · {d.source.version_label}"
-        claims.append(
-            ReadClaim(
-                text=name,
-                labels=tuple(dict.fromkeys(docs_labels)),
-                quotes=point.quotation,
+        points = []
+        for p in selected:
+            if "清单未完整解析" in p.qualifications or len(p.quotation) > 12:
+                return clarify(_HELP)
+            before = tuple(k for k in (p.chapter, p.local_heading) if k and k not in p.labels)
+            point = ReadPoint(
+                category=p.category,
+                summary="所选回答引用的原文" if request.reply_to else "上轮引用的原文",
+                labels=before + p.labels,
+                continuation=p.continuation,
+                marker=p.marker,
+                proposal_heading=p.proposal_heading,
             )
-        )
+            docs_labels = ((d.source.identity,) if d.source.identity else ()) + point.labels
+            used.update(docs_labels)
+            points.append(point)
+            name = d.source.label
+            if d.source.version_label and d.source.version_label not in name:
+                name += f" · {d.source.version_label}"
+            claims.append(
+                ReadClaim(
+                    text=name,
+                    labels=tuple(dict.fromkeys(docs_labels)),
+                    quotes=point.quotation,
+                )
+            )
+        documents.append(SourceBrief(source=d.source, points=tuple(points)))
     if not claims or key and len(claims) != 1:
         return clarify("上轮没有与该编号对应的唯一正文。请回到原回答，点击所需的引用。")
     links = tuple(r for r in prior.references if r.label in used)
@@ -210,8 +293,12 @@ def review(request: ReadRequest, turn: UUID, prior: Reading | None) -> Review | 
         target="originals",
     )
     plan = BriefPlan(
-        "上一答的原文",
-        "仅列出上轮引用的正文及连续条件。点击段落可核对上下文。",
+        "所选回答的原文" if request.reply_to else "上一答的原文",
+        "小节标题单独标明。点击标题或建议正文可核对上下文。"
+        if any(p.proposal_heading for d in documents for p in d.points)
+        else "仅列出所选回答引用的正文及连续条件。点击段落可核对上下文。"
+        if request.reply_to
+        else "仅列出上轮引用的正文及连续条件。点击段落可核对上下文。",
         tuple(documents),
         (),
         {(r.version_id, r.ordinal): r.label for r in links},
@@ -220,16 +307,20 @@ def review(request: ReadRequest, turn: UUID, prior: Reading | None) -> Review | 
 
 
 def linked_clauses(
-    prior: Reading | None, request: ReadRequest, focus: ReadingFocus
+    prior: Reading | None,
+    request: ReadRequest,
+    focus: ReadingFocus,
+    *,
+    single: bool = False,
 ) -> frozenset[tuple[UUID, tuple[int, ...]]]:
     """Only already cited, complete conditions can bridge a different test value."""
     from .focus import _QUANTITY
 
     if (
         prior is None
-        or len(request.version_ids) < 2
+        or (len(request.version_ids) < 2 and not single)
         or request.thread_id != prior.thread_id
-        or request.expected_head != prior.id
+        or request.context_id != prior.id
         or request.header_checks != prior.request.header_checks
         or request.version_ids != prior.effective_ids
         or focus.origin != "continued"

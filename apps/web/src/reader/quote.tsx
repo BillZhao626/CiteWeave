@@ -239,8 +239,9 @@ function Compare({
     ) ??
     doc.points.find((p) => primary(p) === index.label) ??
     doc.points.find((p) => p.labels.includes(index.label));
+  const selectedClaim = b.claims.find((c) => same(from, c.labels));
   const claim =
-    b.claims.find((c) => same(from, c.labels)) ??
+    selectedClaim ??
     b.claims.find(
       (c) =>
         c.labels.includes(index.label) &&
@@ -267,11 +268,21 @@ function Compare({
             r.version_id === b.documents[i].source.version_id,
         ),
     );
+  // A claim can include the title, signer or another qualifying passage.
+  // Keep its ordered chain while navigating it. A page-wide walkthrough
+  // or a point on its own still gets the local links for the current passage.
+  const explicitGroup =
+    selectedClaim &&
+    from.every((k) =>
+      b.references.some(
+        (r) => r.label === k && r.version_id === doc.source.version_id,
+      ),
+    );
   const group = doc.grid
     ? from.length === b.references.length && from.length > 4
       ? groupAt(doc.grid, index.label)
       : from
-    : paired || finding
+    : paired || finding || explicitGroup
       ? from
       : (point?.labels ?? claim?.labels ?? [index.label]);
   const chain = useRef<HTMLDivElement>(null);
@@ -497,6 +508,7 @@ export function OriginalPage({
   excluded = false,
   quote,
   hit,
+  lookup = false,
 }: {
   doc: Source;
   index: Ref;
@@ -515,6 +527,7 @@ export function OriginalPage({
   excluded?: boolean;
   quote?: string;
   hit?: TextHit;
+  lookup?: boolean;
 }) {
   const matches = verified && !!query.data;
   const source = query.data;
@@ -651,13 +664,13 @@ export function OriginalPage({
                           <Printed
                             text={row.text}
                             target={null}
-                            marks={[
-                              {
+                            marks={("spans" in hit ? hit.spans : [hit.location])
+                              .map(({ start, end }) => ({
+                                start,
+                                end,
                                 label: index.label,
-                                start: hit.location.start,
-                                end: hit.location.end,
-                              },
-                            ]}
+                              }))
+                              .sort((a, b) => a.start - b.start)}
                           />
                         ) : (
                           <mark>{row.text}</mark>
@@ -683,7 +696,11 @@ export function OriginalPage({
                     disabled={center === undefined}
                     onClick={() => setCenter(undefined)}
                   >
-                    {hit ? "回到命中" : excluded ? "回到排除位置" : "回到引用"}
+                    {hit || lookup
+                      ? "回到命中"
+                      : excluded
+                        ? "回到排除位置"
+                        : "回到引用"}
                   </button>
                   <button
                     disabled={source.next == null}

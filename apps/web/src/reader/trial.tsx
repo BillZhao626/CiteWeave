@@ -3,14 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { listDocs } from "../api";
 import { ReaderUpload } from "./upload";
-import type { ExampleSet } from "./examples";
+import { trials, type ExampleSet } from "./examples";
 import { newLibrary, useReaderDocs } from "./library";
 import "./reader.css";
 
 // This key is scoped by the server to the signed-in workspace. A similarly
 // named personal library must never receive the example uploads.
-const sampleKey = "reading-original-examples-1";
-
 export default function Trial({
   close,
   collection = "library",
@@ -18,19 +16,13 @@ export default function Trial({
   close: () => void;
   collection?: ExampleSet;
 }) {
-  const project = collection === "project";
+  const trial = trials[collection];
   const navigate = useNavigate();
   const client = useQueryClient();
   const [id, setId] = useState("");
   const docs = useReaderDocs(id);
   async function destination() {
-    const kb = await newLibrary(
-      project ? "岛站通信 · 试读" : "河岸书房 · 试读",
-      project
-        ? "虚构的试点会议报告和两份署名提案。"
-        : "两份虚构会议纪要，用于核对文档变化。",
-      project ? "reading-original-project-1" : sampleKey,
-    );
+    const kb = await newLibrary(trial.name, trial.blurb, trial.key);
     void client.invalidateQueries({ queryKey: ["kbs"] });
     const catalog = await client.fetchQuery({
       queryKey: ["documents", kb.id],
@@ -56,7 +48,7 @@ export default function Trial({
             state: {
               exampleKb: id,
               exampleIds: ids,
-              ...(project ? { exampleSet: collection } : {}),
+              ...(collection === "library" ? {} : { exampleSet: collection }),
             },
           });
         }}

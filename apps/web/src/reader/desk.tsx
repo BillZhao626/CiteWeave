@@ -26,6 +26,7 @@ import {
   MessageSquareText,
   Plus,
   RefreshCw,
+  Reply,
   Search,
   Table2,
   X,
@@ -46,17 +47,22 @@ import {
   bindTags,
   displayInfo,
   continuationChecks,
+  headerIdentity,
   reopenTags,
   type ReadingTag,
 } from "./reading-headings";
-import { exampleQuestion, firstPair, projectQuestion } from "./examples";
+import { firstPair, trials } from "./examples";
+import { PastButton } from "./past-questions";
+import { TopicButton } from "./topic-picker";
 import { Answer } from "./answer";
 import { Coverage } from "./coverage";
 import { deliver, UnconfirmedReading } from "./delivery";
 import { scopeOffer, type ScopeOffer } from "./scope-offer";
 import "./scope-offer.css";
+import "./reply.css";
 import { ReaderUpload } from "./upload";
 import {
+  canCompareProposals,
   explain,
   getTurn,
   kindName,
@@ -489,6 +495,8 @@ function Timeline({
 }
 
 function Composer({
+  reply,
+  topicsEnabled,
   offer,
   selectedKb,
   scope,
@@ -503,6 +511,8 @@ function Composer({
   disabled,
   open,
 }: {
+  reply?: { question: string; cancel: () => void };
+  topicsEnabled: boolean;
   offer: ScopeOffer | null;
   selectedKb?: string;
   scope: string[];
@@ -558,10 +568,30 @@ function Composer({
     .join("、");
   const unresolved = choice?.state === "unclear";
   const prefix = "全部资料都看，";
+  const browse =
+    topicsEnabled &&
+    result &&
+    !disabled &&
+    !busy &&
+    !changed &&
+    !proposal &&
+    canCompareProposals(result.reading, scope, versions);
   return (
     <div className="rd-compose">
-      {!proposal && !changed && result?.reading.suggestions.length ? (
+      {!reply &&
+      !proposal &&
+      !changed &&
+      result &&
+      (browse || !!result.reading.suggestions.length) ? (
         <div className="rd-follow" aria-label="追问建议">
+          {browse && (
+            <TopicButton
+              key={turn}
+              b={result.reading}
+              drafting={text.length > 0}
+              choose={choose}
+            />
+          )}
           {result.reading.suggestions.map((q) => (
             <button
               key={q}
@@ -575,6 +605,29 @@ function Composer({
         </div>
       ) : null}
       <form onSubmit={ask} className="rd-write">
+        {reply && (
+          <div
+            className="rd-reply-strip"
+            role="group"
+            aria-label="正在追问的回答"
+          >
+            <Reply size={17} />
+            <span>
+              <strong>追问这一答</strong>
+              <span title={reply.question}>{reply.question}</span>
+            </span>
+            <small>接在最新一轮之后</small>
+            <button
+              type="button"
+              className="rd-icon"
+              aria-label="取消关联"
+              disabled={busy || disabled}
+              onClick={reply.cancel}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
         {proposal && (
           <section
             key={offerId}
@@ -702,14 +755,16 @@ function Composer({
               }
             }}
             placeholder={
-              turn
-                ? "继续追问，或换个主题…"
-                : scope.length === 1 &&
-                    versions.some(
-                      (v) => v.id === scope[0] && /\.xlsx$/i.test(v.filename),
-                    )
-                  ? "输入行名和想核对的字段，或先查看整张表"
-                  : "例如：总结这份材料，重点看看有哪些结论？"
+              reply
+                ? "接着选中的回答提问…"
+                : turn
+                  ? "继续追问，或换个主题…"
+                  : scope.length === 1 &&
+                      versions.some(
+                        (v) => v.id === scope[0] && /\.xlsx$/i.test(v.filename),
+                      )
+                    ? "输入行名和想核对的字段，或先查看整张表"
+                    : "例如：总结这份材料，重点看看有哪些结论？"
             }
           />
           <button
@@ -732,7 +787,7 @@ function Composer({
         <div className="rd-meta-line">
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !!reply}
             className="rd-select"
             data-changed={changed}
             onClick={open}
@@ -835,12 +890,17 @@ export default function Reader({
   });
   const latest = trail.data?.[0];
   const stale = !!result && !!latest && latest.id !== turn;
+  const allowReply = !!features.data?.reading_explicit_replies;
+  // Keep the displayed reading in place. A refresh of the timeline must not
+  // silently change the write parent of an in-progress reply.
+  const [reply, link] = useState<{ turn: string; head: string } | null>(null);
   const kept = useSavedGroup(
     kbId,
     thread,
     turn,
     enabled &&
-      !stale &&
+      (!stale ||
+        (allowReply && !!result?.reading.request.header_checks?.length)) &&
       (!!result?.reading.request.header_checks?.length ||
         rawVersions.some(canInspect)),
   );
@@ -867,11 +927,7 @@ export default function Reader({
     trial?: boolean;
   } | null>(initial);
   const [draft, edit] = useState(
-    initial
-      ? initial.collection === "project"
-        ? projectQuestion
-        : exampleQuestion
-      : "",
+    initial ? trials[initial.collection].question : "",
   );
   const [visible, toggle] = useState(false);
   const [adding, setAdding] = useState<"files" | "example" | null>(null);
@@ -896,6 +952,7 @@ export default function Reader({
       : (result?.reading.request.version_ids ??
         (turn ? [] : versions.length === 1 ? [versions[0].id] : []));
   function jump(id: string) {
+    link(null);
     inspect(null);
     change(null);
     setParams(id ? { ask: "read", reading: id } : { ask: "read" });
@@ -949,6 +1006,35 @@ export default function Reader({
     kept.loading &&
     !kept.state;
   const blocked = !!turn && (!result || !latest || checkingGroup);
+  const canReply =
+    allowReply &&
+    stale &&
+    !!latest &&
+    !!result &&
+    !blocked &&
+    !trail.isError &&
+    !docs.isError &&
+    result.reading.focus.purpose !== "clarify" &&
+    !!result.reading.references.length &&
+    manual?.turn !== turn &&
+    scope.every((id) => versions.some((v) => v.id === id)) &&
+    (!result.reading.request.header_checks?.length ||
+      (enabled &&
+        !kept.error &&
+        !forgotten &&
+        !kept.loading &&
+        (!remembered?.revision ||
+          (remembered.checks &&
+            matchesGroup(
+              remembered.checks,
+              result.reading.request.header_checks,
+            ))) &&
+        headerIdentity({
+          ...result.reading.request,
+          ...continuationChecks(scope, versions, result.reading.request),
+        }) === headerIdentity(result.reading.request)));
+  const replying =
+    !!canReply && !!reply && reply.turn === turn && reply.head === latest?.id;
   const offer =
     result &&
     thread &&
@@ -966,7 +1052,7 @@ export default function Reader({
       locked.current ||
       !scope.length ||
       !value.trim() ||
-      stale ||
+      (stale && !replying) ||
       blocked ||
       (turn && !result)
     )
@@ -1000,7 +1086,13 @@ export default function Reader({
       question: value,
       version_ids: chosen,
       thread_id: thread ?? null,
-      expected_head: result?.reading.id ?? null,
+      expected_head: replying ? reply.head : (result?.reading.id ?? null),
+      ...(replying
+        ? {
+            reply_to: turn,
+            header_checks: result?.reading.request.header_checks,
+          }
+        : {}),
     };
     const intent = JSON.stringify(body);
     if (receipt.current?.intent !== intent)
@@ -1051,12 +1143,14 @@ export default function Reader({
     problem instanceof UnconfirmedReading &&
     problem.checked &&
     !blocked &&
-    !stale &&
+    (!stale || replying) &&
     available &&
     problem.kb === kbId &&
     problem.attempt.body.question === draft &&
     problem.attempt.body.version_ids.join() === scope.join() &&
-    (problem.attempt.body.expected_head ?? "") === turn &&
+    (problem.attempt.body.expected_head ?? "") ===
+      (replying ? reply.head : turn) &&
+    (problem.attempt.body.reply_to ?? null) === (replying ? turn : null) &&
     receipt.current?.key === problem.attempt.key;
   const displayOrder =
     (manual?.turn === turn ? manual.order : undefined) ??
@@ -1075,7 +1169,7 @@ export default function Reader({
     <Library
       versions={inReadingOrder(versions, displayOrder)}
       scope={scope}
-      busy={busy || holdForCheck}
+      busy={busy || holdForCheck || replying}
       kbId={kbId}
       add={add}
       inspect={group}
@@ -1164,6 +1258,7 @@ export default function Reader({
               </Link>
             )}
           </div>
+          <PastButton key={kbId} kb={kbId} thread={thread} turn={turn} />
           <button
             className="rd-icon rd-mobile-sources"
             aria-label="新建导读"
@@ -1366,7 +1461,7 @@ export default function Reader({
             )}
           </div>
         )}
-        {stale && latest ? (
+        {stale && latest && !replying ? (
           <div className="rd-notice rd-back-to-head">
             {awaitingCheck ? (
               <div className="rd-conflict">
@@ -1382,6 +1477,19 @@ export default function Reader({
               </div>
             ) : (
               <span>正在回看较早的一轮。</span>
+            )}
+            {canReply && !awaitingCheck && (
+              <button
+                type="button"
+                className="rd-reuse rd-reply-here"
+                disabled={busy}
+                onClick={() => {
+                  link({ turn, head: latest.id });
+                  requestAnimationFrame(() => input.current?.focus());
+                }}
+              >
+                <Reply size={15} /> 追问这一答
+              </button>
             )}
             {result && !awaitingCheck && (
               <button
@@ -1414,6 +1522,23 @@ export default function Reader({
           </div>
         ) : (
           <Composer
+            reply={
+              replying && result
+                ? {
+                    question: result.reading.request.question,
+                    cancel: () => link(null),
+                  }
+                : undefined
+            }
+            topicsEnabled={
+              enabled &&
+              !stale &&
+              !kept.error &&
+              !awaitingCheck &&
+              !docs.isError &&
+              !trail.isError &&
+              !send.error
+            }
             offer={offer}
             selectedKb={manual?.turn === turn ? kbId : undefined}
             scope={scope}

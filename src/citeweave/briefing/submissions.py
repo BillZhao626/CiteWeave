@@ -7,16 +7,28 @@ not license a claim about a change, contradiction, or an adoption.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import replace
 from uuid import UUID
 
 from .approval import _TITLE, _signature
 from .compose import BriefPlan, describe
-from .contract import ReadClaim, Reading, ReadingFocus, ReadPoint, ReadRequest, SearchFacet, SourceBrief
+from .contract import (
+    ProposalHeading,
+    ReadClaim,
+    Reading,
+    ReadingFocus,
+    ReadPoint,
+    ReadRequest,
+    SearchFacet,
+    SourceBrief,
+)
 from .extract import _CUES, _FORWARD, _MARK, Item, _details, _inside, _status, topic_labels
 from .focus import _QUOTED, _UNSUPPORTED, VOCABULARY, pattern
 from .highlights import _claim
+from .proposal_query import followup_term, proposal_subject
 from .sources import Document, Unit
+from .word_scope import SectionOwner, opening_owner, section_owners
 
 _EVALUATION = (
     "评估",
@@ -81,7 +93,7 @@ def _closed(doc: Document, item: Item) -> Item | None:
     return complete
 
 
-def statements(doc: Document) -> tuple[Item, ...]:
+def statements(doc: Document, *, keep_repeats: bool = False) -> tuple[Item, ...]:
     """An observation never substitutes for an authored proposal."""
     out = []
     seen = set()
@@ -107,7 +119,7 @@ def statements(doc: Document) -> tuple[Item, ...]:
         if not full or re.search(r"[,，;；]\s*$", u.text) and not full.details:
             continue
         key = (role, u.section, tuple(" ".join(k.text.split()) for k in (u, *full.details)))
-        if key not in seen:
+        if keep_repeats or key not in seen:
             out.append(full)
             seen.add(key)
     return tuple(out)
@@ -137,6 +149,82 @@ def _criteria(q: str, aliases: dict[str, tuple[str, ...]]) -> tuple[SearchFacet,
         occupied.append(match.span())
         terms[name] = SearchFacet(name=name, alternatives=choices)
     return tuple(terms.values())
+
+
+def cited_proposals(prior: Reading) -> bool:
+    """Use the committed claims, not every nearby point in the search result."""
+    if (
+        len(prior.effective_ids) < 2
+        or tuple(d.source.version_id for d in prior.documents) != prior.effective_ids
+    ):
+        return False
+    if any(d.source.kind != "VENDOR_CONTRIBUTION" for d in prior.documents):
+        return False
+    represented = set()
+    for claim in prior.claims:
+        matches = [
+            (d.source.version_id, p)
+            for d in prior.documents
+            for p in d.points
+            if p.quotation == claim.quotes and set(p.labels) <= set(claim.labels)
+        ]
+        if len(matches) != 1:
+            return False
+        version, point = matches[0]
+        if point.category != "proposal" or point.proposal_heading:
+            return False
+        represented.add(version)
+    return represented == set(prior.effective_ids)
+
+
+def _prior_subject(prior: Reading) -> SearchFacet | None:
+    f = prior.focus
+    if f.target == "submissions" and f.origin in {"explicit", "continued"} and len(f.facets) == 1:
+        return f.facets[0]
+    # A general comparison can already be a comparison of proposals. It
+    # supplies a previous topic only, never signatures or new evidence.
+    if (
+        f.target is None
+        and f.origin == "explicit"
+        and f.purpose == "compare"
+        and f.topic
+        and f.terms == (f.topic,)
+        and not f.refinements
+        and not f.amount_terms
+        and not f.category
+        and not f.aspects
+        and not f.facets
+        and not prior.choice
+        and prior.effective_ids == prior.request.version_ids
+        and cited_proposals(prior)
+    ):
+        return SearchFacet(name=f.topic, alternatives=f.terms)
+    return None
+
+
+def short_topic(
+    request: ReadRequest, prior: Reading | None, aliases: dict[str, tuple[str, ...]]
+) -> str | None:
+    """A possible new term, before the checked author group is resolved."""
+    if (
+        not prior
+        or len(prior.effective_ids) < 2
+        or prior.request.version_ids != request.version_ids
+        or prior.request.header_checks != request.header_checks
+        or _UNSUPPORTED.search(request.question)
+    ):
+        return None
+    term = followup_term(request.question)
+    if not term or _criteria(term, aliases):
+        return None
+    previous = _prior_subject(prior)
+    if (
+        not previous
+        or pattern(previous.alternatives).search(term)
+        or any(term in s for s in previous.alternatives)
+    ):
+        return None
+    return term
 
 
 def continues_attribute(
@@ -234,12 +322,23 @@ def _standalone(text: str) -> bool:
     return bool(_IDENTIFIER.fullmatch(text) and (text.isupper() or any(c.isdigit() for c in text)))
 
 
+def _requested_facet(term: str, aliases: dict[str, tuple[str, ...]]) -> SearchFacet:
+    # An existing vocabulary entry may expand only the entire requested facet.
+    # When in doubt, keep the text the user can inspect and search for.
+    candidates = [f for f in _criteria(term, aliases) if pattern(f.alternatives).fullmatch(term)]
+    if len(candidates) == 1:
+        return candidates[0]
+    return SearchFacet(name=term, alternatives=(term,))
+
+
 def proposal_focus(
     request: ReadRequest,
     initial: ReadingFocus,
     prior: Reading | None,
     turn: UUID,
     aliases: dict[str, tuple[str, ...]],
+    *,
+    subject: tuple[str, ...] = (),
 ) -> ReadingFocus | None:
     q = request.question.strip()
     if (
@@ -259,6 +358,19 @@ def proposal_focus(
     )
     if not (follow or _QUESTION.search(q)):
         return None
+    if subject and not initial.refinements:
+        requested = tuple(_requested_facet(t, aliases) for t in subject)
+        first = requested[0]
+        return ReadingFocus(
+            topic=first.name,
+            terms=first.alternatives,
+            origin="explicit",
+            turn_id=turn,
+            purpose="compare",
+            target="submissions",
+            refinements=tuple(f.name for f in requested[1:]),
+            facets=requested,
+        )
     filters = list(_criteria(q, aliases))
     # Older generic navigation can copy the last refinement via a pronoun
     # before it sees a new, more specific object in the local glossary.
@@ -350,7 +462,142 @@ def _ranked(entries: list[Item], shared: str | None) -> list[Item]:
     return primary + remaining
 
 
-def build_submissions(docs: tuple[Document, ...], focus: ReadingFocus) -> BriefPlan | None:
+def matching_proposals(d: Document, focus: ReadingFocus) -> list[Item]:
+    """All eligible authored proposals before ranking or limiting the short answer."""
+    tests = tuple(pattern(x.alternatives) for x in focus.facets)
+    return [p for p in statements(d) if p.kind == "proposal" and _support(p, tests)]
+
+
+def proposal_point(d: Document, item: Item, cite: Callable[[Unit], str]) -> ReadPoint:
+    """Keep the same verified title, optional heading and full recommendation in either view."""
+    titles = [
+        u
+        for u in d.units[:12]
+        if u.eligible and not u.boundary and not u.table and _TITLE.fullmatch(u.text.strip())
+    ]
+    parent = item.body
+    labels = []
+    if len(titles) == 1 and titles[0].pos < parent.pos:
+        labels.append(cite(titles[0]))
+    if parent.section is not None:
+        u = d.units[parent.section]
+        if u.eligible and u.level and not u.boundary and u.pos < parent.pos and u not in titles:
+            labels.append(cite(u))
+    labels.append(cite(parent))
+    continuation = tuple(cite(u) for u in item.details)
+    return ReadPoint(
+        category=item.kind,
+        summary=describe(item),
+        qualifications=item.qualifiers,
+        topics=item.topics,
+        labels=(*labels, *continuation),
+        continuation=continuation,
+        marker=parent.marker,
+    )
+
+
+def heading_proposal(d: Document, focus: ReadingFocus) -> tuple[Item, SectionOwner] | None:
+    """One unambiguous recommendation under the requested heading.
+
+    The heading describes the section, not a missing predicate. Never look up
+    multiple facets, a guessed common subject or a synonym of the user's term.
+    The caller already checked the signature and exhausted direct matches.
+    """
+    if (
+        focus.target != "submissions"
+        or focus.origin not in {"explicit", "continued"}
+        or len(focus.facets) != 1
+        or focus.topic != focus.facets[0].name
+        or focus.topic not in focus.facets[0].alternatives
+        or d.source.format != "DOCX"
+        or d.source.kind != "VENDOR_CONTRIBUTION"
+    ):
+        return None
+    signature = _signature(d)
+    if not signature:
+        return None
+    literal = pattern((focus.topic,))
+    if not any(u.eligible and not u.table and literal.search(u.text) for u in d.units):
+        return None
+    items = [p for p in statements(d, keep_repeats=True) if p.kind == "proposal"]
+    owners = section_owners(d, {u.block_id for p in items for u in (p.body, *p.details)})
+    selected = None
+    for p in items:
+        owner = owners.get(p.body.block_id)
+        if not owner or not literal.search(owner.heading.text):
+            continue
+        if (
+            owner.heading.pos <= signature.pos
+            or selected
+            or any(owners.get(x.block_id) != owner for x in p.details)
+        ):
+            return None
+        selected = p, owner
+    return selected
+
+
+def opening_proposal(d: Document, subject: str | None) -> tuple[Item, SectionOwner] | None:
+    """Find the proposal immediately after one exact title, not a topical inference."""
+    if not subject or d.source.kind != "VENDOR_CONTRIBUTION" or d.source.format != "DOCX":
+        return None
+    title = subject.strip().casefold()
+    heads = [u for u in d.units if u.text.strip().casefold() == title]
+    if len(heads) != 1:
+        return None
+    heading = heads[0]
+    author = _signature(d)
+    if not author or author.pos >= heading.pos or not heading.eligible or heading.table or heading.boundary:
+        return None
+    items = [p for p in statements(d, keep_repeats=True) if p.kind == "proposal"]
+    lead = next((item for item in items if item.body.pos == heading.pos + 1), None)
+    if not lead or sum(_surface(other) == _surface(lead) for other in items) != 1:
+        return None
+    owner = opening_owner(d, heading, (lead.body, *lead.details))
+    return (lead, owner) if owner else None
+
+
+def opening_focus(focus: ReadingFocus) -> bool:
+    return (
+        focus.target == "submissions"
+        and focus.origin == "explicit"
+        and len(focus.facets) == 1
+        and focus.topic == focus.facets[0].name
+        and focus.topic in focus.facets[0].alternatives
+    )
+
+
+def heading_point(
+    match: tuple[Item, SectionOwner], cite: Callable[[Unit], str], *, opening: bool = False
+) -> ReadPoint:
+    item, owner = match
+    label = cite(owner.heading)
+    body = cite(item.body)
+    rest = tuple(cite(k) for k in item.details)
+    return ReadPoint(
+        category="proposal",
+        labels=(label, body, *rest),
+        summary=describe(item),
+        continuation=rest,
+        marker=item.body.marker,
+        qualifications=item.qualifiers,
+        topics=item.topics,
+        proposal_heading=ProposalHeading(
+            label=label,
+            level=owner.level,
+            styles_sha256=owner.styles_sha256,
+            revision="word-opening-v1" if opening else "word-outline-v1",
+        ),
+    )
+
+
+def build_submissions(
+    docs: tuple[Document, ...],
+    focus: ReadingFocus,
+    *,
+    headings: bool = False,
+    retain_empty: bool = False,
+    openings: bool = False,
+) -> BriefPlan | None:
     if (
         not docs
         or focus.target != "submissions"
@@ -358,7 +605,6 @@ def build_submissions(docs: tuple[Document, ...], focus: ReadingFocus) -> BriefP
         or any(d.source.kind != "VENDOR_CONTRIBUTION" for d in docs)
     ):
         return None
-    tests = tuple(pattern(x.alternatives) for x in focus.facets)
     pools = []
     signatures = []
     for d in docs:
@@ -366,9 +612,7 @@ def build_submissions(docs: tuple[Document, ...], focus: ReadingFocus) -> BriefP
         if not author:
             return None
         signatures.append(author)
-        pools.append([p for p in statements(d) if p.kind == "proposal" and _support(p, tests)])
-    if not any(pools):
-        return None
+        pools.append(matching_proposals(d, focus))
     shared = _common(pools, focus.facets)
     wanted: dict[tuple[UUID, int], str] = {}
     sides = []
@@ -377,55 +621,129 @@ def build_submissions(docs: tuple[Document, ...], focus: ReadingFocus) -> BriefP
         def cite(u: Unit, v: UUID = d.source.version_id) -> str:
             return wanted.setdefault((v, u.pos), f"E{len(wanted) + 1}")
 
-        titles = [
-            u
-            for u in d.units[:12]
-            if u.eligible and not u.boundary and not u.table and _TITLE.fullmatch(u.text.strip())
-        ]
         byline = cite(author)
-        points = []
-        for item in _ranked(group, shared)[:3]:
-            parent = item.body
-            labels = []
-            if len(titles) == 1 and titles[0].pos < parent.pos:
-                labels.append(cite(titles[0]))
-            if parent.section is not None:
-                u = d.units[parent.section]
-                if u.eligible and u.level and not u.boundary and u.pos < parent.pos and u not in titles:
-                    labels.append(cite(u))
-            labels.append(cite(parent))
-            continuation = tuple(cite(u) for u in item.details)
-            points.append(
-                ReadPoint(
-                    category=item.kind,
-                    summary=describe(item),
-                    qualifications=item.qualifiers,
-                    topics=item.topics,
-                    labels=(*labels, *continuation),
-                    continuation=continuation,
-                    marker=parent.marker,
-                )
-            )
+        points = [proposal_point(d, item, cite) for item in _ranked(group, shared)[:3]]
         s = d.source.model_copy(
             update={"label": d.source.publisher, "identity": byline, "matched": len(group)}
         )
         sides.append(
             SourceBrief(source=s, points=tuple(points), found=(("proposal", len(group)),) if group else ())
         )
+    # Allocate the new labels last. Direct quotes and signatures on all sides
+    # retain their exact numbering even when the first column was empty.
+    extended = False
+    if headings:
+        for i, (d, group) in enumerate(zip(docs, pools, strict=True)):
+            if group:
+                continue
+            match = heading_proposal(d, focus)
+            if match:
+
+                def extra(u: Unit, version: UUID = d.source.version_id) -> str:
+                    return wanted.setdefault((version, u.pos), f"E{len(wanted) + 1}")
+
+                sides[i] = sides[i].model_copy(update={"points": (heading_point(match, extra),)})
+                extended = True
+
+    # Reconstruct previously committed word-opening-v1 receipts only. New
+    # requests can consult the title via find, independently of the answer.
+    opened = False
+    if headings and openings and len(docs) > 1 and opening_focus(focus):
+        for i, (d, group) in enumerate(zip(docs, pools, strict=True)):
+            side = sides[i]
+            if not group and side.points:
+                continue
+            supplement = opening_proposal(d, focus.topic)
+            if not supplement or any(p.body.pos == supplement[0].body.pos for p in group):
+                continue
+
+            def locate(u: Unit, v: UUID = d.source.version_id) -> str:
+                return wanted.setdefault((v, u.pos), f"E{len(wanted) + 1}")
+
+            point = heading_point(supplement, locate, opening=True)
+            sides[i] = side.model_copy(update={"points": (*side.points, point)})
+            opened = True
+    empty = not any(pools) and not (extended or opened)
+    within_subject = focus.origin == "continued" and len(focus.facets) > 1
+    if empty and not (retain_empty and len(docs) > 1 and (focus.origin == "explicit" or within_subject)):
+        return None
     axis = " · ".join(k.name for k in focus.facets)
     title = axis + (" · 各方建议" if len(sides) > 1 else " · 提案原文")
     guidance = "所列建议来自署名方，不能据此认定已被会议采纳或写入标准。"
     if shared:
         guidance = f"各方都提到了{shared}。以下按原文并列，不推断方案优劣。" + guidance
-    if not all(pools):
+    if not all(d.points for d in sides):
         guidance = "部分材料中未定位到同时满足所问条件的明确提案。" + guidance
+    if extended:
+        guidance = "标为“该节下的提议”的条目，所问主题见小节标题。建议正文单独列出。" + guidance
+    if opened:
+        guidance = "同名小节的首条原文按标题位置补充，正文未直接提到检索词，需结合上下文判断。" + guidance
     suggestions: tuple[str, ...] = ("会上采纳了吗？",)
+    if empty:
+        # A signature is evidence of authorship only. Preserve all required
+        # terms for the follow-up reader, without offering an adoption check.
+        guidance = (
+            "按上面的检索词，没有在同一条建议及其从属条件中找到全部所问内容。"
+            "署名仅用于核对来源。可打开各份原文查找其他表述，不能据此判断各方立场。"
+        )
+        suggestions = ()
     if focus.origin == "matched":
         title = f"{axis} · 共同议题举例"
         guidance = "按各方都明确提到的议题并列，不能据此判断优劣或认定已获采纳。"
         if shared:
             suggestions = (f"那{shared}方面呢？", *suggestions)
     return BriefPlan(title, guidance, tuple(sides), suggestions, wanted)
+
+
+def _separate_subject(docs: tuple[Document, ...], previous: SearchFacet, term: str) -> bool:
+    """A shared new subject requires a direct lead in each signed source.
+
+    If a matching recommendation also names the former subject, preserve
+    both conditions. Neither a heading nor an observation is sufficient.
+    """
+    authors = {(d.source.publisher or "").strip().casefold() for d in docs}
+    if "" in authors or len(authors) != len(docs):
+        return False
+    old = pattern(previous.alternatives)
+    new = pattern((term,))
+    for d in docs:
+        seen = False
+        for item in statements(d):
+            if item.kind != "proposal" or not new.search(_surface(item)):
+                continue
+            text = item.body.text.strip()
+            mark = _MARK.match(text)
+            lead = text[mark.end() :].lstrip() if mark else text
+            if not new.match(lead) or old.search(_surface(item)):
+                return False
+            seen = True
+        if not seen:
+            return False
+    return True
+
+
+def _followup_focus(
+    docs: tuple[Document, ...], prior: Reading, term: str, turn: UUID, *, require_new: bool = False
+) -> ReadingFocus | None:
+    old = _prior_subject(prior)
+    if old is None:
+        return None
+    new = SearchFacet(name=term, alternatives=(term,))
+    switch = _separate_subject(docs, old, term)
+    # No new authority from an uncertain request or a generic comparison.
+    # Require an independent, literal subject in every checked byline.
+    if (require_new or prior.focus.target is None) and not switch:
+        return None
+    return ReadingFocus(
+        topic=term if switch else prior.focus.topic,
+        terms=new.alternatives if switch else prior.focus.terms,
+        origin="explicit" if switch else "continued",
+        turn_id=turn if switch else prior.focus.turn_id,
+        purpose="compare",
+        target="submissions",
+        facets=(new,) if switch else (old, new),
+        refinements=() if switch else (term,),
+    )
 
 
 def proposal_plan(
@@ -437,27 +755,105 @@ def proposal_plan(
     aliases: dict[str, tuple[str, ...]],
     *,
     contrast: bool = False,
+    headings: bool = False,
+    explicit_proposals: bool = False,
+    original_request: ReadRequest | None = None,
 ) -> tuple[ReadingFocus, BriefPlan] | None:
     if not docs or not all(d.source.kind == "VENDOR_CONTRIBUTION" for d in docs):
         return None
-    f = common_focus(docs, turn) if contrast else proposal_focus(request, initial, prior, turn, aliases)
-    if f and (plan := build_submissions(docs, f)):
+    subject = (
+        proposal_subject(request.question) if explicit_proposals and len(docs) > 1 and not contrast else ()
+    )
+    raw = original_request or request
+    if (
+        explicit_proposals
+        and prior
+        and not contrast
+        and not subject
+        and (
+            (initial.origin == "continued" and initial.purpose == "find")
+            or (initial.origin == "none" and initial.purpose == "clarify" and not initial.terms)
+        )
+        and not initial.refinements
+        and not initial.category
+        and raw.question == request.question
+        and request.version_ids == prior.effective_ids == tuple(d.source.version_id for d in docs)
+        and (term := short_topic(raw, prior, aliases))
+    ):
+        focus = _followup_focus(docs, prior, term, turn, require_new=initial.purpose == "clarify")
+        if focus and (plan := build_submissions(docs, focus, retain_empty=True)):
+            return focus, plan
+    f = (
+        common_focus(docs, turn)
+        if contrast
+        else proposal_focus(request, initial, prior, turn, aliases, subject=subject)
+    )
+    if f and (plan := build_submissions(docs, f, headings=headings, retain_empty=bool(subject))):
         return f, plan
     return None
+
+
+def detailed_proposals(focus: ReadingFocus, docs: tuple[SourceBrief, ...]) -> bool:
+    """Publish positions for an explicit comparison or its checked refinement.
+
+    A source has at most three positions in the short answer. Detailed
+    evidence search is independent and must not change the saved claim set.
+    """
+    return (
+        focus.target == "submissions"
+        and focus.purpose == "compare"
+        and len(docs) > 1
+        and bool(focus.facets)
+        and (
+            focus.origin == "explicit"
+            or (
+                focus.origin == "continued"
+                and focus.turn_id is not None
+                and focus.facets[0].name == focus.topic
+                and focus.facets[0].alternatives == focus.terms
+                and bool(focus.refinements)
+                and tuple(f.name for f in focus.facets[1:]) == focus.refinements
+            )
+        )
+        and all(
+            d.source.kind == "VENDOR_CONTRIBUTION"
+            and d.source.identity
+            and len(d.points) <= 3
+            and all(p.category == "proposal" and not p.proposal_heading for p in d.points)
+            for d in docs
+        )
+        and any(len(d.points) > 1 for d in docs)
+    )
 
 
 def proposal_claims(b: Reading) -> tuple[ReadClaim, ...]:
     claims = []
     for d in b.documents:
-        if d.points:
-            claims.append(_claim(b, d, d.points[0]))
+        direct = [p for p in d.points if not p.proposal_heading]
+        if b.revision == "signed-brief-2":
+            claims.extend(_claim(b, d, p) for p in direct)
+        elif direct:
+            claims.append(_claim(b, d, direct[0]))
             if b.focus.origin == "continued" and len(b.documents) > 1:
-                initial = set(re.findall(r"\w+", d.points[0].summary))
+                initial = set(re.findall(r"\w+", direct[0].summary))
                 if other := next(
-                    (p for p in d.points[1:] if set(re.findall(r"\w+", p.summary)) != initial), None
+                    (p for p in direct[1:] if set(re.findall(r"\w+", p.summary)) != initial), None
                 ):
                     claims.append(_claim(b, d, other))
-        elif d.source.identity:
+        for point in d.points:
+            if not point.proposal_heading:
+                continue
+            if not d.source.identity:
+                raise ValueError("reading_submission_identity_missing")
+            title = "同名小节的首条原文" if point.proposal_heading.is_opening else "该节下的提议"
+            claims.append(
+                ReadClaim(
+                    text=d.source.label + " · " + title,
+                    labels=(d.source.identity, *point.labels),
+                    quotes=point.quotation,
+                )
+            )
+        if not d.points and d.source.identity:
             claims.append(
                 ReadClaim(
                     text=d.source.label + " · 未定位到符合全部条件的明确建议。", labels=(d.source.identity,)

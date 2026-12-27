@@ -20,8 +20,9 @@ from citeweave.settings import settings
 from .amounts import matching_ranges
 from .approval import assess_sources, attach_byline, proposal_status, status_claims
 from .arithmetic import calculate
-from .choice import resolve_choice
+from .choice import Resolved, resolve_choice
 from .compose import BriefPlan, compose, identify_record
+from .conditions import recover_condition
 from .contract import (
     HeaderPreview,
     ReadHistory,
@@ -36,19 +37,35 @@ from .contract import (
     ReadWindow,
 )
 from .examples import ExampleSet, ReadingExample, originals
-from .find_text import FindOpen, FindPage, FindRequest, find, open_hit
+from .find_text import (
+    FindOpen,
+    FindPage,
+    FindRequest,
+    FindSection,
+    FindTogether,
+    OpenSection,
+    OpenTogether,
+    find,
+    open_hit,
+)
 from .focus import returning, route
 from .grids import check_grid, frames, grid_window, selected_rows, table_plan
 from .header_sources import confirm_headers, eligible, headers_enabled, inspect_header
 from .highlights import highlights
+from .history import PastPage, PastQuery, context_for_replay, reply_context, search_questions
+from .history import checked as _checked
+from .history import fingerprint as _fingerprint
+from .history import previous as _previous
+from .history import record as _record
 from .meeting import MEETING_TARGETS, meeting_claims, meeting_plan
 from .notes import annotated
 from .passages import bind_question, measurement
 from .proceedings import build_log, proceedings_plan
+from .proposals import ProposalList, ProposalPage
 from .record_digest import digest as record_digest
-from .record_view import record_claims
+from .record_view import record_claims, scope_notice
 from .report_index import attach_index
-from .revisit import Review, linked_clauses, review
+from .revisit import Review, linked_clauses, review, source_request
 from .saved_group import GroupChange, SavedGroup, change, saved
 from .schedule import derive, schedule_plan
 from .sources import (
@@ -65,7 +82,17 @@ from .sources import (
     resolved_blocks,
     window,
 )
-from .submissions import build_submissions, common_focus, continues_attribute, proposal_claims, proposal_plan
+from .submissions import (
+    build_submissions,
+    cited_proposals,
+    common_focus,
+    continues_attribute,
+    detailed_proposals,
+    proposal_claims,
+    proposal_plan,
+    short_topic,
+)
+from .topics import ProposalTopics, discover
 
 PATH = "/v1/knowledge-bases/{kb_id}/readings"
 
@@ -81,35 +108,17 @@ def guarded():
         raise HTTPException(409, "reading_identity_invalid") from exc
 
 
-def _record(db: Session, workspace: UUID, kb: UUID, turn: UUID) -> Row:
-    row = db.scalar(select(Row).where(Row.id == turn, Row.workspace_id == workspace, Row.kb_id == kb))
-    if row is None:
-        raise HTTPException(404, "reading_not_found")
-    return row
-
-
-def _checked(row: Row) -> Reading:
-    require(row.digest == content_hash(row.payload), "reading_history_invalid")
-    val = Reading.model_validate(row.payload)
-    require(
-        val.id == row.id
-        and val.kb_id == row.kb_id
-        and val.thread_id == row.thread_id
-        and val.request.expected_head == row.parent_id
-        and val.created_at == row.created_at
-        and (val.request.thread_id or val.id) == val.thread_id
-        and row.fingerprint == _fingerprint(row.kb_id, val.request),
-        "reading_history_invalid",
-    )
-    return val
-
-
-def _fingerprint(kb: UUID, request: ReadRequest) -> str:
-    return content_hash([str(kb), request.model_dump(mode="json")])
-
-
 def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | None = None) -> ReadResult:
     val = _checked(row)
+    context = (
+        context_for_replay(db, workspace, row.kb_id, val.request)
+        if val.request.reply_to
+        or val.condition_check
+        or val.focus.target == "originals"
+        or val.schedule
+        or val.focus.target in MEETING_TARGETS
+        else None
+    )
     prepared: dict[UUID, Document] = {}
     checked = confirm_headers(
         db,
@@ -143,9 +152,14 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
             == tuple(p.model_copy(update={"note": None}) for p in val.documents[0].agenda_examples),
             "reading_agenda_changed",
         )
+    if val.request.reply_to and context:
+        _verify_context(context, checked)
+    if val.condition_check:
+        from .conditions import linked
+
+        require(linked(context, val), "reading_condition_changed")
     if val.focus.target == "originals":
-        parent = _checked(_record(db, workspace, row.kb_id, row.parent_id)) if row.parent_id else None
-        proof = review(val.request, val.id, parent)
+        proof = review(val.request, val.id, context, evidence_roles=True)
         if not isinstance(proof, Review):
             raise ValueError("reading_source_review_changed")
         proof.verify(tuple(load(b, with_markers=True) for b in bound), val)
@@ -167,7 +181,15 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
         proposals = tuple(load(b, with_markers=True) for b in bound)
         if val.focus.origin == "matched":
             require(common_focus(proposals, val.id) == val.focus, "reading_comparison_changed")
-        expected_plan = build_submissions(proposals, val.focus)
+        expected_plan = build_submissions(
+            proposals,
+            val.focus,
+            headings=any(p.proposal_heading for d in val.documents for p in d.points),
+            openings=any(
+                p.proposal_heading and p.proposal_heading.is_opening for d in val.documents for p in d.points
+            ),
+            retain_empty=not any(d.points for d in val.documents),
+        )
         expected_docs = tuple(
             d.model_copy(update={"points": tuple(p.model_copy(update={"note": None}) for p in d.points)})
             for d in val.documents
@@ -200,7 +222,7 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
     if val.schedule or val.focus.target in MEETING_TARGETS:
         # Recheck the exact parent, selector and complete proof group. A
         # partial list with a valid digest would not rule out an exception.
-        prior = _checked(_record(db, workspace, row.kb_id, row.parent_id)) if row.parent_id else None
+        prior = context
         scope = resolve_choice(
             tuple(b.source for b in checked),
             val.request,
@@ -277,24 +299,28 @@ def _existing(db, workspace, kb, key, fp, cache=None):
     return _hydrate(db, workspace, row, cache)
 
 
-def _previous(db, workspace, kb, request):
-    if not request.thread_id:
-        return None
-    prior = _record(db, workspace, kb, request.expected_head)
-    require(
-        prior.thread_id == request.thread_id
-        and not db.scalar(select(Row.id).where(Row.parent_id == prior.id)),
-        "reading_stale_head",
-    )
-    return _checked(prior)
+def _reply_for_write(db: Session, workspace: UUID, kb: UUID, request: ReadRequest) -> Reading:
+    anchor = reply_context(db, workspace, kb, request)
+    if request.header_checks:
+        group = saved(db, workspace, kb, anchor.thread_id)
+        require(not group.revision or group.checks == request.header_checks, "reading_reply_group_changed")
+    return anchor
 
 
-def _return_to(db: Session, workspace: UUID, kb: UUID, request: ReadRequest):
+def _verify_context(context: Reading, initial: tuple[Binding, ...]) -> None:
+    by_id = {b.source.version_id: b for b in initial}
+    for doc in context.documents:
+        _unchanged(doc.source, by_id[doc.source.version_id])
+
+
+def _return_to(db: Session, workspace: UUID, kb: UUID, request: ReadRequest, prior: Reading | None):
     if not request.thread_id or not returning(request.question):
         return None
     # One ordered chain per thread. A return is bound to the exact visible
     # versions. A later explicit clear fences previous topics in that scope.
     scope = set(request.version_ids)
+    if request.reply_to:
+        return prior if prior and set(prior.effective_ids) == scope else None
     q = (
         select(Row)
         .where(Row.workspace_id == workspace, Row.kb_id == kb, Row.thread_id == request.thread_id)
@@ -310,6 +336,81 @@ def _return_to(db: Session, workspace: UUID, kb: UUID, request: ReadRequest):
     return None
 
 
+def _reviewed_task(
+    db, workspace: UUID, kb: UUID, request: ReadRequest, prior: Reading | None
+) -> Reading | None:
+    """A whole-answer source check can preserve one signed comparison.
+
+    Follow exactly the reviewed task, even when the review was explicitly
+    addressed to an earlier answer. This never changes the transaction head.
+    """
+    cfg = settings()
+    if (
+        not cfg.reading_linked_followups_enabled
+        or not cfg.reading_proposals_enabled
+        or not cfg.reading_proposal_scope_enabled
+        or not prior
+        or prior.focus.target != "originals"
+        or not prior.request.context_id
+        or prior.focus.turn_id != prior.request.context_id
+        or request.context_id != prior.id
+        or request.thread_id != prior.thread_id
+        or prior.request.version_ids != request.version_ids
+        or prior.request.header_checks != request.header_checks
+        or source_request(prior.request.question) != ""
+        or not cited_proposals(prior)
+    ):
+        return None
+    parent = context_for_replay(db, workspace, kb, prior.request)
+    if not parent:
+        return None
+    if (
+        parent.thread_id != prior.thread_id
+        or parent.effective_ids != prior.effective_ids
+        or parent.focus.purpose != "compare"
+        or parent.focus.target not in {None, "submissions"}
+        # A checked note can replace a literal quotation in the visible comparison.
+        # The source read above must still contain the complete quoted positions.
+        or (parent.focus.target == "submissions" and proposal_claims(parent) != parent.claims)
+        or not (
+            continues_attribute(request, parent, cfg.reading_term_aliases)
+            or short_topic(request, parent, cfg.reading_term_aliases)
+        )
+    ):
+        return None
+    proof = review(prior.request, prior.id, parent, evidence_roles=True)
+    if not isinstance(proof, Review):
+        return None
+    proof.verify_receipt(prior)
+    return parent
+
+
+def _choose_sources(
+    db, initial: tuple[Binding, ...], request: ReadRequest, turn: UUID, prior: Reading | None
+) -> Resolved:
+    """Use one interpretation of the checked file set for discovery and submission."""
+    return resolve_choice(
+        tuple(b.source for b in initial),
+        request,
+        turn,
+        prior,
+        openings=lambda: tuple(opening_title(db, b) for b in initial),
+        ordered=settings().reading_recorded_agenda_enabled,
+        explicit_proposals=settings().reading_proposals_enabled and settings().reading_proposal_scope_enabled,
+        continue_attribute=settings().reading_proposals_enabled
+        and (
+            continues_attribute(request, prior, settings().reading_term_aliases)
+            or (
+                settings().reading_proposal_scope_enabled
+                and bool(short_topic(request, prior, settings().reading_term_aliases))
+            )
+        ),
+        publisher_aliases=settings().reading_publisher_aliases
+        if settings().reading_proceedings_enabled
+        else None,
+    )
+
+
 def create(
     workspace: UUID, kb: UUID, request: ReadRequest, key: str, cache: ProjectionCache | None = None
 ) -> ReadResult:
@@ -322,13 +423,24 @@ def create(
         existing = _existing(db, workspace, kb, key, fp, cache)
         if existing:
             return existing
-        prior = _previous(db, workspace, kb, request)
+        head = _previous(db, workspace, kb, request)
+        prior = head
+        if request.reply_to:
+            require(
+                settings().reading_explicit_replies_enabled and settings().reading_linked_followups_enabled,
+                "reading_reply_disabled",
+            )
+            prior = _reply_for_write(db, workspace, kb, request)
         require(not request.header_checks or headers_enabled(), "reading_headers_disabled")
         raw = bindings(db, workspace, kb, request.version_ids)
         prepared: dict[UUID, Document] = {}
         initial = confirm_headers(db, raw, request.header_checks, cache, prepared=prepared)
+        if request.reply_to and prior:
+            _verify_context(prior, initial)
         followups = settings().reading_linked_followups_enabled
-        proof = review(request, turn, prior) if followups else None
+        roles = followups and settings().reading_evidence_roles_enabled
+        proof = review(request, turn, prior, evidence_roles=roles) if followups else None
+        task = None
         if isinstance(proof, Review):
             for doc in proof.plan.documents:
                 _unchanged(
@@ -338,21 +450,12 @@ def create(
         elif proof is not None:
             scope = proof
         else:
-            scope = resolve_choice(
-                tuple(b.source for b in initial),
-                request,
-                turn,
-                prior,
-                openings=lambda: tuple(opening_title(db, b) for b in initial),
-                ordered=settings().reading_recorded_agenda_enabled,
-                continue_attribute=settings().reading_proposals_enabled
-                and continues_attribute(request, prior, settings().reading_term_aliases),
-                publisher_aliases=settings().reading_publisher_aliases
-                if settings().reading_proceedings_enabled
-                else None,
-            )
+            task = _reviewed_task(db, workspace, kb, request, prior)
+            if task:
+                _verify_context(task, initial)
+            scope = _choose_sources(db, initial, request, turn, task or prior)
         query = scope.request
-        earlier = None if scope.issue else _return_to(db, workspace, kb, query)
+        earlier = None if scope.issue else _return_to(db, workspace, kb, query, prior)
         docs = tuple(
             prepared.get(b.source.version_id)
             or project(
@@ -372,6 +475,8 @@ def create(
     elif scope.issue:
         focus = ReadingFocus(topic="", terms=(), origin="none", turn_id=None, purpose="clarify")
         title = "核对上轮引用" if proof is not None else "请指定要读的文件"
+        if request.reply_to and proof is not None:
+            title = "核对所选回答的引用"
         plan = BriefPlan(title, scope.issue, (), (), {})
     else:
         context = None if scope.choice and scope.choice.repeated else prior
@@ -383,7 +488,16 @@ def create(
             lookup = proposal_status(docs, request.question, turn, settings().reading_publisher_aliases)
         if lookup is None and settings().reading_proposals_enabled:
             lookup = proposal_plan(
-                docs, query, turn, context, focus, settings().reading_term_aliases, contrast=scope.contrast
+                docs,
+                query,
+                turn,
+                task if task and task.effective_ids == query.version_ids else context,
+                focus,
+                settings().reading_term_aliases,
+                contrast=scope.contrast,
+                headings=settings().reading_proposal_headings_enabled,
+                explicit_proposals=settings().reading_proposal_scope_enabled,
+                original_request=request,
             )
         if lookup is None and settings().reading_meetings_enabled:
             lookup = meeting_plan(
@@ -396,12 +510,32 @@ def create(
         if lookup is not None:
             focus, plan = lookup
         else:
+            routed = focus
             focus, issue = bind_question(
-                docs, query, turn, focus, issue, active=earlier if returning(query.question) else context
+                docs,
+                query,
+                turn,
+                focus,
+                issue,
+                active=earlier if returning(query.question) else context,
+                prefer_address=roles,
             )
             if followups and not issue:
                 eligible_clauses = linked_clauses(context, query, focus)
             plan = compose(docs, focus, issue, question=query.question, eligible_clauses=eligible_clauses)
+            if followups and not issue and settings().reading_condition_checks_enabled and query == request:
+                restored = recover_condition(
+                    docs,
+                    query,
+                    context,
+                    routed,
+                    focus,
+                    plan,
+                    settings().reading_term_aliases,
+                    verify_exact=roles,
+                )
+                if restored is not None:
+                    focus, plan = routed, restored
             if settings().reading_proceedings_enabled:
                 attach_index(plan, docs, focus, with_examples=True)
                 attach_byline(plan, docs, focus)
@@ -418,8 +552,10 @@ def create(
         if existing:
             return existing
         require(
-            _previous(db, workspace, kb, request) == prior
-            and (bool(scope.issue) or _return_to(db, workspace, kb, query) == earlier),
+            _previous(db, workspace, kb, request) == head
+            and (not request.reply_to or _reply_for_write(db, workspace, kb, request) == prior)
+            and (task is None or _checked(_record(db, workspace, kb, task.id)) == task)
+            and (bool(scope.issue) or _return_to(db, workspace, kb, query, prior) == earlier),
             "reading_stale_head",
         )
         final = bindings(db, workspace, kb, request.version_ids)
@@ -433,6 +569,11 @@ def create(
         excerpts = resolve(db, tuple(b for b in final if b.source.version_id in query.version_ids), refs)
         moment = db.scalar(select(func.clock_timestamp()))
         value = Reading(
+            revision=(
+                "signed-brief-2"
+                if settings().reading_proposal_scope_enabled and detailed_proposals(focus, plan.documents)
+                else "document-brief-1"
+            ),
             id=turn,
             thread_id=request.thread_id or turn,
             kb_id=kb,
@@ -465,6 +606,8 @@ def create(
             value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
             value = value.model_copy(update={"claims": record_claims(value, excerpts)})
             value = value.model_copy(update={"record_digest": record_digest(value, excerpts)})
+            if roles and (notice := scope_notice(value)):
+                value = value.model_copy(update={"scope_notice": notice})
         elif value.focus.target == "submissions":
             value = value.model_copy(update={"claims": proposal_claims(value)})
             value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
@@ -475,7 +618,16 @@ def create(
             value = value.model_copy(update={"claims": meeting_claims(value, excerpts)})
         else:
             value = annotated(db, workspace, ReadResult(reading=value, excerpts=excerpts))
-            value = highlights(value, excerpts, eligible_clauses=eligible_clauses)
+            cfg = settings()
+            value = highlights(
+                value,
+                excerpts,
+                eligible_clauses=eligible_clauses,
+                prior=prior,
+                condition_aliases=cfg.reading_term_aliases
+                if cfg.reading_condition_checks_enabled and followups
+                else None,
+            )
             if plan.schedule_query:
                 value = value.model_copy(update={"schedule": derive(value, excerpts, plan.schedule_query)})
             elif computed := calculate(value, excerpts):
@@ -655,6 +807,15 @@ def mount(app, principal):
             result = _existing(db, workspace, kb_id, idempotency_key, _fingerprint(kb_id, body), cache)
             return ReadReceipt(result=result)
 
+    @app.post(PATH + "/search", response_model=PastPage)
+    def search_history(kb_id: UUID, body: PastQuery, response: Response, workspace=Depends(principal)):
+        """Find earlier user questions. Keep private search terms out of URLs."""
+        response.headers["Cache-Control"] = "no-store"
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            authorized_kb(db, kb_id, workspace)
+            return search_questions(db, workspace, kb_id, body)
+
     @app.get(PATH, response_model=list[ReadHistory])
     def reading_history(
         kb_id: UUID,
@@ -713,7 +874,99 @@ def mount(app, principal):
             authorized_kb(db, kb_id, workspace)
             return _hydrate(db, workspace, _record(db, workspace, kb_id, turn_id), cache)
 
-    def search_scope(db: Session, workspace: UUID, kb: UUID, turn: UUID, version: UUID | None):
+    @app.get(PATH + "/{turn_id}/topics", response_model=ProposalTopics)
+    def proposal_topics(kb_id: UUID, turn_id: UUID, response: Response, workspace=Depends(principal)):
+        """Find search terms across the exact signed proposals of the current head."""
+        response.headers["Cache-Control"] = "no-store"
+        require(headers_enabled(), "reading_headers_disabled")
+        if not preview.acquire(blocking=False):
+            raise HTTPException(409, "reading_preview_busy")
+        try:
+            with guarded() as db:
+                db.execute(text("SET TRANSACTION READ ONLY"))
+                authorized_kb(db, kb_id, workspace)
+                previous = _checked(_record(db, workspace, kb_id, turn_id))
+                ids = previous.effective_ids
+                require(
+                    len(ids) >= 2
+                    and ids == previous.request.version_ids
+                    and previous.focus.purpose != "clarify"
+                    and all(doc.source.kind == "VENDOR_CONTRIBUTION" for doc in previous.documents),
+                    "reading_topic_scope",
+                )
+                successor = select(Row.id).where(Row.parent_id == turn_id)
+                require(not db.scalar(successor), "reading_stale_head")
+                raw = bindings(db, workspace, kb_id, ids)
+                prepared: dict[UUID, Document] = {}
+                bound = confirm_headers(db, raw, previous.request.header_checks, cache, prepared=prepared)
+                for doc, item in zip(previous.documents, bound, strict=True):
+                    _unchanged(doc.source, item)
+                docs = tuple(
+                    prepared.get(item.source.version_id) or project(db, item, cache, with_markers=True)
+                    for item in bound
+                )
+                result = discover(
+                    docs,
+                    previous,
+                    lambda request, turn: _choose_sources(db, bound, request, turn, previous),
+                    settings().reading_term_aliases,
+                    linked=settings().reading_linked_followups_enabled,
+                )
+                require(raw == bindings(db, workspace, kb_id, ids), "reading_version_changed")
+                require(not db.scalar(successor), "reading_stale_head")
+                return result
+        finally:
+            preview.release()
+
+    @contextmanager
+    def proposal_list(db: Session, workspace: UUID, kb: UUID, turn: UUID, version: UUID):
+        db.execute(text("SET TRANSACTION READ ONLY"))
+        authorized_kb(db, kb, workspace)
+        reading = _checked(_record(db, workspace, kb, turn))
+        if version not in reading.effective_ids or reading.focus.target != "submissions":
+            raise HTTPException(404, "reading_match_not_found")
+        raw = bindings(db, workspace, kb, (version,))
+        prepared: dict[UUID, Document] = {}
+        (bound,) = confirm_headers(db, raw, reading.request.header_checks, cache, prepared=prepared)
+        source = next(d.source for d in reading.documents if d.source.version_id == version)
+        _unchanged(source, bound)
+        doc = prepared.get(version) or project(db, bound, cache, with_markers=True)
+        yield ProposalList.check(db, reading, bound, doc)
+        require(raw == bindings(db, workspace, kb, (version,)), "reading_version_changed")
+
+    @app.get(PATH + "/{turn_id}/proposals/{version_id}", response_model=ProposalPage)
+    def list_proposals(
+        kb_id: UUID,
+        turn_id: UUID,
+        version_id: UUID,
+        response: Response,
+        offset: int = Query(default=0, ge=0),
+        workspace=Depends(principal),
+    ):
+        """Match one signed source against the immutable facets of this turn."""
+        response.headers["Cache-Control"] = "no-store"
+        with guarded() as db, proposal_list(db, workspace, kb_id, turn_id, version_id) as view:
+            return view.page(db, offset)
+
+    @app.get(PATH + "/{turn_id}/proposals/{version_id}/{ordinal}", response_model=ReadWindow)
+    def open_proposal(
+        kb_id: UUID,
+        turn_id: UUID,
+        version_id: UUID,
+        ordinal: int,
+        response: Response,
+        center: int | None = Query(default=None, ge=0),
+        workspace=Depends(principal),
+    ):
+        """Resolve just a checked lead or condition, never an answer citation."""
+        response.headers["Cache-Control"] = "no-store"
+        with guarded() as db, proposal_list(db, workspace, kb_id, turn_id, version_id) as view:
+            return view.open(db, ordinal, center)
+
+    @contextmanager
+    def search_scope(
+        db: Session, workspace: UUID, kb: UUID, turn: UUID, version: UUID | None, *, section: bool
+    ):
         authorized_kb(db, kb, workspace)
         reading = _checked(_record(db, workspace, kb, turn))
         ids = reading.effective_ids
@@ -721,43 +974,59 @@ def mount(app, principal):
             raise HTTPException(404, "reading_match_not_found")
         versions = (version,) if version else ids
         bound = bindings(db, workspace, kb, versions)
-        for binding in confirm_headers(db, bound, reading.request.header_checks, cache):
+        prepared: dict[UUID, Document] = {}
+        confirmed = confirm_headers(
+            db, bound, reading.request.header_checks, cache, prepared=prepared if section else None
+        )
+        for binding in confirmed:
             source = next(
                 d.source for d in reading.documents if d.source.version_id == binding.source.version_id
             )
             _unchanged(source, binding)
-        return reading, bound
+        # Section lookup needs the confirmed byline and automatic numbering.
+        # Compare raw durable bindings again before returning either response.
+        docs = tuple(
+            prepared.get(item.source.version_id) or project(db, item, cache, with_markers=section)
+            for item in (confirmed if section else bound)
+        )
+        yield reading, bound, docs
+        require(bound == bindings(db, workspace, kb, versions), "reading_version_changed")
 
     @app.post(PATH + "/{turn_id}/find", response_model=FindPage)
     def find_in_sources(
-        kb_id: UUID, turn_id: UUID, body: FindRequest, response: Response, workspace=Depends(principal)
+        kb_id: UUID,
+        turn_id: UUID,
+        body: FindRequest | FindTogether | FindSection,
+        response: Response,
+        workspace=Depends(principal),
     ):
-        """Look up a literal in the readable parts of the turn, without appending a turn."""
+        """Find literal mentions, same-paragraph matches or verified section openings without a write."""
         response.headers["Cache-Control"] = "no-store"
-        with guarded() as db:
-            reading, bound = search_scope(db, workspace, kb_id, turn_id, body.version_id)
-            docs = tuple(project(db, item, cache) for item in bound)
-            page = find(db, reading, bound, docs, body)
-            require(
-                bound == bindings(db, workspace, kb_id, tuple(x.source.version_id for x in bound)),
-                "reading_version_changed",
-            )
-            return page
+        with (
+            guarded() as db,
+            search_scope(
+                db, workspace, kb_id, turn_id, body.version_id, section=isinstance(body, FindSection)
+            ) as (reading, bound, docs),
+        ):
+            return find(db, reading, bound, docs, body)
 
     @app.post(PATH + "/{turn_id}/find/open", response_model=ReadWindow)
     def open_text_hit(
-        kb_id: UUID, turn_id: UUID, body: FindOpen, response: Response, workspace=Depends(principal)
+        kb_id: UUID,
+        turn_id: UUID,
+        body: FindOpen | OpenTogether | OpenSection,
+        response: Response,
+        workspace=Depends(principal),
     ):
-        """Recheck the term and original coordinates separately from answer citations."""
+        """Recheck all requested spans separately from answer citations."""
         response.headers["Cache-Control"] = "no-store"
-        with guarded() as db:
-            reading, (binding,) = search_scope(db, workspace, kb_id, turn_id, body.location.version_id)
-            result = open_hit(db, reading, binding, project(db, binding, cache), body)
-            require(
-                (binding,) == bindings(db, workspace, kb_id, (body.location.version_id,)),
-                "reading_version_changed",
-            )
-            return result
+        with (
+            guarded() as db,
+            search_scope(
+                db, workspace, kb_id, turn_id, body.location.version_id, section=isinstance(body, OpenSection)
+            ) as (reading, (binding,), (doc,)),
+        ):
+            return open_hit(db, reading, binding, doc, body)
 
     @app.get(PATH + "/{turn_id}/references/{label}", response_model=ReadWindow)
     def read_reference(

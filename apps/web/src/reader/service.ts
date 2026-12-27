@@ -1,8 +1,11 @@
+import { resolveCondition } from "./condition";
+import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../api";
 import type { components } from "../generated/api";
 import {
   checkedKind,
   displayInfo,
+  headerChecks,
   headerIdentity,
   type ReadingTag,
 } from "./reading-headings";
@@ -87,6 +90,58 @@ export async function recentInLibrary(kb_id: string, signal: AbortSignal) {
   return entries[0] ?? null;
 }
 
+export type PastPage = Schemas["PastPage"];
+
+// Technical identifiers and punctuation stay literal. Match the server's
+// translation table, including the set of ignored spaces.
+const ignored = /[ \t\n\r\u00a0\u3000]/;
+function fold(c: string) {
+  return /[A-Z]/.test(c) ? c.toLowerCase() : c;
+}
+export function literalRange(value: string, needle: string) {
+  const offsets: number[] = [];
+  let haystack = "";
+  for (let i = 0; i < value.length; i++) {
+    if (ignored.test(value[i])) continue;
+    haystack += fold(value[i]);
+    offsets.push(i);
+  }
+  const wanted = needle
+    .split("")
+    .filter((c) => !ignored.test(c))
+    .map(fold)
+    .join("");
+  const index = wanted ? haystack.indexOf(wanted) : -1;
+  return index < 0
+    ? null
+    : ([offsets[index], offsets[index + wanted.length - 1] + 1] as const);
+}
+
+export async function pastQuestions(
+  kb_id: string,
+  text: string,
+  before: string | null,
+  signal: AbortSignal,
+) {
+  const data = unwrap(
+    await api.POST("/v1/knowledge-bases/{kb_id}/readings/search", {
+      params: { path: { kb_id } },
+      body: { text, before },
+      signal,
+    }),
+  );
+  if (
+    data.kb_id !== kb_id ||
+    data.before !== before ||
+    (data.more && !data.items.length) ||
+    new Set(data.items.map((x) => x.id)).size !== data.items.length ||
+    data.items.some((x) => x.id === before || !literalRange(x.question, text))
+  ) {
+    throw new Error("reading_identity_invalid");
+  }
+  return data;
+}
+
 export async function recents(kb_id: string, thread_id?: string) {
   return unwrap(
     await api.GET(path, {
@@ -123,11 +178,20 @@ export async function verifiedReceipt(
     r.kb_id !== kb ||
     (turn !== undefined && r.id !== turn) ||
     r.thread_id !== (r.request?.thread_id ?? r.id) ||
+    (r.request?.reply_to != null &&
+      (!r.request.thread_id ||
+        !r.request.expected_head ||
+        r.request.reply_to === r.request.expected_head ||
+        r.request.reply_to === r.id ||
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(
+          r.request.reply_to,
+        ))) ||
     (expected &&
       (expected.question !== r.request?.question ||
         (expected.thread_id ?? null) !== (r.request.thread_id ?? null) ||
         (expected.expected_head ?? null) !==
           (r.request.expected_head ?? null) ||
+        (expected.reply_to ?? null) !== (r.request.reply_to ?? null) ||
         headerIdentity(expected) !== headerIdentity(r.request) ||
         r.request.version_ids?.length !== expected.version_ids.length ||
         expected.version_ids.some((id, i) => r.request.version_ids[i] !== id)))
@@ -185,6 +249,98 @@ async function readWire(kb_id: string, turn_id: string, signal?: AbortSignal) {
     await api.GET(turnPath, { params: { path: { kb_id, turn_id } }, signal }),
   );
 }
+// A source can supply more than one separately quoted position. Keep the
+// source order, point order, and the complete lead + condition relation.
+// Titles and bylines may be shared; a body cannot be spent twice.
+function validateOriginals(wire: Wire) {
+  const { reading: r } = wire;
+  const many = r.documents.some((d) => d.points.length > 1);
+  if (
+    !r.request.expected_head ||
+    r.focus.turn_id !== (r.request.reply_to ?? r.request.expected_head) ||
+    !r.documents.length ||
+    (many && r.documents.length < 2)
+  )
+    throw new Error("reading_identity_invalid");
+  let index = 0;
+  const bodies = new Set<string>();
+  const used = new Set<string>();
+  for (const d of r.documents) {
+    const { identity, kind, version_id } = d.source;
+    if (!d.points.length) {
+      // A selected sibling has no body in this answer. It cannot supply a
+      // claim. Keep its version and account for its own title, if present.
+      if (
+        many ||
+        r.documents.length < 2 ||
+        r.claims.length !== 1 ||
+        r.focus.origin !== "continued" ||
+        r.focus.purpose !== "find" ||
+        r.documents.length !== r.request.version_ids.length ||
+        r.excluded.length ||
+        d.found.length ||
+        d.chapters.length ||
+        d.grid ||
+        d.agenda_examples.length ||
+        d.agenda_sections.length ||
+        (identity &&
+          !r.references.some(
+            (ref) => ref.label === identity && ref.version_id === version_id,
+          )) ||
+        r.references.some(
+          (ref) => ref.version_id === version_id && ref.label !== identity,
+        )
+      )
+        throw new Error("reading_identity_invalid");
+      if (identity) used.add(identity);
+      continue;
+    }
+    if (
+      many &&
+      (!identity ||
+        kind !== "VENDOR_CONTRIBUTION" ||
+        d.points.length > 3 ||
+        d.points.some((p) => p.category !== "proposal" || p.proposal_heading))
+    )
+      throw new Error("reading_identity_invalid");
+    for (const p of d.points) {
+      const claim = r.claims[index++];
+      const group = [
+        ...new Set([...(identity ? [identity] : []), ...p.labels]),
+      ];
+      const expected = p.labels.slice(-1 - p.continuation.length);
+      if (
+        !claim ||
+        !p.labels.length ||
+        expected.length !== 1 + p.continuation.length ||
+        p.continuation.some((k, j) => k !== expected[j + 1]) ||
+        group.length !== claim.labels.length ||
+        new Set(p.labels).size !== p.labels.length ||
+        group.some(
+          (k, j) =>
+            k !== claim.labels[j] ||
+            !r.references.some(
+              (ref) => ref.label === k && ref.version_id === version_id,
+            ),
+        ) ||
+        claim.quotes.length !== expected.length ||
+        expected.some(
+          (k, j) => k !== claim.quotes[j] || bodies.has(k) || k === identity,
+        )
+      )
+        throw new Error("reading_identity_invalid");
+      group.forEach((k) => used.add(k));
+      expected.forEach((k) => bodies.add(k));
+    }
+  }
+  if (
+    index !== r.claims.length ||
+    used.size !== r.references.length ||
+    r.references.some((ref) => !used.has(ref.label))
+  )
+    throw new Error("reading_identity_invalid");
+}
+
 // openapi-fetch widens tuples to arrays. Check the pair before using it as a count.
 export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
   const { reading } = wire;
@@ -239,42 +395,74 @@ export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
       ["continued", "named"].includes(choice?.state ?? "")
   )
     throw new Error("reading_identity_invalid");
-  if (reading.focus?.target === "originals") {
-    if (
-      !request.expected_head ||
-      reading.focus.turn_id !== request.expected_head ||
-      !documents.length ||
-      documents.length !== reading.claims.length ||
-      documents.some((d, i) => {
-        const p = d.points[0],
-          c = reading.claims[i];
-        if (
-          !p ||
-          d.points.length !== 1 ||
-          !c ||
-          !p.labels.length ||
-          !c.quotes.length
-        )
-          return true;
-        const expected = p.labels.slice(-1 - p.continuation.length);
-        return (
-          expected.length !== c.quotes.length ||
-          expected.some((k, j) => k !== c.quotes[j]) ||
-          ![
-            ...p.labels,
-            ...(d.source.identity ? [d.source.identity] : []),
-          ].every((k) => c.labels.includes(k)) ||
-          c.labels.some(
-            (k) =>
-              !reading.references.some(
-                (r) => r.label === k && r.version_id === d.source.version_id,
-              ),
-          )
-        );
-      })
-    )
-      throw new Error("reading_identity_invalid");
+  for (const d of documents) {
+    for (const p of d.points ?? []) {
+      const h = p.proposal_heading;
+      if (!h) continue;
+      const opening = h.revision === "word-opening-v1";
+      const identity = d.source.identity;
+      const labels = [identity, ...p.labels];
+      const refs = labels.map((k) =>
+        reading.references.find((r) => r.label === k),
+      );
+      const claim = reading.claims.find((c) => c.labels.includes(h.label));
+      const body = p.labels.slice(1);
+      if (
+        !identity ||
+        d.source.kind !== "VENDOR_CONTRIBUTION" ||
+        d.source.format !== "DOCX" ||
+        (!opening &&
+          (h.revision !== "word-outline-v1" ||
+            d.source.matched !== 0 ||
+            d.points.length !== 1)) ||
+        (opening &&
+          (d.points.at(-1) !== p ||
+            d.points.filter((x) => x.proposal_heading).length !== 1 ||
+            !reading.focus.topic ||
+            wire.excerpts
+              .find((x) => x.label === h.label)
+              ?.text.trim()
+              .toLowerCase() !== reading.focus.topic.trim().toLowerCase() ||
+            !refs[1] ||
+            !refs[2] ||
+            refs[1].ordinal + 1 !== refs[2].ordinal ||
+            (reading.focus.target === "submissions" &&
+              (reading.focus.origin !== "explicit" ||
+                documents.length < 2 ||
+                !Number.isInteger(d.source.matched) ||
+                d.source.matched < 0 ||
+                d.points.length !== Math.min(3, d.source.matched) + 1)))) ||
+        p.category !== "proposal" ||
+        p.note ||
+        !Number.isInteger(h.level) ||
+        h.level < 1 ||
+        h.level > 9 ||
+        !/^[a-f0-9]{64}$/.test(h.styles_sha256) ||
+        (reading.focus?.target !== "originals" &&
+          !(
+            reading.focus?.target === "submissions" &&
+            reading.focus.facets?.length === 1
+          )) ||
+        h.label !== p.labels[0] ||
+        body.length !== 1 + p.continuation.length ||
+        p.continuation.some((k, i) => k !== body[i + 1]) ||
+        refs.some(
+          (r, i) =>
+            !r ||
+            r.cell ||
+            r.version_id !== d.source.version_id ||
+            (i > 0 && r.ordinal <= refs[i - 1]!.ordinal),
+        ) ||
+        !claim ||
+        claim.labels.length !== labels.length ||
+        claim.labels.some((k, i) => k !== labels[i]) ||
+        claim.quotes.length !== body.length ||
+        claim.quotes.some((k, i) => k !== body[i])
+      )
+        throw new Error("reading_identity_invalid");
+    }
   }
+  if (reading.focus?.target === "originals") validateOriginals(wire);
   const order = reading.record_order;
   if (order) {
     const identities = documents.map((d) => d.source.identity);
@@ -317,7 +505,58 @@ export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
       return { ...row, headings: [a, b] };
     },
   );
-  return { ...wire, reading: { ...reading, documents, compared } };
+  if (reading.scope_notice != null) {
+    const points = documents.flatMap((d) => d.points);
+    if (
+      typeof reading.scope_notice !== "string" ||
+      !reading.scope_notice.trim() ||
+      reading.focus.target !== "proceedings" ||
+      reading.focus.origin !== "continued" ||
+      !reading.focus.refinements.length ||
+      reading.claims.length ||
+      reading.record_digest ||
+      reading.condition_check ||
+      !points.length ||
+      documents.some((d) =>
+        d.points.some((p) =>
+          p.labels.some(
+            (label) =>
+              !reading.references.some(
+                (r) =>
+                  r.label === label && r.version_id === d.source.version_id,
+              ) || !wire.excerpts.some((e) => e.label === label),
+          ),
+        ),
+      ) ||
+      points.some(
+        (p) =>
+          p.record_role !== "范围说明" ||
+          p.labels.length <= p.continuation.length,
+      )
+    )
+      throw new Error("reading_identity_invalid");
+  }
+  const check = reading.condition_check;
+  const checked: Brief["condition_check"] = check
+    ? {
+        ...check,
+        terms: check.terms.map((pair): [string, string] => {
+          if (
+            pair.length !== 2 ||
+            typeof pair[0] !== "string" ||
+            typeof pair[1] !== "string"
+          )
+            throw new Error("reading_identity_invalid");
+          return [pair[0], pair[1]];
+        }),
+      }
+    : check;
+  const result: Result = {
+    ...wire,
+    reading: { ...reading, documents, compared, condition_check: checked },
+  };
+  if (checked) resolveCondition(result);
+  return result;
 }
 export async function getTurn(kb: string, turn: string, signal?: AbortSignal) {
   return verifiedReceipt(kb, await readWire(kb, turn, signal), undefined, turn);
@@ -338,8 +577,23 @@ export async function passage(
     }),
   );
 }
-export type TextHit = Schemas["TextHit"];
-export type SearchRequest = Schemas["FindRequest"];
+export type TextHit = Schemas["FindPage"]["hits"][number];
+export type LiteralSearch = Schemas["FindRequest"];
+export type SearchRequest =
+  LiteralSearch | Schemas["FindTogether"] | Schemas["FindSection"];
+
+export function canReadOpening(b: Brief) {
+  const f = b.focus;
+  return (
+    f.target === "submissions" &&
+    f.origin === "explicit" &&
+    f.facets?.length === 1 &&
+    f.facets[0].name === f.topic &&
+    f.facets[0].alternatives.includes(f.topic) &&
+    b.documents.length > 1 &&
+    b.documents.some((d) => d.source.format === "DOCX")
+  );
+}
 export type ReaderWindow = Schemas["ReadWindow"];
 
 const findPath = "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/find" as const;
@@ -374,6 +628,79 @@ export function samePosition(left: Ref, right: Ref) {
   );
 }
 
+function checkMarks(
+  b: Brief,
+  request: SearchRequest,
+  hit: TextHit,
+  chars?: string[],
+) {
+  if ("section_opening" in request) {
+    const literal = (t: string) => t.replace(/[A-Z]/g, (a) => a.toLowerCase());
+    const doc = b.documents.find(
+      (d) => d.source.version_id === hit.location.version_id,
+    );
+    if (
+      !canReadOpening(b) ||
+      doc?.source.format !== "DOCX" ||
+      (request.version_id && doc.source.version_id !== request.version_id) ||
+      "spans" in hit ||
+      hit.source.cell ||
+      hit.before.trim() ||
+      hit.after.trim() ||
+      literal(hit.match) !== literal(b.focus.topic) ||
+      (chars && literal(chars.join("").trim()) !== literal(b.focus.topic))
+    ) {
+      throw new Error("reading_identity_invalid");
+    }
+    return;
+  }
+  if (!("all_facets" in request)) {
+    if ("spans" in hit) throw new Error("reading_identity_invalid");
+    return;
+  }
+  const facets = b.focus.facets ?? [];
+  if (
+    b.focus.target !== "submissions" ||
+    request.version_id !== hit.location.version_id ||
+    !("spans" in hit) ||
+    !Array.isArray(hit.spans) ||
+    hit.spans.length !== facets.length ||
+    facets.length < 2 ||
+    hit.spans[0]?.start !== hit.location.start ||
+    hit.spans[0]?.end !== hit.location.end
+  )
+    throw new Error("reading_identity_invalid");
+  for (const [i, p] of hit.spans.entries()) {
+    if (
+      !Number.isSafeInteger(p.start) ||
+      !Number.isSafeInteger(p.end) ||
+      p.start < 0 ||
+      p.end <= p.start ||
+      hit.spans.slice(0, i).some((x) => x.start < p.end && x.end > p.start)
+    )
+      throw new Error("reading_identity_invalid");
+    if (chars) {
+      const fold = (v: string) => v.toLowerCase().replace(/\s+/gu, " ");
+      const body = chars.slice(p.start, p.end).join("");
+      if (
+        p.end > chars.length ||
+        !facets[i].alternatives.some((term) => fold(term.trim()) === fold(body))
+      )
+        throw new Error("reading_identity_invalid");
+    }
+  }
+}
+
+export function findOptions(b: Brief, params: SearchRequest) {
+  return queryOptions({
+    queryKey: ["reader", b.kb_id, b.id, "find", params],
+    queryFn: ({ signal }) => findText(b, params, signal),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export async function findText(
   b: Brief,
   body: SearchRequest,
@@ -389,12 +716,16 @@ export async function findText(
   const pool = [...b.references, ...(b.excluded ?? [])];
   const shown = new Set(b.claims.flatMap((c) => c.quotes));
   for (const d of b.documents)
+    for (const p of d.points ?? [])
+      if (p.proposal_heading) shown.add(p.proposal_heading.label);
+  for (const d of b.documents)
     if (d.grid) {
       for (const k of [...d.grid.headers, ...d.grid.rows.flat()])
         if (k) shown.add(k);
     }
   const seen = new Set<string>();
   for (const hit of data.hits) {
+    checkMarks(b, body, hit);
     const { location: l, source: r, label } = hit;
     const prior = pool.find(
       (v) => v.version_id === l.version_id && v.ordinal === l.ordinal,
@@ -430,12 +761,27 @@ export async function openText(
   center?: number,
   signal?: AbortSignal,
 ) {
-  const { query, match_case, ignore_spaces } = request;
+  checkMarks(b, request, hit);
   const { location } = hit;
+  const body =
+    "section_opening" in request
+      ? { section_opening: true as const, location, center }
+      : "all_facets" in request && "spans" in hit
+        ? { location, center, spans: hit.spans }
+        : "query" in request
+          ? {
+              query: request.query,
+              match_case: request.match_case,
+              ignore_spaces: request.ignore_spaces,
+              location,
+              center,
+            }
+          : undefined;
+  if (!body) throw new Error("reading_identity_invalid");
   const data = unwrap(
     await api.POST(openPath, {
       params: { path: { kb_id: b.kb_id, turn_id: b.id } },
-      body: { query, match_case, ignore_spaces, location, center },
+      body,
       signal,
     }),
   );
@@ -451,6 +797,7 @@ export async function openText(
   const { text } = rows[0];
   const hex = await originalHash(text);
   const chars = Array.from(text);
+  checkMarks(b, request, hit, chars);
   if (
     hex !== location.text_sha256 ||
     location.end > chars.length ||
@@ -465,10 +812,85 @@ export async function openText(
   return data;
 }
 
+export function canCompareProposals(
+  b: Brief,
+  active: string[],
+  versions: Version[],
+) {
+  return (
+    b.focus.purpose !== "clarify" &&
+    active.length >= 2 &&
+    active.length === b.documents.length &&
+    active.length === b.request.version_ids.length &&
+    new Set(b.documents.map((d) => d.source.publisher?.trim().toLowerCase()))
+      .size === active.length &&
+    active.every((id, i) => {
+      const d = b.documents[i].source;
+      const v = versions.find((v) => v.id === id);
+      return (
+        id === d.version_id &&
+        id === b.request.version_ids[i] &&
+        !!v &&
+        v.status === "READY" &&
+        v.source_sha256 === d.source_sha256 &&
+        d.kind === "VENDOR_CONTRIBUTION" &&
+        !!d.publisher &&
+        checkedKind(v) === d.kind &&
+        displayInfo(v)?.publisher === d.publisher
+      );
+    }) &&
+    headerIdentity({
+      ...b.request,
+      header_checks: headerChecks(active, versions).header_checks,
+    }) === headerIdentity(b.request)
+  );
+}
+
+export async function sharedTopics(b: Brief, signal: AbortSignal) {
+  const data = unwrap(
+    await api.GET("/v1/knowledge-bases/{kb_id}/readings/{turn_id}/topics", {
+      params: { path: { kb_id: b.kb_id, turn_id: b.id } },
+      signal,
+    }),
+  );
+  const ids = b.request.version_ids;
+  if (
+    data.turn_id !== b.id ||
+    data.version_ids.length !== ids.length ||
+    data.version_ids.some(
+      (id, i) => id !== ids[i] || id !== b.documents[i]?.source.version_id,
+    ) ||
+    new Set(data.rows.map((x) => x.question)).size !== data.rows.length ||
+    data.rows.some(
+      (r) =>
+        r.counts.length !== ids.length ||
+        r.counts.some((n) => !Number.isSafeInteger(n) || n < 0) ||
+        r.counts.filter((n) => n > 0).length < 2 ||
+        !r.terms.length ||
+        r.terms.length > 2 ||
+        r.terms.some(
+          (t) =>
+            !/^(?:[A-Z][A-Z0-9-]{0,23}[A-Z0-9]|\p{Script=Han}{1,96})$/u.test(t),
+        ) ||
+        r.question !== "各方对 " + r.terms.join(" ") + " 分别有什么建议？",
+    )
+  )
+    throw new Error("reading_identity_invalid");
+  return data.rows;
+}
+
 export function explain(err: unknown) {
   const details: Record<string, string> = {
     reading_match_changed: "查找位置已变化，请重新查找并核对当前版本。",
     reading_match_not_found: "该段落不在本轮可查的原文中。请重新选择资料。",
+    reading_reply_disabled:
+      "当前服务未开启指定回答追问。可以回到最新一轮继续。",
+    reading_reply_unavailable:
+      "这条回答无法带入当前资料范围。请重新打开要追问的回答并核对版本。",
+    reading_reply_cleared:
+      "该回答的主题限定已在后续取消。此次未保存，请在最新一轮重新指定主题。",
+    reading_reply_group_changed:
+      "这组资料的确认已变更。此次未保存，请在最新一轮重新核对资料。",
     reading_stale_head:
       "本次提问未保存。另一个窗口先提交了新问题，请核对最新一轮。",
     reading_not_observed: "暂未查到本次保存记录，提交仍可能在处理中。",
@@ -477,6 +899,8 @@ export function explain(err: unknown) {
     reading_header_changed:
       "无法从当前版本核实分组。请清除分组，重新核对原文。",
     reading_headers_disabled: "此服务未开启原文分组。已保存的导读仍可查看。",
+    reading_topic_scope: "请确认当前选择是至少两份署名不同的完整提案。",
+    reading_topic_capacity: "提案中的可选条件过多，请缩小范围或直接查找原文。",
     reading_preview_busy: "正在核对所选资料，请稍后重试。",
     reading_scope_too_large: "选中的资料超过本机单次阅读容量。请减少资料数量。",
     reading_source_not_ready: "资料仍在处理，准备完成后再试。",
@@ -496,7 +920,7 @@ export function explain(err: unknown) {
 }
 export const kindName = (k: string | undefined) => {
   const kinds: Record<string, string> = {
-    VENDOR_CONTRIBUTION: "公司提案",
+    VENDOR_CONTRIBUTION: "署名提案",
     MEETING_RECORD: "会议报告",
     FORMAL_STANDARD: "正式标准",
     MEETING_CONCLUSION: "会议结论",

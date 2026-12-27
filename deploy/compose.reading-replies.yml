@@ -1,0 +1,5 @@
+# Requires the linked-sources profile. Keep explicit replies off by default.
+services:
+  api:
+    environment:
+      CW_READING_EXPLICIT_REPLIES_ENABLED: "true"

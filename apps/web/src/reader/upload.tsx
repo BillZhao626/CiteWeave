@@ -17,13 +17,7 @@ import {
   supportedExtensions,
   uploadDocument,
 } from "../upload-document";
-import {
-  exampleFiles,
-  exampleQuestion,
-  projectQuestion,
-  setSize,
-  type ExampleSet,
-} from "./examples";
+import { exampleFiles, trials, type ExampleSet } from "./examples";
 
 type Entry = {
   key: string;
@@ -95,9 +89,8 @@ export function ReaderUpload({
   const query = useQueryClient();
   const capabilities = useRuntimeCapabilities();
   const existing = docs.flatMap((d) => d.versions);
-  const project = collection === "project";
-  const sampleSize = setSize(collection);
-  const sampleQuestion = project ? projectQuestion : exampleQuestion;
+  const sample = trials[collection];
+  const { size: sampleSize, question: sampleQuestion } = sample;
   const originals = useQuery({
     queryKey: ["reader", "examples", collection],
     queryFn: ({ signal }) => exampleFiles({ signal }, collection),
@@ -243,13 +236,7 @@ export function ReaderUpload({
     >
       <div>
         <header className="rd-section-head">
-          <h2>
-            {examples
-              ? project
-                ? "试读会议报告与提案"
-                : "试读两次会议纪要"
-              : "添加参考资料"}
-          </h2>
+          <h2>{examples ? sample.title : "添加参考资料"}</h2>
           <button
             className="rd-icon"
             disabled={sending}
@@ -261,9 +248,7 @@ export function ReaderUpload({
         </header>
         <p className="rd-file-note">
           {destination
-            ? project
-              ? "四份原创虚构的 Word 文档。确认后创建或复用“岛站通信 · 试读”示例库，已有相同原件会直接复用。"
-              : "两份原创虚构的 Word 文档。确认后创建或复用“河岸书房 · 试读”示例库，已有文件会直接复用。"
+            ? `${sampleSize} 份原创虚构的 Word 文档。确认后创建或复用“${sample.name}”示例库，已有相同原件会直接复用。`
             : examples
               ? "河岸书房 · 两份原创虚构的 Word 文档。确认后添加到当前资料库，已有相同示例会直接复用。"
               : "选入 1 至 4 份有权阅读的文件，处理完成后即可总结或比较。"}
@@ -284,11 +269,7 @@ export function ReaderUpload({
         {examples && (
           <>
             <div className="rd-example-question">
-              <span>
-                {project
-                  ? "下一步核对分组，先选第 18 次报告 · 问题可编辑"
-                  : "预填问题 · 开始对读后可编辑"}
-              </span>
+              <span>{sample.intro}</span>
               <strong>{sampleQuestion}</strong>
             </div>
             {originals.isPending && <p role="status">正在核对示例原件…</p>}

@@ -152,7 +152,7 @@ def interpret(request: ReadRequest, prior: Reading | None) -> ScheduleQuery | No
         prior
         and prior.schedule
         and request.version_ids == prior.effective_ids
-        and request.expected_head == prior.id
+        and request.context_id == prior.id
         and request.thread_id == prior.thread_id
     ):
         return parse(request.question, prior.id, prior.schedule.query)

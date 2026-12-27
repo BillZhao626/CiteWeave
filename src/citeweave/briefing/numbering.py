@@ -6,6 +6,7 @@ never rebuilt or modified. A main-body paragraph locator is the only join.
 
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import PurePosixPath
 from xml.etree.ElementTree import Element
@@ -13,6 +14,9 @@ from xml.etree.ElementTree import Element
 from citeweave.office_parsing import OfficeLimits, Package, R, W
 
 from .contract import ListMarker
+from .word_scope import WordOutline, read_outline
+
+_LOG = logging.getLogger(__name__)
 
 Number = tuple[int, int]
 
@@ -116,13 +120,27 @@ def declared_markers(body: Element, templates: dict[Number, ListMarker]) -> dict
 
 
 def word_body(
-    data: bytes, hashes: dict[str, str], *, markers: dict[str, ListMarker] | None = None
+    data: bytes,
+    hashes: dict[str, str],
+    *,
+    markers: dict[str, ListMarker] | None = None,
+    outlines: list[WordOutline] | None = None,
 ) -> Element:
     package = Package(data, OfficeLimits())
     try:
         name = package.main_part
         root = package.xml(name)
         templates = named_templates(package, hashes) if markers is not None else {}
+        if outlines is not None:
+            try:
+                view = read_outline(package, root)
+            except ValueError:
+                # Broken optional styles must not make unrelated direct
+                # body reads fail. A later scope request rechecks the original.
+                _LOG.warning("reading_outline_not_prepared")
+            else:
+                if view is not None:
+                    outlines.append(view)
     finally:
         package.archive.close()
     if package.part_hashes[name] != hashes.get(name):

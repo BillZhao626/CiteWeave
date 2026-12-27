@@ -6,8 +6,28 @@
 
 React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
-[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-local-reader-20261225)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
+[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-reader-context-20261227)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+## 追问「那时延方面呢」，仍只看刚才两家的方案
+
+三份提案都谈了同一型号，提问只点名两家。一家从按下对讲键开始计时，另一家从设备唤醒后计时。点回答旁的段落，可以核对起点、统计方法和断线后的处理。
+
+![仍然勾选三份文件，追问沿用两家署名和 TX7，列出五处原文](docs/assets/product/local-proposal-scope.png)
+
+[生成三份虚构的 Word 提案，亲手复现四轮对话](docs/LOCAL_READER.md#从三份提案里只追问两家) · [本机启用方法](docs/QUICKSTART.md#可选的提案对读) · [选中旧回答继续追问](docs/LOCAL_READER.md#选中旧回答继续)
+
+此例走本地原文抽取路径。文档和问题用于演示可核查的阅读流程，不能据此推断真实机构的主张或生成模型的准确率。
+
+## 试读三份提案，再找回中途问过的问题
+
+谁建议离场后当晚删除登记记录，谁主张一开始就不留姓名？在「夜读提案」里，三家都提交了方案，只有两家提出了能定位的隐私建议。
+
+![两份提案的隐私建议与第三方的证据缺口](docs/assets/product/local-forum-privacy.png)
+
+[打开试读步骤](docs/LOCAL_READER.md#三家提案里谁谈了隐私) · [查看共同议题](docs/assets/product/local-forum-topics.png) · [用原问找回当时的回答](docs/assets/product/local-past-questions.png)
+
+用 `-ReaderCpu -MeetingDesk` 启动。首页选「试读三份署名提案」，确认文件与署名，发送「这几家分别提了什么建议？」。从「找共同议题」依次查隐私、预算和费用。最后点「搜索提问」，输入「隐私」，可以在新标签页核对那次提问和原文，当前草稿仍在原页。
 
 ## 从两次会议读到两家提案
 
@@ -25,7 +45,7 @@ React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
 [试读、保存与重开](docs/LOCAL_READER.md) · [资料分组的实现](docs/adr/0335-confirmed-opening.md) · [入库失败后的恢复](docs/adr/0337-local-recovery.md)
 
-两套示例均为原创虚构资料。截图是实际工作台操作。导读按原文结构选取证据，用户可以核对并修改每次选择。试读无需生成模型或 API 密钥。
+三套试读均使用原创虚构资料。截图是实际工作台操作。导读按原文结构选取证据，用户可以核对并修改每次选择。试读无需生成模型或 API 密钥。
 
 ## 用两次会议纪要试读
 
@@ -88,7 +108,7 @@ Memory M1 与 Retrieval R1 已封存为 **HOLD**，研究候选保持默认关�
 准备 Python 3.12、Node 22.20+、pnpm 11.19.0。在仓库根目录运行：
 
 ```powershell
-git clone --single-branch --branch codex/v03-local-reader-20261225 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-reader-context-20261227 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 python -m pip install uv==0.12.13
 uv sync --frozen

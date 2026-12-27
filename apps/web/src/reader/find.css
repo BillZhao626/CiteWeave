@@ -91,6 +91,67 @@
 .rd-find-controls select:disabled {
   opacity: 1;
 }
+.rd-find-terms,
+.rd-find-terms > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.rd-find-terms {
+  grid-column: 1/-1;
+  max-height: min(18dvh, 112px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  padding: 4px;
+  margin: -4px;
+}
+.rd-find-terms > div {
+  max-width: 100%;
+}
+.rd-find-terms > div + div {
+  padding-left: 9px;
+  border-left: 1px solid var(--cw-border);
+  flex: 1 1 min(10em, 100%);
+}
+.rd-find-terms button {
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--cw-border);
+  background: var(--cw-soft);
+  color: var(--rd-ink);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.rd-find-terms button.rd-same {
+  border-color: var(--rd-ink);
+  font-weight: 650;
+  background: transparent;
+  flex-shrink: 0;
+}
+.rd-find-terms button.rd-same[aria-pressed="true"] {
+  background: var(--rd-ink);
+  color: var(--rd-paper);
+}
+.rd-together-note {
+  color: var(--rd-ink);
+  font-weight: 500;
+}
+.rd-find-terms button:hover,
+.rd-find-terms button[aria-pressed="true"] {
+  background: var(--rd-wash);
+  border-color: var(--rd-ink);
+}
+.rd-find-info h2 {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
 .rd-find-toggles {
   grid-column: 1/-1;
   gap: 8px 20px;

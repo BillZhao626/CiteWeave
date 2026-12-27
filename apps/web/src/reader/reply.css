@@ -1,0 +1,58 @@
+.rd-back-to-head .rd-reply-here {
+  background: var(--cw-text);
+  border: 1px solid var(--cw-text);
+  color: var(--cw-surface);
+}
+.rd-back-to-head .rd-reply-here:hover {
+  background: var(--cw-accent);
+  color: var(--cw-surface);
+}
+.rd-reply-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 8px 10px 8px 13px;
+  border-left: 3px solid var(--cw-accent);
+  border-radius: 3px 8px 8px 3px;
+  background: var(--cw-soft);
+  color: var(--cw-accent);
+  font-size: 13px;
+}
+.rd-reply-strip > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.rd-reply-strip strong {
+  white-space: nowrap;
+}
+.rd-reply-strip span span {
+  color: var(--cw-text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rd-reply-strip small {
+  font-size: 12px;
+  color: var(--cw-muted);
+}
+.rd-answer-link {
+  color: var(--cw-accent);
+}
+@media (max-width: 760px) {
+  .rd-reply-strip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 8px;
+  }
+  .rd-reply-strip small {
+    grid-column: 2;
+  }
+  .rd-reply-strip button {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}

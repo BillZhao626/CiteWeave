@@ -39,6 +39,10 @@
   gap: 14px;
 }
 .rd-author {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 2;
+  row-gap: 0;
   background: var(--rd-paper);
   border: 1px solid var(--cw-border);
   border-radius: 12px;
@@ -68,6 +72,23 @@
   line-height: 1.76;
   font-size: 15px;
 }
+.rd-signed-total {
+  display: block;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.rd-signed-number {
+  display: inline-grid;
+  place-items: center;
+  height: 1.5em;
+  min-width: 1.5em;
+  font-size: 0.85em;
+  background: var(--rd-wash);
+  border: 1px solid var(--cw-border);
+  border-radius: 6px;
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+}
 .rd-recommend + .rd-recommend {
   border-top: 1px solid var(--cw-border);
 }
@@ -77,6 +98,65 @@
   font-size: 16px;
   color: var(--rd-ink);
   margin-bottom: 6px;
+}
+.rd-proposal-section {
+  display: block;
+  width: 100%;
+  margin: 9px 0;
+  padding: 8px 11px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--cw-text);
+  background: var(--cw-soft);
+  border-left: 2px solid var(--rd-ink);
+  border-radius: 0 7px 7px 0;
+  overflow-wrap: anywhere;
+}
+.rd-proposal-section > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rd-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rd-proposal-section:hover {
+  background: var(--rd-wash);
+}
+.rd-recommend[data-opening="true"] {
+  border-inline-start: 3px solid var(--cw-border);
+  padding-inline-start: 14px;
+}
+.rd-recommend[data-opening="true"] strong {
+  color: var(--cw-muted);
+  font-size: 14px;
+}
+.rd-recommend[data-byline="true"] strong {
+  text-wrap: balance;
+  color: var(--cw-muted);
+  font-weight: 500;
+  font-size: 14px;
+}
+.rd-missing-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--cw-border);
+  border-radius: 7px;
+  padding: 5px 9px;
+  background: var(--cw-soft);
+  color: var(--rd-ink);
+  font-weight: 600;
+  text-align: left;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.rd-missing-open svg {
+  flex-shrink: 0;
+}
+.rd-missing-open:hover {
+  background: var(--rd-wash);
+  border-color: var(--rd-ink);
 }
 .rd-recommend p {
   margin: 0;

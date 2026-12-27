@@ -8,7 +8,7 @@ from uuid import UUID
 
 from .alignment import align
 from .contract import PROSE_FORMATS, ReadChapter, ReadingFocus, ReadPoint, ScheduleQuery, SourceBrief
-from .extract import Item, select
+from .extract import Item, labelled_statement, select, topic_labels
 from .outline import belongs, chapters
 from .series import status_pair
 from .sources import Document
@@ -220,19 +220,32 @@ def compose(
             )
             for s in areas
         )
-        points = tuple(
-            ReadPoint(
+
+        # Keep discovery hints out of the visible summary. Older points,
+        # dedicated views and multi-line conditions retain their own contract.
+        def as_point(i: Item) -> ReadPoint:
+            literal = not focus.target and not paired and not ordered and labelled_statement(i)
+            topics = i.topics
+            if literal:
+                # An intact quote needs no inferred tags. Compute them only
+                # for the same two-source decision as highlights.parallel().
+                topics = (
+                    topic_labels(i.body.text, check_compounds=True)
+                    if focus.needs_parallel_topics(len(documents))
+                    else ()
+                )
+            return ReadPoint(
                 category=i.kind,
                 chapter=ids[area.heading.pos] if (area := belongs(areas, i.body.pos)) else None,
-                summary=describe(i),
+                summary=i.body.text if literal else describe(i),
                 qualifications=i.qualifiers,
-                topics=i.topics,
+                topics=topics,
                 matches=tuple(term for term in focus.aspects if term in i.body.text),
                 labels=tuple(cite(doc, pos) for pos in i.positions()),
                 continuation=tuple(cite(doc, u.pos) for u in i.details),
             )
-            for i in sel.items
-        )
+
+        points = tuple(as_point(i) for i in sel.items)
         source = doc.source.model_copy(update=dict(matched=sel.matched, label=sel.label, identity=identity))
         parts.append(SourceBrief(source=source, chapters=nav, points=points, found=tuple(sel.counts.items())))
     output = tuple(parts)

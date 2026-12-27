@@ -2606,7 +2606,8 @@
             "schema": {
               "enum": [
                 "library",
-                "project"
+                "project",
+                "forum"
               ],
               "type": "string",
               "default": "library",
@@ -3099,6 +3100,62 @@
         }
       }
     },
+    "/v1/knowledge-bases/{kb_id}/readings/search": {
+      "post": {
+        "summary": "Search History",
+        "description": "Find earlier user questions. Keep private search terms out of URLs.",
+        "operationId": "search_history_v1_knowledge_bases__kb_id__readings_search_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastQuery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}": {
       "get": {
         "summary": "Open Reading",
@@ -3154,10 +3211,235 @@
         }
       }
     },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/topics": {
+      "get": {
+        "summary": "Proposal Topics",
+        "description": "Find search terms across the exact signed proposals of the current head.",
+        "operationId": "proposal_topics_v1_knowledge_bases__kb_id__readings__turn_id__topics_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalTopics"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/proposals/{version_id}": {
+      "get": {
+        "summary": "List Proposals",
+        "description": "Match one signed source against the immutable facets of this turn.",
+        "operationId": "list_proposals_v1_knowledge_bases__kb_id__readings__turn_id__proposals__version_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/proposals/{version_id}/{ordinal}": {
+      "get": {
+        "summary": "Open Proposal",
+        "description": "Resolve just a checked lead or condition, never an answer citation.",
+        "operationId": "open_proposal_v1_knowledge_bases__kb_id__readings__turn_id__proposals__version_id___ordinal__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "ordinal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ordinal"
+            }
+          },
+          {
+            "name": "center",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Center"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadWindow"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/find": {
       "post": {
         "summary": "Find In Sources",
-        "description": "Look up a literal in the readable parts of the turn, without appending a turn.",
+        "description": "Find literal mentions, same-paragraph matches or verified section openings without a write.",
         "operationId": "find_in_sources_v1_knowledge_bases__kb_id__readings__turn_id__find_post",
         "security": [
           {
@@ -3191,7 +3473,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FindRequest"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FindRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FindTogether"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FindSection"
+                  }
+                ],
+                "title": "Body"
               }
             }
           }
@@ -3223,7 +3516,7 @@
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/find/open": {
       "post": {
         "summary": "Open Text Hit",
-        "description": "Recheck the term and original coordinates separately from answer citations.",
+        "description": "Recheck all requested spans separately from answer citations.",
         "operationId": "open_text_hit_v1_knowledge_bases__kb_id__readings__turn_id__find_open_post",
         "security": [
           {
@@ -3257,7 +3550,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FindOpen"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FindOpen"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OpenTogether"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OpenSection"
+                  }
+                ],
+                "title": "Body"
               }
             }
           }
@@ -5801,6 +6105,82 @@
         ],
         "title": "ComparisonView"
       },
+      "ConditionCheck": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "const": "reading-condition-1",
+            "title": "Revision",
+            "default": "reading-condition-1"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/QuoteMark"
+          },
+          "action": {
+            "$ref": "#/components/schemas/QuoteMark"
+          },
+          "asked": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 1,
+            "title": "Asked"
+          },
+          "limit": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 1,
+            "title": "Limit"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "inside",
+              "outside",
+              "mixed",
+              "unit",
+              "unresolved"
+            ],
+            "title": "Outcome"
+          },
+          "terms": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Terms",
+            "default": []
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Explanation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope",
+          "action",
+          "asked",
+          "limit",
+          "outcome",
+          "explanation"
+        ],
+        "title": "ConditionCheck",
+        "description": "A numerical test of one quoted exception, never proof of eligibility."
+      },
       "ContextChange": {
         "properties": {
           "operation": {
@@ -8305,6 +8685,94 @@
         ],
         "title": "ExpertReviewView"
       },
+      "FacetHit": {
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/TextLocation"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "before": {
+            "type": "string",
+            "maxLength": 34,
+            "title": "Before"
+          },
+          "match": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Match"
+          },
+          "after": {
+            "type": "string",
+            "maxLength": 42,
+            "title": "After"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "excerpted": {
+            "type": "boolean",
+            "title": "Excerpted"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/FacetSpan"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Spans"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "source",
+          "before",
+          "match",
+          "after",
+          "more",
+          "label",
+          "excerpted",
+          "spans"
+        ],
+        "title": "FacetHit"
+      },
+      "FacetSpan": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "FacetSpan"
+      },
       "FindOpen": {
         "properties": {
           "query": {
@@ -8352,7 +8820,14 @@
         "properties": {
           "hits": {
             "items": {
-              "$ref": "#/components/schemas/TextHit"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FacetHit"
+                },
+                {
+                  "$ref": "#/components/schemas/TextHit"
+                }
+              ]
             },
             "type": "array",
             "maxItems": 12,
@@ -8464,6 +8939,80 @@
           "query"
         ],
         "title": "FindRequest"
+      },
+      "FindSection": {
+        "properties": {
+          "section_opening": {
+            "type": "boolean",
+            "const": true,
+            "title": "Section Opening"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "not_excerpted": {
+            "type": "boolean",
+            "title": "Not Excerpted",
+            "default": false
+          },
+          "offset": {
+            "type": "integer",
+            "maximum": 400000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "section_opening"
+        ],
+        "title": "FindSection",
+        "description": "Locate a single typed topic in a verified DOCX outline. Never supply a replacement topic."
+      },
+      "FindTogether": {
+        "properties": {
+          "all_facets": {
+            "type": "boolean",
+            "const": true,
+            "title": "All Facets"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "not_excerpted": {
+            "type": "boolean",
+            "title": "Not Excerpted",
+            "default": false
+          },
+          "offset": {
+            "type": "integer",
+            "maximum": 400000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "all_facets",
+          "version_id"
+        ],
+        "title": "FindTogether",
+        "description": "Use only the facets already bound to a committed recommendation request."
       },
       "GCDelete": {
         "properties": {
@@ -10018,6 +10567,74 @@
         ],
         "title": "NodeView"
       },
+      "OpenSection": {
+        "properties": {
+          "section_opening": {
+            "type": "boolean",
+            "const": true,
+            "title": "Section Opening"
+          },
+          "location": {
+            "$ref": "#/components/schemas/TextLocation"
+          },
+          "center": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMaximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Center"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "section_opening",
+          "location"
+        ],
+        "title": "OpenSection"
+      },
+      "OpenTogether": {
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/TextLocation"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/FacetSpan"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Spans"
+          },
+          "center": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMaximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Center"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "spans"
+        ],
+        "title": "OpenTogether"
+      },
       "Operation": {
         "properties": {
           "id": {
@@ -10279,6 +10896,139 @@
         ],
         "title": "PackSpan"
       },
+      "PastPage": {
+        "properties": {
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PastQuestion"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kb_id",
+          "before",
+          "items",
+          "more"
+        ],
+        "title": "PastPage"
+      },
+      "PastQuery": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "PastQuery"
+      },
+      "PastQuestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Thread Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources"
+          },
+          "repeated_display": {
+            "type": "boolean",
+            "title": "Repeated Display"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "thread_id",
+          "created_at",
+          "question",
+          "previous",
+          "sources",
+          "repeated_display"
+        ],
+        "title": "PastQuestion"
+      },
       "PhaseView": {
         "properties": {
           "id": {
@@ -10380,6 +11130,293 @@
           "error_code"
         ],
         "title": "PhaseView"
+      },
+      "ProposalAid": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "ordinals": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Ordinals"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 6,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "ordinals",
+          "text"
+        ],
+        "title": "ProposalAid"
+      },
+      "ProposalGroup": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalLine"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Lines"
+          },
+          "marker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListMarker"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeated_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeated From"
+          },
+          "aid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposalAid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lines",
+          "marker",
+          "repeated_from"
+        ],
+        "title": "ProposalGroup"
+      },
+      "ProposalHeading": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Label"
+          },
+          "level": {
+            "type": "integer",
+            "maximum": 9.0,
+            "minimum": 1.0,
+            "title": "Level"
+          },
+          "styles_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Styles Sha256"
+          },
+          "revision": {
+            "type": "string",
+            "enum": [
+              "word-outline-v1",
+              "word-opening-v1"
+            ],
+            "title": "Revision",
+            "default": "word-outline-v1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "level",
+          "styles_sha256"
+        ],
+        "title": "ProposalHeading",
+        "description": "Word section context, distinct from the recommendation's actual body."
+      },
+      "ProposalLine": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "text",
+          "label"
+        ],
+        "title": "ProposalLine"
+      },
+      "ProposalPage": {
+        "properties": {
+          "turn_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Turn Id"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalGroup"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Groups"
+          },
+          "previous_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Offset"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "turn_id",
+          "version_id",
+          "total",
+          "offset",
+          "groups",
+          "previous_offset",
+          "next_offset"
+        ],
+        "title": "ProposalPage"
+      },
+      "ProposalTopic": {
+        "properties": {
+          "terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Terms"
+          },
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Counts"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Question"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "terms",
+          "counts",
+          "question"
+        ],
+        "title": "ProposalTopic"
+      },
+      "ProposalTopics": {
+        "properties": {
+          "version_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Version Ids"
+          },
+          "turn_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Turn Id"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalTopic"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_ids",
+          "turn_id",
+          "rows"
+        ],
+        "title": "ProposalTopics"
       },
       "ProviderDiagnostic": {
         "properties": {
@@ -12301,6 +13338,16 @@
                 "type": "null"
               }
             ]
+          },
+          "proposal_heading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposalHeading"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -12374,6 +13421,18 @@
               }
             ],
             "title": "Expected Head"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To"
           },
           "header_checks": {
             "items": {
@@ -12597,7 +13656,10 @@
         "properties": {
           "revision": {
             "type": "string",
-            "const": "document-brief-1",
+            "enum": [
+              "document-brief-1",
+              "signed-brief-2"
+            ],
             "title": "Revision",
             "default": "document-brief-1"
           },
@@ -12703,6 +13765,27 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/RecordDigest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope_notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Notice"
+          },
+          "condition_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionCheck"
               },
               {
                 "type": "null"
@@ -14031,6 +15114,10 @@
           "reading_headers": {
             "type": "boolean",
             "title": "Reading Headers"
+          },
+          "reading_explicit_replies": {
+            "type": "boolean",
+            "title": "Reading Explicit Replies"
           },
           "reader_only": {
             "type": "boolean",

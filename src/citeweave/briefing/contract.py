@@ -83,9 +83,16 @@ class ReadRequest(ReadingScope):
     question: str = Field(min_length=1, max_length=1200)
     thread_id: UUID | None = None
     expected_head: UUID | None = None
+    # Absent on legacy requests so the durable request fingerprint stays identical.
+    reply_to: UUID | None = Field(default=None, exclude_if=lambda v: v is None)
     header_checks: tuple[HeaderCheck, ...] = Field(
         default_factory=tuple, max_length=4, exclude_if=lambda rows: not rows
     )
+
+    @property
+    def context_id(self) -> UUID | None:
+        """Selected reading for interpretation. Only expected_head can authorize a write."""
+        return self.reply_to or self.expected_head
 
     @field_validator("question")
     @classmethod
@@ -98,6 +105,8 @@ class ReadRequest(ReadingScope):
     def snapshot(self):
         if bool(self.thread_id) != bool(self.expected_head):
             raise ValueError("reading_head_required")
+        if self.reply_to is not None and (not self.expected_head or self.reply_to == self.expected_head):
+            raise ValueError("reading_reply_requires_earlier_answer")
         checked = tuple(item.version_id for item in self.header_checks)
         if checked != tuple(v for v in self.version_ids if v in checked):
             raise ValueError("reading_header_scope")
@@ -132,6 +141,14 @@ class ReadingFocus(Fixed):
     facets: tuple[SearchFacet, ...] = Field(default=(), max_length=6)
     target: Passage | None = None
     category: FilterCategory | None = None
+
+    def needs_parallel_topics(self, source_count: int) -> bool:
+        """Only a two-source comparison can lead with an inferred shared attribute."""
+        return (
+            self.purpose == "compare"
+            and source_count == 2
+            and not (self.category or self.target or self.amount_terms)
+        )
 
 
 class ReadSource(Fixed):
@@ -213,6 +230,19 @@ class ListMarker(Fixed):
     sha256: str = Field(pattern="^[a-f0-9]{64}$")
 
 
+class ProposalHeading(Fixed):
+    """Word section context, distinct from the recommendation's actual body."""
+
+    label: str = Field(min_length=1)
+    level: int = Field(ge=1, le=9)
+    styles_sha256: str = Field(pattern="^[a-f0-9]{64}$")
+    revision: Literal["word-outline-v1", "word-opening-v1"] = "word-outline-v1"
+
+    @property
+    def is_opening(self) -> bool:
+        return self.revision == "word-opening-v1"
+
+
 class ReadPoint(Fixed):
     category: Category
     summary: str
@@ -226,9 +256,21 @@ class ReadPoint(Fixed):
     chapter: str | None = None
     local_heading: str | None = None
     marker: ListMarker | None = None
+    proposal_heading: ProposalHeading | None = Field(default=None, exclude_if=lambda x: x is None)
 
     @model_validator(mode="after")
     def coherent(self):
+        if self.proposal_heading and (
+            self.category != "proposal"
+            or self.note
+            or self.record_role
+            or self.chapter
+            or self.local_heading
+            or self.matches
+            or len(self.labels) != len(self.continuation) + 2
+            or self.proposal_heading.label != self.labels[0]
+        ):
+            raise ValueError("reading_proposal_heading_invalid")
         if (
             len(set(self.labels)) != len(self.labels)
             or self.continuation
@@ -494,8 +536,23 @@ class RecordDigest(Fixed):
 STATUS_ROLES = frozenset({"会议记录", "待定", "研究事项", "含未决项"})
 
 
+class ConditionCheck(Fixed):
+    """A numerical test of one quoted exception, never proof of eligibility."""
+
+    revision: Literal["reading-condition-1"] = "reading-condition-1"
+    scope: QuoteMark
+    action: QuoteMark
+    asked: str = Field(min_length=1, max_length=48)
+    limit: str = Field(min_length=1, max_length=48)
+    outcome: Literal["inside", "outside", "mixed", "unit", "unresolved"]
+    # Navigation hints used at creation, not a translated fact. Recheck that
+    # both members were literally present even if the library later changes.
+    terms: tuple[tuple[str, str], ...] = Field(default=(), max_length=6)
+    explanation: str = Field(min_length=1, max_length=180)
+
+
 class Reading(Fixed):
-    revision: Literal["document-brief-1"] = "document-brief-1"
+    revision: Literal["document-brief-1", "signed-brief-2"] = "document-brief-1"
     id: UUID
     thread_id: UUID
     kb_id: UUID
@@ -513,6 +570,8 @@ class Reading(Fixed):
     compared: tuple[ComparedSection, ...] = ()
     record_order: RecordOrder | None = None
     record_digest: RecordDigest | None = None
+    scope_notice: str | None = Field(default=None, exclude_if=lambda x: x is None)
+    condition_check: ConditionCheck | None = Field(default=None, exclude_if=lambda x: x is None)
     calculation: Calculation | None = None
     schedule: ScheduleAnswer | None = None
     meeting_revision: Literal["assigned-work-v1", "agenda-v1", "agenda-v2", "agenda-v3"] | None = None
@@ -524,6 +583,11 @@ class Reading(Fixed):
 
     @model_validator(mode="after")
     def chain(self):
+        if self.revision == "signed-brief-2":
+            from .submissions import detailed_proposals
+
+            if not detailed_proposals(self.focus, self.documents):
+                raise ValueError("reading_signed_revision_invalid")
         if self.choice:
             c = self.choice
             if (
@@ -625,6 +689,47 @@ class Reading(Fixed):
             raise ValueError("reading_grid_mixing")
         used: set[str] = set()
         for doc in self.documents:
+            if any(p.proposal_heading for p in doc.agenda_examples):
+                raise ValueError("reading_proposal_heading_invalid")
+            for p in doc.points:
+                if p.proposal_heading:
+                    opening = p.proposal_heading.is_opening
+                    h = by_label.get(p.proposal_heading.label)
+                    lead = by_label.get(p.quotation[0])
+                    author = by_label.get(doc.source.identity or "")
+                    if (
+                        self.focus.target not in {"submissions", "originals"}
+                        or self.focus.target == "submissions"
+                        and (
+                            len(self.focus.facets) != 1 or self.focus.origin not in {"explicit", "continued"}
+                        )
+                        or doc.source.kind != "VENDOR_CONTRIBUTION"
+                        or doc.source.format != "DOCX"
+                        or not doc.source.identity
+                        or (not opening and (doc.source.matched or len(doc.points) != 1))
+                        or (
+                            opening
+                            and (
+                                p != doc.points[-1]
+                                or sum(bool(other.proposal_heading) for other in doc.points) != 1
+                                or self.focus.target == "submissions"
+                                and (
+                                    self.focus.origin != "explicit"
+                                    or len(self.documents) < 2
+                                    or len(doc.points) != min(doc.source.matched, 3) + 1
+                                )
+                            )
+                        )
+                        or h is None
+                        or lead is None
+                        or author is None
+                        or not author.ordinal < h.ordinal < lead.ordinal
+                        or (opening and h.ordinal + 1 != lead.ordinal)
+                        or h.cell
+                        or lead.cell
+                        or doc.source.identity in p.labels
+                    ):
+                        raise ValueError("reading_proposal_heading_invalid")
             heading_ids = {s.label for s in doc.chapters}
             if doc.agenda_sections:
                 if (
@@ -726,6 +831,15 @@ class ReadResult(Fixed):
             for ref, excerpt in zip(self.reading.references, self.excerpts, strict=True)
         ):
             raise ValueError("reading_excerpt_mismatch")
+        if self.reading.scope_notice is not None:
+            from .record_view import scope_notice
+
+            if self.reading.scope_notice != scope_notice(self.reading):
+                raise ValueError("reading_scope_notice_invalid")
+        if self.reading.condition_check:
+            from .conditions import verify_condition
+
+            verify_condition(self.reading, self.excerpts)
         if any(c.marks for c in self.reading.claims) or self.reading.focus.amount_terms:
             from .amounts import matching_ranges
 

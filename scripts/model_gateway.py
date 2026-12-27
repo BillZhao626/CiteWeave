@@ -44,9 +44,6 @@ def reader_allows(route, body, contract):
 
 
 def main():
-    import torch
-    from sentence_transformers import CrossEncoder, SentenceTransformer
-
     from citeweave.embeddings import embedding_identity
     from citeweave.reliability import FairGate, ModelCapacityError
     from citeweave.structural_contract import QUERY_CONTRACT, pair_counts, query_counts
@@ -61,10 +58,13 @@ def main():
     parser.add_argument(
         "--cache-dir", type=Path, help="Use an existing Hugging Face hub cache for the CPU reader"
     )
+    parser.add_argument("--reader-compact", action="store_true", help="Memory-mapped E5 for CPU ingestion")
     parser.add_argument("--port", type=int, default=18081)
     args = parser.parse_args()
     if not 0 < args.port < 65536 or (args.cache_dir and not args.reader_cpu):
         parser.error("Invalid port or cache option")
+    if args.reader_compact and not args.reader_cpu:
+        parser.error("The compact encoder requires --reader-cpu")
     if args.reader_cpu:
         if args.embedding != "e5-small" or args.device == "cuda":
             parser.error("The CPU reader requires the E5 ingestion profile")
@@ -84,14 +84,29 @@ def main():
     token = (
         os.environ.get("CW_MODEL_TOKEN") or hashlib.sha256(("model-gateway:" + admin).encode()).hexdigest()
     )
+    if args.reader_cpu:
+        from reader_assets import HUB, resolve_assets
+
+        paths = resolve_assets(args.cache_dir or HUB)
+    if args.reader_compact:
+        from reader_encoder import ReaderEncoder, ReaderTokenizer, check_profile
+
+        check_profile(TOKENIZERS)
+        # Build the larger transient tokenizer structures before loading torch.
+        tokenizer = ReaderTokenizer(paths["e5"])
+        bge = ReaderTokenizer(paths["bge"])
+
+    import torch
+
     torch.set_num_threads(4)
     device = select_device(args.device, torch.cuda.is_available)
     dtype = torch.float16 if device == "cuda" else torch.float32
-    if args.reader_cpu:
-        from reader_assets import HUB, resolve_assets
+    if args.reader_compact:
+        embed = ReaderEncoder(paths["e5"], tokenizer)
+        rerank = None
+    elif args.reader_cpu:
         from transformers import AutoTokenizer
 
-        paths = resolve_assets(args.cache_dir or HUB)
         selected_model = {"local_path": str(paths["e5"])}
         bge = AutoTokenizer.from_pretrained(str(paths["bge"]), local_files_only=True, trust_remote_code=False)
         rerank = None
@@ -111,13 +126,16 @@ def main():
             or manifest[TOKENIZERS["bge"]["model"]]["revision"] != TOKENIZERS["bge"]["revision"]
         ):
             raise ValueError("resident_model_manifest_mismatch")
-    embed = SentenceTransformer(
-        selected_model["local_path"],
-        device=device,
-        model_kwargs={"torch_dtype": dtype},
-        **({"local_files_only": True, "trust_remote_code": False} if args.reader_cpu else {}),
-    )
-    embed.max_seq_length = 256
+    if not args.reader_compact:
+        from sentence_transformers import CrossEncoder, SentenceTransformer
+
+        embed = SentenceTransformer(
+            selected_model["local_path"],
+            device=device,
+            model_kwargs={"torch_dtype": dtype},
+            **({"local_files_only": True, "trust_remote_code": False} if args.reader_cpu else {}),
+        )
+        embed.max_seq_length = 256
     if not args.reader_cpu:
         rerank = CrossEncoder(
             manifest["BAAI/bge-reranker-v2-m3"]["local_path"],
@@ -160,7 +178,11 @@ def main():
                     if device == "cuda"
                     else None,
                     **(
-                        {"tokenizers": TOKENIZERS, "ingestion_only": True}
+                        {
+                            "tokenizers": TOKENIZERS,
+                            "ingestion_only": True,
+                            **({"compact": True} if args.reader_compact else {}),
+                        }
                         if args.reader_cpu
                         else {"reranker_max_tokens": 512}
                     ),

@@ -1,0 +1,5 @@
+# Explicit comparison of signed proposals. Combine with meetings and linked sources.
+services:
+  api:
+    environment:
+      CW_READING_PROPOSAL_SCOPE_ENABLED: "true"

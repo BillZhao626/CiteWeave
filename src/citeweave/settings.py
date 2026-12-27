@@ -101,6 +101,9 @@ class Settings(BaseSettings):
     # Opt in only for source-bound annotations prepared by the local operator.
     reading_notes_enabled: bool = False
     reading_linked_followups_enabled: bool = False
+    reading_explicit_replies_enabled: bool = False
+    reading_condition_checks_enabled: bool = False
+    reading_evidence_roles_enabled: bool = False
     # Trusted deployment pins for verified Word layout metadata, never user input.
     reading_docx_layouts: dict[str, str] = Field(default_factory=dict, max_length=8)
     reading_schedules_enabled: bool = True
@@ -112,6 +115,8 @@ class Settings(BaseSettings):
     # Local glossary for locating terms. No assertions or authority.
     reading_term_aliases: dict[str, tuple[str, ...]] = {}
     reading_proposals_enabled: bool = False
+    reading_proposal_headings_enabled: bool = False
+    reading_proposal_scope_enabled: bool = False
     reader_only: bool = False
     provider_pem_in_memory: bool = False
     interpretation_state_replacements: bool = False

@@ -6,6 +6,15 @@
 
 ### 本机导读
 
+- [四轮实操练习](docs/LOCAL_READER.md#从三份提案里只追问两家)通过 `-CompareAuthors` 选择署名范围，提供三份原创 Word 提案的生成脚本。示例不需要远程生成服务。
+- 通过 `-ReplyToAnswer` 指定历史回答，仍按最新位置提交。`-CheckConditions` 支持核对部分数值条件。`-ReviewEvidence` 组合这两项与原文范围复核，在仅有一处正文时仍允许其他文件只有标题。选项默认关闭，旧客户端可能无法读取新记录。[升级与回退](docs/V03_RC_RELEASE_NOTES.md#升级与使用边界)。
+
+- 可选择开启[按署名和对象对读](docs/adr/0354-proposal-scope.md)，区分[短追问里的新主题和额外条件](docs/adr/0358-subject-followups.md)。每份提案可列出多条直接建议，并按原句组回查。核对完整引用后，短追问可以保留此前比较的对象。需要支持 [`signed-brief-2`](docs/adr/0359-signed-positions.md) 的服务端和前端。开关不影响已存引用。
+- 在明确的提案范围内支持[同段核对](docs/adr/0355-read-same-paragraph.md)和[同名小节定位](docs/adr/0357-section-openings.md)。查到的额外内容不追加到原答。
+
+- 新增[三家提案的共同议题试读](docs/LOCAL_READER.md#三家提案里谁谈了隐私)。按署名区分建议与缺口，支持补查未在短答中展开的原句。可对照有明确归属的名单和多份原文。
+- [查找历史提问](docs/adr/0350-past-questions.md)覆盖中间轮次。每条记录有独立地址，原件仍需重新核验。不会改变原页草稿与当前资料选择。
+- 可选 [`-CompactReader`](docs/adr/0348-compact-reader.md) 复用锁定的 CPU 权重、分词器和现有索引契约。这些功能沿用现有数据库版本。
 - 从首页回到工作区最近的导读。保存已核对的资料分组，重开后仍由用户确认要看的版本。增加[使用步骤和截图](docs/LOCAL_READER.md#关掉页面接着读同一组文件)。
 - 新增默认关闭的 [`-LinkedSources`](docs/adr/0340-previous-answer-originals.md) 和按不可变原件核验的[可选 Word 布局](docs/adr/0339-verified-docx-layout.md)。没有预制布局时仍走原解析流程。
 

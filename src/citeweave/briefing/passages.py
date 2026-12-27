@@ -24,6 +24,7 @@ from .focus import (
     UNKNOWN_RETURN,
     VOCABULARY,
     _wanted,
+    refinements,
 )
 from .sources import Document
 from .subjects import named_lookup
@@ -239,6 +240,39 @@ def _matching(query: str, docs: tuple[Document, ...]) -> tuple[str, tuple[str, .
     return word, (word,), False
 
 
+def _addresses_new_section(doc: Document, question: str, focus: ReadingFocus, active: Reading) -> bool:
+    """Require the new heading itself, not a shared word or a related body."""
+    if refinements(question) or not focus.refinements or focus.origin != "continued":
+        return False
+    title, _, heading = _matching(question, (doc,))
+    if not heading or title in focus.terms or title not in question:
+        return False
+    headings = [
+        u.pos for u in doc.units if u.level > 0 and u.eligible and not u.table and u.text.strip() == title
+    ]
+    if len(headings) != 1:
+        return False
+    # A short topic need not equal its full heading. Protect the same
+    # chapter by the positions already in the addressed answer as well.
+    if any(
+        r.ordinal == headings[0] or doc.units[r.ordinal].section == headings[0]
+        for r in active.references
+        if r.version_id == doc.source.version_id
+    ):
+        return False
+    # Only an address, possibly with a conversational prefix and suffix.
+    # Comparisons, negations, hypothetical tests and extra nouns cannot pivot.
+    return bool(
+        re.fullmatch(
+            r"\s*(?:那么?|还有|(?:what|how)\s+about\s+)?\s*"
+            + re.escape(title)
+            + r"\s*(?:呢|怎么样)?[？?。！!]*\s*",
+            question,
+            re.I,
+        )
+    )
+
+
 def bind_question(
     docs: tuple[Document, ...],
     request: ReadRequest,
@@ -247,6 +281,7 @@ def bind_question(
     issue: str,
     *,
     active: Reading | None = None,
+    prefer_address: bool = False,
 ) -> tuple[ReadingFocus, str]:
     """Bind after the authority check and before finding candidate spans."""
     q = request.question
@@ -307,6 +342,24 @@ def bind_question(
             target="money",
             amount_terms=amounts,
         ), ""
+    if (
+        prefer_address
+        and active
+        and len(docs) == 1
+        and not issue
+        and target == "passage"
+        and not focus.category
+        and focus.purpose == "find"
+        and focus.refinements == active.focus.refinements
+        and request.thread_id == active.thread_id
+        and request.context_id == active.id
+        and request.version_ids == active.effective_ids == (docs[0].source.version_id,)
+        and request.header_checks == active.request.header_checks
+        and _addresses_new_section(docs[0], q, focus, active)
+    ):
+        # Let the existing normal heading binder resolve the same question.
+        # No previous value or reference is written back or removed.
+        focus = focus.model_copy(update={"refinements": ()})
     if len(docs) == 1 and not focus.category and not focus.refinements and not _DAY.search(clean):
         requested = named_lookup(docs[0], clean, turn, target, active)
         if requested:

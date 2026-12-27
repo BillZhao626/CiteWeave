@@ -1,3 +1,5 @@
+import { SourceProof } from "./source-proof-view";
+import { findingSides } from "./source-proof";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -115,7 +117,8 @@ function ComparedOutline({ proof, show }: { proof: Result; show: Show }) {
   );
 }
 
-function ShortAnswer({ b, show }: { b: Brief; show: Show }) {
+function ShortAnswer({ proof, show }: { proof: Result; show: Show }) {
+  const b = proof.reading;
   const d = b.record_digest;
   if (!d) return null;
   const index = new Map(b.references.map((r) => [r.label, r]));
@@ -158,7 +161,12 @@ function ShortAnswer({ b, show }: { b: Brief; show: Show }) {
                   </button>
                 );
               })}
-            </span>
+            </span>{" "}
+            <SourceProof
+              sides={findingSides(proof, fact)}
+              show={show}
+              subject={fact.subject}
+            />
           </div>
         </div>
       ))}
@@ -401,6 +409,43 @@ function Axis({
   );
 }
 
+function ScopeBoundary({ proof, show }: { proof: Result; show: Show }) {
+  const b = proof.reading;
+  if (!b.scope_notice) return null;
+  const sources = new Map(b.references.map((ref) => [ref.label, ref]));
+  return (
+    <aside className="rd-scope-gap" aria-label="本轮依据不足">
+      <strong>
+        <Info size={16} aria-hidden />
+        暂不能确认
+      </strong>
+      <p>{b.scope_notice}</p>
+      {b.documents.flatMap((doc) =>
+        doc.points.map((point) => {
+          // The first body after any heading labels, never the file title.
+          const label =
+            point.labels[point.labels.length - point.continuation.length - 1];
+          const ref = sources.get(label)!;
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-label={`核对范围说明 ${label} · ${doc.source.label} · ${ref.location}`}
+              onClick={() => show({ label, group: point.labels })}
+            >
+              <BookOpen size={14} aria-hidden />
+              <span>
+                核对范围说明 {label} · {doc.source.label} · {ref.location}
+              </span>
+              <ArrowUpRight size={13} aria-hidden />
+            </button>
+          );
+        }),
+      )}
+    </aside>
+  );
+}
+
 export function Proceedings({
   result,
   show,
@@ -444,8 +489,9 @@ export function Proceedings({
           )}
         </div>
       )}
+      <ScopeBoundary proof={result} show={show} />
       <ComparedOutline proof={result} show={show} />
-      <ShortAnswer b={b} show={show} />
+      <ShortAnswer key={b.id} proof={result} show={show} />
       {mode !== "authority" && (
         <div className="rd-lognotice">
           <Info size={15} />

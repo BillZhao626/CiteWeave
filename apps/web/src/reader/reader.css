@@ -164,7 +164,7 @@
 .rd-meta-line > *,
 .rd-icon,
 .rd-follow,
-.rd-follow button,
+.rd-follow > button,
 .rd-notice,
 .rd-title-line,
 .rd-cta-cluster,
@@ -316,7 +316,7 @@
 .rd-small:enabled:hover,
 .rd-views a:hover,
 .rd-time nav button:enabled:hover,
-.rd-follow button:enabled:hover,
+.rd-follow > button:enabled:hover,
 .rd-select:hover {
   background: var(--cw-elevated);
 }
@@ -602,7 +602,7 @@
 .rd-follow {
   margin-bottom: 9px;
 }
-.rd-follow button,
+.rd-follow > button,
 .rd-write .rd-select[data-changed="true"] {
   background: var(--cw-warning-soft);
   color: var(--cw-warning);
@@ -617,7 +617,7 @@
   border-radius: 99px;
   background: var(--rd-paper);
 }
-.rd-follow button svg {
+.rd-follow > button svg {
   color: var(--rd-ink);
 }
 .rd-write {
@@ -1238,6 +1238,30 @@
 .rd-matrix {
   margin-top: 24px;
 }
+
+.rd-matrix[data-inline] {
+  margin-top: 12px;
+}
+.rd-matrix[data-inline] .rd-matrix-tabs h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cw-muted);
+}
+.rd-matrix[data-inline] .rd-tag {
+  font-size: 13px;
+}
+.rd-matrix[data-inline] .rd-claims .rd-point-main {
+  font-size: 15px;
+  line-height: 1.8;
+}
+.rd-matrix[data-inline] .rd-claims + .rd-row-point {
+  padding-top: 6px;
+}
+@media (max-width: 650px) {
+  .rd-matrix[data-inline] .rd-claims .rd-point-main {
+    font-size: 14px;
+  }
+}
 .rd-matrix-tabs {
   margin-bottom: 12px;
 }
@@ -1336,6 +1360,10 @@
   justify-content: space-between;
   font-size: 14px;
   line-height: 1.75;
+}
+.rd-inline-quote {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .rd-point-main span {
   min-width: 0;

@@ -23,17 +23,18 @@ _ID = re.compile(r"[A-Za-z][A-Za-z0-9]{0,15}[-_/][0-9]{4,16}")
 _ISSUER = re.compile(r"^\s*(?:source|submitted by|来源|提案单位|提交方)\s*[:：]\s*(.{2,120}?)\s*$", re.I)
 
 
-def _signature(d: Document) -> Unit | None:
-    def normal(v: str) -> str:
-        return re.sub(r"[\s，,、;；&/]+", " ", v).strip().casefold()
+def publisher_key(value: str) -> str:
+    return re.sub(r"[\s，,、;；&/]+", " ", value).strip().casefold()
 
-    issuer = normal(d.source.publisher or "")
+
+def _signature(d: Document) -> Unit | None:
+    issuer = publisher_key(d.source.publisher or "")
     signatures = [
         (u, m[1])
         for u in d.units[:24]
         if u.eligible and not u.boundary and not u.table and (m := _ISSUER.fullmatch(u.text))
     ]
-    if len(signatures) == 1 and issuer and normal(signatures[0][1]) == issuer:
+    if len(signatures) == 1 and issuer and publisher_key(signatures[0][1]) == issuer:
         return signatures[0][0]
     return None
 

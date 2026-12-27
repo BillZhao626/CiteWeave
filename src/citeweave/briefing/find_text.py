@@ -7,7 +7,9 @@ text. Only keep page-sized locations, even on a very common search.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from typing import Literal as Tag
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -15,6 +17,7 @@ from pydantic import Field, field_validator
 from sqlalchemy.orm import Session
 
 from .contract import Fixed, Reading, ReadWindow, Reference
+from .focus import pattern
 from .grids import located_cells
 from .sources import (
     Binding,
@@ -63,6 +66,41 @@ class FindOpen(TextNeedle):
     center: int | None = Field(default=None, ge=0, lt=100_000)
 
 
+class FindTogether(Fixed):
+    """Use only the facets already bound to a committed recommendation request."""
+
+    all_facets: Tag[True]
+    version_id: UUID
+    not_excerpted: bool = False
+    offset: int = Field(default=0, ge=0, le=400_000)
+
+
+class FindSection(Fixed):
+    """Locate a single typed topic in a verified DOCX outline. Never supply a replacement topic."""
+
+    section_opening: Tag[True]
+    version_id: UUID | None = None
+    not_excerpted: bool = False
+    offset: int = Field(default=0, ge=0, le=400_000)
+
+
+class OpenSection(Fixed):
+    section_opening: Tag[True]
+    location: TextLocation
+    center: int | None = Field(default=None, ge=0, lt=100_000)
+
+
+class FacetSpan(Fixed):
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+
+
+class OpenTogether(Fixed):
+    location: TextLocation
+    spans: tuple[FacetSpan, ...] = Field(min_length=2, max_length=6)
+    center: int | None = Field(default=None, ge=0, lt=100_000)
+
+
 class TextHit(Fixed):
     location: TextLocation
     source: Reference
@@ -74,8 +112,13 @@ class TextHit(Fixed):
     excerpted: bool
 
 
+class FacetHit(TextHit):
+    # One disjoint mark per facet in the saved question's order.
+    spans: tuple[FacetSpan, ...] = Field(min_length=2, max_length=6)
+
+
 class FindPage(Fixed):
-    hits: tuple[TextHit, ...] = Field(max_length=PAGE_SIZE)
+    hits: tuple[FacetHit | TextHit, ...] = Field(max_length=PAGE_SIZE)
     blocks: int
     gaps: int
     matched: int
@@ -126,7 +169,7 @@ class Literal:
         raise ValueError("reading_match_offset")
 
 
-def _mark(b: Reading, version: UUID, u: Unit) -> str:
+def lookup_label(b: Reading, version: UUID, u: Unit) -> str:
     return f"F{b.request.version_ids.index(version) + 1}-{u.pos + 1}"
 
 
@@ -136,8 +179,62 @@ def _point(ref: Reference, start: int, end: int) -> TextLocation:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class SameBlock:
+    expressions: tuple[re.Pattern[str], ...]
+
+    @classmethod
+    def from_turn(cls, b: Reading) -> SameBlock:
+        if b.focus.target != "submissions" or len(b.focus.facets) < 2:
+            raise HTTPException(404, "reading_match_not_found")
+        return cls(tuple(pattern(f.alternatives) for f in b.focus.facets))
+
+    @staticmethod
+    def can_read(u: Unit) -> bool:
+        return u.eligible and not (u.table or u.cell or u.boundary or u.level)
+
+    def locate(self, text: str) -> tuple[FacetSpan, ...]:
+        # Take the first occurrence of each group. Never use overlapping
+        # spans for two conditions or join adjacent blocks.
+        spans: list[FacetSpan] = []
+        for rx in self.expressions:
+            match = rx.search(text)
+            if not match:
+                return ()
+            start, end = match.span()
+            if any(p.start < end and start < p.end for p in spans):
+                return ()
+            spans.append(FacetSpan(start=start, end=end))
+        return tuple(spans)
+
+
+def _section_position(b: Reading, doc: Document) -> int | None:
+    from .submissions import opening_focus, opening_proposal
+
+    if len(b.effective_ids) < 2 or not opening_focus(b.focus):
+        raise HTTPException(404, "reading_match_not_found")
+    match = opening_proposal(doc, b.focus.topic)
+    if not match:
+        return None
+    title = match[1].heading
+    # Keep literal discovery's ASCII case handling and exact offsets.
+    if title.text.strip().translate(_ASCII) != b.focus.topic.translate(_ASCII):
+        return None
+    return title.pos
+
+
+def _literal(b: Reading, ask: TextNeedle | FindSection | OpenSection) -> Literal:
+    if isinstance(ask, TextNeedle):
+        return Literal.for_query(ask)
+    return Literal(b.focus.topic.translate(_ASCII), True, False)
+
+
 def find(
-    db: Session, b: Reading, bound: tuple[Binding, ...], docs: tuple[Document, ...], ask: FindRequest
+    db: Session,
+    b: Reading,
+    bound: tuple[Binding, ...],
+    docs: tuple[Document, ...],
+    ask: FindRequest | FindTogether | FindSection,
 ) -> FindPage:
     wanted_ids = (ask.version_id,) if ask.version_id else b.effective_ids
     require(
@@ -148,20 +245,32 @@ def find(
     )
     labels = {(r.version_id, r.ordinal): r for r in (*b.references, *b.excluded)}
     quoted = {k for c in b.claims for k in c.quotes}
+    quoted.update(p.proposal_heading.label for d in b.documents for p in d.points if p.proposal_heading)
     quoted.update(k for d in b.documents if d.grid for k in d.grid.labels())
-    literal = Literal.for_query(ask)
+    literal = None if isinstance(ask, FindTogether) else _literal(b, ask)
+    together = SameBlock.from_turn(b) if isinstance(ask, FindTogether) else None
     selected: dict[tuple[UUID, int], str] = {}
     positions = []
     matched = excerpted = total = blocks = 0
     for doc in docs:
         v = doc.source.version_id
+        title = _section_position(b, doc) if isinstance(ask, FindSection) else None
         for row in doc.units:
-            if not row.eligible or not row.text.strip():
+            if not row.eligible or not row.text.strip() or (together and not together.can_read(row)):
                 continue
             blocks += 1
-            at = literal.first(row.text)
-            if at < 0:
+            if isinstance(ask, FindSection) and row.pos != title:
                 continue
+            if together:
+                spans = together.locate(row.text)
+                if not spans:
+                    continue
+            else:
+                assert literal is not None
+                spans = ()
+                at = literal.first(row.text)
+                if at < 0:
+                    continue
             prior = labels.get((v, row.pos))
             shown = prior is not None and prior.label in quoted
             matched += 1
@@ -169,29 +278,33 @@ def find(
             if ask.not_excerpted and shown:
                 continue
             if ask.offset <= total < ask.offset + PAGE_SIZE:
-                selected[v, row.pos] = _mark(b, v, row)
-                positions.append((literal.original(row.text, at), prior, shown))
+                selected[v, row.pos] = lookup_label(b, v, row)
+                anchor = literal.original(row.text, at) if literal else (spans[0].start, spans[0].end)
+                positions.append((anchor, prior, shown, spans))
             total += 1
     refs = references(db, docs, selected)
     chunks = resolved_blocks(db, bound, refs)
     results = []
-    for ref, block, ((start, end), prior, shown) in zip(refs, chunks, positions, strict=True):
+    for ref, block, ((start, end), prior, shown, spans) in zip(refs, chunks, positions, strict=True):
         if prior:
             require(prior.model_copy(update={"label": ref.label}) == ref, "reading_match_changed")
         value = block.text
-        require(literal.first(value[start:end]) == 0, "reading_match_changed")
-        results.append(
-            TextHit(
-                source=ref,
-                location=_point(ref, start, end),
-                label=prior.label if prior else None,
-                excerpted=shown,
-                before=value[max(0, start - 34) : start],
-                match=value[start : min(end, start + 120)],
-                after=value[end : end + 42],
-                more=len(value) > end + 42,
-            )
+        if literal:
+            require(literal.first(value[start:end]) == 0, "reading_match_changed")
+        else:
+            assert together is not None
+            require(together.locate(value) == spans, "reading_match_changed")
+        hit = TextHit(
+            source=ref,
+            location=_point(ref, start, end),
+            label=prior.label if prior else None,
+            excerpted=shown,
+            before=value[max(0, start - 34) : start],
+            match=value[start : min(end, start + 120)],
+            after=value[end : end + 42],
+            more=len(value) > end + 42,
         )
+        results.append(FacetHit(**hit.model_dump(), spans=spans) if spans else hit)
     return FindPage(
         hits=tuple(results),
         blocks=blocks,
@@ -204,7 +317,9 @@ def find(
     )
 
 
-def open_hit(db: Session, b: Reading, binding: Binding, doc: Document, ask: FindOpen) -> ReadWindow:
+def open_hit(
+    db: Session, b: Reading, binding: Binding, doc: Document, ask: FindOpen | OpenTogether | OpenSection
+) -> ReadWindow:
     target = ask.location
     v = target.version_id
     if (
@@ -215,13 +330,23 @@ def open_hit(db: Session, b: Reading, binding: Binding, doc: Document, ask: Find
     ):
         raise HTTPException(404, "reading_match_not_found")
     row = doc.units[target.ordinal]
-    literal = Literal.for_query(ask)
-    index = literal.first(row.text) if row.eligible else -1
-    if index < 0:
-        raise HTTPException(404, "reading_match_not_found")
-    (ref,) = references(db, (doc,), {(v, row.pos): _mark(b, v, row)})
-    require(target == _point(ref, *literal.original(row.text, index)), "reading_match_changed")
+    if isinstance(ask, OpenTogether):
+        together = SameBlock.from_turn(b)
+        require(together.can_read(row) and together.locate(row.text) == ask.spans, "reading_match_changed")
+        anchor = (ask.spans[0].start, ask.spans[0].end)
+    else:
+        if isinstance(ask, OpenSection):
+            require(_section_position(b, doc) == row.pos, "reading_match_changed")
+        literal = _literal(b, ask)
+        index = literal.first(row.text) if row.eligible else -1
+        if index < 0:
+            raise HTTPException(404, "reading_match_not_found")
+        anchor = literal.original(row.text, index)
+    (ref,) = references(db, (doc,), {(v, row.pos): lookup_label(b, v, row)})
+    require(target == _point(ref, *anchor), "reading_match_changed")
     (block,) = resolved_blocks(db, (binding,), (ref,))
+    if isinstance(ask, OpenTogether):
+        require(together.locate(block.text) == ask.spans, "reading_match_changed")
     if ref.cell and (cells := located_cells(doc, ref, ask.center)):
         return cells
     boxes = page_coordinates(doc, ref, block)

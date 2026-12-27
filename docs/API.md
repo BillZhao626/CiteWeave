@@ -8,7 +8,7 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 
 登录后的 `GET /v1/runtime-capabilities` 通过 `reader_only` 表明当前是否为 CPU 导读模式，默认值为 `false`。启用时会话生成与 Agent 状态为 `UNAVAILABLE`。导读与原文核对仍可用。禁止执行的生成、Agent 和新建评测请求会返回 503 和不可重试的原因。请确认运行模式，避免盲目重发。
 
-登录后可用 `GET /v1/reading-examples` 预览两份原创纪要。可选 `?collection=project` 返回两份报告和两份提案。只预览不会创建资料库或示例文档。`reading_headers` 表示当前是否可从原件开头核对分组。示例归类与普通文件走同一流程。
+登录后可用 `GET /v1/reading-examples` 预览两份原创纪要。可选 `?collection=project` 返回两份报告和两份提案，`?collection=forum` 返回三份署名提案。只预览不会创建资料库或示例文档。`reading_headers` 表示当前是否可从原件开头核对分组。示例归类与普通文件走同一流程。
 
 `POST /v1/knowledge-bases/{kb_id}/document-versions/{version_id}/retry` 用失败的原版本 ID 作为恢复身份。由用户明确发起，无文件正文。仅适用于未额外登记来源且终态失败的本机摄取版本。202 返回 `UploadResult`，检查任务与版本的实际状态，两个状态均为 READY 才能阅读。针对同一次失败重复操作只取回同一个后续版本。首次请求遇到更新版本或原件校验失败返回 409。详见[恢复协议](adr/0337-local-recovery.md)。
 
@@ -18,6 +18,10 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 
 | 方法 | 相对路径 | 用途 |
 | --- | --- | --- |
+| POST | `/search` | 用 `{"text":"隐私"}` 搜索当前资料库已提交的原问。每页最多 12 条，`more` 为真时传入上一页最后一条的 ID 作为 `before`。如有上一问，`previous` 为其原文。无可用版本时 `sources` 为 null，澄清未采用原件时为空数组。仅供导航，打开回答时重新核验。 |
+| GET | `/{turn_id}/topics` | 从当前末轮的署名材料寻找同一条建议及其条件共同支持的议题，保留对应来源次序和命中位置数。旧轮不能作为新追问入口。 |
+| GET | `/{turn_id}/proposals/{version_id}` | 仅限本轮提案任务的有效文件。按 `offset` 读取匹配的提案与从属条件。 |
+| GET | `/{turn_id}/proposals/{version_id}/{ordinal}` | 按原文位置打开提案窗口。可用 `center` 查看上下文。补充原文不追加到原回答。 |
 | POST | `/coverage` | 预览已选版本的可读范围。忙时可返回冲突，不会推进线程。 |
 | POST | `/headings` | 显式选中文件后，以有序 `version_ids` 检查标题、署名和原文位置。只读预览。确认的版本与指纹按顺序随本轮 `header_checks` 发送。 |
 | GET | `/{thread_id}/group` | 按根记录读取已存分组。空列表表示未存或已清空，`checks=null` 表示现有分组不可用。 |
@@ -31,6 +35,14 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 | POST | `/{turn_id}/find/open` | 携带查找结果原有的 `location` 对象、同一原词及对应匹配选项，可选 `center`。验证位置后返回连续原文。 |
 
 分组操作要求 `reading_headers` 开启。分组与提交问题各自独立。可选的 `originals` 目标复核同一组已提交引文。若 `choice.state` 为 `missing_reference`，本轮没有证据，已选定的单份文件仍可用于新问题。不能以此填充上一个回答。
+
+启用 `reading_explicit_replies` 后，可选传 `reply_to` 指向本线程中更早的、带有可核对证据的答案。必须同时传最新的 `expected_head`。两者不能相同。一般续问省略 `reply_to`。切换文件顺序或版本、撤销相关主题、引用跨线程回答或已失效的分组会阻止复用。刷新时核验当时采用的证据，关闭新增写入仍须使用兼容的读取服务。
+
+`reading.condition_check` 保存可核验的条件比较，`reading.scope_notice` 用于说明证据角色或适用范围。两者均可缺省。展示时请保留条件单位、提示、原句和引用来源。仅定位到相邻标题不能证明适用条件。详见[指定追问对象](adr/0360-reading-replies.md)、[条件比较](adr/0361-source-condition.md)与[依据角色](adr/0362-reading-evidence.md)。
+
+署名提案回复的 `reading.revision` 可为 `document-brief-1` 或 `signed-brief-2`。后者用于明确比较多份提案或沿用比较对象追问具体条件，至少有一份需包含多条直接建议。按来源次序读取 `documents[].points`，再读每项的 `claims[].labels` 与 `quotes`。不要假定来源数量与原句组数相同。回查上一答原句时，`focus.target` 为 `originals`，`focus.turn_id` 必须是请求中的 `expected_head`。一条主句和它的从属条件按同一组处理。核对整组原句后，下一问仍须提交核对回执的编号作为 `expected_head`，不能直接提交前一个比较轮的编号。[格式、兼容和回退](adr/0359-signed-positions.md)
+
+除逐字查找，`/find` 也支持已保存建议的[同段条件](adr/0355-read-same-paragraph.md)与[同名小节](adr/0357-section-openings.md)。前者发送 `all_facets: true` 与本轮的 `version_id`，后者发送 `section_opening: true`。两者均从已提交问题取条件，不允许另传主题。打开位置时，前者将原结果的 `location` 和 `spans` 一并传回，后者传回 `location` 及 `section_opening: true`。
 
 查找接口不写入线程，词放在请求体中，响应禁止缓存。`matched` 是过滤前的匹配块数，`excerpted` 是其中已直接摘录的块数，`total` 是过滤后的结果数。`F` 开头的查找位置不能用作回答的引用编号。超出本轮范围的请求返回 404，位置校验冲突返回 409。
 

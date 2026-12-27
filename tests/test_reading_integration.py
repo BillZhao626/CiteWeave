@@ -1203,6 +1203,111 @@ def test_receipt_does_not_imply_a_delayed_commit_failed(workspace, monkeypatch):
     assert read_count(ws) == before + 1
 
 
+def test_shared_proposals_come_from_this_authorized_head_and_never_publish(agenda_workspace, monkeypatch):
+    from citeweave.briefing import header_sources
+
+    ws, kb, url = agenda_workspace
+    ids = []
+    for n, issuer in enumerate(("北部研究社", "林园小组", "教育基金会")):
+        lines = [
+            "标题：节能改造提案",
+            "提交方：" + issuer,
+            "建议：从试用预算中划拨灯具费用。" if n != 1 else "观察：改造预算还有余量。",
+            "建议：夜间开放安排先试行两周。",
+        ]
+        raw = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in lines)))
+        new = catalog.upload(
+            ws, kb, raw, "lighting.docx", "original", "topic" + str(n), None, "docx-structure-v2"
+        )
+        run_ingestion(str(new.job.id))
+        ids.append(str(new.version.id))
+    ids.reverse()
+    monkeypatch.setattr(settings(), "reading_proceedings_enabled", True)
+    monkeypatch.setattr(settings(), "reading_proposals_enabled", True)
+    with client(ws) as c, client(uuid4()) as other:
+        headers = c.post(url + "/headings", json={"version_ids": ids}).json()
+        checks = [{key: x[key] for key in ("version_id", "digest")} for x in headers]
+        body = {"question": "这几方分别提了什么？", "version_ids": ids, "header_checks": checks}
+        first = submit(c, url, body)
+        assert first.status_code == 200
+        origin = first.json()["reading"]
+        link = f"{url}/{origin['id']}/topics"
+        assert other.get(link).status_code in (403, 404)
+        assert c.get(link.replace(str(kb), str(uuid4()))).status_code == 404
+        assert read_count(ws) == 1
+        with monkeypatch.context() as patch:
+            patch.setattr(header_sources, "inspect_header", lambda doc: None)
+            assert c.get(link).status_code == 409
+        with monkeypatch.context() as patch:
+            patch.setattr(settings(), "reading_proposals_enabled", False)
+            assert c.get(link).status_code == 409
+        response = c.get(link)
+        assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+        assert c.get(link).json() == response.json() and read_count(ws) == 1
+        result = response.json()
+        assert result["version_ids"] == ids and result["turn_id"] == origin["id"]
+        row = next(v for v in result["rows"] if v["terms"] == ["预算"])
+        assert row["counts"] == [1, 0, 1]
+        assert "试用预算" not in response.text
+        following = submit(
+            c,
+            url,
+            {
+                **body,
+                "question": row["question"],
+                "thread_id": origin["thread_id"],
+                "expected_head": origin["id"],
+            },
+        )
+        assert following.status_code == 200
+        reading = following.json()["reading"]
+        assert [s["source"]["matched"] for s in reading["documents"]] == row["counts"]
+        assert c.get(link).status_code == 409 and read_count(ws) == 2
+        assert c.get(link.removesuffix("/topics")).json() == first.json()
+        single = submit(c, url, dict(body, version_ids=ids[:1], header_checks=checks[:1])).json()["reading"]
+        assert c.get(f"{url}/{single['id']}/topics").status_code == 409
+        assert read_count(ws) == 3
+        # This is a read-only view of a specific prior answer. Its history
+        # survives a follow-up, unlike suggestions to send from a stale head.
+        match_url = f"{url}/{reading['id']}/proposals/"
+        listing = match_url + ids[0]
+        assert c.get(link.removesuffix("topics") + "proposals/" + ids[0]).status_code == 404
+        assert c.get(match_url + str(uuid4())).status_code == 404
+        assert other.get(listing).status_code in (403, 404)
+        assert c.get(match_url + ids[1]).json()["groups"] == []
+        page = c.get(listing)
+        assert page.status_code == 200 and page.headers["cache-control"] == "no-store"
+        data = page.json()
+        assert data["turn_id"] == reading["id"] and data["total"] == 1
+        line = data["groups"][0]["lines"][0]
+        assert line["text"] == "建议：从试用预算中划拨灯具费用。"
+        assert line["label"].startswith("E") and line["source"]["label"].startswith("F1-")
+        original = listing + "/" + str(line["source"]["ordinal"])
+        assert other.get(original).status_code in (403, 404)
+        assert c.get(original).json()["reference"] == line["source"]
+        assert c.get(listing + "/0").status_code == 404
+        assert c.get(listing + "?offset=1").status_code == 404
+        assert c.get(listing + "?offset=-1").status_code == 422
+        assert c.get(f"{url}/{reading['id']}/references/" + line["source"]["label"]).status_code == 404
+        with monkeypatch.context() as patch:
+            patch.setattr(header_sources, "inspect_header", lambda doc: None)
+            assert c.get(listing).status_code == 409
+            assert c.get(original).status_code == 409
+        later = submit(
+            c,
+            url,
+            {
+                **body,
+                "question": "各方对 夜间 分别有什么建议？",
+                "thread_id": reading["thread_id"],
+                "expected_head": reading["id"],
+            },
+        )
+        assert later.status_code == 200
+        assert c.get(listing).json() == data and read_count(ws) == 4
+        assert c.get(f"{url}/{reading['id']}").json() == following.json()
+
+
 def test_checked_openings_are_local_to_selected_versions_and_reverified_at_commit(
     agenda_workspace, monkeypatch
 ):
@@ -1383,6 +1488,10 @@ def test_saved_group_is_separate_from_answers_and_forgetting_fences_late_saves(a
             db.get(VersionRow, UUID(ids[0])).status = "READY"
         assert c.put(path, json={**update, "expected_head": next_turn["id"]}).status_code == 409
         assert c.get(path).json() == gone
+        monkeypatch.setattr(settings(), "reading_linked_followups_enabled", True)
+        monkeypatch.setattr(settings(), "reading_explicit_replies_enabled", True)
+        forgotten = {**body, "thread_id": root, "expected_head": next_turn["id"], "reply_to": root}
+        assert submit(c, url, forgotten).status_code == 409
         assert read_count(ws) == 3
         with transaction() as db:
             row = db.get(ReadingGroupRow, UUID(root))
@@ -1539,3 +1648,788 @@ def test_failed_link_must_not_turn_one_selected_version_into_an_ambiguous_file(w
         assert not ask("查找“passes”", [first, second], many)["references"]
         monkeypatch.setattr(settings(), "reading_linked_followups_enabled", False)
         assert c.get(url + "/" + unlinked["id"]).json()["reading"] == unlinked
+
+
+def test_find_earlier_questions_and_keep_the_current_head(workspace, monkeypatch):
+    from citeweave.briefing import history
+
+    ws, kb, url, first, second = workspace
+    monkeypatch.setattr(history, "PAGE", 2)
+    route = url + "/search"
+    query = dict(text="zone_%7d")
+
+    def ask(c, question, versions, prior=None):
+        body = dict(question=question, version_ids=versions)
+        if prior:
+            body.update(thread_id=prior["thread_id"], expected_head=prior["id"])
+        result = submit(c, url, body)
+        assert result.status_code == 200
+        return result.json()["reading"]
+
+    with client(ws) as c:
+        a = ask(c, "Zone_% 7 D 的期限有变化吗？", [first, second])
+        b = ask(c, "Zone_%7d 原文怎么写？", [second], a)
+        latest = ask(c, "请概括这一份文件。", [second], b)
+        d = ask(c, "Zone_%7D 有没有例外？", [first])
+        ask(c, "ZoneXX7d", [first])
+        n = read_count(ws)
+        resp = c.post(route, json=query)
+        assert resp.status_code == 200 and resp.headers["cache-control"] == "no-store"
+        page = resp.json()
+        assert page["kb_id"] == str(kb) and page["more"]
+        assert [x["id"] for x in page["items"]] == [d["id"], b["id"]]
+        found = page["items"][1]
+        assert found["question"] == b["request"]["question"]
+        assert found["previous"] == a["request"]["question"]
+        assert len(found["sources"]) == 1 and not {"references", "claims", "version_ids"} & found.keys()
+        assert c.get(url + "/" + found["id"]).json()["reading"] == b
+        assert read_count(ws) == n
+        # A new question between pages must not repeat the old cursor or skip its predecessor.
+        ask(c, "再问 Zone_%7d 的例外", [second])
+        older = c.post(route, json={**query, "before": b["id"]}).json()
+        assert not older["more"] and [x["id"] for x in older["items"]] == [a["id"]]
+        assert older["items"][0]["previous"] is None
+        assert c.get(url, params={"thread_id": b["thread_id"]}).json()[0]["id"] == latest["id"]
+        assert (
+            submit(
+                c,
+                url,
+                dict(question="继续", version_ids=[second], thread_id=b["thread_id"], expected_head=b["id"]),
+            ).status_code
+            == 409
+        )
+        for fragment in ("　 ", "", "a\x00b", "a" * 1201):
+            assert c.post(route, json={"text": fragment}).status_code == 422
+        assert c.post(route, json={**query, "before": str(uuid4())}).status_code == 404
+        other, _ = catalog.create_kb(
+            ws, schemas.KnowledgeBaseCreate(name="Unrelated city district"), "other-district"
+        )
+        other_route = route.replace(str(kb), str(other.id))
+        assert not c.post(other_route, json=query).json()["items"]
+        assert c.post(other_route, json={**query, "before": b["id"]}).status_code == 404
+        with client(uuid4()) as foreign:
+            assert foreign.post(route, json=query).status_code in (403, 404)
+        assert read_count(ws) == n + 1
+
+
+def test_past_question_checks_the_predecessor_and_hides_unavailable_metadata(workspace):
+    from uuid import UUID
+
+    from citeweave.briefing.history import PastQuery, search_questions
+
+    ws, kb, url, first, _ = workspace
+    with client(ws) as c:
+        body = dict(question="请列出城市通行证的约定。", version_ids=[first])
+        prior = submit(c, url, body).json()["reading"]
+        term = "greenhouse-ticket"
+        result = submit(
+            c, url, dict(question=term, version_ids=[first], thread_id=prior["id"], expected_head=prior["id"])
+        ).json()["reading"]
+    with transaction() as db:
+        local = db.begin_nested()
+        version = db.get(VersionRow, UUID(first))
+        version.status = "FAILED"
+        db.flush()
+        found = search_questions(db, ws, kb, PastQuery(text=term))
+        assert len(found.items) == 1 and str(found.items[0].id) == result["id"]
+        assert found.items[0].sources is None
+        local.rollback()
+        local = db.begin_nested()
+        row = db.get(ReadingTurnRow, UUID(prior["id"]))
+        row.digest = "0" * 64
+        db.flush()
+        with pytest.raises(HTTPException) as exc:
+            search_questions(db, ws, kb, PastQuery(text=term))
+        assert exc.value.status_code == 409
+        local.rollback()
+
+
+def test_same_question_requires_equal_answer_sources_and_context_to_fold(workspace):
+    from citeweave.briefing.history import same_display
+
+    ws, _, url, first, second = workspace
+    q = "通行证 Night-pass 的有效期有多久？"
+    with client(ws) as c:
+        items = [
+            submit(c, url, dict(question=q, version_ids=[x])).json()["reading"]
+            for x in [first, first, second]
+        ]
+        found = c.post(url + "/search", json=dict(text="Night-pass")).json()
+        assert [x["id"] for x in found["items"]] == [x["id"] for x in reversed(items)]
+        assert [x["repeated_display"] for x in found["items"]] == [False, False, True]
+        a, b = (api.Reading.model_validate(v) for v in items[:2])
+        assert same_display(a, b)
+        assert not same_display(a, b.model_copy(update={"guidance": "different"}))
+        # The wording above can return a clarification with no references.
+        # Use a published, nonempty set for the missing-citation counterexample.
+        response = submit(c, url, dict(question="哪些已经明确？", version_ids=[first]))
+        cited = api.Reading.model_validate(response.json()["reading"])
+        assert cited.references
+        assert not same_display(cited, cited.model_copy(update={"references": cited.references[:-1]}))
+
+
+def test_proposal_section_is_bound_independently_of_the_writer_setting(agenda_workspace, monkeypatch):
+    from test_reading_word_scope import STYLE, styled_docx
+
+    from citeweave.briefing import submissions
+
+    ws, kb, url = agenda_workspace
+    ids = []
+    for i, rows in enumerate(
+        [
+            [
+                ("标题：北台预约提案", ""),
+                ("提交方：北台书屋", ""),
+                ("隐私保护", STYLE),
+                ("观察：曾有借阅证遗失。", ""),
+                ("建议：只登记当日编号，离场时删除。", ""),
+                ("费用", STYLE),
+                ("建议：不额外收取费用。", ""),
+            ],
+            [
+                ("标题：山谷试点提案", ""),
+                ("提交方：山谷读书会", ""),
+                ("建议：为保护隐私，借还记录只保留三天。", ""),
+            ],
+        ]
+    ):
+        task = catalog.upload(
+            ws, kb, styled_docx(rows), "round.docx", "original", "scope" + str(i), None, "docx-structure-v2"
+        )
+        run_ingestion(str(task.job.id))
+        ids.append(str(task.version.id))
+    for flag in (
+        "reading_proceedings_enabled",
+        "reading_proposals_enabled",
+        "reading_linked_followups_enabled",
+    ):
+        monkeypatch.setattr(settings(), flag, True)
+    key = str(uuid4())
+    with client(ws) as c, client(uuid4()) as stranger:
+        headers = c.post(url + "/headings", json={"version_ids": ids}).json()
+        checks = [{k: v[k] for k in ("version_id", "digest")} for v in headers]
+        assert len(checks) == 2
+        body = {"question": "各方对隐私分别有什么建议？", "version_ids": ids, "header_checks": checks}
+        monkeypatch.setattr(settings(), "reading_proposal_headings_enabled", False)
+        old = submit(c, url, body)
+        assert old.status_code == 200
+        a = old.json()["reading"]
+        assert not a["documents"][0]["points"] and a["documents"][1]["points"]
+        monkeypatch.setattr(settings(), "reading_proposal_headings_enabled", True)
+        new = submit(c, url, body, key)
+        assert new.status_code == 200
+        b = new.json()["reading"]
+        assert b["documents"][1] == a["documents"][1]
+        assert all(x in b["references"] for x in a["references"])
+        d = b["documents"][0]
+        assert d["source"]["matched"] == 0
+        (point,) = d["points"]
+        title, lead = point["labels"]
+        assert point["proposal_heading"]["label"] == title and point["proposal_heading"]["level"] == 3
+        assert b["claims"][0]["quotes"] == [lead]
+        evidence = {e["label"]: e["text"] for e in new.json()["excerpts"]}
+        assert evidence[title] == "隐私保护" and evidence[lead] == "建议：只登记当日编号，离场时删除。"
+        assert c.get(url + "/" + a["id"]).json() == old.json()
+        link = url + "/" + b["id"]
+        assert stranger.get(link).status_code in (403, 404)
+        assert c.get(link + "/proposals/" + ids[0]).json()["total"] == 0
+        assert c.get(link + "/proposals/" + ids[1]).json()["total"] == 1
+        # A new app has neither a prepared layout nor the previous document
+        # projection. The same verified main part supplies the list and outline.
+        from citeweave.briefing import word_scope
+
+        with client(ws) as cold, monkeypatch.context() as patch:
+
+            def duplicate(*args):
+                raise AssertionError("second package parse")
+
+            patch.setattr(word_scope, "Package", duplicate)
+            assert cold.get(link).json() == new.json()
+            assert cold.get(link + "/proposals/" + ids[0]).json()["total"] == 0
+            assert cold.get(url + "/" + a["id"]).json() == old.json()
+        assert c.post(link + "/find", json={"query": "隐私", "version_id": ids[0]}).json()["hits"][0][
+            "excerpted"
+        ]
+        monkeypatch.setattr(settings(), "reading_proposal_headings_enabled", False)
+        assert c.get(link).json() == new.json() and submit(c, url, body, key).json() == new.json()
+        follow = {**body, "question": "原文是哪一句？", "thread_id": b["thread_id"], "expected_head": b["id"]}
+        proof = submit(c, url, follow)
+        assert proof.status_code == 200
+        assert (
+            proof.json()["reading"]["documents"][0]["points"][0]["proposal_heading"]
+            == point["proposal_heading"]
+        )
+        assert c.get(url + "/" + proof.json()["reading"]["id"]).json() == proof.json()
+        with monkeypatch.context() as patch:
+            patch.setattr(submissions, "section_owners", lambda *args: {})
+            assert c.get(link).status_code == 409
+            assert c.get(link + "/proposals/" + ids[0]).status_code == 409
+            assert c.get(url + "/" + a["id"]).json() == old.json()
+        assert read_count(ws) == 3
+
+
+def test_section_opening_is_context_and_old_results_keep_their_proof(agenda_workspace, monkeypatch):
+    from test_reading_word_scope import STYLE, styled_docx
+
+    from citeweave.briefing import api, submissions
+
+    ws, kb, url = agenda_workspace
+    ids = []
+    for i, rows in enumerate(
+        (
+            [
+                ("标题：排练室开放提案", ""),
+                ("提交方：晨星剧社", ""),
+                ("预约登记", STYLE),
+                ("建议：先发编号牌，离开前交还。", ""),
+                ("建议：饮用水自备。", ""),
+                ("门禁管理", STYLE),
+                ("建议：刷卡入内，严禁尾随。", ""),
+                ("建议：门禁管理由当班人员负责。", ""),
+            ],
+            [
+                ("标题：排练室使用提案", ""),
+                ("提交方：青石乐团", ""),
+                ("建议：预约登记仅使用会员编号。", ""),
+                ("建议：门禁管理用临时访客证。", ""),
+            ],
+        )
+    ):
+        doc = catalog.upload(
+            ws,
+            kb,
+            styled_docx(rows),
+            "activity.docx",
+            "original",
+            "opener" + str(i),
+            None,
+            "docx-structure-v2",
+        )
+        run_ingestion(str(doc.job.id))
+        ids.append(str(doc.version.id))
+    for flag in (
+        "reading_proceedings_enabled",
+        "reading_proposals_enabled",
+        "reading_proposal_scope_enabled",
+        "reading_linked_followups_enabled",
+    ):
+        monkeypatch.setattr(settings(), flag, True)
+    with client(ws) as c, client(uuid4()) as stranger:
+        heads = c.post(url + "/headings", json={"version_ids": ids}).json()
+        assert len(heads) == 2
+        checked = [{k: x[k] for k in ("version_id", "digest")} for x in heads]
+        body = dict(question="两家对预约登记有什么建议？", version_ids=ids, header_checks=checked)
+        monkeypatch.setattr(settings(), "reading_proposal_headings_enabled", False)
+        earlier = submit(c, url, body).json()
+        assert not earlier["reading"]["documents"][0]["points"]
+        monkeypatch.setattr(settings(), "reading_proposal_headings_enabled", True)
+        for j, q in enumerate(("预约登记", "门禁管理")):
+            key = str(uuid4())
+            params = {**body, "question": "两家对" + q + "有什么建议？"}
+            # New answers keep literal recommendations. The adjacent paragraph
+            # can be read independently, even when another row matched.
+            plain = submit(c, url, params).json()
+            normal = plain["reading"]
+            assert len(normal["documents"][0]["points"]) == j
+            assert all("word-opening-v1" not in str(d) for d in normal["documents"])
+            link = url + "/" + normal["id"]
+            search = link + "/find"
+            body_search = {"section_opening": True}
+            got = c.post(search, json=body_search)
+            assert got.status_code == 200 and got.headers["Cache-Control"] == "no-store"
+            [hit] = got.json()["hits"]
+            assert hit["match"] == q and not hit["excerpted"] and hit["label"] is None
+            location = hit["location"]
+            assert location["version_id"] == ids[0]
+            assert c.post(search, json={**body_search, "version_id": ids[1]}).json()["hits"] == []
+            assert c.post(search, json={**body_search, "query": "elsewhere"}).status_code == 422
+            assert c.post(search, json={**body_search, "version_id": str(uuid4())}).status_code == 404
+            op = search + "/open"
+            nav = {**body_search, "location": location}
+            opened = c.post(op, json=nav).json()
+            assert opened["reference"] == hit["source"]
+            lines = {x["ordinal"]: x for x in opened["blocks"]}
+            n = location["ordinal"]
+            assert lines[n]["selected"] and lines[n]["text"] == q
+            assert lines[n + 1]["text"] == (
+                "建议：刷卡入内，严禁尾随。" if j else "建议：先发编号牌，离开前交还。"
+            )
+            for bad in [{"ordinal": n + 1}, {"version_id": ids[1]}, {"text_sha256": "f" * 64}, {"start": 1}]:
+                assert c.post(op, json={**nav, "location": {**location, **bad}}).status_code in (404, 409)
+            assert stranger.post(op, json=nav).status_code in (403, 404)
+            with monkeypatch.context() as patch:
+                patch.setattr(submissions, "opening_owner", lambda *a: None)
+                assert c.post(op, json=nav).status_code == 409
+                assert c.get(link).json() == plain
+            assert c.get(link).json() == plain
+            # Only a previous experimental producer could write word-opening-v1.
+            writer = api.proposal_plan
+
+            def legacy(docs, *args, **kwargs):
+                focus, _ = writer(docs, *args, **kwargs)
+                return focus, submissions.build_submissions(docs, focus, headings=True, openings=True)
+
+            with monkeypatch.context() as patch:
+                patch.setattr(api, "proposal_plan", legacy)
+                res = submit(c, url, params, key)
+            assert res.status_code == 200
+            saved = res.json()
+            b = saved["reading"]
+            first, second = b["documents"]
+            assert first["source"]["matched"] == j and len(first["points"]) == j + 1
+            assert second["source"]["matched"] == 1 and len(b["claims"]) == j + 2
+            lead = first["points"][-1]
+            h, quote = lead["labels"]
+            assert lead["proposal_heading"]["revision"] == "word-opening-v1"
+            assert b["claims"][j]["quotes"] == [quote]
+            assert h in b["claims"][j]["labels"]
+            seen = {k["label"]: k["text"] for k in saved["excerpts"]}
+            assert seen[h] == q and "饮用水" not in "".join(seen.values())
+            link = url + "/" + b["id"]
+            assert stranger.get(link).status_code in (403, 404)
+            assert c.get(link + "/proposals/" + ids[0]).json()["total"] == j
+            assert submit(c, url, params, key).json() == saved
+            follow = {
+                **params,
+                "thread_id": b["thread_id"],
+                "expected_head": b["id"],
+                "question": "原文是哪一句？" if not j else quote + "的原文",
+            }
+            actual = submit(c, url, follow)
+            assert actual.status_code == 200
+            rv = actual.json()["reading"]
+            assert rv["focus"]["target"] == "originals" and len(rv["documents"]) == 2 - j
+            assert rv["documents"][0]["points"][0]["proposal_heading"] == lead["proposal_heading"]
+            review_link = url + "/" + rv["id"]
+            with monkeypatch.context() as patch:
+                patch.setattr(settings(), "reading_proposal_headings_enabled", False)
+                patch.setattr(settings(), "reading_proposal_scope_enabled", False)
+                assert c.get(link).json() == saved and c.get(review_link).json() == actual.json()
+                assert c.get(url + "/" + earlier["reading"]["id"]).json() == earlier
+            with monkeypatch.context() as patch:
+                patch.setattr(submissions, "opening_owner", lambda *a: None)
+                assert c.get(link).status_code == 409
+                assert c.get(review_link).status_code == 409
+                assert c.get(url + "/" + earlier["reading"]["id"]).json() == earlier
+        assert read_count(ws) == 7
+
+
+def test_same_paragraph_in_signed_scope_has_no_implicit_claim(agenda_workspace, monkeypatch):
+    ws, kb, url = agenda_workspace
+    ids = []
+    for n, issuer in enumerate(("南苑服务社", "西山同好会", "第三小组")):
+        lines = [
+            "标题：活动执行提案",
+            "提交方：" + issuer,
+            "建议：PK7 由组长负责登记。",
+            "观察：PK7 的费用仍需核实。" if not n else "观察：开办费用尚在核对。",
+            "建议：其他项目的费用由经理审批。",
+        ]
+        raw = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in lines)))
+        new = catalog.upload(
+            ws, kb, raw, "sample.docx", "original", "same-block" + str(n), None, "docx-structure-v2"
+        )
+        run_ingestion(str(new.job.id))
+        ids.append(str(new.version.id))
+    for flag in [
+        "reading_proceedings_enabled",
+        "reading_proposals_enabled",
+        "reading_proposal_scope_enabled",
+        "reading_linked_followups_enabled",
+    ]:
+        monkeypatch.setattr(settings(), flag, True)
+    with client(ws) as c, client(uuid4()) as other:
+        headers = c.post(url + "/headings", json={"version_ids": ids}).json()
+        checks = [{key: x[key] for key in ("version_id", "digest")} for x in headers]
+        assert len(checks) == len(ids) == 3 and {h["publisher"] for h in headers} == {
+            "南苑服务社",
+            "西山同好会",
+            "第三小组",
+        }
+        body = {
+            "version_ids": ids,
+            "question": "南苑服务社和西山同好会对 PK7 的费用有何提议？",
+            "header_checks": checks,
+        }
+        response = submit(c, url, body)
+        assert response.status_code == 200
+        first = response.json()
+        answer = first["reading"]
+        assert [d["source"]["version_id"] for d in answer["documents"]] == ids[:2]
+        assert [v["name"] for v in answer["focus"]["facets"]] == ["PK7", "费用"]
+        assert len(answer["references"]) == 2 and all(not d["points"] for d in answer["documents"])
+        item = f"{url}/{answer['id']}"
+        path = item + "/find"
+        payload = {"version_id": ids[0], "all_facets": True}
+        page = c.post(path, json=payload)
+        assert page.status_code == 200 and page.headers["cache-control"] == "no-store"
+        assert page.json()["total"] == 1
+        (selected,) = page.json()["hits"]
+        assert not selected["label"] and not selected["excerpted"]
+        assert c.get(item + "/references/" + selected["source"]["label"]).status_code == 404
+        assert other.post(path, json=payload).status_code in (403, 404)
+        assert c.post(path, json=dict(payload, version_id=ids[2])).status_code == 404
+        assert c.post(path, json=dict(payload, version_id=ids[1])).json()["total"] == 0
+        assert c.post(path, json=dict(payload, query="PK7")).status_code == 422
+        assert c.post(path, json=dict(payload, thread_id=answer["thread_id"])).status_code == 422
+        link = path + "/open"
+        focus = {k: selected[k] for k in ("location", "spans")}
+        opened = c.post(link, json=focus)
+        assert opened.status_code == 200 and opened.headers["cache-control"] == "no-store"
+        assert opened.json()["reference"] == selected["source"]
+        assert other.post(link, json=focus).status_code in (403, 404)
+        assert c.post(link, json=dict(focus, spans=focus["spans"][::-1])).status_code == 409
+        assert (
+            c.post(link, json=dict(focus, location=dict(focus["location"], version_id=ids[2]))).status_code
+            == 404
+        )
+        assert (
+            c.post(link, json=dict(focus, location=dict(focus["location"], text_sha256="0" * 64))).status_code
+            == 409
+        )
+        assert c.get(item).json() == first and read_count(ws) == 1
+        retry = submit(
+            c,
+            url,
+            dict(body, question="原文是哪一句？", thread_id=answer["thread_id"], expected_head=answer["id"]),
+        )
+        assert retry.status_code == 200
+        assert not retry.json()["reading"]["references"] and "没有可直接引用的建议" in retry.text
+        monkeypatch.setattr(settings(), "reading_proposal_scope_enabled", False)
+        assert c.get(item).json() == first and read_count(ws) == 2
+        assert c.post(path, json=payload).json() == page.json()
+
+
+def test_explicit_term_without_old_entity_retains_checked_pair_and_quote(agenda_workspace, monkeypatch):
+    ws, kb, url = agenda_workspace
+    ids = []
+    for n, (issuer, action) in enumerate(
+        (
+            ("绿山话剧社", "演出后由领队带走。"),
+            ("秋枫合唱团", "统一锁在休息室内。"),
+            ("西湖民乐社", "随排练清单一起上交。"),
+        )
+    ):
+        rows = (
+            "标题：演出器材保管提案",
+            "提交方：" + issuer,
+            "建议：WB5 交前台保管。",
+            "建议：寄存钥匙" + action,
+            "建议：WB6 保险期限根据实际演出天数计算。",
+        )
+        raw = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in rows)))
+        new = catalog.upload(
+            ws, kb, raw, "equipment.docx", "original", "pair-key" + str(n), None, "docx-structure-v2"
+        )
+        run_ingestion(str(new.job.id))
+        ids.append(str(new.version.id))
+    for flag in (
+        "reading_proceedings_enabled",
+        "reading_proposals_enabled",
+        "reading_proposal_scope_enabled",
+        "reading_linked_followups_enabled",
+    ):
+        monkeypatch.setattr(settings(), flag, True)
+    with client(ws) as c:
+        heads = c.post(url + "/headings", json={"version_ids": ids}).json()
+        assert len(heads) == 3
+        initial = dict(
+            version_ids=ids, header_checks=[{k: x[k] for k in ("version_id", "digest")} for x in heads]
+        )
+        q = "绿山话剧社和秋枫合唱团对 WB5 有什么建议？"
+        first = submit(c, url, dict(initial, question=q)).json()["reading"]
+        assert first["choice"]["group"] == ids[:2]
+        follow = dict(
+            initial, thread_id=first["thread_id"], expected_head=first["id"], question="那寄存钥匙呢？"
+        )
+        key = str(uuid4())
+        result = submit(c, url, follow, key)
+        assert result.status_code == 200
+        data = result.json()
+        answer = data["reading"]
+        assert answer["focus"]["topic"] == "寄存钥匙" and answer["focus"]["origin"] == "explicit"
+        assert answer["choice"]["group"] == ids[:2] and answer["choice"]["state"] == "continued"
+        assert all(r["version_id"] in ids[:2] for r in answer["references"])
+        link = url + "/" + answer["id"]
+        assert c.post(link + "/find", json=dict(query="钥匙", version_id=ids[-1])).status_code == 404
+        assert submit(c, url, dict(follow, question="原文是哪一句？")).status_code == 409
+        quote = submit(c, url, dict(follow, expected_head=answer["id"], question="原文是哪一句？")).json()
+        assert quote["reading"]["focus"]["target"] == "originals"
+        assert len(quote["reading"]["claims"]) == 2
+        evidence = {e["label"]: e["text"] for e in quote["excerpts"]}
+        assert [[evidence[label] for label in claim["quotes"]] for claim in quote["reading"]["claims"]] == [
+            ["建议：寄存钥匙演出后由领队带走。"],
+            ["建议：寄存钥匙统一锁在休息室内。"],
+        ]
+        assert all(r["version_id"] in ids[:2] for r in quote["reading"]["references"])
+        assert all("随排练清单" not in text and "WB5" not in text for text in evidence.values())
+        again = submit(c, url, dict(initial, question=q)).json()["reading"]
+        absent = submit(
+            c,
+            url,
+            dict(initial, thread_id=again["thread_id"], expected_head=again["id"], question="那保险期限呢？"),
+        ).json()
+        a = absent["reading"]
+        assert [f["name"] for f in a["focus"]["facets"]] == ["WB5", "保险期限"]
+        assert not any(x["quotes"] for x in a["claims"])
+        monkeypatch.setattr(settings(), "reading_proposal_scope_enabled", False)
+        assert c.get(link).json() == data == submit(c, url, follow, key).json()
+        assert c.get(url + "/" + a["id"]).json() == absent
+        assert c.get(url + "/" + quote["reading"]["id"]).json() == quote
+        assert read_count(ws) == 5
+
+
+def test_signed_multi_body_originals_and_independent_short_handoff(agenda_workspace, monkeypatch):
+    ws, kb, url = agenda_workspace
+    ids = []
+    for index, (publisher, period, person) in enumerate(
+        (("浅草乐团", "周五", "团长"), ("云间剧社", "周日", "领队"))
+    ):
+        rows = (
+            "标题：音乐节器械管理提案",
+            "提交方：" + publisher,
+            f"建议：KL6 借用截止至{period}。",
+            f"建议：KL6 交给{person}清点。",
+            "建议：KL7 退还器材库。",
+            "建议：参演资格提前审核。",
+            f"建议：入场时间为{period}下午三点。",
+            "观察：服装清单待确定。" if index else "建议：服装清单附在回执中。",
+        )
+        raw = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in rows)))
+        new = catalog.upload(
+            ws,
+            kb,
+            raw,
+            "performance.docx",
+            "original",
+            "performance-" + str(index),
+            None,
+            "docx-structure-v2",
+        )
+        run_ingestion(str(new.job.id))
+        ids.append(str(new.version.id))
+    for flag in (
+        "reading_proceedings_enabled",
+        "reading_proposals_enabled",
+        "reading_proposal_scope_enabled",
+        "reading_linked_followups_enabled",
+    ):
+        monkeypatch.setattr(settings(), flag, True)
+    with client(ws) as c:
+        heads = c.post(url + "/headings", json={"version_ids": ids}).json()
+        assert len(heads) == 2
+        base = dict(
+            version_ids=ids, header_checks=[{k: x[k] for k in ("version_id", "digest")} for x in heads]
+        )
+        q = dict(base, question="这两家对 KL6 分别提了什么建议？")
+        key = str(uuid4())
+        val = submit(c, url, q, key).json()
+        a = val["reading"]
+        claims = a["claims"]
+        assert a["revision"] == "signed-brief-2" and len(claims) == 4
+        expected = [
+            "建议：KL6 借用截止至周五。",
+            "建议：KL6 交给团长清点。",
+            "建议：KL6 借用截止至周日。",
+            "建议：KL6 交给领队清点。",
+        ]
+
+        def lines(result):
+            text = {x["label"]: x["text"] for x in result["excerpts"]}
+            return [text[label] for item in result["reading"]["claims"] for label in item["quotes"]]
+
+        assert lines(val) == expected
+        for altered in [
+            dict(claims=claims[:-1]),
+            dict(claims=claims[::-1]),
+            dict(revision="document-brief-1"),
+        ]:
+            with pytest.raises(ValueError):
+                ReadResult.model_validate({**val, "reading": {**a, **altered}})
+
+        def ask(prior, question):
+            return submit(
+                c, url, dict(base, thread_id=prior["thread_id"], expected_head=prior["id"], question=question)
+            ).json()
+
+        quote = ask(a, "可以看原文吗？")
+        quoted = quote["reading"]
+        assert quoted["focus"]["target"] == "originals" and lines(quote) == expected
+        assert [len(d["points"]) for d in quoted["documents"]] == [2, 2]
+        again = submit(c, url, q).json()["reading"]
+        label = again["claims"][3]["quotes"][0]
+        chosen = ask(again, label + " 的原文是什么？")
+        assert lines(chosen) == expected[-1:] and len(chosen["reading"]["documents"]) == 1
+        plain = dict(base, question="关于参演资格，两家怎么说？")
+        initial = submit(c, url, plain).json()["reading"]
+        assert initial["focus"]["target"] is None and initial["revision"] == "document-brief-1"
+        follow = ask(initial, "还有入场时间呢？")
+        assert follow["reading"]["focus"]["topic"] == "入场时间"
+        assert lines(follow) == ["建议：入场时间为周五下午三点。", "建议：入场时间为周日下午三点。"]
+        second = submit(c, url, plain).json()["reading"]
+        missing = ask(second, "还有服装清单呢？")
+        assert missing["reading"]["focus"]["purpose"] == "clarify" and not missing["reading"]["claims"]
+        monkeypatch.setattr(settings(), "reading_proposal_scope_enabled", False)
+        for read in (val, quote, chosen, follow):
+            assert c.get(url + "/" + read["reading"]["id"]).json() == read
+        assert submit(c, url, q, key).json() == val
+
+
+def test_quoted_reply_follows_selected_evidence_but_commits_only_at_tip(workspace, monkeypatch):
+    from uuid import UUID
+
+    ws, _, url, first, second = workspace
+    monkeypatch.setattr(settings(), "reading_linked_followups_enabled", True)
+    monkeypatch.setattr(settings(), "reading_explicit_replies_enabled", False)
+    before = read_count(ws)
+    base = {"version_ids": [first, second], "question": "哪些已经明确，哪些还在讨论？"}
+    with client(ws) as c:
+        old_result = submit(c, url, base).json()
+        old = old_result["reading"]
+        different_thread = submit(c, url, base).json()["reading"]
+
+        def target(doc):
+            return next(p["continuation"][0] for p in doc["points"] if p["category"] == "decision")
+
+        tip = old
+        for _ in range(9):
+            # An intervening question need not use the same files as an older reply.
+            away = {
+                "version_ids": [first],
+                "thread_id": old["id"],
+                "expected_head": tip["id"],
+                "question": "查找“passes”",
+            }
+            tip = submit(c, url, away).json()["reading"]
+        req = {
+            **base,
+            "thread_id": old["id"],
+            "expected_head": tip["id"],
+            "reply_to": old["id"],
+            "question": target(old["documents"][1]) + " 的原文呢？",
+        }
+        assert submit(c, url, req).status_code == 409
+        monkeypatch.setattr(settings(), "reading_explicit_replies_enabled", True)
+        for change, code in [
+            ({"thread_id": None, "expected_head": None}, 422),
+            ({"reply_to": tip["id"]}, 422),
+            ({"reply_to": str(uuid4())}, 409),
+            ({"reply_to": different_thread["id"]}, 409),
+            ({"version_ids": [second, first]}, 409),
+            ({"version_ids": [first]}, 409),
+        ]:
+            assert submit(c, url, {**req, **change}).status_code == code
+        with client(uuid4()) as other:
+            assert submit(other, url, req).status_code in (403, 404)
+        assert read_count(ws) == before + 11
+        key = str(uuid4())
+        with ThreadPoolExecutor(2) as pool:
+            saved, again = list(pool.map(lambda _: submit(c, url, req, key), range(2)))
+        assert saved.status_code == again.status_code == 200
+        result = saved.json()
+        assert result == again.json()
+        b = result["reading"]
+        assert b["focus"]["target"] == "originals"
+        assert b["focus"]["turn_id"] == b["request"]["reply_to"] == old["id"]
+        assert b["request"]["expected_head"] == tip["id"]
+        with transaction() as db:
+            assert db.get(ReadingTurnRow, UUID(b["id"])).parent_id == UUID(tip["id"])
+        assert "8 days" in str(result["excerpts"]) and "7 days" not in str(result["excerpts"])
+        assert all(ref in old["references"] and ref["version_id"] == second for ref in b["references"])
+        assert submit(c, url, req).status_code == 409
+        assert submit(c, url, {**req, "reply_to": None}, key).status_code == 409
+        assert read_count(ws) == before + 12
+        following = {**base, "thread_id": old["id"], "expected_head": b["id"]}
+        assert submit(c, url, following).status_code == 200
+        monkeypatch.setattr(settings(), "reading_explicit_replies_enabled", False)
+        monkeypatch.setattr(settings(), "reading_linked_followups_enabled", False)
+        assert c.get(url + "/" + b["id"]).json() == submit(c, url, req, key).json() == result
+        assert c.get(url + "/" + old["id"]).json() == old_result
+        assert read_count(ws) == before + 13
+
+
+def test_selected_history_cannot_undo_clear_or_reuse_non_answers(workspace, monkeypatch):
+    ws, _, url, first, second = workspace
+    monkeypatch.setattr(settings(), "reading_explicit_replies_enabled", True)
+    monkeypatch.setattr(settings(), "reading_linked_followups_enabled", True)
+    before = read_count(ws)
+    with client(ws) as c:
+        root = submit(c, url, {"version_ids": [first], "question": "查找“passes”"}).json()["reading"]
+
+        def ask(tip, question, ids=(first,), reply=None):
+            req = dict(
+                version_ids=list(ids), thread_id=root["id"], expected_head=tip["id"], question=question
+            )
+            if reply:
+                req["reply_to"] = reply["id"]
+            return submit(c, url, req)
+
+        unknown = ask(root, "E999 的原文呢？").json()["reading"]
+        assert not unknown["references"]
+        tip = ask(unknown, "查找“service”").json()["reading"]
+        assert ask(tip, "原文是哪一句？", reply=unknown).status_code == 409
+        clear = ask(tip, "取消主题限定，概括整份报告").json()["reading"]
+        assert clear["focus"]["origin"] == "cleared"
+        switched = ask(clear, "查找“service”", [second]).json()["reading"]
+        res = ask(switched, "原文是哪一句？", reply=root)
+        assert res.status_code == 409 and res.json()["error"]["code"] == "reading_reply_cleared"
+        assert read_count(ws) == before + 5
+        # The older text remains readable. A fresh explicit question still works.
+        assert c.get(url + "/" + root["id"]).json()["reading"] == root
+        assert ask(switched, "查找“passes”").status_code == 200
+
+
+def test_numeric_exception_commits_source_offsets_and_reopens_with_switch_off(workspace, monkeypatch):
+    """Original two-clause policy. No annotations or generated fixtures."""
+    import copy
+
+    from pydantic import ValidationError
+
+    ws, kb, url, _, _ = workspace
+    for key, value in (
+        ("reading_linked_followups_enabled", True),
+        ("reading_condition_checks_enabled", True),
+        ("reading_notes_enabled", False),
+    ):
+        monkeypatch.setattr(settings(), key, value)
+    rows = [
+        "决定：关于访问的规则如下：",
+        "签收为强制要求，除访问不超过5天的来宾外，也就是说访问不超过5天的来宾可选签收。",
+        "注：其他例外待定。",
+    ]
+    raw = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in rows)))
+    item = catalog.upload(ws, kb, raw, "visit.docx", "original", uuid4().hex, None, "docx-structure-v2")
+    run_ingestion(str(item.job.id))
+    base = {"version_ids": [str(item.version.id)]}
+    with client(ws) as c:
+        original = submit(c, url, dict(base, question="关于“访问”有什么决定？")).json()["reading"]
+        key = str(uuid4())
+        request = dict(base, question="那访问3天呢？", thread_id=original["id"], expected_head=original["id"])
+        result = submit(c, url, request, key)
+        assert result.status_code == 200
+        wire = result.json()
+        body = wire["reading"]
+        proof = body.get("condition_check")
+        assert proof and proof["outcome"] == "inside"
+        assert proof["asked"] == "3天" and proof["limit"] == "不超过5天"
+        grp = proof["scope"]
+        texts = {e["label"]: e["text"] for e in wire["excerpts"]}
+        assert texts[grp["label"]][grp["start"] : grp["end"]] == "访问不超过5天的来宾"
+        assert grp["label"] in body["claims"][0]["quotes"]
+        assert any(rows[2] in s for s in texts.values())
+        for prop, v in (
+            ("limit", "不超过6天"),
+            ("asked", "30天"),
+            ("outcome", "outside"),
+            ("explanation", "都可以"),
+            ("scope", {**grp, "start": 0}),
+            ("action", grp),
+        ):
+            altered = copy.deepcopy(wire)
+            altered["reading"]["condition_check"][prop] = v
+            with pytest.raises(ValidationError):
+                ReadResult.model_validate(altered)
+        monkeypatch.setattr(settings(), "reading_condition_checks_enabled", False)
+        monkeypatch.setattr(settings(), "reading_linked_followups_enabled", False)
+        assert c.get(url + "/" + body["id"]).json() == submit(c, url, request, key).json() == wire
+        assert "condition_check" not in original

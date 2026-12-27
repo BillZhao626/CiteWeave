@@ -11,7 +11,7 @@
 新工作目录可用下面的命令取回评审分支。若本机已有项目，请保留原工作树、分支、配置、数据库和原文，先确认正在评审的提交。升级前请阅读[迁移和历史兼容范围](ARCHITECTURE.md#本机导读的证据与历史)。
 
 ```powershell
-git clone --single-branch --branch codex/v03-local-reader-20261225 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-reader-context-20261227 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 ```
 
@@ -47,7 +47,7 @@ uv run --frozen python scripts/check_contracts.py
 uv run --frozen python scripts/smoke_release.py
 ```
 
-脚本使用现有 Dockerfile/Compose、新建临时项目和卷、随机临时凭据及内部网络；验证 PostgreSQL/Redis/Qdrant、迁移、API readiness、静态应用/PDF.js/原创手册和空队列 worker。再复用镜像切到 CPU 会议模式，核对认证、两套示例文件哈希、预览无写入、生成关闭和入库专用队列。它不读取本机 `.env`，不提交摄取或生成任务，不连接模型／提供商；结束后仅清理自身的隔离资源。首次镜像构建或拉取可能需要网络。
+脚本使用现有 Dockerfile/Compose、新建临时项目和卷、随机临时凭据及内部网络；验证 PostgreSQL/Redis/Qdrant、迁移、API readiness、静态应用/PDF.js/原创手册和空队列 worker。再复用镜像切到 CPU 会议模式，核对认证、三套示例文件哈希、预览无写入、生成关闭和入库专用队列。它不读取本机 `.env`，不提交摄取或生成任务，不连接模型／提供商；结束后仅清理自身的隔离资源。首次镜像构建或拉取可能需要网络。
 
 只检查 Compose 语法而不启动服务：
 
@@ -72,7 +72,7 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 第一条只检查本地文件，不安装依赖。空缓存的 `missing_bytes` 为 514965546，约 491 MiB，对应 14 个文件。还需为 Python 和前端依赖、容器镜像、原件及数据库预留空间。已有缓存时，给两条命令都加 `-ModelCache "D:\Models\hub"`，将示例路径换成你信任的 Hugging Face Hub 缓存目录。之后使用同一参数启动和校验。默认缓存位于项目下的 `.cache/huggingface/hub`。校验发现文件变动会停止，请先检查缓存。
 
-打开[工作台](http://127.0.0.1:18080/)，用本机生成的 `.env` 中的 `CW_ADMIN_TOKEN` 登录。仅在自己的电脑上使用此凭据。看到「本机导读 · CPU」后，可以[试读两份报告和两份提案](LOCAL_READER.md)、试读日常纪要或新建资料库。只有点确认才会上传示例到本地服务。
+打开[工作台](http://127.0.0.1:18080/)，用本机生成的 `.env` 中的 `CW_ADMIN_TOKEN` 登录。仅在自己的电脑上使用此凭据。看到「本机导读 · CPU」后，可以[试读两份报告和两份提案](LOCAL_READER.md)、[对读三份署名提案](LOCAL_READER.md#三家提案里谁谈了隐私)、试读日常纪要或新建资料库。只有点确认才会上传示例到本地服务。
 
 启动后可分别检查服务、停止、复核依赖和文件，再用现有安装启动。
 
@@ -83,7 +83,39 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 .\scripts\m1.ps1 -ReaderCpu -MeetingDesk
 ```
 
+希望减少 CPU 模式导入时的内存占用，可以在上述命令上统一加 `-CompactReader`。这是可选项，只能与 `-ReaderCpu` 一起使用。按默认方式安装更适合已有 CUDA 环境。紧凑入口要求项目锁定的 CPU 版 PyTorch 与相同的分词器和权重。已有 CUDA 版时保留原安装，省略这个参数。先核对缓存再启动，例如在已安装好独立 CPU 环境时运行
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -CompactReader -Action Plan
+.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -CompactReader -Action Verify
+.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -CompactReader
+```
+
+切换前先按原方式执行 `-Action Stop`。缓存目录和启动参数在同一次运行、检查和停止时保持一致。[两种 CPU 路径的取舍](adr/0348-compact-reader.md)
+
 需要按上一答的引用追问原文时，可在启动和后续管理命令中另加 `-LinkedSources`。例如安装完毕后执行 `.\scripts\m1.ps1 -ReaderCpu -MeetingDesk -LinkedSources`。这个可选项只在 API 打开 [上一答原文核对](adr/0340-previous-answer-originals.md)。普通分组与保存功能不需此参数。关闭后保留兼容的客户端和读取服务。
+
+如需从已引用的例外核对新数值，可另加 [`-CheckConditions`](LOCAL_READER.md#从原文核对数值条件)。
+
+若要指定较早的回答作为追问对象，可将 `-LinkedSources` 换成 `-ReplyToAnswer`。请先看[使用方法和旧库兼容范围](LOCAL_READER.md#选中旧回答继续)。
+
+### 可选的提案对读
+
+只想试试内置示例可以继续用 `-ReaderCpu -MeetingDesk`。要只看点名的几家、保留型号并追问原文，请在 API 和前端都升级后选择 `-CompareAuthors`。此选项包含 `-MeetingDesk` 与 `-LinkedSources`。它只在 API 为署名对读打开 `CW_READING_PROPOSAL_SCOPE_ENABLED`，不增加模型或修改工作进程。首次从空目录安装时给启动命令加 `-Setup`。已有服务请先按原参数停止。使用自选缓存或紧凑模式时，后续命令保留相同选项。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -CompareAuthors
+```
+
+接着[生成三份原创提案，完整走一遍四问](LOCAL_READER.md#从三份提案里只追问两家)。希望明确指定历史回答、核对条件及范围时可以加 `-ReviewEvidence`。也可以单独使用 `-ReaderCpu -MeetingDesk -ReviewEvidence`，沿用原来的提案范围。各选项默认关闭。
+
+结束后用同一配置停止。下例对应上面的启动命令。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -CompareAuthors -Action Stop
+```
+
+已使用环境变量控制提案范围的部署仍按原设置工作。独立的 `CW_READING_PROPOSAL_HEADINGS_ENABLED` 仅用于[满足条件的单条小节](adr/0352-proposal-sections.md)，此演示不需要打开。停用新写入不会删除历史。写过新记录的数据库需要[兼容读取器](adr/0359-signed-positions.md)，整套降级使用升级前的备份。
 
 切换模式前先等任务结束，用当前模式的停止命令关闭服务。两种模式共用数据与端口，不要并行启动。切回完整工作台前按下节安装需要的完整模型。CPU 导读会保留已提交的阅读记录，关闭生成问答、Agent 和新评测执行。已排队的评测需由完整模式的工作进程处理。
 

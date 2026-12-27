@@ -1,0 +1,5 @@
+# Numeric comparison of already cited conditions. Use with linked sources.
+services:
+  api:
+    environment:
+      CW_READING_CONDITION_CHECKS_ENABLED: "true"

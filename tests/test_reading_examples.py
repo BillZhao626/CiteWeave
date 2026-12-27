@@ -65,3 +65,36 @@ def test_project_collection_is_opt_in_and_delivers_only_ordinary_originals():
                 assert z.testzip() is None
                 assert all(b'TargetMode="External"' not in z.read(x) for x in z.namelist())
                 assert "原创演示资料" in z.read("word/document.xml").decode("utf-8")
+
+
+def test_three_proposals_use_unmodified_word_ingest_and_no_inferred_roles(tmp_path):
+    token = uuid4().hex
+    with closing(TestClient(create_app(token, uuid4()))) as c:
+        path = "/v1/reading-examples?collection=forum"
+        assert c.get(path).status_code == 401
+        c.headers["Authorization"] = "Bearer " + token
+        response = c.get(path)
+        assert response.status_code == 200
+        rows = response.json()
+        assert len(rows) == 3
+        all_files = [f for name in ("library", "project", "forum") for f in originals(name)]
+        assert len({file.source_sha256 for file in all_files}) == 9
+        assert len({file.filename for file in all_files}) == 9
+        originals.cache_clear()
+        assert rows == c.get(path).json()
+        bylines = set()
+        for entry in rows:
+            assert set(entry) == {"filename", "content_base64", "source_sha256"}
+            data = b64decode(entry["content_base64"], validate=True)
+            assert sha256(data).hexdigest() == entry["source_sha256"]
+            with ZipFile(BytesIO(data)) as z:
+                assert z.testzip() is None
+                assert all(b'TargetMode="External"' not in z.read(name) for name in z.namelist())
+            doc = tmp_path / entry["filename"]
+            doc.write_bytes(data)
+            body = parse_office(doc, Scope(workspace_id=uuid4(), kb_id=uuid4(), revision_id=uuid4()), "DOCX")
+            assert not body.gaps and len(body.blocks) == 8
+            assert "虚构" in body.blocks[1].text
+            assert body.blocks[2].text.startswith("提交方：")
+            bylines.add(body.blocks[2].text)
+        assert len(bylines) == 3

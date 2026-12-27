@@ -50,6 +50,7 @@ from .contract import (
 from .grid_native import simple_word_tables, visible_cells, word_cell
 from .layout import page_titles
 from .numbering import Number, paragraph_numbers, word_body
+from .word_scope import WordOutline
 
 _MAX_TOTAL_BYTES = 128 * 1024 * 1024
 _MAX_BLOCKS = 100_000
@@ -85,6 +86,7 @@ class Unit:
 class Document:
     source: ReadSource
     units: tuple[Unit, ...]
+    word_outline: WordOutline | None = None
 
     def heading(self, u: Unit) -> str:
         if u.section is None:
@@ -387,6 +389,8 @@ class ProjectionCache:
             + 4 * (len(u.text) + len(u.block_id) + len(u.location))
             for u in doc.units
         )
+        if view := doc.word_outline:
+            cost += 2048 + len(view.levels) + 4 * len(view.main_part)
         if cost > self.capacity or self.limit <= 0:
             return
         with self._lock:
@@ -466,7 +470,9 @@ def _blocks(binding: Binding, blob: bytes) -> list[dict]:
     return blocks
 
 
-def _document(binding: Binding, units: list[Unit], gaps: int) -> Document:
+def _document(
+    binding: Binding, units: list[Unit], gaps: int, word_outline: WordOutline | None = None
+) -> Document:
     view = binding.source.model_copy(
         update=dict(
             blocks=len(units),
@@ -475,7 +481,7 @@ def _document(binding: Binding, units: list[Unit], gaps: int) -> Document:
             gaps=gaps,
         )
     )
-    return Document(view, tuple(units))
+    return Document(view, tuple(units), word_outline)
 
 
 def _assemble(
@@ -486,6 +492,7 @@ def _assemble(
     info = _root(db, binding)
     numbering = {}
     markers: dict[str, ListMarker] = {}
+    outlines: list[WordOutline] = []
     simple: set[str] = set()
     narrative: dict[str, str] = {}
     visible: dict[tuple[str, str], CellAddress] = {}
@@ -499,6 +506,7 @@ def _assemble(
                 native_data,
                 info["native_metadata"]["parsed_part_hashes"],
                 markers=markers if with_markers else None,
+                outlines=outlines if with_markers and settings().reading_proposal_headings_enabled else None,
             )
             numbering = paragraph_numbers(body)
             simple = simple_word_tables(body, narrative=narrative)
@@ -560,7 +568,7 @@ def _assemble(
         )
     if info:
         require(set(info["canonical_blocks"]) == {u.block_id for u in units})
-    return _document(binding, units, len(info.get("native_coverage", ())))
+    return _document(binding, units, len(info.get("native_coverage", ())), outlines[0] if outlines else None)
 
 
 def _chunks(db: Session, version: UUID, selected: list[Unit]) -> dict[str, tuple[UUID, ...]]:

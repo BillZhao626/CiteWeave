@@ -128,6 +128,9 @@ def create_app(
             model_label = MODEL_LABELS[backend_from(settings().local_research_manifest).spec.model]
         return schemas.RuntimeCapabilities(
             reading_headers=headers_enabled(),
+            reading_explicit_replies=(
+                settings().reading_linked_followups_enabled and settings().reading_explicit_replies_enabled
+            ),
             reader_only=reader_only,
             conversation="UNAVAILABLE"
             if isinstance(conversation_runtime, UnavailableRuntime)

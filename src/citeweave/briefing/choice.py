@@ -13,6 +13,7 @@ from uuid import UUID
 
 from .contract import Reading, ReadRequest, ReadSource, SourceChoice
 from .focus import _QUOTED, _UNSUPPORTED, returning
+from .proposal_query import party_count, proposal_subject, requested_parties
 from .series import record_hints, record_target
 
 _CUE = re.compile(
@@ -83,7 +84,7 @@ def _repeatable(prior: Reading | None, request: ReadRequest, *, ordered: bool = 
         not prior
         or not prior.choice
         or (
-            request.expected_head != prior.id
+            request.context_id != prior.id
             or request.thread_id != prior.thread_id
             or request.version_ids != prior.request.version_ids
             or not prior.choice.version_id
@@ -159,6 +160,33 @@ def _publisher_spans(
     return picks
 
 
+def _counted_parties(
+    sources: tuple[ReadSource, ...],
+    request: ReadRequest,
+    turn: UUID,
+    prior: SourceChoice | None,
+    count: int,
+) -> Resolved:
+    # A prior group is usable only on the unchanged checked set. A number
+    # neither identifies a subset of a larger group nor authorizes a new one.
+    members = prior.group if prior and prior.group else request.version_ids
+    publishers = {s.publisher.strip().casefold() for s in sources if s.version_id in members and s.publisher}
+    if len(members) != count or len(publishers) != count or "" in publishers:
+        return Resolved(
+            request,
+            SourceChoice(state="unclear", turn_id=turn),
+            "提到的数量和可确定的署名范围不符。请说明要对照的署名，或重新勾选资料。",
+        )
+    if prior and prior.group:
+        return Resolved(
+            request.model_copy(update={"version_ids": members}),
+            SourceChoice(state="continued", turn_id=prior.turn_id, group=members),
+        )
+    if prior and prior.version_id:
+        return Resolved(request, SourceChoice(state="all", turn_id=turn))
+    return Resolved(request)
+
+
 def _publisher_choice(
     sources: tuple[ReadSource, ...],
     request: ReadRequest,
@@ -168,6 +196,7 @@ def _publisher_choice(
     text: str,
     blocked: bool,
     continue_attribute: bool,
+    explicit_proposals: bool,
 ) -> Resolved | None:
     """Only unambiguous registrar identities may narrow the checked set.
 
@@ -182,13 +211,19 @@ def _publisher_choice(
         ids = {i for _, _, options in hits for i in options}
         start, end = hits[0][0], hits[-1][1]
         rest = text[end:].strip(" ，,。!?！？")
+        count = requested_parties(rest) if explicit_proposals else None
         if (
-            any(len(v) != 1 for _, _, v in hits)
+            (count is not None and count != len(ids))
+            or any(len(v) != 1 for _, _, v in hits)
             or any(not _SEPARATOR.fullmatch(text[a[1] : b[0]]) for a, b in zip(hits, hits[1:]))
             or not _SWITCH_SPEAKER.fullmatch(text[:start].strip())
             or re.match(r"^(?:和|与|以及|还有|、|跟|同|and\b|vs\.?)", rest, re.I)
             or (len(ids) == 1 and _VENDOR_SET.search(rest))
-            or (len(ids) > 1 and not _COMPARATIVE.search(text))
+            or (
+                len(ids) > 1
+                and not _COMPARATIVE.search(text)
+                and not (explicit_proposals and proposal_subject(rest))
+            )
         ):
             return Resolved(
                 request,
@@ -219,14 +254,15 @@ def _publisher_choice(
             left = left + "，有哪些提案？"
         choice = SourceChoice(state="named", version_id=version, turn_id=turn, task=left)
         return Resolved(request.model_copy(update={"version_ids": (version,), "question": left}), choice)
+    if explicit_proposals and (requested := requested_parties(text)) is not None:
+        return _counted_parties(sources, request, turn, prior_scope, requested)
     # A count recovers a file set, never a new search term. No arbitrary
     # subset is inferred from a bare number with several possible matches.
     if collection := re.match(
         r"^\s*(?:回到|改看|换回|再看|对照|比较)\s*(?:原来|之前)?(?:这|那)?([两二三四2-4])家(?:公司|厂商|的提案)?(?=[，,、。？?\s]|$)",
         text,
     ):
-        token = collection[1]
-        count = int(token) if token.isascii() else "一二三四".index(token.replace("两", "二")) + 1
+        count = party_count(collection[1])
         if count == len(sources) and len({s.publisher for s in sources}) == count:
             task = request.question[collection.end() :].strip(" ，,。!?！？")
             if not task or _ABOUT.fullmatch(task.replace("各自", "").replace("各方", "")):
@@ -286,8 +322,7 @@ def _publisher_choice(
         # Never let "the two" silently select three or an arbitrary pair.
         previous_count = re.match(r"^\s*(?:这|那|刚才那)?([二两三四2-4])(?:家|份)", text)
         if previous_count:
-            s = previous_count[1]
-            n = int(s) if s.isascii() else "一二三四".index(s.replace("两", "二")) + 1
+            n = party_count(previous_count[1])
             if n != len(prior_scope.group):
                 return Resolved(
                     request,
@@ -327,6 +362,7 @@ def resolve_choice(
     openings: Callable[[], tuple[str, ...]] | None = None,
     publisher_aliases: dict[str, str] | None = None,
     continue_attribute: bool = False,
+    explicit_proposals: bool = False,
     ordered: bool = True,
 ) -> Resolved:
     if tuple(s.version_id for s in sources) != request.version_ids:
@@ -340,7 +376,15 @@ def resolve_choice(
         if publisher_aliases is None or not all(s.kind == "VENDOR_CONTRIBUTION" for s in sources):
             return Resolved(request)
         actual = _publisher_choice(
-            sources, request, turn, prior, publisher_aliases, text, bool(blocked), continue_attribute
+            sources,
+            request,
+            turn,
+            prior,
+            publisher_aliases,
+            text,
+            bool(blocked),
+            continue_attribute,
+            explicit_proposals,
         )
         if actual:
             return actual

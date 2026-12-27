@@ -1,4 +1,8 @@
+import { ConditionView } from "./condition-view";
+import { SourceProof } from "./source-proof-view";
+import { annotationSides } from "./source-proof";
 import { useState } from "react";
+import { inlineClaims, type InlineClaims } from "./inline-claims";
 import { ChapterMap, type FollowChapter } from "./chapters";
 import { leadReference, primary } from "./service";
 import { GridAnswer } from "./grid";
@@ -6,11 +10,11 @@ import { RecordProgress } from "./progress";
 import { CalculationView } from "./calculation";
 import { ScheduleView } from "./schedule";
 import { Proceedings } from "./proceedings";
-import { Submissions } from "./submissions";
+import { Submissions, ProposalSection } from "./submissions";
 import { AgendaNotes } from "./agenda";
 import { MeetingNotes } from "./meeting";
 import { RelatedPassages } from "./related";
-import { FindInReading } from "./find";
+import { FindInReading, type FindStart } from "./find";
 import { SectionComparison } from "./comparison";
 import { Printed, labelFor } from "./printed";
 import {
@@ -59,29 +63,56 @@ function NoteBody({ point: p }: { point: Point }) {
 
 function RowItem({
   p,
+  claim,
   show,
   excerpts,
+  location,
   anchor,
   extended,
 }: {
   p: Point;
+  claim?: Brief["claims"][number];
   show: Show;
   excerpts: Map<string, string>;
   anchor: string;
+  location?: string;
   extended: boolean;
 }) {
   const label = primary(p);
   const quote = excerpts.get(label);
+  const verbatim =
+    !!quote && !p.note && !p.continuation.length && p.summary === quote;
   return (
-    <section className="rd-row-point">
+    <section className={claim ? "rd-row-point rd-claims" : "rd-row-point"}>
       <div className="rd-point-main">
-        <NoteBody point={p} />
-        <Pill
-          label={label}
-          group={p.labels}
-          show={show}
-          description={anchor + " · " + categories[p.category] + " · 核对原文"}
-        />
+        {verbatim ? (
+          <span className="rd-inline-quote">{quote}</span>
+        ) : (
+          <NoteBody point={p} />
+        )}
+        {claim ? (
+          <button
+            type="button"
+            className="rd-cite rd-multi"
+            aria-label={anchor + " · 核对原文 " + label}
+            title={[location, claim.labels.length + " 处依据"]
+              .filter(Boolean)
+              .join(" · ")}
+            onClick={() => show({ label, group: claim.labels })}
+          >
+            {label}
+            <ArrowUpRight size={12} />
+          </button>
+        ) : (
+          <Pill
+            label={label}
+            group={p.labels}
+            show={show}
+            description={
+              anchor + " · " + categories[p.category] + " · 核对原文"
+            }
+          />
+        )}
       </div>
       {p.qualifications.includes("清单未完整解析") && (
         <div className="rd-nuance">
@@ -114,7 +145,16 @@ function RowItem({
             {p.qualifications.includes("否定") ? "表述" : "限定"}
           </div>
         )}
-      {extended && quote && (
+      {extended && verbatim && (
+        <button
+          type="button"
+          className="rd-inline rd-statement-open"
+          onClick={() => show({ label, group: p.labels })}
+        >
+          {location} · 连续原文 <ArrowUpRight size={13} />
+        </button>
+      )}
+      {extended && quote && !verbatim && (
         <div className="rd-sample">
           <button
             className="rd-show-passage"
@@ -206,10 +246,12 @@ function SourceScope({ b }: { b: Brief }) {
 }
 
 function AnswerTable({
+  merged,
   result,
   show,
   extended,
 }: {
+  merged?: InlineClaims;
   result: Result;
   show: Show;
   extended: boolean;
@@ -224,15 +266,21 @@ function AnswerTable({
   const excerpts = new Map(result.excerpts.map((x) => [x.label, x.text]));
   if (keys.length === 0) return null;
   const heading =
-    b.focus.purpose === "status"
-      ? "按结论状态核对"
-      : heads.length > 1
-        ? "按资料对照"
-        : "关键依据";
+    merged && heads.every((d) => d.source.kind === "VENDOR_CONTRIBUTION")
+      ? "按署名核对"
+      : b.focus.purpose === "status"
+        ? "按结论状态核对"
+        : heads.length > 1
+          ? "按资料对照"
+          : "关键依据";
   const slot = (source: Source) =>
     b.request.version_ids.indexOf(source.source.version_id);
   return (
-    <section className="rd-matrix" aria-label={heading}>
+    <section
+      className="rd-matrix"
+      data-inline={merged ? true : undefined}
+      aria-label={heading}
+    >
       <div className="rd-matrix-tabs">
         <h3>{heading}</h3>
         <span>
@@ -257,23 +305,32 @@ function AnswerTable({
               keys.map((k) => {
                 const points = item.points.filter((p) => p.category === k);
                 if (!points.length) return null;
+                const title =
+                  merged &&
+                  points.map((p) => merged.get(p)).find(Boolean)?.text;
                 return (
                   <div key={k} className={"rd-grp is-" + k}>
                     <div className="rd-tag">
                       <i />
-                      {points.every(
-                        (p) => p.note?.pipeline === "reading-parallel-v1",
-                      )
-                        ? "记录中的支持意见"
-                        : categories[k]}
+                      {title ??
+                        (points.every(
+                          (p) => p.note?.pipeline === "reading-parallel-v1",
+                        )
+                          ? "记录中的支持意见"
+                          : categories[k])}
                     </div>
                     {points.map((p, n) => (
                       <RowItem
                         key={n}
+                        claim={merged?.get(p)}
                         p={p}
                         show={show}
                         anchor={item.source.label}
                         excerpts={excerpts}
+                        location={
+                          b.references.find((r) => r.label === primary(p))
+                            ?.location
+                        }
                         extended={extended}
                       />
                     ))}
@@ -302,7 +359,7 @@ export function Answer({
   const { reading: b } = result;
   const [target, setTarget] = useState<Target>();
   const [expanded, setExpanded] = useState(false);
-  const [finding, setFinding] = useState(false);
+  const [finding, setFinding] = useState<FindStart>();
   const all = b.references.map((r) => r.label);
   const q = b.focus;
   const choice = b.choice;
@@ -348,10 +405,12 @@ export function Answer({
   );
   const excerpt = new Map(result.excerpts.map((x) => [x.label, x.text]));
   const matrix = b.documents.find((d) => d.grid)?.grid;
+  const merged = !linked && !marked ? inlineClaims(result) : undefined;
   const gridTopic = matrix?.rows
     .map((r) => excerpt.get(r[0] ?? ""))
     .slice(0, 3)
     .join("、");
+  const sourceTurn = b.request.reply_to ?? b.request.expected_head;
   const isEmpty = b.documents.every((d) => !d.points.length && !d.grid);
   return (
     <article className="rd-brief">
@@ -395,22 +454,37 @@ export function Answer({
             <span>
               {choice?.state === "all" ? "已恢复全部 " : ""}
               {b.documents.length} 份资料
+              {q.target === "originals" &&
+                b.documents.some((d) => !d.points.length) &&
+                " · 引用正文来自 1 份"}
             </span>
           )}
-          {choice?.state === "missing_reference" && b.request.expected_head && (
+          {b.request.reply_to && (
             <button
               type="button"
-              className="rd-trace"
-              onClick={() => jump(b.request.expected_head!)}
+              className="rd-trace rd-answer-link"
+              onClick={() => jump(b.request.reply_to!)}
             >
-              查看上一答 <ArrowUpRight size={12} />
+              <CornerDownRight size={13} /> 查看追问来源{" "}
+              <ArrowUpRight size={12} />
             </button>
           )}
-          {choice?.repeated && b.request.expected_head && (
+          {choice?.state === "missing_reference" &&
+            !b.request.reply_to &&
+            b.request.expected_head && (
+              <button
+                type="button"
+                className="rd-trace"
+                onClick={() => jump(sourceTurn!)}
+              >
+                查看上一答 <ArrowUpRight size={12} />
+              </button>
+            )}
+          {choice?.repeated && sourceTurn && (
             <button
               type="button"
               className="rd-trace rd-repeat"
-              onClick={() => jump(b.request.expected_head!)}
+              onClick={() => jump(sourceTurn!)}
               title={choice.task ?? ""}
             >
               <span>沿用问题 · {choice.task}</span> <ArrowUpRight size={12} />
@@ -456,7 +530,7 @@ export function Answer({
             <button
               type="button"
               className="rd-small"
-              onClick={() => setFinding(true)}
+              onClick={() => setFinding({})}
             >
               <Search size={15} />
               查找原文
@@ -492,7 +566,7 @@ export function Answer({
           </div>
         )}
       </div>
-      {marked && (
+      {marked && !b.scope_notice && (
         <div className="rd-annotated">
           <BookOpen size={14} />
           已复用 {annotations.length} 条本机模型译注 ·
@@ -501,7 +575,12 @@ export function Answer({
       )}
       {q.target === "adoption" && <p className="rd-limit">{b.guidance}</p>}
       {submissions ? (
-        <Submissions result={result} show={setTarget} expanded={expanded} />
+        <Submissions
+          result={result}
+          show={setTarget}
+          expanded={expanded}
+          inspect={setFinding}
+        />
       ) : proceedings ? (
         <Proceedings result={result} show={setTarget} expanded={expanded} />
       ) : agenda ? (
@@ -548,6 +627,7 @@ export function Answer({
         b.documents.some((d) => d.chapters.length > 0) &&
         !isEmpty && <h2 className="rd-examples">代表事项</h2>}
       {b.schedule && <ScheduleView b={b} show={setTarget} />}
+      {b.condition_check && <ConditionView result={result} show={setTarget} />}
       {b.calculation && (
         <CalculationView calc={b.calculation} show={setTarget} />
       )}
@@ -571,7 +651,8 @@ export function Answer({
         <RecordProgress b={b} excerpt={excerpt} show={setTarget} />
       )}
       {linked && <RelatedPassages result={result} show={setTarget} />}
-      {!agenda &&
+      {!merged &&
+        !agenda &&
         !submissions &&
         !proceedings &&
         !meeting &&
@@ -619,6 +700,19 @@ export function Answer({
                   ? locator.location
                   : "";
               const heading = literal && c.labels.find((k) => sections.has(k));
+              // A source can have several quoted proposals. Bind its marker
+              // and heading to this claim's own original, never its row index.
+              const original =
+                q.target === "originals"
+                  ? b.documents
+                      .flatMap((d) => d.points)
+                      .find(
+                        (p) =>
+                          p.labels.length > 0 &&
+                          p.labels.every((l) => c.labels.includes(l)) &&
+                          c.quotes.every((l) => p.labels.includes(l)),
+                      )
+                  : undefined;
               const [name, ...rest] = marked ? c.text.split("　") : [];
               return (
                 <p key={i}>
@@ -645,17 +739,24 @@ export function Answer({
                       {excerpt.get(heading)}
                     </span>
                   )}
+                  {q.target === "originals" && (
+                    <ProposalSection
+                      heading={original?.proposal_heading}
+                      result={result}
+                      group={c.labels}
+                      show={setTarget}
+                    />
+                  )}
                   {c.quotes.map((k) => {
                     if (q.target === "originals") {
                       const ref = b.references.find((r) => r.label === k);
-                      const point = b.documents[i]?.points[0];
                       const first = k === c.quotes[0];
                       return (
                         <button
                           type="button"
                           className="rd-quote-link"
                           key={k}
-                          aria-label={`核对上轮原文 ${k} · ${ref?.location}`}
+                          aria-label={`核对${b.request.reply_to ? "所选回答" : "上轮"}原文 ${k} · ${ref?.location}`}
                           onClick={() =>
                             setTarget({ label: k, group: c.labels })
                           }
@@ -663,7 +764,7 @@ export function Answer({
                           <span className="rd-quote-position">
                             <b>{k}</b>
                             {ref?.location}
-                            {first && point?.marker && (
+                            {first && original?.marker && (
                               <span>Word 自动编号</span>
                             )}
                             <ArrowUpRight size={13} />
@@ -710,6 +811,14 @@ export function Answer({
             })}
           </div>
         )}
+      {marked && !q.target && !merged && !linked && (
+        <SourceProof
+          key={b.id}
+          sides={annotationSides(result)}
+          show={setTarget}
+          subject="署名方的译注"
+        />
+      )}
       {!proceedings && q.target !== "adoption" && (
         <p className={"rd-caution" + (isEmpty ? " rd-missing" : "")}>
           <Info size={15} />
@@ -747,10 +856,21 @@ export function Answer({
         q.target !== "adoption" &&
         q.target !== "table" &&
         ((!submissions && !literal) || expanded) && (
-          <AnswerTable result={result} show={setTarget} extended={expanded} />
+          <AnswerTable
+            result={result}
+            show={setTarget}
+            extended={expanded}
+            merged={merged}
+          />
         )}
       {b.documents.length > 0 && <SourceScope b={b} />}
-      {finding && <FindInReading b={b} close={() => setFinding(false)} />}
+      {finding && (
+        <FindInReading
+          b={b}
+          start={finding}
+          close={() => setFinding(undefined)}
+        />
+      )}
       {target && (
         <QuoteDialog
           result={result}

@@ -192,6 +192,56 @@ describe("verification of a successful response", () => {
     thread_id: "start",
     version_ids: ["a", "b"],
   };
+  it("binds the selected answer separately from the current write head", async () => {
+    const earlier = "7026445c-459d-430e-937d-0f76839a38cd";
+    const head = "d2486454-3f08-4fc8-aab8-574133bab974";
+    const selected = {
+      ...request,
+      expected_head: head,
+      reply_to: earlier,
+    };
+    const wire = {
+      reading: {
+        ...answer,
+        id,
+        kb_id: "library",
+        request: selected,
+        documents: ["a", "b"].map((version_id) => ({
+          source: { version_id },
+          found: [],
+        })),
+        references: [
+          {
+            label: "E1",
+            version_id: "b",
+            text_sha256: await originalHash("已提交"),
+          },
+        ],
+      },
+      excerpts: [{ label: "E1", text: "已提交" }],
+    } as unknown as Parameters<typeof verifiedReceipt>[1];
+    await expect(
+      verifiedReceipt("library", wire, selected, id),
+    ).resolves.toHaveProperty("reading.request.reply_to", earlier);
+    await expect(
+      verifiedReceipt("library", wire, { ...request, expected_head: head }, id),
+    ).rejects.toThrow("reading_identity_invalid");
+    for (const ref of [head, id, "not-a-turn", null]) {
+      const changed = {
+        ...wire,
+        reading: {
+          ...wire.reading,
+          request: { ...selected, reply_to: ref },
+        },
+      };
+      await expect(
+        verifiedReceipt("library", changed, selected, id),
+      ).rejects.toThrow("reading_identity_invalid");
+    }
+    await expect(
+      verifiedReceipt("library", wire, { ...selected, expected_head: "stale" }),
+    ).rejects.toThrow("reading_identity_invalid");
+  });
   it("permits read-only recovery only after matching the complete submission", async () => {
     const w = {
       reading: {

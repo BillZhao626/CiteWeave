@@ -879,6 +879,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/readings/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search History
+         * @description Find earlier user questions. Keep private search terms out of URLs.
+         */
+        post: operations["search_history_v1_knowledge_bases__kb_id__readings_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}": {
         parameters: {
             query?: never;
@@ -888,6 +908,66 @@ export interface paths {
         };
         /** Open Reading */
         get: operations["open_reading_v1_knowledge_bases__kb_id__readings__turn_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proposal Topics
+         * @description Find search terms across the exact signed proposals of the current head.
+         */
+        get: operations["proposal_topics_v1_knowledge_bases__kb_id__readings__turn_id__topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/proposals/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Proposals
+         * @description Match one signed source against the immutable facets of this turn.
+         */
+        get: operations["list_proposals_v1_knowledge_bases__kb_id__readings__turn_id__proposals__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/proposals/{version_id}/{ordinal}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Proposal
+         * @description Resolve just a checked lead or condition, never an answer citation.
+         */
+        get: operations["open_proposal_v1_knowledge_bases__kb_id__readings__turn_id__proposals__version_id___ordinal__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -907,7 +987,7 @@ export interface paths {
         put?: never;
         /**
          * Find In Sources
-         * @description Look up a literal in the readable parts of the turn, without appending a turn.
+         * @description Find literal mentions, same-paragraph matches or verified section openings without a write.
          */
         post: operations["find_in_sources_v1_knowledge_bases__kb_id__readings__turn_id__find_post"];
         delete?: never;
@@ -927,7 +1007,7 @@ export interface paths {
         put?: never;
         /**
          * Open Text Hit
-         * @description Recheck the term and original coordinates separately from answer citations.
+         * @description Recheck all requested spans separately from answer citations.
          */
         post: operations["open_text_hit_v1_knowledge_bases__kb_id__readings__turn_id__find_open_post"];
         delete?: never;
@@ -1922,6 +2002,39 @@ export interface components {
              */
             basis: "LEGACY" | "CONTROLLED_RETRIEVAL";
         };
+        /**
+         * ConditionCheck
+         * @description A numerical test of one quoted exception, never proof of eligibility.
+         */
+        ConditionCheck: {
+            /**
+             * Revision
+             * @default reading-condition-1
+             * @constant
+             */
+            revision: "reading-condition-1";
+            scope: components["schemas"]["QuoteMark"];
+            action: components["schemas"]["QuoteMark"];
+            /** Asked */
+            asked: string;
+            /** Limit */
+            limit: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "inside" | "outside" | "mixed" | "unit" | "unresolved";
+            /**
+             * Terms
+             * @default []
+             */
+            terms: [
+                string,
+                string
+            ][];
+            /** Explanation */
+            explanation: string;
+        };
         /** ContextChange */
         ContextChange: {
             /**
@@ -2846,6 +2959,32 @@ export interface components {
             /** Reference Answer */
             reference_answer?: string | null;
         };
+        /** FacetHit */
+        FacetHit: {
+            location: components["schemas"]["TextLocation"];
+            source: components["schemas"]["Reference"];
+            /** Before */
+            before: string;
+            /** Match */
+            match: string;
+            /** After */
+            after: string;
+            /** More */
+            more: boolean;
+            /** Label */
+            label: string | null;
+            /** Excerpted */
+            excerpted: boolean;
+            /** Spans */
+            spans: components["schemas"]["FacetSpan"][];
+        };
+        /** FacetSpan */
+        FacetSpan: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+        };
         /** FindOpen */
         FindOpen: {
             /** Query */
@@ -2867,7 +3006,7 @@ export interface components {
         /** FindPage */
         FindPage: {
             /** Hits */
-            hits: components["schemas"]["TextHit"][];
+            hits: (components["schemas"]["FacetHit"] | components["schemas"]["TextHit"])[];
             /** Blocks */
             blocks: number;
             /** Gaps */
@@ -2899,6 +3038,55 @@ export interface components {
             ignore_spaces: boolean;
             /** Version Id */
             version_id?: string | null;
+            /**
+             * Not Excerpted
+             * @default false
+             */
+            not_excerpted: boolean;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+        };
+        /**
+         * FindSection
+         * @description Locate a single typed topic in a verified DOCX outline. Never supply a replacement topic.
+         */
+        FindSection: {
+            /**
+             * Section Opening
+             * @constant
+             */
+            section_opening: true;
+            /** Version Id */
+            version_id?: string | null;
+            /**
+             * Not Excerpted
+             * @default false
+             */
+            not_excerpted: boolean;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+        };
+        /**
+         * FindTogether
+         * @description Use only the facets already bound to a committed recommendation request.
+         */
+        FindTogether: {
+            /**
+             * All Facets
+             * @constant
+             */
+            all_facets: true;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
             /**
              * Not Excerpted
              * @default false
@@ -3539,6 +3727,25 @@ export interface components {
              */
             is_parent: boolean;
         };
+        /** OpenSection */
+        OpenSection: {
+            /**
+             * Section Opening
+             * @constant
+             */
+            section_opening: true;
+            location: components["schemas"]["TextLocation"];
+            /** Center */
+            center?: number | null;
+        };
+        /** OpenTogether */
+        OpenTogether: {
+            location: components["schemas"]["TextLocation"];
+            /** Spans */
+            spans: components["schemas"]["FacetSpan"][];
+            /** Center */
+            center?: number | null;
+        };
         /** Operation */
         Operation: {
             /**
@@ -3654,6 +3861,53 @@ export interface components {
             /** Covered By */
             covered_by?: string[];
         };
+        /** PastPage */
+        PastPage: {
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /** Before */
+            before: string | null;
+            /** Items */
+            items: components["schemas"]["PastQuestion"][];
+            /** More */
+            more: boolean;
+        };
+        /** PastQuery */
+        PastQuery: {
+            /** Text */
+            text: string;
+            /** Before */
+            before?: string | null;
+        };
+        /** PastQuestion */
+        PastQuestion: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Thread Id
+             * Format: uuid
+             */
+            thread_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Question */
+            question: string;
+            /** Previous */
+            previous: string | null;
+            /** Sources */
+            sources: string[] | null;
+            /** Repeated Display */
+            repeated_display: boolean;
+        };
         /** PhaseView */
         PhaseView: {
             /**
@@ -3681,6 +3935,97 @@ export interface components {
             result_hash: string | null;
             /** Error Code */
             error_code: string | null;
+        };
+        /** ProposalAid */
+        ProposalAid: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Ordinals */
+            ordinals: number[];
+            /** Text */
+            text: string;
+        };
+        /** ProposalGroup */
+        ProposalGroup: {
+            /** Lines */
+            lines: components["schemas"]["ProposalLine"][];
+            marker: components["schemas"]["ListMarker"] | null;
+            /** Repeated From */
+            repeated_from: string | null;
+            aid?: components["schemas"]["ProposalAid"] | null;
+        };
+        /**
+         * ProposalHeading
+         * @description Word section context, distinct from the recommendation's actual body.
+         */
+        ProposalHeading: {
+            /** Label */
+            label: string;
+            /** Level */
+            level: number;
+            /** Styles Sha256 */
+            styles_sha256: string;
+            /**
+             * Revision
+             * @default word-outline-v1
+             * @enum {string}
+             */
+            revision: "word-outline-v1" | "word-opening-v1";
+        };
+        /** ProposalLine */
+        ProposalLine: {
+            source: components["schemas"]["Reference"];
+            /** Text */
+            text: string;
+            /** Label */
+            label: string | null;
+        };
+        /** ProposalPage */
+        ProposalPage: {
+            /**
+             * Turn Id
+             * Format: uuid
+             */
+            turn_id: string;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Total */
+            total: number;
+            /** Offset */
+            offset: number;
+            /** Groups */
+            groups: components["schemas"]["ProposalGroup"][];
+            /** Previous Offset */
+            previous_offset: number | null;
+            /** Next Offset */
+            next_offset: number | null;
+        };
+        /** ProposalTopic */
+        ProposalTopic: {
+            /** Terms */
+            terms: string[];
+            /** Counts */
+            counts: number[];
+            /** Question */
+            question: string;
+        };
+        /** ProposalTopics */
+        ProposalTopics: {
+            /** Version Ids */
+            version_ids: string[];
+            /**
+             * Turn Id
+             * Format: uuid
+             */
+            turn_id: string;
+            /** Rows */
+            rows: components["schemas"]["ProposalTopic"][];
         };
         /** ProviderDiagnostic */
         ProviderDiagnostic: {
@@ -4360,6 +4705,7 @@ export interface components {
             /** Local Heading */
             local_heading?: string | null;
             marker?: components["schemas"]["ListMarker"] | null;
+            proposal_heading?: components["schemas"]["ProposalHeading"] | null;
         };
         /**
          * ReadReceipt
@@ -4378,6 +4724,8 @@ export interface components {
             thread_id?: string | null;
             /** Expected Head */
             expected_head?: string | null;
+            /** Reply To */
+            reply_to?: string | null;
             /** Header Checks */
             header_checks?: components["schemas"]["HeaderCheck"][];
         };
@@ -4449,9 +4797,9 @@ export interface components {
             /**
              * Revision
              * @default document-brief-1
-             * @constant
+             * @enum {string}
              */
-            revision: "document-brief-1";
+            revision: "document-brief-1" | "signed-brief-2";
             /**
              * Id
              * Format: uuid
@@ -4499,6 +4847,9 @@ export interface components {
             compared: components["schemas"]["ComparedSection"][];
             record_order?: components["schemas"]["RecordOrder"] | null;
             record_digest?: components["schemas"]["RecordDigest"] | null;
+            /** Scope Notice */
+            scope_notice?: string | null;
+            condition_check?: components["schemas"]["ConditionCheck"] | null;
             calculation?: components["schemas"]["Calculation"] | null;
             schedule?: components["schemas"]["ScheduleAnswer"] | null;
             /** Meeting Revision */
@@ -4947,6 +5298,8 @@ export interface components {
         RuntimeCapabilities: {
             /** Reading Headers */
             reading_headers?: boolean;
+            /** Reading Explicit Replies */
+            reading_explicit_replies?: boolean;
             /**
              * Reader Only
              * @default false
@@ -7334,7 +7687,7 @@ export interface operations {
     reading_examples_v1_reading_examples_get: {
         parameters: {
             query?: {
-                collection?: "library" | "project";
+                collection?: "library" | "project" | "forum";
             };
             header?: never;
             path?: never;
@@ -7609,6 +7962,41 @@ export interface operations {
             };
         };
     };
+    search_history_v1_knowledge_bases__kb_id__readings_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     open_reading_v1_knowledge_bases__kb_id__readings__turn_id__get: {
         parameters: {
             query?: never;
@@ -7641,6 +8029,109 @@ export interface operations {
             };
         };
     };
+    proposal_topics_v1_knowledge_bases__kb_id__readings__turn_id__topics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalTopics"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_proposals_v1_knowledge_bases__kb_id__readings__turn_id__proposals__version_id__get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_proposal_v1_knowledge_bases__kb_id__readings__turn_id__proposals__version_id___ordinal__get: {
+        parameters: {
+            query?: {
+                center?: number | null;
+            };
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+                version_id: string;
+                ordinal: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadWindow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     find_in_sources_v1_knowledge_bases__kb_id__readings__turn_id__find_post: {
         parameters: {
             query?: never;
@@ -7653,7 +8144,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FindRequest"];
+                "application/json": components["schemas"]["FindRequest"] | components["schemas"]["FindTogether"] | components["schemas"]["FindSection"];
             };
         };
         responses: {
@@ -7689,7 +8180,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FindOpen"];
+                "application/json": components["schemas"]["FindOpen"] | components["schemas"]["OpenTogether"] | components["schemas"]["OpenSection"];
             };
         };
         responses: {

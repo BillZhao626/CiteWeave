@@ -1,15 +1,18 @@
 param([ValidateSet('Up','Stop','Status','Verify','Plan')][string]$Action='Up', [switch]$Setup, [switch]$InstallOnly,
       [ValidatePattern('^[a-z0-9][a-z0-9_-]{0,40}$')][string]$ProjectName='citeweave-m0',
-      [switch]$ReaderCpu, [string]$ModelCache, [switch]$MeetingDesk, [switch]$LinkedSources)
+      [switch]$ReaderCpu, [string]$ModelCache, [switch]$MeetingDesk, [switch]$LinkedSources, [switch]$CompactReader,
+      [switch]$ReplyToAnswer, [switch]$CheckConditions, [switch]$ReviewEvidence, [switch]$CompareAuthors)
 $ErrorActionPreference='Stop'
 $cwRoot = Split-Path -Parent $PSScriptRoot
 if ($InstallOnly -and -not $Setup) { throw 'InstallOnly requires Setup.' }
+if ($CompactReader -and -not $ReaderCpu) { throw 'CompactReader requires ReaderCpu.' }
 if ($ModelCache -and -not $ReaderCpu) { throw 'ModelCache applies to ReaderCpu only.' }
 $cwAssetArgs = @('scripts/reader_assets.py')
 $cwGatewayArgs = @('-u',('"'+(Join-Path $cwRoot 'scripts/model_gateway.py')+'"'))
 $cwExpected = 'ready'
 if ($ReaderCpu) {
     $cwGatewayArgs += '--reader-cpu'
+    if ($CompactReader) { $cwGatewayArgs += '--reader-compact' }
     $cwExpected = 'reader_ready'
     if ($ModelCache) {
         $cwCache = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ModelCache)
@@ -34,16 +37,37 @@ if ($Action -eq 'Plan') {
 $cwPython = Join-Path $cwRoot '.venv/Scripts/python.exe'
 $cwCompose = @('compose','-p',$ProjectName,'--env-file','.env','-f','deploy/compose.m0.yml','-f','deploy/compose.m1.yml')
 if ($ReaderCpu) { $cwCompose += @('-f','deploy/compose.reader.yml') }
+if ($CompareAuthors) {
+    $MeetingDesk = $true
+    $LinkedSources = $true
+}
 if ($MeetingDesk) { $cwCompose += @('-f','deploy/compose.meetings.yml') }
-if ($LinkedSources) { $cwCompose += @('-f','deploy/compose.linked-sources.yml') }
+if ($ReviewEvidence) {
+    $ReplyToAnswer = $true
+    $CheckConditions = $true
+}
+if ($LinkedSources -or $ReplyToAnswer -or $CheckConditions) { $cwCompose += @('-f','deploy/compose.linked-sources.yml') }
+if ($CompareAuthors) { $cwCompose += @('-f','deploy/compose.reading-authors.yml') }
+if ($ReplyToAnswer) { $cwCompose += @('-f','deploy/compose.reading-replies.yml') }
+if ($CheckConditions) { $cwCompose += @('-f','deploy/compose.reading-conditions.yml') }
+if ($ReviewEvidence) { $cwCompose += @('-f','deploy/compose.reading-roles.yml') }
 function Get-CwGateway {
     try {
         return (Invoke-RestMethod 'http://127.0.0.1:18081/health' -TimeoutSec 2 -MaximumRedirection 0)
     } catch { return $null }
 }
+function Test-CwGatewayProfile($Response) {
+    return ($null -ne $Response -and $Response.status -eq $cwExpected -and
+        (-not $ReaderCpu -or [bool]$Response.compact -eq [bool]$CompactReader))
+}
+function Confirm-CwReaderRuntime {
+    if ($CompactReader) {
+        Invoke-Cw '.runtime/ml/Scripts/python.exe' @('-I','scripts/reader_encoder.py')
+    }
+}
 if (($Action -eq 'Up' -and -not $InstallOnly) -or $Action -eq 'Stop') {
     $cwPresent = Get-CwGateway
-    if ($null -ne $cwPresent -and $cwPresent.status -ne $cwExpected) {
+    if ($null -ne $cwPresent -and -not (Test-CwGatewayProfile $cwPresent)) {
         throw 'A different gateway mode is active. Finish its jobs and stop that mode before switching.'
     }
     if ($Action -eq 'Stop' -and ($cwPresent.queue.active -or $cwPresent.queue.queued)) {
@@ -66,6 +90,9 @@ if ($Setup) {
         if ($cwTorchLock[0] -ne 'torch==2.13.0+cu126') { throw 'Review the CPU wheel against requirements-models.lock.' }
         $cwTorch = & '.runtime/ml/Scripts/python.exe' -I -c "import importlib.metadata as m; print(next((d.version for d in m.distributions() if d.name=='torch'),'missing'))"
         if ($LASTEXITCODE -ne 0) { throw 'Could not check existing ML environment.' }
+        if ($CompactReader -and $cwTorch -eq '2.13.0+cu126') {
+            throw 'Keep this CUDA wheel. Omit -CompactReader or use a separate CPU-only installation.'
+        }
         $cwReuseTorch = $cwTorch -in @('2.13.0+cu126','2.13.0+cpu')
         $cwWheel = 'cpu'
         $cwTorchLock = @('torch==2.13.0+cpu --hash=sha256:a8b450c1e58e5800e5b4691dac412f8d2d65a1dc3298166f91596603a3531e6f')
@@ -79,6 +106,7 @@ if ($Setup) {
     }
     Invoke-Cw (Join-Path $cwRoot '.venv/Scripts/uv.exe') @('pip','check','--python','.runtime/ml/Scripts/python.exe')
     if ($ReaderCpu) {
+        Confirm-CwReaderRuntime
         Invoke-Cw '.runtime/ml/Scripts/python.exe' ($cwAssetArgs + @('--download'))
     } else {
         Invoke-Cw '.runtime/ml/Scripts/python.exe' @('experiments/model_download.py')
@@ -91,6 +119,7 @@ if (-not (Test-Path -LiteralPath $cwPython)) { throw 'Run .\scripts\m1.ps1 -Setu
 if ($Action -eq 'Verify') {
     if ($ReaderCpu) {
         Invoke-Cw (Join-Path $cwRoot '.venv/Scripts/uv.exe') @('pip','check','--python','.runtime/ml/Scripts/python.exe')
+        Confirm-CwReaderRuntime
         Invoke-Cw '.runtime/ml/Scripts/python.exe' $cwAssetArgs
         Write-Output 'Local reader dependencies and pinned files verified. Services were not started.'
     } else {
@@ -111,6 +140,7 @@ if ($Action -eq 'Stop') {
     $cwOwned = @($cwProcesses | Where-Object {
         (([string]$_.CommandLine).Replace('\','/') -match $cwExactScript) -and
         (($_.CommandLine -match '\s--reader-cpu(\s|$)') -eq [bool]$ReaderCpu) -and
+        (($_.CommandLine -match '\s--reader-compact(\s|$)') -eq [bool]$CompactReader) -and
         ($_.CommandLine -notmatch '\s--port(=|\s)')
     })
     foreach ($cwProcess in $cwOwned | Sort-Object ProcessId -Unique) {
@@ -120,6 +150,7 @@ if ($Action -eq 'Stop') {
     }
     exit
 }
+if (-not $Setup) { Confirm-CwReaderRuntime }
 Invoke-Cw $cwPython @('experiments/bootstrap.py')
 Invoke-Cw 'docker' @('info','--format','{{.ServerVersion}}')
 Invoke-Cw $cwPython @('scripts/prepare_web.py')
@@ -129,8 +160,8 @@ try {
     Invoke-Cw 'node' @('node_modules/vite/bin/vite.js','build')
 } finally { Pop-Location }
 $cwHealth = Get-CwGateway
-if ($cwHealth -and $cwHealth.status -ne $cwExpected) { throw 'Wrong gateway profile on port 18081.' }
-$cwModelHealthy = $cwHealth.status -eq $cwExpected
+if ($cwHealth -and -not (Test-CwGatewayProfile $cwHealth)) { throw 'Wrong gateway profile on port 18081.' }
+$cwModelHealthy = Test-CwGatewayProfile $cwHealth
 if (-not $cwModelHealthy) {
     New-Item -ItemType Directory -Force -Path '.runtime/logs','.runtime/faults','.runtime/blobs' | Out-Null
     $cwChild = Start-Process -FilePath (Join-Path $cwRoot '.runtime/ml/Scripts/python.exe') -ArgumentList $cwGatewayArgs -WorkingDirectory $cwRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput '.runtime/logs/model.out.log' -RedirectStandardError '.runtime/logs/model.err.log'
@@ -138,7 +169,7 @@ if (-not $cwModelHealthy) {
     $cwDeadline = (Get-Date).AddSeconds(180)
     while ((Get-Date) -lt $cwDeadline -and -not $cwModelHealthy) {
         if ($cwChild.HasExited) { throw 'Model gateway exited; see .runtime/logs/model.err.log' }
-        $cwModelHealthy = (Get-CwGateway).status -eq $cwExpected
+        $cwModelHealthy = Test-CwGatewayProfile (Get-CwGateway)
         if (-not $cwModelHealthy) { Start-Sleep -Milliseconds 500 }
     }
     if (-not $cwModelHealthy) { throw 'Model startup deadline exceeded; inspect local log before retrying.' }

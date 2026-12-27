@@ -302,8 +302,8 @@ it("keeps the reader available while the CPU profile hides generation", async ()
   expect(calls.post).not.toHaveBeenCalled();
 });
 
-function packet() {
-  const fresh = [1, 2, 3, 4].map((n) => ({
+function packet(count = 4) {
+  const fresh = [1, 2, 3, 4].slice(0, count).map((n) => ({
     file: new File([String(n)], "draft " + n + ".docx"),
     sha: String(n).repeat(64),
   }));
@@ -498,4 +498,31 @@ it("leaves a newer different file and the original failure alone", async () => {
   expect(screen.queryByText("开始对读")).toBeNull();
   expect(screen.queryByRole("button", { name: /重新处理/ })).toBeNull();
   expect(calls.post).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the three-author collection distinct and waits for an explicit submit", async () => {
+  const fresh = packet(3);
+  calls.docs.mockResolvedValue(fresh);
+  home();
+  await click(/试读三份署名提案/);
+  await screen.findByText("draft 3.docx");
+  expect(calls.preview.mock.calls[0][1]).toBe("forum");
+  expect(calls.post).not.toHaveBeenCalled();
+  expect(screen.getByText("这几家分别提了什么建议？")).toBeTruthy();
+  await click("确认使用示例库");
+  await click("开始对读");
+  await screen.findByText("/kb/dedicated?ask=read");
+  const state = JSON.parse(screen.getByText(/exampleIds/).textContent!);
+  expect(firstPair(state, "dedicated")?.ids).toEqual(["p0", "p1", "p2"]);
+  expect(state.exampleSet).toBe("forum");
+  for (const exampleSet of ["library", "project", "constructor", "__proto__"]) {
+    expect(firstPair({ ...state, exampleSet }, "dedicated")).toBeNull();
+  }
+  expect(calls.post).toHaveBeenCalledTimes(1);
+  const [url, opt] = calls.post.mock.calls[0];
+  expect(url).toBe("/v1/knowledge-bases");
+  expect(opt.body.name).toBe("夜读提案 · 试读");
+  expect(JSON.stringify(opt.params.header)).toContain(
+    "reading-original-forum-1",
+  );
 });

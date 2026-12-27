@@ -1,11 +1,59 @@
 import { api, unwrap } from "../api";
 
-export const exampleQuestion = "这次跟上次比，主要改了什么？";
+import type { paths } from "../generated/api";
 
-export type ExampleSet = "library" | "project";
-export const projectQuestion = "这次会议主要定了什么？还有什么没定？";
-export const setSize = (collection: ExampleSet) =>
-  collection === "project" ? 4 : 2;
+type ExampleQuery = NonNullable<
+  paths["/v1/reading-examples"]["get"]["parameters"]["query"]
+>;
+export type ExampleSet = NonNullable<ExampleQuery["collection"]>;
+
+export const trials = {
+  library: {
+    size: 2,
+    name: "河岸书房 · 试读",
+    blurb: "两份虚构会议纪要，用于核对文档变化。",
+    key: "reading-original-examples-1",
+    title: "试读两次会议纪要",
+    intro: "预填问题 · 开始对读后可编辑",
+    question: "这次跟上次比，主要改了什么？",
+  },
+  project: {
+    size: 4,
+    name: "岛站通信 · 试读",
+    blurb: "虚构的试点会议报告和两份署名提案。",
+    key: "reading-original-project-1",
+    title: "试读会议报告与提案",
+    intro: "下一步核对分组，先选第 18 次报告 · 问题可编辑",
+    question: "这次会议主要定了什么？还有什么没定？",
+  },
+  forum: {
+    size: 3,
+    name: "夜读提案 · 试读",
+    blurb: "三份虚构的社区提案，用于比较各方建议。",
+    key: "reading-original-forum-1",
+    title: "试读三份署名提案",
+    intro: "开始对读后，先按原文核对三家署名 · 问题可编辑",
+    question: "这几家分别提了什么建议？",
+  },
+} as const satisfies Record<
+  ExampleSet,
+  {
+    size: number;
+    name: string;
+    blurb: string;
+    key: string;
+    title: string;
+    intro: string;
+    question: string;
+  }
+>;
+
+function isExampleSet(value: unknown): value is ExampleSet {
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(trials, value)
+  );
+}
 
 // Carry version identities, never an answer or assumed source roles. Resolve
 // current READY status in the reader before allowing these selections.
@@ -20,10 +68,10 @@ export function firstPair(state: unknown, kb: string) {
     return null;
   const ids = state.exampleIds;
   const collection = "exampleSet" in state ? state.exampleSet : "library";
-  if (collection !== "library" && collection !== "project") return null;
+  if (!isExampleSet(collection)) return null;
   if (
     !Array.isArray(ids) ||
-    ids.length !== setSize(collection) ||
+    ids.length !== trials[collection].size ||
     new Set(ids).size !== ids.length ||
     !ids.every((id): id is string => typeof id === "string" && !!id)
   )
@@ -42,7 +90,7 @@ export async function exampleFiles(
     }),
   );
   if (
-    data.length !== setSize(collection) ||
+    data.length !== trials[collection].size ||
     new Set(data.map((d) => d.source_sha256)).size !== data.length ||
     new Set(data.map((d) => d.filename)).size !== data.length
   )

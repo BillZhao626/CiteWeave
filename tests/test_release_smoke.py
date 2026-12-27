@@ -100,7 +100,10 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
     for service in profile["services"].values():
         service["environment"]["CW_READER_ONLY"] = "true"
     profile["services"]["api"]["environment"].update(
-        CW_READING_PROCEEDINGS_ENABLED="true", CW_READING_PROPOSALS_ENABLED="true"
+        CW_READING_PROCEEDINGS_ENABLED="true",
+        CW_READING_PROPOSALS_ENABLED="true",
+        CW_READING_PROPOSAL_HEADINGS_ENABLED="false",
+        CW_READING_PROPOSAL_SCOPE_ENABLED="false",
     )
     smoke.ensure_reader_profile(original, profile)
     with pytest.raises(RuntimeError, match="unexpected reader"):
@@ -111,6 +114,37 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
     smoke.ensure_reader_profile(original, linked, linked=True)
     with pytest.raises(RuntimeError, match="unexpected reader"):
         smoke.ensure_reader_profile(original, linked)
+    replies = json.loads(json.dumps(linked))
+    replies["services"]["api"]["environment"]["CW_READING_EXPLICIT_REPLIES_ENABLED"] = "true"
+    smoke.ensure_reader_profile(original, replies, linked=True, replies=True)
+    with pytest.raises(RuntimeError, match="require linked"):
+        smoke.ensure_reader_profile(original, replies, replies=True)
+    with pytest.raises(RuntimeError, match="unexpected reader"):
+        smoke.ensure_reader_profile(original, replies, linked=True)
+    for original_linked, reply in ((linked, False), (replies, True)):
+        checked = json.loads(json.dumps(original_linked))
+        checked["services"]["api"]["environment"]["CW_READING_CONDITION_CHECKS_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, checked, linked=True, replies=reply, conditions=True)
+        with pytest.raises(RuntimeError, match="require linked"):
+            smoke.ensure_reader_profile(original, checked, conditions=True)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, checked, linked=True, replies=reply)
+    review = json.loads(json.dumps(checked))
+    review["services"]["api"]["environment"]["CW_READING_EVIDENCE_ROLES_ENABLED"] = "true"
+    smoke.ensure_reader_profile(original, review, linked=True, replies=True, conditions=True, roles=True)
+    with pytest.raises(RuntimeError, match="requires explicit"):
+        smoke.ensure_reader_profile(original, review, linked=True, conditions=True, roles=True)
+    with pytest.raises(RuntimeError, match="unexpected reader"):
+        smoke.ensure_reader_profile(original, review, linked=True, replies=True, conditions=True)
+    for current, evidence in ((linked, False), (review, True)):
+        author = json.loads(json.dumps(current))
+        author["services"]["api"]["environment"]["CW_READING_PROPOSAL_SCOPE_ENABLED"] = "true"
+        options = {"replies": evidence, "conditions": evidence, "roles": evidence}
+        smoke.ensure_reader_profile(original, author, linked=True, authors=True, **options)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, author, linked=True, **options)
+        with pytest.raises(RuntimeError, match="requires linked"):
+            smoke.ensure_reader_profile(original, author, authors=True, **options)
     linked["services"]["m1-worker"]["environment"][flag] = "true"
     with pytest.raises(RuntimeError, match="unexpected reader"):
         smoke.ensure_reader_profile(original, linked, linked=True)

@@ -351,7 +351,7 @@
 .home-options > .home-samples {
   display: grid;
   gap: 12px;
-  grid-template-rows: auto auto;
+  grid-template-rows: auto auto auto;
   min-width: 0;
 }
 .home-samples button {
@@ -362,7 +362,7 @@
   border-radius: 16px;
   border: 1px solid var(--cw-border);
   background: var(--cw-surface);
-  padding: 16px 20px;
+  padding: 13px 18px;
   color: var(--cw-text);
   text-align: left;
 }

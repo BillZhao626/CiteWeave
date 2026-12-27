@@ -23,6 +23,11 @@ def plain(rows, **extra):
     )
 
 
+def test_authored_advice_without_an_identified_proposal_is_not_an_issuer_registry():
+    assert not inspect_header(plain(["标题：活动执行建议", BYLINE, "建议：周末送达。"]))
+    assert inspect_header(plain(["标题：活动执行提案", BYLINE, "建议：周末送达。"]))
+
+
 def test_reading_only_title_proof_binds_the_opening_and_version():
     a = plain([MEETING, "会议决定：上报时间为每周一。"])
     b = plain([TITLE, BYLINE, "提案：使用可回收包装。"])

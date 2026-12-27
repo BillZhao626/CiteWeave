@@ -218,7 +218,7 @@ def derive(b: Reading, excerpts: tuple[Excerpt, ...], query: ScheduleQuery) -> S
         or b.focus.terms != (query.weekday,)
         or b.focus.purpose != "find"
         or b.focus.turn_id != (query.inherited_from or b.id)
-        or (query.inherited_from and query.inherited_from != b.request.expected_head)
+        or (query.inherited_from and query.inherited_from != b.request.context_id)
         or parse(task, query.inherited_from, query) != query
     ):
         raise ValueError("reading_schedule_query_invalid")

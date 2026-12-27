@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Mapping
 from uuid import UUID
 
 from .amounts import matching_ranges
@@ -280,6 +281,8 @@ def highlights(
     excerpts: tuple[Excerpt, ...] = (),
     *,
     eligible_clauses: frozenset[tuple[UUID, tuple[int, ...]]] = frozenset(),
+    condition_aliases: Mapping[str, tuple[str, ...]] | None = None,
+    prior: Reading | None = None,
 ) -> Reading:
     if b.focus.amount_terms:
         return _amount_claims(b, excerpts)
@@ -306,7 +309,7 @@ def highlights(
                     )
             return b.model_copy(update={"claims": tuple(literal), "compared": compared})
         return _extracted(b)
-    if b.focus.purpose == "compare" and len(b.documents) == 2 and not b.focus.category:
+    if b.focus.needs_parallel_topics(len(b.documents)):
         shared = parallel(*b.documents)
         if shared:
             axis, left, right = shared
@@ -378,7 +381,17 @@ def highlights(
             target = unresolved if p.category == "open" and not b.focus.refinements else claims
             target.append(_claim(b, d, p))
     changes: dict[str, object] = {"claims": tuple(claims + unresolved)}
-    if tailored := _bounded(b, excerpts, claims + unresolved, eligible_clauses):
+    tailored = _bounded(b, excerpts, claims + unresolved, eligible_clauses)
+    if condition_aliases is not None:
+        from .conditions import assess, linked
+
+        candidate = b.model_copy(update=changes)
+        if (check := assess(candidate, excerpts, condition_aliases)) and linked(prior, candidate):
+            # Preserve the verified rendition when both proofs agree.
+            if tailored and check.outcome not in {"unit", "unresolved"}:
+                return tailored
+            return candidate.model_copy(update={"condition_check": check})
+    elif tailored:
         return tailored
     if any(d.chapters for d in b.documents) and all(d.points for d in b.documents):
         changes["guidance"] = (

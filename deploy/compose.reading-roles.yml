@@ -1,0 +1,5 @@
+# Enable only on the reader API, with explicit replies and condition checks.
+services:
+  api:
+    environment:
+      CW_READING_EVIDENCE_ROLES_ENABLED: "true"

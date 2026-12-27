@@ -143,7 +143,56 @@ _PROJECT = (
     ),
 )
 
-ExampleSet = Literal["library", "project"]
+_FORUM = (
+    (
+        "标题：社区夜间阅览室预约方案建议书",
+        "提交方：北厅读书会",
+        [
+            (
+                "小规模试用",
+                [
+                    "建议 1：为保护读者隐私，预约时仅登记随机编号，离场后在当晚删除对应记录。",
+                    "建议 2：试用阶段预算控制在每月 3800 元以内，先不购置新闸机。",
+                    "观察 1：上月访客抱怨临时延长开放时间会有额外费用。",
+                    "待定：周末是否开放仍需投票。",
+                ],
+            )
+        ],
+    ),
+    (
+        "标题：关于夜读空间的值守提案",
+        "提交方：南区社区书屋",
+        [
+            (
+                "预约与值守",
+                [
+                    "提案 1：前两周采用现场取号，不保留姓名，避免产生隐私风险。",
+                    "提案 2：新增照明的费用按实际开放天数结算，每天不得超过 45 元。",
+                    "观察：预算申请尚未通过。",
+                    "待讨论：临时缺岗时由谁补班。",
+                ],
+            )
+        ],
+    ),
+    (
+        "标题：夜间开放的联合运营提案",
+        "提交方：钟楼志愿服务社",
+        [
+            (
+                "试运营安排",
+                [
+                    "建议 1：将首季度预算上限设为 12000 元，优先支付值守补贴。",
+                    "建议 2：清洁费用由运营方按月垫付，季度末核销。",
+                    "观察：已有读者询问该如何保障借阅隐私。",
+                    "会议决定：本段转引的是另一次会议的场地安排，不能视为本提案已通过。",
+                ],
+            )
+        ],
+    ),
+)
+
+ExampleSet = Literal["library", "project", "forum"]
+_COLLECTIONS = {"library": _RECORDS, "project": _PROJECT, "forum": _FORUM}
 
 
 def _doc(title: str, intro: str, sections: list[tuple[str, list[str]]]) -> bytes:
@@ -207,10 +256,10 @@ def _doc(title: str, intro: str, sections: list[tuple[str, list[str]]]) -> bytes
     return stream.getvalue()
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=len(_COLLECTIONS))
 def originals(collection: ExampleSet = "library") -> tuple[ReadingExample, ...]:
     docs = []
-    for title, intro, sections in _PROJECT if collection == "project" else _RECORDS:
+    for title, intro, sections in _COLLECTIONS[collection]:
         data = _doc(title, intro, sections)
         docs.append(
             ReadingExample(

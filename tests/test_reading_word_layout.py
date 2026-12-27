@@ -137,3 +137,36 @@ def test_prepare_rejects_implicit_duplicate_and_over_limit():
     for ids in [(), (one, one), tuple(uuid4() for _ in range(9))]:
         with pytest.raises(ValueError, match="selection"):
             layout.prepare(uuid4(), ids)
+
+
+def test_outline_is_optional_bounded_metadata_bound_to_this_original():
+    b, doc, blocks = fixture()
+    blob = json.dumps(blocks).encode()
+    v1 = layout._encode(b, doc, "nodes")
+    assert b"word-layout-v1" in v1 and b'"outline"' not in v1
+    shape = layout.WordOutline(
+        source_sha256=b.source.source_sha256,
+        styles_sha256="f" * 64,
+        main_part="word/document.xml",
+        levels="200|",
+    )
+    rich = replace(doc, word_outline=shape)
+    raw = layout._encode(b, rich, "nodes")
+    assert b"word-layout-v2" in raw and not any(k["text"].encode() in raw for k in blocks)
+    assert layout._decode(b, blob, raw, "nodes", with_markers=True) == rich
+    assert layout._decode(b, blob, raw, "nodes", with_markers=False).word_outline is None
+    invalid = json.loads(raw)
+    invalid["outline"]["source_sha256"] = "9" * 64
+    for altered in (
+        json.dumps(invalid).encode(),
+        raw.replace(b"200|", b"299K"),
+        raw.replace(b"word-layout-v2", b"word-layout-v1"),
+        v1.replace(b"word-layout-v1", b"word-layout-v2"),
+    ):
+        with pytest.raises(ValueError):
+            layout._decode(b, blob, altered, "nodes", with_markers=True)
+    size = 60000
+    cache = sources.ProjectionCache(capacity=size)
+    cache.put("short", rich)
+    cache.put("large", replace(rich, word_outline=shape.model_copy(update={"levels": "0" * size})))
+    assert cache.get("short") == rich and cache.get("large") is None

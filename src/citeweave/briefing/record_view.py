@@ -191,3 +191,20 @@ def record_claims(b: Reading, excerpts: tuple[Excerpt, ...]) -> tuple[ReadClaim,
             )
         )
     return tuple(output)
+
+
+def scope_notice(b: Reading) -> str | None:
+    """No result is a user-visible outcome. A scope lead remains a lead."""
+    f = b.focus
+    if (
+        f.target != "proceedings"
+        or b.claims
+        or b.record_digest
+        or not f.refinements
+        or f.origin != "continued"
+        or {p.record_role for d in b.documents for p in d.points} != {"范围说明"}
+    ):
+        return None
+    prompt = "、".join(t for t in f.refinements if t in b.request.question)
+    subject = f"关于“{prompt}”，" if prompt else ""
+    return f"{subject}本轮只找到说明讨论范围的段落，缺少直接结论。不能据此确认先前的条件在这里也适用。"

@@ -1,0 +1,90 @@
+.rd-condition {
+  --tone: var(--cw-accent);
+  background: var(--cw-surface);
+  border: 1px solid var(--cw-border);
+  border-left: 3px solid var(--tone);
+  border-radius: 4px 10px 10px 4px;
+  margin: 12px 0 18px;
+  padding: 14px 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rd-condition:not([data-state="inside"]) {
+  --tone: var(--cw-warning);
+}
+.rd-condition > header,
+.rd-condition header strong,
+.rd-condition-ref,
+.rd-condition-ref b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.rd-condition > header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.rd-condition header strong {
+  font-size: 15px;
+  color: var(--tone);
+}
+.rd-condition .rd-condition-ref {
+  color: var(--cw-muted);
+  background: none;
+  text-align: left;
+  font-size: 12px;
+  padding: 2px 0;
+  cursor: pointer;
+  gap: 10px;
+}
+.rd-condition-ref b {
+  font-size: 12px;
+  font-weight: 600;
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: var(--cw-soft);
+  color: var(--cw-accent);
+}
+.rd-condition .rd-condition-ref:hover {
+  text-decoration: underline;
+  color: var(--cw-accent);
+}
+.rd-condition > p {
+  margin: 9px 0 12px;
+  font-size: 15px;
+  line-height: 1.65;
+  font-weight: 500;
+}
+.rd-condition dl {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--cw-border);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.rd-condition dl > div {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: 12px;
+}
+.rd-condition dt {
+  color: var(--cw-muted);
+}
+.rd-condition dd {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .rd-condition {
+    padding: 12px;
+  }
+  .rd-condition dl > div {
+    gap: 3px;
+    grid-template-columns: 1fr;
+  }
+  .rd-condition .rd-condition-ref {
+    max-width: 100%;
+  }
+}

@@ -146,13 +146,66 @@ class Selection:
     excluded: Unit | None = None
 
 
-def topic_labels(text: str) -> tuple[str, ...]:
+def _compound_match(body: str, term: str) -> bool:
+    """Distinguish part of one Chinese compound from an accidental join.
+
+    Accept a literal inside one token or an entire contiguous token sequence.
+    Only the small set of selected, authored lines needs this check. It does
+    not change retrieval, source positions or the ordering of candidates.
+    """
+    from citeweave.retrieval import tokenize
+
+    for run in re.findall(r"[\u3400-\u9fff]+", body):
+        if term not in run:
+            continue
+        if term == run:
+            return True
+        words = tokenize(run)
+        if any(term in word for word in words):
+            return True
+        if "".join(words) != run:
+            continue
+        boundaries = {0}
+        end = 0
+        for word in words:
+            end += len(word)
+            boundaries.add(end)
+        if any(m.start() in boundaries and m.end() in boundaries for m in re.finditer(re.escape(term), run)):
+            return True
+    return False
+
+
+def topic_labels(text: str, *, check_compounds: bool = False) -> tuple[str, ...]:
     acronyms = [
         x for x in _ID.findall(text) if x not in _EXCLUDE_IDS and not re.fullmatch(r"(?:BGs?|[A-Z]\d{5,})", x)
     ]
     nums = [re.sub(r"\s+", " ", m[0]) for m in _NUM.finditer(text)]
-    concepts = [k for k, expr in _CONCEPTS if expr.search(text)]
+    if check_compounds:
+        concepts = [
+            k
+            for k, expr in _CONCEPTS
+            if any(m[0].isascii() or _compound_match(text, m[0]) for m in expr.finditer(text))
+        ]
+    else:
+        concepts = [k for k, expr in _CONCEPTS if expr.search(text)]
     return tuple(dict.fromkeys([*acronyms[:3], *concepts[:3], *nums[:2]]))[:6]
+
+
+def labelled_statement(i: Item) -> bool:
+    """A whole, explicitly typed line that fits the size of a short reading aid."""
+    text = i.body.text.strip()
+    if (
+        not i.signal
+        or i.details
+        or "清单未完整解析" in i.qualifiers
+        or len(text) > 240
+        or "\n" in text
+        or not re.search(r"[。！？.?!]$", text)
+        or text.endswith(("...", "…."))
+    ):
+        return False
+    marker = _MARK.match(text)
+    return bool(marker and marker.lastgroup == i.kind and text[marker.end() :].strip())
 
 
 def _status(text: str) -> tuple[str, ...]:

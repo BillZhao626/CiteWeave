@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
+  Columns3,
   FolderOpen,
   Network,
   RadioTower,
@@ -18,7 +19,7 @@ import { listKBs, message } from "./api";
 import { useRuntimeCapabilities } from "./readerMode";
 import { newLibrary } from "./reader/library";
 import { latestReading, recentInLibrary, recentKey } from "./reader/service";
-import { exampleQuestion, type ExampleSet } from "./reader/examples";
+import { trials, type ExampleSet } from "./reader/examples";
 import "./reader/start.css";
 
 const Trial = lazy(() => import("./reader/trial"));
@@ -221,6 +222,19 @@ export function ResearchHome() {
             </button>
             <button
               disabled={create.isPending}
+              onClick={() => setPreview("forum")}
+            >
+              <span className="home-sample-mark" aria-hidden="true">
+                <Columns3 size={21} />
+              </span>
+              <span>
+                <small>社区夜读 · 虚构示例</small>
+                <strong>试读三份署名提案</strong>
+              </span>
+              <ArrowRight size={17} />
+            </button>
+            <button
+              disabled={create.isPending}
               onClick={() => setPreview("library")}
             >
               <span className="home-sample-mark" aria-hidden="true">
@@ -244,7 +258,7 @@ export function ResearchHome() {
               <i>B</i>
             </span>
             <span className="home-trial-label">河岸书房 · 虚构示例</span>
-            <strong>{exampleQuestion}</strong>
+            <strong>{trials.library.question}</strong>
             <span className="home-try">
               试读两份会议纪要 <ArrowRight size={16} />
             </span>

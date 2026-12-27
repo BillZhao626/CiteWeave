@@ -15,7 +15,7 @@ from hashlib import sha256
 from typing import Literal, NamedTuple
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -36,6 +36,7 @@ from .sources import (
     bindings,
     project,
 )
+from .word_scope import WordOutline
 
 _LOG = logging.getLogger(__name__)
 _LIMIT = 4 * 1024 * 1024
@@ -58,11 +59,18 @@ class Layout(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     # Invalidate if Word parsing, numbering, native eligibility or table semantics change.
-    revision: Literal["word-layout-v1"]
+    revision: Literal["word-layout-v1", "word-layout-v2"]
+    outline: WordOutline | None = None
     stamp: str
     nodes: str
     gaps: int = Field(ge=0)
     places: tuple[Place, ...] = Field(min_length=1, max_length=_MAX_BLOCKS)
+
+    @model_validator(mode="after")
+    def consistent_revision(self):
+        if (self.revision == "word-layout-v2") != (self.outline is not None):
+            raise ValueError("reading_layout_revision")
+        return self
 
 
 def _signature(db: Session, b: Binding) -> str:
@@ -80,7 +88,8 @@ def _signature(db: Session, b: Binding) -> str:
 
 def _encode(b: Binding, doc: Document, nodes: str) -> bytes:
     layout = Layout(
-        revision="word-layout-v1",
+        revision="word-layout-v2" if doc.word_outline is not None else "word-layout-v1",
+        outline=doc.word_outline,
         stamp=b.stamp,
         nodes=nodes,
         gaps=doc.source.gaps,
@@ -100,7 +109,7 @@ def _encode(b: Binding, doc: Document, nodes: str) -> bytes:
             for u in doc.units
         ),
     )
-    raw = layout.model_dump_json().encode()
+    raw = layout.model_dump_json(exclude={"outline"} if layout.outline is None else None).encode()
     if len(raw) > _LIMIT:
         raise ValueError("reading_layout_too_large")
     return raw
@@ -132,7 +141,9 @@ def _decode(b: Binding, blob: bytes, raw: bytes, nodes: str, *, with_markers: bo
                 marker=p.marker if with_markers else None,
             )
         )
-    return _document(b, units, layout.gaps)
+    if layout.outline and layout.outline.source_sha256 != b.source.source_sha256:
+        raise ValueError("reading_layout_outline_changed")
+    return _document(b, units, layout.gaps, layout.outline if with_markers else None)
 
 
 def _store() -> LocalBlobStore:

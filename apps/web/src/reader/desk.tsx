@@ -53,6 +53,16 @@ import {
 } from "./reading-headings";
 import { firstPair, trials } from "./examples";
 import { PastButton } from "./past-questions";
+import {
+  ChosenProposal,
+  ProposalQuestionButton,
+  reasonShortcut,
+} from "./proposal-picker";
+import {
+  allReasons,
+  stillBound,
+  type PendingQuestion,
+} from "./proposal-question";
 import { TopicButton } from "./topic-picker";
 import { Answer } from "./answer";
 import { Coverage } from "./coverage";
@@ -495,6 +505,8 @@ function Timeline({
 }
 
 function Composer({
+  picking,
+  prepared,
   reply,
   topicsEnabled,
   canExplain,
@@ -512,6 +524,17 @@ function Composer({
   disabled,
   open,
 }: {
+  picking?: {
+    head: string;
+    recover: boolean;
+    select: (pick: PendingQuestion) => void;
+  };
+  prepared?: {
+    pick: PendingQuestion;
+    cancel: () => void;
+    valid: boolean;
+    locked: boolean;
+  };
   reply?: { question: string; cancel: () => void };
   topicsEnabled: boolean;
   canExplain: boolean;
@@ -571,28 +594,7 @@ function Composer({
   const unresolved = choice?.state === "unclear";
   const prefix = "全部资料都看，";
   const why =
-    canExplain &&
-    result &&
-    !reply &&
-    !changed &&
-    (!result.reading.focus.target ||
-      result.reading.focus.target === "submissions") &&
-    result.reading.documents.length > 0 &&
-    result.reading.documents.every((d) => {
-      const proposals = d.points.filter((p) => p.category === "proposal");
-      return (
-        d.source.kind === "VENDOR_CONTRIBUTION" &&
-        d.source.publisher &&
-        proposals.length > 0 &&
-        proposals.every(
-          (p) =>
-            !p.proposal_heading &&
-            !p.local_heading &&
-            !p.marker &&
-            !p.qualifications.includes("清单未完整解析"),
-        )
-      );
-    })
+    canExplain && result && !reply && !changed && allReasons(result.reading)
       ? result.reading.documents.length === 1
         ? "他们为什么这样建议？"
         : "各家提出这些建议的理由是什么？"
@@ -607,13 +609,22 @@ function Composer({
     canCompareProposals(result.reading, scope, versions);
   return (
     <div className="rd-compose">
-      {!reply &&
+      {!prepared &&
+      (!reply || picking) &&
       !proposal &&
       !changed &&
       result &&
-      (browse || why || !!result.reading.suggestions.length) ? (
+      (picking || browse || why || !!result.reading.suggestions.length) ? (
         <div className="rd-follow" aria-label="追问建议">
-          {browse && (
+          {picking && (
+            <ProposalQuestionButton
+              key={turn + picking.head}
+              view={result}
+              versions={versions}
+              {...picking}
+            />
+          )}
+          {!reply && browse && (
             <TopicButton
               key={turn}
               b={result.reading}
@@ -621,23 +632,32 @@ function Composer({
               choose={choose}
             />
           )}
-          {(why
-            ? [why, ...result.reading.suggestions]
-            : result.reading.suggestions
-          ).map((q) => (
-            <button
-              key={q}
-              disabled={disabled || busy}
-              onClick={() => choose(q)}
-            >
-              <CornerDownRight size={13} />
-              {q}
-            </button>
-          ))}
+          {!reply &&
+            (why
+              ? [why, ...result.reading.suggestions]
+              : result.reading.suggestions
+            ).map((q) => (
+              <button
+                key={q}
+                disabled={disabled || busy}
+                onClick={() => choose(q)}
+              >
+                <CornerDownRight size={13} />
+                {q}
+              </button>
+            ))}
         </div>
       ) : null}
       <form onSubmit={ask} className="rd-write">
-        {reply && (
+        {prepared && (
+          <ChosenProposal
+            pick={prepared.pick}
+            cancel={prepared.cancel}
+            valid={prepared.valid}
+            disabled={prepared.locked || busy}
+          />
+        )}
+        {reply && !prepared && (
           <div
             className="rd-reply-strip"
             role="group"
@@ -721,49 +741,52 @@ function Composer({
             </div>
           </section>
         )}
-        {!proposal && !changed && (selected || activeGroup || unresolved) && (
-          <div className="rd-pick-trace">
-            {activeGroup && (
-              <span>本轮已读 {activeGroup} · 可继续追问这几家</span>
-            )}
-            {selected && (
-              <span>
-                继续只看 {selected} · {meta.get(only!) ?? "原文件"}
-              </span>
-            )}
-            {unresolved &&
-              scope.map((id, i) => {
-                const mark = String.fromCharCode(65 + i);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    title={meta.get(id)}
-                    disabled={disabled || busy}
-                    onClick={() =>
-                      choose(
-                        "只看 " +
-                          mark +
-                          "，" +
-                          text.replace(/^只看 [A-D]，|^全部资料都看，/u, ""),
-                      )
-                    }
-                  >
-                    只看 {mark}
-                  </button>
-                );
-              })}
-            <button
-              type="button"
-              disabled={disabled || busy || text.startsWith(prefix)}
-              onClick={() =>
-                choose(prefix + text.replace(/^只看 [A-D]，/u, ""))
-              }
-            >
-              {text.startsWith(prefix) ? "已填入全部范围" : "改问全部资料"}
-            </button>
-          </div>
-        )}
+        {!prepared &&
+          !proposal &&
+          !changed &&
+          (selected || activeGroup || unresolved) && (
+            <div className="rd-pick-trace">
+              {activeGroup && (
+                <span>本轮已读 {activeGroup} · 可继续追问这几家</span>
+              )}
+              {selected && (
+                <span>
+                  继续只看 {selected} · {meta.get(only!) ?? "原文件"}
+                </span>
+              )}
+              {unresolved &&
+                scope.map((id, i) => {
+                  const mark = String.fromCharCode(65 + i);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      title={meta.get(id)}
+                      disabled={disabled || busy}
+                      onClick={() =>
+                        choose(
+                          "只看 " +
+                            mark +
+                            "，" +
+                            text.replace(/^只看 [A-D]，|^全部资料都看，/u, ""),
+                        )
+                      }
+                    >
+                      只看 {mark}
+                    </button>
+                  );
+                })}
+              <button
+                type="button"
+                disabled={disabled || busy || text.startsWith(prefix)}
+                onClick={() =>
+                  choose(prefix + text.replace(/^只看 [A-D]，/u, ""))
+                }
+              >
+                {text.startsWith(prefix) ? "已填入全部范围" : "改问全部资料"}
+              </button>
+            </div>
+          )}
         <div className="rd-ask-line">
           <textarea
             ref={input}
@@ -771,6 +794,7 @@ function Composer({
             maxLength={1200}
             rows={2}
             value={text}
+            readOnly={!!prepared}
             disabled={disabled || busy}
             onChange={(e) => {
               dismiss("");
@@ -819,7 +843,7 @@ function Composer({
         <div className="rd-meta-line">
           <button
             type="button"
-            disabled={busy || !!reply}
+            disabled={busy || !!reply || !!prepared}
             className="rd-select"
             data-changed={changed}
             onClick={open}
@@ -839,7 +863,9 @@ function Composer({
           <span className="rd-current-files" aria-live="polite">
             {changed ? "已更改 · " : ""}
             {unresolved
-              ? "请指定阅读范围"
+              ? prepared
+                ? "将核对 " + prepared.pick.item.publisher + " 的建议"
+                : "请指定阅读范围"
               : scope.map((id) => meta.get(id) ?? "原版本").join(" · ")}
           </span>
           {selectedKb && scope.length && !busy && !disabled ? (
@@ -958,7 +984,8 @@ export default function Reader({
     order?: string[];
     trial?: boolean;
   } | null>(initial);
-  const [draft, edit] = useState(
+  const [pendingPick, prepare] = useState<PendingQuestion>();
+  const [typed, edit] = useState(
     initial ? trials[initial.collection].question : "",
   );
   const [visible, toggle] = useState(false);
@@ -984,6 +1011,7 @@ export default function Reader({
       : (result?.reading.request.version_ids ??
         (turn ? [] : versions.length === 1 ? [versions[0].id] : []));
   function jump(id: string) {
+    prepare(undefined);
     link(null);
     inspect(null);
     change(null);
@@ -1067,7 +1095,18 @@ export default function Reader({
         }) === headerIdentity(result.reading.request)));
   const replying =
     !!canReply && !!reply && reply.turn === turn && reply.head === latest?.id;
+  // A picked E-label belongs to this exact answer. Never copy it as loose
+  // text to a newer turn, another tab or a changed set of documents.
+  const pick =
+    pendingPick?.turn === turn &&
+    pendingPick.source.kb_id === kbId &&
+    pendingPick.head === latest?.id &&
+    (!stale || replying)
+      ? pendingPick
+      : undefined;
+  const draft = pick?.question ?? typed;
   const offer =
+    !pick &&
     result &&
     thread &&
     !blocked &&
@@ -1098,14 +1137,63 @@ export default function Reader({
       version_ids: chosen,
       thread_id: thread ?? null,
       expected_head: replying ? reply.head : (result?.reading.id ?? null),
-      ...(replying
+      ...(replying || (pick && pick.source.id !== turn)
         ? {
-            reply_to: turn,
+            reply_to: pick?.source.id ?? turn,
             header_checks: result?.reading.request.header_checks,
           }
         : {}),
     };
   };
+  const pickScope =
+    !!features.data?.reading_proposal_reasons &&
+    !!result &&
+    !!latest &&
+    (!stale || canReply) &&
+    !blocked &&
+    manual?.turn !== turn &&
+    !docs.isError &&
+    !trail.isError &&
+    !kept.error &&
+    scope.every((id) =>
+      versions.some((v) => v.id === id && v.status === "READY"),
+    ) &&
+    !(
+      result.reading.request.header_checks?.length &&
+      (forgotten ||
+        kept.loading ||
+        (!!remembered?.revision &&
+          (!remembered.checks ||
+            !matchesGroup(
+              remembered.checks,
+              result.reading.request.header_checks,
+            ))))
+    );
+  const picking =
+    pickScope && latest && !busy && !draft && !send.error
+      ? {
+          head: latest.id,
+          recover: allowReply,
+          select: (chosen: PendingQuestion) => {
+            if (
+              locked.current ||
+              typed ||
+              chosen.turn !== turn ||
+              chosen.head !== latest.id
+            )
+              return;
+            if (stale && !replying) link({ turn, head: latest.id });
+            prepare({ ...chosen, linkedHere: stale && !replying });
+            requestAnimationFrame(() => input.current?.focus());
+          },
+        }
+      : undefined;
+  const validPick =
+    !pick ||
+    (!!pickScope &&
+      !!result &&
+      (pick.source.id === latest?.id || allowReply) &&
+      stillBound(pick, result.reading, makeRequest(draft)));
   const ask = (value: string, consented?: string[]) => {
     if (
       locked.current ||
@@ -1116,7 +1204,8 @@ export default function Reader({
       (turn && !result)
     )
       return;
-    if (holdForCheck) return;
+    if (holdForCheck || !validPick || (pick && (value !== draft || consented)))
+      return;
     if (consented) {
       if (
         !offer ||
@@ -1155,7 +1244,7 @@ export default function Reader({
   const holdForCheck =
     problem instanceof UnverifiedReceipt ||
     (problem instanceof UnconfirmedReading && !problem.checked);
-  const carryDraft = stale && !!draft.trim() && !awaitingCheck;
+  const carryDraft = stale && !!typed.trim() && !awaitingCheck;
   const conflict = stale && problem?.message === "reading_stale_head";
   const available = scope.every((id) => versions.some((v) => v.id === id));
   const draftSources =
@@ -1206,7 +1295,7 @@ export default function Reader({
     <Library
       versions={inReadingOrder(versions, displayOrder)}
       scope={scope}
-      busy={busy || holdForCheck || replying}
+      busy={busy || holdForCheck || replying || !!pick}
       kbId={kbId}
       add={add}
       inspect={group}
@@ -1220,7 +1309,7 @@ export default function Reader({
           <GroupBar
             group={kept}
             tags={local ?? []}
-            disabled={busy || holdForCheck}
+            disabled={busy || holdForCheck || !!pick}
             available={!!restoreFiles.length}
             changed={(selected, revision) =>
               remember({
@@ -1338,8 +1427,12 @@ export default function Reader({
             <Answer
               key={turn}
               result={result}
+              askReason={
+                picking ? reasonShortcut(result, versions, picking) : undefined
+              }
               jump={jump}
               prompt={
+                pick ||
                 (stale && result.reading.focus.target !== "agenda") ||
                 blocked ||
                 awaitingCheck ||
@@ -1359,7 +1452,7 @@ export default function Reader({
                     }
               }
               follow={
-                stale || blocked || busy || awaitingCheck
+                pick || stale || blocked || busy || awaitingCheck
                   ? undefined
                   : (version, topic) => {
                       change({ turn, ids: [version] });
@@ -1394,6 +1487,7 @@ export default function Reader({
           )}
         </section>
         {!busy &&
+          !pick &&
           !stale &&
           !blocked &&
           !holdForCheck &&
@@ -1529,7 +1623,12 @@ export default function Reader({
                     ? "仍按原来的回答和提交位置核对。"
                     : "有更新，尚未核实是否为本次提问。"}
                 </span>
-                <strong>待核对 · {draft}</strong>
+                <strong>
+                  待核对 ·{" "}
+                  {problem instanceof UnconfirmedReading
+                    ? problem.attempt.body.question
+                    : problem.request.question}
+                </strong>
                 <span>{draftSources}</span>
               </div>
             ) : carryDraft ? (
@@ -1585,6 +1684,21 @@ export default function Reader({
           </div>
         ) : (
           <Composer
+            prepared={
+              pick
+                ? {
+                    pick,
+                    valid: validPick,
+                    locked: awaitingCheck,
+                    cancel: () => {
+                      if (pick.linkedHere) link(null);
+                      else input.current?.focus();
+                      prepare(undefined);
+                    },
+                  }
+                : undefined
+            }
+            picking={picking}
             reply={
               replying && result
                 ? {
@@ -1619,7 +1733,7 @@ export default function Reader({
             text={draft}
             edit={edit}
             input={input}
-            disabled={blocked || holdForCheck}
+            disabled={blocked || holdForCheck || !validPick}
             open={open}
           />
         )}

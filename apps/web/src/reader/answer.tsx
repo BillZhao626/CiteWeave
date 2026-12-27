@@ -70,7 +70,9 @@ function RowItem({
   location,
   anchor,
   extended,
+  askReason,
 }: {
+  askReason?: (label: string) => React.ReactNode;
   p: Point;
   claim?: Brief["claims"][number];
   show: Show;
@@ -114,6 +116,9 @@ function RowItem({
             }
           />
         )}
+        {(p.note || verbatim) &&
+          p.category === "proposal" &&
+          askReason?.(label)}
       </div>
       {p.qualifications.includes("清单未完整解析") && (
         <div className="rd-nuance">
@@ -251,7 +256,9 @@ function AnswerTable({
   result,
   show,
   extended,
+  askReason,
 }: {
+  askReason?: (label: string) => React.ReactNode;
   merged?: InlineClaims;
   result: Result;
   show: Show;
@@ -322,6 +329,7 @@ function AnswerTable({
                     </div>
                     {points.map((p, n) => (
                       <RowItem
+                        askReason={askReason}
                         key={n}
                         claim={merged?.get(p)}
                         p={p}
@@ -351,7 +359,9 @@ export function Answer({
   jump,
   follow,
   prompt,
+  askReason,
 }: {
+  askReason?: (label: string) => React.ReactNode;
   result: Result;
   jump: (id: string) => void;
   follow?: FollowChapter;
@@ -580,6 +590,7 @@ export function Answer({
         <RationaleView result={result} show={setTarget} />
       ) : submissions ? (
         <Submissions
+          askReason={askReason}
           result={result}
           show={setTarget}
           expanded={expanded}
@@ -811,6 +822,9 @@ export function Answer({
                         ? (location ? location + " · " : "原文 ") + lead
                         : (directLabels.length || c.labels.length) + " 处依据"}
                   </button>
+                  {directLabels.length === 1 &&
+                    (exact || c.quotes.includes(lead)) &&
+                    askReason?.(lead)}
                 </p>
               );
             })}
@@ -862,6 +876,7 @@ export function Answer({
         q.target !== "table" &&
         ((!submissions && !literal) || expanded) && (
           <AnswerTable
+            askReason={askReason}
             result={result}
             show={setTarget}
             extended={expanded}

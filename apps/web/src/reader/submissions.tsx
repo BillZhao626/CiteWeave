@@ -38,6 +38,7 @@ export function ProposalSection({
 }
 
 export function Submissions({
+  askReason,
   result,
   show,
   expanded,
@@ -47,6 +48,7 @@ export function Submissions({
   show: (t: Target) => void;
   expanded: boolean;
   inspect: (start: FindStart) => void;
+  askReason?: (label: string) => React.ReactNode;
 }) {
   const { reading: b, excerpts } = result;
   const text = new Map(excerpts.map((e) => [e.label, e.text]));
@@ -181,9 +183,10 @@ export function Submissions({
                     >
                       <p>
                         <strong>
-                          {b.revision === "signed-brief-2" && rows.length > 1 && (
-                            <span className="rd-signed-number">{i + 1}</span>
-                          )}
+                          {b.revision === "signed-brief-2" &&
+                            rows.length > 1 && (
+                              <span className="rd-signed-number">{i + 1}</span>
+                            )}
                           {actor}
                         </strong>
                         {note.length > 0 && (
@@ -219,6 +222,9 @@ export function Submissions({
                             {index.get(l)?.location.replace(/^正文 /, "")} · {l}
                           </button>
                         ))}
+                        {!!body[0] &&
+                          (!!note.length || !!lines.length) &&
+                          askReason?.(body[0])}
                         {(identityOnly || p?.proposal_heading) &&
                           facets.length > 0 && (
                             <button

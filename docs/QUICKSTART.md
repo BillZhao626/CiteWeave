@@ -11,7 +11,7 @@
 新工作目录可用下面的命令取回评审分支。若本机已有项目，请保留原工作树、分支、配置、数据库和原文，先确认正在评审的提交。升级前请阅读[迁移和历史兼容范围](ARCHITECTURE.md#本机导读的证据与历史)。
 
 ```powershell
-git clone --single-branch --branch codex/v03-evidence-roles-20261228 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-meeting-workspace-20261228 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 ```
 
@@ -89,6 +89,15 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 该选项包含上面的跟读能力，默认关闭。不需要为已有文件重复入库。[把核对文件的追问插在两次讨论之间](LOCAL_READER.md#核对文件身份后继续原来的追问)。停止可用 `-ReaderCpu -SourceRoles -Action Stop`。恢复原选项请保留当前版本程序，移除 `-SourceRoles` 并用原参数启动。打开旧答不依赖开关。[适用条件和回退](adr/0373-source-roles.md)
 
 ## 同时读提案和会议记录
+
+首次安装请先看 [Windows 环境、磁盘检查与缓存](#在-windows-上用-cpu-读自己的文件)。在新的项目目录、依赖准备好且没有旧实例占用服务时，可直接启用四份示例。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -TraceContributions -Action Plan
+.\scripts\m1.ps1 -ReaderCpu -TraceContributions -Setup
+```
+
+在首页选「一起读四份原稿」，按[四问试读](LOCAL_READER.md#用四问核对一次提议)检查从提案切到会议记录时会引用谁的原话。安装需要本机索引模型和基础服务，试读无需生成服务凭据。默认未开启本功能的工作台不显示该入口。
 
 已安装本机 CPU 版并停止原实例后，在仓库根目录执行下列命令。此前使用自选缓存、紧凑安装等选项时请同时保留。
 

@@ -34,6 +34,8 @@ import {
 import { api, unwrap } from "../api";
 import { useReaderDocs } from "./library";
 import { useRuntimeCapabilities } from "../readerMode";
+import { useFileCovers, type CoverShelf } from "./file-covers";
+import { CoverBar, ShelfItem, ShelfTitle } from "./cover-shelf";
 import { HeadingPicker } from "./heading-picker";
 import {
   useSavedGroup,
@@ -114,6 +116,7 @@ const tasks = [
 ];
 
 function Library({
+  shelf,
   versions,
   scope,
   onChange,
@@ -136,6 +139,7 @@ function Library({
   busy: boolean;
   kbId: string;
   add: () => void;
+  shelf: CoverShelf;
   inspect?: () => void;
   clearTags?: () => void;
   groupBar?: ReactNode;
@@ -158,7 +162,13 @@ function Library({
       scope.includes(id) ? scope.filter((v) => v !== id) : [...scope, id],
     );
   const filtered = versions.filter((v) =>
-    [v.filename, displayInfo(v)?.publisher, displayInfo(v)?.version_label]
+    [
+      v.filename,
+      displayInfo(v)?.publisher,
+      displayInfo(v)?.version_label,
+      shelf.current?.items.get(v.id)?.title.text,
+      shelf.current?.items.get(v.id)?.byline.text,
+    ]
       .join(" ")
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
@@ -226,7 +236,7 @@ function Library({
           ))}
         </div>
       )}
-      {versions.length > 5 && (
+      {versions.length > 4 && (
         <label className="rd-filter">
           <Search size={15} />
           <input
@@ -238,52 +248,67 @@ function Library({
           />
         </label>
       )}
+      <CoverBar shelf={shelf} filtered={filtered} busy={busy} />
       <div className="rd-doclist">
         {filtered.map((v) => {
           const m = displayInfo(v);
           const n = scope.indexOf(v.id);
+          const card = shelf.current?.items.get(v.id);
           return (
-            <label
-              key={v.id}
-              className={"rd-check" + (n >= 0 ? " on" : "")}
-              title={v.filename}
-            >
-              <input
-                type="checkbox"
-                checked={n >= 0}
-                disabled={busy || (n < 0 && scope.length >= 4)}
-                onChange={() => select(v.id)}
-                aria-label={v.filename + " · v" + v.sequence}
-              />
-              <span aria-hidden="true" className="rd-check-box">
-                {n >= 0 ? <Check size={13} /> : null}
-              </span>
-              <div className="rd-record">
-                <div className="rd-record-label">
-                  {n >= 0 && <b>{String.fromCharCode(65 + n)}</b>}
-                  {v.readingTag
-                    ? "按原文 · " + kindName(v.readingTag.kind)
-                    : m?.version_label ||
-                      v.filename.split(".").at(-1)?.toUpperCase()}{" "}
-                  <span>· v{v.sequence}</span>
-                </div>
-                <strong>
-                  {(m?.kind === "VENDOR_CONTRIBUTION" && m.publisher) ||
-                    names(v)}
-                </strong>
-                {m?.kind === "VENDOR_CONTRIBUTION" && (
-                  <span className="rd-doc-desc">{names(v)}</span>
-                )}
-                {m?.kind &&
-                  m.kind !== "UNCLASSIFIED" &&
-                  m.kind !== "VENDOR_CONTRIBUTION" && (
-                    <span className="rd-doc-desc">
-                      {kindName(m.kind)}
-                      {m.publisher ? " · " + m.publisher : ""}
-                    </span>
+            <ShelfItem file={v} card={card} key={v.id}>
+              <label
+                className={"rd-check" + (n >= 0 ? " on" : "")}
+                title={v.filename}
+              >
+                <input
+                  type="checkbox"
+                  checked={n >= 0}
+                  disabled={busy || (n < 0 && scope.length >= 4)}
+                  onChange={() => select(v.id)}
+                  aria-label={v.filename + " · v" + v.sequence}
+                  aria-description={
+                    card ? card.byline.text + ", " + card.title.text : undefined
+                  }
+                />
+                <span aria-hidden="true" className="rd-check-box">
+                  {n >= 0 ? <Check size={13} /> : null}
+                </span>
+                <div className="rd-record">
+                  <div className="rd-record-label">
+                    {n >= 0 && <b>{String.fromCharCode(65 + n)}</b>}
+                    {card
+                      ? names(v)
+                      : v.readingTag
+                        ? "按原文 · " + kindName(v.readingTag.kind)
+                        : m?.version_label ||
+                          v.filename.split(".").at(-1)?.toUpperCase()}{" "}
+                    <span>· v{v.sequence}</span>
+                  </div>
+                  {card ? (
+                    <ShelfTitle card={card} />
+                  ) : (
+                    <strong>
+                      {(m?.kind === "VENDOR_CONTRIBUTION" && m.publisher) ||
+                        names(v)}
+                    </strong>
                   )}
-              </div>
-            </label>
+                  {card === null && (
+                    <span className="rd-doc-desc">未核实完整题头</span>
+                  )}
+                  {m?.kind === "VENDOR_CONTRIBUTION" && (
+                    <span className="rd-doc-desc">{names(v)}</span>
+                  )}
+                  {m?.kind &&
+                    m.kind !== "UNCLASSIFIED" &&
+                    m.kind !== "VENDOR_CONTRIBUTION" && (
+                      <span className="rd-doc-desc">
+                        {kindName(m.kind)}
+                        {m.publisher ? " · " + m.publisher : ""}
+                      </span>
+                    )}
+                </div>
+              </label>
+            </ShelfItem>
           );
         })}
         {!filtered.length && (
@@ -1302,8 +1327,19 @@ export default function Reader({
           inspect({ kb: kbId, files: selectedSources, turn });
         }
       : undefined;
+  const shelf = useFileCovers(
+    kbId,
+    versions,
+    Boolean(
+      enabled &&
+      features.data?.reading_cover_previews &&
+      !docs.isError &&
+      !kb.isError,
+    ),
+  );
   const library = (
     <Library
+      shelf={shelf}
       versions={inReadingOrder(versions, displayOrder)}
       scope={scope}
       busy={busy || holdForCheck || replying || !!pick}

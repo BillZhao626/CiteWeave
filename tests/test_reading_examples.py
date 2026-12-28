@@ -113,6 +113,7 @@ def test_field_trial_delivers_readable_originals_without_granting_a_capability(t
     with closing(TestClient(create_app(token, uuid4()))) as c:
         endpoint = "/v1/reading-examples?collection="
         assert c.get(endpoint + "reports").status_code == 401
+        assert c.get(endpoint + "briefing").status_code == 401
         c.headers["Authorization"] = "Bearer " + token
         known = {d.source_sha256 for n in ("library", "project", "forum") for d in originals(n)}
         assert len(known) == 9
@@ -138,6 +139,9 @@ def test_field_trial_delivers_readable_originals_without_granting_a_capability(t
                 assert [b.text.split(":")[0] for b in body.blocks[2:4]] == ["Source", "Title"]
             originals.cache_clear()
             assert docs == c.get(endpoint + name).json()
+        packet = c.get(endpoint + "briefing")
+        assert packet.status_code == 200
+        assert packet.json() == c.get(endpoint + "reports").json() + c.get(endpoint + "positions").json()
         for flag in features:
             monkeypatch.setattr(settings(), flag, True)
         path = "/v1/runtime-capabilities"

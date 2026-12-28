@@ -116,6 +116,7 @@ def create_app(
 
     @app.get("/v1/runtime-capabilities", response_model=schemas.RuntimeCapabilities)
     def runtime_capabilities(workspace=Depends(principal)):
+        from citeweave.briefing.covers import covers_enabled
         from citeweave.briefing.header_sources import headers_enabled
         from citeweave.conversation_api import UnavailableRuntime
 
@@ -128,6 +129,7 @@ def create_app(
             model_label = MODEL_LABELS[backend_from(settings().local_research_manifest).spec.model]
         return schemas.RuntimeCapabilities(
             reading_headers=headers_enabled(),
+            reading_cover_previews=covers_enabled(),
             reading_scoped_guides=(
                 settings().reading_linked_followups_enabled
                 and settings().reading_section_guides_enabled

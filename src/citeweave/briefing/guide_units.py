@@ -41,6 +41,12 @@ class Pick:
         return tuple(n for row in self.rows for n in row.at)
 
 
+@dataclass(frozen=True, slots=True)
+class Answer:
+    text: str
+    source: Paragraph
+
+
 @dataclass(frozen=True)
 class Guide:
     title: str
@@ -50,6 +56,7 @@ class Guide:
     suggestions: tuple[str, ...] = ()
     terms: tuple[str, ...] = ()
     continued: bool = False
+    answer: Answer | None = None
 
 
 Rows = tuple[Paragraph, ...]

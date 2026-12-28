@@ -281,14 +281,91 @@ function validateGuide({ reading: b, excerpts }: Wire) {
         "scopes-v4",
         "scopes-v5",
         "sources-v6",
+        "cover-list-v1",
+        "option-check-v1",
         "topic-return-v1",
         "contributions-v1",
+        "contributions-v2",
+        "contributions-reply-v1",
       ].includes(b.guide_revision))
   )
     throw new Error("reading_identity_invalid");
   if (
     guide &&
     (b.guide_revision === "topic-return-v1") !== (b.focus.origin === "returned")
+  )
+    throw new Error("reading_identity_invalid");
+  if (
+    b.guide_revision === "contributions-reply-v1" &&
+    (b.request.reply_to ||
+      !b.request.expected_head ||
+      b.request.header_checks?.length ||
+      b.choice ||
+      !["status", "clarify"].includes(b.focus.purpose) ||
+      (b.focus.purpose === "status" &&
+        (b.focus.origin !== "continued" ||
+          b.focus.turn_id !== b.request.expected_head)))
+  )
+    throw new Error("reading_identity_invalid");
+  if (
+    b.guide_revision === "option-check-v1" &&
+    (b.request.reply_to ||
+      b.request.header_checks?.length ||
+      b.choice ||
+      b.focus.purpose !== "status" ||
+      b.focus.origin !== "explicit" ||
+      b.focus.turn_id !== b.id ||
+      b.focus.terms.length !== 1 ||
+      b.documents.length !== 1 ||
+      ![3, 4].includes(b.documents[0].points.length) ||
+      b.documents[0].points[0].category !== "decision" ||
+      b.documents[0].points[0].labels.length < 5 ||
+      b.documents[0].points.some(
+        (p, i) => p.display_range || (i > 0 && p.category !== "identity"),
+      ))
+  )
+    throw new Error("reading_identity_invalid");
+  if (
+    b.guide_revision === "cover-list-v1" &&
+    (b.request.reply_to ||
+      b.request.header_checks?.length ||
+      b.choice ||
+      b.focus.purpose !== "find" ||
+      b.focus.origin !== "none" ||
+      ![3, 4].includes(b.documents.length) ||
+      b.documents.some(
+        (d) =>
+          d.points.length !== 3 ||
+          d.points.some(
+            (p) =>
+              p.category !== "identity" ||
+              p.labels.length !== 1 ||
+              p.display_range,
+          ),
+      ))
+  )
+    throw new Error("reading_identity_invalid");
+  const direct = b.trace_answer;
+  if (
+    direct != null &&
+    ((b.guide_revision !== "contributions-v2" &&
+      b.guide_revision !== "contributions-reply-v1") ||
+      b.focus.origin !== "continued" ||
+      b.focus.purpose !== "status" ||
+      !/^E[1-9][0-9]*$/.test(direct.label) ||
+      typeof direct.text !== "string" ||
+      !direct.text.trim() ||
+      Array.from(direct.text).length > 720 ||
+      b.documents
+        .flatMap((d) => d.points)
+        .filter(
+          (p) =>
+            p.labels.includes(direct.label) &&
+            !p.display_range &&
+            ["observation", "proposal", "decision", "open"].includes(
+              p.category,
+            ),
+        ).length !== 1)
   )
     throw new Error("reading_identity_invalid");
   if (!guide && b.documents.some((d) => d.points?.some((p) => p.display_range)))
@@ -410,7 +487,9 @@ async function contributionParent(
   // Require an actual guide before verifying it: never follow a review of
   // another review. Unknown and changed guide revisions fail closed.
   if (
-    p.guide_revision !== "contributions-v1" ||
+    (p.guide_revision !== "contributions-v1" &&
+      p.guide_revision !== "contributions-v2" &&
+      p.guide_revision !== "contributions-reply-v1") ||
     p.focus.target !== "section-guide-v1" ||
     p.focus.purpose !== "status" ||
     p.thread_id !== r.thread_id ||

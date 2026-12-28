@@ -290,7 +290,7 @@ _POSITIONS = (
     ),
 )
 
-ExampleSet = Literal["library", "project", "forum", "reports", "positions"]
+ExampleSet = Literal["library", "project", "forum", "reports", "positions", "briefing"]
 _COLLECTIONS = {
     "library": _RECORDS,
     "project": _PROJECT,
@@ -390,8 +390,12 @@ def _doc(
     return stream.getvalue()
 
 
-@lru_cache(maxsize=len(_COLLECTIONS))
+@lru_cache(maxsize=len(_COLLECTIONS) + 1)
 def originals(collection: ExampleSet = "library") -> tuple[ReadingExample, ...]:
+    # A single destination, with the original files in their existing order.
+    # No new Word files, synthetic roles or predetermined readings.
+    if collection == "briefing":
+        return originals("reports") + originals("positions")
     docs = []
     for title, intro, sections in _COLLECTIONS[collection]:
         data = _doc(title, intro, sections)

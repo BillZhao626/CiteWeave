@@ -302,7 +302,7 @@ it("keeps the reader available while the CPU profile hides generation", async ()
   expect(calls.post).not.toHaveBeenCalled();
 });
 
-function packet(count = 4, guided = false) {
+function packet(count = 4, guided = false, covers = false) {
   const fresh = [1, 2, 3, 4].slice(0, count).map((n) => ({
     file: new File([String(n)], "draft " + n + ".docx"),
     sha: String(n).repeat(64),
@@ -329,6 +329,7 @@ function packet(count = 4, guided = false) {
             reader_only: true,
             reading_headers: true,
             reading_scoped_guides: guided,
+            reading_cover_previews: covers,
             word_ingestion_profile: "docx-structure-v2",
           }
         : [],
@@ -577,4 +578,87 @@ it("does not advertise guided steps on a legacy reader", async () => {
   await screen.findByText("试读三份署名提案");
   expect(screen.queryByText("读两次会议")).toBeNull();
   expect(screen.queryByText("看两方意见")).toBeNull();
+  expect(screen.queryByText("一起读四份原稿")).toBeNull();
+});
+
+it("keeps a four-source briefing in one library, bound to each explicit turn", async () => {
+  calls.docs.mockResolvedValue(packet(4, true, true));
+  home();
+  await click("一起读四份原稿");
+  expect(calls.preview.mock.calls[0][1]).toBe("briefing");
+  expect(calls.post).not.toHaveBeenCalled();
+  await click("确认使用示例库");
+  await click("开始对读");
+  await screen.findByText("/kb/dedicated?ask=read");
+  let state: unknown = JSON.parse(screen.getByText(/exampleIds/).textContent!);
+  expect(firstPair(state, "dedicated")?.collection).toBe("briefing");
+  expect(practiceStep(state, "personal", "")).toBeNull();
+  const path = [["p0", "p1", "p2", "p3"], ["p2", "p3"], ["p2"], ["p0"]];
+  let turn = "";
+  for (const [index, files] of path.entries()) {
+    const step = practiceStep(state, "dedicated", turn)!;
+    expect(step.ids).toEqual(files);
+    const question = step.item?.question ?? trials.briefing.question;
+    const next = "saved-" + index;
+    expect(step.after(next, files, question + "改")).toBeUndefined();
+    expect(step.after(next, [...files, "added"], question)).toBeUndefined();
+    expect(step.after(turn, files, question)).toBeUndefined();
+    if (files.length > 1)
+      expect(step.after(next, [...files].reverse(), question)).toBeUndefined();
+    state = step.after(next, files, question);
+    turn = next;
+    expect(practiceStep(state, "dedicated", "different")).toBeNull();
+  }
+  expect(state).toBeUndefined();
+  expect(calls.post).toHaveBeenCalledTimes(1);
+  const [url, opt] = calls.post.mock.calls[0];
+  expect(url).toBe("/v1/knowledge-bases");
+  expect(opt.body.name).toBe(trials.briefing.name);
+  expect(JSON.stringify(opt.params.header)).toContain(trials.briefing.key);
+});
+
+it("only offers the joined reading when covers are available", async () => {
+  calls.docs.mockResolvedValue(packet(4, true, false));
+  home();
+  await screen.findByText("读两次会议");
+  expect(screen.queryByText("一起读四份原稿")).toBeNull();
+});
+
+it("rejects invalid steps and missing, duplicated or wrongly scoped file IDs", () => {
+  const state = {
+    exampleKb: "k",
+    exampleSet: "briefing",
+    exampleIds: ["a", "b", "c", "d"],
+    practiceTurn: "t",
+  };
+  for (const practiceIndex of [
+    null,
+    true,
+    "2",
+    1.5,
+    -1,
+    4,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+  ])
+    expect(practiceStep({ ...state, practiceIndex }, "k", "t")).toBeNull();
+  for (const exampleIds of [
+    ["a", "b", "c"],
+    ["a", "b", "c", "c"],
+    ["a", "b", "c", null],
+  ])
+    expect(practiceStep({ ...state, exampleIds }, "k", "")).toBeNull();
+  expect(practiceStep({ ...state, exampleKb: "old" }, "k", "")).toBeNull();
+  expect(
+    practiceStep(
+      {
+        ...state,
+        exampleSet: "positions",
+        exampleIds: ["p1", "p2"],
+        practiceIndex: 3,
+      },
+      "k",
+      "t",
+    ),
+  ).toBeNull();
 });

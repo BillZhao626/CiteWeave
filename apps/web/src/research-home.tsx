@@ -216,8 +216,22 @@ export function ResearchHome() {
                   <strong>告警该重发几次？</strong>
                 </div>
               </div>
-              <p>跟着三句提问回看上次会议，或对照两方提案的理由。</p>
+              <p>
+                {runtime.data.reading_cover_previews
+                  ? "对照两份提案和两次会议草案，看看重发上限是谁提的，会里是否同意。"
+                  : "跟着三句提问回看上次会议，或对照两方提案的理由。"}
+              </p>
               <div className="home-radio-actions">
+                {runtime.data.reading_cover_previews && (
+                  <button
+                    className="home-radio-briefing"
+                    disabled={create.isPending}
+                    onClick={() => setPreview("briefing")}
+                  >
+                    <span>一起读四份原稿</span>
+                    <ArrowRight size={16} />
+                  </button>
+                )}
                 <button
                   disabled={create.isPending}
                   onClick={() => setPreview("reports")}

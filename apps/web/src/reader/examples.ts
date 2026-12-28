@@ -44,6 +44,15 @@ export const trials = {
     intro: "先比较两家 · 再选一家追问原因",
     question: "两家对告警重传的建议有什么不同？",
   },
+  briefing: {
+    size: 4,
+    name: "风港无线 · 会议与提案",
+    blurb: "虚构的无线试验，两份报告草案和两份提案。",
+    key: "reading-original-briefing-1",
+    title: "两家怎么提，会里怎么定？",
+    intro: "先核对四份原稿，再选公司和会议 · 每一问都可编辑",
+    question: "这几份材料的署名和用途分别是什么？",
+  },
   forum: {
     size: 3,
     name: "夜读提案 · 试读",
@@ -105,7 +114,21 @@ export function firstPair(state: unknown, kb: string) {
 
 // The walkthrough is an optional prompt sheet. IDs come from the ordinary
 // upload flow. Only a reader's explicit submission can create a new turn.
+const firstAuthor = "第一家为什么这么建议？";
 const practice = {
+  briefing: [
+    {
+      select: [2, 3],
+      scope: "比较两份提案",
+      question: trials.positions.question,
+    },
+    { select: [2], scope: "只看苔桥无线", question: firstAuthor },
+    {
+      select: [0],
+      scope: "换到第 8 次草案",
+      question: "会上已经同意重发三次了吗？",
+    },
+  ],
   reports: [
     {
       select: [0],
@@ -119,7 +142,7 @@ const practice = {
     },
   ],
   positions: [
-    { select: [0], scope: "只选第一家", question: "第一家为什么这么建议？" },
+    { select: [0], scope: "只选第一家", question: firstAuthor },
     { select: [0, 1], scope: "选回两家", question: "这些建议已经被采纳了吗？" },
   ],
 } as const;
@@ -130,16 +153,27 @@ export function practiceStep(state: unknown, kb: string, turn: string) {
   const start = firstPair(state, kb);
   if (!start || typeof state !== "object" || !state) return null;
   const { collection, order } = start;
-  if (collection !== "reports" && collection !== "positions") return null;
+  if (
+    collection !== "reports" &&
+    collection !== "positions" &&
+    collection !== "briefing"
+  )
+    return null;
+  const steps = practice[collection];
   const at = "practiceIndex" in state ? state.practiceIndex : 0;
-  if (at !== 0 && at !== 1 && at !== 2) return null;
+  if (
+    typeof at !== "number" ||
+    !Number.isInteger(at) ||
+    at < 0 ||
+    at > steps.length
+  )
+    return null;
   if (
     at === 0
       ? !!turn
       : !turn || !("practiceTurn" in state) || state.practiceTurn !== turn
   )
     return null;
-  const steps = practice[collection];
   const item = at === 0 ? null : steps[at - 1];
   const ids = item ? item.select.map((i) => order[i]) : start.ids;
   return {

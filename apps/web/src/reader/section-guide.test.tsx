@@ -266,6 +266,97 @@ it("separates a contribution from its meeting qualifications and preserves the o
   expect(render(false)).not.toContain("验证范围");
   expect(render(true)).toContain("核对原文 E4");
   expect(render(true)).toContain("验证范围");
+  b.trace_answer = { label: "E4", text: "不包含夜间。" };
+  b.focus.origin = "continued";
+  b.focus.purpose = "status";
+  expect(() => validate(result)).toThrow();
+  b.guide_revision = "contributions-v2";
+  expect(render(false)).toContain("核对这句依据 E4，正文 ¶15");
+  expect(render(false)).toContain("同意先试行。\n不包含夜间。");
+  expect(render(true)).toContain("核对这句依据 E4，正文 ¶15");
+  for (const label of ["E5", "E1", "E0"]) {
+    b.trace_answer.label = label;
+    expect(() => validate(result)).toThrow();
+  }
+  b.trace_answer.label = "E4";
+  b.guide_revision = "contributions-reply-v1";
+  expect(() => validate(result)).toThrow();
+  b.request.expected_head = "prior";
+  b.focus.turn_id = "prior";
+  expect(render(false)).toContain("核对这句依据 E4");
+  b.request.reply_to = "earlier";
+  expect(() => validate(result)).toThrow();
+  b.request.reply_to = undefined;
+  b.trace_answer.text = " ";
+  expect(() => validate(result)).toThrow();
+  delete b.trace_answer;
   meeting.source.format = "TEXT";
   expect(() => validate(result)).toThrow();
+});
+
+it("checks the current edition, complete option group and identity rows together", () => {
+  const packet = guide();
+  const b = packet.reading;
+  const lines = [
+    "Decision:",
+    "For RIVER with depth greater than 70 cm, the scan count will be selected from the following options at Board #6.",
+    "Option A: 2",
+    "Option B: 5",
+    "Note: The need for a new camera needs to be confirmed by the lab.",
+    "Title: Draft Report of Board #5",
+    "Imaging",
+  ];
+  const names = lines.map((_, i) => `E${i + 1}`);
+  const points = [
+    { labels: names.slice(0, 5), summary: "待选值", category: "decision" },
+    { labels: names.slice(5, 6), summary: "题名", category: "identity" },
+    { labels: names.slice(6), summary: "所读章节", category: "identity" },
+  ].map((p) => ({ ...p, continuation: p.labels.slice(1) }));
+  Object.assign(b, {
+    id: "current",
+    guide_revision: "option-check-v1",
+    references: names.map((label, i) => ({
+      version_id: "a",
+      label,
+      ordinal: (i + 2) % lines.length,
+      location: `正文 ¶${i + 1}`,
+    })),
+    claims: points.map((p) => ({
+      labels: p.labels,
+      quotes: p.labels,
+      text: p.summary,
+    })),
+  });
+  Object.assign(b.focus, {
+    origin: "explicit",
+    turn_id: b.id,
+    purpose: "status",
+    terms: ["scan count"],
+  });
+  Object.assign(b.documents[0], { points });
+  Object.assign(packet, {
+    excerpts: lines.map((text, i) => ({ label: names[i], text })),
+  });
+  const result = validate(packet);
+  const view = renderToStaticMarkup(
+    <SectionGuide result={result} expanded={false} show={() => {}} />,
+  );
+  expect(view).toContain("Option B: 5");
+  expect(view).toContain("核对原文 E5");
+  expect(view).toContain("confirmed by the lab.");
+  for (const patch of [
+    { origin: "continued" },
+    { turn_id: "former" },
+    { purpose: "overview" },
+  ]) {
+    const wrong = structuredClone(packet);
+    Object.assign(wrong.reading.focus, patch);
+    expect(() => validate(wrong)).toThrow("reading_identity_invalid");
+  }
+  const wrong = structuredClone(packet);
+  wrong.reading.documents[0].points[0].category = "identity";
+  expect(() => validate(wrong)).toThrow("reading_identity_invalid");
+  const shifted = structuredClone(packet);
+  shifted.reading.references[3].ordinal += 1;
+  expect(() => validate(shifted)).toThrow("reading_identity_invalid");
 });

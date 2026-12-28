@@ -95,6 +95,7 @@ class NativeMathSourceView(BaseModel):
 
 class RuntimeCapabilities(BaseModel):
     reading_headers: bool = Field(default_factory=bool)
+    reading_cover_previews: bool = Field(default_factory=bool)
     reading_explicit_replies: bool = Field(default_factory=bool)
     reading_proposal_reasons: bool = Field(default_factory=bool)
     reading_scoped_guides: bool = Field(default_factory=bool)

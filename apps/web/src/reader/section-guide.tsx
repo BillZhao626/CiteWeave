@@ -176,12 +176,42 @@ function Contribution({
   refs: Map<string, Ref>;
 }) {
   const { reading: b } = result;
+  const answer = b.trace_answer;
+  const ref = answer && refs.get(answer.label);
+  const owner =
+    ref && b.documents.find((d) => d.source.version_id === ref.version_id);
+  const anchor = ref && owner?.points.find((p) => p.labels.includes(ref.label));
   return (
     <section className="rd-guide rd-trace" aria-label="原稿与会议记录">
-      <p className="rd-guide-note">
-        <BookOpen aria-hidden size={16} />
-        {b.guidance}
-      </p>
+      {answer && ref && owner && anchor ? (
+        <>
+          <section className="rd-guide-note rd-direct" aria-label="追问答案">
+            <div>
+              <p>{answer.text}</p>
+              <button
+                type="button"
+                className="rd-cite"
+                title={owner.source.filename + " · " + ref.location}
+                aria-label={`核对这句依据 ${ref.label}，${ref.location}`}
+                onClick={() => show({ label: ref.label, group: anchor.labels })}
+              >
+                <BookOpen aria-hidden size={14} />
+                {["decision", "open"].includes(anchor.category)
+                  ? "会议原文"
+                  : "提案原文"}
+                <span>{ref.location}</span>
+                <ArrowUpRight aria-hidden size={12} />
+              </button>
+            </div>
+          </section>
+          <p className="rd-trace-context">{b.guidance}</p>
+        </>
+      ) : (
+        <p className="rd-guide-note">
+          <BookOpen aria-hidden size={16} />
+          {b.guidance}
+        </p>
+      )}
       <div className="rd-trace-files">
         {b.documents.map(({ source, points }, index) => {
           const record = points.some((point) =>
@@ -255,7 +285,11 @@ export function SectionGuide({
   const { reading: b } = result;
   const refs = new Map(b.references.map((r) => [r.label, r]));
   const originals = new Map(result.excerpts.map((e) => [e.label, e.text]));
-  if (b.guide_revision === "contributions-v1")
+  if (
+    b.guide_revision === "contributions-v1" ||
+    b.guide_revision === "contributions-v2" ||
+    b.guide_revision === "contributions-reply-v1"
+  )
     return (
       <Contribution
         result={result}
@@ -271,6 +305,8 @@ export function SectionGuide({
     b.guide_revision === "scopes-v4" ||
     b.guide_revision === "scopes-v5" ||
     b.guide_revision === "sources-v6" ||
+    b.guide_revision === "cover-list-v1" ||
+    b.guide_revision === "option-check-v1" ||
     b.guide_revision === "topic-return-v1";
   return (
     <section

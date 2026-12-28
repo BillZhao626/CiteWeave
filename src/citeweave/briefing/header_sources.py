@@ -41,7 +41,7 @@ def headers_enabled() -> bool:
     return cfg.reading_proceedings_enabled and cfg.reading_proposals_enabled
 
 
-def eligible(b: Binding) -> bool:
+def eligible(b: Binding | Document) -> bool:
     s = b.source
     return (
         s.format in _OPENING_FORMATS
@@ -52,13 +52,7 @@ def eligible(b: Binding) -> bool:
 
 def inspect_header(doc: Document) -> HeaderPreview | None:
     s = doc.source
-    if (
-        s.format not in _OPENING_FORMATS
-        or s.kind != "UNCLASSIFIED"
-        or s.publisher
-        or s.version_label
-        or s.catalogue_status
-    ):
+    if not eligible(doc):
         return None
     visible = [x for x in doc.units[:24] if x.eligible and not x.table and not x.boundary and x.text.strip()]
     if (

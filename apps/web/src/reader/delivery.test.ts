@@ -360,17 +360,31 @@ describe("checking the originals of a paired guide", () => {
     get.mockReset();
     post.mockReset();
   });
-  it("confirms exactly one original guide including all qualifications", async () => {
-    const { parent, child } = await packets();
-    post.mockResolvedValueOnce(ok(child));
-    get.mockResolvedValueOnce(ok(parent));
-    const delivered = await deliver(kb, { key: "ref", body });
-    expect(delivered.recovered).toBe(false);
-    expect(get).toHaveBeenCalledTimes(1);
-    expect(post).toHaveBeenCalledTimes(1);
-  });
+  it.each(["contributions-v1", "contributions-v2", "contributions-reply-v1"])(
+    "confirms one %s parent with all qualifications",
+    async (revision) => {
+      const { parent, child } = await packets();
+      parent.reading.guide_revision = revision;
+      if (revision === "contributions-reply-v1") {
+        const previous = "3d909baa-b7cb-49d2-ae86-19bf798e427b";
+        Object.assign(parent.reading.request, {
+          thread_id: id,
+          expected_head: previous,
+        });
+        parent.reading.focus.origin = "continued";
+        parent.reading.focus.turn_id = previous;
+      }
+      post.mockResolvedValueOnce(ok(child));
+      get.mockResolvedValueOnce(ok(parent));
+      const delivered = await deliver(kb, { key: "ref", body });
+      expect(delivered.recovered).toBe(false);
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledTimes(1);
+    },
+  );
   it.each([
     "wrong parent",
+    "unsupported revision",
     "stale version",
     "replaced pointer",
     "lost condition",
@@ -379,6 +393,8 @@ describe("checking the originals of a paired guide", () => {
   ])("retains a safe unverified receipt on %s", async (fault) => {
     const { parent, child } = await packets();
     if (fault === "wrong parent") parent.reading.id = turn;
+    if (fault === "unsupported revision")
+      parent.reading.guide_revision = "future";
     if (fault === "stale version")
       parent.reading.documents[0].source.version_id = "c";
     if (fault === "replaced pointer") parent.reading.references[2].ordinal = 9;

@@ -482,6 +482,21 @@
   color: var(--cw-success);
   gap: 4px;
 }
+.home-radio-actions:has(.home-radio-briefing) {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(112px, 45%)), 1fr)
+  );
+}
+.home-radio-actions .home-radio-briefing {
+  grid-column: 1 / -1;
+  background: var(--cw-success);
+  border-color: transparent;
+  color: var(--cw-surface);
+}
+.home-radio-actions .home-radio-briefing:enabled:hover {
+  background: color-mix(in srgb, var(--cw-success) 86%, var(--cw-text));
+}
 .home-radio + .home-samples {
   grid-column: 1/-1;
 }

@@ -821,6 +821,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/readings/covers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inspect Covers
+         * @description Read the requested title fields, without writing a turn or confirming a group.
+         */
+        post: operations["inspect_covers_v1_knowledge_bases__kb_id__readings_covers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-bases/{kb_id}/readings/coverage": {
         parameters: {
             query?: never;
@@ -2311,6 +2331,29 @@ export interface components {
             reliability_truncated: boolean;
             operational?: components["schemas"]["OperationalTrace"] | null;
             setting_changes?: components["schemas"]["SettingChanges"] | null;
+        };
+        /** CoverLine */
+        CoverLine: {
+            /** Text */
+            text: string;
+            /** Location */
+            location: string;
+        };
+        /**
+         * CoverPreview
+         * @description Literal file-picker evidence only. No role, permission or confirmation digest.
+         */
+        CoverPreview: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            title: components["schemas"]["CoverLine"];
+            byline: components["schemas"]["CoverLine"];
+            purpose: components["schemas"]["CoverLine"];
         };
         /** DatasetSource */
         DatasetSource: {
@@ -4879,7 +4922,8 @@ export interface components {
             record_order?: components["schemas"]["RecordOrder"] | null;
             record_digest?: components["schemas"]["RecordDigest"] | null;
             /** Guide Revision */
-            guide_revision?: ("relations-v2" | "questions-v3" | "scopes-v4" | "scopes-v5" | "sources-v6" | "topic-return-v1" | "contributions-v1") | null;
+            guide_revision?: ("relations-v2" | "questions-v3" | "scopes-v4" | "scopes-v5" | "sources-v6" | "cover-list-v1" | "option-check-v1" | "topic-return-v1" | "contributions-v1" | "contributions-v2" | "contributions-reply-v1") | null;
+            trace_answer?: components["schemas"]["TraceAnswer"] | null;
             /** Draft Titles */
             draft_titles?: string[] | null;
             /** Scope Notice */
@@ -5334,6 +5378,8 @@ export interface components {
         RuntimeCapabilities: {
             /** Reading Headers */
             reading_headers?: boolean;
+            /** Reading Cover Previews */
+            reading_cover_previews?: boolean;
             /** Reading Explicit Replies */
             reading_explicit_replies?: boolean;
             /** Reading Proposal Reasons */
@@ -6014,6 +6060,16 @@ export interface components {
             error_code?: string | null;
             /** Error Category */
             error_category?: ("admission" | "validation" | "database_transaction" | "retrieval" | "provider_known_safe" | "provider_unknown" | "provider_permanent" | "cancellation" | "deadline" | "reconciliation" | "stale_fenced" | "internal_invariant") | null;
+        };
+        /**
+         * TraceAnswer
+         * @description An optional direct answer with one primary location in the unchanged comparison.
+         */
+        TraceAnswer: {
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
         };
         /** TraceView */
         TraceView: {
@@ -7729,7 +7785,7 @@ export interface operations {
     reading_examples_v1_reading_examples_get: {
         parameters: {
             query?: {
-                collection?: "library" | "project" | "forum" | "reports" | "positions";
+                collection?: "library" | "project" | "forum" | "reports" | "positions" | "briefing";
             };
             header?: never;
             path?: never;
@@ -7847,6 +7903,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HeaderPreview"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inspect_covers_v1_knowledge_bases__kb_id__readings_covers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingScope"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverPreview"][];
                 };
             };
             /** @description Validation Error */

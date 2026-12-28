@@ -68,6 +68,21 @@ class ReadingCoverage(Fixed):
     gaps: int = Field(ge=0)
 
 
+class CoverLine(Fixed):
+    text: str = Field(min_length=1, max_length=280)
+    location: str = Field(min_length=1, max_length=200)
+
+
+class CoverPreview(Fixed):
+    """Literal file-picker evidence only. No role, permission or confirmation digest."""
+
+    version_id: UUID
+    source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    title: CoverLine
+    byline: CoverLine
+    purpose: CoverLine
+
+
 class HeaderCheck(Fixed):
     """A consent for one exact, server-verified opening. No supplied role or issuer."""
 
@@ -586,6 +601,13 @@ class ConditionCheck(Fixed):
     explanation: str = Field(min_length=1, max_length=180)
 
 
+class TraceAnswer(Fixed):
+    """An optional direct answer with one primary location in the unchanged comparison."""
+
+    label: str = Field(pattern=r"^E[1-9][0-9]*$")
+    text: str = Field(min_length=1, max_length=720)
+
+
 class Reading(Fixed):
     revision: Literal["document-brief-1", "signed-brief-2"] = "document-brief-1"
     id: UUID
@@ -612,11 +634,16 @@ class Reading(Fixed):
             "scopes-v4",
             "scopes-v5",
             "sources-v6",
+            "cover-list-v1",
+            "option-check-v1",
             "topic-return-v1",
             "contributions-v1",
+            "contributions-v2",
+            "contributions-reply-v1",
         ]
         | None
     ) = Field(default=None, exclude_if=lambda v: v is None)
+    trace_answer: TraceAnswer | None = Field(default=None, exclude_if=lambda v: v is None)
     draft_titles: tuple[str, ...] | None = Field(
         default=None, min_length=1, max_length=4, exclude_if=lambda v: v is None
     )
@@ -634,6 +661,61 @@ class Reading(Fixed):
 
     @model_validator(mode="after")
     def chain(self):
+        if self.guide_revision == "option-check-v1" and (
+            self.request.reply_to
+            or self.request.header_checks
+            or self.choice
+            or self.focus.purpose != "status"
+            or self.focus.origin != "explicit"
+            or self.focus.turn_id != self.id
+            or len(self.focus.terms) != 1
+            or len(self.documents) != 1
+            or len(self.documents[0].points) not in (3, 4)
+            or self.documents[0].points[0].category != "decision"
+            or len(self.documents[0].points[0].labels) < 5
+            or any(p.display_range for p in self.documents[0].points)
+            or any(p.category != "identity" for p in self.documents[0].points[1:])
+        ):
+            raise ValueError("reading_option_check")
+        if self.guide_revision == "cover-list-v1" and (
+            self.request.reply_to
+            or self.request.header_checks
+            or self.choice
+            or self.focus.purpose != "find"
+            or self.focus.origin != "none"
+            or len(self.documents) not in (3, 4)
+            or any(
+                len(d.points) != 3
+                or any(p.category != "identity" or len(p.labels) != 1 or p.display_range for p in d.points)
+                for d in self.documents
+            )
+        ):
+            raise ValueError("reading_cover_list")
+        if self.guide_revision == "contributions-reply-v1" and (
+            self.request.reply_to
+            or not self.request.expected_head
+            or self.request.header_checks
+            or self.choice
+            or self.focus.purpose not in ("status", "clarify")
+            or self.focus.purpose == "status"
+            and (self.focus.origin != "continued" or self.focus.turn_id != self.request.expected_head)
+        ):
+            raise ValueError("reading_trace_repair")
+        if self.trace_answer:
+            link = self.trace_answer.label
+            if (
+                self.guide_revision not in ("contributions-v2", "contributions-reply-v1")
+                or self.focus.purpose != "status"
+                or self.focus.origin != "continued"
+                or sum(
+                    link in p.labels
+                    for d in self.documents
+                    for p in d.points
+                    if p.category in {"observation", "proposal", "decision", "open"} and not p.display_range
+                )
+                != 1
+            ):
+                raise ValueError("reading_trace_link")
         if self.guide_revision is not None and self.focus.target != "section-guide-v1":
             raise ValueError("reading_guide_revision")
         if self.focus.target == "section-guide-v1":

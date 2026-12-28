@@ -230,7 +230,7 @@ def review(
     # A comparison binds all its points to one registered topic. A request
     # for the originals can expand that complete set without selecting one
     # supposedly representative claim. Indexed lookups stay single-claim.
-    comparison = prior.guide_revision == "contributions-v1"
+    comparison = prior.guide_revision in ("contributions-v1", "contributions-v2", "contributions-reply-v1")
     sole = evidence_roles and not key and _one_cited_body(prior)
     for d in prior.documents:
         if sole and not d.points:

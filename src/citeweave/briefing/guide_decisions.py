@@ -240,7 +240,7 @@ _SCHEDULED = re.compile(
     re.ASCII,
 )
 _CONFIRMATION = re.compile(
-    r"Note: The (?:need for|necessity of) [\w-]+(?: [\w-]+){0,11} needs to be confirmed"
+    r"Note: The (?:need for|necessity of) (?P<requirement>[\w-]+(?: [\w-]+){0,11}) needs to be confirmed"
     r"(?: separately| independently| by (?P<reviewer>[\w-]+(?: [\w-]+){0,4}(?:\(s\))?))?\.?",
     re.ASCII,
 )
@@ -250,8 +250,8 @@ _QUALIFIER = re.compile(
 )
 
 
-def _choice_text(choices: Rows) -> str:
-    fallback = "材料列出了一组选项。具体适用条件和保留意见见原文。"
+def numeric_options(choices: Rows) -> tuple[re.Match[str], re.Match[str], tuple[str, ...]] | None:
+    """Parse a closed group from _choices, with no implicit unit or deadline."""
     lead = _SCHEDULED.fullmatch(choices[1].clean)
     note = _CONFIRMATION.fullmatch(choices[-1].clean)
     if (
@@ -261,17 +261,25 @@ def _choice_text(choices: Rows) -> str:
         or _QUALIFIER.search(note[0])
         or "for" in lead["attribute"].split()
     ):
-        return fallback
+        return None
     values = []
     labels = set()
     for row in choices[2:-1]:
         option = re.fullmatch(r"(?:Option|Alternative) (\w{1,10}): (\d{1,10})", row.clean, re.ASCII)
         if not option or option[1].casefold() in labels:
-            return fallback
+            return None
         labels.add(option[1].casefold())
         values.append(option[2])
     if len(values) < 2 or len(set(map(int, values))) != len(values):
-        return fallback
+        return None
+    return lead, note, tuple(values)
+
+
+def _choice_text(choices: Rows) -> str:
+    match = numeric_options(choices)
+    if not match:
+        return "材料列出了一组选项。具体适用条件和保留意见见原文。"
+    lead, note, values = match
     context = f"关于 {lead['study']}，" if lead["study"] else ""
     external = (note["reviewer"] or "").startswith("other ")
     caution = "这项需求还要由其他方面确认。" if external else "附注中还有待确认的条件。"

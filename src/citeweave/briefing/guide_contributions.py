@@ -33,6 +33,45 @@ _CHANGE = re.compile(r"(?:换成|换了|改选|选错|重选|换报告|切到|sw
 _ONLY = re.compile(r"(?:仅|只)(?:看|读|选|查)|\bonly\b", re.I)
 
 
+_SUPPLEMENT = re.compile(
+    r"(?:(?:我?(?:说|问|指)的(?:是)?|应该是|更正为|改为|I (?:meant|mean))\s*)?"
+    r"(?P<value>[+\-−]?\s*\d+(?:\.\d+)?\s*[a-z\u3400-\u9fff]{1,16}"
+    r"|[a-z\u3400-\u9fff][\w.-]*(?: [\w.-]+){0,7})[。.]?",
+    re.I,
+)
+
+
+def supplement(request: ReadRequest, previous: Reading | None) -> str | None:
+    """Only fill a clarification on the current head, not an old or branched question."""
+    if not (
+        previous
+        and previous.guide_revision == "contributions-v2"
+        and previous.focus.purpose == "clarify"
+        and not previous.focus.terms
+        and request.thread_id == previous.thread_id
+        and request.expected_head == previous.id
+        and request.version_ids == previous.request.version_ids
+        and not (request.reply_to or previous.choice or previous.request.reply_to)
+        and not (request.header_checks or previous.request.header_checks)
+        and previous.request.expected_head
+    ):
+        return None
+    q = request.question.strip()
+    if _BAD.search(q) or _UNSUPPORTED.search(q) or _QUOTED.search(q):
+        return None
+    match = _SUPPLEMENT.fullmatch(q)
+    return match["value"].rstrip(".") if match else None
+
+
+def _select_author(q: str, text: str, pages: tuple[Submission, ...]) -> int | None:
+    from .trace_answer import _AMBIGUOUS, _WHY
+
+    if _AMBIGUOUS.search(q) or not _WHY.search(q):
+        return None
+    hits = [i for i, p in enumerate(pages) if any(text.casefold() == n.casefold() for n in p.authors)]
+    return hits[0] if len(hits) == 1 else None
+
+
 def selected_report(request: ReadRequest, prior: Reading | None) -> bool:
     """An unambiguous replacement in the visible checkboxes may resolve a failed join.
 
@@ -42,7 +81,7 @@ def selected_report(request: ReadRequest, prior: Reading | None) -> bool:
     q = request.question
     if not (
         prior
-        and prior.guide_revision == "contributions-v1"
+        and prior.guide_revision in ("contributions-v1", "contributions-v2", "contributions-reply-v1")
         and prior.focus.purpose == "clarify"
         and prior.focus.terms
         and request.context_id == prior.id
@@ -65,7 +104,7 @@ def _context(
 ) -> bool:
     if (
         not prior
-        or prior.guide_revision != "contributions-v1"
+        or prior.guide_revision not in ("contributions-v1", "contributions-v2", "contributions-reply-v1")
         or request.context_id != prior.id
         or request.thread_id != prior.thread_id
         or prior.request.header_checks
@@ -127,6 +166,11 @@ def _unverified(
     )
 
 
+def _clarify(report: Report, pages: tuple[Submission, ...], docs: tuple[Document, ...], issue: str) -> Guide:
+    groups = {report.page.version: report.page.head.show(), **{p.page.version: p.cover() for p in pages}}
+    return Guide("请核对追问范围", issue, tuple(groups[d.source.version_id] for d in docs), "clarify")
+
+
 def _merge(
     docs: tuple[Document, ...],
     reg: Register,
@@ -135,6 +179,9 @@ def _merge(
     live: tuple[int, ...],
     carry: bool,
     q: str,
+    direct: bool,
+    quantity: str | None = None,
+    corrected_author: bool = False,
 ) -> Guide | None:
     result = treatment(reg, subject)
     if not result:
@@ -144,6 +191,7 @@ def _merge(
     submitted = []
     evidence = list(result.items)
     approaches = set()
+    answer = None
     for i, (p, binding) in enumerate(zip(pages, reg.entries, strict=True)):
         if i not in live:
             grouped[p.page.version] = (excerpt("本轮未比较的原稿 · 署名", p.page.head.by, kind="identity"),)
@@ -155,6 +203,22 @@ def _merge(
         approaches.add(proposal.mode)
         grouped[p.page.version] = (*proposal.picks, *p.cover())
         name = "、".join(p.authors)
+        if direct and carry:
+            from .trace_answer import boundary_issue, correction_matches, first_answer
+
+            issue = boundary_issue(q, proposal)
+            if quantity is not None:
+                # Reprove the old ambiguity before taking the sole new value.
+                if not issue or len(live) != 1 or not re.match(r"^[+−-]?\s*\d", quantity):
+                    return None
+                if not correction_matches(quantity, proposal):
+                    return _clarify(
+                        reg.report, pages, docs, "仍不能核对这个数值和单位。请重新写出主题和原稿的分界值。"
+                    )
+            elif issue:
+                return _clarify(reg.report, pages, docs, issue)
+            if len(live) == 1:
+                answer = first_answer(q, name, proposal, result)
         submitted.append(name + (" " if name[-1].isascii() else "") + proposal.lead)
         if detail:
             notes.append(f"报告把 {binding.code} 列为候选做法的来源之一。")
@@ -173,7 +237,7 @@ def _merge(
         else grouped[d.source.version_id]
         for d in docs
     )
-    numbers = re.findall(r"\d+(?:\.\d+)?", q)
+    numbers = re.findall(r"\d+(?:\.\d+)?", quantity or q)
     cited = " ".join(
         r.text if not point.visible else r.text[slice(*point.visible)]
         for g in groups
@@ -186,7 +250,7 @@ def _merge(
     quantities = set(re.findall(r"(?<![\w.#/+-])\d+(?:\.\d+)?", cited, re.ASCII))
     if not quantities.issuperset(numbers):
         return None
-    why = bool(re.search(r"为什么|为何|怎么分|哪一边|解决|\bwhy\b", q, re.I))
+    why = corrected_author or bool(re.search(r"为什么|为何|怎么分|哪一边|解决|\bwhy\b", q, re.I))
     meeting = result.text + "".join(notes)
     proposals = "".join(submitted)
     return Guide(
@@ -196,10 +260,18 @@ def _merge(
         "status",
         terms=(subject, *(pages[i].code for i in live)) if len(live) < len(pages) else (subject,),
         continued=carry,
+        answer=answer if answer and len(answer.text) <= 720 else None,
     )
 
 
-def trace(docs: tuple[Document, ...], request: ReadRequest, prior: Reading | None) -> Guide | None:
+def trace(
+    docs: tuple[Document, ...],
+    request: ReadRequest,
+    prior: Reading | None,
+    *,
+    direct: bool = False,
+    supplement_value: str | None = None,
+) -> Guide | None:
     q = request.question
     if (
         len(docs) not in (2, 3)
@@ -239,5 +311,17 @@ def trace(docs: tuple[Document, ...], request: ReadRequest, prior: Reading | Non
     subject, live, carry = current
     reg = register(report, inputs)
     if not reg:
-        return _unverified(report, inputs, docs, subject)
-    return _merge(docs, reg, inputs, subject, live, carry, q)
+        return None if supplement_value is not None else _unverified(report, inputs, docs, subject)
+    if supplement_value is not None and not (direct and carry):
+        return None
+    if direct and carry:
+        from .trace_answer import subject_issue
+
+        if issue := subject_issue(q, inputs):
+            if supplement_value is None:
+                return _clarify(report, inputs, docs, issue)
+            candidate = _select_author(q, supplement_value, inputs)
+            if candidate is None:
+                return None
+            return _merge(docs, reg, inputs, subject, (candidate,), carry, q, direct, corrected_author=True)
+    return _merge(docs, reg, inputs, subject, live, carry, q, direct, quantity=supplement_value)

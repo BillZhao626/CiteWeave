@@ -6,8 +6,18 @@
 
 React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
-[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-evidence-roles-20261228)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
+[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-meeting-workspace-20261228)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+## 提案写了三次，会上定了吗？
+
+“最多重发三次”出现在一家公司的建议里。会议草案也写了 3。读到这里还差一步，得确认这个数是已选结果，还是候选值。
+
+![从先前的厂商提案切回第八次会议草案，在原稿里核对备选值和待确认条件](docs/assets/product/guide-proposed-limit.png)
+
+[从首页一起读四份原稿](docs/LOCAL_READER.md#用四问核对一次提议) · [Windows 安装与开关](docs/QUICKSTART.md#同时读提案和会议记录) · [选材和原文依据](docs/adr/0379-meeting-option-check.md)
+
+四份 Word 文件是项目原创的虚构练习。使用本机 CPU 导读，用户逐轮决定参考哪些文件。上图中 “1” 和 “3” 都在备选清单里，现场人员还要确认是否需要额外重试。这个例子只说明对应格式的处理方式，不能代表任意文档上的问答效果。
 
 ## 从这次会议追问到上一次
 
@@ -130,7 +140,7 @@ Memory M1 与 Retrieval R1 已封存为 **HOLD**，研究候选保持默认关�
 准备 Python 3.12、Node 22.20+、pnpm 11.19.0。在仓库根目录运行：
 
 ```powershell
-git clone --single-branch --branch codex/v03-evidence-roles-20261228 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-meeting-workspace-20261228 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 python -m pip install uv==0.12.13
 uv sync --frozen

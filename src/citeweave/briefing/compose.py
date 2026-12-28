@@ -7,7 +7,15 @@ from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from .alignment import align
-from .contract import PROSE_FORMATS, ReadChapter, ReadingFocus, ReadPoint, ScheduleQuery, SourceBrief
+from .contract import (
+    PROSE_FORMATS,
+    ReadChapter,
+    ReadingFocus,
+    ReadPoint,
+    ScheduleQuery,
+    SourceBrief,
+    TraceAnswer,
+)
 from .extract import Item, labelled_statement, select, topic_labels
 from .outline import belongs, chapters
 from .series import status_pair
@@ -113,6 +121,7 @@ class BriefPlan:
     wanted: dict[tuple[UUID, int], str]
     excluded: dict[tuple[UUID, int], str] = field(default_factory=dict)
     schedule_query: ScheduleQuery | None = None
+    trace_answer: TraceAnswer | None = None
 
 
 def identify_record(plan: BriefPlan, document: Document) -> None:

@@ -560,7 +560,10 @@ export function Answer({
                   onClick={() => setExpanded(!expanded)}
                 >
                   <FileText size={15} />
-                  {matrix || b.guide_revision === "contributions-v1"
+                  {matrix ||
+                  b.guide_revision === "contributions-v1" ||
+                  b.guide_revision === "contributions-v2" ||
+                  b.guide_revision === "contributions-reply-v1"
                     ? expanded
                       ? "隐藏引用编号"
                       : "显示引用编号"

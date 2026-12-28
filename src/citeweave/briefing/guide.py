@@ -21,6 +21,7 @@ from .contract import (
     ReadPoint,
     ReadRequest,
     SourceBrief,
+    TraceAnswer,
 )
 from .extract import identity
 from .focus import _COMPARE, _QUOTED, _SUMMARY, _UNSUPPORTED, _names
@@ -198,7 +199,74 @@ def _pack(
         origin="continued" if carry else "explicit" if terms else "none",
         turn_id=prior.id if carry and prior else turn if terms else None,
     )
-    return focus, BriefPlan(guide.title, guide.boundary, tuple(briefs), guide.suggestions, wanted)
+    plan = BriefPlan(guide.title, guide.boundary, tuple(briefs), guide.suggestions, wanted)
+    if guide.answer:
+        # The exact same row object must be a member of one full selected
+        # point. Paragraph numbers and even texts can repeat across files.
+        source = guide.answer.source
+        anchors = [
+            wanted[doc.source.version_id, row.start]
+            for doc, group in zip(docs, guide.groups, strict=True)
+            for point in group
+            if point.visible is None
+            for row in point.rows
+            if row is source
+        ]
+        if len(anchors) != 1:
+            return None
+        plan.trace_answer = TraceAnswer(label=anchors[0], text=guide.answer.text)
+    return focus, plan
+
+
+def option_check(
+    docs: tuple[Document, ...], request: ReadRequest, turn: UUID
+) -> tuple[ReadingFocus, BriefPlan] | None:
+    """A self-contained check in the selected report. Do not import the previous file."""
+    from .covers import signed_opening
+    from .guide_option_check import count_question, listed_count
+
+    if (
+        request.reply_to
+        or request.header_checks
+        or len(docs) != 1
+        or request.version_ids != (docs[0].source.version_id,)
+        or docs[0].source.format != "DOCX"
+        or docs[0].source.gaps
+        or not (asked := count_question(request.question))
+        or not (page := signed_opening(docs[0]))
+        or not (selected := listed_count(page, *asked))
+    ):
+        return None
+    return _pack(docs, turn, selected, None)
+
+
+def cover_list(
+    docs: tuple[Document, ...], request: ReadRequest, turn: UUID
+) -> tuple[ReadingFocus, BriefPlan] | None:
+    """A literal inventory of the current files, independent of prior subjects."""
+    from .covers import asks_for_openings, signed_opening
+
+    if (
+        request.reply_to
+        or request.header_checks
+        or tuple(d.source.version_id for d in docs) != request.version_ids
+        or not asks_for_openings(request.question, len(docs))
+        or any(d.source.format != "DOCX" for d in docs)
+    ):
+        return None
+    groups = []
+    for doc in docs:
+        page = signed_opening(doc)
+        if page is None:
+            return None
+        groups.append(page.head.show())
+    selected = Guide(
+        "所选文件的署名、题目与用途",
+        f"按选择顺序列出 {len(docs)} 份原稿的题头。用途是提交时的说明，不能证明建议已经通过。",
+        tuple(groups),
+        "find",
+    )
+    return _pack(docs, turn, selected, None)
 
 
 def contributions(
@@ -206,11 +274,35 @@ def contributions(
     request: ReadRequest,
     turn: UUID,
     prior: Reading | None,
+    *,
+    direct: bool = False,
 ) -> tuple[ReadingFocus, BriefPlan] | None:
     from .guide_contributions import trace
 
-    selected = trace(docs, request, prior)
+    selected = trace(docs, request, prior, direct=direct)
     return _pack(docs, turn, selected, prior) if selected else None
+
+
+def complete_contribution(
+    docs: tuple[Document, ...], request: ReadRequest, turn: UUID, previous: Reading, task: Reading
+) -> tuple[ReadingFocus, BriefPlan] | None:
+    """Keep the actual new request; reconstruct the exact old question on the selected pages."""
+    from .guide_contributions import supplement, trace
+
+    value = supplement(request, previous)
+    if not (
+        value
+        and previous.request.expected_head == task.id
+        and task.thread_id == previous.thread_id
+        and request.version_ids == task.request.version_ids == task.effective_ids
+        and task.focus.purpose == "status"
+        and task.guide_revision in ("contributions-v1", "contributions-v2", "contributions-reply-v1")
+        and task.kb_id == previous.kb_id
+        and not (task.request.reply_to or task.request.header_checks or task.choice)
+    ):
+        return None
+    resumed = trace(docs, previous.request, task, direct=True, supplement_value=value)
+    return _pack(docs, turn, resumed, previous) if resumed else None
 
 
 def scoped(

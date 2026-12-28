@@ -25,6 +25,7 @@ from .choice import Resolved, resolve_choice
 from .compose import BriefPlan, compose, identify_record
 from .conditions import recover_condition
 from .contract import (
+    CoverPreview,
     HeaderPreview,
     ReadHistory,
     Reading,
@@ -37,6 +38,7 @@ from .contract import (
     ReadResult,
     ReadWindow,
 )
+from .covers import covers_enabled, inspect_cover
 from .examples import ExampleSet, ReadingExample, originals
 from .find_text import (
     FindOpen,
@@ -164,6 +166,23 @@ def _topic_before_identity(
     return before if resumable(request, prior, before) else None
 
 
+def _complete_contribution(
+    db: Session,
+    workspace: UUID,
+    kb: UUID,
+    docs: tuple[Document, ...],
+    request: ReadRequest,
+    turn: UUID,
+    prior: Reading | None,
+):
+    from .guide_contributions import supplement
+
+    if not prior or not supplement(request, prior):
+        return None
+    active = context_for_replay(db, workspace, kb, prior.request)
+    return guide.complete_contribution(docs, request, turn, prior, active) if active else None
+
+
 def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | None = None) -> ReadResult:
     val = _checked(row)
     context = (
@@ -217,8 +236,16 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
     if val.focus.target == "section-guide-v1":
         originals = tuple(load(b).with_paragraphs() for b in bound)
         restored_guide = (
-            guide.contributions(originals, val.request, val.id, context)
-            if val.guide_revision == "contributions-v1"
+            guide.option_check(originals, val.request, val.id)
+            if val.guide_revision == "option-check-v1"
+            else guide.cover_list(originals, val.request, val.id)
+            if val.guide_revision == "cover-list-v1"
+            else _complete_contribution(db, workspace, row.kb_id, originals, val.request, val.id, context)
+            if val.guide_revision == "contributions-reply-v1"
+            else guide.contributions(
+                originals, val.request, val.id, context, direct=val.guide_revision == "contributions-v2"
+            )
+            if val.guide_revision in ("contributions-v1", "contributions-v2")
             else guide.scoped(
                 originals,
                 val.request,
@@ -252,6 +279,7 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
             view == val.focus
             and selection.documents == val.documents
             and selection.wanted == {(r.version_id, r.ordinal): r.label for r in val.references}
+            and selection.trace_answer == val.trace_answer
             and (selection.title, selection.guidance, selection.suggestions)
             == (val.title, val.guidance, val.suggestions),
             "reading_guide_changed",
@@ -627,7 +655,7 @@ def create(
                     ).with_paragraphs()
                     for b in initial
                 )
-                confirmation = guide.contributions(originals, request, turn, prior)
+                confirmation = guide.contributions(originals, request, turn, prior, direct=True)
                 if (
                     confirmation
                     and confirmation[0].purpose == "status"
@@ -675,7 +703,7 @@ def create(
     guide_revision = "questions-v3" if questions else "relations-v2"
     if confirmed is not None:
         focus, plan = confirmed
-        guide_revision = "contributions-v1"
+        guide_revision = "contributions-v2"
     elif reasons is not None:
         focus, plan = reasons
     elif isinstance(proof, Review):
@@ -723,9 +751,17 @@ def create(
         if lookup is None and guides:
             opened = tuple(d.with_paragraphs() for d in docs)
             if source_roles and settings().reading_contribution_trace_enabled:
-                lookup = guide.contributions(opened, query, turn, context)
+                lookup = _complete_contribution(db, workspace, kb, opened, query, turn, context)
                 if lookup is not None:
-                    guide_revision = "contributions-v1"
+                    guide_revision = "contributions-reply-v1"
+                else:
+                    lookup = guide.contributions(opened, query, turn, context, direct=True)
+                    if lookup is not None:
+                        guide_revision = "contributions-v2"
+            if lookup is None and source_roles and covers_enabled():
+                lookup = guide.cover_list(opened, query, turn)
+                if lookup is not None:
+                    guide_revision = "cover-list-v1"
             if lookup is None and source_roles:
                 lookup = guide.scoped(opened, query, turn, context, sources=True, resume=before_check)
                 if lookup is not None:
@@ -744,6 +780,10 @@ def create(
                 lookup = guide.scoped(opened, query, turn, context)
                 if lookup is not None:
                     guide_revision = "scopes-v5"
+            if lookup is None and source_roles and covers_enabled():
+                lookup = guide.option_check(opened, query, turn)
+                if lookup is not None:
+                    guide_revision = "option-check-v1"
             if lookup is not None:
                 docs = opened
         if lookup is not None:
@@ -852,6 +892,7 @@ def create(
                 else None
             ),
             guide_revision=guide_revision if focus.target == "section-guide-v1" else None,
+            trace_answer=plan.trace_answer,
             documents=plan.documents,
             references=refs,
             suggestions=plan.suggestions,
@@ -982,29 +1023,45 @@ def mount(app, principal):
         finally:
             preview.release()
 
-    @app.post(PATH + "/headings", response_model=list[HeaderPreview])
-    def inspect_headings(kb_id: UUID, body: ReadingScope, response: Response, workspace=Depends(principal)):
-        """Return only the opening evidence of files explicitly chosen for grouping."""
-        response.headers["Cache-Control"] = "no-store"
-        require(headers_enabled(), "reading_headers_disabled")
+    @contextmanager
+    def preview_openings(kb_id: UUID, body: ReadingScope, workspace: UUID):
         if not preview.acquire(blocking=False):
             raise HTTPException(409, "reading_preview_busy")
         try:
             with guarded() as db:
                 db.execute(text("SET TRANSACTION READ ONLY"))
                 initial = bindings(db, workspace, kb_id, body.version_ids)
-                cards = [
-                    card
-                    for b in initial
-                    if eligible(b)
-                    and (card := inspect_header(project(db, b, cache, with_markers=True))) is not None
-                ]
+                yield db, initial
                 require(
                     initial == bindings(db, workspace, kb_id, body.version_ids), "reading_version_changed"
                 )
-                return cards
         finally:
             preview.release()
+
+    @app.post(PATH + "/headings", response_model=list[HeaderPreview])
+    def inspect_headings(kb_id: UUID, body: ReadingScope, response: Response, workspace=Depends(principal)):
+        """Return only the opening evidence of files explicitly chosen for grouping."""
+        response.headers["Cache-Control"] = "no-store"
+        require(headers_enabled(), "reading_headers_disabled")
+        with preview_openings(kb_id, body, workspace) as (db, initial):
+            return [
+                card
+                for b in initial
+                if eligible(b)
+                and (card := inspect_header(project(db, b, cache, with_markers=True))) is not None
+            ]
+
+    @app.post(PATH + "/covers", response_model=list[CoverPreview])
+    def inspect_covers(kb_id: UUID, body: ReadingScope, response: Response, workspace=Depends(principal)):
+        """Read the requested title fields, without writing a turn or confirming a group."""
+        response.headers["Cache-Control"] = "no-store"
+        require(covers_enabled(), "reading_headers_disabled")
+        with preview_openings(kb_id, body, workspace) as (db, initial):
+            return [
+                card
+                for b in initial
+                if eligible(b) and (card := inspect_cover(project(db, b, cache))) is not None
+            ]
 
     @app.post(PATH + "/coverage", response_model=list[ReadingCoverage])
     def inspect_scope(kb_id: UUID, body: ReadingScope, workspace=Depends(principal)):

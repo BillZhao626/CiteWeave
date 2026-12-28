@@ -362,3 +362,38 @@
     grid-row: 1 / span 2;
   }
 }
+
+.rd-trace .rd-direct {
+  padding: 14px 18px;
+  margin-bottom: 10px;
+  border-inline-start: 3px solid var(--rd-ink);
+}
+.rd-direct p {
+  color: var(--cw-text);
+  margin: 0;
+  line-height: 1.7;
+  font-size: 16px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.rd-direct .rd-cite {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 0;
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.rd-direct .rd-cite span {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.rd-trace-context {
+  color: var(--cw-muted);
+  margin: 0 0 18px;
+  line-height: 1.68;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

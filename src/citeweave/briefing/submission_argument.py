@@ -40,6 +40,8 @@ class Argument:
     picks: tuple[Pick, ...]
     lead: str
     mode: str
+    cut: str = ""
+    upper: str = ""
 
 
 def _reason(paper: Paper, pair: Rows, name: str, bound: str) -> Paragraph | None:
@@ -112,7 +114,7 @@ def _split(paper: Paper, rows: Rows, name: str, interval: Interval) -> Argument 
     lower, upper = _method(a), _method(b)
     if lower and upper:
         lead = f"建议低于 {bound} 时{lower}，从 {bound} 起（含）{upper}。"
-    return Argument(tuple(notes), lead, "split")
+    return Argument(tuple(notes), lead, "split", bound, upper)
 
 
 def _phrases(t: str) -> set[tuple[str, ...]]:

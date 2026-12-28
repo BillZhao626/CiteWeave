@@ -2609,7 +2609,8 @@
                 "project",
                 "forum",
                 "reports",
-                "positions"
+                "positions",
+                "briefing"
               ],
               "type": "string",
               "default": "library",
@@ -2806,6 +2807,66 @@
                     "$ref": "#/components/schemas/HeaderPreview"
                   },
                   "title": "Response Inspect Headings V1 Knowledge Bases  Kb Id  Readings Headings Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/covers": {
+      "post": {
+        "summary": "Inspect Covers",
+        "description": "Read the requested title fields, without writing a turn or confirming a group.",
+        "operationId": "inspect_covers_v1_knowledge_bases__kb_id__readings_covers_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingScope"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CoverPreview"
+                  },
+                  "title": "Response Inspect Covers V1 Knowledge Bases  Kb Id  Readings Covers Post"
                 }
               }
             }
@@ -7080,6 +7141,63 @@
           "metadata_availability"
         ],
         "title": "ConversationTrace"
+      },
+      "CoverLine": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 280,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Location"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "location"
+        ],
+        "title": "CoverLine"
+      },
+      "CoverPreview": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Sha256"
+          },
+          "title": {
+            "$ref": "#/components/schemas/CoverLine"
+          },
+          "byline": {
+            "$ref": "#/components/schemas/CoverLine"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/CoverLine"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "source_sha256",
+          "title",
+          "byline",
+          "purpose"
+        ],
+        "title": "CoverPreview",
+        "description": "Literal file-picker evidence only. No role, permission or confirmation digest."
       },
       "DatasetSource": {
         "properties": {
@@ -13909,8 +14027,12 @@
                   "scopes-v4",
                   "scopes-v5",
                   "sources-v6",
+                  "cover-list-v1",
+                  "option-check-v1",
                   "topic-return-v1",
-                  "contributions-v1"
+                  "contributions-v1",
+                  "contributions-v2",
+                  "contributions-reply-v1"
                 ]
               },
               {
@@ -13918,6 +14040,16 @@
               }
             ],
             "title": "Guide Revision"
+          },
+          "trace_answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraceAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "draft_titles": {
             "anyOf": [
@@ -15290,6 +15422,10 @@
           "reading_headers": {
             "type": "boolean",
             "title": "Reading Headers"
+          },
+          "reading_cover_previews": {
+            "type": "boolean",
+            "title": "Reading Cover Previews"
           },
           "reading_explicit_replies": {
             "type": "boolean",
@@ -17317,6 +17453,29 @@
           "fence"
         ],
         "title": "TimelineItem"
+      },
+      "TraceAnswer": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "pattern": "^E[1-9][0-9]*$",
+            "title": "Label"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 720,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "TraceAnswer",
+        "description": "An optional direct answer with one primary location in the unchanged comparison."
       },
       "TraceView": {
         "properties": {

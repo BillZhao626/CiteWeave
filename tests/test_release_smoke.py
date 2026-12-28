@@ -175,6 +175,13 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             smoke.ensure_reader_profile(original, questions, questions=True, scoped=True, **complete)
         questions["services"]["api"]["environment"]["CW_READING_SCOPED_GUIDES_ENABLED"] = "true"
         smoke.ensure_reader_profile(original, questions, questions=True, scoped=True, **complete)
+        with pytest.raises(RuntimeError, match="require scoped"):
+            smoke.ensure_reader_profile(original, questions, sources=True, questions=True, **complete)
+        sourced = json.loads(json.dumps(questions))
+        sourced["services"]["api"]["environment"]["CW_READING_SOURCE_ROLES_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, sourced, sources=True, questions=True, scoped=True, **complete)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, sourced, questions=True, scoped=True, **complete)
         with pytest.raises(RuntimeError, match="unexpected reader"):
             smoke.ensure_reader_profile(original, questions, questions=True, **complete)
 

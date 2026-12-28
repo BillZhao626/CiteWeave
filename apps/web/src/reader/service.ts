@@ -274,9 +274,19 @@ function validateGuide({ reading: b, excerpts }: Wire) {
   if (
     b.guide_revision != null &&
     (!guide ||
-      !["relations-v2", "questions-v3", "scopes-v4", "scopes-v5"].includes(
-        b.guide_revision,
-      ))
+      ![
+        "relations-v2",
+        "questions-v3",
+        "scopes-v4",
+        "scopes-v5",
+        "sources-v6",
+        "topic-return-v1",
+      ].includes(b.guide_revision))
+  )
+    throw new Error("reading_identity_invalid");
+  if (
+    guide &&
+    (b.guide_revision === "topic-return-v1") !== (b.focus.origin === "returned")
   )
     throw new Error("reading_identity_invalid");
   if (!guide && b.documents.some((d) => d.points?.some((p) => p.display_range)))

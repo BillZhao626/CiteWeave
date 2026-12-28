@@ -2886,3 +2886,73 @@ def test_continued_reading_keeps_its_original_subject_across_switches(agenda_wor
                 assert other.get(link).status_code == 404
                 assert [x["text"] for x in c.get(link).json()["blocks"] if x["selected"]] == [excerpt["text"]]
         assert read_count(ws) == before + 3
+
+
+def test_identity_interruption_preserves_actual_topic_but_not_the_old_write_head(
+    agenda_workspace, monkeypatch
+):
+    from test_reading_scoped_guides import CUE, NEXT, OPTIONS, TARGET, Q, header
+
+    ws, kb, url = agenda_workspace
+    rows = "".join(f"<w:p><w:r><w:t>{v}</w:t></w:r></w:p>" for v in header("30b", "(June 1, 2030)"))
+    rows += '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Budget</w:t></w:r></w:p>'
+    rows += "".join(f"<w:p><w:r><w:t>{v}</w:t></w:r></w:p>" for v in (*OPTIONS, CUE, TARGET))
+    upload = catalog.upload(
+        ws,
+        kb,
+        archive(docx_parts(rows)),
+        "budget-meeting.docx",
+        "original",
+        "budget-topic",
+        None,
+        "docx-structure-v2",
+    )
+    run_ingestion(str(upload.job.id))
+    cfg = settings()
+    flags = [
+        "reading_linked_followups_enabled",
+        "reading_section_guides_enabled",
+        "reading_question_guides_enabled",
+        "reading_scoped_guides_enabled",
+        "reading_source_roles_enabled",
+    ]
+    for flag in flags:
+        monkeypatch.setattr(cfg, flag, True)
+    original = dict(version_ids=[str(upload.version.id)], question=Q)
+    before = read_count(ws)
+    with client(ws) as c, client(uuid4()) as other:
+        first = submit(c, url, original).json()
+        turn = first["reading"]
+        assert turn["guide_revision"] == "scopes-v5"
+        middle = dict(
+            original,
+            thread_id=turn["thread_id"],
+            expected_head=turn["id"],
+            question="这是正式规范还是报告草案？",
+        )
+        side = submit(c, url, middle).json()
+        ident = side["reading"]
+        assert ident["guide_revision"] == "sources-v6" and not ident["focus"]["terms"]
+        assert all(p["category"] == "identity" for d in ident["documents"] for p in d["points"])
+        assert submit(c, url, dict(middle, question=NEXT)).status_code == 409
+        assert read_count(ws) == before + 2
+        key = str(uuid4())
+        last = dict(middle, expected_head=ident["id"], question=NEXT)
+        final = submit(c, url, last, key).json()
+        nxt = final["reading"]
+        assert nxt["guide_revision"] == "topic-return-v1"
+        assert nxt["focus"]["origin"] == "returned" and "上条" not in nxt["guidance"]
+        assert nxt["request"]["expected_head"] == ident["id"] and nxt["focus"]["turn_id"] == turn["id"]
+        assert [x["text"] for x in final["excerpts"]][:2] == [TARGET, CUE]
+        for flag in flags:
+            monkeypatch.setattr(cfg, flag, False)
+        assert submit(c, url, last, key).json() == final
+        for wire in (first, side, final):
+            address = f"{url}/{wire['reading']['id']}"
+            assert c.get(address).json() == wire
+            assert other.get(address).status_code == 404
+            for e in wire["excerpts"]:
+                link = f"{address}/references/{e['label']}"
+                assert other.get(link).status_code == 404
+                assert [x["text"] for x in c.get(link).json()["blocks"] if x["selected"]] == [e["text"]]
+        assert read_count(ws) == before + 3

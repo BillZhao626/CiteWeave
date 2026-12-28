@@ -40,6 +40,7 @@ def ensure_reader_profile(
     sections=False,
     questions=False,
     scoped=False,
+    sources=False,
 ):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
@@ -89,6 +90,10 @@ def ensure_reader_profile(
         if not questions:
             raise RuntimeError("scoped reading requires question reading")
         expected["services"]["api"]["environment"]["CW_READING_SCOPED_GUIDES_ENABLED"] = "true"
+    if sources:
+        if not scoped:
+            raise RuntimeError("source roles require scoped reading")
+        expected["services"]["api"]["environment"]["CW_READING_SOURCE_ROLES_ENABLED"] = "true"
     if reader != expected:
         raise RuntimeError("unexpected reader service configuration")
 
@@ -430,18 +435,17 @@ networks:
             )
             questions = overlay(linked, "reading-sections", "reading-questions")
             verify_profile("question reading", questions, linked=True, sections=True, questions=True)
-            verify_profile(
-                "guided review",
-                overlay(
-                    linked,
-                    "reading-reasons",
-                    "reading-sections",
-                    "reading-questions",
-                    "reading-scopes",
-                    "reading-reason-scope",
-                    "reading-authors",
-                    *review,
-                ),
+            guided = overlay(
+                linked,
+                "reading-reasons",
+                "reading-sections",
+                "reading-questions",
+                "reading-scopes",
+                "reading-reason-scope",
+                "reading-authors",
+                *review,
+            )
+            complete = dict(
                 authors=True,
                 reasons=True,
                 scope=True,
@@ -449,6 +453,13 @@ networks:
                 questions=True,
                 scoped=True,
                 **check_all,
+            )
+            verify_profile("guided review", guided, **complete)
+            verify_profile(
+                "source roles",
+                overlay(guided, "reading-source-roles"),
+                sources=True,
+                **complete,
             )
             verify_profile("explicit reply profile", replies, linked=True, replies=True)
             verify_profile("evidence profile", overlay(linked, *review), **check_all)

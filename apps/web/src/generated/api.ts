@@ -4879,7 +4879,7 @@ export interface components {
             record_order?: components["schemas"]["RecordOrder"] | null;
             record_digest?: components["schemas"]["RecordDigest"] | null;
             /** Guide Revision */
-            guide_revision?: ("relations-v2" | "questions-v3" | "scopes-v4" | "scopes-v5") | null;
+            guide_revision?: ("relations-v2" | "questions-v3" | "scopes-v4" | "scopes-v5" | "sources-v6" | "topic-return-v1") | null;
             /** Draft Titles */
             draft_titles?: string[] | null;
             /** Scope Notice */

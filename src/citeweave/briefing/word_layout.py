@@ -60,6 +60,7 @@ class Layout(BaseModel):
 
     # Invalidate if Word parsing, numbering, native eligibility or table semantics change.
     revision: Literal["word-layout-v1", "word-layout-v2"]
+    prose_structure: Literal["frames-2"]
     outline: WordOutline | None = None
     stamp: str
     nodes: str
@@ -88,6 +89,7 @@ def _signature(db: Session, b: Binding) -> str:
 
 def _encode(b: Binding, doc: Document, nodes: str) -> bytes:
     layout = Layout(
+        prose_structure="frames-2",
         revision="word-layout-v2" if doc.word_outline is not None else "word-layout-v1",
         outline=doc.word_outline,
         stamp=b.stamp,

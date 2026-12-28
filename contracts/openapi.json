@@ -13907,7 +13907,9 @@
                   "relations-v2",
                   "questions-v3",
                   "scopes-v4",
-                  "scopes-v5"
+                  "scopes-v5",
+                  "sources-v6",
+                  "topic-return-v1"
                 ]
               },
               {

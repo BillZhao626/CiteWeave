@@ -2,7 +2,7 @@ param([ValidateSet('Up','Stop','Status','Verify','Plan')][string]$Action='Up', [
       [ValidatePattern('^[a-z0-9][a-z0-9_-]{0,40}$')][string]$ProjectName='citeweave-m0',
       [switch]$ReaderCpu, [string]$ModelCache, [switch]$MeetingDesk, [switch]$LinkedSources, [switch]$CompactReader,
       [switch]$ReplyToAnswer, [switch]$CheckConditions, [switch]$ReviewEvidence, [switch]$CompareAuthors, [switch]$ExplainProposals,
-      [switch]$CheckReasonScope, [switch]$SectionGuides, [switch]$QuestionGuides, [switch]$GuidedReview)
+      [switch]$CheckReasonScope, [switch]$SectionGuides, [switch]$QuestionGuides, [switch]$GuidedReview, [switch]$SourceRoles)
 $ErrorActionPreference='Stop'
 $cwRoot = Split-Path -Parent $PSScriptRoot
 if ($InstallOnly -and -not $Setup) { throw 'InstallOnly requires Setup.' }
@@ -30,6 +30,7 @@ function Invoke-Cw([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Command failed: $Exe (exit $LASTEXITCODE)" }
 }
+if ($SourceRoles) { $GuidedReview = $true }
 if ($GuidedReview) {
     $QuestionGuides = $true
     $CheckReasonScope = $true
@@ -59,6 +60,7 @@ if ($ExplainProposals) { $cwCompose += @('-f','deploy/compose.reading-reasons.ym
 if ($SectionGuides) { $cwCompose += @('-f','deploy/compose.reading-sections.yml') }
 if ($QuestionGuides) { $cwCompose += @('-f','deploy/compose.reading-questions.yml') }
 if ($GuidedReview) { $cwCompose += @('-f','deploy/compose.reading-scopes.yml') }
+if ($SourceRoles) { $cwCompose += @('-f','deploy/compose.reading-source-roles.yml') }
 if ($CheckReasonScope) { $cwCompose += @('-f','deploy/compose.reading-reason-scope.yml') }
 if ($CompareAuthors) { $cwCompose += @('-f','deploy/compose.reading-authors.yml') }
 if ($ReplyToAnswer) { $cwCompose += @('-f','deploy/compose.reading-replies.yml') }

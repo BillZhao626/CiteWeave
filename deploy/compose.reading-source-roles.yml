@@ -1,0 +1,5 @@
+# Source identity, statement status and same-version topic resumption.
+services:
+  api:
+    environment:
+      CW_READING_SOURCE_ROLES_ENABLED: "true"

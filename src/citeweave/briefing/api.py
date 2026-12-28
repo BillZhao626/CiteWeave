@@ -153,6 +153,17 @@ def _tables(
     return grouped_headers(db, binding, doc)
 
 
+def _topic_before_identity(
+    db: Session, workspace: UUID, kb: UUID, request: ReadRequest, prior: Reading | None
+) -> Reading | None:
+    from .guide_scopes import check_only, resumable
+
+    if not prior or not check_only(request, prior):
+        return None
+    before = context_for_replay(db, workspace, kb, prior.request)
+    return before if resumable(request, prior, before) else None
+
+
 def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | None = None) -> ReadResult:
     val = _checked(row)
     context = (
@@ -207,9 +218,18 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
         originals = tuple(load(b).with_paragraphs() for b in bound)
         restored_guide = (
             guide.scoped(
-                originals, val.request, val.id, context, legacy_choices=val.guide_revision == "scopes-v4"
+                originals,
+                val.request,
+                val.id,
+                context,
+                legacy_choices=val.guide_revision == "scopes-v4",
+                sources=val.guide_revision in ("sources-v6", "topic-return-v1"),
+                legacy_continuation=val.guide_revision == "sources-v6",
+                resume=_topic_before_identity(db, workspace, row.kb_id, val.request, context)
+                if val.guide_revision in ("sources-v6", "topic-return-v1")
+                else None,
             )
-            if val.guide_revision in ("scopes-v4", "scopes-v5")
+            if val.guide_revision in ("scopes-v4", "scopes-v5", "sources-v6", "topic-return-v1")
             else guide.build(
                 originals,
                 val.request,
@@ -602,6 +622,9 @@ def create(
             and not (scope.issue or scope.choice or task or proof or why)
         )
         questions = guides and settings().reading_question_guides_enabled
+        scoped = questions and settings().reading_scoped_guides_enabled
+        source_roles = scoped and settings().reading_source_roles_enabled
+        before_check = _topic_before_identity(db, workspace, kb, request, prior) if source_roles else None
         with_tables = _tables(db, initial, docs, query.question, questions)
     eligible_clauses = frozenset()
     reasons = None
@@ -613,7 +636,7 @@ def create(
                 request, turn, "没有核对到唯一署名与对应的建议原段。请打开原文核对。"
             )
             docs = ()
-    scoped_guide = False
+    guide_revision = "questions-v3" if questions else "relations-v2"
     if reasons is not None:
         focus, plan = reasons
     elif isinstance(proof, Review):
@@ -660,12 +683,24 @@ def create(
             )
         if lookup is None and guides:
             opened = tuple(d.with_paragraphs() for d in docs)
-            lookup = guide.build(
-                opened, query, turn, context, same_document=related, questions=questions, tables=with_tables
-            )
-            if lookup is None and questions and settings().reading_scoped_guides_enabled:
+            if source_roles:
+                lookup = guide.scoped(opened, query, turn, context, sources=True, resume=before_check)
+                if lookup is not None:
+                    guide_revision = "topic-return-v1" if lookup[0].origin == "returned" else "sources-v6"
+            if lookup is None:
+                lookup = guide.build(
+                    opened,
+                    query,
+                    turn,
+                    context,
+                    same_document=related,
+                    questions=questions,
+                    tables=with_tables,
+                )
+            if lookup is None and scoped:
                 lookup = guide.scoped(opened, query, turn, context)
-                scoped_guide = lookup is not None
+                if lookup is not None:
+                    guide_revision = "scopes-v5"
             if lookup is not None:
                 docs = opened
         if lookup is not None:
@@ -716,6 +751,9 @@ def create(
             _previous(db, workspace, kb, request) == head
             and (not request.reply_to or _reply_for_write(db, workspace, kb, request) == prior)
             and (task is None or _checked(_record(db, workspace, kb, task.id)) == task)
+            and (
+                before_check is None or _checked(_record(db, workspace, kb, before_check.id)) == before_check
+            )
             and (bool(scope.issue) or _return_to(db, workspace, kb, query, prior) == earlier),
             "reading_stale_head",
         )
@@ -770,9 +808,7 @@ def create(
                 if focus.target in MEETING_TARGETS
                 else None
             ),
-            guide_revision=("scopes-v5" if scoped_guide else "questions-v3" if questions else "relations-v2")
-            if focus.target == "section-guide-v1"
-            else None,
+            guide_revision=guide_revision if focus.target == "section-guide-v1" else None,
             documents=plan.documents,
             references=refs,
             suggestions=plan.suggestions,

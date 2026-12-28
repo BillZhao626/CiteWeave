@@ -16,7 +16,7 @@ from .contract import CellAddress
 
 
 def simple_word_tables(body: Element, *, narrative: dict[str, str] | None = None) -> set[str]:
-    """Independent cells and, separately, native prose in two supported layouts.
+    """Independent cells and, separately, native prose with a verified shape.
 
     Never admit a multi-paragraph cell into the value grid. A framed caption
     is not a data cell either. Roles still require authored text evidence.
@@ -52,6 +52,10 @@ def simple_word_tables(body: Element, *, narrative: dict[str, str] | None = None
             name = f"/document/body/tbl[{index}]"
             if lengths == [[1]]:
                 narrative[name] = "caption"
+            elif lengths == [[2]]:
+                # Two authored paragraphs behind a single frame. This never
+                # grants numeric, general prose or single-caption eligibility.
+                narrative[name] = "callout"
             elif (
                 widths == {2}
                 and all(a == 1 and b >= 1 for a, b in lengths)

@@ -208,9 +208,25 @@ def scoped(
     prior: Reading | None,
     *,
     legacy_choices: bool = False,
+    sources: bool = False,
+    resume: Reading | None = None,
+    legacy_continuation: bool = False,
 ) -> tuple[ReadingFocus, BriefPlan] | None:
-    selected = scoped_read(docs, request, prior, legacy_choices=legacy_choices)
-    return _pack(docs, turn, selected, prior) if selected else None
+    after_check = resume is not None and not legacy_continuation
+    selected = scoped_read(
+        docs,
+        request,
+        prior,
+        legacy_choices=legacy_choices,
+        sources=sources,
+        resume=resume,
+        after_check=after_check,
+    )
+    result = _pack(docs, turn, selected, resume or prior) if selected else None
+    if after_check and result and result[0].origin == "continued":
+        focus, plan = result
+        return focus.model_copy(update={"origin": "returned"}), plan
+    return result
 
 
 def version_request(request: ReadRequest, prior: Reading | None) -> bool:

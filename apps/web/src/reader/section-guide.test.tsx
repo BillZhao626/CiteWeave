@@ -176,7 +176,7 @@ it("fails closed for a reading revision the client cannot interpret", () => {
   expect(() => validate(wrong)).toThrow("reading_identity_invalid");
 });
 
-it.each(["scopes-v4", "scopes-v5"] as const)(
+it.each(["scopes-v4", "scopes-v5", "sources-v6"] as const)(
   "keeps split paragraphs continuous and places a source control next to each condition for %s",
   (revision) => {
     const packet = guide();
@@ -202,3 +202,16 @@ it.each(["scopes-v4", "scopes-v5"] as const)(
     expect(render(true)).toContain("📚 约束条\n件。验证范围");
   },
 );
+
+it("only accepts a return to an earlier topic under the matching reader revision", () => {
+  const packet = guide();
+  packet.reading.guide_revision = "topic-return-v1";
+  expect(() => validate(packet)).toThrow("reading_identity_invalid");
+  Object.assign(packet.reading.focus, {
+    origin: "returned",
+    turn_id: "earlier",
+  });
+  expect(validate(packet).reading.focus.turn_id).toBe("earlier");
+  packet.reading.guide_revision = "sources-v6";
+  expect(() => validate(packet)).toThrow("reading_identity_invalid");
+});

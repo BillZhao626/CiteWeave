@@ -102,6 +102,7 @@ class Settings(BaseSettings):
     reading_section_guides_enabled: bool = False
     reading_question_guides_enabled: bool = False
     reading_scoped_guides_enabled: bool = False
+    reading_source_roles_enabled: bool = False
     reading_notes_enabled: bool = False
     reading_linked_followups_enabled: bool = False
     reading_explicit_replies_enabled: bool = False

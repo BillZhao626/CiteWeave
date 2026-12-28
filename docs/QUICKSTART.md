@@ -11,7 +11,7 @@
 新工作目录可用下面的命令取回评审分支。若本机已有项目，请保留原工作树、分支、配置、数据库和原文，先确认正在评审的提交。升级前请阅读[迁移和历史兼容范围](ARCHITECTURE.md#本机导读的证据与历史)。
 
 ```powershell
-git clone --single-branch --branch codex/v03-meeting-walkthrough-20261228 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-evidence-roles-20261228 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 ```
 
@@ -76,6 +76,17 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 ```
 
 开关默认关闭，组合启用会议与提案、历史引用、条件核查、章节与问题导读。不会启用生成、人工版式或本地译注。关闭时保留当前可读旧记录的程序，用原来的启动组合重新启动。已有新格式记录的库不能直接切换到无法识别其版本的旧程序。[字段和回退](adr/0372-guided-review.md)
+
+## 加问文件身份
+
+完成上面的 CPU 安装后，先用原启动方式停止旧进程。要试验题头、正文归属和短暂切题后的回返，在同一安装中运行以下命令。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -SourceRoles -Action Plan
+.\scripts\m1.ps1 -ReaderCpu -SourceRoles
+```
+
+该选项包含上面的跟读能力，默认关闭。不需要为已有文件重复入库。[把核对文件的追问插在两次讨论之间](LOCAL_READER.md#核对文件身份后继续原来的追问)。停止可用 `-ReaderCpu -SourceRoles -Action Stop`。恢复原选项请保留当前版本程序，移除 `-SourceRoles` 并用原参数启动。打开旧答不依赖开关。[适用条件和回退](adr/0373-source-roles.md)
 
 ## 在 Windows 上用 CPU 读自己的文件
 

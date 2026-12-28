@@ -360,7 +360,14 @@ def _prior(original: Report, prior: Reading) -> tuple[Paragraph, Paragraph, Inte
 
 
 def _narrow(
-    original: Report, chapter: Paragraph, row: Paragraph, x: Interval, q: str, names: tuple[str, ...]
+    original: Report,
+    chapter: Paragraph,
+    row: Paragraph,
+    x: Interval,
+    q: str,
+    names: tuple[str, ...],
+    *,
+    after_check: bool,
 ) -> Guide | None:
     # A short/small reference has to agree with a literal size description
     # in the same section, and with the exact interval in the prior answer.
@@ -390,11 +397,17 @@ def _narrow(
     if {z for _, z in others} != {x}:
         return None
     small = others[0][0]
+    if after_check:
+        intro = (
+            "回到核对文件信息之前的议题。"
+            if names
+            else f"这里的短长度对象按核对文件信息前讨论的 {x.name} 来理解。"
+        )
+    else:
+        intro = "沿用上条回答中的范围。" if names else f"这里把问题中的短长度对象理解为上一答里的 {x.name}。"
     return Guide(
         f"{x.label} 在这段记录里还没有定案",
-        ("沿用上条回答中的范围。" if names else f"这里把问题中的短长度对象理解为上一答里的 {x.name}。")
-        + _effect(row, x)
-        + "下方例子用于核对范围，不代表已被选中。",
+        intro + _effect(row, x) + "下方例子用于核对范围，不代表已被选中。",
         (
             (
                 excerpt("报告给出的判断条件", row, kind="open"),
@@ -467,6 +480,7 @@ def decisions(
     prior: Reading | None,
     *,
     legacy_choices: bool = False,
+    after_check: bool = False,
 ) -> Guide | None:
     reports = tuple(r for p in pages if (r := _report(p)))
     if len(reports) != len(pages):
@@ -480,7 +494,7 @@ def decisions(
         return None
     chapter, row, x = binding
     if len(reports) == 1:
-        return _narrow(current, chapter, row, x, q, names)
+        return _narrow(current, chapter, row, x, q, names, after_check=after_check)
     if (
         prior.focus.terms != (chapter.clean, x.name)
         or not _BACK.search(q)

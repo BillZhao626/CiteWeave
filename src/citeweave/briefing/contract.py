@@ -605,9 +605,10 @@ class Reading(Fixed):
     compared: tuple[ComparedSection, ...] = ()
     record_order: RecordOrder | None = None
     record_digest: RecordDigest | None = None
-    guide_revision: Literal["relations-v2", "questions-v3", "scopes-v4", "scopes-v5"] | None = Field(
-        default=None, exclude_if=lambda v: v is None
-    )
+    guide_revision: (
+        Literal["relations-v2", "questions-v3", "scopes-v4", "scopes-v5", "sources-v6", "topic-return-v1"]
+        | None
+    ) = Field(default=None, exclude_if=lambda v: v is None)
     draft_titles: tuple[str, ...] | None = Field(
         default=None, min_length=1, max_length=4, exclude_if=lambda v: v is None
     )
@@ -628,6 +629,8 @@ class Reading(Fixed):
         if self.guide_revision is not None and self.focus.target != "section-guide-v1":
             raise ValueError("reading_guide_revision")
         if self.focus.target == "section-guide-v1":
+            if (self.guide_revision == "topic-return-v1") != (self.focus.origin == "returned"):
+                raise ValueError("reading_guide_return")
             from .guide import claims
 
             if (

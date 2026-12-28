@@ -12,6 +12,8 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 
 `reading_scoped_guides` 是可选的运行能力，要求关联追问、章节、问题和范围四项已启用。跟读入口还要能核对原件开头。缺失按未开启处理。阅读请求不包含跟读步骤。已保存回答的 `guide_revision` 可能包含 `relations-v2`、`questions-v3`、`scopes-v4` 或 `scopes-v5`。新读法和旧记录恢复的区别见 [0372](adr/0372-guided-review.md)。
 
+可选[来源核对](adr/0373-source-roles.md)增加 `sources-v6` 和 `topic-return-v1`。后者配合 `focus.origin=returned`。`focus.turn_id` 是早先问题的阅读标识。`expected_head` 仍须指向真实会话的最新提交。请求字段、版本范围和幂等语义不变。重开按保存时的方式复原。
+
 `POST /v1/knowledge-bases/{kb_id}/document-versions/{version_id}/retry` 用失败的原版本 ID 作为恢复身份。由用户明确发起，无文件正文。仅适用于未额外登记来源且终态失败的本机摄取版本。202 返回 `UploadResult`，检查任务与版本的实际状态，两个状态均为 READY 才能阅读。针对同一次失败重复操作只取回同一个后续版本。首次请求遇到更新版本或原件校验失败返回 409。详见[恢复协议](adr/0337-local-recovery.md)。
 
 工作区的 `GET /v1/reading-resume` 仅返回最近保存的对话末轮 `id`、`kb_id`、`library` 和 `created_at`。没有记录时返回 `null`。此链接只用于导航，打开回答和引用时重新核验工作区与原件。详见[首页回返](adr/0342-reading-resume.md)。

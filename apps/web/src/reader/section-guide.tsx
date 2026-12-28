@@ -147,7 +147,10 @@ export function SectionGuide({
   const paired = b.documents.length > 1;
   const focused = b.guide_revision === "questions-v3";
   const scoped =
-    b.guide_revision === "scopes-v4" || b.guide_revision === "scopes-v5";
+    b.guide_revision === "scopes-v4" ||
+    b.guide_revision === "scopes-v5" ||
+    b.guide_revision === "sources-v6" ||
+    b.guide_revision === "topic-return-v1";
   return (
     <section
       className="rd-guide"

@@ -6,7 +6,7 @@
 
 React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
-[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-meeting-walkthrough-20261228)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
+[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-evidence-roles-20261228)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ## 从这次会议追问到上一次
@@ -15,7 +15,7 @@ React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
 ![第三问加选上次的报告，在两份草案中核查同一个长度范围](docs/assets/product/guide-meeting-comparison.png)
 
-[从四份原创 Word 开始试读](docs/LOCAL_READER.md#从本次会议追问到上一次) · [在本机启用](docs/QUICKSTART.md#从空库试读会议和提案) · [试试只向一方追问理由](docs/LOCAL_READER.md#从两家意见追问到其中一家)
+[插问草案性质再回到技术问题](docs/LOCAL_READER.md#核对文件身份后继续原来的追问) · [从四份原创 Word 开始试读](docs/LOCAL_READER.md#从本次会议追问到上一次) · [在本机启用](docs/QUICKSTART.md#从空库试读会议和提案) · [试试只向一方追问理由](docs/LOCAL_READER.md#从两家意见追问到其中一家)
 
 示例里的机构和会议均为虚构。使用 CPU 导读，依据段落和文档结构给出摘录与有限的中文解释，不需要生成服务。只有你选定并发送的问题才会写入阅读历史。未获采纳的建议和待核实的事项不能作为标准要求。
 
@@ -130,7 +130,7 @@ Memory M1 与 Retrieval R1 已封存为 **HOLD**，研究候选保持默认关�
 准备 Python 3.12、Node 22.20+、pnpm 11.19.0。在仓库根目录运行：
 
 ```powershell
-git clone --single-branch --branch codex/v03-meeting-walkthrough-20261228 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-evidence-roles-20261228 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 python -m pip install uv==0.12.13
 uv sync --frozen

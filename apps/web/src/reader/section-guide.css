@@ -247,3 +247,118 @@
     justify-content: flex-start;
   }
 }
+
+/* Physical source lines remain addressable. In reading mode only, let the
+   browser wrap the original prose to its column instead of the print width. */
+.rd-trace-point {
+  margin-block: 15px;
+  overflow-wrap: anywhere;
+}
+.rd-trace-point > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--rd-ink);
+}
+.rd-trace-point .rd-cite {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.rd-trace-point blockquote {
+  margin: 6px 0 0;
+  color: var(--cw-text);
+  font-size: 15px;
+  line-height: 1.62;
+  max-width: 75ch;
+  white-space: normal;
+}
+.rd-trace-point[data-type="observation"] {
+  border-left: 3px solid var(--rd-ink);
+  padding: 10px 14px;
+  background: var(--rd-tint);
+  border-radius: 0 7px 7px 0;
+}
+.rd-trace-point[data-type="observation"] > div {
+  font-size: 15px;
+}
+.rd-trace-point[data-type="identity"] blockquote {
+  font-size: 13px;
+  color: var(--cw-muted);
+  white-space: pre-line;
+}
+.rd-trace-point[data-type="identity"]:first-of-type blockquote {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--cw-text);
+  white-space: normal;
+}
+
+/* The identification block stays available even when the reader folds it.
+   Keep alternatives and qualifications as physically separate paragraphs. */
+.rd-trace-files {
+  display: grid;
+  gap: 22px;
+  align-items: start;
+  min-width: 0;
+}
+.rd-trace .rd-guide-file > header {
+  flex-wrap: wrap;
+}
+.rd-trace .rd-guide-file > header > span {
+  color: var(--cw-muted);
+  font-size: 13px;
+}
+.rd-trace .rd-guide-file > header strong {
+  font-weight: 650;
+}
+.rd-trace .rd-trace-point blockquote {
+  white-space: pre-line;
+  font-size: 14px;
+  line-height: 1.62;
+  margin-top: 4px;
+}
+.rd-trace .rd-trace-point[data-type="open"],
+.rd-trace .rd-trace-point[data-type="decision"] {
+  border-left: 3px solid var(--rd-ink);
+  padding: 9px 14px;
+  background: var(--rd-tint);
+  border-radius: 0 8px 8px 0;
+}
+.rd-trace .rd-trace-point[data-type="observation"] {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.rd-trace .rd-trace-point[data-type="observation"] > div {
+  font-size: 13px;
+}
+.rd-trace .rd-trace-point[data-type="proposal"] {
+  border-left: 2px solid var(--rd-ink);
+  padding-left: 12px;
+}
+.rd-trace .rd-trace-point[data-type="mention"] blockquote {
+  color: var(--cw-muted);
+  font-size: 13px;
+}
+.rd-trace-meta summary {
+  color: var(--rd-ink);
+  cursor: pointer;
+  font-size: 13px;
+  width: fit-content;
+  padding: 6px 0;
+}
+@container (min-width: 720px) {
+  .rd-trace-files {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rd-trace-files:has(> section:nth-child(3)) > section[data-role="report"] {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}

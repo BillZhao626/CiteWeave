@@ -266,3 +266,135 @@ describe("idempotent delivery", () => {
     expect(post).toHaveBeenCalledTimes(3);
   });
 });
+
+// Fictional signed-in library scenario. The raw text lives only in the
+// fixture and the relation is tested before any UI rendering.
+describe("checking the originals of a paired guide", () => {
+  const turn = "37edfc75-b79e-412a-b491-4ee449016061";
+  const body = {
+    question: "Show those sources",
+    thread_id: id,
+    expected_head: id,
+    version_ids: ["a", "b"],
+  };
+  async function packets() {
+    const excerpts = [
+      "Improve lighting.",
+      "Approved for the trial.",
+      "Weekdays only.",
+    ].map((text, i) => ({ label: "E" + (i + 1), text }));
+    const refs = await Promise.all(
+      excerpts.map(async ({ text, label }, i) => ({
+        label,
+        version_id: i ? "b" : "a",
+        block_id: "b" + i,
+        ordinal: i,
+        location: "¶" + (i + 1),
+        evidence_ids: ["w" + i],
+        text_sha256: await originalHash(text),
+      })),
+    );
+    const points = excerpts.map(({ label }, i) => ({
+      category: ["proposal", "decision", "open"][i],
+      labels: [label],
+      continuation: [],
+      summary: "Statement " + label,
+    }));
+    const documents = body.version_ids.map((version_id, i) => ({
+      source: {
+        version_id,
+        kind: "UNCLASSIFIED",
+        format: "DOCX",
+        label: "record-" + version_id,
+      },
+      found: [],
+      chapters: [],
+      agenda_examples: [],
+      agenda_sections: [],
+      points: i ? points.slice(1) : points.slice(0, 1),
+    }));
+    const base = {
+      ...reading,
+      documents,
+      request: { ...attempt.body, version_ids: ["a", "b"] },
+      focus: {
+        target: "section-guide-v1",
+        origin: "explicit",
+        topic: "trial",
+        terms: ["trial"],
+        purpose: "status",
+        turn_id: id,
+      },
+      claims: points.map((p) => ({
+        labels: p.labels,
+        quotes: p.labels,
+        text: p.summary,
+      })),
+      references: refs,
+      revision: "document-brief-1",
+      guide_revision: "contributions-v1",
+    };
+    const parent = { reading: structuredClone(base), excerpts };
+    const child = {
+      reading: {
+        ...base,
+        id: turn,
+        request: body,
+        guide_revision: undefined,
+        focus: {
+          ...base.focus,
+          target: "originals",
+          origin: "continued",
+          purpose: "find",
+        },
+        claims: base.claims.map((c, i) => ({
+          ...c,
+          text: "record-" + (i ? "b" : "a"),
+        })),
+      },
+      excerpts,
+    };
+    return { parent, child };
+  }
+  beforeEach(() => {
+    get.mockReset();
+    post.mockReset();
+  });
+  it("confirms exactly one original guide including all qualifications", async () => {
+    const { parent, child } = await packets();
+    post.mockResolvedValueOnce(ok(child));
+    get.mockResolvedValueOnce(ok(parent));
+    const delivered = await deliver(kb, { key: "ref", body });
+    expect(delivered.recovered).toBe(false);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    "wrong parent",
+    "stale version",
+    "replaced pointer",
+    "lost condition",
+    "rewritten label",
+    "unavailable",
+  ])("retains a safe unverified receipt on %s", async (fault) => {
+    const { parent, child } = await packets();
+    if (fault === "wrong parent") parent.reading.id = turn;
+    if (fault === "stale version")
+      parent.reading.documents[0].source.version_id = "c";
+    if (fault === "replaced pointer") parent.reading.references[2].ordinal = 9;
+    if (fault === "rewritten label")
+      child.reading.documents[0].points[0].summary = "Accepted everywhere";
+    if (fault === "lost condition") {
+      child.reading.documents[1].points.pop();
+      child.reading.claims.pop();
+    }
+    post.mockResolvedValueOnce(ok(child));
+    if (fault === "unavailable") get.mockRejectedValueOnce(failed());
+    else get.mockResolvedValueOnce(ok(parent));
+    await expect(deliver(kb, { key: "ref", body })).rejects.toBeInstanceOf(
+      UnverifiedReceipt,
+    );
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(get.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+});

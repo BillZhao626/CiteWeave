@@ -1,0 +1,5 @@
+# Opt-in, local only. Compare selected originals to one corresponding register.
+services:
+  api:
+    environment:
+      CW_READING_CONTRIBUTION_TRACE_ENABLED: "true"

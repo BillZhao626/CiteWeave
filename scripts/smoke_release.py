@@ -41,6 +41,7 @@ def ensure_reader_profile(
     questions=False,
     scoped=False,
     sources=False,
+    contributions=False,
 ):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
@@ -94,6 +95,10 @@ def ensure_reader_profile(
         if not scoped:
             raise RuntimeError("source roles require scoped reading")
         expected["services"]["api"]["environment"]["CW_READING_SOURCE_ROLES_ENABLED"] = "true"
+    if contributions:
+        if not sources:
+            raise RuntimeError("contribution comparison requires source roles")
+        expected["services"]["api"]["environment"]["CW_READING_CONTRIBUTION_TRACE_ENABLED"] = "true"
     if reader != expected:
         raise RuntimeError("unexpected reader service configuration")
 
@@ -455,10 +460,18 @@ networks:
                 **check_all,
             )
             verify_profile("guided review", guided, **complete)
+            roles_profile = overlay(guided, "reading-source-roles")
             verify_profile(
                 "source roles",
-                overlay(guided, "reading-source-roles"),
+                roles_profile,
                 sources=True,
+                **complete,
+            )
+            verify_profile(
+                "contribution comparison",
+                overlay(roles_profile, "reading-contributions"),
+                sources=True,
+                contributions=True,
                 **complete,
             )
             verify_profile("explicit reply profile", replies, linked=True, replies=True)

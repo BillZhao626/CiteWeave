@@ -217,7 +217,9 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
     if val.focus.target == "section-guide-v1":
         originals = tuple(load(b).with_paragraphs() for b in bound)
         restored_guide = (
-            guide.scoped(
+            guide.contributions(originals, val.request, val.id, context)
+            if val.guide_revision == "contributions-v1"
+            else guide.scoped(
                 originals,
                 val.request,
                 val.id,
@@ -600,6 +602,40 @@ def create(
                 and _same_document(db, kb, request, prior)
             )
             scope = _choose_sources(db, initial, request, turn, task or prior, edition=related)
+        # "Use this report" can be resolved by a new checked report, never by
+        # guessing which edition a user named. Preserve the old clarification
+        # unless the complete document-to-register check succeeds.
+        confirmed = None
+        if (
+            scope.issue
+            and scope.choice
+            and scope.choice.state == "unclear"
+            and not (proof or why or task)
+            and followups
+            and settings().reading_section_guides_enabled
+            and settings().reading_question_guides_enabled
+            and settings().reading_scoped_guides_enabled
+            and settings().reading_source_roles_enabled
+            and settings().reading_contribution_trace_enabled
+        ):
+            from .guide_contributions import selected_report
+
+            if selected_report(request, prior):
+                originals = tuple(
+                    (
+                        prepared.get(b.source.version_id) or project(db, b, cache, with_markers=False)
+                    ).with_paragraphs()
+                    for b in initial
+                )
+                confirmation = guide.contributions(originals, request, turn, prior)
+                if (
+                    confirmation
+                    and confirmation[0].purpose == "status"
+                    and confirmation[0].origin == "continued"
+                ):
+                    confirmed = confirmation
+                    prepared.update({d.source.version_id: d for d in originals})
+                    scope = Resolved(request)
         query = scope.request
         earlier = None if scope.issue else _return_to(db, workspace, kb, query, prior)
         docs = tuple(
@@ -637,7 +673,10 @@ def create(
             )
             docs = ()
     guide_revision = "questions-v3" if questions else "relations-v2"
-    if reasons is not None:
+    if confirmed is not None:
+        focus, plan = confirmed
+        guide_revision = "contributions-v1"
+    elif reasons is not None:
         focus, plan = reasons
     elif isinstance(proof, Review):
         focus, plan = proof.focus, proof.plan
@@ -683,7 +722,11 @@ def create(
             )
         if lookup is None and guides:
             opened = tuple(d.with_paragraphs() for d in docs)
-            if source_roles:
+            if source_roles and settings().reading_contribution_trace_enabled:
+                lookup = guide.contributions(opened, query, turn, context)
+                if lookup is not None:
+                    guide_revision = "contributions-v1"
+            if lookup is None and source_roles:
                 lookup = guide.scoped(opened, query, turn, context, sources=True, resume=before_check)
                 if lookup is not None:
                     guide_revision = "topic-return-v1" if lookup[0].origin == "returned" else "sources-v6"

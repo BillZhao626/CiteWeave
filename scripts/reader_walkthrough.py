@@ -214,6 +214,48 @@ def field_test() -> dict[str, bytes]:
     }
 
 
+def proceedings() -> dict[str, bytes]:
+    """A joint reading needs a match in the register and an explicit disposition."""
+    title = "馆藏手稿的 OCR 复核与影像留存"
+    paper = _doc(
+        "馆藏数字化工作组 #18    NZ-2403",
+        ("来源：北岸书库", "标题：" + title, "议题：3.4", "用途：讨论"),
+        [
+            (
+                "古籍数字化",
+                [
+                    "现有的手稿转录有时会漏掉页边批注。在这轮试点中，我们希望同时核查图像和识别结果。",
+                    "建议一览",
+                    "建议 1：OCR 试点中的每页手稿应由两人复核。",
+                    "建议 2：OCR 试点应把未压缩的图像保留三年。",
+                    "照片的元数据另由图像组管理。",
+                ],
+            )
+        ],
+    )
+    minutes = _doc(
+        "馆藏数字化工作组 #18    NZ-2488",
+        ("来源：整理组", "标题：馆藏数字化工作组会议纪要 #18", "用途：存档"),
+        [
+            ("照片编目", ["决议：", "同意试用新的照片日期字段。"]),
+            (
+                "古籍数字化",
+                [
+                    "决议：",
+                    "通过 NZ-2403 的第 1 项建议，OCR 双人复核仅限本季度手稿试点。",
+                    "例外：照片不在本次批准范围内。",
+                    "第 2 项图像留存期限仍待经费评审。",
+                    "相关材料",
+                    "NZ-2403\t" + title + "\t北岸书库",
+                    "NZ-2406\t手稿批注的录入格式\t东桥读书社",
+                ],
+            ),
+            ("人员培训", ["讨论了新志愿者培训计划。"]),
+        ],
+    )
+    return {"北岸书库-试点提案.docx": paper, "数字化工作组-18会议纪要.docx": minutes}
+
+
 def write(
     folder: Path,
     *,
@@ -222,6 +264,7 @@ def write(
     versions: bool = False,
     scope: bool = False,
     study: bool = False,
+    register: bool = False,
 ) -> None:
     selected = [
         factory
@@ -231,6 +274,7 @@ def write(
             (conditions, meeting),
             (scope, counters),
             (study, field_test),
+            (register, proceedings),
         )
         if enabled
     ]
@@ -261,6 +305,7 @@ if __name__ == "__main__":
     demo.add_argument("--versions", action="store_true", help="生成两版同名手册和一张器材表。")
     demo.add_argument("--scope", action="store_true", help="生成两份图书节提案，比较原因和时间。")
     demo.add_argument("--study", action="store_true", help="生成带场景限制的语音回传试验记录。")
+    demo.add_argument("--register", action="store_true", help="生成馆藏手稿的提案和部分批准的纪要。")
     args = parser.parse_args()
     try:
         write(
@@ -270,6 +315,7 @@ if __name__ == "__main__":
             versions=args.versions,
             scope=args.scope,
             study=args.study,
+            register=args.register,
         )
     except FileExistsError:
         parser.error("指定位置已经存在。请换一个空闲目录名。")

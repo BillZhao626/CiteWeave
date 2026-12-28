@@ -215,3 +215,57 @@ it("only accepts a return to an earlier topic under the matching reader revision
   packet.reading.guide_revision = "sources-v6";
   expect(() => validate(packet)).toThrow("reading_identity_invalid");
 });
+
+it("separates a contribution from its meeting qualifications and preserves the original references", () => {
+  const result = guide();
+  const b = result.reading;
+  const first = b.documents[0];
+  b.guide_revision = "contributions-v1";
+  first.points[0].category = "proposal";
+  const meeting = structuredClone(first);
+  const row = meeting.points[0];
+  delete row.display_range;
+  row.category = "open";
+  row.labels = ["E3", "E4"];
+  row.continuation = ["E4"];
+  row.summary = "暂缓与限制";
+  meeting.source.version_id = "b";
+  meeting.source.filename = "Meeting.docx";
+  b.documents.push(meeting);
+  b.request.version_ids.push("b");
+  b.claims.push({
+    ...b.claims[0],
+    labels: [...row.labels],
+    quotes: [...row.labels],
+    text: row.summary,
+  });
+  b.references.push(
+    ...b.references.map((r, i) => ({
+      ...r,
+      version_id: "b",
+      label: row.labels[i],
+      location: "正文 ¶" + (14 + i),
+    })),
+  );
+  result.excerpts.push(
+    { label: "E3", text: "同意先试行。" },
+    { label: "E4", text: "不包含夜间。" },
+  );
+  const render = (expanded: boolean) =>
+    renderToStaticMarkup(
+      <SectionGuide
+        result={validate(result)}
+        expanded={expanded}
+        show={() => {}}
+      />,
+    );
+  expect(render(false)).toContain("会议记录");
+  expect(render(false)).toContain("提案原稿");
+  expect(render(false)).toContain("同意先试行。\n不包含夜间。");
+  expect(render(false)).toContain("核对原文 E3");
+  expect(render(false)).not.toContain("验证范围");
+  expect(render(true)).toContain("核对原文 E4");
+  expect(render(true)).toContain("验证范围");
+  meeting.source.format = "TEXT";
+  expect(() => validate(result)).toThrow();
+});

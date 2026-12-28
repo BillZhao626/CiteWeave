@@ -227,6 +227,10 @@ def review(
     documents = []
     claims = []
     used = set()
+    # A comparison binds all its points to one registered topic. A request
+    # for the originals can expand that complete set without selecting one
+    # supposedly representative claim. Indexed lookups stay single-claim.
+    comparison = prior.guide_revision == "contributions-v1"
     sole = evidence_roles and not key and _one_cited_body(prior)
     for d in prior.documents:
         if sole and not d.points:
@@ -245,7 +249,14 @@ def review(
             continue
         if not selected or (
             len(selected) != 1
-            and (key or (prior.revision != "signed-brief-2" and prior.focus.target != "rationale"))
+            and (
+                key
+                or (
+                    not comparison
+                    and prior.revision != "signed-brief-2"
+                    and prior.focus.target != "rationale"
+                )
+            )
         ):
             return clarify(_HELP)
         points = []
@@ -255,7 +266,11 @@ def review(
             before = tuple(k for k in (p.chapter, p.local_heading) if k and k not in p.labels)
             point = ReadPoint(
                 category=p.category,
-                summary="所选回答引用的原文" if request.reply_to else "上轮引用的原文",
+                summary=p.summary
+                if comparison
+                else "所选回答引用的原文"
+                if request.reply_to
+                else "上轮引用的原文",
                 labels=before + p.labels,
                 continuation=p.continuation,
                 marker=p.marker,

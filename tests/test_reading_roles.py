@@ -43,6 +43,7 @@ def prior_answer():
         calculation=None,
         effective_ids=req.version_ids,
         revision="signed-brief-2",
+        guide_revision=None,  # Reading defaults to None when the older wire omits it.
     )
 
 

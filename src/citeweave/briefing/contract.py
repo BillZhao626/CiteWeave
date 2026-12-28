@@ -606,7 +606,15 @@ class Reading(Fixed):
     record_order: RecordOrder | None = None
     record_digest: RecordDigest | None = None
     guide_revision: (
-        Literal["relations-v2", "questions-v3", "scopes-v4", "scopes-v5", "sources-v6", "topic-return-v1"]
+        Literal[
+            "relations-v2",
+            "questions-v3",
+            "scopes-v4",
+            "scopes-v5",
+            "sources-v6",
+            "topic-return-v1",
+            "contributions-v1",
+        ]
         | None
     ) = Field(default=None, exclude_if=lambda v: v is None)
     draft_titles: tuple[str, ...] | None = Field(

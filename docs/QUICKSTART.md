@@ -88,6 +88,17 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 该选项包含上面的跟读能力，默认关闭。不需要为已有文件重复入库。[把核对文件的追问插在两次讨论之间](LOCAL_READER.md#核对文件身份后继续原来的追问)。停止可用 `-ReaderCpu -SourceRoles -Action Stop`。恢复原选项请保留当前版本程序，移除 `-SourceRoles` 并用原参数启动。打开旧答不依赖开关。[适用条件和回退](adr/0373-source-roles.md)
 
+## 同时读提案和会议记录
+
+已安装本机 CPU 版并停止原实例后，在仓库根目录执行下列命令。此前使用自选缓存、紧凑安装等选项时请同时保留。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -TraceContributions -Action Plan
+.\scripts\m1.ps1 -ReaderCpu -TraceContributions
+```
+
+此选项默认关闭，包含 `-SourceRoles`。请用同一版本的 API 和前端。[生成一份提案和一份纪要](LOCAL_READER.md#核对提案是否获批)，核实提案中哪些建议已通过，哪些仍待评审。停止请用启动参数加 `-Action Stop`。保留当前程序并去掉 `-TraceContributions` 可恢复以前的新建行为。[格式限制与历史兼容](adr/0376-contribution-trace.md)
+
 ## 在 Windows 上用 CPU 读自己的文件
 
 适合比较文件、查看依据和追问。需要 Windows x64、PowerShell 7、Python 3.12、Node 22.20+、pnpm 11.19.0 和 Docker Desktop 的 Linux 容器。无需 NVIDIA 驱动或模型服务商密钥。首次安装需要网络。

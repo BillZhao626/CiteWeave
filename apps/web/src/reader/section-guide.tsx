@@ -1,4 +1,4 @@
-import { BookOpen, FileText } from "lucide-react";
+import { ArrowUpRight, BookOpen, FileText } from "lucide-react";
 import type { Result, Point, Ref } from "./service";
 import { Pill, type Target } from "./quote";
 import "./section-guide.css";
@@ -59,6 +59,7 @@ function values(
 function EvidenceLine({
   point,
   compact,
+  contribution,
   scoped,
   expanded,
   originals,
@@ -68,6 +69,7 @@ function EvidenceLine({
 }: {
   point: Point;
   compact: boolean;
+  contribution?: boolean;
   scoped: boolean;
   expanded: boolean;
   originals: Map<string, string>;
@@ -85,6 +87,34 @@ function EvidenceLine({
       description={filename + " · " + refs.get(key)?.location}
     />
   );
+  if (contribution && !expanded) {
+    // A compact link opens the first cited line and its complete ordered
+    // group. Expanding keeps each exact line and citation individually visible.
+    const first = point.labels[0];
+    const last = point.labels[point.labels.length - 1];
+    const start = refs.get(first)?.location;
+    const end = refs.get(last)?.location;
+    const where = first === last ? start : `${start} – ${end}`;
+    return (
+      <div className="rd-trace-point" data-type={point.category}>
+        <div>
+          <strong>{point.summary}</strong>
+          <button
+            type="button"
+            className="rd-cite"
+            aria-label={`核对原文 ${first}，${where}`}
+            title={filename + " · " + where}
+            onClick={() => show({ label: first, group: point.labels })}
+          >
+            {where} <ArrowUpRight aria-hidden size={12} />
+          </button>
+        </div>
+        <blockquote dir="auto">
+          {passage(point, originals, refs, false)}
+        </blockquote>
+      </div>
+    );
+  }
   if (scoped && !point.display_range && !expanded) {
     // The clickable unit is the paragraph beside it. Adjacent chunks of
     // the same paragraph must still form a single uninterrupted sentence.
@@ -132,6 +162,87 @@ function EvidenceLine({
   );
 }
 
+function Contribution({
+  result,
+  expanded,
+  show,
+  originals,
+  refs,
+}: {
+  result: Result;
+  expanded: boolean;
+  show: Show;
+  originals: Map<string, string>;
+  refs: Map<string, Ref>;
+}) {
+  const { reading: b } = result;
+  return (
+    <section className="rd-guide rd-trace" aria-label="原稿与会议记录">
+      <p className="rd-guide-note">
+        <BookOpen aria-hidden size={16} />
+        {b.guidance}
+      </p>
+      <div className="rd-trace-files">
+        {b.documents.map(({ source, points }, index) => {
+          const record = points.some((point) =>
+            ["decision", "open", "mention"].includes(point.category),
+          );
+          const primary = points.filter(
+            (point) => point.category !== "identity",
+          );
+          const details = primary.length
+            ? points.filter((point) => point.category === "identity")
+            : [];
+          const render = (point: Point) => (
+            <EvidenceLine
+              key={point.labels[0]}
+              point={point}
+              compact={false}
+              scoped={false}
+              contribution
+              expanded={expanded}
+              show={show}
+              refs={refs}
+              originals={originals}
+              filename={source.filename}
+            />
+          );
+          return (
+            <section
+              key={source.version_id}
+              className="rd-guide-file"
+              aria-label={source.filename}
+              data-role={record ? "report" : "original"}
+            >
+              <header>
+                <b>{String.fromCharCode(65 + index)}</b>
+                <strong>
+                  {primary.length
+                    ? record
+                      ? "会议记录"
+                      : "提案原稿"
+                    : "文件核对"}
+                </strong>
+                <span>{source.filename}</span>
+                <small>v{source.sequence}</small>
+              </header>
+              {(expanded || !primary.length ? points : primary).map(render)}
+              {!expanded && !!details.length && (
+                <details className="rd-trace-meta">
+                  <summary>
+                    {record ? "核对场次和章节" : "核对署名与原稿编号"}
+                  </summary>
+                  {details.map(render)}
+                </details>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function SectionGuide({
   result,
   expanded,
@@ -144,6 +255,16 @@ export function SectionGuide({
   const { reading: b } = result;
   const refs = new Map(b.references.map((r) => [r.label, r]));
   const originals = new Map(result.excerpts.map((e) => [e.label, e.text]));
+  if (b.guide_revision === "contributions-v1")
+    return (
+      <Contribution
+        result={result}
+        expanded={expanded}
+        show={show}
+        originals={originals}
+        refs={refs}
+      />
+    );
   const paired = b.documents.length > 1;
   const focused = b.guide_revision === "questions-v3";
   const scoped =

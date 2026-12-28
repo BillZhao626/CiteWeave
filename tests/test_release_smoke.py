@@ -180,6 +180,19 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
         sourced = json.loads(json.dumps(questions))
         sourced["services"]["api"]["environment"]["CW_READING_SOURCE_ROLES_ENABLED"] = "true"
         smoke.ensure_reader_profile(original, sourced, sources=True, questions=True, scoped=True, **complete)
+        trace = json.loads(json.dumps(sourced))
+        trace["services"]["api"]["environment"]["CW_READING_CONTRIBUTION_TRACE_ENABLED"] = "true"
+        smoke.ensure_reader_profile(
+            original, trace, sources=True, contributions=True, questions=True, scoped=True, **complete
+        )
+        with pytest.raises(RuntimeError, match="requires source roles"):
+            smoke.ensure_reader_profile(
+                original, trace, contributions=True, questions=True, scoped=True, **complete
+            )
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(
+                original, trace, sources=True, questions=True, scoped=True, **complete
+            )
         with pytest.raises(RuntimeError, match="unexpected reader"):
             smoke.ensure_reader_profile(original, sourced, questions=True, scoped=True, **complete)
         with pytest.raises(RuntimeError, match="unexpected reader"):

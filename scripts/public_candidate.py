@@ -169,6 +169,7 @@ PUBLIC_DOCS = {
     "docs/adr/0371-scoped-reading.md",
     "docs/adr/0372-guided-review.md",
     "docs/adr/0373-source-roles.md",
+    "docs/adr/0376-contribution-trace.md",
     "docs/RESEARCH_BOTTLENECKS.md",
     "docs/RESEARCH_ROUTES_AND_EXPERIMENTS.md",
     "docs/RESEARCH_SOURCES.md",

@@ -1,5 +1,5 @@
 import { resolveCondition } from "./condition";
-import { queryOptions } from "@tanstack/react-query";
+import { hashKey, queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../api";
 import type { components } from "../generated/api";
 import {
@@ -187,7 +187,8 @@ export async function verifiedReceipt(
   wire: Wire,
   expected?: ReadRequest,
   turn?: string,
-) {
+  signal?: AbortSignal,
+): Promise<Result> {
   const r = wire?.reading;
   if (
     !r ||
@@ -215,7 +216,7 @@ export async function verifiedReceipt(
   )
     throw new Error("reading_identity_invalid");
   try {
-    const result = readResult(wire);
+    const result = decodeResult(wire, await contributionParent(kb, r, signal));
     if (
       r.references.length !== wire.excerpts.length ||
       new Set(r.references.map((ref) => ref.label)).size !==
@@ -281,6 +282,7 @@ function validateGuide({ reading: b, excerpts }: Wire) {
         "scopes-v5",
         "sources-v6",
         "topic-return-v1",
+        "contributions-v1",
       ].includes(b.guide_revision))
   )
     throw new Error("reading_identity_invalid");
@@ -375,8 +377,89 @@ function validateGuide({ reading: b, excerpts }: Wire) {
     throw new Error("reading_identity_invalid");
 }
 
-function validateOriginals(wire: Wire) {
+// A two-file review may contain a proposal, a candidate, and its
+// qualifications. Old multi-proposal receipts keep their narrower contract.
+// An unclassified review must have the same ordered, complete set of
+// original points as a separately verified, accessible parent guide.
+async function contributionParent(
+  kb: string,
+  r: Wire["reading"],
+  signal?: AbortSignal,
+) {
+  const id = r.request.reply_to ?? r.request.expected_head;
+  if (
+    r.focus?.target !== "originals" ||
+    !r.documents?.some((d) => d.points?.length > 1) ||
+    !r.documents.every((d) => d.source.kind === "UNCLASSIFIED")
+  )
+    return;
+  if (
+    !id ||
+    id === r.id ||
+    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
+    r.focus.turn_id !== id ||
+    r.focus.origin !== "continued" ||
+    r.focus.purpose !== "find" ||
+    r.choice ||
+    r.request.header_checks?.length ||
+    ![2, 3].includes(r.documents.length)
+  )
+    throw new Error("reading_identity_invalid");
+  const base = await readWire(kb, id, signal);
+  const p = base.reading;
+  // Require an actual guide before verifying it: never follow a review of
+  // another review. Unknown and changed guide revisions fail closed.
+  if (
+    p.guide_revision !== "contributions-v1" ||
+    p.focus.target !== "section-guide-v1" ||
+    p.focus.purpose !== "status" ||
+    p.thread_id !== r.thread_id ||
+    p.choice ||
+    p.request.header_checks?.length
+  )
+    throw new Error("reading_identity_invalid");
+  return (await verifiedReceipt(kb, base, undefined, id, signal)).reading;
+}
+
+function verifyContributionCopy(r: Wire["reading"], parent: Brief) {
+  if (
+    r.revision !== parent.revision ||
+    r.focus.topic !== parent.focus.topic ||
+    JSON.stringify(r.focus.terms) !== JSON.stringify(parent.focus.terms) ||
+    r.references.length !== parent.references.length ||
+    r.references.some(
+      (ref, i) =>
+        ref.label !== parent.references[i].label ||
+        !samePosition(ref, parent.references[i]),
+    ) ||
+    r.documents.length !== parent.documents.length ||
+    r.documents.some((d, i) => {
+      const original = parent.documents[i];
+      return (
+        // Canonical JSON comparison ignores object property order. Array order is significant.
+        hashKey([d.source]) !== hashKey([original.source]) ||
+        d.found.length ||
+        d.chapters.length ||
+        d.grid ||
+        d.agenda_examples.length ||
+        d.agenda_sections.length ||
+        d.points.length !== original.points.length ||
+        d.points.some((point, j) => {
+          const full = { ...original.points[j] };
+          // Review shows the full paragraph, including the text surrounding
+          // an optional excerpt selected in the parent guide.
+          delete full.display_range;
+          return hashKey([full]) !== hashKey([point]);
+        })
+      );
+    })
+  )
+    throw new Error("reading_identity_invalid");
+}
+
+function validateOriginals(wire: Wire, comparison?: Brief) {
   const { reading: r } = wire;
+  if (comparison) verifyContributionCopy(r, comparison);
   const many = r.documents.some((d) => d.points.length > 1);
   const reasons =
     r.focus.target === "rationale" ||
@@ -432,7 +515,7 @@ function validateOriginals(wire: Wire) {
       continue;
     }
     if (
-      (many || reasons) &&
+      ((many && !comparison) || reasons) &&
       (!identity ||
         kind !== "VENDOR_CONTRIBUTION" ||
         d.points.length > 3 ||
@@ -445,6 +528,8 @@ function validateOriginals(wire: Wire) {
         ...new Set([...(identity ? [identity] : []), ...p.labels]),
       ];
       const expected = p.labels.slice(-1 - p.continuation.length);
+      if (comparison && claim?.text !== d.source.label)
+        throw new Error("reading_identity_invalid");
       if (reasons) {
         const kind = p.rationale;
         const head = r.references.find((ref) => ref.label === expected[0]);
@@ -548,7 +633,10 @@ function validateReasonClauses({ reading: r, excerpts }: Wire) {
 }
 
 // openapi-fetch widens tuples to arrays. Check the pair before using it as a count.
-export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
+export function readResult(wire: Wire): Result {
+  return decodeResult(wire);
+}
+function decodeResult(wire: Wire, comparison?: Brief): Result {
   const { reading } = wire;
   const documents = reading.documents.map((d) => ({
     ...d,
@@ -710,7 +798,7 @@ export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
     reading.focus?.target === "originals" ||
     reading.focus?.target === "rationale"
   )
-    validateOriginals(wire);
+    validateOriginals(wire, comparison);
   else if (documents.some((d) => d.points?.some((p) => p.rationale)))
     throw new Error("reading_identity_invalid");
   validateGuide(wire);
@@ -811,7 +899,13 @@ export function readResult(wire: Awaited<ReturnType<typeof readWire>>): Result {
   return result;
 }
 export async function getTurn(kb: string, turn: string, signal?: AbortSignal) {
-  return verifiedReceipt(kb, await readWire(kb, turn, signal), undefined, turn);
+  return verifiedReceipt(
+    kb,
+    await readWire(kb, turn, signal),
+    undefined,
+    turn,
+    signal,
+  );
 }
 export async function passage(
   b: Brief,

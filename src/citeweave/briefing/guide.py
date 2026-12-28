@@ -201,6 +201,18 @@ def _pack(
     return focus, BriefPlan(guide.title, guide.boundary, tuple(briefs), guide.suggestions, wanted)
 
 
+def contributions(
+    docs: tuple[Document, ...],
+    request: ReadRequest,
+    turn: UUID,
+    prior: Reading | None,
+) -> tuple[ReadingFocus, BriefPlan] | None:
+    from .guide_contributions import trace
+
+    selected = trace(docs, request, prior)
+    return _pack(docs, turn, selected, prior) if selected else None
+
+
 def scoped(
     docs: tuple[Document, ...],
     request: ReadRequest,

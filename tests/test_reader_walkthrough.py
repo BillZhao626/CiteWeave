@@ -125,3 +125,31 @@ def test_reproducible_study_example_keeps_the_unmeasured_conditions(tmp_path):
     assert "Pine" in lines[-1] and "低于 Reed" in lines[-1] and "没有测量" in lines[-1]
     with pytest.raises(ValueError):
         write(tmp_path / "mixed", study=True, scope=True)
+
+
+def test_register_walkthrough_separates_the_paper_from_an_approval_with_exceptions(tmp_path):
+    from scripts.reader_walkthrough import proceedings
+
+    target = tmp_path / "register"
+    with pytest.raises(ValueError):
+        write(target, register=True, study=True)
+    write(target, register=True)
+    with pytest.raises(FileExistsError):
+        write(target, register=True)
+    data = {file.name: file.read_bytes() for file in target.iterdir()}
+    assert data == proceedings() and len(data) == 2
+    paragraphs = {}
+    for name, content in data.items():
+        with ZipFile(BytesIO(content)) as archive:
+            assert archive.testzip() is None
+            tree = ElementTree.fromstring(archive.read("word/document.xml"))
+            paragraphs[name] = ["".join(row.itertext()) for row in tree.findall(".//{*}p")]
+            assert "场景与数据均为虚构" in paragraphs[name][1]
+    paper = paragraphs["北岸书库-试点提案.docx"]
+    minutes = paragraphs["数字化工作组-18会议纪要.docx"]
+    assert "NZ-2403" in paper[0] and any("保留三年" in p for p in paper)
+    assert not any("三年" in m for m in minutes)
+    approval = next(i for i, t in enumerate(minutes) if "通过 NZ-2403" in t)
+    assert "仅限" in minutes[approval]
+    assert "照片不在" in minutes[approval + 1] and "待经费" in minutes[approval + 2]
+    assert any("NZ-2403" in t and "北岸书库" in t for t in minutes)

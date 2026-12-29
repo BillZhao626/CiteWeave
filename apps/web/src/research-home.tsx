@@ -28,7 +28,7 @@ const Trial = lazy(() => import("./reader/trial"));
 
 const ResearchDialog = lazy(() => import("./reader/research-dialog"));
 
-function TopicResume({ kb }: { kb: string }) {
+function TopicResume({ kb, browse }: { kb: string; browse: boolean }) {
   // Topics can contain authorized versions in multiple libraries.
   // Do not infer a library scope or resurrect the last open question.
   const [id, open] = useState("");
@@ -69,6 +69,7 @@ function TopicResume({ kb }: { kb: string }) {
             kb={kb}
             turn=""
             initialTopic={id}
+            browse={browse}
             evolution
             close={() => open("")}
           />
@@ -385,7 +386,12 @@ export function ResearchHome() {
           {runtime.isSuccess &&
             kbs.isSuccess &&
             runtime.data.reading_research &&
-            runtime.data.reading_topic_evolution && <TopicResume kb={kb} />}
+            runtime.data.reading_topic_evolution && (
+              <TopicResume
+                kb={kb}
+                browse={!!runtime.data.reading_section_browse}
+              />
+            )}
           {!selected && <LatestElsewhere kb={kb} />}
           <Resume kb={kb} />
         </>

@@ -299,6 +299,32 @@
 .ev-edit header button {
   margin-left: auto;
 }
+.ev-panel[data-centered] {
+  display: flex;
+  flex-direction: column;
+}
+.ev-panel[data-centered] > * {
+  flex: none;
+}
+.ev-panel[data-centered] > .ev-original {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 225px;
+  min-height: 0;
+}
+.ev-panel[data-centered] .ev-flow {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cw-border) transparent;
+  padding: 0 6px 0 0;
+}
+.ev-row[data-priority] {
+  background: var(--rd-tint);
+  border-radius: 6px;
+  border-left: 3px solid var(--rd-ink);
+  padding: 0 8px;
+}
 .ev-row {
   border-bottom: 1px solid var(--cw-border);
 }

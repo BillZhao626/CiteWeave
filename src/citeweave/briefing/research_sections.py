@@ -176,9 +176,19 @@ def originals(db: Session, doc: Document, positions: tuple[int, ...], prefix: st
 
 
 def _material(db: Session, reading: Reading, doc: Document, part: Run) -> ResearchMaterial:
+    return assemble_passage(reading, doc, part, originals(db, doc, part.positions, "X"))
+
+
+def assemble_passage(
+    reading: Reading, doc: Document, part: Run, quotes: tuple[Original, ...]
+) -> ResearchMaterial:
     version = doc.source.version_id
+    require(
+        tuple(o.ref.ordinal for o in quotes) == part.positions
+        and all(o.ref.version_id == version for o in quotes),
+        "research_source_incomplete",
+    )
     span = part.extent(version)
-    quotes = originals(db, doc, part.positions, "X")
     group = EvidenceGroup(
         key=f"excerpt-{version}-{span.first}-{span.last}",
         title=part.rows[0].clean[:180],

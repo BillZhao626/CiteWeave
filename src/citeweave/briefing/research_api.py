@@ -17,6 +17,7 @@ from .api import PATH, _hydrate, guarded
 from .contract import ReadWindow
 from .history import checked, record
 from .research_brief import summarize
+from .research_browse import BodyIndex, browse_body
 from .research_contract import (
     MAX_PINS,
     AddEvidence,
@@ -663,6 +664,32 @@ def mount(app, principal, cache: ProjectionCache):
             doc = _research_doc(db, workspace, kb_id, turn, version, cache, tables=True)
             choice = TableChoice(version_id=version, number=number, layout="discussion-v1")
             return restore_table(db, turn, doc, choice)
+
+    @app.get(PATH + "/{turn_id}/research/sections", response_model=BodyIndex)
+    def research_sections(
+        kb_id: UUID,
+        turn_id: UUID,
+        version_id: UUID,
+        response: Response,
+        offset: int = Query(0, ge=0),
+        opened: int | None = Query(None, ge=0),
+        workspace=Depends(principal),
+    ):
+        from citeweave.settings import settings
+
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        require(
+            _capture_enabled() and settings().reading_section_browse_enabled,
+            "research_section_browse_disabled",
+        )
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            authorized_kb(db, kb_id, workspace)
+            turn = checked(record(db, workspace, kb_id, turn_id))
+            require(turn.request.version_ids == turn.effective_ids == (version_id,), "research_scope_changed")
+            doc = _research_doc(db, workspace, kb_id, turn, version_id, cache, browse=True)
+            return browse_body(db, turn, doc, offset, opened)
 
     @app.post(PATH + "/{turn_id}/research/excerpts", response_model=ExcerptResults)
     def research_excerpts(

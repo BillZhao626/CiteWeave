@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -48,12 +48,17 @@ import "./research.css";
 import { ResearchBrief } from "./research-brief";
 import "./evolution.css";
 
+const SectionReader = lazy(() =>
+  import("./section-reader").then((m) => ({ default: m.SectionReader })),
+);
+
 type Screen = {
   kb: string;
   turn: string;
   close: () => void;
   evolution?: boolean;
   single?: boolean;
+  browse?: boolean;
   direct?: "body" | "table";
   initialTopic?: string;
   initialSlot?: string;
@@ -367,6 +372,7 @@ export default function ResearchDialog({
   close,
   evolution = false,
   single = false,
+  browse = false,
   direct,
   initialTopic = "",
   initialSlot,
@@ -393,17 +399,23 @@ export default function ResearchDialog({
           .replace(/\p{Cs}$/u, "")
           .trimEnd()
       : "";
-  const [title, setTitle] = useState(initialSlot ? suggested : "");
+  // In the single-file reader every collection route shares the visible name.
+  // Clearing an editable name must never silently restore the suggestion.
+  const named = !!(browse && direct && singleSource?.format === "DOCX");
+  const [title, setTitle] = useState(initialSlot || named ? suggested : "");
+  const collectionTitle = named ? title : title || suggested;
   const [selected, mark] = useState<string[]>(initialSlot ? [initialSlot] : []);
   const [mode, modeTo] = useState<"trail" | "pair" | "time" | "brief">(
     (initialSlot || initialTopic) && evolution ? "time" : "trail",
   );
   const [active, showEvent] = useState<Anchor>();
   const [finding, write] = useState<Edit>();
-  const [pickMode, selectMode] = useState<"answer" | "body" | "table">(
-    direct ?? "answer",
-  );
+  const [pickMode, selectMode] = useState<
+    "answer" | "body" | "table" | "sections"
+  >(direct ?? "answer");
   const exploring = pickMode !== "answer";
+  const sections =
+    browse && singleSource?.format === "DOCX" && pickMode === "sections";
   const [page, read] = useState<Location>();
   const [draft, edit] = useState<Draft>();
   const [message, announce] = useState("");
@@ -456,12 +468,16 @@ export default function ResearchDialog({
         action.kind === "excerpt" ||
         action.kind === "source_table"
       ) {
-        pick(false);
+        // Only explicit chapter reading stays in place after its own confirmed save.
+        // Replayed operations followed by another edit always open current state.
+        const stay =
+          !changed && sections && picking && action.kind === "excerpt";
+        pick(stay);
         setQuick(undefined);
         setId(current.topic_id);
         mark([]);
         setTitle("");
-        selectMode("answer");
+        if (!stay) selectMode("answer");
         showEvent(
           changed
             ? undefined
@@ -514,7 +530,9 @@ export default function ResearchDialog({
       (!(
         draft ||
         finding ||
-        (quick ? title !== suggested : selected.length || title) ||
+        (quick
+          ? title !== suggested
+          : selected.length || (title && (!named || title !== suggested))) ||
         uncertain
       ) ||
         window.confirm("还有未确认保存的内容，确定离开吗？"))
@@ -534,7 +552,7 @@ export default function ResearchDialog({
     pick(add);
     selectMode("answer");
     write(undefined);
-    setTitle("");
+    setTitle(named && !next && add ? suggested : "");
     mark([]);
     read(undefined);
     edit(undefined);
@@ -664,7 +682,7 @@ export default function ResearchDialog({
               onClick={() => route(picking ? id : "")}
             >
               <ArrowLeft size={14} />
-              {picking && id ? "返回" : "全部议题"}
+              {picking && id ? (sections ? "查看议题" : "返回") : "全部议题"}
             </button>
           ) : (
             <BookMarked size={24} />
@@ -792,7 +810,7 @@ export default function ResearchDialog({
             )}
           </section>
         ) : picking ? (
-          <div className="rq-new">
+          <div className={"rq-new" + (sections ? " sr-new" : "")}>
             {direct && singleSource && reading && (
               <div className="st-scope">
                 <strong>{reading.request.question}</strong>
@@ -843,7 +861,9 @@ export default function ResearchDialog({
                   value={title}
                   disabled={disabled}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder={suggested || "想持续跟进的问题"}
+                  placeholder={
+                    named ? "请填写议题名称" : suggested || "想持续跟进的问题"
+                  }
                   maxLength={100}
                 />
               </label>
@@ -864,6 +884,15 @@ export default function ResearchDialog({
                 >
                   {direct ? "正文" : "追踪原文"}
                 </button>
+                {browse && singleSource?.format === "DOCX" && (
+                  <button
+                    disabled={disabled || !!selected.length}
+                    aria-pressed={sections}
+                    onClick={() => selectMode("sections")}
+                  >
+                    按章节读
+                  </button>
+                )}
                 {singleSource?.format === "DOCX" && (
                   <button
                     disabled={disabled || !!selected.length}
@@ -876,14 +905,26 @@ export default function ResearchDialog({
                 {!!selected.length && <small>取消勾选后可切换</small>}
               </nav>
             )}
-            {pickMode === "table" &&
-            reading &&
-            singleSource?.format === "DOCX" ? (
+            {sections && reading ? (
+              <Suspense fallback={<p role="status">正在打开正文目录…</p>}>
+                <SectionReader
+                  key={reading.id}
+                  reading={reading}
+                  topic={t}
+                  title={collectionTitle}
+                  busy={disabled || Boolean(id && !t) || !!changes.error}
+                  save={mutate}
+                  finish={() => route(id)}
+                />
+              </Suspense>
+            ) : pickMode === "table" &&
+              reading &&
+              singleSource?.format === "DOCX" ? (
               <TablePicker
                 key={reading.id + "/" + (t?.revision_id ?? "")}
                 reading={reading}
                 topic={t}
-                title={title || suggested}
+                title={collectionTitle}
                 busy={disabled || Boolean(id && !t)}
                 save={mutate}
               />
@@ -893,7 +934,7 @@ export default function ResearchDialog({
                 key={reading.id + "/" + (t?.revision_id ?? "")}
                 reading={reading}
                 topic={t}
-                title={title || suggested}
+                title={collectionTitle}
                 busy={disabled || Boolean(id && !t)}
                 save={mutate}
               />
@@ -1044,6 +1085,7 @@ export default function ResearchDialog({
                   )
                 ) : mode === "time" ? (
                   <Evolution
+                    browse={browse}
                     topic={t}
                     active={active}
                     set={showEvent}

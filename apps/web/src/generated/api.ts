@@ -794,6 +794,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Research Sections */
+        get: operations["research_sections_v1_knowledge_bases__kb_id__readings__turn_id__research_sections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/excerpts": {
         parameters: {
             query?: never;
@@ -1873,6 +1890,49 @@ export interface components {
             timing?: components["schemas"]["QuoteMark"] | null;
             /** Relation */
             relation?: ("planned" | "by") | null;
+        };
+        /** BodyEntry */
+        BodyEntry: {
+            /** Index */
+            index: number;
+            /** Heading */
+            heading: string | null;
+            /** First */
+            first: string;
+            /** Last */
+            last: string;
+            /** Paragraphs */
+            paragraphs: number;
+            /** Continuation */
+            continuation: boolean;
+        };
+        /** BodyIndex */
+        BodyIndex: {
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            version: components["schemas"]["ReadSource"];
+            /** Total */
+            total: number;
+            /** Paragraphs */
+            paragraphs: number;
+            /** Omitted */
+            omitted: number;
+            /** Offset */
+            offset: number;
+            /** Entries */
+            entries: components["schemas"]["BodyEntry"][];
+            /** Opened */
+            opened: number | null;
+            /** Excerpts */
+            excerpts: components["schemas"]["SourceExcerpt"][];
         };
         /** Box */
         Box: {
@@ -6162,6 +6222,8 @@ export interface components {
             reading_study_comparisons?: boolean;
             /** Reading Topic Evolution */
             reading_topic_evolution?: boolean;
+            /** Reading Section Browse */
+            reading_section_browse?: boolean;
             /** Reading Source Checks */
             reading_source_checks?: boolean;
             /** Reading Table Discussion */
@@ -9057,6 +9119,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResearchMaterial"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_sections_v1_knowledge_bases__kb_id__readings__turn_id__research_sections_get: {
+        parameters: {
+            query: {
+                version_id: string;
+                offset?: number;
+                opened?: number | null;
+            };
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyIndex"];
                 };
             };
             /** @description Validation Error */

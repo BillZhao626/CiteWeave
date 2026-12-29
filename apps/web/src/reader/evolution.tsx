@@ -247,11 +247,13 @@ type Props = {
   active?: Anchor;
   set: (a: Anchor) => void;
   focus: (x: Location) => void;
+  browse?: boolean;
   draft?: Edit;
   edit: (e?: Edit) => void;
 } & Progress;
 export function Evolution({
   topic,
+  browse,
   active,
   set,
   focus,
@@ -270,6 +272,22 @@ export function Evolution({
   const { entry, origin, group, opening, note } = item;
   const open = (label: string) => focus({ pin_id: entry.id, label });
   const links = detailFor(item, rows);
+  const priority = browse ? entry.focus_label : undefined;
+  const originals = useRef<HTMLDivElement>(null);
+  // The selected quotation may follow many paragraphs discussing other
+  // conditions. Scroll this view alone. Leave alerts and the controls in place.
+  const editing = !!draft;
+  useLayoutEffect(() => {
+    const box = originals.current;
+    if (!priority || editing || !box) return;
+    const target = box.querySelector<HTMLElement>('[data-priority="true"]');
+    if (!target) return;
+    const view = box.getBoundingClientRect(),
+      row = target.getBoundingClientRect();
+    if (row.top < view.top || row.bottom > view.bottom)
+      box.scrollTop +=
+        row.top - view.top - Math.max(0, (box.clientHeight - row.height) / 2);
+  }, [priority, editing, entry.id]);
   const chosenCard = useRef<HTMLButtonElement>(null);
   const events = useRef<HTMLDivElement>(null);
   // Keep a newly collected source (or its edited interpretation) visible
@@ -364,7 +382,10 @@ export function Evolution({
           <strong>核对依据 {rows.indexOf(item) + 1}</strong>
           <Status item={item} />
         </header>
-        <div className="ev-panel">
+        <div
+          className="ev-panel"
+          data-centered={priority && !draft ? "true" : undefined}
+        >
           {needs(item) && (
             <p className="ev-miss">
               {item.newer
@@ -486,51 +507,67 @@ export function Evolution({
             <h3>
               文档原文 <small>点选位置，查看上下文</small>
             </h3>
-            {group.source_table ? (
-              <SourceFrame
-                group={group}
-                material={entry.material}
-                open={open}
-              />
-            ) : (
-              readingRows(
-                Array.from(new Set([...group.identity, ...group.labels])).map(
-                  (k) => evidence(entry.material, k),
-                ),
-                group.role === "passage",
-              ).map((pieces) => {
-                const q = pieces[0],
-                  k = q.ref.label;
-                if (pieces.length > 1)
+            <div
+              className="ev-flow"
+              ref={originals}
+              role={priority ? "region" : undefined}
+              aria-label={priority ? "收录时选中的原段及上下文" : undefined}
+              tabIndex={priority ? 0 : undefined}
+            >
+              {group.source_table ? (
+                <SourceFrame
+                  group={group}
+                  material={entry.material}
+                  open={open}
+                />
+              ) : (
+                readingRows(
+                  Array.from(new Set([...group.identity, ...group.labels])).map(
+                    (k) => evidence(entry.material, k),
+                  ),
+                  group.role === "passage",
+                ).map((pieces) => {
+                  const q = pieces[0],
+                    k = q.ref.label;
+                  if (pieces.length > 1)
+                    return (
+                      <div
+                        className="ev-row"
+                        key={k}
+                        data-priority={k === priority || undefined}
+                      >
+                        <Passage pieces={pieces} open={open} />
+                      </div>
+                    );
                   return (
-                    <div className="ev-row" key={k}>
-                      <Passage pieces={pieces} open={open} />
+                    <div
+                      className="ev-row"
+                      key={k}
+                      data-priority={k === priority || undefined}
+                    >
+                      <button
+                        onClick={() => open(k)}
+                        data-open={k}
+                        data-loc={q.ref.location}
+                      >
+                        <small>
+                          {q.ref.location} <ArrowUpRight size={12} />
+                        </small>
+                        <span>
+                          <Words source={q} />
+                        </span>
+                      </button>
+                      {!!q.notation?.length && (
+                        <details>
+                          <summary>核看公式源表示</summary>
+                          <code>{q.text}</code>
+                        </details>
+                      )}
                     </div>
                   );
-                return (
-                  <div className="ev-row" key={k}>
-                    <button
-                      onClick={() => open(k)}
-                      data-open={k}
-                      data-loc={q.ref.location}
-                    >
-                      <small>
-                        {q.ref.location} <ArrowUpRight size={12} />
-                      </small>
-                      <span>
-                        <Words source={q} />
-                      </span>
-                    </button>
-                    {!!q.notation?.length && (
-                      <details>
-                        <summary>核看公式源表示</summary>
-                        <code>{q.text}</code>
-                      </details>
-                    )}
-                  </div>
-                );
-              })
-            )}
+                })
+              )}
+            </div>
           </div>
         </div>
       </div>

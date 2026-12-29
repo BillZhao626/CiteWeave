@@ -977,11 +977,13 @@ function ResearchButton({
   evolution,
   direct,
   single = false,
+  browse,
   place,
 }: {
   place?: { key: string; location: string };
   direct?: "body" | "table";
   single?: boolean;
+  browse?: boolean;
   kb: string;
   turn: string;
   reading?: ResearchReading;
@@ -1051,6 +1053,7 @@ function ResearchButton({
             direct={direct}
             initialSlot={place?.key}
             single={single}
+            browse={browse}
             reading={reading}
             kb={kb}
             turn={turn}
@@ -1635,6 +1638,7 @@ export default function Reader({
               key={`research-${kbId}-${turn}`}
               reading={result?.reading}
               evolution={!!features.data?.reading_topic_evolution}
+              browse={!!features.data?.reading_section_browse}
               single={!!features.data?.reading_source_checks}
               kb={kbId}
               turn={result?.reading.id ?? ""}
@@ -1726,6 +1730,7 @@ export default function Reader({
                         turn={result.reading.id}
                         reading={result.reading}
                         evolution={!!features.data?.reading_topic_evolution}
+                        browse={!!features.data?.reading_section_browse}
                         single={!!features.data?.reading_source_checks}
                       />
                     )
@@ -1750,6 +1755,7 @@ export default function Reader({
                           reading={result.reading}
                           evolution
                           single
+                          browse={!!features.data.reading_section_browse}
                           direct="table"
                         />
                       )}
@@ -1760,6 +1766,7 @@ export default function Reader({
                       reading={result.reading}
                       evolution
                       single
+                      browse={!!features.data.reading_section_browse}
                       direct="body"
                     />
                   </>

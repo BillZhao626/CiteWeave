@@ -44,6 +44,7 @@ def ensure_reader_profile(
     contributions=False,
     research=False,
     capture=False,
+    browse=False,
 ):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
@@ -101,6 +102,8 @@ def ensure_reader_profile(
         if not sources:
             raise RuntimeError("contribution comparison requires source roles")
         expected["services"]["api"]["environment"]["CW_READING_CONTRIBUTION_TRACE_ENABLED"] = "true"
+    if browse and not capture:
+        raise RuntimeError("section browsing requires source capture")
     if capture and not research:
         raise RuntimeError("source capture requires research")
     if research:
@@ -112,6 +115,7 @@ def ensure_reader_profile(
             CW_READING_RESEARCH_BRIEFS_ENABLED="true",
             CW_READING_SOURCE_CHECKS_ENABLED="true",
             CW_READING_SOURCE_CAPTURE_ENABLED="true" if capture else "false",
+            CW_READING_SECTION_BROWSE_ENABLED="true" if browse else "false",
             CW_READING_REVISION_LINKS_ENABLED="true",
             CW_READING_STUDY_COMPARISONS_ENABLED="true",
             CW_READING_STUDY_BASIS_ENABLED="true",
@@ -174,12 +178,16 @@ def main(argv=None):
     checks = []
     stage = [None]
 
-    def run(label, args, timeout=90, *, capture=False):
+    def run(label, args, timeout=90, *, capture=False, browse=False):
         stage[0] = label
         result = subprocess.run(
             args,
             cwd=ROOT,
-            env={**env, "CW_READING_SOURCE_CAPTURE_ENABLED": "true"} if capture else env,
+            env={
+                **env,
+                **({"CW_READING_SOURCE_CAPTURE_ENABLED": "true"} if capture else {}),
+                **({"CW_READING_SECTION_BROWSE_ENABLED": "true"} if browse else {}),
+            },
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -401,7 +409,12 @@ networks:
 
             def verify_profile(label, command, **flags):
                 actual = json.loads(
-                    run(label, command + ["config", "--format", "json"], capture=flags.get("capture", False))
+                    run(
+                        label,
+                        command + ["config", "--format", "json"],
+                        capture=flags.get("capture", False),
+                        browse=flags.get("browse", False),
+                    )
                 )
                 ensure_reader_profile(config, actual, **flags)
                 checks.append({"name": label, "status": "PASS"})
@@ -501,6 +514,9 @@ networks:
             research = dict(sources=True, contributions=True, research=True, **complete)
             verify_profile("research workspace", desk, **research)
             verify_profile("research workspace with source capture", desk, capture=True, **research)
+            verify_profile(
+                "research workspace with section browsing", desk, capture=True, browse=True, **research
+            )
             verify_profile("explicit reply profile", replies, linked=True, replies=True)
             verify_profile("evidence profile", overlay(linked, *review), **check_all)
             verify_profile("proposal evidence review", overlay(authors, *review), authors=True, **check_all)

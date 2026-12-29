@@ -79,6 +79,8 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 要试用[原文选段](RESEARCH_WORKSPACE.md#在原文里看见一条会改变结论的限制)，先用上面的安装命令生成本地配置，再按原参数停止实例。在该实例已生成的 `.env` 中设置 `CW_READING_SOURCE_CAPTURE_ENABLED=true`。默认关闭。仍使用上面的 `-ReaderCpu -ResearchDesk`。停止后将该项设为 `false` 并重新启动，可隐藏选段入口和卡片上的位置，已保存的原文和修订仍在。若终端也设置了同名变量，以启动时实际传给 Compose 的值为准。先备份，整套旧程序不能直接读取升级后的库，见[回退说明](adr/0403-reader-selected-passage.md#上线验证和回退)。
 
+还想[按章节核对原话](RESEARCH_WORKSPACE.md#不知道原文用什么词)时，在同一 `.env` 中保留 `CW_READING_SOURCE_CAPTURE_ENABLED=true`，再加上 `CW_READING_SECTION_BROWSE_ENABLED=true`，按原参数启动。仅在单份 DOCX 阅读中提供入口，默认关闭。关闭第二项即可保留原文选段，已有议题不受影响。
+
 ## 从空库试读会议和提案
 
 在满足[Windows 本地运行条件](#在-windows-上用-cpu-读自己的文件)的仓库根目录，选择这一组启动参数即可试读风港无线。首次安装执行前两条。已有同一套 CPU 依赖和模型文件可直接用第三条。复用自己信任的缓存时，在每条命令上加相同的 `-ModelCache` 路径。先停止同端口上的其他工作台。

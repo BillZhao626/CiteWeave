@@ -65,6 +65,8 @@ export function researchError(error: unknown) {
       return "所选依据已收录，请检查议题。";
     if (error.message === "research_excerpt_unavailable")
       return "这处原文不能组成可收录的完整段落。请继续阅读或回到议题查找。";
+    if (error.message === "research_section_browse_disabled")
+      return "当前工作台未启用章节浏览。请使用正文查找。";
     if (error.message === "research_source_capture_disabled")
       return "当前工作台未开启原文收录。请回到议题查找。";
     if (error.status === 413)
@@ -202,21 +204,17 @@ export type SourceRow = Awaited<
 >["display"][number];
 type Excerpt = Schema["SourceExcerpt"];
 
-// The body is restored on the server. Never trust a range copied from the DOM,
-// the active reading, a search hit, or the latest edition of the file.
-export async function validateExcerpt(
+export async function checkPassage(
   candidate: Excerpt,
-  topic: Topic,
-  pos: Location,
-  seen: SourceRow,
+  source: Group["source"],
+  kb: string,
+  reading: string,
 ) {
-  const { entry, group } = locate(topic, pos);
   const { material: m, span } = candidate;
   const [g] = m.groups;
-  const source = group.source;
   if (
-    entry.material.kb_id !== m.kb_id ||
-    entry.material.reading_id !== m.reading_id ||
+    kb !== m.kb_id ||
+    reading !== m.reading_id ||
     m.groups.length !== 1 ||
     g.role !== "passage" ||
     span.version_id !== source.version_id ||
@@ -228,22 +226,45 @@ export async function validateExcerpt(
     g.labels.length !== m.originals.length ||
     g.labels.length !== span.last - span.first + 1 ||
     new Set(g.labels).size !== g.labels.length ||
-    !m.originals.length ||
-    seen.cell ||
-    seen.heading
+    !m.originals.length
   )
     throw Error("topic_excerpt_mismatch");
-  for (const [j, o] of m.originals.entries()) {
-    if (
-      o.ref.version_id !== span.version_id ||
-      o.ref.ordinal !== span.first + j ||
-      o.ref.cell ||
-      o.ref.label !== g.labels[j] ||
-      (await originalHash(o.text)) !== o.ref.text_sha256
-    )
-      throw Error("topic_excerpt_position_invalid");
-  }
-  const rows = readingRows(m.originals, true);
+  await Promise.all(
+    m.originals.map(async (o, j) => {
+      if (
+        o.ref.version_id !== span.version_id ||
+        o.ref.ordinal !== span.first + j ||
+        o.ref.cell ||
+        o.ref.label !== g.labels[j] ||
+        (await originalHash(o.text)) !== o.ref.text_sha256
+      )
+        throw Error("topic_excerpt_position_invalid");
+    }),
+  );
+  return { material: m, group: g, span, rows: readingRows(m.originals, true) };
+}
+
+// The body is restored on the server. Never trust a range copied from the DOM,
+// the active reading, a search hit, or the latest edition of the file.
+export async function validateExcerpt(
+  candidate: Excerpt,
+  topic: Topic,
+  pos: Location,
+  seen: SourceRow,
+) {
+  const { entry, group } = locate(topic, pos);
+  if (seen.cell || seen.heading) throw Error("topic_excerpt_mismatch");
+  const {
+    material: m,
+    span,
+    group: g,
+    rows,
+  } = await checkPassage(
+    candidate,
+    group.source,
+    entry.material.kb_id,
+    entry.material.reading_id,
+  );
   const marked = rows.find((r) => r[0].ref.ordinal === seen.ordinal);
   if (
     !marked ||

@@ -2730,6 +2730,99 @@
         }
       }
     },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/sections": {
+      "get": {
+        "summary": "Research Sections",
+        "operationId": "research_sections_v1_knowledge_bases__kb_id__readings__turn_id__research_sections_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "opened",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Opened"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyIndex"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/excerpts": {
       "post": {
         "summary": "Research Excerpts",
@@ -6166,6 +6259,125 @@
         ],
         "title": "Assignment",
         "description": "Only mark what can be rebound to this work clause in this quote."
+      },
+      "BodyEntry": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "first": {
+            "type": "string",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "title": "Last"
+          },
+          "paragraphs": {
+            "type": "integer",
+            "title": "Paragraphs"
+          },
+          "continuation": {
+            "type": "boolean",
+            "title": "Continuation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index",
+          "heading",
+          "first",
+          "last",
+          "paragraphs",
+          "continuation"
+        ],
+        "title": "BodyEntry"
+      },
+      "BodyIndex": {
+        "properties": {
+          "reading_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reading Id"
+          },
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "version": {
+            "$ref": "#/components/schemas/ReadSource"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "paragraphs": {
+            "type": "integer",
+            "title": "Paragraphs"
+          },
+          "omitted": {
+            "type": "integer",
+            "title": "Omitted"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/BodyEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "opened": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened"
+          },
+          "excerpts": {
+            "items": {
+              "$ref": "#/components/schemas/SourceExcerpt"
+            },
+            "type": "array",
+            "title": "Excerpts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reading_id",
+          "kb_id",
+          "version",
+          "total",
+          "paragraphs",
+          "omitted",
+          "offset",
+          "entries",
+          "opened",
+          "excerpts"
+        ],
+        "title": "BodyIndex"
       },
       "Box": {
         "properties": {
@@ -17851,6 +18063,10 @@
           "reading_topic_evolution": {
             "type": "boolean",
             "title": "Reading Topic Evolution"
+          },
+          "reading_section_browse": {
+            "type": "boolean",
+            "title": "Reading Section Browse"
           },
           "reading_source_checks": {
             "type": "boolean",

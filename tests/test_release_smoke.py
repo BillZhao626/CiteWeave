@@ -195,6 +195,7 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             CW_READING_RESEARCH_BRIEFS_ENABLED="true",
             CW_READING_SOURCE_CHECKS_ENABLED="true",
             CW_READING_SOURCE_CAPTURE_ENABLED="false",
+            CW_READING_SECTION_BROWSE_ENABLED="false",
             CW_READING_REVISION_LINKS_ENABLED="true",
             CW_READING_STUDY_COMPARISONS_ENABLED="true",
             CW_READING_STUDY_BASIS_ENABLED="true",
@@ -211,6 +212,15 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             smoke.ensure_reader_profile(original, flagged, research=True, **options)
         with pytest.raises(RuntimeError, match="unexpected reader"):
             smoke.ensure_reader_profile(original, desk, research=True, capture=True, **options)
+        browse = json.loads(json.dumps(flagged))
+        browse["services"]["api"]["environment"]["CW_READING_SECTION_BROWSE_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, browse, research=True, capture=True, browse=True, **options)
+        with pytest.raises(RuntimeError, match="requires source capture"):
+            smoke.ensure_reader_profile(original, browse, research=True, browse=True, **options)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(
+                original, flagged, research=True, capture=True, browse=True, **options
+            )
         flagged["services"]["m1-worker"]["environment"][capture] = "true"
         with pytest.raises(RuntimeError, match="unexpected reader"):
             smoke.ensure_reader_profile(original, flagged, research=True, capture=True, **options)

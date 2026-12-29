@@ -1,4 +1,5 @@
 import { SectionGuide, DraftNotice } from "./section-guide";
+import { ConditionPassages } from "./condition-passages";
 import { ConditionView } from "./condition-view";
 import { SourceProof } from "./source-proof-view";
 import { annotationSides } from "./source-proof";
@@ -234,6 +235,17 @@ function SourceScope({ b }: { b: Brief }) {
                   检索词 {b.focus.terms.join(" / ")} · {s.matched} 块命中。
                 </span>
               )}
+              {b.condition_passages && (
+                <span>
+                  量值条件 {b.condition_passages.expression} ·{" "}
+                  {
+                    b.condition_passages.groups.filter(
+                      (g) => g.references[0].version_id === s.version_id,
+                    ).length
+                  }{" "}
+                  组原文
+                </span>
+              )}
               {!!found.length && (
                 <span>
                   候选段落 ·{" "}
@@ -247,7 +259,10 @@ function SourceScope({ b }: { b: Brief }) {
           {b.focus.target === "table"
             ? "按原表对齐，未核实的值不可用于计算。"
             : "按文档原有顺序整理正文。"}
-          公式、图片、未核实的内容和部分表格不参与要点提取。数字是原文块或标记数量，不能视为通过的方案数量。所选文件的版本不会随资料库更新而改变。
+          {b.condition_passages
+            ? "主题摘录的命中数按普通正文计算。条件原文另行核对同句中的量值、相邻列表和注释，可显示已校验的简单公式及上下标。只列部分匹配，不能据此认定适用范围相同或作出决定。"
+            : "公式、图片、未核实的内容和部分表格不参与要点提取。"}
+          数字是原文块或标记数量，不能视为通过的方案数量。所选文件的版本不会随资料库更新而改变。
         </p>
       </div>
     </details>
@@ -376,7 +391,10 @@ export function Answer({
   const [target, setTarget] = useState<Target>();
   const [expanded, setExpanded] = useState(false);
   const [finding, setFinding] = useState<FindStart>();
-  const all = b.references.map((r) => r.label);
+  const passages = b.condition_passages;
+  const general = !passages || expanded;
+  const primaryRows = passages?.groups.flatMap((g) => g.references);
+  const all = (primaryRows ?? b.references).map((r) => r.label);
   const q = b.focus;
   const choice = b.choice;
   const onlyFile = choice?.version_id
@@ -450,24 +468,28 @@ export function Answer({
               <>
                 <button
                   className="rd-small"
-                  disabled={isEmpty}
+                  disabled={isEmpty && !passages}
                   aria-pressed={expanded}
                   onClick={() => setExpanded(!expanded)}
                 >
                   <FileText size={15} />
-                  {matrix ||
-                  b.study_proof ||
-                  b.guide_revision === "contributions-v1" ||
-                  b.guide_revision === "contributions-v2" ||
-                  b.guide_revision === "contributions-reply-v1"
+                  {passages
                     ? expanded
-                      ? "隐藏引用编号"
-                      : "显示引用编号"
-                    : expanded
-                      ? "收起摘录"
-                      : literal
-                        ? "全部摘录"
-                        : "展开摘录"}
+                      ? "收起主题摘录"
+                      : "展开主题摘录"
+                    : matrix ||
+                        b.study_proof ||
+                        b.guide_revision === "contributions-v1" ||
+                        b.guide_revision === "contributions-v2" ||
+                        b.guide_revision === "contributions-reply-v1"
+                      ? expanded
+                        ? "隐藏引用编号"
+                        : "显示引用编号"
+                      : expanded
+                        ? "收起摘录"
+                        : literal
+                          ? "全部摘录"
+                          : "展开摘录"}
                 </button>
                 <button
                   className="rd-small"
@@ -552,7 +574,14 @@ export function Answer({
       {b.calculation && (
         <CalculationView calc={b.calculation} show={setTarget} />
       )}
-      {!proceedings && axis && (
+      {passages && <ConditionPassages result={result} show={setTarget} />}
+      {passages && expanded && (
+        <p className="rd-caution">
+          <Info size={15} />
+          以下是原有的主题摘录，可能不符合本问的量值条件。
+        </p>
+      )}
+      {general && !proceedings && axis && (
         <div className="rd-axis">
           <span>对照议题</span>
           <strong>{axis}</strong>
@@ -576,7 +605,8 @@ export function Answer({
         <RecordProgress b={b} excerpt={excerpt} show={setTarget} />
       )}
       {linked && <RelatedPassages result={result} show={setTarget} />}
-      {!merged &&
+      {general &&
+        !merged &&
         !guided &&
         !agenda &&
         !submissions &&
@@ -750,7 +780,8 @@ export function Answer({
           subject="署名方的译注"
         />
       )}
-      {!guided &&
+      {general &&
+        !guided &&
         !b.revision_proof &&
         !b.study_proof &&
         !proceedings &&
@@ -787,7 +818,8 @@ export function Answer({
           })}
         </div>
       )}
-      {!guided &&
+      {general &&
+        !guided &&
         !proceedings &&
         q.target !== "adoption" &&
         q.target !== "table" &&

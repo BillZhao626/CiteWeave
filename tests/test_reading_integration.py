@@ -309,6 +309,48 @@ def test_preview_only_returns_counts_for_a_verified_version_and_writes_no_turn(w
         assert read_count(ws) == before
 
 
+def test_measurement_opening_keeps_a_qualified_source_after_switch_off(workspace, monkeypatch):
+    ws, kb, url, _, _ = workspace
+    rows = [
+        "Power budget",
+        "Agreement:",
+        "The DSP draws 5 mW in sleep mode.",
+        "Note: This excludes the external oscillator.",
+        "The DSP draws 15 mW during capture.",
+    ]
+    content = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in rows)))
+    upload = catalog.upload(ws, kb, content, "measure.docx", "original", "meter", None, "docx-structure-v2")
+    run_ingestion(str(upload.job.id))
+    request = {"question": "DSP 的 5 mW 是在什么条件下？", "version_ids": [str(upload.version.id)]}
+    flag = "reading_condition_passages_enabled"
+    monkeypatch.setattr(settings(), flag, False)
+    with client(ws) as c:
+        ordinary = submit(c, url, request, "meter-off").json()
+        assert not ordinary["reading"].get("condition_passages")
+        monkeypatch.setattr(settings(), flag, True)
+        before = read_count(ws)
+        choice = submit(c, url, request, "meter-on")
+        assert choice.status_code == 200
+        data = choice.json()
+        assert [r["text"] for r in data["condition_lines"]] == rows[1:4]
+        assert data["excerpts"] == ordinary["excerpts"]
+        assert data["reading"]["references"] == ordinary["reading"]["references"]
+        assert submit(c, url, request, "meter-on").json() == data
+        assert read_count(ws) == before + 1
+    monkeypatch.setattr(settings(), flag, False)
+    receipt = url + "/" + data["reading"]["id"]
+    note = receipt + "/references/" + data["condition_lines"][-1]["label"]
+    with client(ws) as c:
+        assert c.get(receipt).json() == data
+        assert c.get(url + "/" + ordinary["reading"]["id"]).json() == ordinary
+        opened = c.get(note).json()
+        assert opened["reference"]["version_id"] == str(upload.version.id)
+        assert [b["text"] for b in opened["blocks"] if b["selected"]] == rows[3:4]
+        assert c.get(receipt + "/references/Q9").status_code == 404
+    with client(uuid4()) as other:
+        assert other.get(note).status_code in (403, 404)
+
+
 def test_preview_and_send_join_the_same_cold_load_without_losing_a_turn(workspace, monkeypatch):
     from threading import Event
 
@@ -322,12 +364,14 @@ def test_preview_and_send_join_the_same_cold_load_without_losing_a_turn(workspac
     original = sources._assemble
     building = sources.ProjectionCache.building
 
-    def slow(*args, with_markers=False):
+    def slow(*args, with_markers=False, with_notation=False, with_tables=False):
         counter.append(1)
         started.set()
         if not release.wait(12):
             raise ValueError("guard_expired")
-        return original(*args, with_markers=with_markers)
+        return original(
+            *args, with_markers=with_markers, with_notation=with_notation, with_tables=with_tables
+        )
 
     def join(self, key):
         if started.is_set():
@@ -361,13 +405,16 @@ def test_preview_failure_releases_the_slot_and_never_commits(workspace, monkeypa
     ws, _, url, first, _ = workspace
     before = read_count(ws)
     with client(ws) as c:
+        calls: list[tuple[bool, bool, bool]] = []
 
-        def fail(*args, with_markers=False):
+        def fail(*args, with_markers=False, with_notation=False, with_tables=False):
+            calls.append((with_markers, with_notation, with_tables))
             raise ValueError("must never echo the body")
 
         with monkeypatch.context() as scope:
             scope.setattr(sources, "_assemble", fail)
             failed = c.post(url + "/coverage", json={"version_ids": [first]})
+            assert calls == [(False, False, False)]
             assert failed.status_code == 409 and "echo" not in failed.text
         assert c.post(url + "/coverage", json={"version_ids": [first]}).status_code == 200
         assert read_count(ws) == before

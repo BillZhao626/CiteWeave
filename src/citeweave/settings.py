@@ -116,6 +116,7 @@ class Settings(BaseSettings):
     reading_linked_followups_enabled: bool = False
     reading_explicit_replies_enabled: bool = False
     reading_condition_checks_enabled: bool = False
+    reading_condition_passages_enabled: bool = False
     reading_evidence_roles_enabled: bool = False
     # Trusted deployment pins for verified Word layout metadata, never user input.
     reading_docx_layouts: dict[str, str] = Field(default_factory=dict, max_length=8)

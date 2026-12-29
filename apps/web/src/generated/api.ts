@@ -2343,6 +2343,41 @@ export interface components {
             /** Explanation */
             explanation: string;
         };
+        /** ConditionGroup */
+        ConditionGroup: {
+            /** Anchor */
+            anchor: number;
+            /** References */
+            references: components["schemas"]["Reference"][];
+        };
+        /** ConditionLine */
+        ConditionLine: {
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+            /** Notation */
+            notation?: components["schemas"]["NotationPart"][];
+        };
+        /**
+         * ConditionPassages
+         * @description A separately bound source view. The ordinary claim vector is immutable.
+         */
+        ConditionPassages: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "quantity-context-v1" | "quantity-context-v2";
+            /** Expression */
+            expression: string;
+            /** Groups */
+            groups: components["schemas"]["ConditionGroup"][];
+            /** View Sha256 */
+            view_sha256: string;
+            /** Projection Stamp */
+            projection_stamp?: string | null;
+        };
         /** ContextChange */
         ContextChange: {
             /**
@@ -5327,6 +5362,8 @@ export interface components {
             reading: components["schemas"]["Reading"];
             /** Excerpts */
             excerpts: components["schemas"]["Excerpt"][];
+            /** Condition Lines */
+            condition_lines?: components["schemas"]["ConditionLine"][];
         };
         /** ReadSource */
         ReadSource: {
@@ -5455,6 +5492,7 @@ export interface components {
             schedule?: components["schemas"]["ScheduleAnswer"] | null;
             /** Meeting Revision */
             meeting_revision?: ("assigned-work-v1" | "agenda-v1" | "agenda-v2" | "agenda-v3") | null;
+            condition_passages?: components["schemas"]["ConditionPassages"] | null;
             study_proof?: components["schemas"]["StudyProof"] | null;
             revision_proof?: components["schemas"]["RevisionProof"] | null;
         };

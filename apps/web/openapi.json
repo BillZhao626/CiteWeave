@@ -7177,6 +7177,111 @@
         "title": "ConditionCheck",
         "description": "A numerical test of one quoted exception, never proof of eligibility."
       },
+      "ConditionGroup": {
+        "properties": {
+          "anchor": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Anchor"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            },
+            "type": "array",
+            "maxItems": 18,
+            "minItems": 1,
+            "title": "References"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "anchor",
+          "references"
+        ],
+        "title": "ConditionGroup"
+      },
+      "ConditionLine": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "notation": {
+            "items": {
+              "$ref": "#/components/schemas/NotationPart"
+            },
+            "type": "array",
+            "title": "Notation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "ConditionLine"
+      },
+      "ConditionPassages": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "quantity-context-v1",
+              "quantity-context-v2"
+            ],
+            "title": "Method"
+          },
+          "expression": {
+            "type": "string",
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Expression"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionGroup"
+            },
+            "type": "array",
+            "maxItems": 72,
+            "minItems": 1,
+            "title": "Groups"
+          },
+          "view_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "View Sha256"
+          },
+          "projection_stamp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projection Stamp"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "method",
+          "expression",
+          "groups",
+          "view_sha256"
+        ],
+        "title": "ConditionPassages",
+        "description": "A separately bound source view. The ordinary claim vector is immutable."
+      },
       "ContextChange": {
         "properties": {
           "operation": {
@@ -15336,6 +15441,13 @@
             },
             "type": "array",
             "title": "Excerpts"
+          },
+          "condition_lines": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionLine"
+            },
+            "type": "array",
+            "title": "Condition Lines"
           }
         },
         "additionalProperties": false,
@@ -15770,6 +15882,16 @@
               }
             ],
             "title": "Meeting Revision"
+          },
+          "condition_passages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionPassages"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "study_proof": {
             "anyOf": [

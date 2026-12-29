@@ -1,3 +1,4 @@
+import { checkConditionLines } from "./condition-identity";
 import { verifyParagraphs } from "./find-window";
 import { checkStudy, studyIdentity } from "./study-data";
 import { checkRevision, revisionIdentity } from "./revision-data";
@@ -224,6 +225,7 @@ export async function verifiedReceipt(
     const result = decodeResult(wire, await contributionParent(kb, r, signal));
     checkRevision(result);
     checkStudy(result);
+    await checkConditionLines(result, originalHash);
     if (
       r.references.length !== wire.excerpts.length ||
       new Set(r.references.map((ref) => ref.label)).size !==

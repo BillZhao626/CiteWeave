@@ -1,5 +1,6 @@
 """Immutable document briefs. No model or mutable conversation state is implied."""
 
+import json
 from datetime import datetime
 from hashlib import sha256
 from typing import Literal
@@ -664,6 +665,101 @@ class TraceAnswer(Fixed):
     text: str = Field(min_length=1, max_length=720)
 
 
+class NotationPart(Fixed):
+    kind: Literal["text", "symbol", "sub", "sup"]
+    value: str = Field(min_length=1)
+
+
+class ConditionLine(Excerpt):
+    notation: tuple[NotationPart, ...] = Field(default_factory=tuple, exclude_if=lambda x: not x)
+
+
+class ConditionGroup(Fixed):
+    anchor: int = Field(ge=0)
+    references: tuple[Reference, ...] = Field(min_length=1, max_length=18)
+
+
+class ConditionPassages(Fixed):
+    """A separately bound source view. The ordinary claim vector is immutable."""
+
+    method: Literal["quantity-context-v1", "quantity-context-v2"]
+    expression: str = Field(min_length=1, max_length=1200)
+    groups: tuple[ConditionGroup, ...] = Field(min_length=1, max_length=72)
+    view_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    projection_stamp: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None
+    )
+
+    def links(self) -> tuple[Reference, ...]:
+        return tuple(r for g in self.groups for r in g.references)
+
+    @model_validator(mode="after")
+    def locked(self):
+        if len(self.links()) > 72:
+            raise ValueError("condition_view_overflow")
+        seen: dict[UUID, int] = {}
+        for g in self.groups:
+            start = g.references[0]
+            if (
+                start.ordinal <= seen.get(start.version_id, -1)
+                or not start.ordinal <= g.anchor <= g.references[-1].ordinal
+                or any(
+                    r.version_id != start.version_id or r.ordinal != start.ordinal + i or r.cell is not None
+                    for i, r in enumerate(g.references)
+                )
+            ):
+                raise ValueError("condition_view_positions")
+            seen[start.version_id] = g.references[-1].ordinal
+        if any(r.label != f"Q{i}" for i, r in enumerate(self.links(), 1)):
+            raise ValueError("condition_view_labels")
+        return self
+
+
+def condition_digest(
+    expression: str,
+    groups: tuple[ConditionGroup, ...],
+    lines: tuple[ConditionLine, ...],
+    reading: "Reading | None" = None,
+) -> str:
+    # A compact, ordered array also verified by the reader. The raw text is
+    # separately hashed, including any original OMML representation.
+    rows = [
+        [
+            g.anchor,
+            [
+                [
+                    r.label,
+                    str(r.version_id),
+                    r.ordinal,
+                    r.block_id,
+                    r.location,
+                    r.section,
+                    list(map(str, r.evidence_ids)),
+                    r.text_sha256,
+                ]
+                for r in g.references
+            ],
+        ]
+        for g in groups
+    ]
+    values = [[p.label, [[v.kind, v.value] for v in p.notation]] for p in lines]
+    identity = (
+        []
+        if reading is None
+        else [
+            "quantity-context-v2",
+            reading.request.question,
+            list(map(str, reading.request.version_ids)),
+            reading.focus.topic,
+            reading.focus.terms,
+        ]
+    )
+    return sha256(
+        json.dumps([*identity, expression, rows, values], ensure_ascii=False, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
 class Reading(Fixed):
     revision: Literal["document-brief-1", "signed-brief-2"] = "document-brief-1"
     id: UUID
@@ -710,6 +806,7 @@ class Reading(Fixed):
     schedule: ScheduleAnswer | None = None
     meeting_revision: Literal["assigned-work-v1", "agenda-v1", "agenda-v2", "agenda-v3"] | None = None
 
+    condition_passages: ConditionPassages | None = Field(default=None, exclude_if=lambda v: v is None)
     study_proof: StudyProof | None = Field(default=None, exclude_if=lambda v: v is None)
     revision_proof: RevisionProof | None = Field(default=None, exclude_if=lambda v: v is None)
 
@@ -720,6 +817,14 @@ class Reading(Fixed):
 
     @model_validator(mode="after")
     def chain(self):
+        if paths := self.condition_passages:
+            refs = paths.links()
+            if (
+                paths.expression not in self.request.question
+                or not set(r.version_id for r in refs) <= set(self.effective_ids)
+                or {r.label for r in refs}.intersection(r.label for r in (*self.references, *self.excluded))
+            ):
+                raise ValueError("condition_view_scope")
         if bool(self.request.study) != bool(self.study_proof):
             raise ValueError("study_result_missing")
         if self.study_proof and (
@@ -1131,9 +1236,28 @@ class Reading(Fixed):
 class ReadResult(Fixed):
     reading: Reading
     excerpts: tuple[Excerpt, ...]
+    condition_lines: tuple[ConditionLine, ...] = Field(default_factory=tuple, exclude_if=lambda v: not v)
 
     @model_validator(mode="after")
     def identities(self):
+        proof = self.reading.condition_passages
+        if not proof and self.condition_lines:
+            raise ValueError("condition_view_unbound")
+        if proof and (
+            len(self.condition_lines) != len(proof.links())
+            or any(
+                r.label != line.label or r.text_sha256 != sha256(line.text.encode()).hexdigest()
+                for r, line in zip(proof.links(), self.condition_lines, strict=True)
+            )
+            or proof.view_sha256
+            != condition_digest(
+                proof.expression,
+                proof.groups,
+                self.condition_lines,
+                self.reading if proof.method == "quantity-context-v2" else None,
+            )
+        ):
+            raise ValueError("condition_view_mismatch")
         if len(self.reading.references) != len(self.excerpts) or any(
             ref.label != excerpt.label or ref.text_sha256 != sha256(excerpt.text.encode()).hexdigest()
             for ref, excerpt in zip(self.reading.references, self.excerpts, strict=True)
@@ -1336,11 +1460,6 @@ class ReadHistory(Fixed):
     created_at: datetime
     source_count: int
     version_ids: tuple[UUID, ...] | None = None
-
-
-class NotationPart(Fixed):
-    kind: Literal["text", "symbol", "sub", "sup"]
-    value: str = Field(min_length=1)
 
 
 class NearbyBlock(Fixed):

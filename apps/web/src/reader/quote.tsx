@@ -1,6 +1,7 @@
 import { LiteralFile } from "./literal-file";
 import { PdfPage } from "../pdf-page";
 import { visibleParagraphs } from "./find-window";
+import { Words } from "./research-words";
 import { Printed } from "./printed";
 import { useEffect, useRef, useState } from "react";
 import { TableWindow, cellRole, cellName, groupAt, citationFor } from "./grid";
@@ -84,8 +85,18 @@ export function QuoteDialog({
   }, []);
   const b = result.reading;
   const rejected = b.excluded?.find((r) => r.label === target.label);
-  const ref = rejected ?? b.references.find((r) => r.label === target.label);
-  const title = rejected ? "核对已排除的段落" : "回答与原文";
+  const conditioned = b.condition_passages?.groups
+    .flatMap((g) => g.references)
+    .find((r) => r.label === target.label);
+  const ref =
+    conditioned ??
+    rejected ??
+    b.references.find((r) => r.label === target.label);
+  const title = conditioned
+    ? "条件与原文"
+    : rejected
+      ? "核对已排除的段落"
+      : "回答与原文";
   const doc = b.documents.find((d) => d.source.version_id === ref?.version_id);
   const group = target.group;
   const i = group.indexOf(target.label);
@@ -195,6 +206,10 @@ function Compare({
   select: (label: string) => void;
 }) {
   const b = result.reading;
+  const matched = b.condition_passages?.groups.find((g) =>
+    g.references.some((r) => r.label === index.label),
+  );
+  const line = result.condition_lines?.find((p) => p.label === index.label);
   const excerpts = result.excerpts;
   const excluded = b.excluded?.some((r) => r.label === index.label);
   const [center, setCenter] = useState<number>();
@@ -220,13 +235,16 @@ function Compare({
   const selected = source?.blocks.find((v) => v.selected);
   const quote = excluded
     ? selected?.text
-    : excerpts.find((e) => e.label === index.label)?.text;
+    : (line?.text ?? excerpts.find((e) => e.label === index.label)?.text);
   const matches =
     source &&
     source.reference.label === index.label &&
     samePosition(source.reference, index) &&
     ((center !== undefined && !selected) ||
-      (!!quote && selected?.text === quote));
+      (!!quote &&
+        selected?.text === quote &&
+        JSON.stringify(line?.notation ?? []) ===
+          JSON.stringify(selected.notation ?? [])));
   const same = (left: string[], right: string[]) =>
     left.length === right.length && left.every((k, i) => right[i] === k);
   const within = from.filter((k) => k !== doc.source.identity);
@@ -281,13 +299,15 @@ function Compare({
         (r) => r.label === k && r.version_id === doc.source.version_id,
       ),
     );
-  const group = doc.grid
-    ? from.length === b.references.length && from.length > 4
-      ? groupAt(doc.grid, index.label)
-      : from
-    : paired || finding || explicitGroup
-      ? from
-      : (point?.labels ?? claim?.labels ?? [index.label]);
+  const group = matched
+    ? matched.references.map((r) => r.label)
+    : doc.grid
+      ? from.length === b.references.length && from.length > 4
+        ? groupAt(doc.grid, index.label)
+        : from
+      : paired || finding || explicitGroup
+        ? from
+        : (point?.labels ?? claim?.labels ?? [index.label]);
   const chain = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const list = chain.current;
@@ -295,6 +315,7 @@ function Compare({
     if (
       doc.grid ||
       paired ||
+      matched ||
       finding ||
       point?.record_role ||
       list.scrollWidth > list.clientWidth
@@ -302,13 +323,31 @@ function Compare({
       list
         .querySelector('[aria-pressed="true"]')
         ?.scrollIntoView?.({ block: "nearest", inline: "center" });
-  }, [doc.grid, paired, finding, point?.record_role, index.label, matches]);
+  }, [
+    doc.grid,
+    paired,
+    matched,
+    finding,
+    point?.record_role,
+    index.label,
+    matches,
+  ]);
   const url = "/v1/document-versions/" + doc.source.version_id + "/content";
   return (
     <div className="rd-compare">
       <section className="rd-question">
         <div className="rd-kicker">本轮问题</div>
         <h2>{b.request.question}</h2>
+        {line && (
+          <>
+            <strong className="rd-aim">
+              {b.focus.topic} · {b.condition_passages?.expression}
+            </strong>
+            <p className="rd-quoted">
+              <Words source={line} />
+            </p>
+          </>
+        )}
         {excluded && (
           <div className="rd-exclusion">
             <strong>已排除 · 仅供核查</strong>
@@ -412,7 +451,9 @@ function Compare({
           aria-label={excluded ? "排除记录" : "这条结论的依据"}
         >
           {group.map((label, column) => {
-            const reference = b.references.find((r) => r.label === label);
+            const reference = (matched?.references ?? b.references).find(
+              (r) => r.label === label,
+            );
             if (!reference) return null;
             const source = b.documents.find(
               (d) => d.source.version_id === reference.version_id,
@@ -441,6 +482,8 @@ function Compare({
                       {excerpts.find((e) => e.label === label)?.text}
                     </span>
                   </>
+                ) : matched ? (
+                  reference.location
                 ) : (
                   contextLabel(reference, point, source ?? doc)
                 )}
@@ -501,7 +544,19 @@ function Compare({
         setPageView={setPageView}
         excluded={excluded}
         lookup={!!b.study_proof}
-        quote={quote}
+        quote={
+          line?.notation?.length
+            ? line.notation
+                .map((p) =>
+                  p.kind === "sub"
+                    ? "_{" + p.value + "}"
+                    : p.kind === "sup"
+                      ? "^{" + p.value + "}"
+                      : p.value,
+                )
+                .join("")
+            : quote
+        }
       />
     </div>
   );
@@ -687,9 +742,11 @@ export function OriginalPage({
                             .sort((a, b) => a.start - b.start)}
                         />
                       ) : row.selected ? (
-                        <mark>{row.text}</mark>
+                        <mark>
+                          <Words source={row} />
+                        </mark>
                       ) : (
-                        row.text
+                        <Words source={row} />
                       )}
                     </p>
                   ))

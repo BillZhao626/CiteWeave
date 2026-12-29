@@ -128,6 +128,54 @@ def _project(paragraph, text: str, entries: list[dict]) -> tuple[NotationPart, .
     return tuple(result)
 
 
+def _decoded(tree):
+    """Recreate an element from the bounded, lossless canonical representation."""
+    from xml.etree.ElementTree import Element
+
+    el = Element(tree["tag"], tree["attributes"])
+    el.text = tree["text"]
+    for item in tree["children"]:
+        child = _decoded(item["value"])
+        child.tail = item["tail"]
+        el.append(child)
+    return el
+
+
+def replay_notation(text: str) -> tuple[NotationPart, ...]:
+    """Replay only a previously verified paragraph, never admit a formula.
+
+    The caller checks the native and canonical blobs, published structure,
+    exact PG spans and the committed digest of the ordered, typed display.
+    Literal marker text or older turns go through native verification.
+    """
+    from citeweave.omml_source import decode_math_tree
+
+    if _PREFIX not in text:
+        return ()
+    if len(text) > 960 or text.count(_PREFIX) > 8 or _UNSAFE.search(text):
+        raise ValueError("condition_equation_invalid")
+    parts = []
+    rest = text
+    while _PREFIX in rest:
+        before, _, body = rest.partition(_PREFIX)
+        encoded, end, rest = body.partition("\n")
+        if not end:
+            raise ValueError("condition_equation_invalid")
+        node = _decoded(decode_math_tree(encoded))
+        if (
+            node.tag != _M + "oMath"
+            or any(el.tag in _HIDDEN for el in node.iter())
+            or not (rendered := _simple(node))
+        ):
+            raise ValueError("condition_equation_invalid")
+        if before:
+            parts.append(NotationPart(kind="text", value=before))
+        parts.extend(rendered)
+    if rest:
+        parts.append(NotationPart(kind="text", value=rest))
+    return tuple(parts)
+
+
 def inline_views(body, info: dict, blocks: list[dict], revision: str) -> dict[str, tuple[NotationPart, ...]]:
     if revision != PARSER_REVISION:
         return {}

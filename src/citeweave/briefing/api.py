@@ -17,7 +17,7 @@ from citeweave.domain import KnowledgeBaseRow, VersionRow
 from citeweave.domain import ReadingTurnRow as Row
 from citeweave.settings import settings
 
-from . import guide, rationale, revisions, study
+from . import condition_passages, guide, rationale, revisions, study
 from .amounts import matching_ranges
 from .approval import assess_sources, attach_byline, proposal_status, status_claims
 from .arithmetic import calculate
@@ -77,6 +77,7 @@ from .sources import (
     Binding,
     Document,
     ProjectionCache,
+    _ordinary_word,
     bindings,
     grouped_headers,
     opening_title,
@@ -421,7 +422,8 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
             and plan.wanted == {(r.version_id, r.ordinal): r.label for r in val.references},
             "reading_history_invalid",
         )
-    return ReadResult(reading=val, excerpts=resolve(db, bound, val.references))
+    lines = condition_passages.reopen(db, bound, val, cache)
+    return ReadResult(reading=val, excerpts=resolve(db, bound, val.references), condition_lines=lines)
 
 
 def _unchanged(source, b: Binding):
@@ -688,6 +690,17 @@ def create(
                     scope = Resolved(request)
         query = scope.request
         earlier = None if scope.issue or explicit_table else _return_to(db, workspace, kb, query, prior)
+        # Make a single verified projection. The existing planner must receive
+        # exactly its ordinary view, including its original opaque boundaries.
+        literal_docs = ()
+        if (
+            settings().reading_condition_passages_enabled
+            and not settings().reading_docx_layouts
+            and not (prepared or proof or why or task or scope.issue or scope.choice or explicit_table)
+            and query == request
+        ):
+            literal_docs = condition_passages.source_documents(db, initial, request, cache)
+            prepared.update({d.source.version_id: _ordinary_word(d) for d in literal_docs})
         docs = tuple(
             prepared.get(b.source.version_id)
             or project(
@@ -968,6 +981,11 @@ def create(
                 value = value.model_copy(update={"schedule": derive(value, excerpts, plan.schedule_query)})
             elif computed := calculate(value, excerpts):
                 value = value.model_copy(update={"calculation": computed})
+        lines = ()
+        if literal_docs:
+            selection, lines = condition_passages.verified(db, final, value, literal_docs, cache)
+            if selection:
+                value = value.model_copy(update={"condition_passages": selection})
         payload = value.model_dump(mode="json")
         # Keep the previous stored shape for legacy plans. A v2 turn still
         # needs a v2-capable reader, even with new v2 writes disabled.
@@ -992,7 +1010,7 @@ def create(
         db.flush()
         stored = _checked(_record(db, workspace, kb, turn))
         require(stored == value, "reading_history_invalid")
-        result = ReadResult(reading=stored, excerpts=excerpts)
+        result = ReadResult(reading=stored, excerpts=excerpts, condition_lines=lines)
     return result
 
 
@@ -1440,6 +1458,17 @@ def mount(app, principal):
             authorized_kb(db, kb_id, workspace)
             value = _checked(_record(db, workspace, kb_id, turn_id))
             ref = next((r for r in (*value.references, *value.excluded) if r.label == label), None)
+            if not ref and value.condition_passages:
+                proof = value.condition_passages
+                marked = next((r for r in proof.links() if r.label == label), None)
+                if marked:
+                    bound = bindings(db, workspace, kb_id, value.request.version_ids)
+                    for entry, side in zip(value.documents, bound, strict=True):
+                        _unchanged(entry.source, side)
+                    condition_passages.reopen(db, bound, value, cache)
+                    side = next(b for b in bound if b.source.version_id == marked.version_id)
+                    rich = project(db, side, cache, with_notation=True)
+                    return window(rich, marked, center)
             if not ref:
                 raise HTTPException(404, "reading_reference_not_found")
             if value.study_proof:

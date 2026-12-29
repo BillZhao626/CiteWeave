@@ -178,6 +178,7 @@ PUBLIC_DOCS = {
     "docs/RESEARCH_WORKSPACE.md",
     "docs/adr/0395-investigation-workspace.md",
     "docs/adr/0396-research-progress.md",
+    "docs/adr/0397-source-conditions.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

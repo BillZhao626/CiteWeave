@@ -43,6 +43,7 @@ def ensure_reader_profile(
     sources=False,
     contributions=False,
     research=False,
+    capture=False,
 ):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
@@ -100,6 +101,8 @@ def ensure_reader_profile(
         if not sources:
             raise RuntimeError("contribution comparison requires source roles")
         expected["services"]["api"]["environment"]["CW_READING_CONTRIBUTION_TRACE_ENABLED"] = "true"
+    if capture and not research:
+        raise RuntimeError("source capture requires research")
     if research:
         if not contributions:
             raise RuntimeError("research requires contribution comparison")
@@ -108,6 +111,7 @@ def ensure_reader_profile(
             CW_READING_TOPIC_EVOLUTION_ENABLED="true",
             CW_READING_RESEARCH_BRIEFS_ENABLED="true",
             CW_READING_SOURCE_CHECKS_ENABLED="true",
+            CW_READING_SOURCE_CAPTURE_ENABLED="true" if capture else "false",
             CW_READING_REVISION_LINKS_ENABLED="true",
             CW_READING_STUDY_COMPARISONS_ENABLED="true",
             CW_READING_STUDY_BASIS_ENABLED="true",
@@ -170,12 +174,12 @@ def main(argv=None):
     checks = []
     stage = [None]
 
-    def run(label, args, timeout=90):
+    def run(label, args, timeout=90, *, capture=False):
         stage[0] = label
         result = subprocess.run(
             args,
             cwd=ROOT,
-            env=env,
+            env={**env, "CW_READING_SOURCE_CAPTURE_ENABLED": "true"} if capture else env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -396,8 +400,12 @@ networks:
                 return [*command[:-2], *files, *command[-2:]]
 
             def verify_profile(label, command, **flags):
-                actual = json.loads(run(label, command + ["config", "--format", "json"]))
+                actual = json.loads(
+                    run(label, command + ["config", "--format", "json"], capture=flags.get("capture", False))
+                )
                 ensure_reader_profile(config, actual, **flags)
+                checks.append({"name": label, "status": "PASS"})
+                print(f"PASS {label}", flush=True)
 
             reader = overlay(compose, "reader", "meetings")
             linked = overlay(reader, "linked-sources")
@@ -489,14 +497,10 @@ networks:
                 contributions=True,
                 **complete,
             )
-            verify_profile(
-                "research workspace",
-                overlay(roles_profile, "reading-contributions", "research-desk"),
-                sources=True,
-                contributions=True,
-                research=True,
-                **complete,
-            )
+            desk = overlay(roles_profile, "reading-contributions", "research-desk")
+            research = dict(sources=True, contributions=True, research=True, **complete)
+            verify_profile("research workspace", desk, **research)
+            verify_profile("research workspace with source capture", desk, capture=True, **research)
             verify_profile("explicit reply profile", replies, linked=True, replies=True)
             verify_profile("evidence profile", overlay(linked, *review), **check_all)
             verify_profile("proposal evidence review", overlay(authors, *review), authors=True, **check_all)
@@ -523,6 +527,8 @@ networks:
         except Exception as exc:
             failure = type(exc).__name__
             report.update(status="FAIL", failure_class=failure, failed_stage=stage[0])
+            # Emit only the fixed stage name and class. Never dump rendered config.
+            print(f"FAIL {stage[0]} ({failure})", flush=True)
         finally:
             # Only this UUID project's containers/network/new named volumes; never existing project volumes.
             try:

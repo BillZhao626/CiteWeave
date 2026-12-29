@@ -194,12 +194,26 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             CW_READING_TOPIC_EVOLUTION_ENABLED="true",
             CW_READING_RESEARCH_BRIEFS_ENABLED="true",
             CW_READING_SOURCE_CHECKS_ENABLED="true",
+            CW_READING_SOURCE_CAPTURE_ENABLED="false",
             CW_READING_REVISION_LINKS_ENABLED="true",
             CW_READING_STUDY_COMPARISONS_ENABLED="true",
             CW_READING_STUDY_BASIS_ENABLED="true",
             CW_READING_MATCHED_DIFFERENCES_ENABLED="true",
         )
         smoke.ensure_reader_profile(original, desk, research=True, **options)
+        flagged = json.loads(json.dumps(desk))
+        capture = "CW_READING_SOURCE_CAPTURE_ENABLED"
+        flagged["services"]["api"]["environment"][capture] = "true"
+        smoke.ensure_reader_profile(original, flagged, research=True, capture=True, **options)
+        with pytest.raises(RuntimeError, match="requires research"):
+            smoke.ensure_reader_profile(original, flagged, capture=True, **options)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, flagged, research=True, **options)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, desk, research=True, capture=True, **options)
+        flagged["services"]["m1-worker"]["environment"][capture] = "true"
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, flagged, research=True, capture=True, **options)
         with pytest.raises(RuntimeError, match="unexpected reader"):
             smoke.ensure_reader_profile(original, desk, **options)
         with pytest.raises(RuntimeError, match="requires contribution"):

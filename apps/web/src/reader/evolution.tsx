@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getTurn } from "./service";
 import { ExcerptPicker } from "./evolution-search";
 import { SourceFrame } from "./source-tables";
 import {
   ArrowUpRight,
+  BookMarked,
   Check,
   CircleDot,
   Eye,
@@ -269,6 +270,22 @@ export function Evolution({
   const { entry, origin, group, opening, note } = item;
   const open = (label: string) => focus({ pin_id: entry.id, label });
   const links = detailFor(item, rows);
+  const chosenCard = useRef<HTMLButtonElement>(null);
+  const events = useRef<HTMLDivElement>(null);
+  // Keep a newly collected source (or its edited interpretation) visible
+  // inside its own list. Do not move the reader or steal keyboard focus.
+  useLayoutEffect(() => {
+    if (!entry.focus_label) return;
+    const list = events.current,
+      current = chosenCard.current;
+    if (!list || !current) return;
+    const bounds = list.getBoundingClientRect(),
+      card = current.getBoundingClientRect();
+    if (card.top < bounds.top || card.bottom > bounds.bottom) {
+      list.scrollTop +=
+        card.top - bounds.top - Math.max(8, (bounds.height - card.height) / 2);
+    }
+  }, [entry.id, entry.focus_label, note?.text, only]);
   function start() {
     edit({
       origin,
@@ -302,7 +319,7 @@ export function Evolution({
             </button>
           )}
         </div>
-        <div className="ev-events">
+        <div className="ev-events" ref={events}>
           {list.map((x, i) => {
             const chosen = same(item.origin, x.origin);
             const first = !i || stamp(list[i - 1].opening) !== stamp(x.opening);
@@ -316,6 +333,7 @@ export function Evolution({
                 )}
                 <button
                   className="ev-event"
+                  ref={chosen ? chosenCard : undefined}
                   aria-pressed={chosen}
                   disabled={!!draft || busy}
                   onClick={() => set(x.origin)}
@@ -370,6 +388,17 @@ export function Evolution({
                 <PencilLine size={15} />
                 {note ? "编辑判断" : "写下判断"}
               </button>
+              {entry.focus_label && (
+                <button
+                  className="rq-btn"
+                  onClick={() => open(entry.focus_label!)}
+                  disabled={busy}
+                >
+                  <BookMarked size={14} />
+                  选中位置 ·{" "}
+                  {evidence(entry.material, entry.focus_label).ref.location}
+                </button>
+              )}
               {note && !note.checked && !item.newer && !item.related && (
                 <button
                   className="rq-btn"

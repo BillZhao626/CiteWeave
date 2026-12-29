@@ -55,7 +55,9 @@
 
 ### 升级和回退
 
-当前头部为 **0029**。[0027](../migrations/versions/0027_reading_answers.py)保留本机回答表的兼容结构，该试读不创建模型回答。[0028](../migrations/versions/0028_research_revisions.py)为研究议题追加修订。[0029](../migrations/versions/0029_research_progress.py)在独立表保存进度点。标记进度不能使待确认的读者判断变为已核对，停用入口时保留记录。进度未清空时拒绝删除该表。见[修订比较和视图重验](adr/0396-research-progress.md)。升级时先备份和验证恢复，再同步升级 API 与浏览器。曾用带历史阅读的 0026 隔离库演练到 0028，结果只覆盖该起点。切回旧启动选项可以停用议题入口，保留新版程序和数据即可再次开启。降级不会帮你清除非空的研究记录。
+当前头部为 **0030**。[0030](../migrations/versions/0030_research_focus.py)把读者所选位置绑定到收录修订，旧卡片不回填。开关关闭后保留位置，降级拒绝删除非空记录。旧程序无法识别新库的头部，完整程序回退须保留新库，另用升级前备份恢复。见[选中原文](adr/0403-reader-selected-passage.md)。
+
+[0027](../migrations/versions/0027_reading_answers.py)保留本机回答表的兼容结构，该试读不创建模型回答。[0028](../migrations/versions/0028_research_revisions.py)为研究议题追加修订。[0029](../migrations/versions/0029_research_progress.py)在独立表保存进度点。标记进度不能使待确认的读者判断变为已核对，停用入口时保留记录。进度未清空时拒绝删除该表。见[修订比较和视图重验](adr/0396-research-progress.md)。升级时先备份和验证恢复，再同步升级 API 与浏览器。曾用带历史阅读的 0026 隔离库演练到 0028，结果只覆盖该起点。切回旧启动选项可以停用议题入口，保留新版程序和数据即可再次开启。降级不会帮你清除非空的研究记录。
 
 在既有 0023 上追加 [0024 阅读记录](../migrations/versions/0024_reading_turns.py)、[0025 本机注解](../migrations/versions/0025_reading_notes.py) 和 [0026 已核分组](../migrations/versions/0026_reading_groups.py)。没有改变原来的索引格式。附加注解默认关闭，示例不需要这类注解。导读按新客户端契约生成类型。
 

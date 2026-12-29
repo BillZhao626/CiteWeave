@@ -279,6 +279,16 @@ class ResearchRevisionRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class ResearchFocusRow(Base):
+    """Optional pointer to one collected physical label, never a quote or a finding."""
+
+    __tablename__ = "cw1_research_focus"
+
+    revision_id: Mapped[UUID] = mapped_column(ForeignKey("cw1_research_revisions.id"), primary_key=True)
+    label: Mapped[str] = mapped_column(String(80))
+    digest: Mapped[str] = mapped_column(String(64))
+
+
 class ResearchProgressRow(Base):
     """An explicit reader position, ordered by writes under the topic lock."""
 

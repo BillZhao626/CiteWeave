@@ -1601,6 +1601,8 @@ export interface components {
              */
             kind: "excerpt";
             span: components["schemas"]["SpanChoice"];
+            /** Focus Label */
+            focus_label?: string | null;
         };
         /** AddSourceTable */
         AddSourceTable: {
@@ -2265,6 +2267,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Focus Label */
+            focus_label?: string | null;
             /** Roles */
             roles: components["schemas"]["ChosenRow"][];
             material: components["schemas"]["ResearchMaterial"];

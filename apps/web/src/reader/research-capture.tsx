@@ -131,8 +131,10 @@ export function CapturePreview({
           <strong>
             {file ? (
               <>
-                {file.filename} · 版本 {file.sequence} ·{" "}
-                {file.source_sha256.slice(0, 8)}
+                <span title={file.filename}>{file.filename}</span>
+                <span>
+                  入库版本 {file.sequence} · {file.source_sha256.slice(0, 8)}
+                </span>
               </>
             ) : (
               "正在阅读的出处"
@@ -141,7 +143,7 @@ export function CapturePreview({
           <small>
             {saved
               ? "这组原文已在当前议题中。"
-              : "只保存上面的原文，不改动判断或书签。"}
+              : "保留整组原文和选中位置，不改动判断或书签。"}
           </small>
         </div>
         {pick && (
@@ -155,6 +157,7 @@ export function CapturePreview({
                 kb_id: pick.material.kb_id,
                 slots: [pick.group.key],
                 span: pick.span,
+                focus_label: pick.focus,
                 evidence_digest: pick.material.evidence_digest,
               })
             }

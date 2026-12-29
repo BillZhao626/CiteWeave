@@ -182,6 +182,7 @@ PUBLIC_DOCS = {
     "docs/adr/0398-quantity-review.md",
     "docs/adr/0399-table-discussion.md",
     "docs/adr/0401-reopen-source-projections.md",
+    "docs/adr/0403-reader-selected-passage.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

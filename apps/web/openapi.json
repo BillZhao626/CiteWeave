@@ -5522,6 +5522,19 @@
           },
           "span": {
             "$ref": "#/components/schemas/SpanChoice"
+          },
+          "focus_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Label"
           }
         },
         "additionalProperties": false,
@@ -7023,6 +7036,19 @@
             "type": "string",
             "format": "uuid",
             "title": "Id"
+          },
+          "focus_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Label"
           },
           "roles": {
             "items": {

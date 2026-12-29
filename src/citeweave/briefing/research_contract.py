@@ -123,6 +123,7 @@ class AddEvidence(ProposalSelection):
 class AddExcerpt(ProposalSelection):
     kind: Literal["excerpt"]
     span: SpanChoice
+    focus_label: Slot | None = Field(default=None, exclude_if=lambda x: x is None)
 
 
 class AddSourceTable(ProposalSelection):
@@ -397,6 +398,7 @@ class NewVersion(Fixed):
 
 class Collected(Fixed):
     id: UUID
+    focus_label: Slot | None = Field(default=None, exclude_if=lambda x: x is None)
     roles: tuple[ChosenRow, ...]
     material: ResearchMaterial
     updates: tuple[NewVersion, ...]

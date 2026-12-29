@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, aliased
 
 from citeweave.catalog import authorized_kb
 from citeweave.document_profiles import content_hash, native_source
-from citeweave.domain import DocumentRow, VersionRow
+from citeweave.domain import DocumentRow, ResearchFocusRow, VersionRow
 from citeweave.domain import ResearchProgressRow as Progress
 from citeweave.domain import ResearchRevisionRow as Revision
 
@@ -269,8 +269,50 @@ def _comparisons(pins: tuple[Pin, ...]) -> str:
     return content_hash([[str(p.id), sorted((r.label, r.kind) for r in p.roles)] for p in pins])
 
 
-def _view(db: Session, ws: UUID, row: Revision, cache: ProjectionCache) -> ResearchTopic:
+def _focus_digest(pin: Pin, label: str) -> str:
+    return content_hash([str(pin.id), pin.evidence_hash, label])
+
+
+def _focus_label(pin: Pin, material: ResearchMaterial, saved: ResearchFocusRow | None) -> str | None:
+    if saved is None:
+        return None
+    # This is a reader's choice within a verified group. Neither the bookmark
+    # nor the document is changed. A continuation is not a paragraph start.
+    label = saved.label
+    require(
+        pin.span
+        and saved.revision_id == pin.id
+        and saved.digest == _focus_digest(pin, label)
+        and len(material.groups) == 1
+        and material.groups[0].role == "passage"
+        and label in material.groups[0].labels,
+        "research_focus_invalid",
+    )
+    previous = None
+    for item in material.originals:
+        ref = item.ref
+        if ref.label == label:
+            require(
+                ref.location != previous and ref.version_id == pin.span.version_id and ref.cell is None,
+                "research_focus_invalid",
+            )
+            return label
+        previous = ref.location
+    raise HTTPException(409, "research_focus_invalid")
+
+
+def _view(
+    db: Session, ws: UUID, row: Revision, cache: ProjectionCache, pending: ResearchFocusRow | None = None
+) -> ResearchTopic:
     snap = state(row)
+    ids = [p.id for p in snap.pins if p.span]
+    focuses = {}
+    if ids and _capture_enabled():
+        query = select(ResearchFocusRow).where(ResearchFocusRow.revision_id.in_(ids))
+        focuses = {f.revision_id: f for f in db.scalars(query)}
+    if pending is not None:
+        require(pending.revision_id == row.id and row.id in ids, INVALID)
+        focuses[row.id] = pending
     entries = []
     size = 0
     for pin in snap.pins:
@@ -293,7 +335,14 @@ def _view(db: Session, ws: UUID, row: Revision, cache: ProjectionCache) -> Resea
         roles = {r.label for r in pin.roles}
         require(len(roles) == len(pin.roles) and roles <= _row_keys(m), INVALID)
         entries.append(
-            Collected(id=pin.id, material=m, roles=pin.roles, updates=updates, openings=tuple(times))
+            Collected(
+                id=pin.id,
+                material=m,
+                roles=pin.roles,
+                updates=updates,
+                openings=tuple(times),
+                focus_label=_focus_label(pin, m, focuses.get(pin.id)),
+            )
         )
     require(_marker_ok(snap.marker, entries), INVALID)
     return ResearchTopic(
@@ -456,9 +505,19 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
         created_at=datetime.now(UTC),
     )
     row.digest = digest(row)
-    view = _view(db, ws, row, cache)
+    pointer = None
+    if isinstance(body.change, AddExcerpt) and body.change.focus_label:
+        require(_capture_enabled(), "research_source_capture_disabled")
+        label = body.change.focus_label
+        pointer = ResearchFocusRow(
+            revision_id=row.id, label=label, digest=_focus_digest(snap.pins[-1], label)
+        )
+    view = _view(db, ws, row, cache, pointer)
     db.add(row)
     db.flush()
+    if pointer is not None:
+        db.add(pointer)
+        db.flush()
     return view
 
 

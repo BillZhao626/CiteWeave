@@ -77,6 +77,38 @@ export function researchError(error: unknown) {
 }
 const base = "/v1/research-topics/{topic_id}";
 const config = { cache: "no-store" as const };
+export function focusedRow(entry: Entry) {
+  if (!entry.focus_label) return;
+  const { groups, originals } = entry.material;
+  const g = groups[0];
+  const row = readingRows(originals, true).find(
+    (parts) => parts[0].ref.label === entry.focus_label,
+  );
+  if (
+    !row ||
+    groups.length !== 1 ||
+    g.role !== "passage" ||
+    row.some(
+      (q) =>
+        !g.labels.includes(q.ref.label) ||
+        q.ref.version_id !== g.source.version_id ||
+        q.ref.cell,
+    )
+  )
+    throw Error("topic_focus_invalid");
+  return row;
+}
+
+async function verifiedTopic(topic: Topic) {
+  for (const e of topic.entries) {
+    for (const q of focusedRow(e) ?? []) {
+      if ((await originalHash(q.text)) !== q.ref.text_sha256)
+        throw Error("topic_focus_invalid");
+    }
+  }
+  return checkDiscussions(topic);
+}
+
 export async function listTopics(offset: number, signal: AbortSignal) {
   return unwrap(
     await api.GET("/v1/research-topics", {
@@ -91,7 +123,7 @@ export async function readTopic(topic_id: string, signal: AbortSignal) {
     await api.GET(base, { ...config, params: { path: { topic_id } }, signal }),
   );
   if (topic.topic_id !== topic_id) throw Error("topic_mismatch");
-  return checkDiscussions(topic);
+  return verifiedTopic(topic);
 }
 export async function choices(
   kb_id: string,
@@ -118,7 +150,19 @@ export async function revise({ topic, body }: Mutation) {
     }),
   );
   if (data.topic_id !== topic) throw Error("topic_mismatch");
-  return checkDiscussions(data);
+  if (
+    body.change.kind === "excerpt" &&
+    body.change.focus_label &&
+    data.revision_id === body.operation_id
+  ) {
+    const added = data.entries.find((e) => e.id === body.operation_id);
+    if (
+      added?.focus_label !== body.change.focus_label ||
+      added.material.evidence_digest !== body.change.evidence_digest
+    )
+      throw Error("topic_focus_mismatch");
+  }
+  return verifiedTopic(data);
 }
 export async function rememberProgress(then: Topic) {
   const data = unwrap(
@@ -135,7 +179,7 @@ export async function rememberProgress(then: Topic) {
     !data.brief.marked_at
   )
     throw Error("unexpected_research_progress");
-  return checkDiscussions(data);
+  return verifiedTopic(data);
 }
 
 export function locate(topic: Topic, pos: Location) {
@@ -217,7 +261,7 @@ export async function validateExcerpt(
     )
   )
     throw Error("topic_excerpt_text_mismatch");
-  return { material: m, span, group: g, rows };
+  return { material: m, span, group: g, rows, focus: marked[0].ref.label };
 }
 
 export async function previewExcerpt(

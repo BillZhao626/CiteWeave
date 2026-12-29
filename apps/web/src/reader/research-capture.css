@@ -55,7 +55,13 @@
   gap: 16px;
 }
 .rc-end strong {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
   font-size: 13px;
+}
+.rc-end strong span:last-child {
+  white-space: nowrap;
 }
 .rc-end button {
   white-space: nowrap;
@@ -84,18 +90,15 @@
     padding: 9px 12px;
   }
   .rq .rc-preview footer.rc-end {
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: stretch;
+    flex-shrink: 0;
   }
-  .rq .rc-preview footer.rc-end strong {
-    display: block;
-    white-space: nowrap;
+  .rq .rc-preview footer.rc-end strong span:first-child {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .rq .rc-preview footer.rc-end button {
-    justify-content: center;
-    width: auto;
   }
   .rq .rc-collect {
     min-height: 32px;

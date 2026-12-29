@@ -3,6 +3,7 @@ import { api, unwrap } from "../api";
 import { originalHash, type Brief } from "./service";
 import {
   evidence,
+  focusedRow,
   readingRows,
   type Topic,
   type Quote,
@@ -106,7 +107,11 @@ export function preview(items: Quote[], terms: string[], passage = false) {
   return hit ? hit.s.slice(0, 200) + (hit.s.length > 200 ? "…" : "") : "";
 }
 export function compact(row: EventLine) {
-  return row.note?.text || sourcePreview(row);
+  if (row.note?.text) return row.note.text;
+  const focus = focusedRow(row.entry);
+  if (!focus) return sourcePreview(row);
+  const chars = Array.from(focus.map(visible).join("").trim());
+  return chars.slice(0, 200).join("") + (chars.length > 200 ? "…" : "");
 }
 
 export function sourceRows(row: EventLine) {

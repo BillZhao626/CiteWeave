@@ -11,7 +11,7 @@ from test_reading_desk import sample
 from citeweave.blobs import LocalBlobStore
 from citeweave.briefing import sources
 from citeweave.briefing import word_layout as layout
-from citeweave.briefing.contract import CellAddress, ListMarker
+from citeweave.briefing.contract import CellAddress, ListMarker, NotationPart
 from citeweave.evidence import Scope
 from citeweave.settings import settings
 
@@ -53,6 +53,58 @@ def fixture():
     ]
     doc = sources._document(b, units, 4)
     return b, doc, blocks
+
+
+@pytest.mark.parametrize("prefix", ["notation-v1:", "notation-tables-v1:"])
+def test_downgrading_research_equations_does_not_open_a_hole_or_move_the_budget(
+    monkeypatch, tmp_path, prefix
+):
+    binding, _, blocks = fixture()
+    store = LocalBlobStore(tmp_path)
+    data = json.dumps(blocks).encode()
+    original = store.put(b"local")
+    source = binding.source.model_copy(
+        update={"canonical_sha256": store.put(data), "source_sha256": original}
+    )
+    bound = replace(binding, source=source, size=len(data))
+    monkeypatch.setattr(settings(), "blob_root", tmp_path)
+    monkeypatch.setattr(settings(), "reading_docx_layouts", {})
+    monkeypatch.setattr(sources, "_cache_key", lambda *_: "same")
+    mask = sources.Unit(0, "c", "", "p3", eligible=False, boundary=True)
+    item = replace(
+        mask,
+        text="canonical math",
+        eligible=True,
+        boundary=False,
+        notation=(NotationPart(kind="symbol", value="x"),),
+    )
+    following = sources.Unit(1, "f", "after", "p4")
+    plain = sources._document(bound, [mask, following], 0)
+    rich = sources._document(bound, [item, following], 0)
+    cache = sources.ProjectionCache()
+    cache.put(prefix + "same", rich)
+    charge = list(cache.cache.items())
+
+    def miss(*a, **kw):
+        raise AssertionError("called full parser")
+
+    monkeypatch.setattr(sources, "_assemble", miss)
+    assert sources.project(None, bound, cache) == plain
+    assert list(cache.cache.items()) == charge and cache.get("same") is None
+    assert sources.project(None, bound, cache, with_notation=True) == rich
+    with pytest.raises(AssertionError, match="called full parser"):
+        sources.project(None, bound, cache, with_markers=True)
+    monkeypatch.setattr(sources, "_cache_key", lambda *_: "changed-nodes")
+    with pytest.raises(AssertionError, match="called full parser"):
+        sources.project(None, bound, cache)
+    inverse = sources.ProjectionCache()
+    inverse.put("changed-nodes", plain)
+    with pytest.raises(AssertionError, match="called full parser"):
+        sources.project(None, bound, inverse, with_notation=True)
+    monkeypatch.setattr(sources, "_cache_key", lambda *_: "same")
+    store.path(original).write_bytes(b"altered")
+    with pytest.raises(ValueError):
+        sources.project(None, bound, cache)
 
 
 def test_fidelity_without_text_or_implicit_list_activation():

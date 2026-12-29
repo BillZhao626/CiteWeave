@@ -829,6 +829,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/research-topics/{topic_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Remember Research Progress */
+        put: operations["remember_research_progress_v1_research_topics__topic_id__progress_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/research-topics/{topic_id}/sources/{pin_id}/{label}": {
         parameters: {
             query?: never;
@@ -3522,6 +3539,14 @@ export interface components {
              */
             offset: number;
         };
+        /** FindingStatus */
+        FindingStatus: {
+            origin: components["schemas"]["Anchor"];
+            /** Hold */
+            hold: ("version" | "related" | "review" | "unchecked") | null;
+            /** Change */
+            change: ("added" | "edited" | "checked" | "revisit") | null;
+        };
         /** Follow */
         Follow: {
             /**
@@ -3864,6 +3889,14 @@ export interface components {
              * Format: password
              */
             token: string;
+        };
+        /** MarkProgress */
+        MarkProgress: {
+            /**
+             * Revision Id
+             * Format: uuid
+             */
+            revision_id: string;
         };
         /**
          * Measure
@@ -5707,6 +5740,23 @@ export interface components {
             /** Inference Ms */
             inference_ms: number;
         };
+        /** ResearchBrief */
+        ResearchBrief: {
+            /** Marked At */
+            marked_at: string | null;
+            /** Marked Here */
+            marked_here: boolean;
+            /** Removed */
+            removed: number;
+            /** Sources Added */
+            sources_added: number;
+            /** Sources Removed */
+            sources_removed: number;
+            /** Basis Changed */
+            basis_changed: number;
+            /** Items */
+            items: components["schemas"]["FindingStatus"][];
+        };
         /** ResearchMaterial */
         ResearchMaterial: {
             /**
@@ -5757,6 +5807,7 @@ export interface components {
             marker: components["schemas"]["Cursor"];
             /** Changed */
             changed: boolean;
+            brief?: components["schemas"]["ResearchBrief"] | null;
             /** Findings */
             findings?: components["schemas"]["SavedFinding"][];
         };
@@ -8938,6 +8989,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateTopic"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchTopic"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remember_research_progress_v1_research_topics__topic_id__progress_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkProgress"];
             };
         };
         responses: {

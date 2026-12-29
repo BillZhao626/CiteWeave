@@ -20,6 +20,7 @@ import {
   evidence,
   listTopics,
   readTopic,
+  rememberProgress,
   researchNames,
   researchError,
   revise,
@@ -43,6 +44,7 @@ import { ExcerptPicker } from "./evolution-search";
 import { TablePicker } from "./source-tables";
 import { canRecover, same, type Anchor, type Reading } from "./evolution-data";
 import "./research.css";
+import { ResearchBrief } from "./research-brief";
 import "./evolution.css";
 
 type Screen = {
@@ -385,7 +387,7 @@ export default function ResearchDialog({
       : "";
   const [title, setTitle] = useState("");
   const [selected, mark] = useState<string[]>([]);
-  const [mode, modeTo] = useState<"trail" | "pair" | "time">(
+  const [mode, modeTo] = useState<"trail" | "pair" | "time" | "brief">(
     initialTopic && evolution ? "time" : "trail",
   );
   const [active, showEvent] = useState<Anchor>();
@@ -408,6 +410,10 @@ export default function ResearchDialog({
     ...fresh,
     queryKey: key(id),
     refetchOnMount: initialTopic ? "always" : true,
+    refetchOnWindowFocus: () =>
+      mode === "brief" && !picking && !page && !pending.current
+        ? "always"
+        : false,
     queryFn: ({ signal }) => readTopic(id, signal),
     enabled: !!id,
   });
@@ -417,8 +423,15 @@ export default function ResearchDialog({
     queryFn: ({ signal }) => choices(kb, turn, signal),
     enabled: picking && !!turn && !exploring,
   });
+  // A study may have changed in another window while its source was open.
+  // Keep the same fragment expanded on an unchanged revision but hide the
+  // whole brief (including its actions) until its authority is rechecked.
+  const rechecking = mode === "brief" && !picking && topic.isFetching;
   const t =
-    id && topic.data?.topic_id === id && !topic.isError && !topic.isFetching
+    id &&
+    topic.data?.topic_id === id &&
+    !topic.isError &&
+    (!topic.isFetching || rechecking)
       ? topic.data
       : undefined;
   const changes = useMutation({
@@ -467,7 +480,16 @@ export default function ResearchDialog({
       );
     },
   });
-  const busy = changes.isPending;
+  const progress = useMutation({
+    mutationFn: rememberProgress,
+    retry: false,
+    gcTime: 0,
+    onSuccess: (current) => {
+      cache.setQueryData(key(current.topic_id), current);
+      announce("已记下研究进度");
+    },
+  });
+  const busy = changes.isPending || progress.isPending;
   const uncertain =
     changes.isError &&
     (!(changes.error instanceof ApiError) || changes.error.status >= 500);
@@ -502,6 +524,7 @@ export default function ResearchDialog({
     read(undefined);
     edit(undefined);
     changes.reset();
+    progress.reset();
     announce("");
     if (next !== id) {
       showEvent(undefined);
@@ -550,6 +573,7 @@ export default function ResearchDialog({
     if (!abandon()) return;
     edit(undefined);
     changes.reset();
+    progress.reset();
     announce("");
     mark([]);
     read(undefined);
@@ -559,6 +583,7 @@ export default function ResearchDialog({
     if (!id && !picking) void history.refetch();
   }
   const error =
+    progress.error ||
     changes.error ||
     (id && topic.error) ||
     (picking && !exploring && items.error) ||
@@ -568,7 +593,8 @@ export default function ResearchDialog({
     error.message === "research_revision_changed" &&
     !!finding &&
     !!t;
-  const disabled = busy || uncertain || conflict;
+  const disabled =
+    busy || uncertain || conflict || progress.isError || rechecking;
   function carry(next: Topic) {
     if (!finding || !t || !canRecover(t, next, finding)) return;
     cache.setQueryData(key(next.topic_id), next);
@@ -664,11 +690,16 @@ export default function ResearchDialog({
         </header>
         {!!error && (
           <div className="rq-alert rq-error" role="alert">
-            {uncertain
-              ? "没有收到有效回执。可以用同一请求确认；未确认前请勿重复添加。"
-              : conflict
-                ? "另一处更新了判断。本次未提交，下面仍是打开时的内容。"
-                : researchError(error)}
+            {progress.isError
+              ? progress.error instanceof ApiError &&
+                progress.error.message === "research_revision_changed"
+                ? "另一处已修改议题。没有改动研究进度，请读取最新记录。"
+                : "无法确认这次研究进度。请重新读取记录，核实上次进度。"
+              : uncertain
+                ? "没有收到有效回执。可以用同一请求确认；未确认前请勿重复添加。"
+                : conflict
+                  ? "另一处更新了判断。本次未提交，下面仍是打开时的内容。"
+                  : researchError(error)}
             {conflict && t && finding && (
               <CompareDraft before={t} draft={finding} carry={carry} />
             )}
@@ -848,10 +879,15 @@ export default function ResearchDialog({
           </div>
         ) : t ? (
           <div className="rq-body">
+            {rechecking && (
+              <p className="rq-wait" role="status">
+                正在核对最新进度与原文…
+              </p>
+            )}
             <div
               className="rq-board"
-              data-evolution={mode === "time"}
-              hidden={!!page}
+              data-evolution={mode === "time" || mode === "brief"}
+              hidden={!!page || rechecking}
             >
               <div className="rq-left">
                 <nav className="rq-tabs" aria-label="议题视图">
@@ -864,9 +900,22 @@ export default function ResearchDialog({
                       议题演进
                     </button>
                   )}
+                  {evolution && t.brief && (
+                    <button
+                      disabled={!!draft || !!finding || disabled}
+                      aria-pressed={mode === "brief"}
+                      onClick={() => {
+                        if (mode === "brief") return;
+                        modeTo("brief");
+                        reload();
+                      }}
+                    >
+                      研究小结
+                    </button>
+                  )}
                   <button
                     aria-pressed={mode === "trail"}
-                    disabled={!!finding}
+                    disabled={!!finding || disabled}
                     onClick={() => modeTo("trail")}
                   >
                     研究脉络
@@ -878,21 +927,47 @@ export default function ResearchDialog({
                   </button>
                   <button
                     aria-pressed={mode === "pair"}
-                    disabled={!!finding}
+                    disabled={!!finding || disabled}
                     onClick={() => modeTo("pair")}
                   >
                     并排对照
                   </button>
                   <small>
-                    {mode === "time"
-                      ? "按材料中的日期分组 · 同期不代表采纳或替代"
-                      : mode === "trail"
-                        ? "按收录顺序 · 日期与效力以原文为准"
-                        : "逐列核对原始口径"}
+                    {mode === "brief"
+                      ? "只收录我已核对的逐项判断"
+                      : mode === "time"
+                        ? "按材料中的日期分组 · 同期不代表采纳或替代"
+                        : mode === "trail"
+                          ? "按收录顺序 · 日期与效力以原文为准"
+                          : "逐列核对原始口径"}
                   </small>
                   {mode === "time" && <Marker topic={t} focus={read} compact />}
                 </nav>
-                {mode === "time" ? (
+                {mode === "brief" ? (
+                  !progress.isError && (
+                    <ResearchBrief
+                      key={t.revision_id}
+                      topic={t}
+                      focus={read}
+                      busy={disabled}
+                      examine={(origin) => {
+                        showEvent(origin);
+                        modeTo("time");
+                      }}
+                      refresh={reload}
+                      mark={() => {
+                        if (pending.current || disabled) return;
+                        announce("");
+                        pending.current = true;
+                        progress.mutate(t, {
+                          onSettled: () => {
+                            pending.current = false;
+                          },
+                        });
+                      }}
+                    />
+                  )
+                ) : mode === "time" ? (
                   <Evolution
                     topic={t}
                     active={active}
@@ -915,7 +990,7 @@ export default function ResearchDialog({
                   </div>
                 )}
               </div>
-              {mode !== "time" && (
+              {mode !== "time" && mode !== "brief" && (
                 <aside className="rq-side">
                   <Marker topic={t} focus={read} />
                   <Notes
@@ -933,7 +1008,10 @@ export default function ResearchDialog({
               <ResearchPage
                 topic={t}
                 pos={page}
-                back={() => read(undefined)}
+                back={() => {
+                  read(undefined);
+                  if (mode === "brief") void topic.refetch();
+                }}
                 mutate={mutate}
                 busy={disabled || !!finding}
               />

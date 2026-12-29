@@ -5,10 +5,12 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Index,
     Integer,
     Numeric,
@@ -275,6 +277,17 @@ class ResearchRevisionRow(Base):
     payload: Mapped[dict] = mapped_column(JSONB)
     digest: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ResearchProgressRow(Base):
+    """An explicit reader position, ordered by writes under the topic lock."""
+
+    __tablename__ = "cw1_research_progress"
+    __table_args__ = (UniqueConstraint("revision_id", name="uq_research_progress_revision"),)
+
+    position: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    revision_id: Mapped[UUID] = mapped_column(ForeignKey("cw1_research_revisions.id"))
+    marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class ReadingAnswerRow(Base):

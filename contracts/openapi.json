@@ -2879,6 +2879,61 @@
         }
       }
     },
+    "/v1/research-topics/{topic_id}/progress": {
+      "put": {
+        "summary": "Remember Research Progress",
+        "operationId": "remember_research_progress_v1_research_topics__topic_id__progress_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkProgress"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/research-topics/{topic_id}/sources/{pin_id}/{label}": {
       "get": {
         "summary": "Research Reference",
@@ -10356,6 +10411,55 @@
         "title": "FindTogether",
         "description": "Use only the facets already bound to a committed recommendation request."
       },
+      "FindingStatus": {
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/Anchor"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "version",
+                  "related",
+                  "review",
+                  "unchecked"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "added",
+                  "edited",
+                  "checked",
+                  "revisit"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "origin",
+          "hold",
+          "change"
+        ],
+        "title": "FindingStatus"
+      },
       "Follow": {
         "properties": {
           "topic_id": {
@@ -11243,6 +11347,21 @@
           "token"
         ],
         "title": "Login"
+      },
+      "MarkProgress": {
+        "properties": {
+          "revision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Revision Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision_id"
+        ],
+        "title": "MarkProgress"
       },
       "Measure": {
         "properties": {
@@ -16524,6 +16643,61 @@
         ],
         "title": "RerankerRanking"
       },
+      "ResearchBrief": {
+        "properties": {
+          "marked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marked At"
+          },
+          "marked_here": {
+            "type": "boolean",
+            "title": "Marked Here"
+          },
+          "removed": {
+            "type": "integer",
+            "title": "Removed"
+          },
+          "sources_added": {
+            "type": "integer",
+            "title": "Sources Added"
+          },
+          "sources_removed": {
+            "type": "integer",
+            "title": "Sources Removed"
+          },
+          "basis_changed": {
+            "type": "integer",
+            "title": "Basis Changed"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FindingStatus"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "marked_at",
+          "marked_here",
+          "removed",
+          "sources_added",
+          "sources_removed",
+          "basis_changed",
+          "items"
+        ],
+        "title": "ResearchBrief"
+      },
       "ResearchMaterial": {
         "properties": {
           "kb_id": {
@@ -16625,6 +16799,16 @@
           "changed": {
             "type": "boolean",
             "title": "Changed"
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "findings": {
             "items": {

@@ -17,7 +17,7 @@ from test_reading_migration import config
 from test_reading_research import example
 
 from citeweave.briefing import research_api as api
-from citeweave.briefing.research_contract import UpdateTopic
+from citeweave.briefing.research_contract import MarkProgress, UpdateTopic
 from citeweave.briefing.sources import ProjectionCache
 from citeweave.db import transaction
 from citeweave.domain import DocumentRow, VersionRow
@@ -70,6 +70,97 @@ def test_version_hint_tracks_only_the_same_document_and_never_changes_old_id():
             db.flush()
             assert not api._updates(db, ws, s.kb_id, {old})
             assert db.get(VersionRow, old).status == "READY"
+
+
+def test_marks_are_scoped_atomic_and_idempotent_across_lost_replies(monkeypatch):
+    with owned_database():
+        cfg = config()
+        command.upgrade(cfg, "head")
+        ws, s = metadata()
+        snap, view = example()
+        entry = view.entries[0].material.model_copy(update={"kb_id": s.kb_id})
+        cache = ProjectionCache()
+
+        def load(db, who, kb, turn, unused, pin=None):
+            api.authorized_kb(db, kb, who)
+            assert (kb, turn) == (entry.kb_id, entry.reading_id)
+            return snap.pins[0].reading_hash, entry
+
+        monkeypatch.setattr(api, "_load", load)
+        monkeypatch.setattr(api, "_briefs", lambda: True)
+        key = view.topic_id
+        initial = UpdateTopic.model_validate(
+            dict(
+                operation_id=key,
+                change=dict(
+                    kind="pin",
+                    title="Fixture",
+                    kb_id=s.kb_id,
+                    reading_id=entry.reading_id,
+                    slots=["sheet"],
+                    evidence_digest=entry.evidence_digest,
+                ),
+            )
+        )
+        with transaction() as db:
+            prior = api.apply(db, ws, key, initial, cache)
+            assert not prior.brief.marked_at
+
+        def mark(rev, tenant=ws):
+            with transaction() as db:
+                return api.mark_progress(db, tenant, key, MarkProgress(revision_id=rev), cache)
+
+        with pytest.raises(HTTPException) as error:
+            mark(key, uuid4())
+        assert error.value.status_code == 404
+        with monkeypatch.context() as patch:
+
+            def denied(*args, **kwargs):
+                raise HTTPException(404)
+
+            patch.setattr(api, "_load", denied)
+            with pytest.raises(HTTPException):
+                mark(key)
+        with transaction() as db:
+            assert db.scalar(select(func.count()).select_from(api.Progress)) == 0
+        barrier = Barrier(2)
+
+        def arrive(rev):
+            barrier.wait(timeout=6)
+            return mark(rev)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            one, two = pool.map(arrive, [key, key])
+        assert one == two and one.brief.marked_here
+        assert one.model_copy(update={"brief": prior.brief}) == prior
+        with transaction() as db:
+            assert db.scalar(select(func.count()).select_from(api.Progress)) == 1
+            assert db.scalar(select(func.count()).select_from(api.Revision)) == 1
+            changed = api.apply(
+                db,
+                ws,
+                key,
+                UpdateTopic.model_validate(
+                    dict(
+                        operation_id=uuid4(),
+                        expected=key,
+                        change=dict(kind="bookmark", pin_id=key, label="T5"),
+                    )
+                ),
+                cache,
+            )
+            assert not changed.brief.marked_here and changed.brief.marked_at == one.brief.marked_at
+        with pytest.raises(HTTPException) as error:
+            mark(key)
+        assert error.value.detail == api.STALE
+        latest = mark(changed.revision_id)
+        assert latest.brief.marked_here
+        assert mark(changed.revision_id) == latest
+        with pytest.raises(RuntimeError, match="research_progress_present"):
+            command.downgrade(cfg, "0028")
+        with transaction() as db:
+            assert db.scalar(select(func.count()).select_from(api.Progress)) == 2
+            assert db.scalar(select(func.count()).select_from(api.Revision)) == 2
 
 
 def test_serial_writes_and_replay_return_latest_revision_without_resurrecting_a_note(monkeypatch):

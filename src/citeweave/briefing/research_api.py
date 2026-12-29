@@ -10,11 +10,13 @@ from sqlalchemy.orm import Session, aliased
 from citeweave.catalog import authorized_kb
 from citeweave.document_profiles import content_hash, native_source
 from citeweave.domain import DocumentRow, VersionRow
+from citeweave.domain import ResearchProgressRow as Progress
 from citeweave.domain import ResearchRevisionRow as Revision
 
 from .api import PATH, _hydrate, guarded
 from .contract import ReadWindow
 from .history import checked, record
+from .research_brief import summarize
 from .research_contract import (
     MAX_PINS,
     AddEvidence,
@@ -27,6 +29,7 @@ from .research_contract import (
     DropFinding,
     ExcerptResults,
     Judgment,
+    MarkProgress,
     NewVersion,
     PersonalNote,
     Pin,
@@ -262,6 +265,9 @@ def _view(db: Session, ws: UUID, row: Revision, cache: ProjectionCache) -> Resea
     return ResearchTopic(
         **_heading(row, snap).model_dump(),
         entries=tuple(entries),
+        brief=summarize(snap, tuple(entries), row.id, _last_mark(db, ws, row.topic_id))
+        if _briefs()
+        else None,
         marker=snap.marker,
         findings=snap.findings,
         note=snap.note,
@@ -376,7 +382,7 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
         text("SELECT pg_advisory_xact_lock(hashtextextended(:k,0))"),
         {"k": f"cw-research-operation:{body.operation_id}"},
     )
-    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k,0))"), {"k": f"cw-research:{topic}"})
+    _topic_lock(db, topic)
     seen = db.get(Revision, body.operation_id)
     if seen:
         require(
@@ -418,6 +424,54 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
     db.add(row)
     db.flush()
     return view
+
+
+def _briefs() -> bool:
+    from citeweave.settings import settings
+
+    return _evolution() and settings().reading_research_briefs_enabled
+
+
+def _last_mark(db: Session, ws: UUID, topic: UUID) -> tuple[UUID, datetime, TopicState] | None:
+    # Never order by a file date or by the process clock. Under the topic lock
+    # the insert order is the order in which these positions were marked.
+    previous = db.execute(
+        select(Progress, Revision)
+        .join(Revision, Revision.id == Progress.revision_id)
+        .where(Revision.workspace_id == ws, Revision.topic_id == topic)
+        .order_by(Progress.position.desc())
+        .limit(1)
+    ).first()
+    if not previous:
+        return None
+    point, row = previous
+    return row.id, point.marked_at, state(row)
+
+
+def _topic_lock(db: Session, topic: UUID) -> None:
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k,0))"), {"k": f"cw-research:{topic}"})
+
+
+def mark_progress(
+    db: Session, ws: UUID, topic: UUID, body: MarkProgress, cache: ProjectionCache
+) -> ResearchTopic:
+    if not _briefs():
+        raise HTTPException(409, "research_briefs_disabled")
+    _topic_lock(db, topic)
+    row = _head(db, ws, topic)
+    require(row.id == body.revision_id, STALE)
+    # Rehydrate and authorize every current pin before recording anything.
+    # The client cannot submit a date, mark an old revision or check findings.
+    view = _view(db, ws, row, cache)
+    require(view.brief is not None, INVALID)
+    if view.brief.marked_here:
+        return view
+    now = datetime.now(UTC)
+    db.add(Progress(revision_id=row.id, marked_at=now))
+    db.flush()
+    snap = state(row)
+    brief = summarize(snap, view.entries, row.id, (row.id, now, snap))
+    return view.model_copy(update={"brief": brief})
 
 
 def _enabled():
@@ -503,8 +557,25 @@ def mount(app, principal, cache: ProjectionCache):
         response.headers["Cache-Control"] = "no-store"
         _enabled()
         with guarded() as db:
-            db.execute(text("SET TRANSACTION READ ONLY"))
+            # A concurrent correction and a new progress point cannot be mixed
+            # with the previous topic snapshot in a single response.
+            db.execute(
+                text(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                    if _briefs()
+                    else "SET TRANSACTION READ ONLY"
+                )
+            )
             return _view(db, workspace, _head(db, workspace, topic_id), cache)
+
+    @app.put(ROOT + "/{topic_id}/progress", response_model=ResearchTopic)
+    def remember_research_progress(
+        topic_id: UUID, body: MarkProgress, response: Response, workspace=Depends(principal)
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        with guarded() as db:
+            return mark_progress(db, workspace, topic_id, body, cache)
 
     @app.put(ROOT + "/{topic_id}", response_model=ResearchTopic)
     def revise_research_topic(

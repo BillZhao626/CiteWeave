@@ -370,9 +370,32 @@ class TopicHeading(Fixed):
     updated: AwareDatetime
 
 
+class MarkProgress(Fixed):
+    revision_id: UUID
+
+
+class FindingStatus(Fixed):
+    origin: Anchor
+    hold: Literal["version", "related", "review", "unchecked"] | None
+    change: Literal["added", "edited", "checked", "revisit"] | None
+
+
+class ResearchBrief(Fixed):
+    # The comparison point belongs to this workspace and topic. Its previous
+    # payload and the text of removed interpretations are never returned.
+    marked_at: AwareDatetime | None
+    marked_here: bool
+    removed: int
+    sources_added: int
+    sources_removed: int
+    basis_changed: int
+    items: tuple[FindingStatus, ...]
+
+
 class ResearchTopic(TopicHeading):
     entries: tuple[Collected, ...]
     note: PersonalNote | None
     marker: Cursor
     changed: bool
+    brief: ResearchBrief | None = Field(default=None, exclude_if=lambda v: v is None)
     findings: tuple[SavedFinding, ...] = Field(default_factory=tuple, exclude_if=lambda x: not x)

@@ -143,6 +143,24 @@ export async function revise({ topic, body }: Mutation) {
   if (data.topic_id !== topic) throw Error("topic_mismatch");
   return data;
 }
+export async function rememberProgress(then: Topic) {
+  const data = unwrap(
+    await api.PUT("/v1/research-topics/{topic_id}/progress", {
+      ...config,
+      params: { path: { topic_id: then.topic_id } },
+      body: { revision_id: then.revision_id },
+    }),
+  );
+  if (
+    data.topic_id !== then.topic_id ||
+    data.revision_id !== then.revision_id ||
+    !data.brief?.marked_here ||
+    !data.brief.marked_at
+  )
+    throw Error("unexpected_research_progress");
+  return data;
+}
+
 export function locate(topic: Topic, pos: Location) {
   const entry = topic.entries.find((e) => e.id === pos.pin_id);
   if (!entry) throw Error("topic_position_missing");

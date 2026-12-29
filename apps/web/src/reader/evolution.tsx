@@ -25,7 +25,8 @@ import {
   type Anchor,
   type EventLine,
   type Finding,
-  type Opening,
+  stamp,
+  shortName,
 } from "./evolution-data";
 import {
   evidence,
@@ -37,20 +38,7 @@ import { Version, type Progress } from "./research-view";
 import { Passage, Words } from "./research-words";
 
 export type Edit = Omit<Finding, "review">;
-const stamp = (o?: Opening) =>
-  o
-    ? o.start.replaceAll("-", ".") +
-      (o.end === o.start ? "" : " – " + o.end.slice(8))
-    : "材料日期未确认";
 const needs = (x: EventLine) => !!(x.newer || x.related || x.note?.review);
-function shortName(row: EventLine) {
-  const m = row.opening?.lines
-    .map((x) => x.text.trim())
-    .find((s) => /^(?:source|submitted by|来源|提交单位)\s*[:：]/iu.test(s));
-  return m
-    ? m.replace(/^[^:：]+[:：]\s*/u, "") + " · " + row.group.source.filename
-    : row.group.source.filename;
-}
 function Status({ item }: { item: EventLine }) {
   const f = item.note;
   return (

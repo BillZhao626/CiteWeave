@@ -6,16 +6,16 @@
 
 React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
-[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-research-workspace-20261229)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
+[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-research-brief-20261229)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ## 多发两次，效果就更好吗？
 
-两张场测表把时延和送达率放在了不同位置。选择同一班次，确认哪些是前提、哪些要计算。工作台能把差多少和哪里不能直接比放在一起，点读数可以看原表。把提出方案的人、理由和会议里的备选项收进同一议题，再次回来时从书签继续。
+两张场测表把时延和送达率放在了不同位置。选择同一班次，确认哪些是前提、哪些要计算。工作台能把差多少和哪里不能直接比放在一起，点读数可以看原表。把提出方案的人、理由和会议里的备选项收进同一议题，再次回来时从书签继续。点「研究小结」可以看到哪些判断改过、哪些仍待复核。
 
 ![对照个人判断和会议草案，沿依据回到原文](docs/assets/product/research-issue.png)
 
-[用六份原创 Word 文件试做一次](docs/RESEARCH_WORKSPACE.md) · [启动 CPU 研究工作台](docs/QUICKSTART.md#在同一议题里追踪会议和实测结果) · [配对、计算和回退条件](docs/adr/0395-investigation-workspace.md)
+[用六份原创 Word 文件试做一次](docs/RESEARCH_WORKSPACE.md) · [启动 CPU 研究工作台](docs/QUICKSTART.md#在同一议题里追踪会议和实测结果) · [配对与计算](docs/adr/0395-investigation-workspace.md) · [研究进度与版本保护](docs/adr/0396-research-progress.md)
 
 示例中的机构、会议和数据皆为虚构。此入口要手动选择比较对象、核对条件并填写判断。运行全程无需云端回答模型。
 
@@ -150,7 +150,7 @@ Memory M1 与 Retrieval R1 已封存为 **HOLD**，研究候选保持默认关�
 准备 Python 3.12、Node 22.20+、pnpm 11.19.0。在仓库根目录运行：
 
 ```powershell
-git clone --single-branch --branch codex/v03-research-workspace-20261229 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-research-brief-20261229 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 python -m pip install uv==0.12.13
 uv sync --frozen

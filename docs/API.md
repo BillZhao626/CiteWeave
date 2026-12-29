@@ -13,6 +13,8 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 - 同前缀的 `POST /study-matches` 仅接受两侧记录定位 `subject`、`baseline`。结果包含候选表头、两侧位置和原值。响应禁缓存，不生成新导读。选择计算时用 `StudyChoice` 的 `aligned=matched-v1` 和关注侧字段位置，不回传候选值。提交导读时重新鉴权并从表格计算。
 - `GET /v1/research-topics` 返回当前工作区议题列表。对 `/v1/research-topics/{topic_id}` 用 GET 读取，用 PUT 提交 `UpdateTopic`。新建时议题 ID 等于操作 ID。改动带上预期修订。相同操作的完全重试返回当前状态，遇到冲突先重读再决定。原文通过 `GET /v1/research-topics/{topic_id}/sources/{pin_id}/{label}` 并带上 `revision_id` 核对。
 
+- 开启研究小结时，议题详情含可选 `brief`，逐项关联到 `findings` 的 `origin`，标注与上次记录的净变化和当前不能复用的原因。`PUT /v1/research-topics/{topic_id}/progress` 只接受 `revision_id`，返回最新议题详情。当前工作区的同一议题、同一修订共用一个记录。提交遇到 409 或回执不明时，重新 GET 议题核实最新进度。详见[行为与权限](adr/0396-research-progress.md)。
+
 登录后的 `GET /v1/runtime-capabilities` 通过 `reader_only` 表明当前是否为 CPU 导读模式，默认值为 `false`。启用时会话生成与 Agent 状态为 `UNAVAILABLE`。导读与原文核对仍可用。禁止执行的生成、Agent 和新建评测请求会返回 503 和不可重试的原因。请确认运行模式，避免盲目重发。
 
 登录后可用 `GET /v1/reading-examples` 预览两份原创纪要。可选 `?collection=project` 返回两份报告和两份提案，`?collection=forum` 返回三份署名提案。`?collection=reports` 和 `?collection=positions` 分别返回风港无线的两份报告、两份提案。只预览不会创建资料库或示例文档。`reading_headers` 表示当前是否可从原件开头核对分组。示例归类与普通文件走同一流程。

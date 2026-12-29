@@ -106,6 +106,7 @@ def ensure_reader_profile(
         expected["services"]["api"]["environment"].update(
             CW_READING_RESEARCH_ENABLED="true",
             CW_READING_TOPIC_EVOLUTION_ENABLED="true",
+            CW_READING_RESEARCH_BRIEFS_ENABLED="true",
             CW_READING_SOURCE_CHECKS_ENABLED="true",
             CW_READING_REVISION_LINKS_ENABLED="true",
             CW_READING_STUDY_COMPARISONS_ENABLED="true",

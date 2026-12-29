@@ -11,7 +11,7 @@
 新工作目录可用下面的命令取回评审分支。若本机已有项目，请保留原工作树、分支、配置、数据库和原文，先确认正在评审的提交。升级前请阅读[迁移和历史兼容范围](ARCHITECTURE.md#本机导读的证据与历史)。
 
 ```powershell
-git clone --single-branch --branch codex/v03-research-workspace-20261229 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-research-brief-20261229 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 ```
 
@@ -75,7 +75,7 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 .\scripts\m1.ps1 -ReaderCpu -ResearchDesk -Action Stop
 ```
 
-这条路径包含 `-TraceContributions`。新功能默认关闭，CPU 版不调用云端回答模型。停用前先结束或取消手头的编辑。改回原有启动组合时保留新程序与数据库。要继续查看议题，请重新开启研究工作台。
+这条路径包含 `-TraceContributions`。按[试读步骤](RESEARCH_WORKSPACE.md#看清上次核对后有哪些变化)核对几条判断，记下进度，再改写一条，重开时可以直接看到变化。新功能默认关闭，CPU 版不调用云端回答模型。停用前先结束或取消手头的编辑。改回原有启动组合时保留新程序与数据库。要继续查看议题，请重新开启研究工作台。
 
 ## 从空库试读会议和提案
 

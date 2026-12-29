@@ -440,6 +440,30 @@ def _cache_key(db: Session, b: Binding) -> str:
     return content_hash([b.stamp, [(str(node), xmin, tid) for node, xmin, tid in nodes]])
 
 
+def _ordinary_word(doc: Document) -> Document:
+    """Project back to the pre-notation view. Never infer the other direction."""
+    # _assemble only admits notation on otherwise hidden reset boundaries.
+    # An ordinary reading must keep these exact holes, even if another task
+    # has already verified a displayable equation in the same paragraph.
+    units = list(doc.units)
+    for pos, u in enumerate(units):
+        if u.notation:
+            require(
+                u.eligible
+                and not (
+                    u.table or u.level or u.boundary or u.marker or u.verbatim_only or u.prose_cell or u.cell
+                )
+            )
+            units[pos] = replace(u, text="", eligible=False, boundary=True, notation=())
+    count = sum(u.eligible and bool(u.text.strip()) for u in units)
+    return replace(
+        doc,
+        source=doc.source.model_copy(update={"considered": count}),
+        units=tuple(units),
+        table_index=None,
+    )
+
+
 def project(
     db: Session,
     binding: Binding,
@@ -482,6 +506,17 @@ def project(
         rich_key = "notation-tables-v1:" + cache_key.removeprefix("notation-v1:")
         if (paired := cache.get(rich_key)) is not None:
             return replace(paired, table_index=None)
+    if (
+        cache is not None
+        and native_data is not None
+        and src.format == "DOCX"
+        and not (notation or with_markers or settings().reading_docx_layouts)
+    ):
+        # The current key includes this scope, version and node signature.
+        # Do not charge or retain a second document for a derived plain view.
+        for prefix in ("notation-v1:", "notation-tables-v1:"):
+            if (rich := cache.get(prefix + cache_key)) is not None:
+                return _ordinary_word(rich)
     if cache is None:
         return _assemble(
             db,

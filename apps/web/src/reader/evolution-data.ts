@@ -34,6 +34,19 @@ export const roles: Record<Finding["role"], string> = {
   measurement: "测试结果",
   reading: "个人解读",
 };
+export const stamp = (o?: Opening) =>
+  o
+    ? o.start.replaceAll("-", ".") +
+      (o.end === o.start ? "" : " – " + o.end.slice(8))
+    : "材料日期未确认";
+export function shortName(row: EventLine) {
+  const m = row.opening?.lines
+    .map((x) => x.text.trim())
+    .find((s) => /^(?:source|submitted by|来源|提交单位)\s*[:：]/iu.test(s));
+  return m
+    ? m.replace(/^[^:：]+[:：]\s*/u, "") + " · " + row.group.source.filename
+    : row.group.source.filename;
+}
 export function same(a?: Anchor, b?: Anchor) {
   return !!a && !!b && a.pin_id === b.pin_id && a.slot === b.slot;
 }

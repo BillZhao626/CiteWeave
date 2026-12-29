@@ -146,7 +146,11 @@ def _research_doc(db, ws, kb, reading, version, cache, *, tables=False, browse=F
 
 def _pinned_document(db, b, cache, pin: Pin):
     return project(
-        db, b, cache, with_notation=bool(pin.span or pin.table), with_tables=bool(pin.table)
+        db,
+        b,
+        cache,
+        with_notation=bool(pin.span or pin.table or any(s.startswith("condition-Q") for s in pin.slots)),
+        with_tables=bool(pin.table),
     ).with_paragraphs()
 
 

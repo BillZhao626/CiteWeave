@@ -309,6 +309,69 @@ def test_preview_only_returns_counts_for_a_verified_version_and_writes_no_turn(w
         assert read_count(ws) == before
 
 
+def test_value_location_is_one_pinnable_paragraph_across_physical_pieces(workspace, monkeypatch):
+    ws, kb, url, _, _ = workspace
+    f = settings()
+    monkeypatch.setattr(f, "reading_research_enabled", True)
+    monkeypatch.setattr(f, "reading_topic_evolution_enabled", True)
+    monkeypatch.setattr(f, "reading_condition_passages_enabled", False)
+    monkeypatch.setattr(f, "reading_quantity_review_enabled", True)
+    background = ("Receiver settings. " * 60)[:958] + " "
+    article = background + "1.25 V was the input rail only."
+    rows = ["Trial A", article, "The ADC input is limited to 11.25 V in another range."]
+    content = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in rows)))
+    upload = catalog.upload(ws, kb, content, "input-test.docx", "original", "rail", None, "docx-structure-v2")
+    run_ingestion(str(upload.job.id))
+    req = {"question": "ADC 的 1.25 V 属于哪些条件？", "version_ids": [str(upload.version.id)]}
+    with client(ws) as c:
+        r = submit(c, url, req, "rail-new")
+        assert r.status_code == 200
+        got = r.json()
+        assert submit(c, url, req, "rail-new").json() == got
+        turn = got["reading"]["id"]
+        path = url + "/" + turn
+        proof = got["reading"]["condition_passages"]
+        assert proof["matched_paragraphs"] == len(proof["groups"]) == 1
+        assert proof["groups"][0]["match_span"] == [959, 965]
+        assert len(proof["groups"][0]["references"]) == 2
+        assert "".join(item["text"] for item in got["condition_lines"]) == article
+        opened = c.get(path + "/references/Q1").json()
+        assert opened["paragraphs"][0]["text_sha256"] == sha256(article.encode()).hexdigest()
+        choices = c.get(path + "/research").json()
+        group = choices["groups"][0]
+        assert group["key"] == "condition-Q1" and group["labels"] == ["Q1", "Q2"]
+        op = str(uuid4())
+        target = "/v1/research-topics/" + op
+        change = {
+            "kb_id": str(kb),
+            "reading_id": turn,
+            "title": "Input range",
+            "kind": "pin",
+            "slots": ["condition-Q2"],
+            "evidence_digest": choices["evidence_digest"],
+        }
+        mutation = {"operation_id": op, "change": change}
+        assert c.put(target, json=mutation).status_code == 409
+        change["slots"] = ["condition-Q1"]
+        change["evidence_digest"] = "e" * 64
+        assert c.put(target, json=mutation).status_code == 409
+        change["evidence_digest"] = choices["evidence_digest"]
+        pinned = c.put(target, json=mutation)
+        assert pinned.status_code == 200
+        assert c.put(target, json=mutation).json() == pinned.json()
+    monkeypatch.setattr(f, "reading_quantity_review_enabled", False)
+    with client(ws) as c:
+        assert c.get(path).json() == got
+        assert c.get(target).json() == pinned.json()
+        assert len(c.get(target).json()["entries"][0]["material"]["originals"]) == 2
+        source = target + f"/sources/{op}/Q2?revision_id={op}"
+        assert c.get(source).json()["paragraphs"] == opened["paragraphs"]
+        assert not submit(c, url, req, "rail-legacy").json()["reading"].get("condition_passages")
+    with client(uuid4()) as other:
+        assert other.get(source).status_code in {403, 404}
+        assert other.get(path + "/research").status_code in {403, 404}
+
+
 def test_measurement_opening_keeps_a_qualified_source_after_switch_off(workspace, monkeypatch):
     ws, kb, url, _, _ = workspace
     rows = [

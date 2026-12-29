@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from citeweave.document_profiles import content_hash
+from citeweave.settings import settings
 
 from .contract import ReadResult, ReadSource, Reference
 from .research_contract import EvidenceGroup, Original, ResearchMaterial
@@ -144,6 +145,31 @@ def collect(
     groups: list[EvidenceGroup] = []
     identities: dict[UUID, tuple[str, ...]] = {}
     covered: set[str] = set()
+    # These exact groups have their own fixed receipt. Do not let a
+    # selection turn the matching amount or the user's question into an answer.
+    proof = r.condition_passages
+    if proof and (
+        settings().reading_quantity_review_enabled
+        or proof.method == "value-locations-v1"
+        or (slots and any(k.startswith("condition-Q") for k in slots))
+    ):
+        for link, line in zip(proof.links(), result.condition_lines, strict=True):
+            require(link.label not in texts and link.label == line.label, "research_excerpts_changed")
+            texts[link.label] = Original(ref=link, text=line.text, notation=line.notation)
+        for g in proof.groups:
+            link = g.references[0]
+            where = link.location
+            if g.references[-1].location != where:
+                where += " – " + g.references[-1].location
+            groups.append(
+                EvidenceGroup(
+                    key="condition-" + link.label,
+                    title=f"{where} · {proof.expression}",
+                    role="passage",
+                    source=docs[link.version_id],
+                    labels=tuple(item.label for item in g.references),
+                )
+            )
     for doc in r.documents:
         v = doc.source.version_id
         identity = tuple(

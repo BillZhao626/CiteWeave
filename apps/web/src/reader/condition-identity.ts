@@ -1,4 +1,5 @@
 import type { Result } from "./service";
+import { paragraph } from "./source-paragraph";
 
 function invalid(): never {
   throw new Error("reading_identity_invalid");
@@ -17,9 +18,24 @@ export async function checkConditionLines(
     return;
   }
   const versions = b.documents.map((d) => d.source.version_id);
+  const values = proof.method === "value-locations-v1";
+  if (
+    values
+      ? versions.length !== 1 ||
+        b.request.expected_head ||
+        b.request.reply_to ||
+        proof.projection_stamp != null ||
+        lines.length > 18 ||
+        !Number.isInteger(proof.matched_paragraphs) ||
+        proof.matched_paragraphs! < proof.groups.length ||
+        proof.matched_paragraphs! > 100000
+      : proof.matched_paragraphs != null
+  )
+    invalid();
   if (
     (proof.method !== "quantity-context-v1" &&
-      proof.method !== "quantity-context-v2") ||
+      proof.method !== "quantity-context-v2" &&
+      !values) ||
     !proof.expression ||
     !b.request.question.includes(proof.expression) ||
     !proof.groups.length ||
@@ -39,42 +55,67 @@ export async function checkConditionLines(
   const labels = new Set(
     [...b.references, ...(b.excluded ?? [])].map((r) => r.label),
   );
-  const groups = proof.groups.map(({ anchor, references: refs }) => {
-    const first = refs[0];
-    if (
-      !first ||
-      refs.length > 18 ||
-      !versions.includes(first.version_id) ||
-      first.ordinal <= (prior.get(first.version_id) ?? -1) ||
-      !Number.isInteger(anchor) ||
-      anchor < first.ordinal ||
-      anchor >= first.ordinal + refs.length
-    )
-      invalid();
-    prior.set(first.version_id, first.ordinal + refs.length - 1);
-    return [
-      anchor,
-      refs.map((r, i) => {
+  let offset = 0;
+  let width = 0;
+  const groups = proof.groups.map(
+    ({ anchor, references: refs, match_span: span }) => {
+      const first = refs[0];
+      if (
+        !first ||
+        refs.length > 18 ||
+        !versions.includes(first.version_id) ||
+        first.ordinal <= (prior.get(first.version_id) ?? -1) ||
+        !Number.isInteger(anchor) ||
+        anchor < first.ordinal ||
+        anchor >= first.ordinal + refs.length
+      )
+        invalid();
+      if (values) {
         if (
-          r.cell ||
-          !r.evidence_ids.length ||
-          r.version_id !== first.version_id ||
-          r.ordinal !== first.ordinal + i
+          anchor !== first.ordinal ||
+          !span ||
+          span.length !== 2 ||
+          !span.every(Number.isInteger) ||
+          span[0] < 0 ||
+          span[1] <= span[0]
         )
           invalid();
-        return [
-          r.label,
-          r.version_id,
-          r.ordinal,
-          r.block_id,
-          r.location,
-          r.section,
-          r.evidence_ids,
-          r.text_sha256,
-        ];
-      }),
-    ];
-  });
+        const items = refs.map((ref, i) => ({ ...lines[offset + i], ref }));
+        if (items.some((item) => item.notation?.length)) invalid();
+        const whole =
+          refs.length === 1 && !first.block_id.includes("#representation[")
+            ? items[0].text
+            : paragraph(items);
+        if (!whole || span[1] > Array.from(whole).length) invalid();
+        width += Array.from(whole).length;
+        if (width > 5400) invalid();
+      } else if (span != null) invalid();
+      offset += refs.length;
+      prior.set(first.version_id, first.ordinal + refs.length - 1);
+      return [
+        anchor,
+        refs.map((r, i) => {
+          if (
+            r.cell ||
+            !r.evidence_ids.length ||
+            r.version_id !== first.version_id ||
+            r.ordinal !== first.ordinal + i
+          )
+            invalid();
+          return [
+            r.label,
+            r.version_id,
+            r.ordinal,
+            r.block_id,
+            r.location,
+            r.section,
+            r.evidence_ids,
+            r.text_sha256,
+          ];
+        }),
+      ];
+    },
+  );
   const parts = await Promise.all(
     lines.map(async (line, i) => {
       const ref = references[i];
@@ -97,13 +138,16 @@ export async function checkConditionLines(
     }),
   );
   const identity =
-    proof.method === "quantity-context-v2"
+    proof.method !== "quantity-context-v1"
       ? [
           proof.method,
           b.request.question,
           versions,
           b.focus.topic,
           b.focus.terms,
+          ...(values
+            ? [proof.matched_paragraphs, proof.groups.map((g) => g.match_span)]
+            : []),
         ]
       : [];
   if (

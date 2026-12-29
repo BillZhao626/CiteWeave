@@ -677,12 +677,15 @@ class ConditionLine(Excerpt):
 class ConditionGroup(Fixed):
     anchor: int = Field(ge=0)
     references: tuple[Reference, ...] = Field(min_length=1, max_length=18)
+    # Unicode coordinates within one complete, verified native paragraph.
+    match_span: tuple[int, int] | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ConditionPassages(Fixed):
     """A separately bound source view. The ordinary claim vector is immutable."""
 
-    method: Literal["quantity-context-v1", "quantity-context-v2"]
+    method: Literal["quantity-context-v1", "quantity-context-v2", "value-locations-v1"]
+    matched_paragraphs: int | None = Field(default=None, ge=1, le=100000, exclude_if=lambda v: v is None)
     expression: str = Field(min_length=1, max_length=1200)
     groups: tuple[ConditionGroup, ...] = Field(min_length=1, max_length=72)
     view_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -698,8 +701,27 @@ class ConditionPassages(Fixed):
     def locked(self):
         if len(self.links()) > 72:
             raise ValueError("condition_view_overflow")
+        locations = self.method == "value-locations-v1"
+        if locations != (self.matched_paragraphs is not None) or (
+            locations
+            and (
+                len(self.links()) > 18
+                or len(self.groups) > (self.matched_paragraphs or 0)
+                or self.projection_stamp is not None
+            )
+        ):
+            raise ValueError("condition_view_extent")
         seen: dict[UUID, int] = {}
         for g in self.groups:
+            if (g.match_span is not None) != locations or (
+                g.match_span is not None
+                and (
+                    g.anchor != g.references[0].ordinal
+                    or not 0 <= g.match_span[0] < g.match_span[1] <= 5400
+                    or len(g.references) > 6
+                )
+            ):
+                raise ValueError("condition_view_span")
             start = g.references[0]
             if (
                 start.ordinal <= seen.get(start.version_id, -1)
@@ -721,6 +743,7 @@ def condition_digest(
     groups: tuple[ConditionGroup, ...],
     lines: tuple[ConditionLine, ...],
     reading: "Reading | None" = None,
+    matched: int | None = None,
 ) -> str:
     # A compact, ordered array also verified by the reader. The raw text is
     # separately hashed, including any original OMML representation.
@@ -748,13 +771,15 @@ def condition_digest(
         []
         if reading is None
         else [
-            "quantity-context-v2",
+            "quantity-context-v2" if matched is None else "value-locations-v1",
             reading.request.question,
             list(map(str, reading.request.version_ids)),
             reading.focus.topic,
             reading.focus.terms,
         ]
     )
+    if matched is not None:
+        identity.extend([matched, [g.match_span for g in groups]])
     return sha256(
         json.dumps([*identity, expression, rows, values], ensure_ascii=False, separators=(",", ":")).encode()
     ).hexdigest()
@@ -821,6 +846,14 @@ class Reading(Fixed):
             refs = paths.links()
             if (
                 paths.expression not in self.request.question
+                or (
+                    paths.matched_paragraphs is not None
+                    and (
+                        len(self.request.version_ids) != 1
+                        or self.request.expected_head
+                        or self.request.reply_to
+                    )
+                )
                 or not set(r.version_id for r in refs) <= set(self.effective_ids)
                 or {r.label for r in refs}.intersection(r.label for r in (*self.references, *self.excluded))
             ):
@@ -1254,7 +1287,8 @@ class ReadResult(Fixed):
                 proof.expression,
                 proof.groups,
                 self.condition_lines,
-                self.reading if proof.method == "quantity-context-v2" else None,
+                self.reading if proof.method != "quantity-context-v1" else None,
+                proof.matched_paragraphs,
             )
         ):
             raise ValueError("condition_view_mismatch")

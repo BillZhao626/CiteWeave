@@ -136,3 +136,51 @@ def matches(text: str, topic: re.Pattern[str], need: Quantity) -> bool:
         ):
             return True
     return False
+
+
+# This locator has no relation semantics. A phrase such as "below 5 mA" is
+# a place to read, never a statement that a current of 5 mA was achieved.
+_SMALL = {w: Decimal(i) for i, w in enumerate("zero one two three four five six seven eight nine".split())}
+_WRITTEN = "|".join(_SMALL)
+_TOKEN = re.compile(
+    rf"(?<![0-9A-Za-z_.+\-/^~–−±×])(?<![0-9],)"
+    rf"(?:(?P<number>{_NUMBER})|(?P<word>(?i:{_WRITTEN}))(?=\s))"
+    rf"\s*(?P<unit>{_UNIT})(?![A-Za-z0-9_²³^])(?!\s*[/⁄∕·⋅∙×*^⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹])"
+)
+# Reject a suffix of a range, signed number, fractional expression or
+# written compound instead of turning it into an independent measurement.
+_PREFIX = re.compile(
+    rf"(?:[+\-−±/^×–]|[0-9]\s*[–~—～到至]|\b(?:{_WRITTEN}|point|hundred|thousand|million|"
+    r"billion|trillion|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety))\s*$",
+    re.I,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Value:
+    amount: Decimal
+    unit: str
+    expression: str
+
+    def location(self, text: str) -> tuple[int, int] | None:
+        return next(
+            (
+                span
+                for other, span in _locations(text)
+                if (other.amount, other.unit) == (self.amount, self.unit)
+            ),
+            None,
+        )
+
+
+def _locations(text: str):
+    for hit in _TOKEN.finditer(text):
+        if _PREFIX.search(text, max(0, hit.start() - 45), hit.start()):
+            continue
+        n = Decimal(hit["number"]) if hit["number"] else _SMALL[hit["word"].lower()]
+        yield Value(n, _UNITS.get(hit["unit"], hit["unit"]), hit.group()), hit.span()
+
+
+def asked_value(question: str) -> Value | None:
+    values = [value for value, _ in _locations(question)]
+    return values[0] if len(values) == 1 else None

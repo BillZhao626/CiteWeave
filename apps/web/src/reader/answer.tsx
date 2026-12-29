@@ -1,5 +1,6 @@
 import { SectionGuide, DraftNotice } from "./section-guide";
 import { ConditionPassages } from "./condition-passages";
+import { ValueLocations } from "./value-locations";
 import { ConditionView } from "./condition-view";
 import { SourceProof } from "./source-proof-view";
 import { annotationSides } from "./source-proof";
@@ -379,7 +380,9 @@ export function Answer({
   prompt,
   askReason,
   sourceCheck,
+  collect,
 }: {
+  collect?: (key: string, location: string) => React.ReactNode;
   sourceCheck?: React.ReactNode;
   askReason?: (label: string) => React.ReactNode;
   result: Result;
@@ -393,7 +396,10 @@ export function Answer({
   const [finding, setFinding] = useState<FindStart>();
   const passages = b.condition_passages;
   const general = !passages || expanded;
-  const primaryRows = passages?.groups.flatMap((g) => g.references);
+  const values = passages?.method === "value-locations-v1";
+  const primaryRows = passages?.groups.flatMap((g) =>
+    values ? [g.references[0]] : g.references,
+  );
   const all = (primaryRows ?? b.references).map((r) => r.label);
   const q = b.focus;
   const choice = b.choice;
@@ -452,7 +458,7 @@ export function Answer({
   const guide = (
     <>
       <div className="rd-title-line">
-        <h1>{b.title}</h1>
+        <h1>{values ? "核对 " + passages.expression : b.title}</h1>
         {b.documents.length > 0 && (
           <div className="rd-cta-cluster">
             {sourceCheck}
@@ -466,31 +472,33 @@ export function Answer({
             </button>
             {all.length > 0 && (
               <>
-                <button
-                  className="rd-small"
-                  disabled={isEmpty && !passages}
-                  aria-pressed={expanded}
-                  onClick={() => setExpanded(!expanded)}
-                >
-                  <FileText size={15} />
-                  {passages
-                    ? expanded
-                      ? "收起主题摘录"
-                      : "展开主题摘录"
-                    : matrix ||
-                        b.study_proof ||
-                        b.guide_revision === "contributions-v1" ||
-                        b.guide_revision === "contributions-v2" ||
-                        b.guide_revision === "contributions-reply-v1"
+                {(!values || !isEmpty) && (
+                  <button
+                    className="rd-small"
+                    disabled={isEmpty && !passages}
+                    aria-pressed={expanded}
+                    onClick={() => setExpanded(!expanded)}
+                  >
+                    <FileText size={15} />
+                    {passages
                       ? expanded
-                        ? "隐藏引用编号"
-                        : "显示引用编号"
-                      : expanded
-                        ? "收起摘录"
-                        : literal
-                          ? "全部摘录"
-                          : "展开摘录"}
-                </button>
+                        ? "收起主题摘录"
+                        : "展开主题摘录"
+                      : matrix ||
+                          b.study_proof ||
+                          b.guide_revision === "contributions-v1" ||
+                          b.guide_revision === "contributions-v2" ||
+                          b.guide_revision === "contributions-reply-v1"
+                        ? expanded
+                          ? "隐藏引用编号"
+                          : "显示引用编号"
+                        : expanded
+                          ? "收起摘录"
+                          : literal
+                            ? "全部摘录"
+                            : "展开摘录"}
+                  </button>
+                )}
                 <button
                   className="rd-small"
                   onClick={() => setTarget({ label: all[0], group: all })}
@@ -574,7 +582,11 @@ export function Answer({
       {b.calculation && (
         <CalculationView calc={b.calculation} show={setTarget} />
       )}
-      {passages && <ConditionPassages result={result} show={setTarget} />}
+      {values ? (
+        <ValueLocations result={result} show={setTarget} collect={collect} />
+      ) : (
+        passages && <ConditionPassages result={result} show={setTarget} />
+      )}
       {passages && expanded && (
         <p className="rd-caution">
           <Info size={15} />

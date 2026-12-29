@@ -20,9 +20,10 @@ from citeweave.settings import settings
 from .contract import ConditionGroup, ConditionLine, ConditionPassages, Reading, ReadRequest, condition_digest
 from .extract import _FORWARD, _MARK, _NOTE, _REFERENCES
 from .focus import pattern
-from .quantity import Mention, criterion, matches
+from .guide_units import paragraphs
+from .quantity import Mention, asked_value, criterion, matches
 from .research_notation import replay_notation
-from .research_sections import BLOCK_LIMIT, CHAR_LIMIT
+from .research_sections import BLOCK_LIMIT, BODY, CHAR_LIMIT
 from .sources import (
     Binding,
     Document,
@@ -63,6 +64,7 @@ class Group:
     positions: tuple[int, ...]
     declared: bool
     length: int
+    mark: tuple[int, int] | None = None
 
 
 def _group(doc: Document, lead: Unit, prior_end: int | None) -> Group | None:
@@ -266,6 +268,8 @@ def reopen(
     proof = reading.condition_passages
     if not proof:
         return ()
+    if proof.method == "value-locations-v1":
+        return locations(db, bound, reading, tuple(project(db, b, cache) for b in bound))[1]
     if not proof.projection_stamp or proof.projection_stamp != _stamp(db, bound, reading, proof):
         # Also covers pre-optimization receipts and a physical DB restore.
         docs = source_documents(db, bound, reading.request, cache)
@@ -312,11 +316,86 @@ def verified(
         tuple(d.source.version_id for d in docs) == reading.request.version_ids == reading.effective_ids,
         "condition_scope_changed",
     )
+    candidates = tuple(
+        _restore(doc, reading, need, saved) if saved else groups(doc, reading, need) for doc in docs
+    )
+    return _bind(db, bound, reading, docs, cache, need.raw, candidates)
+
+
+def locations(
+    db: Session, bound: tuple[Binding, ...], reading: Reading, docs: tuple[Document, ...]
+) -> tuple[ConditionPassages | None, tuple[ConditionLine, ...]]:
+    """Locate a single value within whole paragraphs. Never assert scope or comparability."""
+    request = reading.request
+    saved = reading.condition_passages
+    need = asked_value(request.question)
+    if (
+        not need
+        or request.reply_to
+        or request.expected_head
+        or request.header_checks
+        or request.study
+        or request.revision_columns
+        or len(bound) != 1
+        or len(docs) != 1
+        or not _eligible(reading)
+        or bound[0].source.kind != "UNCLASSIFIED"
+        or bound[0].source.format != "DOCX"
+        or not native_source(bound[0].profile)
+    ):
+        require(not saved, "condition_scope_changed")
+        return None, ()
+    doc = docs[0].with_paragraphs()
+    version = doc.source.version_id
+    require(
+        (bound[0].source.version_id,) == (version,) == request.version_ids == reading.effective_ids,
+        "condition_scope_changed",
+    )
+    # On reopen, only authenticate the original fixed anchors. The historic count
+    # is part of the stored receipt. Never substitute the next occurrence.
+    fixed = {g.anchor for g in saved.groups} if saved else None
+    selected: list[Group] = []
+    count = size = width = 0
+    for row in paragraphs(doc):
+        if fixed is not None and row.start not in fixed:
+            continue
+        if row.heading or not BODY.fullmatch(doc.units[row.start].block_id):
+            continue
+        if (mark := need.location(row.text)) is None:
+            continue
+        count += 1
+        if width + len(row.at) > BLOCK_LIMIT or size + len(row.text) > CHAR_LIMIT:
+            continue
+        selected.append(Group(row.start, row.at, False, len(row.text), mark))
+        size += len(row.text)
+        width += len(row.at)
+    return _bind(
+        db,
+        bound,
+        reading,
+        (doc,),
+        None,
+        need.expression,
+        (tuple(selected),),
+        saved.matched_paragraphs if saved else count,
+    )
+
+
+def _bind(
+    db: Session,
+    bound: tuple[Binding, ...],
+    reading: Reading,
+    docs: tuple[Document, ...],
+    cache: ProjectionCache | None,
+    expression: str,
+    by_source: tuple[tuple[Group, ...], ...],
+    matched: int | None = None,
+) -> tuple[ConditionPassages | None, tuple[ConditionLine, ...]]:
+    saved = reading.condition_passages
     spans = []
     wanted: dict[tuple[UUID, int], str] = {}
-    for doc in docs:
+    for doc, selected in zip(docs, by_source, strict=True):
         version = doc.source.version_id
-        selected = _restore(doc, reading, need, saved) if saved else groups(doc, reading, need)
         require(
             sum(len(g.positions) for g in selected) <= BLOCK_LIMIT
             and sum(g.length for g in selected) <= CHAR_LIMIT,
@@ -341,15 +420,16 @@ def verified(
     parts = []
     for g in spans:
         end = cursor + len(g.positions)
-        parts.append(ConditionGroup(anchor=g.anchor, references=refs[cursor:end]))
+        parts.append(ConditionGroup(anchor=g.anchor, references=refs[cursor:end], match_span=g.mark))
         cursor = end
-    method = saved.method if saved else "quantity-context-v2"
+    method = saved.method if saved else "value-locations-v1" if matched is not None else "quantity-context-v2"
     proof = ConditionPassages(
         method=method,
-        expression=need.raw,
+        expression=expression,
+        matched_paragraphs=matched,
         groups=tuple(parts),
         view_sha256=condition_digest(
-            need.raw, tuple(parts), lines, reading if method == "quantity-context-v2" else None
+            expression, tuple(parts), lines, reading if method != "quantity-context-v1" else None, matched
         ),
     )
     pin = saved.projection_stamp if saved else None

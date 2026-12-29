@@ -977,7 +977,9 @@ function ResearchButton({
   evolution,
   direct = false,
   single = false,
+  place,
 }: {
+  place?: { key: string; location: string };
   direct?: boolean;
   single?: boolean;
   kb: string;
@@ -993,14 +995,31 @@ function ResearchButton({
         ref={trigger}
         type="button"
         className={
-          direct ? "rd-small rd-source-check" : "rd-past-open rd-research"
+          place
+            ? "cv-value-save"
+            : direct
+              ? "rd-small rd-source-check"
+              : "rd-past-open rd-research"
         }
-        aria-label={direct ? "只查本文" : "研究议题"}
-        title={direct ? "只核对本轮选定的一份资料，保留原有问答" : "研究议题"}
+        aria-label={
+          place ? "收录 " + place.location : direct ? "只查本文" : "研究议题"
+        }
+        title={
+          place
+            ? "将整段原文收录到议题"
+            : direct
+              ? "只核对本轮选定的一份资料，保留原有问答"
+              : "研究议题"
+        }
         aria-haspopup="dialog"
         onClick={() => show(true)}
       >
-        {direct ? (
+        {place ? (
+          <>
+            <BookMarked size={15} />
+            收录此段
+          </>
+        ) : direct ? (
           <>
             <FileSearch size={16} />
             只查本文
@@ -1017,6 +1036,7 @@ function ResearchButton({
           <ResearchDialog
             evolution={evolution}
             direct={direct}
+            initialSlot={place?.key}
             single={single}
             reading={reading}
             kb={kb}
@@ -1684,6 +1704,20 @@ export default function Reader({
             <Answer
               key={turn}
               result={result}
+              collect={
+                features.data?.reading_research
+                  ? (key, location) => (
+                      <ResearchButton
+                        place={{ key, location }}
+                        kb={kbId}
+                        turn={result.reading.id}
+                        reading={result.reading}
+                        evolution={!!features.data?.reading_topic_evolution}
+                        single={!!features.data?.reading_source_checks}
+                      />
+                    )
+                  : undefined
+              }
               sourceCheck={
                 features.data?.reading_source_checks &&
                 result.reading.request.version_ids.length === 1 &&

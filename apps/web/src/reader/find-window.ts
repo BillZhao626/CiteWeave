@@ -6,7 +6,7 @@ function invalid(): never {
 
 // Keep saved and wire coordinates physical. Merge only the presentation
 // (including Copy) and translate highlight offsets in Unicode code points.
-export function visibleParagraphs(page: ReaderWindow, hit?: TextHit) {
+export function visibleParagraphs(page: ReaderWindow, hit?: TextHit | null) {
   return projectParagraphs(page, hit);
 }
 

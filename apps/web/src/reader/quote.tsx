@@ -210,6 +210,14 @@ function Compare({
     g.references.some((r) => r.label === index.label),
   );
   const line = result.condition_lines?.find((p) => p.label === index.label);
+  const located = matched?.match_span;
+  const whole =
+    located &&
+    matched.references
+      .map(
+        (r) => result.condition_lines?.find((x) => x.label === r.label)?.text,
+      )
+      .join("");
   const excerpts = result.excerpts;
   const excluded = b.excluded?.some((r) => r.label === index.label);
   const [center, setCenter] = useState<number>();
@@ -341,10 +349,21 @@ function Compare({
         {line && (
           <>
             <strong className="rd-aim">
-              {b.focus.topic} · {b.condition_passages?.expression}
+              {located ? "数值出处" : b.focus.topic} ·{" "}
+              {b.condition_passages?.expression}
             </strong>
             <p className="rd-quoted">
-              <Words source={line} />
+              {located && whole ? (
+                <Printed
+                  text={whole}
+                  target={null}
+                  marks={[
+                    { start: located[0], end: located[1], label: index.label },
+                  ]}
+                />
+              ) : (
+                <Words source={line} />
+              )}
             </p>
           </>
         )}
@@ -544,8 +563,10 @@ function Compare({
         setPageView={setPageView}
         excluded={excluded}
         lookup={!!b.study_proof}
+        located={located ?? undefined}
         quote={
-          line?.notation?.length
+          whole ??
+          (line?.notation?.length
             ? line.notation
                 .map((p) =>
                   p.kind === "sub"
@@ -555,7 +576,7 @@ function Compare({
                       : p.value,
                 )
                 .join("")
-            : quote
+            : quote)
         }
       />
     </div>
@@ -576,6 +597,7 @@ export function OriginalPage({
   quote: supplied,
   hit,
   lookup = false,
+  located,
 }: {
   doc: Source;
   index: Ref;
@@ -595,10 +617,11 @@ export function OriginalPage({
   quote?: string;
   hit?: TextHit;
   lookup?: boolean;
+  located?: [number, number];
 }) {
   const matches = verified && !!query.data;
   const source = query.data;
-  const lines = source ? visibleParagraphs(source, hit) : [];
+  const lines = source ? visibleParagraphs(source, located ? null : hit) : [];
   const selected = lines.find((v) => v.selected);
   const quote = hit ? selected?.text : supplied;
   const focus = useRef<HTMLParagraphElement>(null);
@@ -617,7 +640,8 @@ export function OriginalPage({
   useEffect(() => {
     if (!matches) return;
     const pane = side.current;
-    const goal = hit ? focus.current?.querySelector("mark") : focus.current;
+    const goal =
+      hit || located ? focus.current?.querySelector("mark") : focus.current;
     if (!pane) return;
     if (isGrid) {
       const active = pane.querySelector("td[data-active=true]");
@@ -631,7 +655,7 @@ export function OriginalPage({
           Math.min(pane.clientHeight / 3, 148),
       );
     } else pane.scrollTop = 0;
-  }, [matches, center, source, isGrid, pageView, hit]);
+  }, [matches, center, source, isGrid, pageView, hit, located]);
   const url = "/v1/document-versions/" + doc.source.version_id + "/content";
 
   return (
@@ -729,7 +753,19 @@ export function OriginalPage({
                           : ""}
                         {row.location}
                       </span>
-                      {hit && row.selected ? (
+                      {located && row.selected ? (
+                        <Printed
+                          text={row.text}
+                          target={null}
+                          marks={[
+                            {
+                              start: located[0],
+                              end: located[1],
+                              label: index.label,
+                            },
+                          ]}
+                        />
+                      ) : hit && row.selected ? (
                         <Printed
                           text={row.text}
                           target={null}

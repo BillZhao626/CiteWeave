@@ -87,6 +87,7 @@ from .sources import (
     require,
     resolve,
     resolved_blocks,
+    whole_paragraphs,
     window,
 )
 from .study_contract import StudyBasis, StudyChoice, StudyFrame, StudyMatch, StudyRecords
@@ -986,6 +987,16 @@ def create(
             selection, lines = condition_passages.verified(db, final, value, literal_docs, cache)
             if selection:
                 value = value.model_copy(update={"condition_passages": selection})
+        if (
+            settings().reading_quantity_review_enabled
+            and not value.condition_passages
+            and not settings().reading_docx_layouts
+            and not (proof or why or task or scope.issue or scope.choice or explicit_table)
+            and query == request
+        ):
+            locations, lines = condition_passages.locations(db, final, value, docs)
+            if locations:
+                value = value.model_copy(update={"condition_passages": locations})
         payload = value.model_dump(mode="json")
         # Keep the previous stored shape for legacy plans. A v2 turn still
         # needs a v2-capable reader, even with new v2 writes disabled.
@@ -1467,6 +1478,9 @@ def mount(app, principal):
                         _unchanged(entry.source, side)
                     condition_passages.reopen(db, bound, value, cache)
                     side = next(b for b in bound if b.source.version_id == marked.version_id)
+                    if proof.matched_paragraphs is not None:
+                        body = project(db, side, cache).with_paragraphs()
+                        return whole_paragraphs(body, window(body, marked, center))
                     rich = project(db, side, cache, with_notation=True)
                     return window(rich, marked, center)
             if not ref:

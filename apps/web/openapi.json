@@ -7192,6 +7192,27 @@
             "maxItems": 18,
             "minItems": 1,
             "title": "References"
+          },
+          "match_span": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Span"
           }
         },
         "additionalProperties": false,
@@ -7234,9 +7255,23 @@
             "type": "string",
             "enum": [
               "quantity-context-v1",
-              "quantity-context-v2"
+              "quantity-context-v2",
+              "value-locations-v1"
             ],
             "title": "Method"
+          },
+          "matched_paragraphs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Paragraphs"
           },
           "expression": {
             "type": "string",

@@ -242,6 +242,7 @@
   padding: 16px 25px;
   border-bottom: 1px solid var(--cw-border);
 }
+.rq-new > label select,
 .rq-new input:not([type="checkbox"]) {
   flex: 1;
   padding: 10px 12px;

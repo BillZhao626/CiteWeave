@@ -1,5 +1,5 @@
 import { checkConditionLines } from "./condition-identity";
-import { verifyParagraphs } from "./find-window";
+import { researchParagraphs, verifyParagraphs } from "./find-window";
 import { checkStudy, studyIdentity } from "./study-data";
 import { checkRevision, revisionIdentity } from "./revision-data";
 import { resolveCondition } from "./condition";
@@ -979,9 +979,35 @@ function decodeResult(wire: Wire, comparison?: Brief): Result {
         }),
       }
     : check;
+  const proof = reading.condition_passages;
+  const passages: Brief["condition_passages"] = proof
+    ? {
+        ...proof,
+        groups: proof.groups.map(
+          ({ match_span: span, ...group }): Schemas["ConditionGroup"] => {
+            if (span == null) return group;
+            if (
+              span.length !== 2 ||
+              !span.every(Number.isSafeInteger) ||
+              span[0] < 0 ||
+              span[1] <= span[0] ||
+              span[1] > 5400
+            )
+              throw new Error("reading_identity_invalid");
+            return { ...group, match_span: [span[0], span[1]] };
+          },
+        ),
+      }
+    : proof;
   const result: Result = {
     ...wire,
-    reading: { ...reading, documents, compared, condition_check: checked },
+    reading: {
+      ...reading,
+      documents,
+      compared,
+      condition_check: checked,
+      condition_passages: passages,
+    },
   };
   if (checked) resolveCondition(result);
   return result;
@@ -1001,7 +1027,7 @@ export async function passage(
   center?: number,
   signal?: AbortSignal,
 ) {
-  return unwrap(
+  const data = unwrap(
     await api.GET(refPath, {
       params: {
         path: { kb_id: b.kb_id, turn_id: b.id, label },
@@ -1010,6 +1036,42 @@ export async function passage(
       signal,
     }),
   );
+  const proof = b.condition_passages;
+  if (proof?.method === "value-locations-v1") {
+    const group = proof.groups.find((g) =>
+      g.references.some((r) => r.label === label),
+    );
+    if (group) {
+      const rows = await researchParagraphs(data, originalHash);
+      const selected = rows.filter((r) => r.selected);
+      const ref = group.references.find((r) => r.label === label)!;
+      if (
+        data.reference.label !== label ||
+        !samePosition(data.reference, ref) ||
+        (center === undefined && !selected.length) ||
+        selected.length > 1
+      )
+        throw new Error("reading_identity_invalid");
+      for (const row of selected) {
+        if (row.fragments.length !== group.references.length)
+          throw new Error("reading_identity_invalid");
+        for (const [i, block] of row.fragments.entries()) {
+          const want = group.references[i];
+          if (
+            block.ordinal !== want.ordinal ||
+            block.location !== want.location ||
+            block.selected !== (label === want.label) ||
+            block.notation?.length ||
+            (await originalHash(block.text)) !== want.text_sha256
+          )
+            throw new Error("reading_identity_invalid");
+        }
+      }
+    } else if (data.paragraphs?.length)
+      throw new Error("reading_identity_invalid");
+  } else if (data.paragraphs?.length)
+    throw new Error("reading_identity_invalid");
+  return data;
 }
 export type TextHit = Schemas["FindPage"]["hits"][number];
 export type LiteralSearch = Schemas["FindRequest"];

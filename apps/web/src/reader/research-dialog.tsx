@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { ApiError } from "../api";
+import { Words } from "./research-words";
 import {
   choices,
   readingRows,
@@ -55,6 +56,7 @@ type Screen = {
   single?: boolean;
   direct?: boolean;
   initialTopic?: string;
+  initialSlot?: string;
   reading?: Reading;
 };
 const fresh = {
@@ -141,7 +143,9 @@ function Including({
                       k = q.ref.label;
                     return (
                       <span key={k}>
-                        {row.map((i) => i.text).join("")}
+                        {row.map((i) => (
+                          <Words key={i.ref.label} source={i} />
+                        ))}
                         <small>{q.ref.location}</small>
                       </span>
                     );
@@ -365,12 +369,14 @@ export default function ResearchDialog({
   single = false,
   direct = false,
   initialTopic = "",
+  initialSlot,
   reading,
 }: Screen) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [offset, move] = useState(0);
   const [id, setId] = useState(initialTopic);
-  const [picking, pick] = useState(direct);
+  const [quick, setQuick] = useState(initialSlot);
+  const [picking, pick] = useState(direct || !!initialSlot);
   const singleSource =
     single &&
     reading?.request.version_ids.length === 1 &&
@@ -379,16 +385,18 @@ export default function ResearchDialog({
       ? reading.documents[0].source
       : undefined;
   const suggested =
-    direct && singleSource && reading
+    (direct || initialSlot) && singleSource && reading
       ? reading.request.question
           .replace(/[\p{Cf}\p{Cc}\p{Cs}]+/gu, " ")
           .trim()
           .slice(0, 100)
+          .replace(/\p{Cs}$/u, "")
+          .trimEnd()
       : "";
-  const [title, setTitle] = useState("");
-  const [selected, mark] = useState<string[]>([]);
+  const [title, setTitle] = useState(initialSlot ? suggested : "");
+  const [selected, mark] = useState<string[]>(initialSlot ? [initialSlot] : []);
   const [mode, modeTo] = useState<"trail" | "pair" | "time" | "brief">(
-    initialTopic && evolution ? "time" : "trail",
+    (initialSlot || initialTopic) && evolution ? "time" : "trail",
   );
   const [active, showEvent] = useState<Anchor>();
   const [finding, write] = useState<Edit>();
@@ -404,7 +412,7 @@ export default function ResearchDialog({
     ...fresh,
     queryKey: [...listKey, offset],
     queryFn: ({ signal }) => listTopics(offset, signal),
-    enabled: !id && !picking,
+    enabled: (!id && !picking) || !!quick,
   });
   const topic = useQuery({
     ...fresh,
@@ -449,6 +457,7 @@ export default function ResearchDialog({
         action.kind === "source_table"
       ) {
         pick(false);
+        setQuick(undefined);
         setId(current.topic_id);
         mark([]);
         setTitle("");
@@ -502,7 +511,12 @@ export default function ResearchDialog({
   function abandon() {
     return (
       !busy &&
-      (!(draft || finding || selected.length || title || uncertain) ||
+      (!(
+        draft ||
+        finding ||
+        (quick ? title !== suggested : selected.length || title) ||
+        uncertain
+      ) ||
         window.confirm("还有未确认保存的内容，确定离开吗？"))
     );
   }
@@ -515,6 +529,7 @@ export default function ResearchDialog({
     if (!abandon()) return;
     if (next && next !== id)
       cache.removeQueries({ queryKey: key(next), exact: true });
+    setQuick(undefined);
     setId(next);
     pick(add);
     selectMode("answer");
@@ -557,8 +572,22 @@ export default function ResearchDialog({
       body: { operation_id: op, expected: t?.revision_id, change: action },
     });
   }
+  const chosen = quick && items.data?.groups.find((g) => g.key === quick);
+  const duplicate =
+    !!quick &&
+    !!t?.entries.some(
+      (e) =>
+        e.material.reading_id === turn &&
+        e.material.groups.some((g) => g.key === quick),
+    );
   function save() {
-    if (!items.data || !selected.length || (id ? !t : !title.trim())) return;
+    if (
+      !items.data ||
+      !selected.length ||
+      (id ? !t : !title.trim()) ||
+      (quick && (!chosen || duplicate))
+    )
+      return;
     const m = items.data;
     mutate({
       kind: "pin",
@@ -575,7 +604,7 @@ export default function ResearchDialog({
     changes.reset();
     progress.reset();
     announce("");
-    mark([]);
+    mark(quick ? [quick] : []);
     read(undefined);
     write(undefined);
     if (id) void topic.refetch();
@@ -647,9 +676,11 @@ export default function ResearchDialog({
                 : picking
                   ? id
                     ? "收录到「" + (t?.title ?? "…") + "」"
-                    : direct
-                      ? "只查本文"
-                      : "新建议题"
+                    : quick
+                      ? "收录此段"
+                      : direct
+                        ? "只查本文"
+                        : "新建议题"
                   : (t?.title ?? "打开议题")}
             </h2>
             {t && !picking && (
@@ -774,6 +805,37 @@ export default function ResearchDialog({
                 </small>
               </div>
             )}
+            {quick && (
+              <label>
+                收录到
+                <select
+                  aria-label="收录到"
+                  value={id}
+                  disabled={disabled || history.isFetching}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (next && next !== id)
+                      cache.removeQueries({ queryKey: key(next), exact: true });
+                    changes.reset();
+                    setId(next);
+                  }}
+                >
+                  <option value="">新建议题</option>
+                  {history.data?.map((h) => (
+                    <option key={h.topic_id} value={h.topic_id}>
+                      {h.title}
+                    </option>
+                  ))}
+                </select>
+                {history.isError ? (
+                  <button type="button" onClick={() => void history.refetch()}>
+                    重读议题
+                  </button>
+                ) : (
+                  history.data?.length === 30 && <small>最近 30 项</small>
+                )}
+              </label>
+            )}
             {!id && (
               <label>
                 {direct ? "收录时使用的议题名称" : "议题名称"}
@@ -786,7 +848,7 @@ export default function ResearchDialog({
                 />
               </label>
             )}
-            {evolution && reading && reading.documents.length > 0 && (
+            {!quick && evolution && reading && reading.documents.length > 0 && (
               <nav className="rq-tabs ev-choices" aria-label="收录方式">
                 <button
                   disabled={disabled}
@@ -844,7 +906,11 @@ export default function ResearchDialog({
                   !items.isError && (
                     <Including
                       selected={selected}
-                      m={items.data}
+                      m={
+                        quick
+                          ? { ...items.data, groups: chosen ? [chosen] : [] }
+                          : items.data
+                      }
                       topic={t}
                       toggle={(k) => {
                         if (!disabled) {
@@ -859,12 +925,21 @@ export default function ResearchDialog({
                   )
                 )}
                 <footer className="rq-line">
-                  <span>选中 {selected.length} / 24 条</span>
+                  <span>
+                    {quick
+                      ? duplicate
+                        ? "这段原文已在议题中"
+                        : "收录原文，判断由你填写"
+                      : "选中 " + selected.length + " / 24 条"}
+                  </span>
                   <button
                     className="rq-primary"
                     disabled={
                       disabled ||
                       !selected.length ||
+                      !items.data ||
+                      duplicate ||
+                      (!!quick && !chosen) ||
                       (id ? !t : !title.trim()) ||
                       items.isError
                     }

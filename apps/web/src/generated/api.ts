@@ -2349,6 +2349,11 @@ export interface components {
             anchor: number;
             /** References */
             references: components["schemas"]["Reference"][];
+            /** Match Span */
+            match_span?: [
+                number,
+                number
+            ] | null;
         };
         /** ConditionLine */
         ConditionLine: {
@@ -2368,7 +2373,9 @@ export interface components {
              * Method
              * @enum {string}
              */
-            method: "quantity-context-v1" | "quantity-context-v2";
+            method: "quantity-context-v1" | "quantity-context-v2" | "value-locations-v1";
+            /** Matched Paragraphs */
+            matched_paragraphs?: number | null;
             /** Expression */
             expression: string;
             /** Groups */

@@ -196,6 +196,7 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             CW_READING_REVISION_LINKS_ENABLED="true",
             CW_READING_STUDY_COMPARISONS_ENABLED="true",
             CW_READING_STUDY_BASIS_ENABLED="true",
+            CW_READING_MATCHED_DIFFERENCES_ENABLED="true",
         )
         smoke.ensure_reader_profile(original, desk, research=True, **options)
         with pytest.raises(RuntimeError, match="unexpected reader"):

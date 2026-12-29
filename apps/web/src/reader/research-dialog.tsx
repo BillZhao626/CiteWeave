@@ -52,6 +52,7 @@ type Screen = {
   evolution?: boolean;
   single?: boolean;
   direct?: boolean;
+  initialTopic?: string;
   reading?: Reading;
 };
 const fresh = {
@@ -361,11 +362,12 @@ export default function ResearchDialog({
   evolution = false,
   single = false,
   direct = false,
+  initialTopic = "",
   reading,
 }: Screen) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [offset, move] = useState(0);
-  const [id, setId] = useState("");
+  const [id, setId] = useState(initialTopic);
   const [picking, pick] = useState(direct);
   const singleSource =
     single &&
@@ -383,7 +385,9 @@ export default function ResearchDialog({
       : "";
   const [title, setTitle] = useState("");
   const [selected, mark] = useState<string[]>([]);
-  const [mode, modeTo] = useState<"trail" | "pair" | "time">("trail");
+  const [mode, modeTo] = useState<"trail" | "pair" | "time">(
+    initialTopic && evolution ? "time" : "trail",
+  );
   const [active, showEvent] = useState<Anchor>();
   const [finding, write] = useState<Edit>();
   const [pickMode, selectMode] = useState<"answer" | "body" | "table">(
@@ -403,6 +407,7 @@ export default function ResearchDialog({
   const topic = useQuery({
     ...fresh,
     queryKey: key(id),
+    refetchOnMount: initialTopic ? "always" : true,
     queryFn: ({ signal }) => readTopic(id, signal),
     enabled: !!id,
   });
@@ -885,6 +890,7 @@ export default function ResearchDialog({
                         ? "按收录顺序 · 日期与效力以原文为准"
                         : "逐列核对原始口径"}
                   </small>
+                  {mode === "time" && <Marker topic={t} focus={read} compact />}
                 </nav>
                 {mode === "time" ? (
                   <Evolution

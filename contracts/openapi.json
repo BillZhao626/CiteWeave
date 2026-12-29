@@ -3238,6 +3238,65 @@
         }
       }
     },
+    "/v1/knowledge-bases/{kb_id}/readings/study-matches": {
+      "post": {
+        "summary": "Study Matches",
+        "operationId": "study_matches_v1_knowledge_bases__kb_id__readings_study_matches_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyRecords"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudyMatch"
+                  },
+                  "title": "Response Study Matches V1 Knowledge Bases  Kb Id  Readings Study Matches Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/knowledge-bases/{kb_id}/readings/revision-fields": {
       "post": {
         "summary": "Revision Fields",
@@ -18958,6 +19017,18 @@
                 "type": "null"
               }
             ]
+          },
+          "aligned": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "matched-v1"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aligned"
           }
         },
         "additionalProperties": false,
@@ -19040,6 +19111,18 @@
             ],
             "title": "Basis"
           },
+          "aligned": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "matched-v1"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aligned"
+          },
           "height": {
             "type": "integer",
             "title": "Height"
@@ -19111,6 +19194,46 @@
           "lines"
         ],
         "title": "StudyHeading"
+      },
+      "StudyMatch": {
+        "properties": {
+          "subject_position": {
+            "type": "integer",
+            "title": "Subject Position"
+          },
+          "baseline_position": {
+            "type": "integer",
+            "title": "Baseline Position"
+          },
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "subject_value": {
+            "type": "string",
+            "title": "Subject Value"
+          },
+          "baseline_value": {
+            "type": "string",
+            "title": "Baseline Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "subject_position",
+          "baseline_position",
+          "heading",
+          "unit",
+          "subject_value",
+          "baseline_value"
+        ],
+        "title": "StudyMatch",
+        "description": "An offer for review, never accepted back as input."
       },
       "StudyPair": {
         "properties": {
@@ -19209,7 +19332,8 @@
             "type": "string",
             "enum": [
               "word-records-v1",
-              "word-records-v2"
+              "word-records-v2",
+              "word-records-v3"
             ],
             "title": "Method",
             "default": "word-records-v1"
@@ -19283,6 +19407,23 @@
           "position"
         ],
         "title": "StudyRecord"
+      },
+      "StudyRecords": {
+        "properties": {
+          "subject": {
+            "$ref": "#/components/schemas/StudyRecord"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/StudyRecord"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "subject",
+          "baseline"
+        ],
+        "title": "StudyRecords"
       },
       "StudyValue": {
         "properties": {

@@ -88,7 +88,7 @@ from .sources import (
     resolved_blocks,
     window,
 )
-from .study_contract import StudyFrame
+from .study_contract import StudyBasis, StudyChoice, StudyFrame, StudyMatch, StudyRecords
 from .submissions import (
     build_submissions,
     cited_proposals,
@@ -603,6 +603,10 @@ def create(
             not (request.study and request.study.basis) or settings().reading_study_basis_enabled,
             "study_basis_disabled",
         )
+        require(
+            not (request.study and request.study.aligned) or settings().reading_matched_differences_enabled,
+            "study_matches_disabled",
+        )
         raw = bindings(db, workspace, kb, request.version_ids)
         prepared: dict[UUID, Document] = {}
         initial = confirm_headers(db, raw, request.header_checks, cache, prepared=prepared)
@@ -1084,7 +1088,29 @@ def mount(app, principal):
                 initial,
                 tuple(project(db, b, cache) for b in initial),
                 basis=settings().reading_study_basis_enabled,
+                aligned=settings().reading_matched_differences_enabled,
             )
+
+    @app.post(PATH + "/study-matches", response_model=list[StudyMatch])
+    def study_matches(kb_id: UUID, body: StudyRecords, response: Response, workspace=Depends(principal)):
+        response.headers["Cache-Control"] = "no-store"
+        require(
+            settings().reading_study_comparisons_enabled
+            and settings().reading_study_basis_enabled
+            and settings().reading_matched_differences_enabled,
+            "study_matches_disabled",
+        )
+        require(body.can_align(), "study_alignment_unconfirmed")
+        choice = StudyChoice(
+            subject=body.subject,
+            baseline=body.baseline,
+            basis=StudyBasis(method="basis-v2", conditions=()),
+        )
+        ids = tuple(dict.fromkeys((body.subject.version_id, body.baseline.version_id)))
+        with preview_openings(kb_id, ReadingScope(version_ids=ids), workspace) as (db, initial):
+            require(all(b.source.format == "DOCX" for b in initial), "study_source_scope")
+            docs = tuple(project(db, b, cache) for b in initial)
+            return study.matches(docs, study.load(db, initial, docs, choice), choice)
 
     @app.post(PATH + "/revision-fields", response_model=list[RevisionFrame])
     def revision_fields(kb_id: UUID, body: ReadingScope, response: Response, workspace=Depends(principal)):

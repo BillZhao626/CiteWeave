@@ -110,6 +110,7 @@ def ensure_reader_profile(
             CW_READING_REVISION_LINKS_ENABLED="true",
             CW_READING_STUDY_COMPARISONS_ENABLED="true",
             CW_READING_STUDY_BASIS_ENABLED="true",
+            CW_READING_MATCHED_DIFFERENCES_ENABLED="true",
         )
     if reader != expected:
         raise RuntimeError("unexpected reader service configuration")

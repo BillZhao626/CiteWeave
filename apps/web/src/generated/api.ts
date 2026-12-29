@@ -921,6 +921,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/readings/study-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Study Matches */
+        post: operations["study_matches_v1_knowledge_bases__kb_id__readings_study_matches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-bases/{kb_id}/readings/revision-fields": {
         parameters: {
             query?: never;
@@ -6632,6 +6649,8 @@ export interface components {
             /** Context */
             context?: "numbered" | null;
             basis?: components["schemas"]["StudyBasis"] | null;
+            /** Aligned */
+            aligned?: "matched-v1" | null;
         };
         /** StudyCorner */
         StudyCorner: {
@@ -6662,6 +6681,8 @@ export interface components {
             table: number;
             /** Basis */
             basis?: ("basis-v1" | "basis-v2") | null;
+            /** Aligned */
+            aligned?: "matched-v1" | null;
             /** Height */
             height: number;
             /** Width */
@@ -6684,6 +6705,24 @@ export interface components {
             table: number;
             /** Lines */
             lines: components["schemas"]["StudyValue"][];
+        };
+        /**
+         * StudyMatch
+         * @description An offer for review, never accepted back as input.
+         */
+        StudyMatch: {
+            /** Subject Position */
+            subject_position: number;
+            /** Baseline Position */
+            baseline_position: number;
+            /** Heading */
+            heading: string;
+            /** Unit */
+            unit: string;
+            /** Subject Value */
+            subject_value: string;
+            /** Baseline Value */
+            baseline_value: string;
         };
         /** StudyPair */
         StudyPair: {
@@ -6712,7 +6751,7 @@ export interface components {
              * @default word-records-v1
              * @enum {string}
              */
-            method: "word-records-v1" | "word-records-v2";
+            method: "word-records-v1" | "word-records-v2" | "word-records-v3";
             subject: components["schemas"]["StudyValue"];
             baseline: components["schemas"]["StudyValue"];
             /** Rows */
@@ -6736,6 +6775,11 @@ export interface components {
             headers: number;
             /** Position */
             position: number;
+        };
+        /** StudyRecords */
+        StudyRecords: {
+            subject: components["schemas"]["StudyRecord"];
+            baseline: components["schemas"]["StudyRecord"];
         };
         /** StudyValue */
         StudyValue: {
@@ -9094,6 +9138,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudyFrame"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    study_matches_v1_knowledge_bases__kb_id__readings_study_matches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyRecords"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyMatch"][];
                 };
             };
             /** @description Validation Error */

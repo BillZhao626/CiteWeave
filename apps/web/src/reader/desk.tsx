@@ -386,8 +386,10 @@ function Welcome({
   add,
   example,
   group,
+  table,
   busy,
 }: {
+  table?: { ready: boolean; open: () => void };
   group?: () => void;
   count: number;
   example: () => void;
@@ -400,17 +402,39 @@ function Welcome({
   return (
     <section className="rd-welcome">
       <div className="rd-hero-symbol">
-        {sheet ? <Table2 size={32} /> : <BookOpen size={32} />}
+        {sheet || table ? <Table2 size={32} /> : <BookOpen size={32} />}
       </div>
       <div className="rd-kicker">CITEWEAVE · 文档导读</div>
       <h1>
-        {sheet
-          ? "想查表里的哪一项？"
-          : versions.length
-            ? "想从资料里了解什么？"
-            : "先添加一份资料"}
+        {table
+          ? table.ready
+            ? "已选好两组记录"
+            : "两次测试能直接比吗？"
+          : sheet
+            ? "想查表里的哪一项？"
+            : versions.length
+              ? "想从资料里了解什么？"
+              : "先添加一份资料"}
       </h1>
-      {sheet ? (
+      {table ? (
+        <>
+          <p>
+            {table.ready
+              ? "核对下方问题后发送。每个条件、读数和差值都能回到两份原表。"
+              : "先在两份记录中各选一组数据。勾选需要核对的测试条件，再决定要算哪些差值。"}
+          </p>
+          <button
+            type="button"
+            className="rd-small rd-add-main"
+            disabled={busy}
+            onClick={table.open}
+          >
+            <Columns2 size={16} />
+            {table.ready ? "检查所选记录" : "选择两组数据"}
+            <ArrowRight size={15} />
+          </button>
+        </>
+      ) : sheet ? (
         <>
           <p>
             用第一列的名称提问，也可以同时比较几行。点击结果里的格子，回到原表核实。
@@ -1125,6 +1149,7 @@ export default function Reader({
   };
   const picker = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const studyButton = useRef<HTMLButtonElement>(null);
   const [study, setStudy] = useState<{ scope: string; choice: Study }>();
   const [revision, setRevision] = useState<{
     scope: string;
@@ -1715,6 +1740,14 @@ export default function Reader({
             />
           ) : turn ? null : (
             <Welcome
+              table={
+                manual?.trial && initial?.collection === "field" && allowStudy
+                  ? {
+                      ready: !!chosenStudy,
+                      open: () => studyButton.current?.click(),
+                    }
+                  : undefined
+              }
               group={
                 selectedSources.length > 1 && !savedTags.length
                   ? group
@@ -1941,6 +1974,7 @@ export default function Reader({
                 ? {
                     kb: kbId,
                     files: studyFiles,
+                    button: studyButton,
                     current: chosenStudy,
                     previous:
                       result?.reading.request.version_ids.join() ===

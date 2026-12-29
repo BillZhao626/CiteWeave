@@ -21,9 +21,62 @@ import { useRuntimeCapabilities } from "./readerMode";
 import { newLibrary } from "./reader/library";
 import { latestReading, recentInLibrary, recentKey } from "./reader/service";
 import { trials, type ExampleSet } from "./reader/examples";
+import { listTopics } from "./reader/research-data";
 import "./reader/start.css";
 
 const Trial = lazy(() => import("./reader/trial"));
+
+const ResearchDialog = lazy(() => import("./reader/research-dialog"));
+
+function TopicResume({ kb }: { kb: string }) {
+  // Topics can contain authorized versions in multiple libraries.
+  // Do not infer a library scope or resurrect the last open question.
+  const [id, open] = useState("");
+  const recent = useQuery({
+    queryKey: ["reader", "research", "list", 0],
+    queryFn: ({ signal }) => listTopics(0, signal),
+    enabled: !id,
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: "always",
+  });
+  const topic =
+    recent.isSuccess && !recent.isFetching ? recent.data[0] : undefined;
+  if (!topic && !id) return null;
+  return (
+    <div className="home-research">
+      {topic && (
+        <button
+          type="button"
+          className="home-latest home-topic"
+          onClick={() => open(topic.topic_id)}
+        >
+          <span>继续研究议题</span>
+          <strong>{topic.title}</strong>
+          <small>
+            {topic.pins} 组依据 ·{" "}
+            {new Date(topic.updated).toLocaleDateString("zh-CN", {
+              month: "short",
+              day: "numeric",
+            })}
+          </small>
+          <ArrowRight size={16} />
+        </button>
+      )}
+      {id && (
+        <Suspense fallback={<p role="status">正在核对研究记录…</p>}>
+          <ResearchDialog
+            kb={kb}
+            turn=""
+            initialTopic={id}
+            evolution
+            close={() => open("")}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}
 
 function LatestElsewhere({ kb }: { kb: string }) {
   const latest = useQuery({
@@ -329,6 +382,10 @@ export function ResearchHome() {
       </div>
       {!!kb && !adding && !preview && (
         <>
+          {runtime.isSuccess &&
+            kbs.isSuccess &&
+            runtime.data.reading_research &&
+            runtime.data.reading_topic_evolution && <TopicResume kb={kb} />}
           {!selected && <LatestElsewhere kb={kb} />}
           <Resume kb={kb} />
         </>

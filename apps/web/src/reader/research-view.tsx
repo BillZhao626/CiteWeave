@@ -549,8 +549,29 @@ export function ResearchPage({
   );
 }
 
-export function Marker({ topic, focus }: { topic: Topic; focus: Focus }) {
+export function Marker({
+  topic,
+  focus,
+  compact = false,
+}: {
+  topic: Topic;
+  focus: Focus;
+  compact?: boolean;
+}) {
   const { item, group } = locate(topic, topic.marker);
+  if (compact)
+    return (
+      <button
+        type="button"
+        className="rq-bookmark"
+        title={nameOf(group) + " · " + item.ref.location}
+        aria-label="从书签继续"
+        onClick={() => focus(topic.marker)}
+      >
+        <Bookmark size={15} />
+        <span>从书签继续</span>
+      </button>
+    );
   return (
     <button className="rq-bookmark" onClick={() => focus(topic.marker)}>
       <span>

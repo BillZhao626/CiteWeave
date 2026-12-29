@@ -49,7 +49,13 @@
 - [首页回返](adr/0342-reading-resume.md)只为跨库入口取库名、定位和时间。打开后重新验证读取权限。用户主动保存的[分组](adr/0338-reading-groups.md)独立于某一问所选的原件，也独立于最后实际引用的原件。恢复分组不能切换下一问的资料。
 - [上一答原文](adr/0340-previous-answer-originals.md)由 `-LinkedSources` 显式开启，只给 API 增加 `CW_READING_LINKED_FOLLOWUPS_ENABLED`。停用新写入仍可读取历史。可选的 [Word 布局](adr/0339-verified-docx-layout.md)仅复用已核验结构，不能替代检索、文件核验或权限。
 
+### 持续研究
+
+读者可以从多轮导读选取依据，另行保存自己的判断、关联和阅读位置。议题操作独立提交。服务器在阅读时重查版本和原文身份，编辑时核对当前修订。个人判断改变后，相连判断提示复核。原来的回答和资料内容不会随之改变。跨表计算先比较两边字段和前提，再由用户确认需要的读数。详见[议题和读表的设计取舍](adr/0395-investigation-workspace.md)。
+
 ### 升级和回退
+
+当前头部为 **0028**。[0027](../migrations/versions/0027_reading_answers.py)保留本机回答表的兼容结构，该试读不创建模型回答。[0028](../migrations/versions/0028_research_revisions.py)为研究议题追加修订。升级时先备份和验证恢复，再同步升级 API 与浏览器。曾用带历史阅读的 0026 隔离库演练到 0028，结果只覆盖该起点。切回旧启动选项可以停用议题入口，保留新版程序和数据即可再次开启。降级不会帮你清除非空的研究记录。
 
 在既有 0023 上追加 [0024 阅读记录](../migrations/versions/0024_reading_turns.py)、[0025 本机注解](../migrations/versions/0025_reading_notes.py) 和 [0026 已核分组](../migrations/versions/0026_reading_groups.py)。没有改变原来的索引格式。附加注解默认关闭，示例不需要这类注解。导读按新客户端契约生成类型。
 

@@ -103,6 +103,7 @@ class Settings(BaseSettings):
     reading_revision_links_enabled: bool = False
     reading_study_comparisons_enabled: bool = False
     reading_study_basis_enabled: bool = False
+    reading_matched_differences_enabled: bool = False
     reading_topic_evolution_enabled: bool = False
     reading_source_checks_enabled: bool = False
     reading_section_guides_enabled: bool = False

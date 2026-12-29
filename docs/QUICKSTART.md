@@ -11,7 +11,7 @@
 新工作目录可用下面的命令取回评审分支。若本机已有项目，请保留原工作树、分支、配置、数据库和原文，先确认正在评审的提交。升级前请阅读[迁移和历史兼容范围](ARCHITECTURE.md#本机导读的证据与历史)。
 
 ```powershell
-git clone --single-branch --branch codex/v03-meeting-workspace-20261228 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-research-workspace-20261229 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 ```
 
@@ -47,7 +47,7 @@ uv run --frozen python scripts/check_contracts.py
 uv run --frozen python scripts/smoke_release.py
 ```
 
-脚本使用现有 Dockerfile/Compose、新建临时项目和卷、随机临时凭据及内部网络；验证 PostgreSQL/Redis/Qdrant、迁移、API readiness、静态应用/PDF.js/原创手册和空队列 worker。再复用镜像切到 CPU 会议模式，核对认证、五套示例文件哈希、预览无写入、生成关闭和入库专用队列。它不读取本机 `.env`，不提交摄取或生成任务，不连接模型／提供商；结束后仅清理自身的隔离资源。首次镜像构建或拉取可能需要网络。
+脚本使用现有 Dockerfile/Compose、新建临时项目和卷、随机临时凭据及内部网络；验证 PostgreSQL/Redis/Qdrant、迁移、API readiness、静态应用/PDF.js/原创手册和空队列 worker。再复用镜像切到 CPU 会议模式，核对认证、七套示例文件哈希、预览无写入、生成关闭和入库专用队列。它不读取本机 `.env`，不提交摄取或生成任务，不连接模型／提供商；结束后仅清理自身的隔离资源。首次镜像构建或拉取可能需要网络。
 
 只检查 Compose 语法而不启动服务：
 
@@ -56,6 +56,26 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 ```
 
 `.env.example` 是占位符与安全默认值，不是部署凭据。不要运行会输出完整解析配置的命令分享凭据。
+
+## 在同一议题里追踪会议和实测结果
+
+使用本页的 [Windows CPU 环境](#在-windows-上用-cpu-读自己的文件)。先在新目录安装或备份旧库并[演练升级](ARCHITECTURE.md#升级和回退)。以下命令适用于仓库根目录的 PowerShell 7。先预览依赖，只在首次安装时用第二条。已有对应环境时直接用第三条。若复用可信的模型缓存，为各条命令附加相同的 `-ModelCache` 路径。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -ResearchDesk -Action Plan
+.\scripts\m1.ps1 -ReaderCpu -ResearchDesk -Setup
+# 再次启动
+.\scripts\m1.ps1 -ReaderCpu -ResearchDesk
+```
+
+在[本机首页](http://127.0.0.1:18080/)使用本机生成的 `.env` 里的 `CW_ADMIN_TOKEN` 登录。打开[议题和场测示例](RESEARCH_WORKSPACE.md)，首轮选「一起读四份原稿」。第一次确认后会建库并索引文件。等文件就绪，再按「开始对读」。首页的「比较两份场测表」使用同一个示例库。
+
+```powershell
+.\scripts\m1.ps1 -ReaderCpu -ResearchDesk -Action Status
+.\scripts\m1.ps1 -ReaderCpu -ResearchDesk -Action Stop
+```
+
+这条路径包含 `-TraceContributions`。新功能默认关闭，CPU 版不调用云端回答模型。停用前先结束或取消手头的编辑。改回原有启动组合时保留新程序与数据库。要继续查看议题，请重新开启研究工作台。
 
 ## 从空库试读会议和提案
 

@@ -1,4 +1,4 @@
-.rd-desk dialog.rq {
+:is(.rd-desk, .home-research) dialog.rq {
   position: fixed;
   inset: 0;
   margin: auto;
@@ -311,7 +311,7 @@
   border-left: 1px solid var(--cw-border);
   background: color-mix(in srgb, var(--cw-soft) 55%, var(--rd-paper));
 }
-.rq .rq-bookmark {
+.rq-side .rq-bookmark {
   display: block;
   flex: none;
   font-size: 13px;
@@ -331,7 +331,7 @@
 .rq-bookmark span:first-child svg:last-child {
   margin-left: auto;
 }
-.rq-bookmark span:last-child {
+.rq-side .rq-bookmark span:last-child {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -432,6 +432,32 @@
 }
 .rq-tabs small {
   margin-left: auto;
+}
+.rq-tabs .rq-bookmark {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  color: var(--rd-ink);
+  background: var(--rd-tint);
+  padding: 6px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+@media (max-width: 680px) {
+  .rq-tabs:has(.rq-bookmark) {
+    gap: 9px;
+  }
+  .rq-tabs .rq-bookmark {
+    margin-left: auto;
+    padding: 6px;
+  }
+}
+@media (max-width: 410px) {
+  .rq-tabs .rq-bookmark span {
+    display: none;
+  }
 }
 .rq-main {
   padding: 20px 26px 54px;
@@ -707,7 +733,7 @@
   }
 }
 @media (max-width: 760px) {
-  .rd-desk dialog.rq {
+  :is(.rd-desk, .home-research) dialog.rq {
     width: 100vw;
     height: 100dvh;
     border-radius: 0;

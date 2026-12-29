@@ -19,6 +19,7 @@ from .study_contract import (
     StudyField,
     StudyFrame,
     StudyHeading,
+    StudyMatch,
     StudyPair,
     StudyProof,
     StudyRecord,
@@ -32,7 +33,12 @@ _NON_RATIO = re.compile(r"(?<![A-Za-z])(?:dB[A-Za-z]*|pH|°[CF]|℃|℉|log[0-9]
 
 
 def available(
-    db: Session, bound: tuple[Binding, ...], docs: tuple[Document, ...], *, basis: bool = False
+    db: Session,
+    bound: tuple[Binding, ...],
+    docs: tuple[Document, ...],
+    *,
+    basis: bool = False,
+    aligned: bool = False,
 ) -> list[StudyFrame]:
     result = []
     budget = 240000
@@ -41,6 +47,8 @@ def available(
             preview = table.preview(doc)
             if basis:
                 preview = preview.model_copy(update={"basis": "basis-v2"})
+                if aligned:
+                    preview = preview.model_copy(update={"aligned": "matched-v1"})
             budget -= len(preview.model_dump_json().encode())
             require(budget >= 0, "study_preview_too_large")
             result.append(preview)
@@ -69,6 +77,7 @@ class Record:
     paths: tuple[tuple[str, ...], ...]
     shared: frozenset[int]
     title_path: tuple[str, ...] = ()
+    stub: str | None = None
 
 
 def _read_value(
@@ -123,7 +132,9 @@ def _capture_corners(
     return tuple(corners)
 
 
-def _record(t: Table, s: StudyRecord, d: Document, wanted: dict[tuple[UUID, int], str]) -> Record:
+def _record(
+    t: Table, s: StudyRecord, d: Document, wanted: dict[tuple[UUID, int], str], *, for_match: bool = False
+) -> Record:
     rows, h, p = t.rows, s.headers, s.position
     by_row = s.axis == "row"
     require(
@@ -159,7 +170,116 @@ def _record(t: Table, s: StudyRecord, d: Document, wanted: dict[tuple[UUID, int]
         fields.append(StudyField(position=i, heading=name, value=data))
         paths.append(path)
     require(any(f.value.labels for f in fields), "study_record_empty")
-    return Record(title, tuple(fields), tuple(paths), frozenset(shared), title_path)
+    stub = _flat_stub(t, s, d, counts) if for_match else None
+    return Record(title, tuple(fields), tuple(paths), frozenset(shared), title_path, stub)
+
+
+# This is deliberately a small set of single, printed units, not a parser
+# for arbitrary expressions. No implicit scales, unit conversion or ranking.
+_SYMBOL = (
+    r"%|ns|µs|μs|us|ms|s|mm|cm|km|m|mW|kW|W|kJ|J|kPa|MPa|Pa|"
+    r"(?:[kMG]?Hz|[kMG]?(?:bit/s|bps))"
+)
+_UNIT = re.compile(rf"^([^\n\r()\[\]（）%％]{{1,80}}?)(?:\(({_SYMBOL})\)|（({_SYMBOL})）|\[({_SYMBOL})\])$")
+_SCALE = re.compile(
+    rf"[/\\×^%％‰]|(?<![a-zA-Z])(?:{_SYMBOL}|min|dBm?|million|thousands?)(?![a-zA-Z])"
+    r"|倍|万|千|毫秒|微秒|百分|[0-9]+\s*[eE][+-]?[0-9]"
+)
+
+
+def _flat_stub(t: Table, s: StudyRecord, d: Document, counts: Counter[Cell]) -> str | None:
+    """A conservative common frame for new offers; leave old pairings intact."""
+    if s.headers != 1 or any(n != 1 or c.span != 1 or c.held for c, n in counts.items()):
+        return None
+    rows = t.rows
+    titles = rows[0] if s.axis == "col" else tuple(row[0] for row in rows)
+    if any(len(cell.blocks) != 1 for cell in titles):
+        return None
+    names = [d.units[c.blocks[0]].text.strip() for c in titles]
+    key, title = names[0], names[s.position - 1]
+    if not key or not title or len(key) > 100 or len(title) > 100 or names.count(title) != 1:
+        return None
+    if any(_SCALE.search(v) or _NON_RATIO.search(v) or _BRACKET.search(v) or "\n" in v for v in (key, title)):
+        return None
+    if any(_SCALE.search(d.units[i].text) or _NON_RATIO.search(d.units[i].text) for i in t.leading):
+        return None
+    return key
+
+
+def _matched_unit(a: StudyField, b: StudyField) -> str | None:
+    """Called only on full, unique heading paths from _pairs."""
+    if min(a.position, b.position) <= 1:
+        return None
+    if any(len(v.labels) != 1 or v.gap for v in (a.heading, a.value, b.heading, b.value)):
+        return None
+    label = _UNIT.fullmatch(a.heading.text)
+    if not label or not label[1].strip() or _SCALE.search(label[1]) or _NON_RATIO.search(label[1]):
+        return None
+    # A percent sign in both the value and the header is not interpreted.
+    for field in (a, b):
+        number = _NUMBER.fullmatch(field.value.text)
+        if not number or number[2]:
+            return None
+    return label[2] or label[3] or label[4]
+
+
+def _offers(pairs: tuple[StudyPair, ...], left: Record, right: Record) -> dict[int, StudyMatch]:
+    if not left.stub or left.stub != right.stub:
+        return {}
+    offers = {}
+    for row in pairs:
+        a, b = row.subject, row.baseline
+        if not a or not b or not (unit := _matched_unit(a, b)):
+            continue
+        offers[a.position] = StudyMatch(
+            subject_position=a.position,
+            baseline_position=b.position,
+            heading=a.heading.text,
+            unit=unit,
+            subject_value=a.value.text,
+            baseline_value=b.value.text,
+        )
+    return offers
+
+
+def _apply_matches(
+    pairs: tuple[StudyPair, ...], left: Record, right: Record, choice: StudyChoice
+) -> tuple[StudyPair, ...]:
+    offers = _offers(pairs, left, right)
+    require(set(choice.measures) <= offers.keys(), "study_matches_changed")
+    result = []
+    for row in pairs:
+        a, b = row.subject, row.baseline
+        if a and b and a.position in choice.measures:
+            unit = offers[a.position].unit
+            diff = _delta(a, b, False)["change"]
+            if unit != "%":
+                diff += " " + unit
+            row = row.model_copy(update={"change": diff})
+        result.append(row)
+    return tuple(result)
+
+
+def matches(
+    docs: tuple[Document, ...], tables: dict[tuple[UUID, int], Table], choice: StudyChoice
+) -> list[StudyMatch]:
+    """Read-only preview. Rebind, select and verify independently on submission."""
+    require(choice.can_align() and not choice.measures, "study_alignment_unconfirmed")
+    sources = {d.source.version_id: d for d in docs}
+    wanted: dict[tuple[UUID, int], str] = {}
+    left, right = (
+        _record(tables[s.version_id, s.table], s, sources[s.version_id], wanted, for_match=True)
+        for s in (choice.subject, choice.baseline)
+    )
+    _within_limit(wanted, sources)
+    return list(_offers(_pairs(left, right, choice), left, right).values())
+
+
+def _within_limit(wanted: dict[tuple[UUID, int], str], sources: dict[UUID, Document]) -> None:
+    require(
+        len(wanted) <= 384 and sum(len(sources[v].units[p].text) for v, p in wanted) <= 40000,
+        "study_record_too_large",
+    )
 
 
 def _delta(a: StudyField, b: StudyField, relative: bool) -> dict[str, str]:
@@ -283,7 +403,7 @@ def _pairs(
         complete = bool(path and not a.value.gap and not b.value.gap)
         same = a.value.text == b.value.text
         row = StudyPair(subject=a, baseline=b, match=("same" if same else "different") if complete else "gap")
-        if a.position in choice.measures:
+        if a.position in choice.measures and not choice.aligned:
             if (
                 not complete
                 or a.position in left.shared
@@ -327,6 +447,8 @@ def _pairs(
         and any(p.baseline and p.baseline.heading.labels for p in pairs),
         "study_field_missing",
     )
+    if choice.aligned:
+        return _apply_matches(tuple(pairs), left, right, choice)
     return tuple(pairs)
 
 
@@ -367,13 +489,25 @@ def _summary(proof: StudyProof, choice: StudyChoice) -> str:
             name = row.subject.heading.text
             if len(name) <= 100:
                 pct = f"（相对参照 {row.percent}）" if row.percent else ""
-                if choice.basis and choice.basis.method == "basis-v2" and choice.subject.axis == "col":
+                if choice.aligned and row.baseline:
+                    details.append(
+                        f"{name} 为 {row.subject.value.text} 减 {row.baseline.value.text}，差值 {row.change}"
+                    )
+                elif choice.basis and choice.basis.method == "basis-v2" and choice.subject.axis == "col":
                     details.append(f"第 {row.subject.position} 行（{name}）的差值为 {row.change}{pct}")
                 else:
                     details.append(f"{name} {row.change}{pct}")
             if row.change[0] in ("+", "-"):
                 directions.add(row.change[0])
     changes = basis
+    if choice.aligned and choice.basis:
+        conditions = set(choice.basis.conditions)
+        for pair in pairs:
+            a, b = pair.subject, pair.baseline
+            if a and b and a.position in conditions and pair.match == "different":
+                parts = (a.heading.text, a.value.text, b.value.text)
+                if all(len(v) <= 40 and not set("「」\n\r").intersection(v) for v in parts):
+                    changes += f"「{parts[0]}」在关注项为「{parts[1]}」，参照项为「{parts[2]}」。"
     if sentence := _one_row(proof, choice):
         changes += sentence
     elif details:
@@ -409,7 +543,9 @@ def compare(
     require(tuple(sources) == request.version_ids)
     wanted: dict[tuple[UUID, int], str] = {}
     a, b = (
-        _record(tables[s.version_id, s.table], s, sources[s.version_id], wanted)
+        _record(
+            tables[s.version_id, s.table], s, sources[s.version_id], wanted, for_match=bool(choice.aligned)
+        )
         for s in (choice.subject, choice.baseline)
     )
     above = []
@@ -426,13 +562,12 @@ def compare(
                 )
                 above.append(StudyHeading(version_id=version, table=n, lines=lines))
     corners = _capture_corners(choice, sources, tables, wanted)
-    require(
-        len(wanted) <= 384 and sum(len(sources[v].units[p].text) for v, p in wanted) <= 40000,
-        "study_record_too_large",
-    )
+    _within_limit(wanted, sources)
     rows = _pairs(a, b, choice, publishing=publishing)
     proof = StudyProof(
-        method="word-records-v2" if choice.basis else "word-records-v1",
+        method="word-records-v3"
+        if choice.aligned
+        else ("word-records-v2" if choice.basis else "word-records-v1"),
         subject=a.title,
         baseline=b.title,
         rows=rows,

@@ -249,7 +249,10 @@ export function StudyTable({
           {outcomes.length > 0 && (
             <tbody>
               {!!conditions.length &&
-                heading("表内差值 · 关注减参照", outcomes.length)}
+                heading(
+                  cross ? "跨表差值 · 关注减参照" : "表内差值 · 关注减参照",
+                  outcomes.length,
+                )}
               {outcomes.map(item)}
             </tbody>
           )}

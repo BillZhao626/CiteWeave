@@ -23,6 +23,7 @@ from .research_contract import (
     Seek,
     SpanChoice,
     SuggestedExcerpt,
+    WindowSpan,
 )
 from .research_evidence import selection_hash
 from .sources import Document, references, require
@@ -197,6 +198,10 @@ def restore(db: Session, reading: Reading, doc: Document, span: SpanChoice) -> R
         doc.source.version_id == span.version_id and span.version_id in reading.effective_ids,
         "research_scope_changed",
     )
+    if isinstance(span, WindowSpan):
+        from .research_windows import reconstruct
+
+        return _material(db, reading, doc, reconstruct(doc, span))
     for piece in runs(doc, readable_rows(doc)):
         if piece.rows[0].start == span.first and piece.rows[-1].at[-1] == span.last:
             return _material(db, reading, doc, piece)

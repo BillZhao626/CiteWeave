@@ -20,6 +20,7 @@ function result() {
   const record = { axis: "row", version_id: "one", table: 2, headers: 2 };
   return {
     reading: {
+      id: "63fc0c25-e3a2-4388-8c7b-e7b434aca764",
       focus: { target: "table", purpose: "compare", origin: "explicit" },
       request: {
         version_ids: ["one"],
@@ -252,4 +253,59 @@ it("links the source of the first heading without letting a different table expl
   p.corners = [corner];
   c.basis.method = "basis-v1";
   expect(() => checkStudy(data)).toThrow("reading_identity_invalid");
+});
+
+it("reconciles cross-table differences with exact source values even near decimal limits", () => {
+  const x = result();
+  const r = x.reading;
+  const v = r.study_proof!;
+  const c = r.request.study!;
+  c.aligned = "matched-v1";
+  c.subject.headers = c.baseline.headers = 1;
+  c.baseline.table = 3;
+  c.relative = false;
+  c.basis = { method: "basis-v2", conditions: [] };
+  v.method = "word-records-v3";
+  const z = v.rows[0];
+  const lab = (i: number, text: string) => {
+    x.excerpts[i - 1].text = text;
+    return { text, labels: ["E" + i] };
+  };
+  z.subject!.heading = lab(3, "Latency (ms)");
+  z.baseline!.heading = lab(4, "Latency (ms)");
+  z.baseline!.position = 2;
+  z.subject!.value = lab(5, "999999999999.000000001");
+  z.baseline!.value = lab(6, "999999999999");
+  z.change = "+0.000000001 ms";
+  z.percent = null;
+  expect(() => checkStudy(x)).not.toThrow();
+  const wire = studyIdentity(r.request);
+  c.aligned = null;
+  expect(studyIdentity(r.request)).not.toEqual(wire);
+  expect(() => checkStudy(x)).toThrow("reading_identity_invalid");
+  c.aligned = "matched-v1";
+  for (const value of [
+    "+0.000000001",
+    "+0.000000001 s",
+    "0 ms",
+    "-0.000000001 ms",
+    null,
+  ]) {
+    z.change = value;
+    expect(() => checkStudy(x)).toThrow("reading_identity_invalid");
+  }
+  z.subject!.heading = lab(3, "Ratio (%)");
+  z.baseline!.heading = lab(4, "Ratio (%)");
+  z.subject!.value = lab(5, "1.00");
+  z.baseline!.value = lab(6, "2");
+  z.change = "-1 个百分点";
+  expect(() => checkStudy(x)).not.toThrow();
+  z.change = "-1%";
+  expect(() => checkStudy(x)).toThrow("reading_identity_invalid");
+  z.change = "-1 个百分点";
+  c.relative = true;
+  expect(() => checkStudy(x)).toThrow("reading_identity_invalid");
+  c.relative = false;
+  v.method = "word-records-v2";
+  expect(() => checkStudy(x)).toThrow("reading_identity_invalid");
 });

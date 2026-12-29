@@ -188,12 +188,25 @@ class UpdateTopic(Fixed):
     ) = Field(discriminator="kind")
 
 
+class QuestionWindow(Fixed):
+    """Original paragraph starts, in the order used to form a reading window."""
+
+    layout: Literal["research-question-v1"]
+    starts: tuple[Annotated[int, Field(ge=0, strict=True)], ...] = Field(min_length=1, max_length=2)
+
+
+class WindowSpan(SpanChoice):
+    """Persisted pins only. Public input never accepts a window or rank."""
+
+    window: QuestionWindow
+
+
 class Pin(Origin):
     id: UUID
     reading_hash: Hash
     evidence_hash: Hash
     roles: tuple[ChosenRow, ...] = ()
-    span: SpanChoice | None = Field(default=None, exclude_if=lambda x: x is None)
+    span: SpanChoice | WindowSpan | None = Field(default=None, exclude_if=lambda x: x is None)
     table: TableChoice | None = Field(default=None, exclude_if=lambda x: x is None)
 
     @model_validator(mode="after")

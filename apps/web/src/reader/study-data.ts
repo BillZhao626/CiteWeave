@@ -21,12 +21,48 @@ export function studyIdentity(r: ReadRequest) {
         c.relative ?? false,
         c.context ?? null,
         ...(c.basis ? [c.basis.method, c.basis.conditions] : []),
+        ...(c.aligned ? [c.aligned] : []),
       ])
     : "";
 }
 
 function invalid(): never {
   throw new Error("reading_identity_invalid");
+}
+
+// Match the returned signed difference without binary floating-point rounding.
+// The server owns physical alignment, scale eligibility and all calculations.
+function confirmedChange(
+  a: string,
+  b: string,
+  heading: string,
+  change: string,
+) {
+  const unit =
+    /^(?:[^()[\]（）%％\n\r]+)(?:\(([^()]+)\)|（([^（）]+)）|\[([^\]]+)\])$/u.exec(
+      heading,
+    );
+  if (!unit) invalid();
+  const suffix = unit[1] || unit[2] || unit[3];
+  const scale = 1_000_000_000n;
+  const fixed = (n: string) => {
+    if (!/^[+-]?[0-9]{1,12}(?:\.[0-9]{1,9})?$/.test(n)) invalid();
+    const [whole, part = ""] = n.replace(/^[+-]/, "").split(".");
+    return (
+      (BigInt(whole) * scale + BigInt(part.padEnd(9, "0"))) *
+      (n.startsWith("-") ? -1n : 1n)
+    );
+  };
+  const d = fixed(a) - fixed(b);
+  const magnitude = (d < 0n ? -d : d).toString().padStart(10, "0");
+  const decimal = magnitude.slice(-9).replace(/0+$/, "");
+  const expected =
+    (d === 0n ? "" : d < 0n ? "-" : "+") +
+    magnitude.slice(0, -9) +
+    (decimal ? "." + decimal : "") +
+    " " +
+    (suffix === "%" ? "个百分点" : suffix);
+  if (change !== expected) invalid();
 }
 
 // Match both sides and all literal spans before painting. The native layout
@@ -39,7 +75,12 @@ export function checkStudy(result: Result) {
   if (
     !choice ||
     !proof ||
-    proof.method !== (choice.basis ? "word-records-v2" : "word-records-v1") ||
+    proof.method !==
+      (choice.aligned
+        ? "word-records-v3"
+        : choice.basis
+          ? "word-records-v2"
+          : "word-records-v1") ||
     (choice.basis &&
       (!["basis-v1", "basis-v2"].includes(choice.basis.method) ||
         !Array.isArray(choice.basis.conditions) ||
@@ -78,7 +119,20 @@ export function checkStudy(result: Result) {
   if (
     versions.size !== r.request.version_ids.length ||
     r.request.version_ids.some((v) => !versions.has(v)) ||
-    (!same && choice.measures.length) ||
+    (!same && choice.measures.length && !choice.aligned) ||
+    (choice.aligned != null &&
+      (choice.aligned !== "matched-v1" ||
+        same ||
+        choice.basis?.method !== "basis-v2" ||
+        choice.relative ||
+        !choice.measures.length ||
+        choice.measures.length > 8 ||
+        choice.measures.some(
+          (v, i, ns) => !Number.isInteger(v) || v <= (ns[i - 1] ?? 1),
+        ) ||
+        choice.subject.headers !== 1 ||
+        choice.baseline.headers !== 1 ||
+        choice.subject.axis !== choice.baseline.axis)) ||
     (same &&
       (choice.subject.position === choice.baseline.position ||
         choice.subject.headers !== choice.baseline.headers ||
@@ -133,6 +187,7 @@ export function checkStudy(result: Result) {
     if (!a || !b) {
       if (
         same ||
+        (choice.aligned && a && choice.measures.includes(a.position)) ||
         row.match !== "unpaired" ||
         row.change ||
         row.percent ||
@@ -140,6 +195,25 @@ export function checkStudy(result: Result) {
       )
         invalid();
       continue;
+    }
+    if (choice.aligned && choice.measures.includes(a.position)) {
+      if (
+        !row.change ||
+        row.percent ||
+        row.reason ||
+        b.position <= 1 ||
+        [a.value, b.value, a.heading, b.heading].some(
+          (v) => v.gap || v.labels.length !== 1,
+        ) ||
+        proof.rows.some(
+          (p) =>
+            p !== row &&
+            (p.subject?.heading.text === a.heading.text ||
+              p.baseline?.heading.text === a.heading.text),
+        )
+      )
+        invalid();
+      confirmedChange(a.value.text, b.value.text, a.heading.text, row.change);
     }
     const expected =
       a.heading.gap || a.value.gap || b.value.gap

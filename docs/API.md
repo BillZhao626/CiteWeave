@@ -6,6 +6,13 @@ FastAPI/Pydantic 定义请求、响应及错误，[生成 OpenAPI](../contracts/
 
 ## 本机导读
 
+研究工作台用下列路径保存读者的研究记录和预览两张表。见[试读](RESEARCH_WORKSPACE.md)和[数据边界](adr/0395-investigation-workspace.md)。
+
+- `GET /v1/reading-examples?collection=briefing` 与 `?collection=field` 分别预览四份原稿和两份场测记录。
+- 在 `/v1/knowledge-bases/{kb_id}/readings` 下，`GET /{turn_id}/research` 及 `GET /{turn_id}/research/tables` 列出该轮可选材料或可核对表格。`POST /{turn_id}/research/excerpts` 在该轮来源内查找原文。
+- 同前缀的 `POST /study-matches` 仅接受两侧记录定位 `subject`、`baseline`。结果包含候选表头、两侧位置和原值。响应禁缓存，不生成新导读。选择计算时用 `StudyChoice` 的 `aligned=matched-v1` 和关注侧字段位置，不回传候选值。提交导读时重新鉴权并从表格计算。
+- `GET /v1/research-topics` 返回当前工作区议题列表。对 `/v1/research-topics/{topic_id}` 用 GET 读取，用 PUT 提交 `UpdateTopic`。新建时议题 ID 等于操作 ID。改动带上预期修订。相同操作的完全重试返回当前状态，遇到冲突先重读再决定。原文通过 `GET /v1/research-topics/{topic_id}/sources/{pin_id}/{label}` 并带上 `revision_id` 核对。
+
 登录后的 `GET /v1/runtime-capabilities` 通过 `reader_only` 表明当前是否为 CPU 导读模式，默认值为 `false`。启用时会话生成与 Agent 状态为 `UNAVAILABLE`。导读与原文核对仍可用。禁止执行的生成、Agent 和新建评测请求会返回 503 和不可重试的原因。请确认运行模式，避免盲目重发。
 
 登录后可用 `GET /v1/reading-examples` 预览两份原创纪要。可选 `?collection=project` 返回两份报告和两份提案，`?collection=forum` 返回三份署名提案。`?collection=reports` 和 `?collection=positions` 分别返回风港无线的两份报告、两份提案。只预览不会创建资料库或示例文档。`reading_headers` 表示当前是否可从原件开头核对分组。示例归类与普通文件走同一流程。

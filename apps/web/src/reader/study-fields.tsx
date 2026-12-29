@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Columns2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { api, unwrap } from "../api";
 import type { components } from "../generated/api";
 import { preview } from "./preview";
@@ -15,6 +15,7 @@ export type StudyOption = {
   kb: string;
   files: File[];
   current?: Study;
+  button?: RefObject<HTMLButtonElement | null>;
   previous?: Study | null;
   choose: (choice?: Study) => void;
 };
@@ -78,7 +79,10 @@ function Settings({
     () => previous?.baseline ?? initial(available(files.at(-1)!.id)[0]),
   );
   const [two, split] = useState(!single || a.table !== b.table);
-  const [out, pick] = useState<number[]>(previous?.measures ?? []);
+  // Reopening an answer may restore its places, never approval to subtract.
+  const [out, pick] = useState<number[]>(
+    previous?.aligned && !option.current ? [] : (previous?.measures ?? []),
+  );
   const [relative, setRelative] = useState(!!previous?.relative);
   const basis =
     frames.length > 0 && frames.every((f) => f.basis === frames[0].basis)
@@ -228,6 +232,37 @@ function Settings({
     a.position > 0 &&
     b.position > 0 &&
     (!same || (!two && a.position !== b.position));
+  const allowed =
+    !same &&
+    basis === "basis-v2" &&
+    left.aligned === "matched-v1" &&
+    frame(b).aligned === "matched-v1";
+  const flat =
+    allowed &&
+    complete &&
+    a.axis === b.axis &&
+    a.headers === 1 &&
+    b.headers === 1;
+  const offers = useQuery({
+    queryKey: ["reading-matches", option.kb, a, b],
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await preview(signal, () =>
+          api.POST("/v1/knowledge-bases/{kb_id}/readings/study-matches", {
+            params: { path: { kb_id: option.kb } },
+            body: { subject: a, baseline: b },
+          }),
+        ),
+      ),
+    enabled: flat,
+    retry: false,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
+  });
+  const matched =
+    flat && offers.isSuccess && !offers.isFetching ? offers.data : [];
+  const unconfirmed =
+    !same && out.some((n) => !matched.some((m) => m.subject_position === n));
   const fields =
     a.axis === "row"
       ? left.preview[0].map(
@@ -332,6 +367,72 @@ function Settings({
           </div>
         </fieldset>
       )}
+      {allowed && complete && (
+        <fieldset className="st-measures st-paired">
+          <legend>
+            计算跨表差值 <small>可选 · 关注减参照</small>
+          </legend>
+          {!flat ? (
+            <p>仅支持同方向、单行表头。仍可核对原文。</p>
+          ) : offers.isError ? (
+            <p role="alert">配对未能核实。可只核对原文，或重新选择记录。</p>
+          ) : offers.isPending || offers.isFetching ? (
+            <p role="status">正在逐项核对两张表的字段和单位…</p>
+          ) : matched.length ? (
+            <>
+              <p>
+                仅列出两表中各出现一次、标注单位相同的可计算项。核实前提后勾选，差值不能说明哪种方案更好。
+              </p>
+              <div>
+                {matched.map((m) => {
+                  const i = m.subject_position;
+                  return (
+                    <label key={i}>
+                      <input
+                        type="checkbox"
+                        value={i}
+                        checked={out.includes(i)}
+                        disabled={
+                          conditions.includes(i) ||
+                          (out.length >= 8 && !out.includes(i))
+                        }
+                        onChange={(e) =>
+                          pick(
+                            e.target.checked
+                              ? [...out, i]
+                              : out.filter((n) => n !== i),
+                          )
+                        }
+                      />
+                      <span>
+                        {m.heading}{" "}
+                        <small>
+                          #{i} 对 #{m.baseline_position}
+                        </small>
+                      </span>
+                      <b>
+                        {m.subject_value} <span>−</span> {m.baseline_value}
+                      </b>
+                    </label>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p>
+              未找到可安全相减的单值。可对照原文，检查字段是否唯一、表头单位是否一致。
+            </p>
+          )}
+        </fieldset>
+      )}
+      {unconfirmed && !(flat && offers.isFetching) && (
+        <p role="alert">
+          上次勾选的计算项无法核实。
+          <button type="button" onClick={() => pick([])}>
+            取消计算，保留前提
+          </button>
+        </p>
+      )}
       {same && complete && (
         <fieldset className="st-measures">
           <legend>
@@ -377,13 +478,16 @@ function Settings({
         <span>核对上方预览和表头。只对本轮生效。</span>
         <button
           type="button"
-          disabled={!complete}
+          disabled={!complete || unconfirmed}
           onClick={() => {
             option.choose({
               subject: a,
               baseline: b,
               measures: [...out].sort((x, y) => x - y),
               relative,
+              ...(!same && out.length
+                ? { aligned: "matched-v1" as const }
+                : {}),
               ...(basis
                 ? {
                     basis: {
@@ -493,6 +597,7 @@ export function StudyPicker({
     <>
       <button
         className="st-switch"
+        ref={option.button}
         type="button"
         aria-pressed={!!option.current}
         disabled={blocked}

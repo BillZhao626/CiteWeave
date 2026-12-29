@@ -37,9 +37,31 @@ class StudyBasis(_Fixed):
         return self
 
 
-class StudyChoice(_Fixed):
+class StudyRecords(_Fixed):
     subject: StudyRecord
     baseline: StudyRecord
+
+    def same_grid(self) -> bool:
+        a, b = self.subject, self.baseline
+        return (a.version_id, a.table) == (b.version_id, b.table)
+
+    def can_align(self) -> bool:
+        a, b = self.subject, self.baseline
+        return not self.same_grid() and a.axis == b.axis and a.headers == b.headers == 1
+
+
+class StudyMatch(_Fixed):
+    """An offer for review, never accepted back as input."""
+
+    subject_position: int
+    baseline_position: int
+    heading: str
+    unit: str
+    subject_value: str
+    baseline_value: str
+
+
+class StudyChoice(StudyRecords):
     # Physical rows or logical columns on the subject side, not row-label matches.
     measures: tuple[StrictInt, ...] = Field(default=(), max_length=8)
     relative: bool = Field(default=False, strict=True)
@@ -47,9 +69,7 @@ class StudyChoice(_Fixed):
 
     basis: StudyBasis | None = Field(default=None, exclude_if=lambda v: v is None)
 
-    def same_grid(self) -> bool:
-        a, b = self.subject, self.baseline
-        return (a.version_id, a.table) == (b.version_id, b.table)
+    aligned: Literal["matched-v1"] | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def scope(self):
@@ -60,7 +80,17 @@ class StudyChoice(_Fixed):
             raise ValueError("study_condition_is_measure")
         if len(set(self.measures)) != len(self.measures) or any(not 1 <= i <= 128 for i in self.measures):
             raise ValueError("study_repeated_measure")
-        if (self.measures and not self.same_grid()) or (self.relative and not self.measures):
+        if self.aligned:
+            if (
+                not self.can_align()
+                or not self.basis
+                or self.basis.method != "basis-v2"
+                or self.relative
+                or not self.measures
+                or tuple(sorted(self.measures)) != self.measures
+            ):
+                raise ValueError("study_alignment_unconfirmed")
+        elif (self.measures and not self.same_grid()) or (self.relative and not self.measures):
             raise ValueError("study_unconfirmed_arithmetic")
         return self
 
@@ -69,6 +99,7 @@ class StudyFrame(_Fixed):
     version_id: UUID
     table: int
     basis: Literal["basis-v1", "basis-v2"] | None = Field(default=None, exclude_if=lambda v: v is None)
+    aligned: Literal["matched-v1"] | None = Field(default=None, exclude_if=lambda v: v is None)
     height: int
     width: int
     # A bounded literal preview. Omitted cells never become selectable values.
@@ -116,7 +147,7 @@ class StudyCorner(_Fixed):
 class StudyProof(_Fixed):
     corners: tuple[StudyCorner, ...] = Field(default_factory=tuple, max_length=2, exclude_if=lambda x: not x)
     above: tuple[StudyHeading, ...] = Field(default_factory=tuple, max_length=2, exclude_if=lambda x: not x)
-    method: Literal["word-records-v1", "word-records-v2"] = "word-records-v1"
+    method: Literal["word-records-v1", "word-records-v2", "word-records-v3"] = "word-records-v1"
     subject: StudyValue
     baseline: StudyValue
     rows: tuple[StudyPair, ...] = Field(min_length=1, max_length=128)

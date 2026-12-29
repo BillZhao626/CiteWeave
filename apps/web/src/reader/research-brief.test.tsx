@@ -151,3 +151,117 @@ it("reopens a table with a separate paragraph and routes to its own original", (
   fireEvent.click(screen.getByText("1.0 V"));
   expect(a.focus).toHaveBeenLastCalledWith({ pin_id: "d", label: "T4" });
 });
+
+const originD = { pin_id: "d", slot: "shared" };
+const condition = { pin_id: "none", slot: "shared" };
+function associated(): Topic {
+  const data = topic();
+  const ref = data.findings!.find((x) => x.origin.pin_id === originD.pin_id)!;
+  ref.relates = [condition];
+  return data;
+}
+it("follows an explicit link to its original even if the other interpretation is held", () => {
+  const actions = show(associated());
+  expect(screen.getByText(/涉及 2 个原文版本/)).toBeTruthy();
+  const pick = screen.getByRole("button", { name: /^对照依据 .*none\.docx/ });
+  fireEvent.click(pick);
+  expect(pick.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByText("Maybe")).toBeNull();
+  expect(screen.getByText(/关联处的个人判断暂未列入/)).toBeTruthy();
+  for (const pin_id of ["none", "d"]) {
+    fireEvent.click(screen.getByText("only version-" + pin_id));
+    expect(actions.focus).toHaveBeenLastCalledWith({ pin_id, label: "X1" });
+  }
+  expect(actions.mark).not.toHaveBeenCalled();
+  fireEvent.click(pick);
+  expect(screen.queryByText("only version-none")).toBeNull();
+});
+it("moves focus inside the chosen passage without following the same label on the other side", () => {
+  const data = associated();
+  for (const id of ["none", "d"]) {
+    const m = data.entries.find((e) => e.id === id)!.material;
+    m.originals.push({
+      ...m.originals[0],
+      text: "second " + id,
+      ref: {
+        ...m.originals[0].ref,
+        block_id: "next",
+        label: "X2",
+        ordinal: 2,
+        location: "2",
+      },
+    });
+    m.groups[0].labels.push("X2");
+  }
+  const actions = show(data);
+  fireEvent.click(
+    screen.getByRole("button", { name: /^对照依据 .*none\.docx/ }),
+  );
+  const jump = screen.getByLabelText("关联原文内跳至段落");
+  fireEvent.change(jump, { target: { value: "X2" } });
+  const sentence = screen.getByText("second none").closest("button")!;
+  expect(document.activeElement).toBe(sentence);
+  expect(actions.focus).not.toHaveBeenCalled();
+  fireEvent.click(sentence);
+  expect(actions.focus).toHaveBeenCalledExactlyOnceWith({
+    pin_id: "none",
+    label: "X2",
+  });
+  expect(actions.examine).not.toHaveBeenCalled();
+  expect(actions.mark).not.toHaveBeenCalled();
+});
+it("does not walk backwards, invent transitive support, or count another slot twice", () => {
+  const data = associated();
+  const m = data.entries.find((e) => e.id === "d")!.material;
+  m.groups.push({ ...m.groups[0], key: "second" });
+  const d = data.findings!.find((x) => x.origin.pin_id === originD.pin_id)!;
+  d.relates.push({ pin_id: "d", slot: "second" });
+  const linked = data.findings!.find(
+    (x) => x.origin.pin_id === condition.pin_id,
+  )!;
+  linked.relates = [a];
+  const rev = data.findings!.find((x) => x.origin.pin_id === "a")!;
+  rev.relates.push(originD);
+  show(data);
+  expect(screen.getByText(/涉及 2 个原文版本/)).toBeTruthy();
+  const links = screen
+    .getByRole("group", { name: "和我关联的原文对照" })
+    .querySelectorAll("button");
+  expect(links).toHaveLength(2);
+  expect(links[0].textContent).toContain("none.docx");
+  expect(links[1].textContent).toContain("d.docx");
+  fireEvent.click(links[0]);
+  expect(screen.queryByText("only version-a")).toBeNull();
+  fireEvent.click(links[1]);
+  expect(screen.queryByText("only version-none")).toBeNull();
+  expect(screen.getAllByText("only version-d")).toHaveLength(2);
+});
+it.each([
+  { label: "missing", items: [{ ...condition, slot: "unknown" }] },
+  { label: "self", items: [originD] },
+  { label: "repeated", items: [condition, condition] },
+])(
+  "withholds a broken $label relation rather than silently omitting it",
+  ({ items }) => {
+    const data = associated();
+    data.findings!.find((x) => x.origin.pin_id === "d")!.relates = items;
+    show(data);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("Decision pending")).toBeNull();
+  },
+);
+it("withholds a claim on a changed linked version even when the primary is unchanged", () => {
+  const data = associated();
+  const other = data.entries.find((e) => e.id === "none")!;
+  other.updates = [
+    { version_id: "version-none", latest_sequence: 2, sequence: 1 },
+  ];
+  for (const item of data.brief!.items) {
+    if (item.origin.pin_id === "none") item.hold = "version";
+    if (item.origin.pin_id === "d") item.hold = "related";
+  }
+  show(data);
+  expect(screen.queryByText("Decision pending")).toBeNull();
+  expect(screen.queryByText(/涉及 [12] 个原文版本/)).toBeNull();
+  expect(screen.getAllByText(/关联原文有新版/).length).toBeGreaterThan(0);
+});

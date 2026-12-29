@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowUpRight,
   BookOpen,
@@ -6,6 +6,7 @@ import {
   Check,
   ChevronRight,
   History,
+  Columns2,
   RefreshCw,
   ScrollText,
 } from "lucide-react";
@@ -16,10 +17,16 @@ import {
   shortName,
   sourceRows,
   stamp,
+  visible,
   type Anchor,
   type EventLine,
 } from "./evolution-data";
-import { readingRows, type Location, type Topic } from "./research-data";
+import {
+  readingRows,
+  researchNames,
+  type Location,
+  type Topic,
+} from "./research-data";
 import { SourceFrame } from "./source-tables";
 import { Passage, Words } from "./research-words";
 import "./research-brief.css";
@@ -40,7 +47,10 @@ const hold = {
   unchecked: "尚未核对",
 };
 
-function prepare(topic: Topic, brief: Data): Row[] | undefined {
+// Unlike the evolution timeline, this view follows only direct links the
+// reader saved on this finding. A reverse link is not evidence for its target.
+type Reviewed = Row & { relatedSources: Row[] };
+function prepare(topic: Topic, brief: Data): Reviewed[] | undefined {
   const states = new Map(brief.items.map((x) => [keyOf(x.origin), x]));
   const rows = ordered(topic);
   if (
@@ -49,7 +59,7 @@ function prepare(topic: Topic, brief: Data): Row[] | undefined {
     rows.filter((x) => x.note).length !== states.size
   )
     return;
-  const result: Row[] = [];
+  const lookup = new Map<string, Row>();
   for (const item of rows) {
     const status = states.get(keyOf(item.origin));
     const expected = item.newer
@@ -69,10 +79,23 @@ function prepare(topic: Topic, brief: Data): Row[] | undefined {
       quotes.some((q) => q.ref.version_id !== item.group.source.version_id)
     )
       return;
-    result.push({ ...item, status, number: result.length + 1 });
+    const key = keyOf(item.origin);
+    if (lookup.has(key)) return;
+    lookup.set(key, { ...item, status, number: lookup.size + 1 });
     states.delete(keyOf(item.origin));
   }
-  return states.size ? undefined : result;
+  if (states.size) return;
+  const result: Reviewed[] = [];
+  for (const row of lookup.values()) {
+    const direct = new Set<Row>();
+    for (const link of row.note?.relates ?? []) {
+      const other = lookup.get(keyOf(link));
+      if (!other || other === row || direct.has(other)) return;
+      direct.add(other);
+    }
+    result.push({ ...row, relatedSources: [...direct] });
+  }
+  return result;
 }
 
 type Actions = {
@@ -80,23 +103,164 @@ type Actions = {
   examine: (x: Anchor) => void;
   busy: boolean;
 };
-function Sources({ row, focus, examine, busy }: Actions & { row: Row }) {
-  const [open, setOpen] = useState(false);
-  const material = sourceRows(row);
-  const rows = readingRows(material, row.group.role === "passage");
+function Originals({
+  row,
+  focus,
+  examine,
+  busy,
+  paired,
+}: Actions & { row: Row; paired?: boolean }) {
+  const rows = readingRows(sourceRows(row), row.group.role === "passage");
   const discussion = row.group.source_table?.discussion;
   const file = row.group.source;
   const see = (label: string) => {
     if (!busy) focus({ pin_id: row.entry.id, label });
   };
   return (
+    <div className="rb-words">
+      <div>
+        <span>
+          {paired ? "依据 " + row.number : "文档原文"} ·{" "}
+          {file.source_sha256.slice(0, 8)}
+        </span>
+        <button disabled={busy} onClick={() => examine(row.origin)}>
+          {paired ? "到议题演进" : "查看完整依据"} <ArrowUpRight size={13} />
+        </button>
+      </div>
+      {discussion ? (
+        <SourceFrame
+          group={row.group}
+          material={row.entry.material}
+          open={busy ? undefined : see}
+        />
+      ) : (
+        rows.map((parts) => {
+          const q = parts[0],
+            id = q.ref.label;
+          return parts.length > 1 ? (
+            <Passage pieces={parts} key={id} open={see} />
+          ) : (
+            <button
+              type="button"
+              className="rb-line"
+              key={id}
+              data-open={id}
+              disabled={busy}
+              onClick={() => see(id)}
+            >
+              <span>
+                {q.ref.location}
+                <ArrowUpRight size={12} />
+              </span>
+              <span>
+                <Words source={q} />
+              </span>
+            </button>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+function rangeName(link: Row) {
+  const { group } = link;
+  if (group.role !== "passage") return researchNames[group.role];
+  const quotes = sourceRows(link);
+  const start = quotes[0].ref.location,
+    last = quotes.at(-1)!.ref.location;
+  return start === last ? start : [start, last].join(" – ");
+}
+
+function SourceSide({
+  row,
+  linked = false,
+  ...actions
+}: Actions & { row: Row; linked?: boolean }) {
+  const file = row.group.source;
+  const box = useRef<HTMLElement>(null);
+  const passages =
+    row.group.role === "passage" ? readingRows(sourceRows(row), true) : [];
+  return (
+    <section
+      className="rb-side-by-side"
+      ref={box}
+      data-main-view={linked ? undefined : keyOf(row.origin)}
+      data-related-view={linked ? keyOf(row.origin) : undefined}
+      aria-label={linked ? "关联原文" : "判断出处"}
+    >
+      <header>
+        <span>{linked ? "关联原文" : "判断出处"}</span>
+        <span>{stamp(row.opening)}</span>
+      </header>
+      <strong>
+        {shortName(row)} · v{file.sequence}
+      </strong>
+      {passages.length > 1 && (
+        <select
+          className="rb-jump"
+          aria-label={(linked ? "关联原文" : "判断出处") + "内跳至段落"}
+          disabled={actions.busy}
+          value=""
+          onChange={(e) => {
+            const part = passages.find(
+              (p) => p[0].ref.label === e.target.value,
+            );
+            if (!part || !box.current) return;
+            const node = Array.from(
+              box.current.querySelectorAll<HTMLButtonElement>(
+                "button[data-open]",
+              ),
+            ).find((n) => n.dataset.open === part[0].ref.label);
+            if (!node) return;
+            node.focus({ preventScroll: true });
+            const paragraph = node.closest(".rq-paragraph") || node;
+            // A native scrollIntoView here also scrolls the modal and its ancestors.
+            // Keep the opposite evidence, the title and the reader's place still.
+            const column = node.closest<HTMLElement>(".rb-words");
+            if (column) {
+              column.scrollTop +=
+                paragraph.getBoundingClientRect().top -
+                column.getBoundingClientRect().top -
+                column.clientTop -
+                4;
+            }
+          }}
+        >
+          <option value="">跳到段落 · 共 {passages.length} 处</option>
+          {passages.map((p) => {
+            const text = p.map(visible).join("").trim().replace(/\s+/gu, " ");
+            const first = Array.from(text);
+            return (
+              <option key={p[0].ref.label} value={p[0].ref.label}>
+                {p[0].ref.location} · {first.slice(0, 48).join("")}
+                {first.length > 48 ? "…" : ""}
+              </option>
+            );
+          })}
+        </select>
+      )}
+      <Originals row={row} {...actions} paired />
+    </section>
+  );
+}
+
+function Sources({ row, ...actions }: Actions & { row: Reviewed }) {
+  const [selected, select] = useState<string>();
+  const links = row.relatedSources;
+  const paired = links.find((x) => keyOf(x.origin) === selected);
+  const open = selected === keyOf(row.origin);
+  const rows = readingRows(sourceRows(row), row.group.role === "passage");
+  const discussion = row.group.source_table?.discussion;
+  const file = row.group.source;
+  return (
     <div className="rb-sources">
       <button
         type="button"
         className="rb-cite"
-        disabled={busy}
+        disabled={actions.busy}
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={() => select(open ? undefined : keyOf(row.origin))}
       >
         <BookOpen size={14} />
         <span>{shortName(row)}</span>
@@ -108,47 +272,63 @@ function Sources({ row, focus, examine, busy }: Actions & { row: Row }) {
         </span>
         <ChevronRight size={13} />
       </button>
-      {open && (
-        <div className="rb-words">
-          <div>
-            <span>文档原文 · {file.source_sha256.slice(0, 8)}</span>
-            <button disabled={busy} onClick={() => examine(row.origin)}>
-              查看完整依据 <ArrowUpRight size={13} />
-            </button>
-          </div>
-          {discussion ? (
-            <SourceFrame
-              group={row.group}
-              material={row.entry.material}
-              open={busy ? undefined : see}
-            />
-          ) : (
-            rows.map((parts) => {
-              const q = parts[0],
-                id = q.ref.label;
-              return parts.length > 1 ? (
-                <Passage pieces={parts} key={id} open={see} />
-              ) : (
-                <button
-                  type="button"
-                  className="rb-line"
-                  key={id}
-                  data-open={id}
-                  disabled={busy}
-                  onClick={() => see(id)}
-                >
-                  <span>
-                    {q.ref.location}
-                    <ArrowUpRight size={12} />
-                  </span>
-                  <span>
-                    <Words source={q} />
-                  </span>
-                </button>
-              );
-            })
-          )}
+
+      {!!links.length && (
+        <div className="rb-picks" role="group" aria-label="和我关联的原文对照">
+          <span>
+            <Columns2 size={14} /> 对照原文
+          </span>
+          {links.map((other) => {
+            const k = keyOf(other.origin);
+            const src = other.group.source;
+            return (
+              <button
+                type="button"
+                key={k}
+                disabled={actions.busy}
+                data-related-key={k}
+                aria-label={`对照依据 ${other.number} · ${shortName(other)} · v${src.sequence} · ${rangeName(other)}`}
+                aria-pressed={other === paired}
+                title={
+                  stamp(other.opening) +
+                  " · " +
+                  src.filename +
+                  " · v" +
+                  src.sequence
+                }
+                onClick={() => select(other === paired ? undefined : k)}
+              >
+                <span>依据 {other.number}</span>
+                <span>{shortName(other)}</span>
+                <span>{rangeName(other)}</span>
+              </button>
+            );
+          })}
         </div>
+      )}
+      {open && <Originals row={row} {...actions} />}
+      {paired && (
+        <>
+          <p className="rb-relation-note">
+            这两处原文由你关联，可能有不同意见或适用条件。
+            {paired.status?.hold && "关联处的个人判断暂未列入小结。"}
+          </p>
+          <div
+            className="rb-compare"
+            data-grid={
+              !!(row.group.source_table || paired.group.source_table) ||
+              undefined
+            }
+          >
+            <SourceSide row={row} {...actions} />
+            <SourceSide
+              key={keyOf(paired.origin)}
+              row={paired}
+              {...actions}
+              linked
+            />
+          </div>
+        </>
       )}
     </div>
   );
@@ -245,7 +425,11 @@ export function ResearchBrief({ topic, mark, refresh, ...actions }: Props) {
   const filter = !!count && only;
   const visible = filter ? safe.filter((x) => x.status?.change) : safe;
   const latest = !!all.find((x) => x.newer);
-  const heads = new Set(safe.map((x) => x.group.source.version_id)).size;
+  const heads = new Set(
+    safe.flatMap((x) =>
+      [x, ...x.relatedSources].map((item) => item.group.source.version_id),
+    ),
+  ).size;
   return (
     <div className="rb-work">
       <section className="rb-main" aria-label="已核研究小结">

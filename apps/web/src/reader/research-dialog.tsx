@@ -54,7 +54,7 @@ type Screen = {
   close: () => void;
   evolution?: boolean;
   single?: boolean;
-  direct?: boolean;
+  direct?: "body" | "table";
   initialTopic?: string;
   initialSlot?: string;
   reading?: Reading;
@@ -367,7 +367,7 @@ export default function ResearchDialog({
   close,
   evolution = false,
   single = false,
-  direct = false,
+  direct,
   initialTopic = "",
   initialSlot,
   reading,
@@ -376,7 +376,7 @@ export default function ResearchDialog({
   const [offset, move] = useState(0);
   const [id, setId] = useState(initialTopic);
   const [quick, setQuick] = useState(initialSlot);
-  const [picking, pick] = useState(direct || !!initialSlot);
+  const [picking, pick] = useState(!!direct || !!initialSlot);
   const singleSource =
     single &&
     reading?.request.version_ids.length === 1 &&
@@ -401,7 +401,7 @@ export default function ResearchDialog({
   const [active, showEvent] = useState<Anchor>();
   const [finding, write] = useState<Edit>();
   const [pickMode, selectMode] = useState<"answer" | "body" | "table">(
-    direct ? "body" : "answer",
+    direct ?? "answer",
   );
   const exploring = pickMode !== "answer";
   const [page, read] = useState<Location>();
@@ -889,7 +889,7 @@ export default function ResearchDialog({
               />
             ) : exploring && reading ? (
               <ExcerptPicker
-                initial={direct}
+                initial={!!direct}
                 key={reading.id + "/" + (t?.revision_id ?? "")}
                 reading={reading}
                 topic={t}

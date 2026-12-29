@@ -68,3 +68,56 @@ describe("bindings for the physical grid and separately quoted context", () => {
     expect(() => gridPositions(bad)).toThrow();
   });
 });
+
+describe("separate, complete printed references", () => {
+  function discussed() {
+    const g = frame();
+    g.after = [];
+    g.list_items = [];
+    g.discussion = {
+      marker: "Table 9",
+      status: "single",
+      matches: 2,
+      paragraphs: [{ labels: ["T42", "T43"], start: 24 }],
+    };
+    return g;
+  }
+  it("puts the explanation after the grid without merging missing slices or repeated cells", () => {
+    expect(gridPositions(discussed())).toEqual([
+      "T0",
+      "T1",
+      "T2",
+      "T3",
+      "T4",
+      "T6",
+      "T7",
+      "T42",
+      "T43",
+    ]);
+    for (const change of [
+      { labels: ["T2"] },
+      { labels: [] },
+      { labels: ["T3", "T3"] },
+      { start: -1 },
+    ]) {
+      const g = discussed();
+      Object.assign(g.discussion!.paragraphs[0], change);
+      expect(() => gridPositions(g)).toThrow();
+    }
+  });
+  it("refuses an ambiguous or unidentified numbered table with a purported quote", () => {
+    for (const patch of [
+      { status: "unlabelled", marker: null },
+      { status: "ambiguous" },
+      { marker: null },
+      { matches: 0 },
+    ]) {
+      const g = discussed();
+      Object.assign(g.discussion!, patch);
+      expect(() => gridPositions(g)).toThrow();
+    }
+    const d = discussed();
+    d.after = ["T99"];
+    expect(() => gridPositions(d)).toThrow();
+  });
+});

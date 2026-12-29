@@ -258,8 +258,22 @@ def _table(t: Element, number: int, index: dict, doc: Document, *, line_breaks: 
 _LABEL = (
     r"(?:[Tt][Aa][Bb][Ll][Ee]|[Tt][Aa][Bb][.]|表)\s*(?:[A-Za-z]?[0-9]{1,5}(?:[.-][0-9]{1,5})*|[IVXLCDM]{1,8})"
 )
-_NUMBERED = re.compile(_LABEL + r"[.：:．]?")
-_INLINE = re.compile(_LABEL + r"(?:[.:：．]\s*|[ \t]+[–—-][ \t]+)\S.+")
+_END = r"[.：:．]?"
+_SUBTITLE = r"(?:[.:：．]\s*|[ \t]+[–—-][ \t]+)\S.+"
+_NUMBERED = re.compile(_LABEL + _END)
+_INLINE = re.compile(_LABEL + _SUBTITLE)
+
+
+def caption_label(line: str) -> str | None:
+    """Extract a printed label from an already verified Word table lead."""
+    match = re.match(_LABEL, line)
+    if match:
+        # Consume the entire label first. Backtracking through a failed
+        # suffix could link "Table 3.1a" to "Table 3".
+        tail = line[match.end() :]
+        if re.fullmatch(_END, tail) or (not re.match(r"[.．]\d", tail) and re.fullmatch(_SUBTITLE, tail)):
+            return match[0]
+    return None
 
 
 def _leading(lines: list[tuple[int, str]], first: int) -> tuple[int, ...]:

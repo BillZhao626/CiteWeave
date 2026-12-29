@@ -22,7 +22,7 @@
 .rb-role,
 .rb-cite,
 .rb-words > div:first-child,
-.rb-work button:not(.rb-queue button, .rb-line) {
+.rb-work button:not(.rb-queue button, .rb-line, .st-original button) {
   display: flex;
   align-items: center;
   gap: 7px;

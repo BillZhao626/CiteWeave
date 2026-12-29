@@ -94,3 +94,60 @@ it("the change filter is optional and cannot hide a review warning", () => {
   fireEvent.click(screen.getByText("显示全部"));
   expect(screen.getByText("Maybe")).toBeTruthy();
 });
+
+it("reopens a table with a separate paragraph and routes to its own original", () => {
+  const data = topic();
+  const entry = data.entries.find((v) => v.id === "d")!;
+  const m = entry.material,
+    group = m.groups[0];
+  group.role = "source_table";
+  const texts = [
+    "Table 8: Conditions",
+    "Mode",
+    "Input",
+    "idle",
+    "1.0 V",
+    "🔎 See Table 8, supply only.",
+  ];
+  m.originals = texts.map((text, i) => ({
+    text,
+    ref: {
+      ...m.originals[0].ref,
+      label: "T" + i,
+      ordinal: i,
+      location: "block-" + i,
+    },
+  }));
+  group.labels = m.originals.map((o) => o.ref.label);
+  group.source_table = {
+    number: 1,
+    width: 2,
+    caption: true,
+    before: ["T0"],
+    after: [],
+    list_items: [],
+    rows: [1, 3].map((n) =>
+      [0, 1].map((c) => ({
+        column: 1 + c,
+        rowspan: 1,
+        colspan: 1,
+        labels: ["T" + (n + c)],
+        held: false,
+      })),
+    ),
+    discussion: {
+      marker: "Table 8",
+      status: "single",
+      matches: 2,
+      paragraphs: [{ labels: ["T5"], start: 6 }],
+    },
+  };
+  const a = show(data);
+  fireEvent.click(screen.getByText(/1 张表 · 1 段引文/));
+  expect(screen.getByText("Table 8").tagName).toBe("MARK");
+  expect(screen.getByText(/另有 1 段未列出/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Table 8"));
+  expect(a.focus).toHaveBeenLastCalledWith({ pin_id: "d", label: "T5" });
+  fireEvent.click(screen.getByText("1.0 V"));
+  expect(a.focus).toHaveBeenLastCalledWith({ pin_id: "d", label: "T4" });
+});

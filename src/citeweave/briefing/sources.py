@@ -472,6 +472,7 @@ def project(
     with_markers: bool = False,
     with_notation: bool = False,
     with_tables: bool = False,
+    with_discussion: bool = False,
 ) -> Document:
     src = binding.source
     blob = LocalBlobStore(settings().blob_root).get(src.canonical_sha256)
@@ -491,8 +492,13 @@ def project(
     if with_tables:
         require(notation and native_data is not None, "research_table_source_required")
 
+    if with_discussion:
+        require(with_tables, "research_table_source_required")
+
     def current_key():
         stamp = _cache_key(db, binding)
+        if with_discussion:
+            return "notation-discussion-v1:" + stamp
         if with_tables:
             return "notation-tables-v1:" + stamp
         return "notation-v1:" + stamp if notation else "numbered:" + stamp if named else stamp
@@ -503,9 +509,9 @@ def project(
     if cache is not None and notation and not with_tables:
         # A richer projection has identical units. Drop the index when
         # serving a passage-only consumer. Never upgrade in the other direction.
-        rich_key = "notation-tables-v1:" + cache_key.removeprefix("notation-v1:")
-        if (paired := cache.get(rich_key)) is not None:
-            return replace(paired, table_index=None)
+        for rich in ("notation-tables-v1:", "notation-discussion-v1:"):
+            if (paired := cache.get(rich + cache_key.removeprefix("notation-v1:"))) is not None:
+                return replace(paired, table_index=None)
     if (
         cache is not None
         and native_data is not None
@@ -514,7 +520,7 @@ def project(
     ):
         # The current key includes this scope, version and node signature.
         # Do not charge or retain a second document for a derived plain view.
-        for prefix in ("notation-v1:", "notation-tables-v1:"):
+        for prefix in ("notation-v1:", "notation-tables-v1:", "notation-discussion-v1:"):
             if (rich := cache.get(prefix + cache_key)) is not None:
                 return _ordinary_word(rich)
     if cache is None:
@@ -526,6 +532,7 @@ def project(
             with_markers=named,
             with_notation=notation,
             with_tables=with_tables,
+            with_discussion=with_discussion,
         )
     with cache.building(cache_key):
         # Waiters have already authenticated and verified both blobs themselves.
@@ -547,6 +554,7 @@ def project(
                 with_markers=named,
                 with_notation=notation,
                 with_tables=with_tables,
+                with_discussion=with_discussion,
             )
         if cache_key == current_key():
             cache.put(cache_key, value)
@@ -591,6 +599,7 @@ def _assemble(
     with_markers: bool = False,
     with_notation: bool = False,
     with_tables: bool = False,
+    with_discussion: bool = False,
 ) -> Document:
     src = binding.source
     blocks = _blocks(binding, blob)
@@ -698,7 +707,12 @@ def _assemble(
 
         if layout is None:
             raise HTTPException(409, "research_table_source_required")
-        doc = replace(doc, table_index=build_index(layout, info["native_locators"], doc.with_paragraphs()))
+        doc = replace(
+            doc,
+            table_index=build_index(
+                layout, info["native_locators"], doc.with_paragraphs(), discussion=with_discussion
+            ),
+        )
     return doc
 
 

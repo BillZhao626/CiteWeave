@@ -291,6 +291,7 @@ export function ExcerptPicker({
           {report.candidates.map((x, i) => {
             const g = x.material.groups[0],
               p = x.material.originals,
+              rows = readingRows(p, g.role === "passage"),
               shared = report.focus
                 ? Array.from(
                     new Set([...report.focus.earlier, ...report.focus.reading]),
@@ -314,8 +315,10 @@ export function ExcerptPicker({
                   <span>
                     <BookOpen size={15} />
                     {p[0].ref.location}
-                    {p.length > 1 ? " – " + p[p.length - 1].ref.location : ""}
-                    <small>{p.length} 处原文</small>
+                    {rows.length > 1
+                      ? " – " + p[p.length - 1].ref.location
+                      : ""}
+                    <small>{rows.length} 处原文</small>
                   </span>
                   {shared.length > 0 && (
                     <span className="ev-borrowed">
@@ -337,7 +340,7 @@ export function ExcerptPicker({
                   )}
                 </summary>
                 <div className="ev-match-text">
-                  {readingRows(p, g.role === "passage").map((row) => (
+                  {rows.map((row) => (
                     <p key={row[0].ref.label}>
                       <small>{row[0].ref.location}</small>
                       {row.map((o) => (

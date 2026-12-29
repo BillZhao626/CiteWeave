@@ -144,3 +144,101 @@ def test_original_choice_digest_format_preserved_and_conflicting_positions_rejec
         UpdateTopic(operation_id=uuid4(), change={**x, "rows": ["forged"]})
     with pytest.raises(ValidationError):
         TableChoice(version_id=uuid4(), number=True, layout="context-v1")
+
+
+def compare_layouts(
+    monkeypatch, *, caption="Table 37: B7", tail="As shown in Table 37, note the limit.", **kwargs
+):
+    d, loc, body = example_doc(lead=caption, tail=tail, **kwargs)
+    d = replace(d, units=(*d.units[:-1], replace(d.units[-1], numbering=None)))
+    ids = {x.block_id: (uuid4(),) for x in d.units}
+    monkeypatch.setattr(sources, "_chunks", lambda *_: ids)
+    versions = (d.source.version_id,)
+    r = SimpleNamespace(
+        kb_id=uuid4(),
+        id=uuid4(),
+        title="Review",
+        request=SimpleNamespace(version_ids=versions, question="Ash latency"),
+        effective_ids=versions,
+    )
+    legacy = replace(d, table_index=rt.build_index(body, loc, d))
+    rich = replace(d, table_index=rt.build_index(body, loc, d, discussion=True))
+    choice = TableChoice(version_id=versions[0], number=1, layout="discussion-v1")
+    return r, legacy, rich, choice
+
+
+def test_new_view_preserves_old_table_identity_and_does_not_expand_finding_search(monkeypatch):
+    r, legacy, d, choice = compare_layouts(
+        monkeypatch, tail="🛠 See Table 37. Accuracy requires coupling.", block=True
+    )
+    old = rt.find_tables(None, r, legacy)
+    new = rt.find_tables(None, r, d)
+    assert "directory" not in old.model_dump() and old.candidates == new.candidates
+    assert new.directory.count == 1 and new.directory.entries[0].caption == "Table 37: B7"
+    (v,) = new.candidates
+    assert v.material == rt.restore_table(None, r, d, v.choice)
+    with pytest.raises(HTTPException):
+        rt.restore_table(None, r, legacy, choice)
+    guided = rt.restore_table(None, r, d, choice)
+    (g,) = guided.groups
+    assert guided.evidence_digest != v.material.evidence_digest
+    assert g.source_table.after == () and g.source_table.before == ("T0",)
+    assert v.material.groups[0].source_table.rows[0][0].held
+    info = g.source_table.discussion
+    assert info.status == "single" and info.marker == "Table 37" and info.matches == 1
+    assert info.paragraphs[0].start == 6 and info.paragraphs[0].labels == (f"T{len(d.units) - 1}",)
+    pin = uuid4()
+    topic = SimpleNamespace(entries=(Collected(id=pin, material=guided, roles=(), updates=()),))
+    terms = quoted(topic, Anchor(pin_id=pin, slot=g.key))
+    assert "Ash" in terms and "coupling" not in terms and "B7" not in terms
+    r.request.question = "这份报告怎么理解？"
+    assert not rt.find_tables(None, r, d).candidates
+    assert rt.find_tables(None, r, d).directory == new.directory
+    with pytest.raises(HTTPException):
+        rt.restore_table(None, r, d, choice.model_copy(update={"version_id": uuid4()}))
+    with pytest.raises(HTTPException):
+        rt.restore_table(None, r, d, choice.model_copy(update={"number": 37}))
+    monkeypatch.setattr(sources, "_chunks", lambda *_: {})
+    with pytest.raises(HTTPException):
+        rt.restore_table(None, r, d, choice)
+
+
+@pytest.mark.parametrize(
+    "title,body,status,n",
+    [
+        ("Table 1: Limit", "See Table 10, Table 1.2, Table 1a or Table 1–3.", "single", 0),
+        ("Table 1: Limit", "Table 1: A different panel", "ambiguous", 0),
+        ("Table 1: Limit", "TABLE  1. A repeated caption", "ambiguous", 0),
+        ("Table 1.1a: Limit", "See Table 1.1.", "unlabelled", 0),
+        ("Table 1.2: Limit", "See Table 1.2.", "single", 1),
+        ("Table IV: Test", "See Table IVa and Table IV-2.", "single", 0),
+        ("Forecast", "See Table 1.", "unlabelled", 0),
+        ("表3：实测条件", "参考表3中的温度。", "single", 1),
+        ("表3：实测条件", "参考表31中的频率。", "single", 0),
+    ],
+)
+def test_requires_an_unambiguous_printed_label(monkeypatch, title, body, status, n):
+    r, _, d, choice = compare_layouts(monkeypatch, caption=title, tail=body)
+    material = rt.restore_table(None, r, d, choice)
+    grid = material.groups[0].source_table
+    assert grid.discussion.status == status and grid.discussion.matches == n
+    assert (body in (q.text for q in material.originals)) == bool(n)
+
+
+def test_show_omission_instead_of_shortening_a_mention_or_guessing_across_a_gap(monkeypatch):
+    from citeweave.briefing import table_discussion as td
+
+    r, _, d, choice = compare_layouts(monkeypatch)
+    table = d.table_index.guides[0]
+    for room, used in [(0, 0), (1, rt.CHAR_LIMIT - 4)]:
+        info, extra = td.discussion(d, table, room, used)
+        assert info.matches == 1 and not info.paragraphs and not extra
+    for attrs in [{"numbering": (2, 1)}, {"boundary": True}, {"level": 2}]:
+        v = replace(d, units=(*d.units[:-1], replace(d.units[-1], **attrs)))
+        assert not td.discussion(v, table, 1, 0)[1]
+    monkeypatch.setattr(td, "_DIRECTORY_BYTES", 20)
+    listing = td.directory(d, (table,))
+    assert listing.count == 1 and not listing.entries
+    r, _, d, choice = compare_layouts(monkeypatch, gap="<w:del/>")
+    grid = rt.restore_table(None, r, d, choice).groups[0].source_table
+    assert not grid.before and grid.discussion.status == "unlabelled"

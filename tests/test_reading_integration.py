@@ -427,13 +427,17 @@ def test_preview_and_send_join_the_same_cold_load_without_losing_a_turn(workspac
     original = sources._assemble
     building = sources.ProjectionCache.building
 
-    def slow(*args, with_markers=False, with_notation=False, with_tables=False):
+    def slow(*args, with_markers=False, with_notation=False, with_tables=False, with_discussion=False):
         counter.append(1)
         started.set()
         if not release.wait(12):
             raise ValueError("guard_expired")
         return original(
-            *args, with_markers=with_markers, with_notation=with_notation, with_tables=with_tables
+            *args,
+            with_markers=with_markers,
+            with_notation=with_notation,
+            with_tables=with_tables,
+            with_discussion=with_discussion,
         )
 
     def join(self, key):
@@ -470,7 +474,8 @@ def test_preview_failure_releases_the_slot_and_never_commits(workspace, monkeypa
     with client(ws) as c:
         calls: list[tuple[bool, bool, bool]] = []
 
-        def fail(*args, with_markers=False, with_notation=False, with_tables=False):
+        def fail(*args, with_markers=False, with_notation=False, with_tables=False, with_discussion=False):
+            assert not with_discussion
             calls.append((with_markers, with_notation, with_tables))
             raise ValueError("must never echo the body")
 
@@ -3066,3 +3071,124 @@ def test_identity_interruption_preserves_actual_topic_but_not_the_old_write_head
                 assert other.get(link).status_code == 404
                 assert [x["text"] for x in c.get(link).json()["blocks"] if x["selected"]] == [e["text"]]
         assert read_count(ws) == before + 3
+
+
+def test_table_discussion_is_a_checked_choice_and_survives_switch_off(workspace, monkeypatch):
+    ws, kb, url, _, _ = workspace
+    f = settings()
+    for name in (
+        "reading_research_enabled",
+        "reading_topic_evolution_enabled",
+        "reading_source_checks_enabled",
+    ):
+        monkeypatch.setattr(f, name, True)
+    monkeypatch.setattr(f, "reading_table_discussion_enabled", False)
+
+    def para(s):
+        return f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>"
+
+    def row(*values):
+        return "<w:tr>" + "".join("<w:tc>" + para(x) + "</w:tc>" for x in values) + "</w:tr>"
+
+    first = ("Receiver settings. " * 60)[:958] + " "
+    text = first + "Table 9 has post-layout estimates only."
+    grid = (
+        "<w:tbl><w:tblGrid><w:gridCol/><w:gridCol/></w:tblGrid>"
+        + row("Mode", "Power (mW)")
+        + row("sleep", "2.5")
+        + "</w:tbl>"
+    )
+    xml = (
+        para(text)
+        + para("See Table 90 for another configuration.")
+        + para("Table 9: Receiver power")
+        + grid
+        + para("This applies elsewhere.")
+    )
+    content = archive(docx_parts(xml))
+    upload = catalog.upload(
+        ws, kb, content, "modes.docx", "original", "comparison-grid", None, "docx-structure-v2"
+    )
+    run_ingestion(str(upload.job.id))
+    version = str(upload.version.id)
+    req = {"question": "Receiver power 是实测的吗？", "version_ids": [version]}
+    with client(ws) as c:
+        got = submit(c, url, req, "compare-reading").json()
+        turn = got["reading"]["id"]
+        root = url + "/" + turn + "/research/tables"
+        path = root + "/1"
+        plain = c.get(root).json()
+        assert "directory" not in plain and len(plain["candidates"]) == 1
+        assert c.get(path).status_code == 409
+        strict = plain["candidates"][0]["material"]
+        change = {
+            "kb_id": str(kb),
+            "reading_id": turn,
+            "title": "Receiver",
+            "kind": "source_table",
+            "table": {"version_id": version, "number": 1, "layout": "context-v1"},
+            "slots": [strict["groups"][0]["key"]],
+            "evidence_digest": strict["evidence_digest"],
+        }
+        old = str(uuid4())
+        old_target = "/v1/research-topics/" + old
+        legacy = c.put(old_target, json={"operation_id": old, "change": change})
+        assert legacy.status_code == 200
+        monkeypatch.setattr(f, "reading_table_discussion_enabled", True)
+        view = c.get(root).json()
+        assert (
+            view["candidates"] == plain["candidates"]
+            and view["directory"]["entries"][0]["caption"] == "Table 9: Receiver power"
+        )
+        assert c.get(old_target).json() == legacy.json()
+        for n in (0, 9):
+            assert c.get(root + "/" + str(n)).status_code == 409
+        answer = c.get(path)
+        assert answer.status_code == 200 and answer.headers["cache-control"] == "no-store"
+        data = answer.json()
+        g = data["groups"][0]
+        details = g["source_table"]["discussion"]
+        assert details["marker"] == "Table 9" and details["matches"] == 1
+        assert not g["source_table"]["after"]
+        (mention,) = details["paragraphs"]
+        assert mention["start"] == len(first) and len(mention["labels"]) == 2
+        assert "".join(o["text"] for o in data["originals"] if o["ref"]["label"] in mention["labels"]) == text
+        op = str(uuid4())
+        target = "/v1/research-topics/" + op
+        mutation = {"operation_id": op, "change": change}
+        change["slots"] = [g["key"]]
+        change["table"]["layout"] = "discussion-v1"
+        assert c.put(target, json=mutation).status_code == 409
+        change["evidence_digest"] = data["evidence_digest"]
+        change["table"]["layout"] = "context-v1"
+        assert c.put(target, json=mutation).status_code == 409
+        change["table"]["layout"] = "discussion-v1"
+        pin = c.put(target, json=mutation)
+        assert pin.status_code == 200 and pin.json()["entries"][0]["material"] == data
+        assert c.put(target, json=mutation).json() == pin.json()
+        mention_url = target + f"/sources/{op}/" + mention["labels"][1] + f"?revision_id={op}"
+        excerpt = c.get(mention_url).json()
+        assert excerpt["paragraphs"][0]["text_sha256"] == sha256(text.encode()).hexdigest()
+        other = str(uuid4())
+        assert (
+            c.put(
+                target, json={"operation_id": other, "change": change, "expected": str(uuid4())}
+            ).status_code
+            == 409
+        )
+        assert c.get(target).json() == pin.json()
+        with client(uuid4()) as foreign:
+            for url_ in (root, path, target, mention_url):
+                assert foreign.get(url_).status_code in (403, 404)
+    monkeypatch.setattr(f, "reading_table_discussion_enabled", False)
+    with client(ws) as c:
+        assert c.get(path).status_code == 409
+        assert c.get(root).json() == plain
+        assert c.get(target).json() == pin.json()
+        assert c.put(target, json=mutation).json() == pin.json()
+        assert c.get(old_target).json() == legacy.json()
+        assert c.get(mention_url).json() == excerpt
+        assert (
+            c.put("/v1/research-topics/" + other, json={"operation_id": other, "change": change}).status_code
+            == 409
+        )

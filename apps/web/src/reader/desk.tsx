@@ -975,12 +975,12 @@ function ResearchButton({
   turn,
   reading,
   evolution,
-  direct = false,
+  direct,
   single = false,
   place,
 }: {
   place?: { key: string; location: string };
-  direct?: boolean;
+  direct?: "body" | "table";
   single?: boolean;
   kb: string;
   turn: string;
@@ -1002,14 +1002,22 @@ function ResearchButton({
               : "rd-past-open rd-research"
         }
         aria-label={
-          place ? "收录 " + place.location : direct ? "只查本文" : "研究议题"
+          place
+            ? "收录 " + place.location
+            : direct === "table"
+              ? "找原表"
+              : direct
+                ? "只查本文"
+                : "研究议题"
         }
         title={
           place
             ? "将整段原文收录到议题"
-            : direct
-              ? "只核对本轮选定的一份资料，保留原有问答"
-              : "研究议题"
+            : direct === "table"
+              ? "查看本篇的表格及写到表号的原文"
+              : direct
+                ? "只核对本轮选定的一份资料，保留原有问答"
+                : "研究议题"
         }
         aria-haspopup="dialog"
         onClick={() => show(true)}
@@ -1018,6 +1026,11 @@ function ResearchButton({
           <>
             <BookMarked size={15} />
             收录此段
+          </>
+        ) : direct === "table" ? (
+          <>
+            <Table2 size={16} />
+            找原表
           </>
         ) : direct ? (
           <>
@@ -1727,15 +1740,29 @@ export default function Reader({
                 ["DOCX", "TXT", "MD", "PDF"].includes(
                   result.reading.documents[0].source.format,
                 ) ? (
-                  <ResearchButton
-                    key={"check-" + result.reading.id}
-                    kb={kbId}
-                    turn={result.reading.id}
-                    reading={result.reading}
-                    evolution
-                    single
-                    direct
-                  />
+                  <>
+                    {features.data.reading_table_discussion &&
+                      result.reading.documents[0].source.format === "DOCX" && (
+                        <ResearchButton
+                          key={"tables-" + result.reading.id}
+                          kb={kbId}
+                          turn={result.reading.id}
+                          reading={result.reading}
+                          evolution
+                          single
+                          direct="table"
+                        />
+                      )}
+                    <ResearchButton
+                      key={"check-" + result.reading.id}
+                      kb={kbId}
+                      turn={result.reading.id}
+                      reading={result.reading}
+                      evolution
+                      single
+                      direct="body"
+                    />
+                  </>
                 ) : null
               }
               askReason={

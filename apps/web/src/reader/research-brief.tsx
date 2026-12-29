@@ -20,6 +20,7 @@ import {
   type EventLine,
 } from "./evolution-data";
 import { readingRows, type Location, type Topic } from "./research-data";
+import { SourceFrame } from "./source-tables";
 import { Passage, Words } from "./research-words";
 import "./research-brief.css";
 
@@ -82,6 +83,8 @@ type Actions = {
 function Sources({ row, focus, examine, busy }: Actions & { row: Row }) {
   const [open, setOpen] = useState(false);
   const material = sourceRows(row);
+  const rows = readingRows(material, row.group.role === "passage");
+  const discussion = row.group.source_table?.discussion;
   const file = row.group.source;
   const see = (label: string) => {
     if (!busy) focus({ pin_id: row.entry.id, label });
@@ -98,7 +101,10 @@ function Sources({ row, focus, examine, busy }: Actions & { row: Row }) {
         <BookOpen size={14} />
         <span>{shortName(row)}</span>
         <span>
-          v{file.sequence} · {material.length} 处
+          v{file.sequence} ·{" "}
+          {discussion
+            ? "1 张表 · " + discussion.paragraphs.length + " 段引文"
+            : rows.length + " 处"}
         </span>
         <ChevronRight size={13} />
       </button>
@@ -110,30 +116,38 @@ function Sources({ row, focus, examine, busy }: Actions & { row: Row }) {
               查看完整依据 <ArrowUpRight size={13} />
             </button>
           </div>
-          {readingRows(material, row.group.role === "passage").map((parts) => {
-            const q = parts[0],
-              id = q.ref.label;
-            return parts.length > 1 ? (
-              <Passage pieces={parts} key={id} open={see} />
-            ) : (
-              <button
-                type="button"
-                className="rb-line"
-                key={id}
-                data-open={id}
-                disabled={busy}
-                onClick={() => see(id)}
-              >
-                <span>
-                  {q.ref.location}
-                  <ArrowUpRight size={12} />
-                </span>
-                <span>
-                  <Words source={q} />
-                </span>
-              </button>
-            );
-          })}
+          {discussion ? (
+            <SourceFrame
+              group={row.group}
+              material={row.entry.material}
+              open={busy ? undefined : see}
+            />
+          ) : (
+            rows.map((parts) => {
+              const q = parts[0],
+                id = q.ref.label;
+              return parts.length > 1 ? (
+                <Passage pieces={parts} key={id} open={see} />
+              ) : (
+                <button
+                  type="button"
+                  className="rb-line"
+                  key={id}
+                  data-open={id}
+                  disabled={busy}
+                  onClick={() => see(id)}
+                >
+                  <span>
+                    {q.ref.location}
+                    <ArrowUpRight size={12} />
+                  </span>
+                  <span>
+                    <Words source={q} />
+                  </span>
+                </button>
+              );
+            })
+          )}
         </div>
       )}
     </div>

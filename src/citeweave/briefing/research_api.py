@@ -123,12 +123,23 @@ def _can_check() -> bool:
     return _evolution() and settings().reading_source_checks_enabled
 
 
+def _discussion() -> bool:
+    from citeweave.settings import settings
+
+    return _can_check() and settings().reading_table_discussion_enabled
+
+
+def _require_discussion() -> None:
+    if not _discussion():
+        raise HTTPException(409, "research_table_discussion_disabled")
+
+
 def _source_checks() -> None:
     if not _can_check():
         raise HTTPException(409, "research_source_checks_disabled")
 
 
-def _research_doc(db, ws, kb, reading, version, cache, *, tables=False, browse=False):
+def _research_doc(db, ws, kb, reading, version, cache, *, tables=False, browse=False, discussion=False):
     if tables:
         require(reading.request.version_ids == reading.effective_ids == (version,), "research_scope_changed")
     require(version in reading.effective_ids, "research_scope_changed")
@@ -141,7 +152,14 @@ def _research_doc(db, ws, kb, reading, version, cache, *, tables=False, browse=F
     join = (
         browse and _can_check() and len(bound) == 1 and b.source.format == "DOCX" and native_source(b.profile)
     )
-    return project(db, b, cache, with_notation=True, with_tables=tables or join).with_paragraphs()
+    return project(
+        db,
+        b,
+        cache,
+        with_notation=True,
+        with_tables=tables or join,
+        with_discussion=discussion or ((tables or join) and _discussion()),
+    ).with_paragraphs()
 
 
 def _pinned_document(db, b, cache, pin: Pin):
@@ -151,6 +169,7 @@ def _pinned_document(db, b, cache, pin: Pin):
         cache,
         with_notation=bool(pin.span or pin.table or any(s.startswith("condition-Q") for s in pin.slots)),
         with_tables=bool(pin.table),
+        with_discussion=bool(pin.table and (pin.table.layout == "discussion-v1" or _discussion())),
     ).with_paragraphs()
 
 
@@ -173,7 +192,16 @@ def _load(
     if extent or choice:
         reading = checked(row)
         if choice:
-            doc = _research_doc(db, ws, kb, reading, choice.version_id, cache, tables=True)
+            doc = _research_doc(
+                db,
+                ws,
+                kb,
+                reading,
+                choice.version_id,
+                cache,
+                tables=True,
+                discussion=choice.layout == "discussion-v1",
+            )
             material = restore_table(db, reading, doc, choice)
         else:
             assert extent is not None
@@ -401,6 +429,8 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
         raise HTTPException(409, "research_evolution_disabled")
     if isinstance(body.change, AddSourceTable):
         _source_checks()
+        if body.change.table.layout == "discussion-v1":
+            _require_discussion()
     previously = None
     if body.expected:
         previously = _head(db, ws, topic)
@@ -505,6 +535,24 @@ def mount(app, principal, cache: ProjectionCache):
             require(len(turn.request.version_ids) == 1, "research_scope_changed")
             doc = _research_doc(db, workspace, kb_id, turn, turn.request.version_ids[0], cache, tables=True)
             return find_tables(db, turn, doc)
+
+    @app.get(PATH + "/{turn_id}/research/tables/{number}", response_model=ResearchMaterial)
+    def reading_table(
+        kb_id: UUID, turn_id: UUID, number: int, response: Response, workspace=Depends(principal)
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        _require_discussion()
+        require(1 <= number <= 100000, "research_selection_changed")
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            authorized_kb(db, kb_id, workspace)
+            turn = checked(record(db, workspace, kb_id, turn_id))
+            require(len(turn.request.version_ids) == 1, "research_scope_changed")
+            version = turn.request.version_ids[0]
+            doc = _research_doc(db, workspace, kb_id, turn, version, cache, tables=True)
+            choice = TableChoice(version_id=version, number=number, layout="discussion-v1")
+            return restore_table(db, turn, doc, choice)
 
     @app.post(PATH + "/{turn_id}/research/excerpts", response_model=ExcerptResults)
     def research_excerpts(

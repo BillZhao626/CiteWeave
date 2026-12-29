@@ -1,3 +1,4 @@
+import { checkDiscussions } from "./source-grid";
 import { researchParagraphs } from "./find-window";
 import { paragraph } from "./source-paragraph";
 export { paragraph } from "./source-paragraph";
@@ -86,7 +87,7 @@ export async function readTopic(topic_id: string, signal: AbortSignal) {
     await api.GET(base, { ...config, params: { path: { topic_id } }, signal }),
   );
   if (topic.topic_id !== topic_id) throw Error("topic_mismatch");
-  return topic;
+  return checkDiscussions(topic);
 }
 export async function choices(
   kb_id: string,
@@ -113,7 +114,7 @@ export async function revise({ topic, body }: Mutation) {
     }),
   );
   if (data.topic_id !== topic) throw Error("topic_mismatch");
-  return data;
+  return checkDiscussions(data);
 }
 export async function rememberProgress(then: Topic) {
   const data = unwrap(
@@ -130,7 +131,7 @@ export async function rememberProgress(then: Topic) {
     !data.brief.marked_at
   )
     throw Error("unexpected_research_progress");
-  return data;
+  return checkDiscussions(data);
 }
 
 export function locate(topic: Topic, pos: Location) {

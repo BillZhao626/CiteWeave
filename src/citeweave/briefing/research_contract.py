@@ -58,7 +58,7 @@ class SpanChoice(Fixed):
 class TableChoice(Fixed):
     version_id: UUID
     number: int = Field(ge=1, strict=True)
-    layout: Literal["context-v1"]
+    layout: Literal["context-v1", "discussion-v1"]
 
 
 class Anchor(Fixed):
@@ -261,6 +261,22 @@ class NativeCell(Fixed):
     held: bool
 
 
+class TableMention(Fixed):
+    """Position of the first literal label in the complete paragraph, in Unicode code points."""
+
+    labels: tuple[str, ...] = Field(min_length=1)
+    start: int = Field(ge=0)
+
+
+class TableDiscussion(Fixed):
+    """A search for an explicit caption label, not an inferred relationship."""
+
+    marker: str | None
+    status: Literal["single", "ambiguous", "unlabelled"]
+    matches: int = Field(ge=0)
+    paragraphs: tuple[TableMention, ...]
+
+
 class SourceTable(Fixed):
     """Nearby text is cited separately. It is not an inferred title or a cell."""
 
@@ -271,6 +287,7 @@ class SourceTable(Fixed):
     before: tuple[str, ...]
     after: tuple[str, ...]
     rows: tuple[tuple[NativeCell, ...], ...]
+    discussion: TableDiscussion | None = Field(default=None, exclude_if=lambda x: x is None)
 
 
 class EvidenceGroup(Fixed):
@@ -302,6 +319,18 @@ class TableMatch(Fixed):
     above: tuple[str, ...]
 
 
+class TableListing(Fixed):
+    number: int
+    height: int
+    width: int
+    caption: str
+
+
+class TableDirectory(Fixed):
+    count: int
+    entries: tuple[TableListing, ...]
+
+
 class SourceTables(Fixed):
     version: ReadSource
     question: str
@@ -309,6 +338,7 @@ class SourceTables(Fixed):
     available: int
     matched: int
     candidates: tuple[TableMatch, ...]
+    directory: TableDirectory | None = Field(default=None, exclude_if=lambda x: x is None)
 
 
 class DatedOpening(Fixed):

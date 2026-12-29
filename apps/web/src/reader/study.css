@@ -413,18 +413,18 @@
   text-decoration: underline dotted
     color-mix(in srgb, var(--rd-ink) 43%, transparent);
 }
-.st-original:hover,
-.st-original:focus-visible {
+button.st-original:hover,
+button.st-original:focus-visible {
   color: var(--rd-ink);
   text-decoration: underline;
 }
-.st-original small,
+button.st-original small,
 .st-verify {
   font-size: 11px;
   color: var(--rd-ink);
   font-weight: 550;
 }
-.st-original small {
+button.st-original small {
   margin-left: 4px;
 }
 .st-verify {

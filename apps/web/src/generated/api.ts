@@ -777,6 +777,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/tables/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reading Table */
+        get: operations["reading_table_v1_knowledge_bases__kb_id__readings__turn_id__research_tables__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/excerpts": {
         parameters: {
             query?: never;
@@ -6105,6 +6122,8 @@ export interface components {
             reading_topic_evolution?: boolean;
             /** Reading Source Checks */
             reading_source_checks?: boolean;
+            /** Reading Table Discussion */
+            reading_table_discussion?: boolean;
             /** Reading Proposal Reasons */
             reading_proposal_reasons?: boolean;
             /** Reading Scoped Guides */
@@ -6532,6 +6551,7 @@ export interface components {
             after: string[];
             /** Rows */
             rows: components["schemas"]["NativeCell"][][];
+            discussion?: components["schemas"]["TableDiscussion"] | null;
         };
         /** SourceTables */
         SourceTables: {
@@ -6546,6 +6566,7 @@ export interface components {
             matched: number;
             /** Candidates */
             candidates: components["schemas"]["TableMatch"][];
+            directory?: components["schemas"]["TableDirectory"] | null;
         };
         /** SpanChoice */
         SpanChoice: {
@@ -6948,9 +6969,44 @@ export interface components {
             number: number;
             /**
              * Layout
-             * @constant
+             * @enum {string}
              */
-            layout: "context-v1";
+            layout: "context-v1" | "discussion-v1";
+        };
+        /** TableDirectory */
+        TableDirectory: {
+            /** Count */
+            count: number;
+            /** Entries */
+            entries: components["schemas"]["TableListing"][];
+        };
+        /**
+         * TableDiscussion
+         * @description A search for an explicit caption label, not an inferred relationship.
+         */
+        TableDiscussion: {
+            /** Marker */
+            marker: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "single" | "ambiguous" | "unlabelled";
+            /** Matches */
+            matches: number;
+            /** Paragraphs */
+            paragraphs: components["schemas"]["TableMention"][];
+        };
+        /** TableListing */
+        TableListing: {
+            /** Number */
+            number: number;
+            /** Height */
+            height: number;
+            /** Width */
+            width: number;
+            /** Caption */
+            caption: string;
         };
         /** TableMatch */
         TableMatch: {
@@ -6960,6 +7016,16 @@ export interface components {
             in_cells: string[];
             /** Above */
             above: string[];
+        };
+        /**
+         * TableMention
+         * @description Position of the first literal label in the complete paragraph, in Unicode code points.
+         */
+        TableMention: {
+            /** Labels */
+            labels: string[];
+            /** Start */
+            start: number;
         };
         /** TaskView */
         TaskView: {
@@ -8911,6 +8977,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceTables"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_table_v1_knowledge_bases__kb_id__readings__turn_id__research_tables__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchMaterial"];
                 };
             };
             /** @description Validation Error */

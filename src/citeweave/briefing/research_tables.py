@@ -31,6 +31,8 @@ from .research_evidence import MAX_CELLS, selection_hash
 from .research_sections import BODY, CHAR_LIMIT, HAN, RESULT_LIMIT, originals, readable_rows, runs
 from .sources import Document, require
 from .study_tables import Table, parse
+from .table_discussion import directory
+from .table_discussion import discussion as linked_paragraphs
 
 _W = "{" + W + "}"
 # Alphanumeric IDs may start with digits. Do not make "4A" evidence for "4".
@@ -54,12 +56,16 @@ class Frame:
 class TableIndex:
     total: int
     frames: tuple[Frame, ...]
+    guides: tuple[Table, ...] | None = None
 
     @property
     def charge(self) -> int:
         # Indexes refer back to verified units, no retained XML or token sets.
-        return 512 + sum(
-            1024 + 512 * f.grid.width * len(f.grid.rows) + 128 * len(f.positions) for f in self.frames
+        linked = sum(1024 + 512 * t.width * len(t.rows) for t in self.guides or ())
+        return (
+            512
+            + linked
+            + sum(1024 + 512 * f.grid.width * len(f.grid.rows) + 128 * len(f.positions) for f in self.frames)
         )
 
 
@@ -74,11 +80,15 @@ def _empty(element: Element) -> bool:
     )
 
 
+def _inside(table: Table) -> tuple[int, ...]:
+    return tuple(sorted({p for row in table.rows for c in row for p in c.blocks}))
+
+
 def _fits(doc: Document, points: tuple[int, ...]) -> bool:
     return len(points) <= MAX_CELLS and sum(len(doc.units[p].text) for p in points) <= CHAR_LIMIT
 
 
-def build_index(body: Element, locators: dict, doc: Document) -> TableIndex:
+def build_index(body: Element, locators: dict, doc: Document, *, discussion: bool = False) -> TableIndex:
     """Use physical paragraph paths AND contiguous canonical offsets.
 
     A blank formatting paragraph may separate the grid and prose. Do not
@@ -142,7 +152,7 @@ def build_index(body: Element, locators: dict, doc: Document) -> TableIndex:
         physical = bounds.get(f"/document/body/tbl[{count}]")
         if not table or not physical:
             continue
-        inside = tuple(sorted({p for row in table.rows for c in row for p in c.blocks}))
+        inside = _inside(table)
         if not inside or not _fits(doc, inside):
             continue
         before = table.leading or beside(i, -1, n, physical[0] - 1)
@@ -155,7 +165,21 @@ def build_index(body: Element, locators: dict, doc: Document) -> TableIndex:
         # outside the citable text. Never infer a role from the list level.
         items = tuple(k for k in before + after if doc.units[k].numbering)
         group.append(Frame(table, before, inside, after, items))
-    return TableIndex(count, tuple(group))
+    if not discussion:
+        return TableIndex(count, tuple(group))
+
+    # Preserve every strict frame, its ranking and its historical digest.
+    # In a separately selected layout we also allow the existing reader's
+    # verified Word text-wrapping breaks. Do not expose more table numbers.
+    upgraded = {}
+    if any(c.held for f in group for row in f.grid.rows for c in row):
+        upgraded = {t.number: t for t in parse(body, locators, doc, line_breaks=True) if t.number in grids}
+    guides = []
+    for frame in group:
+        grid = upgraded.get(frame.grid.number, frame.grid)
+        if _fits(doc, grid.leading + _inside(grid)):
+            guides.append(grid)
+    return TableIndex(count, tuple(group), tuple(guides))
 
 
 def words(text: str) -> frozenset[str]:
@@ -211,12 +235,24 @@ def layout(frame: Frame) -> SourceTable:
     )
 
 
-def _material(db: Session, reading: Reading, doc: Document, frame: Frame) -> ResearchMaterial:
+def _material(
+    db: Session, reading: Reading, doc: Document, frame: Frame, *, guided: bool = False
+) -> ResearchMaterial:
     version = doc.source.version_id
     grid = layout(frame)
-    quotes = originals(db, doc, frame.positions, "T")
+    points = frame.positions
+    mode = "table-v1"
+    if guided:
+        annotation, extra = linked_paragraphs(
+            doc, frame.grid, MAX_CELLS - len(points), sum(len(doc.units[p].text) for p in points)
+        )
+        grid = grid.model_copy(update={"discussion": annotation})
+        points += extra
+        mode = "table-discussion-v1"
+    require(_fits(doc, points) and len(set(points)) == len(points), "research_selection_changed")
+    quotes = originals(db, doc, points, "T")
     group = EvidenceGroup(
-        key=f"table-v1-{version}-{grid.number}",
+        key=f"{mode}-{version}-{grid.number}",
         title=f"文内第 {grid.number} 张表 · {len(grid.rows)} 行 × {grid.width} 列",
         role="source_table",
         source=doc.source,
@@ -236,7 +272,15 @@ def _material(db: Session, reading: Reading, doc: Document, frame: Frame) -> Res
 
 def restore_table(db: Session, reading: Reading, doc: Document, choice: TableChoice) -> ResearchMaterial:
     require(choice.version_id == doc.source.version_id, "research_scope_changed")
-    for frame in _index(reading, doc).frames:
+    index = _index(reading, doc)
+    if choice.layout == "discussion-v1":
+        for grid in index.guides or ():
+            if grid.number == choice.number:
+                # The reader specifically chose the caption and its literal
+                # mentions. Nearby prose is available in context-v1 only.
+                return _material(db, reading, doc, Frame(grid, grid.leading, _inside(grid), ()), guided=True)
+        raise HTTPException(409, "research_selection_changed")
+    for frame in index.frames:
         if frame.grid.number == choice.number:
             return _material(db, reading, doc, frame)
     raise HTTPException(409, "research_selection_changed")
@@ -268,6 +312,7 @@ def find_tables(db: Session, reading: Reading, doc: Document) -> SourceTables:
         question=question,
         total=index.total,
         available=len(index.frames),
+        directory=directory(doc, index.guides) if index.guides is not None else None,
         matched=len(pool),
         candidates=tuple(
             TableMatch(

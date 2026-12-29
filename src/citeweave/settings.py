@@ -107,6 +107,7 @@ class Settings(BaseSettings):
     reading_topic_evolution_enabled: bool = False
     reading_research_briefs_enabled: bool = False
     reading_source_checks_enabled: bool = False
+    reading_source_capture_enabled: bool = False
     reading_section_guides_enabled: bool = False
     reading_question_guides_enabled: bool = False
     reading_scoped_guides_enabled: bool = False

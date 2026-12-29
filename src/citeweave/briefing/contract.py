@@ -1521,6 +1521,8 @@ class ReadWindow(Fixed):
     skipped: int
     previous: int | None
     next: int | None
+    # Present only in research windows where explicit collection is enabled.
+    capture_starts: tuple[int, ...] = Field(default_factory=tuple, max_length=13, exclude_if=lambda x: not x)
     paragraphs: tuple[OriginalParagraph, ...] = Field(
         default_factory=tuple, max_length=6, exclude_if=lambda x: not x
     )

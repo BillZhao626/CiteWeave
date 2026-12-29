@@ -33,6 +33,7 @@ from .research_contract import (
     NewVersion,
     PersonalNote,
     Pin,
+    PreviewExcerpt,
     RemoveEvidence,
     ResearchMaterial,
     ResearchTopic,
@@ -40,6 +41,7 @@ from .research_contract import (
     SetFinding,
     SetMarker,
     SetRole,
+    SourceExcerpt,
     SourceTables,
     SpanChoice,
     TableChoice,
@@ -50,7 +52,7 @@ from .research_contract import (
 from .research_dates import stamp
 from .research_evidence import collect, selection_hash
 from .research_findings import locate, quoted, revise
-from .research_sections import restore, seek
+from .research_sections import capture, capture_starts, restore, seek
 from .research_tables import find_tables, restore_table
 from .sources import (
     ProjectionCache,
@@ -515,6 +517,55 @@ def _enabled():
         raise HTTPException(409, "research_disabled")
 
 
+def _capture_enabled() -> bool:
+    from citeweave.settings import settings
+
+    return _can_check() and settings().reading_source_capture_enabled
+
+
+def _source_window(
+    db: Session,
+    workspace: UUID,
+    topic_id: UUID,
+    revision_id: UUID,
+    pin_id: UUID,
+    label: str,
+    center: int | None,
+    cache: ProjectionCache,
+) -> tuple[Pin, ReadWindow]:
+    row = _head(db, workspace, topic_id)
+    require(row.id == revision_id, STALE)
+    snap = state(row)
+    pin = next((p for p in snap.pins if p.id == pin_id), None)
+    if pin is None:
+        raise HTTPException(404, "research_reference_not_found")
+    for other in snap.pins:
+        if other.id != pin.id:
+            _scope(db, workspace, other)
+    material = _load(db, workspace, pin.kb_id, pin.reading_id, cache, pin)[1]
+    item = next((o for o in material.originals if o.ref.label == label), None)
+    if not item and label.startswith("M") and (_evolution() or pin.span or pin.table):
+        versions = tuple(dict.fromkeys(g.source.version_id for g in material.groups))
+        for i, b in enumerate(bindings(db, workspace, pin.kb_id, versions)):
+            if not label.startswith(f"M{i}-"):
+                continue
+            dated = stamp(db, _pinned_document(db, b, cache, pin), i)
+            if dated:
+                item = next((o for o in dated.lines if o.ref.label == label), None)
+    if not item:
+        raise HTTPException(404, "research_reference_not_found")
+    ref = item.ref
+    bound = bindings(db, workspace, pin.kb_id, (ref.version_id,))
+    (block,) = resolved_blocks(db, bound, (ref,))
+    document = _pinned_document(db, bound[0], cache, pin)
+    view = window(document, ref, center, boxes=page_coordinates(document, ref, block))
+    if document.runs:
+        view = whole_paragraphs(document, view)
+    if _capture_enabled():
+        view = view.model_copy(update={"capture_starts": capture_starts(document, view)})
+    return pin, view
+
+
 def mount(app, principal, cache: ProjectionCache):
     @app.get(PATH + "/{turn_id}/research", response_model=ResearchMaterial)
     def research_choices(kb_id: UUID, turn_id: UUID, response: Response, workspace=Depends(principal)):
@@ -652,30 +703,32 @@ def mount(app, principal, cache: ProjectionCache):
         _enabled()
         with guarded() as db:
             db.execute(text("SET TRANSACTION READ ONLY"))
-            row = _head(db, workspace, topic_id)
-            require(row.id == revision_id, STALE)
-            snap = state(row)
-            pin = next((p for p in snap.pins if p.id == pin_id), None)
-            if pin is None:
-                raise HTTPException(404, "research_reference_not_found")
-            for other in snap.pins:
-                if other.id != pin.id:
-                    _scope(db, workspace, other)
-            material = _load(db, workspace, pin.kb_id, pin.reading_id, cache, pin)[1]
-            item = next((o for o in material.originals if o.ref.label == label), None)
-            if not item and label.startswith("M") and (_evolution() or pin.span or pin.table):
-                versions = tuple(dict.fromkeys(g.source.version_id for g in material.groups))
-                for i, b in enumerate(bindings(db, workspace, pin.kb_id, versions)):
-                    if not label.startswith(f"M{i}-"):
-                        continue
-                    dated = stamp(db, _pinned_document(db, b, cache, pin), i)
-                    if dated:
-                        item = next((o for o in dated.lines if o.ref.label == label), None)
-            if not item:
-                raise HTTPException(404, "research_reference_not_found")
-            ref = item.ref
-            bound = bindings(db, workspace, pin.kb_id, (ref.version_id,))
-            (block,) = resolved_blocks(db, bound, (ref,))
-            document = _pinned_document(db, bound[0], cache, pin)
-            view = window(document, ref, center, boxes=page_coordinates(document, ref, block))
-            return whole_paragraphs(document, view) if document.runs else view
+            return _source_window(db, workspace, topic_id, revision_id, pin_id, label, center, cache)[1]
+
+    @app.post(ROOT + "/{topic_id}/sources/{pin_id}/{label}/excerpt", response_model=SourceExcerpt)
+    def preview_source_excerpt(
+        topic_id: UUID,
+        pin_id: UUID,
+        label: str,
+        body: PreviewExcerpt,
+        response: Response,
+        workspace=Depends(principal),
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        require(_capture_enabled(), "research_source_capture_disabled")
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            pin, page = _source_window(
+                db, workspace, topic_id, body.revision_id, pin_id, label, body.center, cache
+            )
+            require(
+                body.version_id == page.reference.version_id and body.ordinal in page.capture_starts,
+                "research_selection_changed",
+            )
+            # Source and reading come from the saved pin, not the currently open desk.
+            turn = checked(record(db, workspace, pin.kb_id, pin.reading_id))
+            doc = _research_doc(db, workspace, pin.kb_id, turn, body.version_id, cache)
+            proposal = capture(db, turn, doc, page, body)
+            require(_head(db, workspace, topic_id).id == body.revision_id, STALE)
+            return proposal

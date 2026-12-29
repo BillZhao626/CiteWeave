@@ -3089,6 +3089,80 @@
         }
       }
     },
+    "/v1/research-topics/{topic_id}/sources/{pin_id}/{label}/excerpt": {
+      "post": {
+        "summary": "Preview Source Excerpt",
+        "operationId": "preview_source_excerpt_v1_research_topics__topic_id__sources__pin_id___label__excerpt_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          },
+          {
+            "name": "pin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pin Id"
+            }
+          },
+          {
+            "name": "label",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Label"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewExcerpt"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceExcerpt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/reading-resume": {
       "get": {
         "summary": "Reading Resume",
@@ -13096,6 +13170,51 @@
         ],
         "title": "PhaseView"
       },
+      "PreviewExcerpt": {
+        "properties": {
+          "revision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Revision Id"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "center": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Center"
+          },
+          "ordinal": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Ordinal"
+          },
+          "text_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Text Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision_id",
+          "version_id",
+          "ordinal",
+          "text_sha256"
+        ],
+        "title": "PreviewExcerpt"
+      },
       "ProposalAid": {
         "properties": {
           "version_id": {
@@ -15724,6 +15843,14 @@
               }
             ],
             "title": "Next"
+          },
+          "capture_starts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 13,
+            "title": "Capture Starts"
           },
           "paragraphs": {
             "items": {
@@ -18732,6 +18859,23 @@
           "coverage_unmet"
         ],
         "title": "SourceCoverage"
+      },
+      "SourceExcerpt": {
+        "properties": {
+          "span": {
+            "$ref": "#/components/schemas/SpanChoice"
+          },
+          "material": {
+            "$ref": "#/components/schemas/ResearchMaterial"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "span",
+          "material"
+        ],
+        "title": "SourceExcerpt"
       },
       "SourceMetadata": {
         "properties": {

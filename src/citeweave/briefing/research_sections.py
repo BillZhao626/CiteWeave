@@ -8,19 +8,23 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from hashlib import sha256
 from uuid import UUID
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from .contract import Reading
+from .contract import Reading, ReadWindow
 from .guide_units import Paragraph, paragraphs
 from .research_contract import (
     EvidenceGroup,
     ExcerptResults,
     Original,
+    PreviewExcerpt,
     QuestionFocus,
     ResearchMaterial,
     Seek,
+    SourceExcerpt,
     SpanChoice,
     SuggestedExcerpt,
     WindowSpan,
@@ -191,6 +195,53 @@ def _material(db: Session, reading: Reading, doc: Document, part: Run) -> Resear
         originals=quotes,
         evidence_digest=selection_hash(reading.id, (group,), quotes),
     )
+
+
+def capture_starts(doc: Document, page: ReadWindow) -> tuple[int, ...]:
+    """Offer only visible body starts, never a cell, heading or a split tail."""
+    if doc.source.format != "DOCX":
+        return ()
+    tails = {p for span in page.paragraphs for p in range(span.first + 1, span.first + span.count)}
+    return tuple(
+        b.ordinal
+        for b in page.blocks
+        if b.ordinal not in tails
+        and not b.cell
+        and not b.heading
+        and not doc.units[b.ordinal].table
+        and BODY.fullmatch(doc.units[b.ordinal].block_id)
+    )
+
+
+def capture(
+    db: Session, reading: Reading, doc: Document, page: ReadWindow, choice: PreviewExcerpt
+) -> SourceExcerpt:
+    """Reader picks an observed paragraph. Expand with the existing save contract."""
+    invalid = "research_selection_changed"
+    require(
+        page.reference.version_id == doc.source.version_id == choice.version_id
+        and choice.version_id in reading.effective_ids
+        and choice.ordinal in capture_starts(doc, page),
+        invalid,
+    )
+    visible = {b.ordinal: b for b in page.blocks}
+    for part in runs(doc, readable_rows(doc)):
+        row = next((r for r in part.rows if r.start == choice.ordinal), None)
+        if row is None:
+            continue
+        # Hash canonical physical text, not the optional mathematical presentation.
+        require(
+            all(
+                p in visible
+                and visible[p].location == doc.units[p].location
+                and visible[p].text == doc.units[p].text
+                for p in row.at
+            )
+            and sha256("".join(visible[p].text for p in row.at).encode()).hexdigest() == choice.text_sha256,
+            invalid,
+        )
+        return SourceExcerpt(span=part.extent(choice.version_id), material=_material(db, reading, doc, part))
+    raise HTTPException(409, "research_excerpt_unavailable")
 
 
 def restore(db: Session, reading: Reading, doc: Document, span: SpanChoice) -> ResearchMaterial:

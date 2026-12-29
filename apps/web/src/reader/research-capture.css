@@ -1,0 +1,106 @@
+.rq .rc-collect {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cw-muted);
+  font-size: 12px;
+  font-weight: 530;
+  line-height: 1.4;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  padding: 3px 7px;
+}
+.rq .rc-collect svg {
+  color: var(--rd-ink);
+}
+.rq-paper section:hover .rc-collect:not(:disabled),
+.rq .rc-collect:focus-visible {
+  border-color: var(--cw-border);
+  color: var(--rd-ink);
+  background: var(--rd-tint);
+}
+.rq-page .rc-line {
+  justify-content: space-between;
+  gap: 10px;
+}
+.rq-page .rc-line strong {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.rq .rc-preview .rc-body {
+  padding: 20px 38px;
+}
+.rq .rc-preview .rc-body p {
+  padding: 14px 19px;
+  margin-bottom: 6px;
+  border-left: 3px solid transparent;
+}
+.rc-preview .rc-body small {
+  margin-bottom: 5px;
+  font-size: 12px;
+  letter-spacing: 0.025em;
+}
+.rq .rc-preview .rc-body p[data-observed="true"] {
+  background: var(--rd-tint);
+  border-left-color: var(--rd-ink);
+  border-radius: 0 7px 7px 0;
+}
+.rc-preview [data-observed="true"] small {
+  color: var(--rd-ink);
+}
+.rq .rc-preview footer.rc-end {
+  justify-content: space-between;
+  gap: 16px;
+}
+.rc-end strong {
+  font-size: 13px;
+}
+.rc-end button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.rc-end > div {
+  min-width: 0;
+}
+.rc-end small {
+  font-size: 12px;
+  margin-top: 3px;
+}
+@media (max-width: 650px) {
+  .rq .rc-preview .rc-body {
+    padding: 10px 6px;
+  }
+  .rq .rc-preview .rc-body p {
+    padding: 10px 13px;
+  }
+  .rq-page .rc-line strong {
+    display: none;
+  }
+  .rq .rc-preview .rc-line,
+  .rq .rc-preview footer.rc-end {
+    gap: 6px;
+    padding: 9px 12px;
+  }
+  .rq .rc-preview footer.rc-end {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rq .rc-preview footer.rc-end strong {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rq .rc-preview footer.rc-end button {
+    justify-content: center;
+    width: auto;
+  }
+  .rq .rc-collect {
+    min-height: 32px;
+    padding: 4px 8px;
+    background: var(--rd-tint);
+    color: var(--rd-ink);
+  }
+}

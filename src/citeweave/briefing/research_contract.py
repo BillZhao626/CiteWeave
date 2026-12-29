@@ -358,9 +358,20 @@ class QuestionFocus(Fixed):
     missing: tuple[str, ...]
 
 
-class SuggestedExcerpt(Fixed):
+class PreviewExcerpt(Fixed):
+    revision_id: UUID
+    version_id: UUID
+    center: int | None = Field(default=None, ge=0, strict=True)
+    ordinal: int = Field(ge=0, strict=True)
+    text_sha256: Hash
+
+
+class SourceExcerpt(Fixed):
     span: SpanChoice
     material: ResearchMaterial
+
+
+class SuggestedExcerpt(SourceExcerpt):
     terms: tuple[str, ...]
     from_source: tuple[str, ...]
     shared: tuple[str, ...] = Field(default_factory=tuple, exclude_if=lambda x: not x)

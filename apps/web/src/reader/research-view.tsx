@@ -7,6 +7,7 @@ import {
   ChevronRight,
   FileText,
   MapPin,
+  BookPlus,
   MinusCircle,
   Table2,
 } from "lucide-react";
@@ -29,6 +30,7 @@ import {
 } from "./research-data";
 
 import { Passage, Words } from "./research-words";
+import { CapturePreview } from "./research-capture";
 import { SourceFrame } from "./source-tables";
 export type Progress = { mutate: (action: Change) => void; busy: boolean };
 type Focus = (pos: Location) => void;
@@ -419,6 +421,16 @@ export function ResearchPage({
   back,
 }: { topic: Topic; pos: Location; back: () => void } & Progress) {
   const [center, shift] = useState<number>();
+  const [spot, preview] = useState<number>();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const scroll = useRef(0);
+  const goBack = () => {
+    preview(undefined);
+    requestAnimationFrame(() => {
+      if (panel.current) panel.current.scrollTop = scroll.current;
+      trigger.current?.focus({ preventScroll: true });
+    });
+  };
   const { group, item } = locate(topic, pos);
   const current = useRef<HTMLElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -444,108 +456,139 @@ export function ResearchPage({
     if (center == null) current.current?.scrollIntoView({ block: "center" });
     else panel.current?.scrollTo(0, 0);
   }, [range, center]);
+  const selected = range?.display.find((b) => b.ordinal === spot);
   return (
-    <div className="rq-page">
-      <div className="rq-line">
-        <button className="rq-btn" onClick={back}>
-          <ChevronLeft size={15} />
-          回到议题
-        </button>
-        <Version g={group} />
-        <button
-          className="rq-btn"
-          disabled={
-            busy ||
-            on ||
-            !range ||
-            center !== undefined ||
-            pos.label.startsWith("M")
-          }
-          onClick={() => mutate({ kind: "bookmark", ...pos })}
-        >
-          <Bookmark size={15} />
-          {on ? "下次从这里继续" : "记住这处原文"}
-        </button>
-      </div>
-      <div className="rq-paper" ref={panel}>
-        {q.isPending ? (
-          <p role="status">正在核对版本、位置和原文…</p>
-        ) : !range ? (
-          <div role="alert">{researchError(q.error)}</div>
-        ) : (
-          range.display.map((b) => (
-            <section
-              key={b.ordinal}
-              ref={b.selected ? current : undefined}
-              data-chosen={b.selected}
-            >
-              <small>
-                {b.location}
-                {b.selected && (
-                  <>
-                    <MapPin size={12} />
-                    所引位置
-                  </>
+    <>
+      {selected && (
+        <CapturePreview
+          topic={topic}
+          pos={pos}
+          seen={selected}
+          center={center}
+          back={goBack}
+          busy={busy}
+          mutate={mutate}
+        />
+      )}
+      <div className="rq-page" hidden={!!selected}>
+        <div className="rq-line">
+          <button className="rq-btn" onClick={back}>
+            <ChevronLeft size={15} />
+            回到议题
+          </button>
+          <Version g={group} />
+          <button
+            className="rq-btn"
+            disabled={
+              busy ||
+              on ||
+              !range ||
+              center !== undefined ||
+              pos.label.startsWith("M")
+            }
+            onClick={() => mutate({ kind: "bookmark", ...pos })}
+          >
+            <Bookmark size={15} />
+            {on ? "下次从这里继续" : "记住这处原文"}
+          </button>
+        </div>
+        <div className="rq-paper" ref={panel}>
+          {q.isPending ? (
+            <p role="status">正在核对版本、位置和原文…</p>
+          ) : !range ? (
+            <div role="alert">{researchError(q.error)}</div>
+          ) : (
+            range.display.map((b) => (
+              <section
+                key={b.ordinal}
+                ref={b.selected ? current : undefined}
+                data-chosen={b.selected}
+              >
+                <small>
+                  {b.location}
+                  {b.selected && (
+                    <>
+                      <MapPin size={12} />
+                      所引位置
+                    </>
+                  )}
+                  {range.capture_starts?.includes(b.ordinal) && (
+                    <button
+                      type="button"
+                      className="rc-collect"
+                      aria-label={"收录 " + b.location}
+                      title="核对这处原文和上下文后，加入当前议题"
+                      disabled={busy}
+                      onClick={(e) => {
+                        trigger.current = e.currentTarget;
+                        scroll.current = panel.current?.scrollTop ?? 0;
+                        preview(b.ordinal);
+                      }}
+                    >
+                      <BookPlus size={14} />
+                      收录
+                    </button>
+                  )}
+                </small>
+                <p>
+                  {b.proof ? (
+                    b.fragments.map((r) =>
+                      r.selected ? (
+                        <mark key={r.ordinal} data-ordinal={r.ordinal}>
+                          {r.text}
+                        </mark>
+                      ) : (
+                        r.text
+                      ),
+                    )
+                  ) : (
+                    <Words source={b} />
+                  )}
+                </p>
+                {!!b.notation?.length && (
+                  <details className="ev-syntax">
+                    <summary>公式源表示</summary>
+                    <code>{b.text}</code>
+                  </details>
                 )}
-              </small>
-              <p>
-                {b.proof ? (
-                  b.fragments.map((r) =>
-                    r.selected ? (
-                      <mark key={r.ordinal} data-ordinal={r.ordinal}>
-                        {r.text}
-                      </mark>
-                    ) : (
-                      r.text
-                    ),
-                  )
-                ) : (
-                  <Words source={b} />
-                )}
-              </p>
-              {!!b.notation?.length && (
-                <details className="ev-syntax">
-                  <summary>公式源表示</summary>
-                  <code>{b.text}</code>
-                </details>
-              )}
-            </section>
-          ))
-        )}
-        {range && range.skipped > 0 && (
-          <p>此范围另有 {range.skipped} 个未显示的内容块。</p>
-        )}
+              </section>
+            ))
+          )}
+          {range && range.skipped > 0 && (
+            <p>此范围另有 {range.skipped} 个未显示的内容块。</p>
+          )}
+        </div>
+        <footer className="rq-line">
+          <button
+            className="rq-btn"
+            disabled={range?.previous == null}
+            onClick={() => shift(range?.previous ?? undefined)}
+          >
+            <ChevronLeft size={15} />
+            上文
+          </button>
+          <button
+            className="rq-btn"
+            disabled={!range}
+            onClick={() => {
+              shift(undefined);
+              current.current?.scrollIntoView({ block: "center" });
+            }}
+          >
+            <BookOpen size={14} />
+            {item.ref.location}
+          </button>
+          <button
+            className="rq-btn"
+            disabled={range?.next == null}
+            onClick={() => shift(range?.next ?? undefined)}
+          >
+            下文
+            <ChevronRight size={15} />
+          </button>
+        </footer>
       </div>
-      <footer className="rq-line">
-        <button
-          className="rq-btn"
-          disabled={range?.previous == null}
-          onClick={() => shift(range?.previous ?? undefined)}
-        >
-          <ChevronLeft size={15} />
-          上文
-        </button>
-        <button
-          className="rq-btn"
-          disabled={!range}
-          onClick={() => {
-            shift(undefined);
-            current.current?.scrollIntoView({ block: "center" });
-          }}
-        >
-          <BookOpen size={14} />
-          {item.ref.location}
-        </button>
-        <button
-          className="rq-btn"
-          disabled={range?.next == null}
-          onClick={() => shift(range?.next ?? undefined)}
-        >
-          下文
-          <ChevronRight size={15} />
-        </button>
-      </footer>
-    </div>
+    </>
   );
 }
 

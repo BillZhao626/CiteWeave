@@ -880,6 +880,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/research-topics/{topic_id}/sources/{pin_id}/{label}/excerpt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Source Excerpt */
+        post: operations["preview_source_excerpt_v1_research_topics__topic_id__sources__pin_id___label__excerpt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reading-resume": {
         parameters: {
             query?: never;
@@ -4556,6 +4573,25 @@ export interface components {
             /** Error Code */
             error_code: string | null;
         };
+        /** PreviewExcerpt */
+        PreviewExcerpt: {
+            /**
+             * Revision Id
+             * Format: uuid
+             */
+            revision_id: string;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Center */
+            center?: number | null;
+            /** Ordinal */
+            ordinal: number;
+            /** Text Sha256 */
+            text_sha256: string;
+        };
         /** ProposalAid */
         ProposalAid: {
             /**
@@ -5445,6 +5481,8 @@ export interface components {
             previous: number | null;
             /** Next */
             next: number | null;
+            /** Capture Starts */
+            capture_starts?: number[];
             /** Paragraphs */
             paragraphs?: components["schemas"]["OriginalParagraph"][];
         };
@@ -6493,6 +6531,11 @@ export interface components {
             missing: string[];
             /** Coverage Unmet */
             coverage_unmet: boolean;
+        };
+        /** SourceExcerpt */
+        SourceExcerpt: {
+            span: components["schemas"]["SpanChoice"];
+            material: components["schemas"]["ResearchMaterial"];
         };
         /** SourceMetadata */
         SourceMetadata: {
@@ -9214,6 +9257,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadWindow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_source_excerpt_v1_research_topics__topic_id__sources__pin_id___label__excerpt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+                pin_id: string;
+                label: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewExcerpt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceExcerpt"];
                 };
             };
             /** @description Validation Error */

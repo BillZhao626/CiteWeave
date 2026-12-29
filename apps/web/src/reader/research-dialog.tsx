@@ -483,7 +483,7 @@ export default function ResearchDialog({
         edit(undefined);
       if (changed || action.kind === "finding" || action.kind === "withdraw")
         write(undefined);
-      if (changed) read(undefined);
+      if (changed || action.kind === "excerpt") read(undefined);
       announce(
         changed ? "上次操作已提交，之后又有改动。已打开最新记录。" : "已保存",
       );
@@ -1088,7 +1088,7 @@ export default function ResearchDialog({
                   if (mode === "brief") void topic.refetch();
                 }}
                 mutate={mutate}
-                busy={disabled || !!finding}
+                busy={disabled || !!finding || !!draft}
               />
             )}
           </div>

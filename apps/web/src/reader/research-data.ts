@@ -63,6 +63,10 @@ export function researchError(error: unknown) {
       return "仍有判断引用这份材料。请先解除关联或撤回对应判断。";
     if (error.message === "research_already_selected")
       return "所选依据已收录，请检查议题。";
+    if (error.message === "research_excerpt_unavailable")
+      return "这处原文不能组成可收录的完整段落。请继续阅读或回到议题查找。";
+    if (error.message === "research_source_capture_disabled")
+      return "当前工作台未开启原文收录。请回到议题查找。";
     if (error.status === 413)
       return "这次选的材料过多。请减少选项或分为两个议题。";
     if (error.status === 422) return "请检查标题、判断和已选原文。";
@@ -149,6 +153,107 @@ export function locate(topic: Topic, pos: Location) {
   if (!group) throw Error("topic_group_missing");
   return { entry, item, group };
 }
+export type SourceRow = Awaited<
+  ReturnType<typeof contextAt>
+>["display"][number];
+type Excerpt = Schema["SourceExcerpt"];
+
+// The body is restored on the server. Never trust a range copied from the DOM,
+// the active reading, a search hit, or the latest edition of the file.
+export async function validateExcerpt(
+  candidate: Excerpt,
+  topic: Topic,
+  pos: Location,
+  seen: SourceRow,
+) {
+  const { entry, group } = locate(topic, pos);
+  const { material: m, span } = candidate;
+  const [g] = m.groups;
+  const source = group.source;
+  if (
+    entry.material.kb_id !== m.kb_id ||
+    entry.material.reading_id !== m.reading_id ||
+    m.groups.length !== 1 ||
+    g.role !== "passage" ||
+    span.version_id !== source.version_id ||
+    g.source.version_id !== source.version_id ||
+    g.source.source_sha256 !== source.source_sha256 ||
+    g.source.canonical_sha256 !== source.canonical_sha256 ||
+    g.source.sequence !== source.sequence ||
+    g.source.filename !== source.filename ||
+    g.labels.length !== m.originals.length ||
+    g.labels.length !== span.last - span.first + 1 ||
+    new Set(g.labels).size !== g.labels.length ||
+    !m.originals.length ||
+    seen.cell ||
+    seen.heading
+  )
+    throw Error("topic_excerpt_mismatch");
+  for (const [j, o] of m.originals.entries()) {
+    if (
+      o.ref.version_id !== span.version_id ||
+      o.ref.ordinal !== span.first + j ||
+      o.ref.cell ||
+      o.ref.label !== g.labels[j] ||
+      (await originalHash(o.text)) !== o.ref.text_sha256
+    )
+      throw Error("topic_excerpt_position_invalid");
+  }
+  const rows = readingRows(m.originals, true);
+  const marked = rows.find((r) => r[0].ref.ordinal === seen.ordinal);
+  if (
+    !marked ||
+    marked.length !== seen.fragments.length ||
+    marked.some(
+      (o, i) =>
+        o.ref.location !== seen.location ||
+        o.text !== seen.fragments[i].text ||
+        o.ref.ordinal !== seen.fragments[i].ordinal ||
+        // A pin without formula layout can open the same canonical text
+        // in a preview with a validated mathematical rendering.
+        (!!seen.fragments[i].notation?.length &&
+          JSON.stringify(o.notation ?? []) !==
+            JSON.stringify(seen.fragments[i].notation)),
+    )
+  )
+    throw Error("topic_excerpt_text_mismatch");
+  return { material: m, span, group: g, rows };
+}
+
+export async function previewExcerpt(
+  topic: Topic,
+  pos: Location,
+  center: number | undefined,
+  seen: SourceRow,
+  signal: AbortSignal,
+) {
+  const { group } = locate(topic, pos);
+  const result = unwrap(
+    await api.POST(
+      "/v1/research-topics/{topic_id}/sources/{pin_id}/{label}/excerpt",
+      {
+        ...config,
+        signal,
+        params: {
+          path: {
+            topic_id: topic.topic_id,
+            pin_id: pos.pin_id,
+            label: pos.label,
+          },
+        },
+        body: {
+          revision_id: topic.revision_id,
+          version_id: group.source.version_id,
+          center,
+          ordinal: seen.ordinal,
+          text_sha256: await originalHash(seen.text),
+        },
+      },
+    ),
+  );
+  return validateExcerpt(result, topic, pos, seen);
+}
+
 export async function contextAt(
   topic: Topic,
   pos: Location,

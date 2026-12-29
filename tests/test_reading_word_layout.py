@@ -222,3 +222,148 @@ def test_outline_is_optional_bounded_metadata_bound_to_this_original():
     cache.put("short", rich)
     cache.put("large", replace(rich, word_outline=shape.model_copy(update={"levels": "0" * size})))
     assert cache.get("short") == rich and cache.get("large") is None
+
+
+def _segmented():
+    b, ordinary, blocks = fixture()
+    b = replace(b, source=b.source.model_copy(update={"kind": "UNCLASSIFIED"}))
+    hidden = ordinary.units[2]
+    units = [
+        replace(hidden, pos=i, block_id=str(i), location=f"p{i // 2 + 1}", section=None) for i in range(4)
+    ]
+    texts = ("Only after ", "the review.", "Only after ", "the review.")
+    plain = replace(sources._document(b, units, 0), runs=((0, texts[:2]), (2, texts[2:])))
+    payload = [dict(blocks[2], block_id=u.block_id, text=t) for u, t in zip(units, texts, strict=True)]
+    return b, plain, json.dumps(payload).encode()
+
+
+def test_reopen_keeps_two_equal_paragraphs_and_their_separate_native_offsets():
+    b, plain, blob = _segmented()
+    raw = layout._encode(b, plain, "nodes")
+    reopened = layout._decode(b, blob, raw, "nodes", with_markers=False)
+    assert reopened == plain
+    assert reopened.with_paragraphs() == plain.with_paragraphs()
+    assert b"word-layout-v3" in raw and b"Only after" not in raw and b"review." not in raw
+    assert all(not u.eligible and not u.text for u in reopened.units)
+
+
+def _equation():
+    from test_reading_evolution import ATOM, fragment
+
+    from citeweave.briefing.research_notation import inline_views
+
+    args = fragment(f"<m:sSub><m:e>{ATOM}</m:e><m:sub>{ATOM}</m:sub></m:sSub>")
+    block = args[2][0]
+    pieces = inline_views(*args)[block["block_id"]]
+    assert any(part.kind == "sub" for part in pieces)
+    binding, marked, blocks = fixture()
+    blocks[2]["text"] = block["text"]
+    blob = json.dumps(blocks).encode()
+    data = [replace(u, marker=None) for u in marked.units]
+    plain = sources._document(binding, data.copy(), marked.source.gaps)
+    data[2] = replace(data[2], text=block["text"], notation=pieces, eligible=True, boundary=False)
+    return binding, marked, plain, sources._document(binding, data, marked.source.gaps), blob
+
+
+def test_word_layout_replays_only_verified_equations_without_lifting_the_plain_mask():
+    b, marked, plain, rich, blob = _equation()
+    raw = layout._encode(b, marked, "nodes", research=rich)
+    assert b"word-layout-v3" in raw and b"oMath" not in raw
+    assert layout._decode(b, blob, raw, "nodes", with_markers=True) == marked
+    assert layout._decode(b, blob, raw, "nodes", with_markers=False) == plain
+    assert layout._decode(b, blob, raw, "nodes", with_markers=False, with_notation=True) == rich
+    with pytest.raises(ValueError):
+        layout._decode(
+            b, blob, layout._encode(b, marked, "nodes"), "nodes", with_markers=False, with_notation=True
+        )
+
+
+@pytest.mark.parametrize("field, value", [(0, -1), (0, 1), (1, 1), (1, 7), (2, "wrong")])
+def test_run_recovery_binds_order_length_and_payload(field, value):
+    b, plain, blob = _segmented()
+    state = json.loads(layout._encode(b, plain, "nodes"))
+    state["pieces"]["runs"][1][field] = value
+    with pytest.raises(ValueError, match="reading_layout_run"):
+        layout._decode(b, blob, json.dumps(state).encode(), "nodes", with_markers=False)
+
+
+@pytest.mark.parametrize("damage", ["duplicate", "bounds", "table", "digest", "mislabeled", "literal"])
+def test_damaged_notation_mapping_fails_before_a_new_visible_claim(damage):
+    b, marked, _, rich, blob = _equation()
+    state = json.loads(layout._encode(b, marked, "nodes", research=rich))
+    rows = state["pieces"]["equations"]
+    if damage == "duplicate":
+        rows.append(rows[0])
+    if damage == "bounds":
+        rows[0][0] = len(marked.units)
+    if damage == "table":
+        rows[0][0] = 3
+    if damage == "digest":
+        rows[0][1] = "0" * 64
+    if damage == "mislabeled":
+        state["revision"] = "word-layout-v1"
+    if damage == "literal":
+        blocks = json.loads(blob)
+        blocks[2]["text"] = "symbol"
+        blob = json.dumps(blocks).encode()
+    with pytest.raises(ValueError):
+        layout._decode(b, blob, json.dumps(state).encode(), "nodes", with_markers=False, with_notation=True)
+
+
+def test_table_selection_and_unprepared_formulas_still_invoke_the_native_reader(tmp_path, monkeypatch):
+    b, marked, plain, rich, blob = _equation()
+    paths = LocalBlobStore(tmp_path)
+    body = paths.put(b"synthetic-source")
+    assert all(u.marker is None for u in rich.units)
+
+    def binding_for(source):
+        data = json.loads(blob)
+        for row in data:
+            row["source_sha256"] = source
+        raw = json.dumps(data).encode()
+        changed = b.source.model_copy(update={"source_sha256": source, "canonical_sha256": paths.put(raw)})
+        return replace(b, source=changed, size=len(raw))
+
+    bound = binding_for(body)
+    monkeypatch.setattr(settings(), "blob_root", tmp_path)
+    monkeypatch.setattr(layout, "_signature", lambda *_: "nodes")
+    monkeypatch.setattr(sources, "_cache_key", lambda *_: "same-nodes")
+
+    def native(*args, **kw):
+        raise AssertionError("native")
+
+    def configured(data):
+        digest = layout._store().put(data)
+        monkeypatch.setattr(settings(), "reading_docx_layouts", {bound.stamp: digest})
+
+    monkeypatch.setattr(sources, "_assemble", native)
+    configured(layout._encode(bound, marked, "nodes"))
+    with pytest.raises(AssertionError, match="native"):
+        sources.project(None, bound, sources.ProjectionCache(), with_notation=True)
+    configured(layout._encode(bound, marked, "nodes", research=rich))
+    cache = sources.ProjectionCache()
+    assert sources.project(None, bound, cache, with_notation=True).units == rich.units
+    assert sources.project(None, bound, cache).units == plain.units
+    assert sources.project(None, bound, cache, with_markers=True).units == marked.units
+    for discussion in (False, True):
+        with pytest.raises(AssertionError, match="native"):
+            sources.project(
+                None, bound, cache, with_notation=True, with_tables=True, with_discussion=discussion
+            )
+    monkeypatch.setattr(sources, "_cache_key", lambda *_: "other-nodes")
+    monkeypatch.setattr(layout, "_signature", lambda *_: "other-nodes")
+    with pytest.raises(AssertionError, match="native"):
+        sources.project(None, bound, cache, with_notation=True)
+    paths.path(body).write_bytes(b"changed")
+    with pytest.raises(ValueError):
+        sources.project(None, bound, cache, with_notation=True)
+
+
+@pytest.mark.parametrize("stop", [0, 1, 2, 3, 4, 20])
+def test_opening_selection_limits_starts_not_complete_paragraphs(stop):
+    from citeweave.briefing.guide_units import paragraphs
+
+    _, plain, _ = _segmented()
+    doc = plain.with_paragraphs()
+    assert len(paragraphs(doc)) == 2
+    assert paragraphs(doc, start_before=stop) == tuple(r for r in paragraphs(doc) if r.start < stop)

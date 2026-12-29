@@ -14,6 +14,8 @@ from .research_contract import DatedOpening
 from .research_sections import originals
 from .sources import Document
 
+_OPENING = 12
+
 # Locale-independent English full/short dates and unambiguous year-first dates.
 _NAMES = (
     "January February March April May June July August September October November December".lower().split()
@@ -50,7 +52,7 @@ def _interval(value: str):
 
 
 def dated_rows(rows: tuple[Paragraph, ...]):
-    first = tuple(r for r in rows if r.start < 12)
+    first = tuple(r for r in rows if r.start < _OPENING)
     head = opening(first)
     # An unlabeled date is allowed only as a complete location + date line in
     # a document with all three masthead fields. Require two place fields to
@@ -94,7 +96,7 @@ def dated_rows(rows: tuple[Paragraph, ...]):
 
 
 def stamp(db: Session, doc: Document, index: int) -> DatedOpening | None:
-    result = dated_rows(paragraphs(doc))
+    result = dated_rows(paragraphs(doc, start_before=_OPENING))
     if not result:
         return None
     (start, end), when, positions = result

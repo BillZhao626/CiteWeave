@@ -541,10 +541,11 @@ def project(
         if found is not None and cache_key == current_key():
             return found
         value = None
-        if not notation and src.format == "DOCX" and settings().reading_docx_layouts:
+        # A passage layout is never evidence for a table or a discussion row.
+        if not with_tables and src.format == "DOCX" and settings().reading_docx_layouts:
             from .word_layout import prepared
 
-            value = prepared(db, binding, blob, with_markers=named)
+            value = prepared(db, binding, blob, with_markers=named, with_notation=notation)
         if value is None:
             value = _assemble(
                 db,

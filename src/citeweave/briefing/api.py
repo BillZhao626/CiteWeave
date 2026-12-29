@@ -693,10 +693,11 @@ def create(
         earlier = None if scope.issue or explicit_table else _return_to(db, workspace, kb, query, prior)
         # Make a single verified projection. The existing planner must receive
         # exactly its ordinary view, including its original opaque boundaries.
+        # Prepared layouts change how a source is read, never which questions
+        # can show conditions. project() checks each version and view separately.
         literal_docs = ()
         if (
             settings().reading_condition_passages_enabled
-            and not settings().reading_docx_layouts
             and not (prepared or proof or why or task or scope.issue or scope.choice or explicit_table)
             and query == request
         ):
@@ -990,7 +991,6 @@ def create(
         if (
             settings().reading_quantity_review_enabled
             and not value.condition_passages
-            and not settings().reading_docx_layouts
             and not (proof or why or task or scope.issue or scope.choice or explicit_table)
             and query == request
         ):

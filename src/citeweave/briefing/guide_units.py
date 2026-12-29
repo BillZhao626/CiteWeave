@@ -62,13 +62,15 @@ class Guide:
 Rows = tuple[Paragraph, ...]
 
 
-def paragraphs(document: Document) -> Rows:
+def paragraphs(document: Document, *, start_before: int | None = None) -> Rows:
     """Tables, directories, hidden material and partial paragraphs break adjacency."""
     doc = _content(document)
     lengths = {first: len(parts) for first, parts in doc.runs}
     rows = []
     cursor = 0
-    while cursor < len(doc.units):
+    # Bound the starting position only. A complete paragraph can cross the cutoff.
+    stop = len(doc.units) if start_before is None else min(start_before, len(doc.units))
+    while cursor < stop:
         end = cursor + lengths.get(cursor, 1)
         parts = doc.units[cursor:end]
         lead = parts[0]

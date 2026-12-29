@@ -309,7 +309,10 @@ def test_preview_only_returns_counts_for_a_verified_version_and_writes_no_turn(w
         assert read_count(ws) == before
 
 
-def test_value_location_is_one_pinnable_paragraph_across_physical_pieces(workspace, monkeypatch):
+@pytest.mark.parametrize("prepared", [False, True])
+def test_value_location_is_one_pinnable_paragraph_across_physical_pieces(workspace, monkeypatch, prepared):
+    from citeweave.briefing import word_layout
+
     ws, kb, url, _, _ = workspace
     f = settings()
     monkeypatch.setattr(f, "reading_research_enabled", True)
@@ -322,12 +325,18 @@ def test_value_location_is_one_pinnable_paragraph_across_physical_pieces(workspa
     content = archive(docx_parts("".join(f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in rows)))
     upload = catalog.upload(ws, kb, content, "input-test.docx", "original", "rail", None, "docx-structure-v2")
     run_ingestion(str(upload.job.id))
+    if prepared:
+        monkeypatch.setattr(f, "workspace_id", ws)
+        pins = word_layout.prepare(kb, (upload.version.id,), research=True)
+        monkeypatch.setattr(f, "reading_docx_layouts", pins)
     req = {"question": "ADC 的 1.25 V 属于哪些条件？", "version_ids": [str(upload.version.id)]}
     with client(ws) as c:
-        r = submit(c, url, req, "rail-new")
+        before = read_count(ws)
+        r = submit(c, url, req, f"rail-new-{prepared}")
         assert r.status_code == 200
         got = r.json()
-        assert submit(c, url, req, "rail-new").json() == got
+        assert submit(c, url, req, f"rail-new-{prepared}").json() == got
+        assert read_count(ws) == before + 1
         turn = got["reading"]["id"]
         path = url + "/" + turn
         proof = got["reading"]["condition_passages"]
@@ -360,6 +369,7 @@ def test_value_location_is_one_pinnable_paragraph_across_physical_pieces(workspa
         assert pinned.status_code == 200
         assert c.put(target, json=mutation).json() == pinned.json()
     monkeypatch.setattr(f, "reading_quantity_review_enabled", False)
+    monkeypatch.setattr(f, "reading_docx_layouts", {})
     with client(ws) as c:
         assert c.get(path).json() == got
         assert c.get(target).json() == pinned.json()
@@ -372,8 +382,13 @@ def test_value_location_is_one_pinnable_paragraph_across_physical_pieces(workspa
         assert other.get(path + "/research").status_code in {403, 404}
 
 
-def test_measurement_opening_keeps_a_qualified_source_after_switch_off(workspace, monkeypatch):
-    ws, kb, url, _, _ = workspace
+@pytest.mark.parametrize("layout_mode", ["none", "other", "legacy", "research", "missing"])
+def test_measurement_opening_keeps_a_qualified_source_after_switch_off(workspace, monkeypatch, layout_mode):
+    from uuid import UUID
+
+    from citeweave.briefing import word_layout
+
+    ws, kb, url, first, _ = workspace
     rows = [
         "Power budget",
         "Agreement:",
@@ -385,22 +400,30 @@ def test_measurement_opening_keeps_a_qualified_source_after_switch_off(workspace
     upload = catalog.upload(ws, kb, content, "measure.docx", "original", "meter", None, "docx-structure-v2")
     run_ingestion(str(upload.job.id))
     request = {"question": "DSP 的 5 mW 是在什么条件下？", "version_ids": [str(upload.version.id)]}
+    if layout_mode != "none":
+        monkeypatch.setattr(settings(), "workspace_id", ws)
+        version = UUID(first) if layout_mode == "other" else upload.version.id
+        pins = word_layout.prepare(kb, (version,), research=layout_mode != "legacy")
+        if layout_mode == "missing":
+            pins = dict.fromkeys(pins, "2" * 64)
+        monkeypatch.setattr(settings(), "reading_docx_layouts", pins)
     flag = "reading_condition_passages_enabled"
     monkeypatch.setattr(settings(), flag, False)
     with client(ws) as c:
-        ordinary = submit(c, url, request, "meter-off").json()
+        ordinary = submit(c, url, request, f"meter-off-{layout_mode}").json()
         assert not ordinary["reading"].get("condition_passages")
         monkeypatch.setattr(settings(), flag, True)
         before = read_count(ws)
-        choice = submit(c, url, request, "meter-on")
+        choice = submit(c, url, request, f"meter-on-{layout_mode}")
         assert choice.status_code == 200
         data = choice.json()
         assert [r["text"] for r in data["condition_lines"]] == rows[1:4]
         assert data["excerpts"] == ordinary["excerpts"]
         assert data["reading"]["references"] == ordinary["reading"]["references"]
-        assert submit(c, url, request, "meter-on").json() == data
+        assert submit(c, url, request, f"meter-on-{layout_mode}").json() == data
         assert read_count(ws) == before + 1
     monkeypatch.setattr(settings(), flag, False)
+    monkeypatch.setattr(settings(), "reading_docx_layouts", {})
     receipt = url + "/" + data["reading"]["id"]
     note = receipt + "/references/" + data["condition_lines"][-1]["label"]
     with client(ws) as c:
@@ -1618,7 +1641,8 @@ def test_saved_group_is_separate_from_answers_and_forgetting_fences_late_saves(a
         assert c.get(f"{url}/{root}").json() == data
 
 
-def test_pinned_local_word_layout_keeps_publication_and_access_checks(workspace, monkeypatch):
+@pytest.mark.parametrize("research", [False, True])
+def test_pinned_local_word_layout_keeps_publication_and_access_checks(workspace, monkeypatch, research):
     from uuid import UUID
 
     from citeweave.briefing import sources, word_layout
@@ -1629,14 +1653,16 @@ def test_pinned_local_word_layout_keeps_publication_and_access_checks(workspace,
     req = dict(question="哪些已经明确，哪些还在讨论？", version_ids=[first, second])
     monkeypatch.setattr(settings(), "workspace_id", uuid4())
     with pytest.raises(HTTPException):
-        word_layout.prepare(kb, ids)
+        word_layout.prepare(kb, ids, research=research)
     monkeypatch.setattr(settings(), "workspace_id", ws)
-    pins = word_layout.prepare(kb, ids)
+    pins = word_layout.prepare(kb, ids, research=research)
     assert len(pins) == 2 and read_count(ws) == before
     monkeypatch.setattr(settings(), "reading_docx_layouts", pins)
     with transaction() as db:
         bound = sources.bindings(db, ws, kb, ids)
         targets = [sources.project(db, b) for b in bound]
+        if research:
+            formulas = [sources.project(db, b, with_notation=True) for b in bound]
     real = sources._assemble
     missed = []
 
@@ -1647,13 +1673,17 @@ def test_pinned_local_word_layout_keeps_publication_and_access_checks(workspace,
     monkeypatch.setattr(sources, "_assemble", count)
     with transaction() as db:
         assert [sources.project(db, b, sources.ProjectionCache()) for b in bound] == targets
+        if research:
+            assert [
+                sources.project(db, b, sources.ProjectionCache(), with_notation=True) for b in bound
+            ] == formulas
     with client(uuid4()) as foreign:
         assert submit(foreign, url, req).status_code in (403, 404)
     with client(ws) as c:
-        resp = submit(c, url, req, "layout-once")
+        resp = submit(c, url, req, f"layout-once-{research}")
         assert resp.status_code == 200
         val = resp.json()
-        assert submit(c, url, req, "layout-once").json() == val
+        assert submit(c, url, req, f"layout-once-{research}").json() == val
         reading = val["reading"]
         assert [item["source"]["version_id"] for item in reading["documents"]] == [first, second]
         assert reading["references"] and all(x["text"] for x in val["excerpts"])

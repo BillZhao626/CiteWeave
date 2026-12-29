@@ -1,5 +1,6 @@
 import { LiteralFile } from "./literal-file";
 import { PdfPage } from "../pdf-page";
+import { visibleParagraphs } from "./find-window";
 import { Printed } from "./printed";
 import { useEffect, useRef, useState } from "react";
 import { TableWindow, cellRole, cellName, groupAt, citationFor } from "./grid";
@@ -84,6 +85,7 @@ export function QuoteDialog({
   const b = result.reading;
   const rejected = b.excluded?.find((r) => r.label === target.label);
   const ref = rejected ?? b.references.find((r) => r.label === target.label);
+  const title = rejected ? "核对已排除的段落" : "回答与原文";
   const doc = b.documents.find((d) => d.source.version_id === ref?.version_id);
   const group = target.group;
   const i = group.indexOf(target.label);
@@ -91,7 +93,7 @@ export function QuoteDialog({
     <dialog
       className="rd-dialog"
       ref={dialog}
-      aria-label={rejected ? "核对已排除的段落" : "回答与原文"}
+      aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -104,7 +106,7 @@ export function QuoteDialog({
         <div className="rd-verify-head">
           <div>
             <BookOpen size={18} />
-            <strong>{rejected ? "核对已排除的段落" : "回答与原文"}</strong>
+            <strong>{title}</strong>
           </div>
           <div>
             {group.length > 1 && (
@@ -192,7 +194,8 @@ function Compare({
   doc: Source;
   select: (label: string) => void;
 }) {
-  const { reading: b, excerpts } = result;
+  const b = result.reading;
+  const excerpts = result.excerpts;
   const excluded = b.excluded?.some((r) => r.label === index.label);
   const [center, setCenter] = useState<number>();
   const query = useQuery({
@@ -272,7 +275,7 @@ function Compare({
   // Keep its ordered chain while navigating it. A page-wide walkthrough
   // or a point on its own still gets the local links for the current passage.
   const explicitGroup =
-    selectedClaim &&
+    (selectedClaim || b.study_proof) &&
     from.every((k) =>
       b.references.some(
         (r) => r.label === k && r.version_id === doc.source.version_id,
@@ -497,6 +500,7 @@ function Compare({
         pageView={pageView}
         setPageView={setPageView}
         excluded={excluded}
+        lookup={!!b.study_proof}
         quote={quote}
       />
     </div>
@@ -514,7 +518,7 @@ export function OriginalPage({
   pageView,
   setPageView,
   excluded = false,
-  quote,
+  quote: supplied,
   hit,
   lookup = false,
 }: {
@@ -539,13 +543,16 @@ export function OriginalPage({
 }) {
   const matches = verified && !!query.data;
   const source = query.data;
-  const selected = source?.blocks.find((v) => v.selected);
+  const lines = source ? visibleParagraphs(source, hit) : [];
+  const selected = lines.find((v) => v.selected);
+  const quote = hit ? selected?.text : supplied;
   const focus = useRef<HTMLParagraphElement>(null);
   const [copy, setCopy] = useState("");
   const viewText =
     doc.source.format === "TEXT" || doc.source.format === "MARKDOWN";
   const viewPdf = !!(doc.source.format === "PDF" && source?.boxes?.length);
   const isGrid =
+    (!lookup || !!hit) &&
     !!index.cell &&
     !!source?.blocks.some(
       (x) =>
@@ -654,7 +661,7 @@ export function OriginalPage({
                     match={hit?.location}
                   />
                 ) : (
-                  source.blocks.map((row) => (
+                  lines.map((row) => (
                     <p
                       data-active={row.selected}
                       data-heading={row.heading}
@@ -667,22 +674,20 @@ export function OriginalPage({
                           : ""}
                         {row.location}
                       </span>
-                      {row.selected ? (
-                        hit ? (
-                          <Printed
-                            text={row.text}
-                            target={null}
-                            marks={("spans" in hit ? hit.spans : [hit.location])
-                              .map(({ start, end }) => ({
-                                start,
-                                end,
-                                label: index.label,
-                              }))
-                              .sort((a, b) => a.start - b.start)}
-                          />
-                        ) : (
-                          <mark>{row.text}</mark>
-                        )
+                      {hit && row.selected ? (
+                        <Printed
+                          text={row.text}
+                          target={null}
+                          marks={row.marks
+                            .map(({ start, end }) => ({
+                              start,
+                              end,
+                              label: index.label,
+                            }))
+                            .sort((a, b) => a.start - b.start)}
+                        />
+                      ) : row.selected ? (
+                        <mark>{row.text}</mark>
                       ) : (
                         row.text
                       )}
@@ -739,7 +744,7 @@ export function OriginalPage({
                     try {
                       if (excluded || !quote) return;
                       await navigator.clipboard.writeText(
-                        doc.grid && !hit
+                        doc.grid && !hit && !lookup
                           ? citationFor(doc.grid, index, doc.source, excerpts)
                           : quote,
                       );
@@ -753,7 +758,7 @@ export function OriginalPage({
                   {excluded
                     ? "未用作引用"
                     : copy ||
-                      (doc.grid && !hit
+                      (doc.grid && !hit && !lookup
                         ? "复制并带出处"
                         : hit && index.cell
                           ? "复制本格"

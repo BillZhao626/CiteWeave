@@ -2,7 +2,7 @@ param([ValidateSet('Up','Stop','Status','Verify','Plan')][string]$Action='Up', [
       [ValidatePattern('^[a-z0-9][a-z0-9_-]{0,40}$')][string]$ProjectName='citeweave-m0',
       [switch]$ReaderCpu, [string]$ModelCache, [switch]$MeetingDesk, [switch]$LinkedSources, [switch]$CompactReader,
       [switch]$ReplyToAnswer, [switch]$CheckConditions, [switch]$ReviewEvidence, [switch]$CompareAuthors, [switch]$ExplainProposals,
-      [switch]$CheckReasonScope, [switch]$SectionGuides, [switch]$QuestionGuides, [switch]$GuidedReview, [switch]$SourceRoles, [switch]$TraceContributions)
+      [switch]$CheckReasonScope, [switch]$SectionGuides, [switch]$QuestionGuides, [switch]$GuidedReview, [switch]$SourceRoles, [switch]$TraceContributions, [switch]$ResearchDesk)
 $ErrorActionPreference='Stop'
 $cwRoot = Split-Path -Parent $PSScriptRoot
 if ($InstallOnly -and -not $Setup) { throw 'InstallOnly requires Setup.' }
@@ -30,6 +30,7 @@ function Invoke-Cw([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Command failed: $Exe (exit $LASTEXITCODE)" }
 }
+if ($ResearchDesk) { $TraceContributions = $true }
 if ($TraceContributions) { $SourceRoles = $true }
 if ($SourceRoles) { $GuidedReview = $true }
 if ($GuidedReview) {
@@ -68,8 +69,10 @@ if ($CompareAuthors) { $cwCompose += @('-f','deploy/compose.reading-authors.yml'
 if ($ReplyToAnswer) { $cwCompose += @('-f','deploy/compose.reading-replies.yml') }
 if ($CheckConditions) { $cwCompose += @('-f','deploy/compose.reading-conditions.yml') }
 if ($ReviewEvidence) { $cwCompose += @('-f','deploy/compose.reading-roles.yml') }
+if ($ResearchDesk) { $cwCompose += @('-f','deploy/compose.research-desk.yml') }
 if ($Action -eq 'Plan') {
     if (-not $ReaderCpu -or $Setup) { throw 'Use -ReaderCpu -Action Plan without Setup.' }
+    if ($ResearchDesk) { Write-Host 'Research desk: evidence topics, revision links and source-table comparisons.' }
     if ($GuidedReview) {
         Write-Host 'Guided review: two sample journeys, explicit replies, conditions and source checks.'
         Write-Host ('Compose profiles: ' + (($cwCompose | Where-Object { $_ -like 'deploy/compose.*' }) -join ', '))

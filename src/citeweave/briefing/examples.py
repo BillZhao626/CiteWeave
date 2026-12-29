@@ -290,18 +290,105 @@ _POSITIONS = (
     ),
 )
 
-ExampleSet = Literal["library", "project", "forum", "reports", "positions", "briefing"]
+
+@dataclass(frozen=True)
+class Table:
+    """A native Word table in the fictional field notes."""
+
+    rows: tuple[tuple[str, str, str], ...]
+
+    def word(self) -> str:
+        widths = (3800, 2610, 2610)
+        border = 'w:val="single" w:sz="6" w:color="D4E2DF"'
+        lines = "".join(f"<w:{k} {border}/>" for k in ("top", "bottom", "insideH", "insideV"))
+        cols = "".join(f'<w:gridCol w:w="{w}"/>' for w in widths)
+
+        def cell(value: str, width: int, head: bool) -> str:
+            fill = '<w:shd w:fill="DEEEEB"/>' if head else ""
+            bold = "<w:rPr><w:b/></w:rPr>" if head else ""
+            return (
+                f'<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="{width}"/>{fill}</w:tcPr>'
+                f"<w:p><w:r>{bold}<w:t>{escape(value)}</w:t></w:r></w:p></w:tc>"
+            )
+
+        body = "".join(
+            "<w:tr>" + "".join(cell(x, w, i == 0) for x, w in zip(row, widths, strict=True)) + "</w:tr>"
+            for i, row in enumerate(self.rows)
+        )
+        return (
+            f"<w:tbl><w:tblPr><w:tblBorders>{lines}</w:tblBorders></w:tblPr>"
+            f"<w:tblGrid>{cols}</w:tblGrid>{body}</w:tbl>"
+        )
+
+
+_FIELD_NOTES = (
+    (
+        "风港 · 三次重发场测",
+        (
+            "现场组记录，2031 年 10 月 24 日。",
+            "消息从 East 控制器发往电梯厅。超时 60 ms 后重发，最多重发三次。",
+        ),
+        (
+            (
+                "电梯厅告警送达试验",
+                (
+                    "表 1　ALERT 场测，按首次发出至接收时间统计。时延只计成功送达的消息。",
+                    Table(
+                        (
+                            ("场测项目", "早班", "晚班"),
+                            ("门状态", "开启", "关闭"),
+                            ("载荷 (B)", "128", "128"),
+                            ("发送数 (条)", "1000", "1000"),
+                            ("重发上限 (次)", "3", "3"),
+                            ("送达率 (%)", "97.6", "95.4"),
+                            ("P95 时延 (ms)", "214", "235"),
+                        )
+                    ),
+                    "早班更换门机时，轿门保持开启。晚班恢复关闭。每条告警最多计一次送达。",
+                ),
+            ),
+        ),
+    ),
+    (
+        "风港 · 一次重发场测",
+        ("现场组记录，2031 年 10 月 23 日。", "消息从 East 控制器发往电梯厅。超时 60 ms 后只重发一次。"),
+        (
+            (
+                "电梯厅告警送达试验",
+                (
+                    "表 1　ALERT 场测，按首次发出至接收时间统计。时延只计成功送达的消息。",
+                    Table(
+                        (
+                            ("场测项目", "早班", "晚班"),
+                            ("发送数 (条)", "1000", "1000"),
+                            ("门状态", "关闭", "关闭"),
+                            ("载荷 (B)", "128", "128"),
+                            ("重发上限 (次)", "1", "1"),
+                            ("P95 时延 (ms)", "146", "150"),
+                            ("送达率 (%)", "94.0", "94.6"),
+                        )
+                    ),
+                    "两个班次均在轿门关闭后试验。每条告警最多计一次送达。",
+                ),
+            ),
+        ),
+    ),
+)
+
+
+ExampleSet = Literal["library", "project", "forum", "reports", "positions", "briefing", "field"]
 _COLLECTIONS = {
     "library": _RECORDS,
     "project": _PROJECT,
     "forum": _FORUM,
     "reports": _REPORTS,
     "positions": _POSITIONS,
+    "field": _FIELD_NOTES,
 }
 
 
 def _doc(
-    title: str, intro: str | tuple[str, ...], sections: Sequence[tuple[str, Sequence[str | Numbered]]]
+    title: str, intro: str | tuple[str, ...], sections: Sequence[tuple[str, Sequence[str | Numbered | Table]]]
 ) -> bytes:
     def paragraph(text: str, style: str = "Normal", group: int = 0) -> str:
         num = f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{group}"/></w:numPr>' if group else ""
@@ -318,7 +405,9 @@ def _doc(
     for heading, paragraphs in sections:
         rows.append(paragraph(heading, "Heading1"))
         for line in paragraphs:
-            if isinstance(line, Numbered):
+            if isinstance(line, Table):
+                rows.append(line.word())
+            elif isinstance(line, Numbered):
                 group = len(groups) + 1
                 groups.append(f'<w:num w:numId="{group}"><w:abstractNumId w:val="0"/></w:num>')
                 rows.extend(paragraph(text, group=group) for text in line.items)

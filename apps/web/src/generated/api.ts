@@ -743,6 +743,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Research Choices */
+        get: operations["research_choices_v1_knowledge_bases__kb_id__readings__turn_id__research_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Research Tables */
+        get: operations["research_tables_v1_knowledge_bases__kb_id__readings__turn_id__research_tables_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/excerpts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Research Excerpts */
+        post: operations["research_excerpts_v1_knowledge_bases__kb_id__readings__turn_id__research_excerpts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/research-topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Research Topics */
+        get: operations["research_topics_v1_research_topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/research-topics/{topic_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Research Topic */
+        get: operations["read_research_topic_v1_research_topics__topic_id__get"];
+        /** Revise Research Topic */
+        put: operations["revise_research_topic_v1_research_topics__topic_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/research-topics/{topic_id}/sources/{pin_id}/{label}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Research Reference */
+        get: operations["research_reference_v1_research_topics__topic_id__sources__pin_id___label__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reading-resume": {
         parameters: {
             query?: never;
@@ -795,6 +898,40 @@ export interface paths {
         /** Change Group */
         put: operations["change_group_v1_knowledge_bases__kb_id__readings__thread_id__group_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/study-tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Study Tables */
+        post: operations["study_tables_v1_knowledge_bases__kb_id__readings_study_tables_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/revision-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revision Fields */
+        post: operations["revision_fields_v1_knowledge_bases__kb_id__readings_revision_fields_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1348,6 +1485,80 @@ export interface components {
             /** Result */
             result: components["schemas"]["ClarificationResult"] | components["schemas"]["InsufficientResult"] | components["schemas"]["DocumentaryAnswer"];
         };
+        /** AddEvidence */
+        AddEvidence: {
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /** Slots */
+            slots: string[];
+            /** Evidence Digest */
+            evidence_digest: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "pin";
+        };
+        /** AddExcerpt */
+        AddExcerpt: {
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /** Slots */
+            slots: string[];
+            /** Evidence Digest */
+            evidence_digest: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "excerpt";
+            span: components["schemas"]["SpanChoice"];
+        };
+        /** AddSourceTable */
+        AddSourceTable: {
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /** Slots */
+            slots: string[];
+            /** Evidence Digest */
+            evidence_digest: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "source_table";
+            table: components["schemas"]["TableChoice"];
+        };
         /** AgentRequest */
         AgentRequest: {
             /** Goal */
@@ -1424,6 +1635,16 @@ export interface components {
              * @constant
              */
             semantic_support: "NOT_ASSESSED";
+        };
+        /** Anchor */
+        Anchor: {
+            /**
+             * Pin Id
+             * Format: uuid
+             */
+            pin_id: string;
+            /** Slot */
+            slot: string;
         };
         /** Answer */
         Answer: {
@@ -1906,6 +2127,16 @@ export interface components {
              */
             span_ids: string[];
         };
+        /** ChosenRow */
+        ChosenRow: {
+            /** Label */
+            label: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "condition" | "metric";
+        };
         /** Citation */
         Citation: {
             /** Label */
@@ -1950,6 +2181,29 @@ export interface components {
             kind: "clarification";
             /** Text */
             text: string;
+        };
+        /** ClearNote */
+        ClearNote: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "clear_note";
+        };
+        /** Collected */
+        Collected: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Roles */
+            roles: components["schemas"]["ChosenRow"][];
+            material: components["schemas"]["ResearchMaterial"];
+            /** Updates */
+            updates: components["schemas"]["NewVersion"][];
+            /** Openings */
+            openings?: components["schemas"]["DatedOpening"][];
         };
         /** CollectionObservation */
         CollectionObservation: {
@@ -2156,6 +2410,25 @@ export interface components {
             /** Change */
             change?: ("superseded" | "deactivated" | "scope_narrowed") | null;
         };
+        /** ContinuedHit */
+        ContinuedHit: {
+            location: components["schemas"]["TextLocation"];
+            source: components["schemas"]["Reference"];
+            /** Before */
+            before: string;
+            /** Match */
+            match: string;
+            /** After */
+            after: string;
+            /** More */
+            more: boolean;
+            /** Label */
+            label: string | null;
+            /** Excerpted */
+            excerpted: boolean;
+            /** Continuation */
+            continuation: components["schemas"]["TextLocation"][];
+        };
         /** ConversationEvent */
         ConversationEvent: {
             /**
@@ -2355,6 +2628,16 @@ export interface components {
             byline: components["schemas"]["CoverLine"];
             purpose: components["schemas"]["CoverLine"];
         };
+        /** Cursor */
+        Cursor: {
+            /**
+             * Pin Id
+             * Format: uuid
+             */
+            pin_id: string;
+            /** Label */
+            label: string;
+        };
         /** DatasetSource */
         DatasetSource: {
             /** Source Id */
@@ -2394,6 +2677,28 @@ export interface components {
             target_case_count?: number | null;
             /** Holdout Status */
             holdout_status?: string | null;
+        };
+        /** DatedOpening */
+        DatedOpening: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** When */
+            when: string;
+            /** Lines */
+            lines: components["schemas"]["Original"][];
         };
         /** DevelopmentAIView */
         DevelopmentAIView: {
@@ -2582,6 +2887,15 @@ export interface components {
             citations: components["schemas"]["Citation"][];
             /** Documents */
             documents: components["schemas"]["DocumentIdentity"][];
+        };
+        /** DropFinding */
+        DropFinding: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "withdraw";
+            origin: components["schemas"]["Anchor"];
         };
         /** Duration */
         Duration: {
@@ -2815,6 +3129,29 @@ export interface components {
             /** Replay Source */
             replay_source?: string | null;
         };
+        /** EvidenceGroup */
+        EvidenceGroup: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Role */
+            role: ("identity" | "decision" | "proposal" | "observation" | "open" | "unapproved" | "finding" | "summary" | "mention") | ("passage" | "sheet" | "register" | "source_table");
+            source: components["schemas"]["ReadSource"];
+            /** Labels */
+            labels: string[];
+            /**
+             * Identity
+             * @default []
+             */
+            identity: string[];
+            /**
+             * Cells
+             * @default []
+             */
+            cells: (string | null)[][];
+            source_table?: components["schemas"]["SourceTable"] | null;
+        };
         /** EvidencePack */
         EvidencePack: {
             /**
@@ -2964,6 +3301,24 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** ExcerptResults */
+        ExcerptResults: {
+            request: components["schemas"]["Seek"];
+            version: components["schemas"]["ReadSource"];
+            /** Paragraphs */
+            paragraphs: number;
+            /** Groups */
+            groups: number;
+            /** Matched */
+            matched: number;
+            /** Omitted */
+            omitted: number;
+            /** Missing Literals */
+            missing_literals: string[];
+            /** Candidates */
+            candidates: components["schemas"]["SuggestedExcerpt"][];
+            focus?: components["schemas"]["QuestionFocus"] | null;
+        };
         /** ExpertReviewView */
         ExpertReviewView: {
             /**
@@ -3049,6 +3404,8 @@ export interface components {
              * @default false
              */
             ignore_spaces: boolean;
+            /** Continuation */
+            continuation?: components["schemas"]["TextLocation"][];
             location: components["schemas"]["TextLocation"];
             /** Center */
             center?: number | null;
@@ -3056,7 +3413,7 @@ export interface components {
         /** FindPage */
         FindPage: {
             /** Hits */
-            hits: (components["schemas"]["FacetHit"] | components["schemas"]["TextHit"])[];
+            hits: (components["schemas"]["FacetHit"] | components["schemas"]["ContinuedHit"] | components["schemas"]["TextHit"])[];
             /** Blocks */
             blocks: number;
             /** Gaps */
@@ -3147,6 +3504,22 @@ export interface components {
              * @default 0
              */
             offset: number;
+        };
+        /** Follow */
+        Follow: {
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            /**
+             * Revision Id
+             * Format: uuid
+             */
+            revision_id: string;
+            source: components["schemas"]["Anchor"];
+            /** Focus */
+            focus?: "questions" | null;
         };
         /** GCDelete */
         GCDelete: {
@@ -3341,6 +3714,18 @@ export interface components {
             /** Reason */
             reason?: string | null;
             accounting?: components["schemas"]["ArtifactRef"] | null;
+        };
+        /** Judgment */
+        Judgment: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "note";
+            /** Text */
+            text: string;
+            /** Checked */
+            checked: boolean;
         };
         /** KnowledgeBase */
         KnowledgeBase: {
@@ -3605,6 +3990,19 @@ export interface components {
              */
             validations: components["schemas"]["CandidateAssessment"][];
         };
+        /** NativeCell */
+        NativeCell: {
+            /** Column */
+            column: number;
+            /** Colspan */
+            colspan: number;
+            /** Rowspan */
+            rowspan: number;
+            /** Labels */
+            labels: string[];
+            /** Held */
+            held: boolean;
+        };
         /** NativeCoverageGap */
         NativeCoverageGap: {
             /** Code */
@@ -3722,6 +4120,20 @@ export interface components {
             /** Heading */
             heading: boolean;
             cell?: components["schemas"]["CellAddress"] | null;
+            /** Notation */
+            notation?: components["schemas"]["NotationPart"][];
+        };
+        /** NewVersion */
+        NewVersion: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Sequence */
+            sequence: number;
+            /** Latest Sequence */
+            latest_sequence: number;
         };
         /** NodeContext */
         NodeContext: {
@@ -3776,6 +4188,16 @@ export interface components {
              * @default false
              */
             is_parent: boolean;
+        };
+        /** NotationPart */
+        NotationPart: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "symbol" | "sub" | "sup";
+            /** Value */
+            value: string;
         };
         /** OpenSection */
         OpenSection: {
@@ -3883,6 +4305,26 @@ export interface components {
             latest_job?: components["schemas"]["LatestJobObservation"] | null;
             latest_run?: components["schemas"]["LatestRunObservation"] | null;
         };
+        /** Original */
+        Original: {
+            ref: components["schemas"]["Reference"];
+            /** Text */
+            text: string;
+            /** Notation */
+            notation?: components["schemas"]["NotationPart"][];
+        };
+        /**
+         * OriginalParagraph
+         * @description A fully displayed native Word paragraph. Not a new citation.
+         */
+        OriginalParagraph: {
+            /** First */
+            first: number;
+            /** Count */
+            count: number;
+            /** Text Sha256 */
+            text_sha256: string;
+        };
         /** PackSpan */
         PackSpan: {
             /** Label */
@@ -3965,6 +4407,17 @@ export interface components {
             evidence_kind?: ("passage" | "outline" | "table" | "scope") | null;
             /** Reply To Question */
             reply_to_question?: string | null;
+        };
+        /** PersonalNote */
+        PersonalNote: {
+            /** Text */
+            text: string;
+            /** Checked */
+            checked: boolean;
+            /** Basis */
+            basis: string[];
+            /** Comparison Hash */
+            comparison_hash: string;
         };
         /** PhaseView */
         PhaseView: {
@@ -4585,6 +5038,20 @@ export interface components {
             document_ids?: string[] | null;
         };
         /**
+         * QuestionFocus
+         * @description Only terms present in the selected original, never reader judgments.
+         */
+        QuestionFocus: {
+            /** Direct */
+            direct: boolean;
+            /** Earlier */
+            earlier: string[];
+            /** Reading */
+            reading: string[];
+            /** Missing */
+            missing: string[];
+        };
+        /**
          * QuoteMark
          * @description Half-open Unicode indices within an unchanged original paragraph.
          */
@@ -4798,6 +5265,8 @@ export interface components {
             thread_id?: string | null;
             /** Expected Head */
             expected_head?: string | null;
+            study?: components["schemas"]["StudyChoice"] | null;
+            revision_columns?: components["schemas"]["RevisionColumns"] | null;
             /** Reply To */
             reply_to?: string | null;
             /** Header Checks */
@@ -4865,6 +5334,8 @@ export interface components {
             previous: number | null;
             /** Next */
             next: number | null;
+            /** Paragraphs */
+            paragraphs?: components["schemas"]["OriginalParagraph"][];
         };
         /** Reading */
         Reading: {
@@ -4934,6 +5405,8 @@ export interface components {
             schedule?: components["schemas"]["ScheduleAnswer"] | null;
             /** Meeting Revision */
             meeting_revision?: ("assigned-work-v1" | "agenda-v1" | "agenda-v2" | "agenda-v3") | null;
+            study_proof?: components["schemas"]["StudyProof"] | null;
+            revision_proof?: components["schemas"]["RevisionProof"] | null;
         };
         /** ReadingBlock */
         ReadingBlock: {
@@ -5181,6 +5654,19 @@ export interface components {
                 [key: string]: number;
             } | null;
         };
+        /** RemoveEvidence */
+        RemoveEvidence: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "remove";
+            /**
+             * Pin Id
+             * Format: uuid
+             */
+            pin_id: string;
+        };
         /** RerankerRanking */
         RerankerRanking: {
             /** Input Rank */
@@ -5203,6 +5689,59 @@ export interface components {
             queue_ms: number;
             /** Inference Ms */
             inference_ms: number;
+        };
+        /** ResearchMaterial */
+        ResearchMaterial: {
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /** Question */
+            question: string;
+            /** Title */
+            title: string;
+            /** Groups */
+            groups: components["schemas"]["EvidenceGroup"][];
+            /** Originals */
+            originals: components["schemas"]["Original"][];
+            /** Evidence Digest */
+            evidence_digest: string;
+        };
+        /** ResearchTopic */
+        ResearchTopic: {
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            /**
+             * Revision Id
+             * Format: uuid
+             */
+            revision_id: string;
+            /** Title */
+            title: string;
+            /** Pins */
+            pins: number;
+            /**
+             * Updated
+             * Format: date-time
+             */
+            updated: string;
+            /** Entries */
+            entries: components["schemas"]["Collected"][];
+            note: components["schemas"]["PersonalNote"] | null;
+            marker: components["schemas"]["Cursor"];
+            /** Changed */
+            changed: boolean;
+            /** Findings */
+            findings?: components["schemas"]["SavedFinding"][];
         };
         /** ResultEvent */
         ResultEvent: {
@@ -5250,6 +5789,67 @@ export interface components {
             rubric_revision: string;
             /** Calibration Ref */
             calibration_ref?: string | null;
+        };
+        /**
+         * RevisionColumns
+         * @description Physical column numbers chosen by the reader. The first field is the row key.
+         */
+        RevisionColumns: {
+            /** Frame */
+            frame: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "revision" | "replacement";
+            /** Previous */
+            previous: number;
+            /** Following */
+            following: number;
+            /** Status */
+            status?: number | null;
+        };
+        /** RevisionField */
+        RevisionField: {
+            /** Column */
+            column: number;
+            /** Name */
+            name: string;
+        };
+        /** RevisionFrame */
+        RevisionFrame: {
+            /** Frame */
+            frame: string;
+            /** Name */
+            name: string;
+            /** Fields */
+            fields: components["schemas"]["RevisionField"][];
+        };
+        /** RevisionProof */
+        RevisionProof: {
+            /** Selected */
+            selected: string;
+            /**
+             * Unverified
+             * @default []
+             */
+            unverified: string[];
+            /** Steps */
+            steps: components["schemas"]["RevisionStep"][];
+        };
+        /**
+         * RevisionStep
+         * @description Each value names an excerpt in the same grid. Both directions must be present.
+         */
+        RevisionStep: {
+            /** Earlier */
+            earlier: string;
+            /** Later */
+            later: string;
+            /** Forward */
+            forward: string;
+            /** Backward */
+            backward: string;
         };
         /** Rollback */
         Rollback: {
@@ -5382,6 +5982,16 @@ export interface components {
             reading_cover_previews?: boolean;
             /** Reading Explicit Replies */
             reading_explicit_replies?: boolean;
+            /** Reading Research */
+            reading_research?: boolean;
+            /** Reading Revision Links */
+            reading_revision_links?: boolean;
+            /** Reading Study Comparisons */
+            reading_study_comparisons?: boolean;
+            /** Reading Topic Evolution */
+            reading_topic_evolution?: boolean;
+            /** Reading Source Checks */
+            reading_source_checks?: boolean;
             /** Reading Proposal Reasons */
             reading_proposal_reasons?: boolean;
             /** Reading Scoped Guides */
@@ -5414,6 +6024,29 @@ export interface components {
              * @constant
              */
             semantic_certification: "NOT_CERTIFIED";
+        };
+        /** SavedFinding */
+        SavedFinding: {
+            origin: components["schemas"]["Anchor"];
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "proposal" | "observation" | "record" | "open" | "condition" | "measurement" | "reading";
+            /** Text */
+            text: string;
+            /** Checked */
+            checked: boolean;
+            /**
+             * Relates
+             * @default []
+             */
+            relates: components["schemas"]["Anchor"][];
+            /**
+             * Review
+             * @default false
+             */
+            review: boolean;
         };
         /** SavedGroup */
         SavedGroup: {
@@ -5536,6 +6169,17 @@ export interface components {
             /** Alternatives */
             alternatives: string[];
         };
+        /** Seek */
+        Seek: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Query */
+            query: string;
+            follow?: components["schemas"]["Follow"] | null;
+        };
         /** SemanticAssessment */
         SemanticAssessment: {
             /**
@@ -5571,6 +6215,61 @@ export interface components {
             detail: string;
             /** Version */
             version?: string | null;
+        };
+        /** SetFinding */
+        SetFinding: {
+            origin: components["schemas"]["Anchor"];
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "proposal" | "observation" | "record" | "open" | "condition" | "measurement" | "reading";
+            /** Text */
+            text: string;
+            /** Checked */
+            checked: boolean;
+            /**
+             * Relates
+             * @default []
+             */
+            relates: components["schemas"]["Anchor"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "finding";
+        };
+        /** SetMarker */
+        SetMarker: {
+            /**
+             * Pin Id
+             * Format: uuid
+             */
+            pin_id: string;
+            /** Label */
+            label: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "bookmark";
+        };
+        /** SetRole */
+        SetRole: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "row";
+            /**
+             * Pin Id
+             * Format: uuid
+             */
+            pin_id: string;
+            /** Label */
+            label: string;
+            /** Role */
+            role: ("condition" | "metric") | null;
         };
         /**
          * SettingChanges
@@ -5700,6 +6399,52 @@ export interface components {
              * Format: uuid
              */
             turn_id: string;
+        };
+        /**
+         * SourceTable
+         * @description Nearby text is cited separately. It is not an inferred title or a cell.
+         */
+        SourceTable: {
+            /** Number */
+            number: number;
+            /** Width */
+            width: number;
+            /** Caption */
+            caption: boolean;
+            /** List Items */
+            list_items: string[];
+            /** Before */
+            before: string[];
+            /** After */
+            after: string[];
+            /** Rows */
+            rows: components["schemas"]["NativeCell"][][];
+        };
+        /** SourceTables */
+        SourceTables: {
+            version: components["schemas"]["ReadSource"];
+            /** Question */
+            question: string;
+            /** Total */
+            total: number;
+            /** Available */
+            available: number;
+            /** Matched */
+            matched: number;
+            /** Candidates */
+            candidates: components["schemas"]["TableMatch"][];
+        };
+        /** SpanChoice */
+        SpanChoice: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** First */
+            first: number;
+            /** Last */
+            last: number;
         };
         /** StateValue */
         StateValue: {
@@ -5857,6 +6602,161 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * StudyBasis
+         * @description Selected by the reader on the subject side. Never inferred from the question.
+         */
+        StudyBasis: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "basis-v1" | "basis-v2";
+            /** Conditions */
+            conditions: number[];
+        };
+        /** StudyChoice */
+        StudyChoice: {
+            subject: components["schemas"]["StudyRecord"];
+            baseline: components["schemas"]["StudyRecord"];
+            /**
+             * Measures
+             * @default []
+             */
+            measures: number[];
+            /**
+             * Relative
+             * @default false
+             */
+            relative: boolean;
+            /** Context */
+            context?: "numbered" | null;
+            basis?: components["schemas"]["StudyBasis"] | null;
+        };
+        /** StudyCorner */
+        StudyCorner: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Table */
+            table: number;
+            heading: components["schemas"]["StudyValue"];
+        };
+        /** StudyField */
+        StudyField: {
+            /** Position */
+            position: number;
+            heading: components["schemas"]["StudyValue"];
+            value: components["schemas"]["StudyValue"];
+        };
+        /** StudyFrame */
+        StudyFrame: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Table */
+            table: number;
+            /** Basis */
+            basis?: ("basis-v1" | "basis-v2") | null;
+            /** Height */
+            height: number;
+            /** Width */
+            width: number;
+            /** Preview */
+            preview: string[][];
+            /** Held */
+            held: number;
+            /** Above */
+            above?: string[];
+        };
+        /** StudyHeading */
+        StudyHeading: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Table */
+            table: number;
+            /** Lines */
+            lines: components["schemas"]["StudyValue"][];
+        };
+        /** StudyPair */
+        StudyPair: {
+            subject: components["schemas"]["StudyField"] | null;
+            baseline: components["schemas"]["StudyField"] | null;
+            /**
+             * Match
+             * @enum {string}
+             */
+            match: "same" | "different" | "gap" | "unpaired";
+            /** Change */
+            change?: string | null;
+            /** Percent */
+            percent?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** StudyProof */
+        StudyProof: {
+            /** Corners */
+            corners?: components["schemas"]["StudyCorner"][];
+            /** Above */
+            above?: components["schemas"]["StudyHeading"][];
+            /**
+             * Method
+             * @default word-records-v1
+             * @enum {string}
+             */
+            method: "word-records-v1" | "word-records-v2";
+            subject: components["schemas"]["StudyValue"];
+            baseline: components["schemas"]["StudyValue"];
+            /** Rows */
+            rows: components["schemas"]["StudyPair"][];
+        };
+        /** StudyRecord */
+        StudyRecord: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Table */
+            table: number;
+            /**
+             * Axis
+             * @enum {string}
+             */
+            axis: "row" | "col";
+            /** Headers */
+            headers: number;
+            /** Position */
+            position: number;
+        };
+        /** StudyValue */
+        StudyValue: {
+            /** Text */
+            text: string;
+            /** Labels */
+            labels: string[];
+            /** Gap */
+            gap?: ("blank" | "format" | "shared") | null;
+        };
+        /** SuggestedExcerpt */
+        SuggestedExcerpt: {
+            span: components["schemas"]["SpanChoice"];
+            material: components["schemas"]["ResearchMaterial"];
+            /** Terms */
+            terms: string[];
+            /** From Source */
+            from_source: string[];
+            /** Shared */
+            shared?: string[];
+        };
         /** SystemStatus */
         SystemStatus: {
             /** Model Gateway */
@@ -5896,6 +6796,30 @@ export interface components {
             row_header: string;
             /** Column Header */
             column_header: string;
+        };
+        /** TableChoice */
+        TableChoice: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Layout
+             * @constant
+             */
+            layout: "context-v1";
+        };
+        /** TableMatch */
+        TableMatch: {
+            choice: components["schemas"]["TableChoice"];
+            material: components["schemas"]["ResearchMaterial"];
+            /** In Cells */
+            in_cells: string[];
+            /** Above */
+            above: string[];
         };
         /** TaskView */
         TaskView: {
@@ -6061,6 +6985,28 @@ export interface components {
             /** Error Category */
             error_category?: ("admission" | "validation" | "database_transaction" | "retrieval" | "provider_known_safe" | "provider_unknown" | "provider_permanent" | "cancellation" | "deadline" | "reconciliation" | "stale_fenced" | "internal_invariant") | null;
         };
+        /** TopicHeading */
+        TopicHeading: {
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            /**
+             * Revision Id
+             * Format: uuid
+             */
+            revision_id: string;
+            /** Title */
+            title: string;
+            /** Pins */
+            pins: number;
+            /**
+             * Updated
+             * Format: date-time
+             */
+            updated: string;
+        };
         /**
          * TraceAnswer
          * @description An optional direct answer with one primary location in the unchanged comparison.
@@ -6099,6 +7045,18 @@ export interface components {
             scope: components["schemas"]["ConversationScope"];
             /** Expected Head */
             expected_head: string | null;
+        };
+        /** UpdateTopic */
+        UpdateTopic: {
+            /**
+             * Operation Id
+             * Format: uuid
+             */
+            operation_id: string;
+            /** Expected */
+            expected?: string | null;
+            /** Change */
+            change: components["schemas"]["AddExcerpt"] | components["schemas"]["AddSourceTable"] | components["schemas"]["SetFinding"] | components["schemas"]["DropFinding"] | components["schemas"]["AddEvidence"] | components["schemas"]["Judgment"] | components["schemas"]["SetMarker"] | components["schemas"]["RemoveEvidence"] | components["schemas"]["ClearNote"] | components["schemas"]["SetRole"];
         };
         /** UploadResult */
         UploadResult: {
@@ -7762,6 +8720,239 @@ export interface operations {
             };
         };
     };
+    research_choices_v1_knowledge_bases__kb_id__readings__turn_id__research_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchMaterial"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_tables_v1_knowledge_bases__kb_id__readings__turn_id__research_tables_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTables"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_excerpts_v1_knowledge_bases__kb_id__readings__turn_id__research_excerpts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Seek"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExcerptResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_topics_v1_research_topics_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicHeading"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_research_topic_v1_research_topics__topic_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchTopic"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_research_topic_v1_research_topics__topic_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTopic"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchTopic"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_reference_v1_research_topics__topic_id__sources__pin_id___label__get: {
+        parameters: {
+            query: {
+                revision_id: string;
+                center?: number | null;
+            };
+            header?: never;
+            path: {
+                topic_id: string;
+                pin_id: string;
+                label: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadWindow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reading_resume_v1_reading_resume_get: {
         parameters: {
             query?: never;
@@ -7785,7 +8976,7 @@ export interface operations {
     reading_examples_v1_reading_examples_get: {
         parameters: {
             query?: {
-                collection?: "library" | "project" | "forum" | "reports" | "positions" | "briefing";
+                collection?: "library" | "project" | "forum" | "reports" | "positions" | "briefing" | "field";
             };
             header?: never;
             path?: never;
@@ -7868,6 +9059,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedGroup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    study_tables_v1_knowledge_bases__kb_id__readings_study_tables_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingScope"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyFrame"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revision_fields_v1_knowledge_bases__kb_id__readings_revision_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingScope"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionFrame"][];
                 };
             };
             /** @description Validation Error */

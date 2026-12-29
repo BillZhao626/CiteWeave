@@ -1,0 +1,10 @@
+# Opt in to saving and revisiting personal judgments. No additional worker or model.
+services:
+  api:
+    environment:
+      CW_READING_RESEARCH_ENABLED: "true"
+      CW_READING_TOPIC_EVOLUTION_ENABLED: "true"
+      CW_READING_SOURCE_CHECKS_ENABLED: "true"
+      CW_READING_REVISION_LINKS_ENABLED: "true"
+      CW_READING_STUDY_COMPARISONS_ENABLED: "true"
+      CW_READING_STUDY_BASIS_ENABLED: "true"

@@ -252,3 +252,77 @@ it("opens a verified title without accepting a nearby word, a new subject or a d
     "reading_identity_invalid",
   );
 });
+
+it("keeps the exact block-local offsets when a Word term crosses the split", async () => {
+  const second = "放。";
+  const first = "📗 开 ";
+  const origin = await originalHash(first);
+  const rest = {
+    version_id: "vB",
+    ordinal: 2,
+    text_sha256: await originalHash(second),
+    start: 0,
+    end: 1,
+  };
+  const half = {
+    ...hit,
+    source: { ...ref, text_sha256: origin },
+    location: { ...hit.location, text_sha256: origin, end: 4 },
+    label: null,
+    excerpted: false,
+    continuation: [rest],
+  };
+  const base = { ...reading, references: [], claims: [] };
+  const page = {
+    ...target,
+    reference: half.source,
+    paragraphs: [{ first: 1, count: 2, text_sha256: sha }],
+    blocks: [
+      { ...target.blocks[0], text: first },
+      { ...target.blocks[0], text: second, ordinal: 2, selected: false },
+    ],
+  };
+  post.mockResolvedValueOnce({ hits: [half] });
+  await expect(findText(base, req)).resolves.toEqual({ hits: [half] });
+  post.mockResolvedValueOnce(page);
+  await expect(openText(base, req, half)).resolves.toEqual(page);
+  expect(post.mock.calls.at(-1)?.[1].body.continuation).toEqual([rest]);
+  const { visibleParagraphs } = await import("./find-window");
+  const rows = visibleParagraphs(page, half);
+  expect(rows).toHaveLength(1);
+  expect(rows[0].text).toBe(text);
+  expect(rows[0].marks).toEqual([
+    { start: 2, end: 4 },
+    { start: 4, end: 5 },
+  ]);
+  for (const p of [
+    [],
+    [{ first: 1, count: 2, text_sha256: origin }],
+    [{ first: 2, count: 2, text_sha256: sha }],
+  ]) {
+    post.mockResolvedValueOnce({ ...page, paragraphs: p });
+    await expect(openText(base, req, half)).rejects.toThrow(
+      "reading_identity_invalid",
+    );
+  }
+  for (const bad of [
+    [],
+    [{ ...rest, ordinal: 3 }],
+    [{ ...rest, version_id: "vA" }],
+    [{ ...rest, start: 1 }],
+  ]) {
+    post.mockResolvedValueOnce({ hits: [{ ...half, continuation: bad }] });
+    await expect(findText(base, req)).rejects.toThrow(
+      "reading_identity_invalid",
+    );
+  }
+  for (const blocks of [
+    [page.blocks[0]],
+    [page.blocks[0], { ...page.blocks[1], text: "放。+1" }],
+  ]) {
+    post.mockResolvedValueOnce({ ...page, blocks });
+    await expect(openText(base, req, half)).rejects.toThrow(
+      "reading_identity_invalid",
+    );
+  }
+});

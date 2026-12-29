@@ -22,6 +22,14 @@
   margin-right: 18px;
   flex: none;
 }
+.rd-past-open.rd-research {
+  margin-right: 8px;
+  color: var(--rd-ink);
+  background: var(--rd-tint);
+}
+.rd-research ~ .rd-past-open {
+  margin-left: 0;
+}
 .rd-past-open:hover,
 .rd-past-open:focus-visible {
   color: var(--rd-ink);

@@ -259,6 +259,33 @@ class ReadingTurnRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class ResearchRevisionRow(Base):
+    """One append-only local research decision. A topic has a single successor per revision."""
+
+    __tablename__ = "cw1_research_revisions"
+    __table_args__ = (
+        UniqueConstraint("parent_id", name="uq_research_successor"),
+        Index("ix_research_topics", "workspace_id", "topic_id", "created_at"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    topic_id: Mapped[UUID] = mapped_column()
+    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("cw1_research_revisions.id"))
+    workspace_id: Mapped[UUID] = mapped_column()
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    digest: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ReadingAnswerRow(Base):
+    """An opt-in answer cannot change the original question, evidence, or thread head."""
+
+    __tablename__ = "cw1_reading_answers"
+    turn_id: Mapped[UUID] = mapped_column(ForeignKey("cw1_reading_turns.id"), primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSONB)
+    digest: Mapped[str] = mapped_column(String(64))
+
+
 class ReadingGroupRow(Base):
     """One optional, version-only comparison group for a committed thread root."""
 

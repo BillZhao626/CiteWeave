@@ -17,7 +17,7 @@ from citeweave.domain import KnowledgeBaseRow, VersionRow
 from citeweave.domain import ReadingTurnRow as Row
 from citeweave.settings import settings
 
-from . import guide, rationale
+from . import guide, rationale, revisions, study
 from .amounts import matching_ranges
 from .approval import assess_sources, attach_byline, proposal_status, status_claims
 from .arithmetic import calculate
@@ -37,6 +37,7 @@ from .contract import (
     ReadRequest,
     ReadResult,
     ReadWindow,
+    RevisionFrame,
 )
 from .covers import covers_enabled, inspect_cover
 from .examples import ExampleSet, ReadingExample, originals
@@ -87,6 +88,7 @@ from .sources import (
     resolved_blocks,
     window,
 )
+from .study_contract import StudyFrame
 from .submissions import (
     build_submissions,
     cited_proposals,
@@ -215,6 +217,10 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
         _unchanged(brief.source, b)
         if brief.grid:
             check_grid(project(db, b), brief.grid, val.references)
+    if val.request.revision_columns:
+        revisions.verify(val, load(bound[0]))
+    if val.request.study:
+        study.verify(db, bound, tuple(load(b) for b in bound), val)
     if any(d.agenda_sections for d in val.documents):
         material = tuple(load(b) for b in bound)
         agenda_plan = compose(material, val.focus, "", question=val.request.question)
@@ -588,12 +594,22 @@ def create(
             )
             prior = _reply_for_write(db, workspace, kb, request)
         require(not request.header_checks or headers_enabled(), "reading_headers_disabled")
+        require(
+            not request.revision_columns or settings().reading_revision_links_enabled,
+            "reading_revision_disabled",
+        )
+        require(not request.study or settings().reading_study_comparisons_enabled, "study_disabled")
+        require(
+            not (request.study and request.study.basis) or settings().reading_study_basis_enabled,
+            "study_basis_disabled",
+        )
         raw = bindings(db, workspace, kb, request.version_ids)
         prepared: dict[UUID, Document] = {}
         initial = confirm_headers(db, raw, request.header_checks, cache, prepared=prepared)
         if request.reply_to and prior:
             _verify_context(prior, initial)
-        followups = settings().reading_linked_followups_enabled
+        explicit_table = bool(request.study or request.revision_columns)
+        followups = settings().reading_linked_followups_enabled and not explicit_table
         roles = followups and settings().reading_evidence_roles_enabled
         proof = review(request, turn, prior, evidence_roles=roles) if followups else None
         why = (
@@ -606,7 +622,9 @@ def create(
         )
         task = None
         related = False
-        if isinstance(why, rationale.Selected):
+        if explicit_table:
+            scope = Resolved(request)
+        elif isinstance(why, rationale.Selected):
             _verify_context(why.parent, initial)
             scope = why.scope
         elif why is not None:
@@ -665,7 +683,7 @@ def create(
                     prepared.update({d.source.version_id: d for d in originals})
                     scope = Resolved(request)
         query = scope.request
-        earlier = None if scope.issue else _return_to(db, workspace, kb, query, prior)
+        earlier = None if scope.issue or explicit_table else _return_to(db, workspace, kb, query, prior)
         docs = tuple(
             prepared.get(b.source.version_id)
             or project(
@@ -690,6 +708,7 @@ def create(
         source_roles = scoped and settings().reading_source_roles_enabled
         before_check = _topic_before_identity(db, workspace, kb, request, prior) if source_roles else None
         with_tables = _tables(db, initial, docs, query.question, questions)
+        layouts = study.load(db, initial, docs, request.study) if request.study else {}
     eligible_clauses = frozenset()
     reasons = None
     scoped_reasons = settings().reading_reason_clauses_enabled
@@ -701,7 +720,13 @@ def create(
             )
             docs = ()
     guide_revision = "questions-v3" if questions else "relations-v2"
-    if confirmed is not None:
+    revision_proof = None
+    study_proof = None
+    if request.study:
+        focus, plan, study_proof = study.compare(docs, layouts, request, turn, publishing=True)
+    elif request.revision_columns:
+        focus, plan, revision_proof = revisions.trace(docs[0], request, turn)
+    elif confirmed is not None:
         focus, plan = confirmed
         guide_revision = "contributions-v2"
     elif reasons is not None:
@@ -893,11 +918,17 @@ def create(
             ),
             guide_revision=guide_revision if focus.target == "section-guide-v1" else None,
             trace_answer=plan.trace_answer,
+            revision_proof=revision_proof,
+            study_proof=study_proof,
             documents=plan.documents,
             references=refs,
             suggestions=plan.suggestions,
         )
-        if isinstance(proof, Review):
+        if request.study:
+            study.verify(db, final, docs, value)
+        elif request.revision_columns:
+            revisions.verify(value, docs[0])
+        elif isinstance(proof, Review):
             value = value.model_copy(update={"claims": proof.claims})
             proof.verify(docs, value)
         elif value.focus.target == "proceedings":
@@ -962,7 +993,10 @@ def create(
 
 
 def mount(app, principal):
+    from .research_api import mount as mount_research
+
     cache = ProjectionCache()
+    mount_research(app, principal, cache)
     preview = BoundedSemaphore(1)
 
     @app.get("/v1/reading-resume", response_model=ReadingLink | None)
@@ -1037,6 +1071,29 @@ def mount(app, principal):
                 )
         finally:
             preview.release()
+
+    @app.post(PATH + "/study-tables", response_model=list[StudyFrame])
+    def study_tables(kb_id: UUID, body: ReadingScope, response: Response, workspace=Depends(principal)):
+        response.headers["Cache-Control"] = "no-store"
+        require(settings().reading_study_comparisons_enabled, "study_disabled")
+        require(len(body.version_ids) <= 2, "study_source_scope")
+        with preview_openings(kb_id, body, workspace) as (db, initial):
+            require(all(b.source.format == "DOCX" for b in initial), "study_source_scope")
+            return study.available(
+                db,
+                initial,
+                tuple(project(db, b, cache) for b in initial),
+                basis=settings().reading_study_basis_enabled,
+            )
+
+    @app.post(PATH + "/revision-fields", response_model=list[RevisionFrame])
+    def revision_fields(kb_id: UUID, body: ReadingScope, response: Response, workspace=Depends(principal)):
+        response.headers["Cache-Control"] = "no-store"
+        require(settings().reading_revision_links_enabled, "reading_revision_disabled")
+        require(len(body.version_ids) == 1, "reading_revision_scope")
+        with preview_openings(kb_id, body, workspace) as (db, initial):
+            require(initial[0].source.format == "XLSX", "reading_revision_scope")
+            return revisions.available(project(db, initial[0], cache))
 
     @app.post(PATH + "/headings", response_model=list[HeaderPreview])
     def inspect_headings(kb_id: UUID, body: ReadingScope, response: Response, workspace=Depends(principal)):
@@ -1359,10 +1416,20 @@ def mount(app, principal):
             ref = next((r for r in (*value.references, *value.excluded) if r.label == label), None)
             if not ref:
                 raise HTTPException(404, "reading_reference_not_found")
-            (b,) = confirm_headers(
-                db, bindings(db, workspace, kb_id, (ref.version_id,)), value.request.header_checks, cache
-            )
-            _unchanged(next(d.source for d in value.documents if d.source.version_id == ref.version_id), b)
+            if value.study_proof:
+                # Do not keep one half of a comparison open after the other
+                # input lost access. Bind both immutable versions at click time.
+                pair = bindings(db, workspace, kb_id, value.request.version_ids)
+                for brief, side in zip(value.documents, pair, strict=True):
+                    _unchanged(brief.source, side)
+                b = next(item for item in pair if item.source.version_id == ref.version_id)
+            else:
+                (b,) = confirm_headers(
+                    db, bindings(db, workspace, kb_id, (ref.version_id,)), value.request.header_checks, cache
+                )
+                _unchanged(
+                    next(d.source for d in value.documents if d.source.version_id == ref.version_id), b
+                )
             (block,) = resolved_blocks(db, (b,), (ref,))
             if ref in value.excluded:
                 require(
@@ -1373,7 +1440,7 @@ def mount(app, principal):
             doc = project(db, b, cache)
             if value.focus.target == "section-guide-v1":
                 doc = doc.with_paragraphs()
-            if ref.cell:
+            if ref.cell and not value.study_proof:
                 grid = next(d.grid for d in value.documents if d.source.version_id == ref.version_id)
                 if not grid:
                     raise ValueError("reading_orphan_cell")

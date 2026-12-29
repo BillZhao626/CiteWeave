@@ -150,3 +150,38 @@ def test_field_trial_delivers_readable_originals_without_granting_a_capability(t
             monkeypatch.setattr(settings(), flag, False)
             assert not c.get(path).json()["reading_scoped_guides"]
             monkeypatch.setattr(settings(), flag, True)
+
+
+def test_field_notes_are_ordinary_uploads_with_reordered_values_and_different_conditions(tmp_path):
+    token = uuid4().hex
+    with closing(TestClient(create_app(token, uuid4()))) as c:
+        url = "/v1/reading-examples?collection=field"
+        assert c.get(url).status_code == 401
+        c.headers["Authorization"] = "Bearer " + token
+        notes = c.get(url).json()
+        originals.cache_clear()
+        assert c.get(url).json() == notes
+    assert len(notes) == 2
+    seen = {item.source_sha256 for item in originals("briefing")}
+    records = []
+    for note in notes:
+        assert set(note) == {"filename", "content_base64", "source_sha256"}
+        data = b64decode(note["content_base64"], validate=True)
+        assert sha256(data).hexdigest() == note["source_sha256"] not in seen
+        seen.add(note["source_sha256"])
+        with ZipFile(BytesIO(data)) as z:
+            assert z.testzip() is None
+            assert all(b'TargetMode="External"' not in z.read(item) for item in z.namelist())
+        file = tmp_path / note["filename"]
+        assert file.parent == tmp_path and not file.exists()
+        file.write_bytes(data)
+        body = parse_office(file, Scope(workspace_id=uuid4(), kb_id=uuid4(), revision_id=uuid4()), "DOCX")
+        assert not body.gaps and "虚构" in body.blocks[1].text
+        cells = [block.text for block in body.blocks if "/tbl[" in block.block_id]
+        assert len(cells) == 21 and cells[:3] == ["场测项目", "早班", "晚班"]
+        records.append({cells[n]: cells[n + 1 : n + 3] for n in range(3, len(cells), 3)})
+    a, b = records
+    assert a.keys() == b.keys() and list(a) != list(b)
+    assert a["门状态"] == ["开启", "关闭"] and b["门状态"] == ["关闭", "关闭"]
+    assert a["送达率 (%)"] == ["97.6", "95.4"] and b["送达率 (%)"] == ["94.0", "94.6"]
+    assert a["P95 时延 (ms)"] == ["214", "235"] and b["P95 时延 (ms)"] == ["146", "150"]

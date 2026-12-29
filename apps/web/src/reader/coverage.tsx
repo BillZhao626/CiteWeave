@@ -20,7 +20,15 @@ function settled(signal: AbortSignal) {
 
 // Selection is an explicit local read. Only counts leave the API at this stage.
 // The actual submit never trusts the preview to authorize or compose a reading.
-export function Coverage({ kb, ids }: { kb: string; ids: string[] }) {
+export function Coverage({
+  kb,
+  ids,
+  byTable,
+}: {
+  kb: string;
+  ids: string[];
+  byTable?: boolean;
+}) {
   const check = useQuery({
     queryKey: ["reader", kb, "coverage", ids],
     queryFn: async ({ signal }) => {
@@ -77,7 +85,7 @@ export function Coverage({ kb, ids }: { kb: string; ids: string[] }) {
       {headings ? " · " + headings + " 个标题" : ""}
       {Boolean((!grids && tables) || gaps) && (
         <span className="rd-coverage-limit">
-          {tables && !grids ? "表格未纳入" : ""}
+          {tables && !grids ? (byTable ? "表格可另选对照" : "表格未纳入") : ""}
           {tables && !grids && gaps ? " · " : ""}
           {gaps ? gaps + " 处解析提示" : ""}
         </span>

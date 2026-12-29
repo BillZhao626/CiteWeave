@@ -2556,6 +2556,420 @@
         }
       }
     },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research": {
+      "get": {
+        "summary": "Research Choices",
+        "operationId": "research_choices_v1_knowledge_bases__kb_id__readings__turn_id__research_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMaterial"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/tables": {
+      "get": {
+        "summary": "Research Tables",
+        "operationId": "research_tables_v1_knowledge_bases__kb_id__readings__turn_id__research_tables_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceTables"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/excerpts": {
+      "post": {
+        "summary": "Research Excerpts",
+        "operationId": "research_excerpts_v1_knowledge_bases__kb_id__readings__turn_id__research_excerpts_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Seek"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcerptResults"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/research-topics": {
+      "get": {
+        "summary": "Research Topics",
+        "operationId": "research_topics_v1_research_topics_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TopicHeading"
+                  },
+                  "title": "Response Research Topics V1 Research Topics Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/research-topics/{topic_id}": {
+      "get": {
+        "summary": "Read Research Topic",
+        "operationId": "read_research_topic_v1_research_topics__topic_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Revise Research Topic",
+        "operationId": "revise_research_topic_v1_research_topics__topic_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTopic"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/research-topics/{topic_id}/sources/{pin_id}/{label}": {
+      "get": {
+        "summary": "Research Reference",
+        "operationId": "research_reference_v1_research_topics__topic_id__sources__pin_id___label__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          },
+          {
+            "name": "pin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pin Id"
+            }
+          },
+          {
+            "name": "label",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Label"
+            }
+          },
+          {
+            "name": "revision_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Revision Id"
+            }
+          },
+          {
+            "name": "center",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Center"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadWindow"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/reading-resume": {
       "get": {
         "summary": "Reading Resume",
@@ -2610,7 +3024,8 @@
                 "forum",
                 "reports",
                 "positions",
-                "briefing"
+                "briefing",
+                "field"
               ],
               "type": "string",
               "default": "library",
@@ -2747,6 +3162,124 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SavedGroup"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/study-tables": {
+      "post": {
+        "summary": "Study Tables",
+        "operationId": "study_tables_v1_knowledge_bases__kb_id__readings_study_tables_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingScope"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudyFrame"
+                  },
+                  "title": "Response Study Tables V1 Knowledge Bases  Kb Id  Readings Study Tables Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/revision-fields": {
+      "post": {
+        "summary": "Revision Fields",
+        "operationId": "revision_fields_v1_knowledge_bases__kb_id__readings_revision_fields_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingScope"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RevisionFrame"
+                  },
+                  "title": "Response Revision Fields V1 Knowledge Bases  Kb Id  Readings Revision Fields Post"
                 }
               }
             }
@@ -4631,6 +5164,188 @@
         ],
         "title": "AcceptedResult"
       },
+      "AddEvidence": {
+        "properties": {
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "reading_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reading Id"
+          },
+          "slots": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Slots"
+          },
+          "evidence_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Evidence Digest"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "const": "pin",
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kb_id",
+          "reading_id",
+          "slots",
+          "evidence_digest",
+          "kind"
+        ],
+        "title": "AddEvidence"
+      },
+      "AddExcerpt": {
+        "properties": {
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "reading_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reading Id"
+          },
+          "slots": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Slots"
+          },
+          "evidence_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Evidence Digest"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "const": "excerpt",
+            "title": "Kind"
+          },
+          "span": {
+            "$ref": "#/components/schemas/SpanChoice"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kb_id",
+          "reading_id",
+          "slots",
+          "evidence_digest",
+          "kind",
+          "span"
+        ],
+        "title": "AddExcerpt"
+      },
+      "AddSourceTable": {
+        "properties": {
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "reading_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reading Id"
+          },
+          "slots": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Slots"
+          },
+          "evidence_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Evidence Digest"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "const": "source_table",
+            "title": "Kind"
+          },
+          "table": {
+            "$ref": "#/components/schemas/TableChoice"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kb_id",
+          "reading_id",
+          "slots",
+          "evidence_digest",
+          "kind",
+          "table"
+        ],
+        "title": "AddSourceTable"
+      },
       "AgentRequest": {
         "properties": {
           "goal": {
@@ -4787,6 +5502,28 @@
           "trace"
         ],
         "title": "AgentView"
+      },
+      "Anchor": {
+        "properties": {
+          "pin_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Pin Id"
+          },
+          "slot": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Slot"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pin_id",
+          "slot"
+        ],
+        "title": "Anchor"
       },
       "Answer": {
         "properties": {
@@ -5902,6 +6639,31 @@
         ],
         "title": "ChildView"
       },
+      "ChosenRow": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "condition",
+              "metric"
+            ],
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "kind"
+        ],
+        "title": "ChosenRow"
+      },
       "Citation": {
         "properties": {
           "label": {
@@ -5987,6 +6749,63 @@
           "text"
         ],
         "title": "ClarificationResult"
+      },
+      "ClearNote": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "clear_note",
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "ClearNote"
+      },
+      "Collected": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/ChosenRow"
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "material": {
+            "$ref": "#/components/schemas/ResearchMaterial"
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/NewVersion"
+            },
+            "type": "array",
+            "title": "Updates"
+          },
+          "openings": {
+            "items": {
+              "$ref": "#/components/schemas/DatedOpening"
+            },
+            "type": "array",
+            "title": "Openings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "roles",
+          "material",
+          "updates"
+        ],
+        "title": "Collected"
       },
       "CollectionObservation": {
         "properties": {
@@ -6609,6 +7428,73 @@
         ],
         "title": "ContextStateEntry"
       },
+      "ContinuedHit": {
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/TextLocation"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "before": {
+            "type": "string",
+            "maxLength": 34,
+            "title": "Before"
+          },
+          "match": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Match"
+          },
+          "after": {
+            "type": "string",
+            "maxLength": 42,
+            "title": "After"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "excerpted": {
+            "type": "boolean",
+            "title": "Excerpted"
+          },
+          "continuation": {
+            "items": {
+              "$ref": "#/components/schemas/TextLocation"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Continuation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "source",
+          "before",
+          "match",
+          "after",
+          "more",
+          "label",
+          "excerpted",
+          "continuation"
+        ],
+        "title": "ContinuedHit"
+      },
       "ConversationEvent": {
         "properties": {
           "revision": {
@@ -7199,6 +8085,28 @@
         "title": "CoverPreview",
         "description": "Literal file-picker evidence only. No role, permission or confirmation digest."
       },
+      "Cursor": {
+        "properties": {
+          "pin_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Pin Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pin_id",
+          "label"
+        ],
+        "title": "Cursor"
+      },
       "DatasetSource": {
         "properties": {
           "source_id": {
@@ -7319,6 +8227,48 @@
           "split_policy"
         ],
         "title": "DatasetSummary"
+      },
+      "DatedOpening": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "when": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "When"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Original"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "start",
+          "end",
+          "when",
+          "lines"
+        ],
+        "title": "DatedOpening"
       },
       "DevelopmentAIView": {
         "properties": {
@@ -7822,6 +8772,25 @@
           "documents"
         ],
         "title": "DocumentaryAnswer"
+      },
+      "DropFinding": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "withdraw",
+            "title": "Kind"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Anchor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "origin"
+        ],
+        "title": "DropFinding"
       },
       "Duration": {
         "properties": {
@@ -8372,6 +9341,105 @@
         ],
         "title": "EvaluationCreate"
       },
+      "EvidenceGroup": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "identity",
+                  "decision",
+                  "proposal",
+                  "observation",
+                  "open",
+                  "unapproved",
+                  "finding",
+                  "summary",
+                  "mention"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "passage",
+                  "sheet",
+                  "register",
+                  "source_table"
+                ]
+              }
+            ],
+            "title": "Role"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ReadSource"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Labels"
+          },
+          "identity": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Identity",
+            "default": []
+          },
+          "cells": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Cells",
+            "default": []
+          },
+          "source_table": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceTable"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "role",
+          "source",
+          "labels"
+        ],
+        "title": "EvidenceGroup"
+      },
       "EvidencePack": {
         "properties": {
           "revision": {
@@ -8729,6 +9797,69 @@
         ],
         "title": "Excerpt"
       },
+      "ExcerptResults": {
+        "properties": {
+          "request": {
+            "$ref": "#/components/schemas/Seek"
+          },
+          "version": {
+            "$ref": "#/components/schemas/ReadSource"
+          },
+          "paragraphs": {
+            "type": "integer",
+            "title": "Paragraphs"
+          },
+          "groups": {
+            "type": "integer",
+            "title": "Groups"
+          },
+          "matched": {
+            "type": "integer",
+            "title": "Matched"
+          },
+          "omitted": {
+            "type": "integer",
+            "title": "Omitted"
+          },
+          "missing_literals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Literals"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedExcerpt"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionFocus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request",
+          "version",
+          "paragraphs",
+          "groups",
+          "matched",
+          "omitted",
+          "missing_literals",
+          "candidates"
+        ],
+        "title": "ExcerptResults"
+      },
       "ExpertReviewView": {
         "properties": {
           "status": {
@@ -8932,6 +10063,14 @@
             "title": "Ignore Spaces",
             "default": false
           },
+          "continuation": {
+            "items": {
+              "$ref": "#/components/schemas/TextLocation"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Continuation"
+          },
           "location": {
             "$ref": "#/components/schemas/TextLocation"
           },
@@ -8964,6 +10103,9 @@
               "anyOf": [
                 {
                   "$ref": "#/components/schemas/FacetHit"
+                },
+                {
+                  "$ref": "#/components/schemas/ContinuedHit"
                 },
                 {
                   "$ref": "#/components/schemas/TextHit"
@@ -9154,6 +10296,43 @@
         ],
         "title": "FindTogether",
         "description": "Use only the facets already bound to a committed recommendation request."
+      },
+      "Follow": {
+        "properties": {
+          "topic_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Topic Id"
+          },
+          "revision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Revision Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Anchor"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "questions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic_id",
+          "revision_id",
+          "source"
+        ],
+        "title": "Follow"
       },
       "GCDelete": {
         "properties": {
@@ -9738,6 +10917,33 @@
         ],
         "title": "JudgeResult"
       },
+      "Judgment": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "note",
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1800,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "checked"
+        ],
+        "title": "Judgment"
+      },
       "KnowledgeBase": {
         "properties": {
           "id": {
@@ -10274,6 +11480,43 @@
         ],
         "title": "NativeCandidateView"
       },
+      "NativeCell": {
+        "properties": {
+          "column": {
+            "type": "integer",
+            "title": "Column"
+          },
+          "colspan": {
+            "type": "integer",
+            "title": "Colspan"
+          },
+          "rowspan": {
+            "type": "integer",
+            "title": "Rowspan"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "held": {
+            "type": "boolean",
+            "title": "Held"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "column",
+          "colspan",
+          "rowspan",
+          "labels",
+          "held"
+        ],
+        "title": "NativeCell"
+      },
       "NativeCoverageGap": {
         "properties": {
           "code": {
@@ -10549,6 +11792,13 @@
                 "type": "null"
               }
             ]
+          },
+          "notation": {
+            "items": {
+              "$ref": "#/components/schemas/NotationPart"
+            },
+            "type": "array",
+            "title": "Notation"
           }
         },
         "additionalProperties": false,
@@ -10561,6 +11811,31 @@
           "heading"
         ],
         "title": "NearbyBlock"
+      },
+      "NewVersion": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "latest_sequence": {
+            "type": "integer",
+            "title": "Latest Sequence"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "sequence",
+          "latest_sequence"
+        ],
+        "title": "NewVersion"
       },
       "NodeContext": {
         "properties": {
@@ -10707,6 +11982,32 @@
           "details"
         ],
         "title": "NodeView"
+      },
+      "NotationPart": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "symbol",
+              "sub",
+              "sup"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "NotationPart"
       },
       "OpenSection": {
         "properties": {
@@ -10966,6 +12267,60 @@
         ],
         "title": "OperationsObservation"
       },
+      "Original": {
+        "properties": {
+          "ref": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "notation": {
+            "items": {
+              "$ref": "#/components/schemas/NotationPart"
+            },
+            "type": "array",
+            "title": "Notation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "text"
+        ],
+        "title": "Original"
+      },
+      "OriginalParagraph": {
+        "properties": {
+          "first": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "First"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 2.0,
+            "title": "Count"
+          },
+          "text_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Text Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "first",
+          "count",
+          "text_sha256"
+        ],
+        "title": "OriginalParagraph",
+        "description": "A fully displayed native Word paragraph. Not a new citation."
+      },
       "PackSpan": {
         "properties": {
           "label": {
@@ -11220,6 +12575,42 @@
           "repeated_display"
         ],
         "title": "PastQuestion"
+      },
+      "PersonalNote": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1800,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
+          "basis": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Basis"
+          },
+          "comparison_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Comparison Hash"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "checked",
+          "basis",
+          "comparison_hash"
+        ],
+        "title": "PersonalNote"
       },
       "PhaseView": {
         "properties": {
@@ -13063,6 +14454,45 @@
         ],
         "title": "QueryCreate"
       },
+      "QuestionFocus": {
+        "properties": {
+          "direct": {
+            "type": "boolean",
+            "title": "Direct"
+          },
+          "earlier": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Earlier"
+          },
+          "reading": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reading"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "direct",
+          "earlier",
+          "reading",
+          "missing"
+        ],
+        "title": "QuestionFocus",
+        "description": "Only terms present in the selected original, never reader judgments."
+      },
       "QuoteMark": {
         "properties": {
           "label": {
@@ -13668,6 +15098,26 @@
             ],
             "title": "Expected Head"
           },
+          "study": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudyChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision_columns": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RevisionColumns"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reply_to": {
             "anyOf": [
               {
@@ -13885,6 +15335,14 @@
               }
             ],
             "title": "Next"
+          },
+          "paragraphs": {
+            "items": {
+              "$ref": "#/components/schemas/OriginalParagraph"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Paragraphs"
           }
         },
         "additionalProperties": false,
@@ -14134,6 +15592,26 @@
               }
             ],
             "title": "Meeting Revision"
+          },
+          "study_proof": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudyProof"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision_proof": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RevisionProof"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -14891,6 +16369,27 @@
         ],
         "title": "ReliabilitySignal"
       },
+      "RemoveEvidence": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "remove",
+            "title": "Kind"
+          },
+          "pin_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Pin Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "pin_id"
+        ],
+        "title": "RemoveEvidence"
+      },
       "RerankerRanking": {
         "properties": {
           "input_rank": {
@@ -14965,6 +16464,131 @@
           "inference_ms"
         ],
         "title": "RerankerRanking"
+      },
+      "ResearchMaterial": {
+        "properties": {
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "reading_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reading Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "originals": {
+            "items": {
+              "$ref": "#/components/schemas/Original"
+            },
+            "type": "array",
+            "title": "Originals"
+          },
+          "evidence_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Evidence Digest"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kb_id",
+          "reading_id",
+          "question",
+          "title",
+          "groups",
+          "originals",
+          "evidence_digest"
+        ],
+        "title": "ResearchMaterial"
+      },
+      "ResearchTopic": {
+        "properties": {
+          "topic_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Topic Id"
+          },
+          "revision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Revision Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "pins": {
+            "type": "integer",
+            "title": "Pins"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/Collected"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonalNote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marker": {
+            "$ref": "#/components/schemas/Cursor"
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/SavedFinding"
+            },
+            "type": "array",
+            "title": "Findings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic_id",
+          "revision_id",
+          "title",
+          "pins",
+          "updated",
+          "entries",
+          "note",
+          "marker",
+          "changed"
+        ],
+        "title": "ResearchTopic"
       },
       "ResultEvent": {
         "properties": {
@@ -15083,6 +16707,170 @@
         ],
         "title": "ReviewMetricInput",
         "description": "Applicability is an input frozen before reviewing, never inferred from labels."
+      },
+      "RevisionColumns": {
+        "properties": {
+          "frame": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Frame"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "revision",
+              "replacement"
+            ],
+            "title": "Kind"
+          },
+          "previous": {
+            "type": "integer",
+            "maximum": 16384.0,
+            "minimum": 1.0,
+            "title": "Previous"
+          },
+          "following": {
+            "type": "integer",
+            "maximum": 16384.0,
+            "minimum": 1.0,
+            "title": "Following"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 16384.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "frame",
+          "kind",
+          "previous",
+          "following"
+        ],
+        "title": "RevisionColumns",
+        "description": "Physical column numbers chosen by the reader. The first field is the row key."
+      },
+      "RevisionField": {
+        "properties": {
+          "column": {
+            "type": "integer",
+            "maximum": 16384.0,
+            "minimum": 1.0,
+            "title": "Column"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "column",
+          "name"
+        ],
+        "title": "RevisionField"
+      },
+      "RevisionFrame": {
+        "properties": {
+          "frame": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Frame"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionField"
+            },
+            "type": "array",
+            "minItems": 3,
+            "title": "Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "frame",
+          "name",
+          "fields"
+        ],
+        "title": "RevisionFrame"
+      },
+      "RevisionProof": {
+        "properties": {
+          "selected": {
+            "type": "string",
+            "title": "Selected"
+          },
+          "unverified": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Unverified",
+            "default": []
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionStep"
+            },
+            "type": "array",
+            "maxItems": 190,
+            "title": "Steps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "selected",
+          "steps"
+        ],
+        "title": "RevisionProof"
+      },
+      "RevisionStep": {
+        "properties": {
+          "earlier": {
+            "type": "string",
+            "title": "Earlier"
+          },
+          "later": {
+            "type": "string",
+            "title": "Later"
+          },
+          "forward": {
+            "type": "string",
+            "title": "Forward"
+          },
+          "backward": {
+            "type": "string",
+            "title": "Backward"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "earlier",
+          "later",
+          "forward",
+          "backward"
+        ],
+        "title": "RevisionStep",
+        "description": "Each value names an excerpt in the same grid. Both directions must be present."
       },
       "Rollback": {
         "properties": {
@@ -15431,6 +17219,26 @@
             "type": "boolean",
             "title": "Reading Explicit Replies"
           },
+          "reading_research": {
+            "type": "boolean",
+            "title": "Reading Research"
+          },
+          "reading_revision_links": {
+            "type": "boolean",
+            "title": "Reading Revision Links"
+          },
+          "reading_study_comparisons": {
+            "type": "boolean",
+            "title": "Reading Study Comparisons"
+          },
+          "reading_topic_evolution": {
+            "type": "boolean",
+            "title": "Reading Topic Evolution"
+          },
+          "reading_source_checks": {
+            "type": "boolean",
+            "title": "Reading Source Checks"
+          },
           "reading_proposal_reasons": {
             "type": "boolean",
             "title": "Reading Proposal Reasons"
@@ -15495,6 +17303,59 @@
           "word_ingestion_profile"
         ],
         "title": "RuntimeCapabilities"
+      },
+      "SavedFinding": {
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/Anchor"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "proposal",
+              "observation",
+              "record",
+              "open",
+              "condition",
+              "measurement",
+              "reading"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 900,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
+          "relates": {
+            "items": {
+              "$ref": "#/components/schemas/Anchor"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Relates",
+            "default": []
+          },
+          "review": {
+            "type": "boolean",
+            "title": "Review",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "origin",
+          "role",
+          "text",
+          "checked"
+        ],
+        "title": "SavedFinding"
       },
       "SavedGroup": {
         "properties": {
@@ -15891,6 +17752,38 @@
         "title": "SearchFacet",
         "description": "A frozen set of literal alternatives, unique within a selected aspect."
       },
+      "Seek": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "follow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Follow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "query"
+        ],
+        "title": "Seek"
+      },
       "SemanticAssessment": {
         "properties": {
           "revision": {
@@ -15989,6 +17882,132 @@
           "detail"
         ],
         "title": "ServiceObservation"
+      },
+      "SetFinding": {
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/Anchor"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "proposal",
+              "observation",
+              "record",
+              "open",
+              "condition",
+              "measurement",
+              "reading"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 900,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
+          "relates": {
+            "items": {
+              "$ref": "#/components/schemas/Anchor"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Relates",
+            "default": []
+          },
+          "kind": {
+            "type": "string",
+            "const": "finding",
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "origin",
+          "role",
+          "text",
+          "checked",
+          "kind"
+        ],
+        "title": "SetFinding"
+      },
+      "SetMarker": {
+        "properties": {
+          "pin_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Pin Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "const": "bookmark",
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pin_id",
+          "label",
+          "kind"
+        ],
+        "title": "SetMarker"
+      },
+      "SetRole": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "row",
+            "title": "Kind"
+          },
+          "pin_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Pin Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "condition",
+                  "metric"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "pin_id",
+          "label",
+          "role"
+        ],
+        "title": "SetRole"
       },
       "SettingChanges": {
         "properties": {
@@ -16358,6 +18377,134 @@
           "turn_id"
         ],
         "title": "SourceRef"
+      },
+      "SourceTable": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "caption": {
+            "type": "boolean",
+            "title": "Caption"
+          },
+          "list_items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "List Items"
+          },
+          "before": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Before"
+          },
+          "after": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "After"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/NativeCell"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "number",
+          "width",
+          "caption",
+          "list_items",
+          "before",
+          "after",
+          "rows"
+        ],
+        "title": "SourceTable",
+        "description": "Nearby text is cited separately. It is not an inferred title or a cell."
+      },
+      "SourceTables": {
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/ReadSource"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "available": {
+            "type": "integer",
+            "title": "Available"
+          },
+          "matched": {
+            "type": "integer",
+            "title": "Matched"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/TableMatch"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "question",
+          "total",
+          "available",
+          "matched",
+          "candidates"
+        ],
+        "title": "SourceTables"
+      },
+      "SpanChoice": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "first": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "First"
+          },
+          "last": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Last"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "first",
+          "last"
+        ],
+        "title": "SpanChoice"
       },
       "StateValue": {
         "properties": {
@@ -16740,6 +18887,481 @@
         ],
         "title": "StructuralSnapshot"
       },
+      "StudyBasis": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "basis-v1",
+              "basis-v2"
+            ],
+            "title": "Method"
+          },
+          "conditions": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Conditions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "method",
+          "conditions"
+        ],
+        "title": "StudyBasis",
+        "description": "Selected by the reader on the subject side. Never inferred from the question."
+      },
+      "StudyChoice": {
+        "properties": {
+          "subject": {
+            "$ref": "#/components/schemas/StudyRecord"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/StudyRecord"
+          },
+          "measures": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Measures",
+            "default": []
+          },
+          "relative": {
+            "type": "boolean",
+            "title": "Relative",
+            "default": false
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "numbered"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudyBasis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "subject",
+          "baseline"
+        ],
+        "title": "StudyChoice"
+      },
+      "StudyCorner": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "table": {
+            "type": "integer",
+            "title": "Table"
+          },
+          "heading": {
+            "$ref": "#/components/schemas/StudyValue"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "table",
+          "heading"
+        ],
+        "title": "StudyCorner"
+      },
+      "StudyField": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "heading": {
+            "$ref": "#/components/schemas/StudyValue"
+          },
+          "value": {
+            "$ref": "#/components/schemas/StudyValue"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position",
+          "heading",
+          "value"
+        ],
+        "title": "StudyField"
+      },
+      "StudyFrame": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "table": {
+            "type": "integer",
+            "title": "Table"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basis-v1",
+                  "basis-v2"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "preview": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Preview"
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held"
+          },
+          "above": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Above"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "table",
+          "height",
+          "width",
+          "preview",
+          "held"
+        ],
+        "title": "StudyFrame"
+      },
+      "StudyHeading": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "table": {
+            "type": "integer",
+            "title": "Table"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/StudyValue"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Lines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "table",
+          "lines"
+        ],
+        "title": "StudyHeading"
+      },
+      "StudyPair": {
+        "properties": {
+          "subject": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudyField"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudyField"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "same",
+              "different",
+              "gap",
+              "unpaired"
+            ],
+            "title": "Match"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "subject",
+          "baseline",
+          "match"
+        ],
+        "title": "StudyPair"
+      },
+      "StudyProof": {
+        "properties": {
+          "corners": {
+            "items": {
+              "$ref": "#/components/schemas/StudyCorner"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Corners"
+          },
+          "above": {
+            "items": {
+              "$ref": "#/components/schemas/StudyHeading"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Above"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "word-records-v1",
+              "word-records-v2"
+            ],
+            "title": "Method",
+            "default": "word-records-v1"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/StudyValue"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/StudyValue"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StudyPair"
+            },
+            "type": "array",
+            "maxItems": 128,
+            "minItems": 1,
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "subject",
+          "baseline",
+          "rows"
+        ],
+        "title": "StudyProof"
+      },
+      "StudyRecord": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "table": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Table"
+          },
+          "axis": {
+            "type": "string",
+            "enum": [
+              "row",
+              "col"
+            ],
+            "title": "Axis"
+          },
+          "headers": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Headers"
+          },
+          "position": {
+            "type": "integer",
+            "maximum": 128.0,
+            "minimum": 1.0,
+            "title": "Position"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "table",
+          "axis",
+          "headers",
+          "position"
+        ],
+        "title": "StudyRecord"
+      },
+      "StudyValue": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "blank",
+                  "format",
+                  "shared"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "labels"
+        ],
+        "title": "StudyValue"
+      },
+      "SuggestedExcerpt": {
+        "properties": {
+          "span": {
+            "$ref": "#/components/schemas/SpanChoice"
+          },
+          "material": {
+            "$ref": "#/components/schemas/ResearchMaterial"
+          },
+          "terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Terms"
+          },
+          "from_source": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "From Source"
+          },
+          "shared": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Shared"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "span",
+          "material",
+          "terms",
+          "from_source"
+        ],
+        "title": "SuggestedExcerpt"
+      },
       "SystemStatus": {
         "properties": {
           "model_gateway": {
@@ -16831,6 +19453,66 @@
           "column_header"
         ],
         "title": "TableCell"
+      },
+      "TableChoice": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Number"
+          },
+          "layout": {
+            "type": "string",
+            "const": "context-v1",
+            "title": "Layout"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "number",
+          "layout"
+        ],
+        "title": "TableChoice"
+      },
+      "TableMatch": {
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/TableChoice"
+          },
+          "material": {
+            "$ref": "#/components/schemas/ResearchMaterial"
+          },
+          "in_cells": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "In Cells"
+          },
+          "above": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Above"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "choice",
+          "material",
+          "in_cells",
+          "above"
+        ],
+        "title": "TableMatch"
       },
       "TaskView": {
         "properties": {
@@ -17454,6 +20136,43 @@
         ],
         "title": "TimelineItem"
       },
+      "TopicHeading": {
+        "properties": {
+          "topic_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Topic Id"
+          },
+          "revision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Revision Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "pins": {
+            "type": "integer",
+            "title": "Pins"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic_id",
+          "revision_id",
+          "title",
+          "pins",
+          "updated"
+        ],
+        "title": "TopicHeading"
+      },
       "TraceAnswer": {
         "properties": {
           "label": {
@@ -17553,6 +20272,84 @@
           "expected_head"
         ],
         "title": "TurnSubmit"
+      },
+      "UpdateTopic": {
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Operation Id"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "change": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AddExcerpt"
+              },
+              {
+                "$ref": "#/components/schemas/AddSourceTable"
+              },
+              {
+                "$ref": "#/components/schemas/SetFinding"
+              },
+              {
+                "$ref": "#/components/schemas/DropFinding"
+              },
+              {
+                "$ref": "#/components/schemas/AddEvidence"
+              },
+              {
+                "$ref": "#/components/schemas/Judgment"
+              },
+              {
+                "$ref": "#/components/schemas/SetMarker"
+              },
+              {
+                "$ref": "#/components/schemas/RemoveEvidence"
+              },
+              {
+                "$ref": "#/components/schemas/ClearNote"
+              },
+              {
+                "$ref": "#/components/schemas/SetRole"
+              }
+            ],
+            "title": "Change",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "bookmark": "#/components/schemas/SetMarker",
+                "clear_note": "#/components/schemas/ClearNote",
+                "excerpt": "#/components/schemas/AddExcerpt",
+                "finding": "#/components/schemas/SetFinding",
+                "note": "#/components/schemas/Judgment",
+                "pin": "#/components/schemas/AddEvidence",
+                "remove": "#/components/schemas/RemoveEvidence",
+                "row": "#/components/schemas/SetRole",
+                "source_table": "#/components/schemas/AddSourceTable",
+                "withdraw": "#/components/schemas/DropFinding"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "operation_id",
+          "change"
+        ],
+        "title": "UpdateTopic"
       },
       "UploadResult": {
         "properties": {

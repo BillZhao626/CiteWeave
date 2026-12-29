@@ -7,6 +7,14 @@ type ExampleQuery = NonNullable<
 >;
 export type ExampleSet = NonNullable<ExampleQuery["collection"]>;
 
+// Both optional parts of the field study use the existing library identity.
+// The selected versions for the next question still come from this upload only.
+const windhaven = {
+  name: "风港无线 · 会议与提案",
+  blurb: "虚构的无线试验，两份报告草案和两份提案。",
+  key: "reading-original-briefing-1",
+} as const;
+
 export const trials = {
   library: {
     size: 2,
@@ -46,12 +54,17 @@ export const trials = {
   },
   briefing: {
     size: 4,
-    name: "风港无线 · 会议与提案",
-    blurb: "虚构的无线试验，两份报告草案和两份提案。",
-    key: "reading-original-briefing-1",
+    ...windhaven,
     title: "两家怎么提，会里怎么定？",
     intro: "先核对四份原稿，再选公司和会议 · 每一问都可编辑",
     question: "这几份材料的署名和用途分别是什么？",
+  },
+  field: {
+    ...windhaven,
+    size: 2,
+    title: "多重发两次，值得吗？",
+    intro: "在同一示例库添加场测表 · 试读时先点「比较原表」，自行选择记录",
+    question: "早班多重发两次，送达率和时延各差多少？这两组能直接比吗？",
   },
   forum: {
     size: 3,

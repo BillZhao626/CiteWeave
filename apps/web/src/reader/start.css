@@ -494,6 +494,11 @@
   border-color: transparent;
   color: var(--cw-surface);
 }
+.home-radio-actions .home-radio-field {
+  grid-column: 1 / -1;
+  border-color: color-mix(in srgb, var(--cw-success) 45%, var(--cw-border));
+  font-weight: 600;
+}
 .home-radio-actions .home-radio-briefing:enabled:hover {
   background: color-mix(in srgb, var(--cw-success) 86%, var(--cw-text));
 }

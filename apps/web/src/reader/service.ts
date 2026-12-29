@@ -1,3 +1,6 @@
+import { verifyParagraphs } from "./find-window";
+import { checkStudy, studyIdentity } from "./study-data";
+import { checkRevision, revisionIdentity } from "./revision-data";
 import { resolveCondition } from "./condition";
 import { hashKey, queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../api";
@@ -210,6 +213,8 @@ export async function verifiedReceipt(
         (expected.expected_head ?? null) !==
           (r.request.expected_head ?? null) ||
         (expected.reply_to ?? null) !== (r.request.reply_to ?? null) ||
+        studyIdentity(expected) !== studyIdentity(r.request) ||
+        revisionIdentity(expected) !== revisionIdentity(r.request) ||
         headerIdentity(expected) !== headerIdentity(r.request) ||
         r.request.version_ids?.length !== expected.version_ids.length ||
         expected.version_ids.some((id, i) => r.request.version_ids[i] !== id)))
@@ -217,6 +222,8 @@ export async function verifiedReceipt(
     throw new Error("reading_identity_invalid");
   try {
     const result = decodeResult(wire, await contributionParent(kb, r, signal));
+    checkRevision(result);
+    checkStudy(result);
     if (
       r.references.length !== wire.excerpts.length ||
       new Set(r.references.map((ref) => ref.label)).size !==
@@ -1053,6 +1060,30 @@ export function samePosition(left: Ref, right: Ref) {
   );
 }
 
+function continued(hit: TextHit, request: SearchRequest) {
+  if (!("continuation" in hit)) return [];
+  const rest = hit.continuation;
+  if (
+    !("query" in request) ||
+    !Array.isArray(rest) ||
+    rest.length < 1 ||
+    rest.length > 5 ||
+    "spans" in hit ||
+    hit.source.cell ||
+    rest.some(
+      (p, i) =>
+        p.version_id !== hit.location.version_id ||
+        p.ordinal !== hit.location.ordinal + i + 1 ||
+        p.start !== 0 ||
+        !Number.isSafeInteger(p.end) ||
+        p.end <= 0 ||
+        !/^[a-f0-9]{64}$/.test(p.text_sha256),
+    )
+  )
+    throw new Error("reading_identity_invalid");
+  return rest;
+}
+
 function checkMarks(
   b: Brief,
   request: SearchRequest,
@@ -1139,7 +1170,11 @@ export async function findText(
     }),
   );
   const pool = [...b.references, ...(b.excluded ?? [])];
-  const shown = new Set(b.claims.flatMap((c) => c.quotes));
+  const shown = new Set(
+    b.study_proof
+      ? b.references.map((r) => r.label)
+      : b.claims.flatMap((c) => c.quotes),
+  );
   for (const d of b.documents)
     for (const p of d.points ?? [])
       if (p.proposal_heading) shown.add(p.proposal_heading.label);
@@ -1151,6 +1186,7 @@ export async function findText(
   const seen = new Set<string>();
   for (const hit of data.hits) {
     checkMarks(b, body, hit);
+    const extra = continued(hit, body).reduce((n, p) => n + p.end, 0);
     const { location: l, source: r, label } = hit;
     const prior = pool.find(
       (v) => v.version_id === l.version_id && v.ordinal === l.ordinal,
@@ -1163,7 +1199,7 @@ export async function findText(
       l.ordinal !== r.ordinal ||
       l.start < 0 ||
       l.end <= l.start ||
-      Array.from(hit.match).length !== Math.min(l.end - l.start, 120) ||
+      Array.from(hit.match).length !== Math.min(l.end - l.start + extra, 120) ||
       (prior?.label ?? null) !== label ||
       (prior && !samePosition(r, prior)) ||
       hit.excerpted !== !!(label && shown.has(label)) ||
@@ -1187,6 +1223,7 @@ export async function openText(
   signal?: AbortSignal,
 ) {
   checkMarks(b, request, hit);
+  const tail = continued(hit, request);
   const { location } = hit;
   const body =
     "section_opening" in request
@@ -1198,6 +1235,7 @@ export async function openText(
               query: request.query,
               match_case: request.match_case,
               ignore_spaces: request.ignore_spaces,
+              ...(tail.length ? { continuation: tail } : {}),
               location,
               center,
             }
@@ -1216,23 +1254,40 @@ export async function openText(
   )
     throw new Error("reading_identity_invalid");
   const rows = data.blocks.filter((x) => x.selected);
-  if (!rows.length && center !== undefined) return data;
-  if (rows.length !== 1 || rows[0].ordinal !== location.ordinal)
-    throw new Error("reading_identity_invalid");
-  const { text } = rows[0];
-  const hex = await originalHash(text);
-  const chars = Array.from(text);
-  checkMarks(b, request, hit, chars);
   if (
-    hex !== location.text_sha256 ||
-    location.end > chars.length ||
-    chars
-      .slice(location.start, Math.min(location.start + 120, location.end))
-      .join("") !== hit.match ||
-    chars.slice(Math.max(0, location.start - 34), location.start).join("") !==
-      hit.before ||
-    chars.slice(location.end, location.end + 42).join("") !== hit.after
+    (rows.length !== 1 || rows[0].ordinal !== location.ordinal) &&
+    (rows.length || center === undefined)
   )
+    throw new Error("reading_identity_invalid");
+  const pieces = [location, ...tail];
+  const match: string[] = [];
+  let complete = true;
+  for (const [i, part] of pieces.entries()) {
+    const found = data.blocks.filter((x) => x.ordinal === part.ordinal);
+    if (!found.length && center !== undefined) {
+      complete = false;
+      continue;
+    }
+    if (found.length !== 1 || found[0].selected !== (i === 0))
+      throw new Error("reading_identity_invalid");
+    const t = found[0].text;
+    const chars = Array.from(t);
+    if (i === 0) checkMarks(b, request, hit, chars);
+    if (
+      (await originalHash(t)) !== part.text_sha256 ||
+      part.end > chars.length ||
+      (i === 0 &&
+        chars.slice(Math.max(0, part.start - 34), part.start).join("") !==
+          hit.before) ||
+      (i + 1 < pieces.length
+        ? part.end !== chars.length
+        : chars.slice(part.end, part.end + 42).join("") !== hit.after)
+    )
+      throw new Error("reading_identity_invalid");
+    match.push(...chars.slice(part.start, part.end));
+  }
+  await verifyParagraphs(data, hit, originalHash);
+  if (complete && match.slice(0, 120).join("") !== hit.match)
     throw new Error("reading_identity_invalid");
   return data;
 }
@@ -1306,6 +1361,31 @@ export async function sharedTopics(b: Brief, signal: AbortSignal) {
 
 export function explain(err: unknown) {
   const details: Record<string, string> = {
+    study_record_empty: "该记录缺少可核对文字，试试同表中的其他行或列。",
+    study_table_unavailable: "所选原表无法核对，请检查版本和表号。",
+    study_split_header: "表头和正文之间有合并单元格，请检查表头行数。",
+    study_record_invalid: "表头与所选对象重合，请检查表头和比较方向。",
+    study_shared_heading:
+      "首列字段含横向合并，不能唯一确定。请按行选择或打开原件。",
+    study_record_too_large: "这两组记录太长，无法完整核查。请选取较小的表格。",
+    study_field_missing: "无法独立核对两个字段的名称，请检查表头和比较方向。",
+    study_disabled: "本次未开启原表比较，已保存的结果仍可重开。",
+    study_basis_disabled:
+      "当前无法新增比较前提。请重新打开原表选择器，已保存的结果仍可重开。",
+    study_scale_unclear:
+      "原表的指标或单位无法安全配对。取消计算差值后可以继续看两组原文。",
+    study_condition_missing: "所选前提已不在本次记录内，请回到原表重选。",
+    reading_revision_one_key:
+      "请在问题里只写一个本表首列的完整编号。请保留大小写和连接符。",
+    reading_revision_keys:
+      "这张表的首列不全是可辨认的编号。可以关闭追踪，直接按行名查原表。",
+    reading_revision_incomplete:
+      "前后记录没有成对，或引用的编号不在本表。请检查列的方向和原始文件。",
+    reading_revision_cycle: "记录出现循环指向，无法确认先后。请回到原文核对。",
+    reading_revision_capacity:
+      "关联超过可核对范围，未截断展示。可在原表里分段查阅。",
+    reading_revision_columns: "请重新确认前身、后继和状态各自的表头。",
+    reading_revision_disabled: "当前服务未开启文件关系核对。仍可直接查阅原表。",
     reading_match_changed: "查找位置已变化，请重新查找并核对当前版本。",
     reading_match_not_found: "该段落不在本轮可查的原文中。请重新选择资料。",
     reading_reply_disabled:

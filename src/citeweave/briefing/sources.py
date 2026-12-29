@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from hashlib import sha256
 from threading import Lock
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -43,6 +43,8 @@ from .contract import (
     Excerpt,
     ListMarker,
     NearbyBlock,
+    NotationPart,
+    OriginalParagraph,
     ReadSource,
     ReadWindow,
     Reference,
@@ -52,6 +54,9 @@ from .layout import page_titles
 from .numbering import Number, paragraph_numbers, word_body
 from .paragraphs import Series, complete_runs
 from .word_scope import WordOutline
+
+if TYPE_CHECKING:
+    from .research_tables import TableIndex
 
 _MAX_TOTAL_BYTES = 128 * 1024 * 1024
 _MAX_BLOCKS = 100_000
@@ -81,6 +86,7 @@ class Unit:
     # spreadsheet/value cells. Never parsed back from the display label.
     prose_cell: tuple[str, str, int, int] | None = None
     marker: ListMarker | None = None
+    notation: tuple[NotationPart, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +97,7 @@ class Document:
     # Base projections still hide every fragmented unit. The guide explicitly
     # opens complete groups and must reference all of their members.
     runs: Series = ()
+    table_index: TableIndex | None = None
 
     def with_paragraphs(self) -> Document:
         if not self.runs:
@@ -402,10 +409,13 @@ class ProjectionCache:
             768
             + (640 if u.cell or u.prose_cell else 0)
             + (1024 if u.marker else 0)
+            + sum(640 + 4 * len(part.value) for part in u.notation)
             + 4 * (len(u.text) + len(u.block_id) + len(u.location))
             for u in doc.units
         )
         cost += sum(128 + sum(96 + 4 * len(s) for s in parts) for _, parts in doc.runs)
+        if doc.table_index is not None:
+            cost += doc.table_index.charge
         if view := doc.word_outline:
             cost += 2048 + len(view.levels) + 4 * len(view.main_part)
         if cost > self.capacity or self.limit <= 0:
@@ -431,7 +441,13 @@ def _cache_key(db: Session, b: Binding) -> str:
 
 
 def project(
-    db: Session, binding: Binding, cache: ProjectionCache | None = None, *, with_markers: bool = False
+    db: Session,
+    binding: Binding,
+    cache: ProjectionCache | None = None,
+    *,
+    with_markers: bool = False,
+    with_notation: bool = False,
+    with_tables: bool = False,
 ) -> Document:
     src = binding.source
     blob = LocalBlobStore(settings().blob_root).get(src.canonical_sha256)
@@ -445,15 +461,37 @@ def project(
     # Parsing an automatic list marker grants no semantic role to the file.
     named = with_markers and src.format == "DOCX" and src.kind in {"VENDOR_CONTRIBUTION", "UNCLASSIFIED"}
 
+    notation = with_notation and src.format == "DOCX"
+    if notation:
+        require(not with_markers)
+    if with_tables:
+        require(notation and native_data is not None, "research_table_source_required")
+
     def current_key():
         stamp = _cache_key(db, binding)
-        return "numbered:" + stamp if named else stamp
+        if with_tables:
+            return "notation-tables-v1:" + stamp
+        return "notation-v1:" + stamp if notation else "numbered:" + stamp if named else stamp
 
     cache_key = current_key() if cache is not None else ""
     if cache is not None and (found := cache.get(cache_key)) is not None:
         return found
+    if cache is not None and notation and not with_tables:
+        # A richer projection has identical units. Drop the index when
+        # serving a passage-only consumer. Never upgrade in the other direction.
+        rich_key = "notation-tables-v1:" + cache_key.removeprefix("notation-v1:")
+        if (paired := cache.get(rich_key)) is not None:
+            return replace(paired, table_index=None)
     if cache is None:
-        return _assemble(db, binding, blob, native_data, with_markers=named)
+        return _assemble(
+            db,
+            binding,
+            blob,
+            native_data,
+            with_markers=named,
+            with_notation=notation,
+            with_tables=with_tables,
+        )
     with cache.building(cache_key):
         # Waiters have already authenticated and verified both blobs themselves.
         # Do not serve the joined result if a node changed in the meantime.
@@ -461,12 +499,20 @@ def project(
         if found is not None and cache_key == current_key():
             return found
         value = None
-        if src.format == "DOCX" and settings().reading_docx_layouts:
+        if not notation and src.format == "DOCX" and settings().reading_docx_layouts:
             from .word_layout import prepared
 
             value = prepared(db, binding, blob, with_markers=named)
         if value is None:
-            value = _assemble(db, binding, blob, native_data, with_markers=named)
+            value = _assemble(
+                db,
+                binding,
+                blob,
+                native_data,
+                with_markers=named,
+                with_notation=notation,
+                with_tables=with_tables,
+            )
         if cache_key == current_key():
             cache.put(cache_key, value)
         return value
@@ -502,11 +548,20 @@ def _document(
 
 
 def _assemble(
-    db: Session, binding: Binding, blob: bytes, native_data: bytes | None, *, with_markers: bool = False
+    db: Session,
+    binding: Binding,
+    blob: bytes,
+    native_data: bytes | None,
+    *,
+    with_markers: bool = False,
+    with_notation: bool = False,
+    with_tables: bool = False,
 ) -> Document:
     src = binding.source
     blocks = _blocks(binding, blob)
     info = _root(db, binding)
+    notation = {}
+    layout = None
     numbering = {}
     markers: dict[str, ListMarker] = {}
     outlines: list[WordOutline] = []
@@ -525,8 +580,14 @@ def _assemble(
                 markers=markers if with_markers else None,
                 outlines=outlines if with_markers and settings().reading_proposal_headings_enabled else None,
             )
+            if with_notation:
+                from .research_notation import inline_views
+
+                notation = inline_views(body, info, blocks, binding.profile["parser_revision"])
             numbering = paragraph_numbers(body)
             simple = simple_word_tables(body, narrative=narrative)
+            if with_tables:
+                layout = body
             del body
         elif src.format == "XLSX":
             visible = visible_cells(native_data, info)
@@ -543,6 +604,9 @@ def _assemble(
     for pos, raw in enumerate(blocks):
         key = raw["block_id"]
         place, level, table, eligible, reset = _office(info, raw) if info else _plain(raw, pos)
+        if key in notation:
+            require(not (eligible or level or table) and reset)
+            eligible, reset = True, False
         if pos in titles:
             level = 1
         cell = None
@@ -578,6 +642,7 @@ def _assemble(
                 else None,
                 verbatim_only=native_text(binding.profile) and not eligible,
                 prose_cell=prose_cell,
+                notation=notation.get(key, ()),
                 marker=markers.get(info["native_locators"][key]["native_locator"]["path"])
                 if markers and eligible and not reset and not table
                 else None,
@@ -593,22 +658,40 @@ def _assemble(
         and any(h["native_locator"].get("segmented") for h in info["native_locators"].values())
     ):
         doc = replace(doc, runs=complete_runs(blocks, info["native_locators"]))
+    if with_tables:
+        from .research_tables import build_index
+
+        if layout is None:
+            raise HTTPException(409, "research_table_source_required")
+        doc = replace(doc, table_index=build_index(layout, info["native_locators"], doc.with_paragraphs()))
     return doc
 
 
-def grouped_headers(db: Session, binding: Binding, doc: Document):
-    from .grouped_tables import header_tables
-
+def _bound_word_layout(db: Session, binding: Binding, doc: Document):
     require(
         doc.source.source_sha256 == binding.source.source_sha256
         and doc.source.version_id == binding.source.version_id
     )
     info = _root(db, binding)
     if not info or binding.source.format != "DOCX" or not native_source(binding.profile):
-        return ()
+        return None
     raw = LocalBlobStore(settings().blob_root).get(binding.source.source_sha256)
     body = word_body(raw, info["native_metadata"]["parsed_part_hashes"])
-    return header_tables(body, info["native_locators"], doc)
+    return body, info["native_locators"]
+
+
+def grouped_headers(db: Session, binding: Binding, doc: Document):
+    from .grouped_tables import header_tables
+
+    layout = _bound_word_layout(db, binding, doc)
+    return header_tables(*layout, doc) if layout else ()
+
+
+def study_tables(db: Session, binding: Binding, doc: Document, *, line_breaks: bool = False):
+    from .study_tables import parse
+
+    layout = _bound_word_layout(db, binding, doc)
+    return parse(*layout, doc, line_breaks=line_breaks) if layout else ()
 
 
 def _chunks(db: Session, version: UUID, selected: list[Unit]) -> dict[str, tuple[UUID, ...]]:
@@ -753,6 +836,30 @@ def page_coordinates(doc: Document, ref: Reference, block: Block) -> tuple[Box, 
     return boxes
 
 
+def whole_paragraphs(doc: Document, view: ReadWindow) -> ReadWindow:
+    """Display only complete proven runs in this window, never orphan tails."""
+    visible = {b.ordinal for b in view.blocks}
+    complete = []
+    skipped = set()
+    for pos, pieces in doc.runs:
+        members = set(range(pos, pos + len(pieces)))
+        if members <= visible:
+            complete.append(
+                OriginalParagraph(
+                    first=pos, count=len(pieces), text_sha256=sha256("".join(pieces).encode()).hexdigest()
+                )
+            )
+        else:
+            skipped.update(visible.intersection(members))
+    return view.model_copy(
+        update={
+            "blocks": tuple(b for b in view.blocks if b.ordinal not in skipped),
+            "skipped": view.skipped + len(skipped),
+            "paragraphs": tuple(complete),
+        }
+    )
+
+
 def window(doc: Document, ref: Reference, center: int | None, *, boxes: tuple[Box, ...] = ()) -> ReadWindow:
     u = doc.units[ref.ordinal]
     require(
@@ -776,6 +883,7 @@ def window(doc: Document, ref: Reference, center: int | None, *, boxes: tuple[Bo
             text=x.text,
             selected=x.pos == u.pos,
             heading=bool(x.level),
+            notation=x.notation,
             cell=x.cell,
         )
         for x in visible

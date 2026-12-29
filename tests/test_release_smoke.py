@@ -185,6 +185,25 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
         smoke.ensure_reader_profile(
             original, trace, sources=True, contributions=True, questions=True, scoped=True, **complete
         )
+        desk = json.loads(json.dumps(trace))
+        options = dict(sources=True, contributions=True, questions=True, scoped=True, **complete)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, trace, research=True, **options)
+        desk["services"]["api"]["environment"].update(
+            CW_READING_RESEARCH_ENABLED="true",
+            CW_READING_TOPIC_EVOLUTION_ENABLED="true",
+            CW_READING_SOURCE_CHECKS_ENABLED="true",
+            CW_READING_REVISION_LINKS_ENABLED="true",
+            CW_READING_STUDY_COMPARISONS_ENABLED="true",
+            CW_READING_STUDY_BASIS_ENABLED="true",
+        )
+        smoke.ensure_reader_profile(original, desk, research=True, **options)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, desk, **options)
+        with pytest.raises(RuntimeError, match="requires contribution"):
+            smoke.ensure_reader_profile(
+                original, desk, sources=True, questions=True, scoped=True, research=True, **complete
+            )
         with pytest.raises(RuntimeError, match="requires source roles"):
             smoke.ensure_reader_profile(
                 original, trace, contributions=True, questions=True, scoped=True, **complete

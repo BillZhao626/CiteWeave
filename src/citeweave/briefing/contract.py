@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from citeweave.evidence import Box
 
+from .study_contract import StudyChoice, StudyProof
+
 PROSE_FORMATS = frozenset(("PDF", "DOCX", "MARKDOWN", "TEXT"))
 Purpose = Literal["overview", "compare", "status", "find", "clarify"]
 Category = Literal[
@@ -99,11 +101,56 @@ class HeaderPreview(HeaderCheck):
     byline_location: str | None
 
 
+class RevisionField(Fixed):
+    column: int = Field(ge=1, le=16384)
+    name: str
+
+
+class RevisionFrame(Fixed):
+    frame: str = Field(pattern="^[a-f0-9]{64}$")
+    name: str
+    fields: tuple[RevisionField, ...] = Field(min_length=3)
+
+
+class RevisionColumns(Fixed):
+    """Physical column numbers chosen by the reader. The first field is the row key."""
+
+    frame: str = Field(pattern="^[a-f0-9]{64}$")
+    kind: Literal["revision", "replacement"]
+    previous: int = Field(ge=1, le=16384, strict=True)
+    following: int = Field(ge=1, le=16384, strict=True)
+    status: int | None = Field(default=None, ge=1, le=16384, strict=True)
+
+    @model_validator(mode="after")
+    def distinct(self):
+        if len({self.previous, self.following, self.status}) != 3:
+            raise ValueError("reading_revision_columns")
+        return self
+
+
+class RevisionStep(Fixed):
+    """Each value names an excerpt in the same grid. Both directions must be present."""
+
+    earlier: str
+    later: str
+    forward: str
+    backward: str
+
+
+class RevisionProof(Fixed):
+    selected: str
+    # Unlike steps, these are only cell-level leads. Never infer the missing row.
+    unverified: tuple[str, ...] = Field(default=(), max_length=40, exclude_if=lambda rows: not rows)
+    steps: tuple[RevisionStep, ...] = Field(max_length=190)
+
+
 class ReadRequest(ReadingScope):
     question: str = Field(min_length=1, max_length=1200)
     thread_id: UUID | None = None
     expected_head: UUID | None = None
-    # Absent on legacy requests so the durable request fingerprint stays identical.
+    study: StudyChoice | None = Field(default=None, exclude_if=lambda v: v is None)
+    revision_columns: RevisionColumns | None = Field(default=None, exclude_if=lambda v: v is None)
+    # Omit unset options so legacy request fingerprints stay byte-identical.
     reply_to: UUID | None = Field(default=None, exclude_if=lambda v: v is None)
     header_checks: tuple[HeaderCheck, ...] = Field(
         default_factory=tuple, max_length=4, exclude_if=lambda rows: not rows
@@ -127,6 +174,15 @@ class ReadRequest(ReadingScope):
             raise ValueError("reading_head_required")
         if self.reply_to is not None and (not self.expected_head or self.reply_to == self.expected_head):
             raise ValueError("reading_reply_requires_earlier_answer")
+        if self.study and (
+            self.revision_columns
+            or self.reply_to
+            or self.header_checks
+            or {self.study.subject.version_id, self.study.baseline.version_id} != set(self.version_ids)
+        ):
+            raise ValueError("study_source_scope")
+        if self.revision_columns and (len(self.version_ids) != 1 or self.reply_to or self.header_checks):
+            raise ValueError("reading_revision_scope")
         checked = tuple(item.version_id for item in self.header_checks)
         if checked != tuple(v for v in self.version_ids if v in checked):
             raise ValueError("reading_header_scope")
@@ -654,6 +710,9 @@ class Reading(Fixed):
     schedule: ScheduleAnswer | None = None
     meeting_revision: Literal["assigned-work-v1", "agenda-v1", "agenda-v2", "agenda-v3"] | None = None
 
+    study_proof: StudyProof | None = Field(default=None, exclude_if=lambda v: v is None)
+    revision_proof: RevisionProof | None = Field(default=None, exclude_if=lambda v: v is None)
+
     @property
     def effective_ids(self) -> tuple[UUID, ...]:
         ids = self.request.version_ids
@@ -661,6 +720,63 @@ class Reading(Fixed):
 
     @model_validator(mode="after")
     def chain(self):
+        if bool(self.request.study) != bool(self.study_proof):
+            raise ValueError("study_result_missing")
+        if self.study_proof and (
+            self.focus.target != "table"
+            or self.focus.purpose != "compare"
+            or self.focus.origin != "explicit"
+            or self.focus.turn_id != self.id
+            or self.focus.terms
+            or self.choice
+            or self.excluded
+            or self.guide_revision
+            or self.scope_notice
+            or self.schedule
+            or self.calculation
+            or self.condition_check
+            or self.draft_titles
+            or self.trace_answer
+            or self.rationale_review
+            or self.compared
+            or self.claims
+            or not self.references
+            or any(
+                d.source.format != "DOCX"
+                or d.source.identity
+                or d.grid
+                or d.points
+                or d.chapters
+                or d.agenda_sections
+                or d.agenda_examples
+                or d.declaration
+                for d in self.documents
+            )
+        ):
+            raise ValueError("study_result_mixed")
+        if bool(self.request.revision_columns) != bool(self.revision_proof):
+            raise ValueError("reading_revision_missing")
+        if self.revision_proof and (
+            self.focus.target != "table"
+            or self.focus.purpose != "find"
+            or self.focus.origin != "explicit"
+            or self.focus.turn_id != self.id
+            or self.choice
+            or self.excluded
+            or self.guide_revision
+            or self.scope_notice
+            or self.schedule
+            or self.calculation
+            or self.condition_check
+            or self.draft_titles
+            or self.trace_answer
+            or self.rationale_review
+            or self.compared
+            or len(self.documents) != 1
+            or self.documents[0].source.format != "XLSX"
+            or self.documents[0].grid is None
+        ):
+            raise ValueError("reading_revision_mixing")
         if self.guide_revision == "option-check-v1" and (
             self.request.reply_to
             or self.request.header_checks
@@ -960,6 +1076,10 @@ class Reading(Fixed):
                     ):
                         raise ValueError("reading_proposal_section_invalid")
                     labels += (p.local_heading,)
+            if self.study_proof and self.request.study:
+                labels += self.study_proof.labels_for(self.request.study, doc.source.version_id)
+                if not labels:
+                    raise ValueError("study_empty_side")
             if doc.grid:
                 doc.grid.verify(by_label)
                 labels += doc.grid.labels()
@@ -970,7 +1090,7 @@ class Reading(Fixed):
             ):
                 raise ValueError("reading_reference_scope")
             used.update(labels)
-        if not has_grid and any(r.cell for r in self.references):
+        if not has_grid and not self.study_proof and any(r.cell for r in self.references):
             raise ValueError("reading_orphan_cell")
         if used != set(by_label) or any(lab not in used for c in self.claims for lab in c.labels):
             raise ValueError("reading_unsupported_label")
@@ -1218,6 +1338,11 @@ class ReadHistory(Fixed):
     version_ids: tuple[UUID, ...] | None = None
 
 
+class NotationPart(Fixed):
+    kind: Literal["text", "symbol", "sub", "sup"]
+    value: str = Field(min_length=1)
+
+
 class NearbyBlock(Fixed):
     ordinal: int
     location: str
@@ -1225,6 +1350,15 @@ class NearbyBlock(Fixed):
     selected: bool
     heading: bool
     cell: CellAddress | None = None
+    notation: tuple[NotationPart, ...] = Field(default_factory=tuple, exclude_if=lambda x: not x)
+
+
+class OriginalParagraph(Fixed):
+    """A fully displayed native Word paragraph. Not a new citation."""
+
+    first: int = Field(ge=0)
+    count: int = Field(ge=2, le=6)
+    text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class ReadWindow(Fixed):
@@ -1234,3 +1368,6 @@ class ReadWindow(Fixed):
     skipped: int
     previous: int | None
     next: int | None
+    paragraphs: tuple[OriginalParagraph, ...] = Field(
+        default_factory=tuple, max_length=6, exclude_if=lambda x: not x
+    )

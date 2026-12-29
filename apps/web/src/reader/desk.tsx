@@ -1,4 +1,12 @@
+import { StudyPicker, type StudyOption, type Study } from "./study-fields";
 import {
+  RevisionPicker,
+  type Columns,
+  type RevisionOption,
+} from "./revision-fields";
+import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -8,6 +16,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams, useLocation } from "react-router";
 import {
+  BookMarked,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
@@ -530,6 +539,8 @@ function Timeline({
 }
 
 function Composer({
+  studyOption,
+  revisionOption,
   picking,
   prepared,
   reply,
@@ -549,6 +560,8 @@ function Composer({
   disabled,
   open,
 }: {
+  studyOption?: StudyOption;
+  revisionOption?: RevisionOption;
   picking?: {
     head: string;
     recover: boolean;
@@ -836,16 +849,21 @@ function Composer({
               }
             }}
             placeholder={
-              reply
-                ? "接着选中的回答提问…"
-                : turn
-                  ? "继续追问，或换个主题…"
-                  : scope.length === 1 &&
-                      versions.some(
-                        (v) => v.id === scope[0] && /\.xlsx$/i.test(v.filename),
-                      )
-                    ? "输入行名和想核对的字段，或先查看整张表"
-                    : "例如：总结这份材料，重点看看有哪些结论？"
+              studyOption?.current
+                ? "想核对哪些差异？结果按本轮选定的记录和指标展示"
+                : revisionOption?.current
+                  ? "输入一个完整编号，核对文件前后关系与状态"
+                  : reply
+                    ? "接着选中的回答提问…"
+                    : turn
+                      ? "继续追问，或换个主题…"
+                      : scope.length === 1 &&
+                          versions.some(
+                            (v) =>
+                              v.id === scope[0] && /\.xlsx$/i.test(v.filename),
+                          )
+                        ? "输入行名和想核对的字段，或先查看整张表"
+                        : "例如：总结这份材料，重点看看有哪些结论？"
             }
           />
           <button
@@ -885,6 +903,20 @@ function Composer({
               : "选择参考资料"}
             <ChevronsUpDown size={13} />
           </button>
+          {studyOption && (
+            <StudyPicker
+              option={studyOption}
+              blocked={busy || disabled}
+              key={studyOption.files.map((f) => f.id).join(":")}
+            />
+          )}
+          {revisionOption && (
+            <RevisionPicker
+              option={revisionOption}
+              key={revisionOption.version}
+              blocked={busy || disabled}
+            />
+          )}
           <span className="rd-current-files" aria-live="polite">
             {changed ? "已更改 · " : ""}
             {unresolved
@@ -894,7 +926,11 @@ function Composer({
               : scope.map((id) => meta.get(id) ?? "原版本").join(" · ")}
           </span>
           {selectedKb && scope.length && !busy && !disabled ? (
-            <Coverage kb={selectedKb} ids={scope} />
+            studyOption?.current ? (
+              <span className="rd-local">按所选原表核对</span>
+            ) : (
+              <Coverage kb={selectedKb} ids={scope} byTable={!!studyOption} />
+            )
           ) : (
             <span className="rd-local">
               <LockKeyhole size={12} />
@@ -904,6 +940,71 @@ function Composer({
         </div>
       </form>
     </div>
+  );
+}
+
+import type { Brief as ResearchReading } from "./service";
+const ResearchDialog = lazy(() => import("./research-dialog"));
+
+function ResearchButton({
+  kb,
+  turn,
+  reading,
+  evolution,
+  direct = false,
+  single = false,
+}: {
+  direct?: boolean;
+  single?: boolean;
+  kb: string;
+  turn: string;
+  reading?: ResearchReading;
+  evolution: boolean;
+}) {
+  const [on, show] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className={
+          direct ? "rd-small rd-source-check" : "rd-past-open rd-research"
+        }
+        aria-label={direct ? "只查本文" : "研究议题"}
+        title={direct ? "只核对本轮选定的一份资料，保留原有问答" : "研究议题"}
+        aria-haspopup="dialog"
+        onClick={() => show(true)}
+      >
+        {direct ? (
+          <>
+            <FileSearch size={16} />
+            只查本文
+          </>
+        ) : (
+          <>
+            <BookMarked size={16} />
+            <span>研究议题</span>
+          </>
+        )}
+      </button>
+      {on && (
+        <Suspense fallback={<span role="status">正在打开…</span>}>
+          <ResearchDialog
+            evolution={evolution}
+            direct={direct}
+            single={single}
+            reading={reading}
+            kb={kb}
+            turn={turn}
+            close={() => {
+              show(false);
+              trigger.current?.focus({ preventScroll: true });
+            }}
+          />
+        </Suspense>
+      )}
+    </>
   );
 }
 
@@ -1024,6 +1125,11 @@ export default function Reader({
   };
   const picker = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const [study, setStudy] = useState<{ scope: string; choice: Study }>();
+  const [revision, setRevision] = useState<{
+    scope: string;
+    columns: Columns;
+  }>();
   const receipt = useRef<{ intent: string; key: string } | null>(null);
   const locked = useRef(false);
   const focus = useRef<HTMLElement>(null);
@@ -1054,6 +1160,8 @@ export default function Reader({
     );
     toggle(false);
     setRecovered("");
+    setRevision(undefined);
+    setStudy(undefined);
     edit("");
     receipt.current = null;
     send.reset();
@@ -1154,6 +1262,33 @@ export default function Reader({
     manual?.turn !== turn
       ? scopeOffer(draft, scope, versions, trail.data ?? [], thread, turn)
       : null;
+  // Consent belongs to one draft and one ordered version selection. Never
+  // carry it to a new thread, a target proposal or a suggested source change.
+  const selectionScope = JSON.stringify([kbId, turn, scope]);
+  const studyFiles = scope.flatMap((id) =>
+    versions.filter(
+      (v) => v.id === id && v.source_format === "DOCX" && v.status === "READY",
+    ),
+  );
+  const allowStudy =
+    !!features.data?.reading_study_comparisons &&
+    !pick &&
+    !replying &&
+    scope.length > 0 &&
+    scope.length <= 2 &&
+    studyFiles.length === scope.length;
+  const chosenStudy =
+    allowStudy && study?.scope === selectionScope ? study.choice : undefined;
+  const allowRevision =
+    !!features.data?.reading_revision_links &&
+    !pick &&
+    !replying &&
+    scope.length === 1 &&
+    versions.some((v) => v.id === scope[0] && v.source_format === "XLSX");
+  const columns =
+    allowRevision && revision?.scope === selectionScope
+      ? revision.columns
+      : undefined;
   const makeRequest = (value: string, consented?: string[]): ReadRequest => {
     const chosen = consented ?? scope;
     return {
@@ -1171,6 +1306,12 @@ export default function Reader({
       ),
       question: value,
       version_ids: chosen,
+      ...(chosenStudy && !consented
+        ? { study: chosenStudy, header_checks: undefined }
+        : {}),
+      ...(columns && !consented
+        ? { revision_columns: columns, header_checks: undefined }
+        : {}),
       thread_id: thread ?? null,
       expected_head: replying ? reply.head : (result?.reading.id ?? null),
       ...(replying || (pick && pick.source.id !== turn)
@@ -1431,6 +1572,16 @@ export default function Reader({
               </Link>
             )}
           </div>
+          {features.data?.reading_research && (
+            <ResearchButton
+              key={`research-${kbId}-${turn}`}
+              reading={result?.reading}
+              evolution={!!features.data?.reading_topic_evolution}
+              single={!!features.data?.reading_source_checks}
+              kb={kbId}
+              turn={result?.reading.id ?? ""}
+            />
+          )}
           <PastButton
             key={kbId}
             kb={kbId}
@@ -1508,6 +1659,26 @@ export default function Reader({
             <Answer
               key={turn}
               result={result}
+              sourceCheck={
+                features.data?.reading_source_checks &&
+                result.reading.request.version_ids.length === 1 &&
+                result.reading.documents.length === 1 &&
+                result.reading.documents[0].source.version_id ===
+                  result.reading.request.version_ids[0] &&
+                ["DOCX", "TXT", "MD", "PDF"].includes(
+                  result.reading.documents[0].source.format,
+                ) ? (
+                  <ResearchButton
+                    key={"check-" + result.reading.id}
+                    kb={kbId}
+                    turn={result.reading.id}
+                    reading={result.reading}
+                    evolution
+                    single
+                    direct
+                  />
+                ) : null
+              }
               askReason={
                 picking ? reasonShortcut(result, versions, picking) : undefined
               }
@@ -1765,6 +1936,49 @@ export default function Reader({
           </div>
         ) : (
           <Composer
+            studyOption={
+              allowStudy
+                ? {
+                    kb: kbId,
+                    files: studyFiles,
+                    current: chosenStudy,
+                    previous:
+                      result?.reading.request.version_ids.join() ===
+                      scope.join()
+                        ? result?.reading.request.study
+                        : undefined,
+                    choose: (next) => {
+                      setStudy(
+                        next
+                          ? { scope: selectionScope, choice: next }
+                          : undefined,
+                      );
+                      input.current?.focus();
+                    },
+                  }
+                : undefined
+            }
+            revisionOption={
+              allowRevision
+                ? {
+                    kb: kbId,
+                    version: scope[0],
+                    current: columns,
+                    previous:
+                      result?.reading.request.version_ids[0] === scope[0]
+                        ? result.reading.request.revision_columns
+                        : undefined,
+                    choose: (next) => {
+                      setRevision(
+                        next
+                          ? { scope: selectionScope, columns: next }
+                          : undefined,
+                      );
+                      input.current?.focus();
+                    },
+                  }
+                : undefined
+            }
             prepared={
               pick
                 ? {
@@ -1803,7 +2017,7 @@ export default function Reader({
               !trail.isError &&
               !send.error
             }
-            offer={offer}
+            offer={chosenStudy ? null : offer}
             selectedKb={manual?.turn === turn ? kbId : undefined}
             scope={scope}
             versions={versions}

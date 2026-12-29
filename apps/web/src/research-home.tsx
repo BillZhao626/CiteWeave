@@ -217,9 +217,13 @@ export function ResearchHome() {
                 </div>
               </div>
               <p>
-                {runtime.data.reading_cover_previews
-                  ? "对照两份提案和两次会议草案，看看重发上限是谁提的，会里是否同意。"
-                  : "跟着三句提问回看上次会议，或对照两方提案的理由。"}
+                {runtime.data.reading_research &&
+                runtime.data.reading_study_comparisons &&
+                runtime.data.reading_cover_previews
+                  ? "先追踪两家提案在会上怎么处理，再把场测表放进同一个库，核对送达率和时延。"
+                  : runtime.data.reading_cover_previews
+                    ? "对照两份提案和两次会议草案，看看重发上限是谁提的，会里是否同意。"
+                    : "跟着三句提问回看上次会议，或对照两方提案的理由。"}
               </p>
               <div className="home-radio-actions">
                 {runtime.data.reading_cover_previews && (
@@ -232,6 +236,18 @@ export function ResearchHome() {
                     <ArrowRight size={16} />
                   </button>
                 )}
+                {runtime.data.reading_research &&
+                  runtime.data.reading_study_comparisons &&
+                  runtime.data.reading_cover_previews && (
+                    <button
+                      className="home-radio-field"
+                      disabled={create.isPending}
+                      onClick={() => setPreview("field")}
+                    >
+                      <span>比较两份场测表</span>
+                      <ArrowRight size={16} />
+                    </button>
+                  )}
                 <button
                   disabled={create.isPending}
                   onClick={() => setPreview("reports")}

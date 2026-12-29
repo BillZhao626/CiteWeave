@@ -42,6 +42,7 @@ def ensure_reader_profile(
     scoped=False,
     sources=False,
     contributions=False,
+    research=False,
 ):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
@@ -99,6 +100,17 @@ def ensure_reader_profile(
         if not sources:
             raise RuntimeError("contribution comparison requires source roles")
         expected["services"]["api"]["environment"]["CW_READING_CONTRIBUTION_TRACE_ENABLED"] = "true"
+    if research:
+        if not contributions:
+            raise RuntimeError("research requires contribution comparison")
+        expected["services"]["api"]["environment"].update(
+            CW_READING_RESEARCH_ENABLED="true",
+            CW_READING_TOPIC_EVOLUTION_ENABLED="true",
+            CW_READING_SOURCE_CHECKS_ENABLED="true",
+            CW_READING_REVISION_LINKS_ENABLED="true",
+            CW_READING_STUDY_COMPARISONS_ENABLED="true",
+            CW_READING_STUDY_BASIS_ENABLED="true",
+        )
     if reader != expected:
         raise RuntimeError("unexpected reader service configuration")
 
@@ -124,7 +136,8 @@ assert caps['reader_only'] is True and caps['reading_headers'] is True
 assert caps['agent'] == caps['conversation'] == 'UNAVAILABLE'
 assert get('knowledge-bases') == []
 for suffix, count in [('', 2), ('?collection=project', 4), ('?collection=forum', 3),
-                      ('?collection=reports', 2), ('?collection=positions', 2)]:
+                      ('?collection=reports', 2), ('?collection=positions', 2),
+                      ('?collection=briefing', 4), ('?collection=field', 2)]:
     originals = get('reading-examples'+suffix)
     assert len(originals) == len({item['filename'] for item in originals}) == count
     for item in originals:
@@ -472,6 +485,14 @@ networks:
                 overlay(roles_profile, "reading-contributions"),
                 sources=True,
                 contributions=True,
+                **complete,
+            )
+            verify_profile(
+                "research workspace",
+                overlay(roles_profile, "reading-contributions", "research-desk"),
+                sources=True,
+                contributions=True,
+                research=True,
                 **complete,
             )
             verify_profile("explicit reply profile", replies, linked=True, replies=True)

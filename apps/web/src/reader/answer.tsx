@@ -6,6 +6,8 @@ import { useState } from "react";
 import { inlineClaims, type InlineClaims } from "./inline-claims";
 import { ChapterMap, type FollowChapter } from "./chapters";
 import { leadReference, primary } from "./service";
+import { StudyTable } from "./study-table";
+import { RevisionTrail } from "./revision-trail";
 import { GridAnswer } from "./grid";
 import { RecordProgress } from "./progress";
 import { CalculationView } from "./calculation";
@@ -361,7 +363,9 @@ export function Answer({
   follow,
   prompt,
   askReason,
+  sourceCheck,
 }: {
+  sourceCheck?: React.ReactNode;
   askReason?: (label: string) => React.ReactNode;
   result: Result;
   jump: (id: string) => void;
@@ -425,124 +429,15 @@ export function Answer({
     .slice(0, 3)
     .join("、");
   const sourceTurn = b.request.reply_to ?? b.request.expected_head;
-  const isEmpty = b.documents.every((d) => !d.points.length && !d.grid);
-  return (
-    <article className="rd-brief">
-      <header className="rd-brief-head">
-        <div className="rd-question-line">
-          <CornerDownRight size={16} />
-          <span>{b.request.question}</span>
-        </div>
-        <div className="rd-meta-line">
-          <span>
-            <CircleCheck size={14} />
-            已保存
-          </span>
-          {choice?.state === "missing_reference" ? (
-            <span>未沿用引文 · 下一问仍读所选文件</span>
-          ) : choice?.state === "unclear" ? (
-            <span>尚未读取正文</span>
-          ) : choice?.group?.length ? (
-            <span className="rd-file-filter">
-              <FileText size={14} />
-              本轮只读{" "}
-              {choice.group
-                .map((id) =>
-                  String.fromCharCode(65 + b.request.version_ids.indexOf(id)),
-                )
-                .join("、")}{" "}
-              · {b.documents.map((d) => d.source.publisher).join(" / ")}
-            </span>
-          ) : onlyFile ? (
-            <span className="rd-file-filter">
-              <FileText size={14} />
-              {"本轮只读 " +
-                code +
-                " · " +
-                (choice?.record_number ? onlyFile.label : onlyFile.filename)}
-              {!!choice?.record_number && onlyFile.identity && (
-                <Pill label={onlyFile.identity} show={setTarget} />
-              )}
-            </span>
-          ) : (
-            <span>
-              {choice?.state === "all" ? "已恢复全部 " : ""}
-              {b.documents.length} 份资料
-              {q.target === "originals" &&
-                b.documents.some((d) => !d.points.length) &&
-                " · 引用正文来自 1 份"}
-            </span>
-          )}
-          {b.request.reply_to && (
-            <button
-              type="button"
-              className="rd-trace rd-answer-link"
-              onClick={() => jump(b.request.reply_to!)}
-            >
-              <CornerDownRight size={13} /> 查看追问来源{" "}
-              <ArrowUpRight size={12} />
-            </button>
-          )}
-          {choice?.state === "missing_reference" &&
-            !b.request.reply_to &&
-            b.request.expected_head && (
-              <button
-                type="button"
-                className="rd-trace"
-                onClick={() => jump(sourceTurn!)}
-              >
-                查看上一答 <ArrowUpRight size={12} />
-              </button>
-            )}
-          {choice?.repeated && sourceTurn && (
-            <button
-              type="button"
-              className="rd-trace rd-repeat"
-              onClick={() => jump(sourceTurn!)}
-              title={choice.task ?? ""}
-            >
-              <span>沿用问题 · {choice.task}</span> <ArrowUpRight size={12} />
-            </button>
-          )}
-          {choice?.state === "continued" && (
-            <button
-              type="button"
-              className="rd-trace"
-              onClick={() => jump(choice.turn_id)}
-            >
-              沿用文件选择 <ArrowUpRight size={12} />
-            </button>
-          )}
-          {(q.origin === "continued" || q.origin === "returned") &&
-            q.turn_id && (
-              <button className="rd-trace" onClick={() => jump(q.turn_id!)}>
-                {q.origin === "returned"
-                  ? "已回到"
-                  : guided && !q.topic
-                    ? "承接上问"
-                    : matrix
-                      ? "沿用所选行"
-                      : b.schedule
-                        ? "承接上问"
-                        : "沿用主题"}{" "}
-                {(matrix || q.topic) && <>· {matrix ? gridTopic : q.topic}</>}
-                <ArrowUpRight size={12} />
-              </button>
-            )}
-          {q.origin === "matched" && q.terms.length > 0 && (
-            <span>{submissions ? "从共同议题举例" : "按标题定位"}</span>
-          )}
-          {!!hint && <span>查找{hint}</span>}
-          {q.refinements.length > 0 && (
-            <span>聚焦 {q.refinements.join(" · ")}</span>
-          )}
-          {q.origin === "cleared" && <span>已取消主题限定</span>}
-        </div>
-      </header>
+  const isEmpty =
+    !b.study_proof && b.documents.every((d) => !d.points.length && !d.grid);
+  const guide = (
+    <>
       <div className="rd-title-line">
         <h1>{b.title}</h1>
         {b.documents.length > 0 && (
           <div className="rd-cta-cluster">
+            {sourceCheck}
             <button
               type="button"
               className="rd-small"
@@ -561,6 +456,7 @@ export function Answer({
                 >
                   <FileText size={15} />
                   {matrix ||
+                  b.study_proof ||
                   b.guide_revision === "contributions-v1" ||
                   b.guide_revision === "contributions-v2" ||
                   b.guide_revision === "contributions-reply-v1"
@@ -662,6 +558,10 @@ export function Answer({
           <strong>{axis}</strong>
         </div>
       )}
+      {b.study_proof && (
+        <StudyTable result={result} show={setTarget} locators={expanded} />
+      )}
+      {b.revision_proof && <RevisionTrail result={result} show={setTarget} />}
       {matrix &&
         b.documents.map((d) => (
           <GridAnswer
@@ -684,6 +584,7 @@ export function Answer({
         !proceedings &&
         !meeting &&
         !matrix &&
+        !b.study_proof &&
         !compared &&
         !b.record_order &&
         !isEmpty &&
@@ -849,12 +750,16 @@ export function Answer({
           subject="署名方的译注"
         />
       )}
-      {!guided && !proceedings && q.target !== "adoption" && (
-        <p className={"rd-caution" + (isEmpty ? " rd-missing" : "")}>
-          <Info size={15} />
-          {b.guidance}
-        </p>
-      )}
+      {!guided &&
+        !b.revision_proof &&
+        !b.study_proof &&
+        !proceedings &&
+        q.target !== "adoption" && (
+          <p className={"rd-caution" + (isEmpty ? " rd-missing" : "")}>
+            <Info size={15} />
+            {b.guidance}
+          </p>
+        )}
       {!!b.excluded?.length && (
         <div className="rd-exclusion">
           <strong>检索到了相近段落</strong>
@@ -896,6 +801,122 @@ export function Answer({
           />
         )}
       {b.documents.length > 0 && <SourceScope b={b} />}
+    </>
+  );
+  return (
+    <article className="rd-brief">
+      <header className="rd-brief-head">
+        <div className="rd-question-line">
+          <CornerDownRight size={16} />
+          <span>{b.request.question}</span>
+        </div>
+        <div className="rd-meta-line">
+          <span>
+            <CircleCheck size={14} />
+            已保存
+          </span>
+          {choice?.state === "missing_reference" ? (
+            <span>未沿用引文 · 下一问仍读所选文件</span>
+          ) : choice?.state === "unclear" ? (
+            <span>尚未读取正文</span>
+          ) : choice?.group?.length ? (
+            <span className="rd-file-filter">
+              <FileText size={14} />
+              本轮只读{" "}
+              {choice.group
+                .map((id) =>
+                  String.fromCharCode(65 + b.request.version_ids.indexOf(id)),
+                )
+                .join("、")}{" "}
+              · {b.documents.map((d) => d.source.publisher).join(" / ")}
+            </span>
+          ) : onlyFile ? (
+            <span className="rd-file-filter">
+              <FileText size={14} />
+              {"本轮只读 " +
+                code +
+                " · " +
+                (choice?.record_number ? onlyFile.label : onlyFile.filename)}
+              {!!choice?.record_number && onlyFile.identity && (
+                <Pill label={onlyFile.identity} show={setTarget} />
+              )}
+            </span>
+          ) : (
+            <span>
+              {choice?.state === "all" ? "已恢复全部 " : ""}
+              {b.documents.length} 份资料
+              {q.target === "originals" &&
+                b.documents.some((d) => !d.points.length) &&
+                " · 引用正文来自 1 份"}
+            </span>
+          )}
+          {b.request.reply_to && (
+            <button
+              type="button"
+              className="rd-trace rd-answer-link"
+              onClick={() => jump(b.request.reply_to!)}
+            >
+              <CornerDownRight size={13} /> 查看追问来源{" "}
+              <ArrowUpRight size={12} />
+            </button>
+          )}
+          {choice?.state === "missing_reference" &&
+            !b.request.reply_to &&
+            b.request.expected_head && (
+              <button
+                type="button"
+                className="rd-trace"
+                onClick={() => jump(sourceTurn!)}
+              >
+                查看上一答 <ArrowUpRight size={12} />
+              </button>
+            )}
+          {choice?.repeated && sourceTurn && (
+            <button
+              type="button"
+              className="rd-trace rd-repeat"
+              onClick={() => jump(sourceTurn!)}
+              title={choice.task ?? ""}
+            >
+              <span>沿用问题 · {choice.task}</span> <ArrowUpRight size={12} />
+            </button>
+          )}
+          {choice?.state === "continued" && (
+            <button
+              type="button"
+              className="rd-trace"
+              onClick={() => jump(choice.turn_id)}
+            >
+              沿用文件选择 <ArrowUpRight size={12} />
+            </button>
+          )}
+          {(q.origin === "continued" || q.origin === "returned") &&
+            q.turn_id && (
+              <button className="rd-trace" onClick={() => jump(q.turn_id!)}>
+                {q.origin === "returned"
+                  ? "已回到"
+                  : guided && !q.topic
+                    ? "承接上问"
+                    : matrix
+                      ? "沿用所选行"
+                      : b.schedule
+                        ? "承接上问"
+                        : "沿用主题"}{" "}
+                {(matrix || q.topic) && <>· {matrix ? gridTopic : q.topic}</>}
+                <ArrowUpRight size={12} />
+              </button>
+            )}
+          {q.origin === "matched" && q.terms.length > 0 && (
+            <span>{submissions ? "从共同议题举例" : "按标题定位"}</span>
+          )}
+          {!!hint && <span>查找{hint}</span>}
+          {q.refinements.length > 0 && (
+            <span>聚焦 {q.refinements.join(" · ")}</span>
+          )}
+          {q.origin === "cleared" && <span>已取消主题限定</span>}
+        </div>
+      </header>
+      {guide}
       {finding && (
         <FindInReading
           b={b}

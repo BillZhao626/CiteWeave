@@ -97,6 +97,11 @@ class RuntimeCapabilities(BaseModel):
     reading_headers: bool = Field(default_factory=bool)
     reading_cover_previews: bool = Field(default_factory=bool)
     reading_explicit_replies: bool = Field(default_factory=bool)
+    reading_research: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
+    reading_revision_links: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
+    reading_study_comparisons: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
+    reading_topic_evolution: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
+    reading_source_checks: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
     reading_proposal_reasons: bool = Field(default_factory=bool)
     reading_scoped_guides: bool = Field(default_factory=bool)
     reader_only: bool = False

@@ -1,0 +1,558 @@
+"""A research topic is a user selection, never new documentary evidence."""
+
+from datetime import UTC, datetime
+from uuid import UUID
+
+from fastapi import Depends, HTTPException, Query, Response
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session, aliased
+
+from citeweave.catalog import authorized_kb
+from citeweave.document_profiles import content_hash, native_source
+from citeweave.domain import DocumentRow, VersionRow
+from citeweave.domain import ResearchRevisionRow as Revision
+
+from .api import PATH, _hydrate, guarded
+from .contract import ReadWindow
+from .history import checked, record
+from .research_contract import (
+    MAX_PINS,
+    AddEvidence,
+    AddExcerpt,
+    AddSourceTable,
+    ChosenRow,
+    ClearNote,
+    Collected,
+    Cursor,
+    DropFinding,
+    ExcerptResults,
+    Judgment,
+    NewVersion,
+    PersonalNote,
+    Pin,
+    RemoveEvidence,
+    ResearchMaterial,
+    ResearchTopic,
+    Seek,
+    SetFinding,
+    SetMarker,
+    SetRole,
+    SourceTables,
+    SpanChoice,
+    TableChoice,
+    TopicHeading,
+    TopicState,
+    UpdateTopic,
+)
+from .research_dates import stamp
+from .research_evidence import collect, selection_hash
+from .research_findings import locate, quoted, revise
+from .research_sections import restore, seek
+from .research_tables import find_tables, restore_table
+from .sources import (
+    ProjectionCache,
+    bindings,
+    page_coordinates,
+    project,
+    require,
+    resolved_blocks,
+    whole_paragraphs,
+    window,
+)
+
+ROOT = "/v1/research-topics"
+STALE = "research_revision_changed"
+INVALID = "research_history_invalid"
+
+
+def digest(row: Revision) -> str:
+    return content_hash(
+        [
+            str(row.id),
+            str(row.parent_id),
+            str(row.workspace_id),
+            str(row.topic_id),
+            row.fingerprint,
+            row.created_at.astimezone(UTC).isoformat(),
+            row.payload,
+        ]
+    )
+
+
+def state(row: Revision) -> TopicState:
+    require(row.digest == digest(row) and (row.parent_id is None) == (row.id == row.topic_id), INVALID)
+    return TopicState.model_validate(row.payload)
+
+
+def _heads(ws: UUID):
+    after = aliased(Revision)
+    return select(Revision).where(
+        Revision.workspace_id == ws, ~select(after.id).where(after.parent_id == Revision.id).exists()
+    )
+
+
+def _head(db: Session, ws: UUID, topic: UUID) -> Revision:
+    row = db.scalars(_heads(ws).where(Revision.topic_id == topic)).one_or_none()
+    if row is None:
+        raise HTTPException(404, "research_topic_not_found")
+    return row
+
+
+def _heading(row: Revision, snap: TopicState) -> TopicHeading:
+    return TopicHeading(
+        topic_id=row.topic_id,
+        revision_id=row.id,
+        title=snap.title,
+        pins=len(snap.pins),
+        updated=row.created_at,
+    )
+
+
+def _evolution() -> bool:
+    from citeweave.settings import settings
+
+    return settings().reading_topic_evolution_enabled
+
+
+def _can_check() -> bool:
+    from citeweave.settings import settings
+
+    return _evolution() and settings().reading_source_checks_enabled
+
+
+def _source_checks() -> None:
+    if not _can_check():
+        raise HTTPException(409, "research_source_checks_disabled")
+
+
+def _research_doc(db, ws, kb, reading, version, cache, *, tables=False, browse=False):
+    if tables:
+        require(reading.request.version_ids == reading.effective_ids == (version,), "research_scope_changed")
+    require(version in reading.effective_ids, "research_scope_changed")
+    bound = bindings(db, ws, kb, reading.request.version_ids)
+    b = next((s for s in bound if s.source.version_id == version), None)
+    if b is None:
+        raise HTTPException(409, "research_scope_changed")
+    # Reuse the same verified XML for a reader switching from the passage
+    # tab to its tables. This must not affect multiple-version searches.
+    join = (
+        browse and _can_check() and len(bound) == 1 and b.source.format == "DOCX" and native_source(b.profile)
+    )
+    return project(db, b, cache, with_notation=True, with_tables=tables or join).with_paragraphs()
+
+
+def _pinned_document(db, b, cache, pin: Pin):
+    return project(
+        db, b, cache, with_notation=bool(pin.span or pin.table), with_tables=bool(pin.table)
+    ).with_paragraphs()
+
+
+def _load(
+    db: Session,
+    ws: UUID,
+    kb: UUID,
+    turn: UUID,
+    cache: ProjectionCache,
+    pin: Pin | None = None,
+    span: SpanChoice | None = None,
+    table: TableChoice | None = None,
+) -> tuple[str, ResearchMaterial]:
+    authorized_kb(db, kb, ws)
+    row = record(db, ws, kb, turn)
+    if pin:
+        require(row.digest == pin.reading_hash, INVALID)
+    extent = pin.span if pin else span
+    choice = pin.table if pin else table
+    if extent or choice:
+        reading = checked(row)
+        if choice:
+            doc = _research_doc(db, ws, kb, reading, choice.version_id, cache, tables=True)
+            material = restore_table(db, reading, doc, choice)
+        else:
+            assert extent is not None
+            doc = _research_doc(db, ws, kb, reading, extent.version_id, cache)
+            material = restore(db, reading, doc, extent)
+        if pin:
+            require((material.groups[0].key,) == pin.slots, INVALID)
+    else:
+        result = _hydrate(db, ws, row, cache)
+        current = bindings(db, ws, kb, result.reading.effective_ids)
+        material = collect(db, result, current, cache, pin.slots if pin else None)
+    if pin:
+        require(pin.evidence_hash == material.evidence_digest, INVALID)
+    return row.digest, material
+
+
+def _updates(db: Session, ws: UUID, kb: UUID, ids: set[UUID]) -> tuple[NewVersion, ...]:
+    # Only the READY active version of the very same logical document can
+    # trigger a hint. Never return its contents or silently replace an old one.
+    authorized_kb(db, kb, ws)
+    new = aliased(VersionRow)
+    query = (
+        select(VersionRow.id, VersionRow.sequence, new.sequence)
+        .join(DocumentRow, DocumentRow.id == VersionRow.document_id)
+        .join(new, new.id == DocumentRow.active_version_id)
+        .where(
+            VersionRow.id.in_(ids),
+            VersionRow.kb_id == kb,
+            VersionRow.status == "READY",
+            DocumentRow.kb_id == kb,
+            new.document_id == VersionRow.document_id,
+            new.kb_id == kb,
+            new.status == "READY",
+            new.sequence > VersionRow.sequence,
+        )
+        .order_by(VersionRow.id)
+    )
+    return tuple(
+        NewVersion(version_id=v, sequence=old, latest_sequence=latest) for v, old, latest in db.execute(query)
+    )
+
+
+def _scope(db: Session, ws: UUID, pin: Pin):
+    authorized_kb(db, pin.kb_id, ws)
+    row = record(db, ws, pin.kb_id, pin.reading_id)
+    require(row.digest == pin.reading_hash, INVALID)
+    item = checked(row)
+    bindings(db, ws, pin.kb_id, item.request.version_ids)
+
+
+def _marker_ok(marker: Cursor, entries: list[Collected]) -> bool:
+    return any(
+        e.id == marker.pin_id and any(x.ref.label == marker.label for x in e.material.originals)
+        for e in entries
+    )
+
+
+def _row_keys(m: ResearchMaterial) -> set[str]:
+    return {r[0] for g in m.groups if g.role == "sheet" for r in g.cells[1:] if r and r[0] is not None}
+
+
+def _comparisons(pins: tuple[Pin, ...]) -> str:
+    return content_hash([[str(p.id), sorted((r.label, r.kind) for r in p.roles)] for p in pins])
+
+
+def _view(db: Session, ws: UUID, row: Revision, cache: ProjectionCache) -> ResearchTopic:
+    snap = state(row)
+    entries = []
+    size = 0
+    for pin in snap.pins:
+        _, m = _load(db, ws, pin.kb_id, pin.reading_id, cache, pin)
+        times = []
+        if _evolution() or pin.span or pin.table:
+            versions = tuple(dict.fromkeys(g.source.version_id for g in m.groups))
+            for i, b in enumerate(bindings(db, ws, pin.kb_id, versions)):
+                if b.source.format not in {"DOCX", "TXT", "MD"}:
+                    continue
+                doc = _pinned_document(db, b, cache, pin)
+                dated = stamp(db, doc, i)
+                if dated:
+                    times.append(dated)
+                    size += len(dated.model_dump_json().encode())
+        size += len(m.model_dump_json().encode())
+        if size > 4 * 1024 * 1024:
+            raise HTTPException(413, "research_topic_too_large")
+        updates = _updates(db, ws, pin.kb_id, {g.source.version_id for g in m.groups})
+        roles = {r.label for r in pin.roles}
+        require(len(roles) == len(pin.roles) and roles <= _row_keys(m), INVALID)
+        entries.append(
+            Collected(id=pin.id, material=m, roles=pin.roles, updates=updates, openings=tuple(times))
+        )
+    require(_marker_ok(snap.marker, entries), INVALID)
+    return ResearchTopic(
+        **_heading(row, snap).model_dump(),
+        entries=tuple(entries),
+        marker=snap.marker,
+        findings=snap.findings,
+        note=snap.note,
+        changed=bool(
+            snap.note
+            and (
+                snap.note.basis != tuple(p.id for p in snap.pins)
+                or snap.note.comparison_hash != _comparisons(snap.pins)
+            )
+        ),
+    )
+
+
+def _add(
+    db: Session,
+    ws: UUID,
+    op: UUID,
+    change: AddEvidence | AddExcerpt | AddSourceTable,
+    prior: TopicState | None,
+    cache: ProjectionCache,
+) -> TopicState:
+    require((prior is None) == bool(change.title), "research_title_required")
+    pins = prior.pins if prior else ()
+    if len(pins) >= MAX_PINS:
+        raise HTTPException(413, "research_topic_too_large")
+    for p in pins:
+        if p.reading_id == change.reading_id and set(p.slots).intersection(change.slots):
+            raise HTTPException(409, "research_already_selected")
+    span = change.span if isinstance(change, AddExcerpt) else None
+    table = change.table if isinstance(change, AddSourceTable) else None
+    code, choices = (
+        _load(db, ws, change.kb_id, change.reading_id, cache, span=span, table=table)
+        if span or table
+        else _load(db, ws, change.kb_id, change.reading_id, cache)
+    )
+    require(change.evidence_digest == choices.evidence_digest, "research_options_changed")
+    valid = {x.key: x for x in choices.groups}
+    require(all(s in valid for s in change.slots), "research_selection_changed")
+    labels = tuple(dict.fromkeys(k for s in change.slots for k in valid[s].labels + valid[s].identity))
+    keys = {x.ref.label: x for x in choices.originals}
+    selected = tuple(valid[s] for s in change.slots)
+    hash_ = selection_hash(choices.reading_id, selected, tuple(keys[k] for k in labels))
+    pin = Pin(
+        id=op,
+        kb_id=change.kb_id,
+        reading_id=change.reading_id,
+        slots=change.slots,
+        reading_hash=code,
+        evidence_hash=hash_,
+        span=span,
+        table=table,
+    )
+    return TopicState(
+        title=prior.title if prior else change.title,
+        pins=(*pins, pin),
+        findings=prior.findings if prior else (),
+        note=prior.note if prior else None,
+        marker=prior.marker if prior else Cursor(pin_id=op, label=labels[0]),
+    )
+
+
+def _edit(
+    prior: TopicState,
+    change: Judgment | ClearNote | SetMarker | RemoveEvidence | SetRole | SetFinding | DropFinding,
+    view: ResearchTopic,
+) -> TopicState:
+    if isinstance(change, (SetFinding, DropFinding)):
+        return revise(prior, change, view)
+    if isinstance(change, Judgment):
+        note = PersonalNote(
+            text=change.text,
+            checked=change.checked,
+            basis=tuple(p.id for p in prior.pins),
+            comparison_hash=_comparisons(prior.pins),
+        )
+        return prior.model_copy(update={"note": note})
+    if isinstance(change, SetRole):
+        m = next((e.material for e in view.entries if e.id == change.pin_id), None)
+        require(m is not None and change.label in _row_keys(m), "research_row_not_found")
+        revised = []
+        for p in prior.pins:
+            if p.id == change.pin_id:
+                roles = tuple(r for r in p.roles if r.label != change.label)
+                if change.role:
+                    roles = (*roles, ChosenRow(label=change.label, kind=change.role))
+                p = p.model_copy(update={"roles": roles})
+            revised.append(p)
+        return prior.model_copy(update={"pins": tuple(revised)})
+    if isinstance(change, ClearNote):
+        require(prior.note is not None, INVALID)
+        return prior.model_copy(update={"note": None})
+    if isinstance(change, SetMarker):
+        marker = Cursor(pin_id=change.pin_id, label=change.label)
+        require(_marker_ok(marker, list(view.entries)), "research_reference_not_found")
+        return prior.model_copy(update={"marker": marker})
+    require(
+        not any(a.pin_id == change.pin_id for f in prior.findings for a in (f.origin, *f.relates)),
+        "research_anchor_in_use",
+    )
+    pins = tuple(p for p in prior.pins if p.id != change.pin_id)
+    require(bool(pins) and len(pins) < len(prior.pins), "research_keep_one_pin")
+    pos = prior.marker
+    if pos.pin_id == change.pin_id:
+        last = next(e for e in view.entries if e.id == pins[-1].id)
+        pos = Cursor(pin_id=last.id, label=last.material.groups[0].labels[0])
+    return prior.model_copy(update={"pins": pins, "marker": pos})
+
+
+def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: ProjectionCache) -> ResearchTopic:
+    fingerprint = content_hash([str(topic), body.model_dump(mode="json")])
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k,0))"),
+        {"k": f"cw-research-operation:{body.operation_id}"},
+    )
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k,0))"), {"k": f"cw-research:{topic}"})
+    seen = db.get(Revision, body.operation_id)
+    if seen:
+        require(
+            seen.workspace_id == ws and seen.topic_id == topic and seen.fingerprint == fingerprint,
+            "research_operation_conflict",
+        )
+        # A retry may have been overtaken by a later removal or note edit.
+        # Do not return an old snapshot, even for an exact repeat.
+        state(seen)
+        return _view(db, ws, _head(db, ws, topic), cache)
+    if isinstance(body.change, (AddExcerpt, SetFinding, DropFinding)) and not _evolution():
+        raise HTTPException(409, "research_evolution_disabled")
+    if isinstance(body.change, AddSourceTable):
+        _source_checks()
+    previously = None
+    if body.expected:
+        previously = _head(db, ws, topic)
+        require(previously.id == body.expected, STALE)
+    elif topic != body.operation_id or not isinstance(body.change, (AddEvidence, AddExcerpt, AddSourceTable)):
+        raise HTTPException(409, "research_origin_required")
+    old = state(previously) if previously else None
+    if isinstance(body.change, (AddEvidence, AddExcerpt, AddSourceTable)):
+        snap = _add(db, ws, body.operation_id, body.change, old, cache)
+    else:
+        if old is None or previously is None:
+            raise HTTPException(409, "research_origin_required")
+        snap = _edit(old, body.change, _view(db, ws, previously, cache))
+    row = Revision(
+        id=body.operation_id,
+        topic_id=topic,
+        parent_id=body.expected,
+        workspace_id=ws,
+        fingerprint=fingerprint,
+        payload=snap.model_dump(mode="json"),
+        created_at=datetime.now(UTC),
+    )
+    row.digest = digest(row)
+    view = _view(db, ws, row, cache)
+    db.add(row)
+    db.flush()
+    return view
+
+
+def _enabled():
+    from citeweave.settings import settings
+
+    if not settings().reading_research_enabled:
+        raise HTTPException(409, "research_disabled")
+
+
+def mount(app, principal, cache: ProjectionCache):
+    @app.get(PATH + "/{turn_id}/research", response_model=ResearchMaterial)
+    def research_choices(kb_id: UUID, turn_id: UUID, response: Response, workspace=Depends(principal)):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        with guarded() as db:
+            return _load(db, workspace, kb_id, turn_id, cache)[1]
+
+    @app.get(PATH + "/{turn_id}/research/tables", response_model=SourceTables)
+    def research_tables(kb_id: UUID, turn_id: UUID, response: Response, workspace=Depends(principal)):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        _source_checks()
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            authorized_kb(db, kb_id, workspace)
+            turn = checked(record(db, workspace, kb_id, turn_id))
+            require(len(turn.request.version_ids) == 1, "research_scope_changed")
+            doc = _research_doc(db, workspace, kb_id, turn, turn.request.version_ids[0], cache, tables=True)
+            return find_tables(db, turn, doc)
+
+    @app.post(PATH + "/{turn_id}/research/excerpts", response_model=ExcerptResults)
+    def research_excerpts(
+        kb_id: UUID, turn_id: UUID, body: Seek, response: Response, workspace=Depends(principal)
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        if not _evolution():
+            raise HTTPException(409, "research_evolution_disabled")
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            authorized_kb(db, kb_id, workspace)
+            turn = checked(record(db, workspace, kb_id, turn_id))
+            context = ""
+            earlier = None
+            if body.follow:
+                row = _head(db, workspace, body.follow.topic_id)
+                require(row.id == body.follow.revision_id, STALE)
+                view = _view(db, workspace, row, cache)
+                context = quoted(view, body.follow.source)
+                if body.follow.focus:
+                    entry, _ = locate(view, body.follow.source)
+                    earlier = entry.material.question
+            doc = _research_doc(db, workspace, kb_id, turn, body.version_id, cache, browse=True)
+            return seek(db, turn, doc, body, context, earlier=earlier)
+
+    @app.get(ROOT, response_model=tuple[TopicHeading, ...])
+    def research_topics(response: Response, workspace=Depends(principal), offset: int = Query(0, ge=0)):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            result = []
+            for row in db.scalars(
+                _heads(workspace)
+                .order_by(Revision.created_at.desc(), Revision.id.desc())
+                .offset(offset)
+                .limit(30)
+            ):
+                snap = state(row)
+                try:
+                    for pin in snap.pins:
+                        _scope(db, workspace, pin)
+                except HTTPException as e:
+                    # No title or user text is exposed for an inaccessible source.
+                    if e.status_code in {403, 404} or e.detail == "reading_source_not_ready":
+                        continue
+                    raise
+                result.append(_heading(row, snap))
+            return tuple(result)
+
+    @app.get(ROOT + "/{topic_id}", response_model=ResearchTopic)
+    def read_research_topic(topic_id: UUID, response: Response, workspace=Depends(principal)):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            return _view(db, workspace, _head(db, workspace, topic_id), cache)
+
+    @app.put(ROOT + "/{topic_id}", response_model=ResearchTopic)
+    def revise_research_topic(
+        topic_id: UUID, body: UpdateTopic, response: Response, workspace=Depends(principal)
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        with guarded() as db:
+            return apply(db, workspace, topic_id, body, cache)
+
+    @app.get(ROOT + "/{topic_id}/sources/{pin_id}/{label}", response_model=ReadWindow)
+    def research_reference(
+        topic_id: UUID,
+        pin_id: UUID,
+        label: str,
+        revision_id: UUID,
+        response: Response,
+        center: int | None = Query(None, ge=0),
+        workspace=Depends(principal),
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            row = _head(db, workspace, topic_id)
+            require(row.id == revision_id, STALE)
+            snap = state(row)
+            pin = next((p for p in snap.pins if p.id == pin_id), None)
+            if pin is None:
+                raise HTTPException(404, "research_reference_not_found")
+            for other in snap.pins:
+                if other.id != pin.id:
+                    _scope(db, workspace, other)
+            material = _load(db, workspace, pin.kb_id, pin.reading_id, cache, pin)[1]
+            item = next((o for o in material.originals if o.ref.label == label), None)
+            if not item and label.startswith("M") and (_evolution() or pin.span or pin.table):
+                versions = tuple(dict.fromkeys(g.source.version_id for g in material.groups))
+                for i, b in enumerate(bindings(db, workspace, pin.kb_id, versions)):
+                    if not label.startswith(f"M{i}-"):
+                        continue
+                    dated = stamp(db, _pinned_document(db, b, cache, pin), i)
+                    if dated:
+                        item = next((o for o in dated.lines if o.ref.label == label), None)
+            if not item:
+                raise HTTPException(404, "research_reference_not_found")
+            ref = item.ref
+            bound = bindings(db, workspace, pin.kb_id, (ref.version_id,))
+            (block,) = resolved_blocks(db, bound, (ref,))
+            document = _pinned_document(db, bound[0], cache, pin)
+            view = window(document, ref, center, boxes=page_coordinates(document, ref, block))
+            return whole_paragraphs(document, view) if document.runs else view

@@ -335,6 +335,17 @@ def _crop(doc: Document, view: Frame, ids: tuple[int, ...], fields: tuple[int, .
     return BriefPlan("表格对照" if len(rows) > 1 else "表格查阅", "".join(tips), (card,), suggestions, wanted)
 
 
+def linked_rows(doc: Document, view: Frame, rows: tuple[int, ...], columns: set[int]) -> BriefPlan:
+    """Reserve all relationship fields and never truncate a linked set."""
+    keep = columns | {view.first}
+    require(
+        0 < len(rows) <= _VIEW_ROWS and len(keep) <= _VIEW_COLUMNS and keep <= view.head.keys(),
+        "reading_revision_capacity",
+    )
+    extra = [i for i in view.head if i not in keep][: _VIEW_COLUMNS - len(keep)]
+    return _crop(doc, view, rows, tuple(sorted(keep.union(extra))))
+
+
 def table_plan(
     docs: tuple[Document, ...],
     request: ReadRequest,

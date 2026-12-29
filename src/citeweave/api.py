@@ -129,6 +129,14 @@ def create_app(
             model_label = MODEL_LABELS[backend_from(settings().local_research_manifest).spec.model]
         return schemas.RuntimeCapabilities(
             reading_headers=headers_enabled(),
+            reading_research=settings().reading_research_enabled,
+            reading_revision_links=settings().reading_revision_links_enabled,
+            reading_study_comparisons=settings().reading_study_comparisons_enabled,
+            reading_topic_evolution=settings().reading_research_enabled
+            and settings().reading_topic_evolution_enabled,
+            reading_source_checks=settings().reading_research_enabled
+            and settings().reading_topic_evolution_enabled
+            and settings().reading_source_checks_enabled,
             reading_cover_previews=covers_enabled(),
             reading_scoped_guides=(
                 settings().reading_linked_followups_enabled

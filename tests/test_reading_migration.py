@@ -27,6 +27,8 @@ def config():
         ("0024", "0023", "cw1_reading_turns"),
         ("0025", "0024", "cw1_reading_notes"),
         ("0026", "0025", "cw1_reading_groups"),
+        ("0027", "0026", "cw1_reading_answers"),
+        ("0028", "0027", "cw1_research_revisions"),
     ],
 )
 def test_saves_cannot_slip_between_the_empty_check_and_drop(revision, prior, table):

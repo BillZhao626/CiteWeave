@@ -1,0 +1,365 @@
+"""Durable user choices are independent of the immutable evidence they reference."""
+
+import unicodedata
+from datetime import date
+from typing import Annotated, Literal, Self
+from uuid import UUID
+
+from pydantic import AwareDatetime, Field, field_validator, model_validator
+
+from .contract import Category, Fixed, NotationPart, ReadSource, Reference
+
+Title = Annotated[str, Field(min_length=1, max_length=100)]
+Slot = Annotated[str, Field(min_length=1, max_length=80)]
+Selection = Annotated[tuple[Slot, ...], Field(min_length=1, max_length=24)]
+Hash = Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+MAX_PINS = 24
+
+
+def _clean(value: str) -> str:
+    if not value.strip() or any(unicodedata.category(c) in {"Cf", "Cc", "Cs"} and c != "\n" for c in value):
+        raise ValueError("invalid_research_text")
+    return value.strip()
+
+
+class Origin(Fixed):
+    kb_id: UUID
+    reading_id: UUID
+    slots: Selection
+
+    @field_validator("slots")
+    @classmethod
+    def unique(cls, value):
+        if len(set(value)) != len(value):
+            raise ValueError("duplicate_research_evidence")
+        return value
+
+
+class ProposalSelection(Origin):
+    evidence_digest: Hash
+    title: Title | None = None
+
+    @field_validator("title")
+    @classmethod
+    def single_line(cls, value):
+        if value is None:
+            return None
+        if "\n" in value:
+            raise ValueError("invalid_research_title")
+        return _clean(value)
+
+
+class SpanChoice(Fixed):
+    version_id: UUID
+    first: int = Field(ge=0, strict=True)
+    last: int = Field(ge=0, strict=True)
+
+
+class TableChoice(Fixed):
+    version_id: UUID
+    number: int = Field(ge=1, strict=True)
+    layout: Literal["context-v1"]
+
+
+class Anchor(Fixed):
+    pin_id: UUID
+    slot: Slot
+
+
+class Follow(Fixed):
+    topic_id: UUID
+    revision_id: UUID
+    source: Anchor
+    focus: Literal["questions"] | None = Field(default=None, exclude_if=lambda x: x is None)
+
+
+class Seek(Fixed):
+    version_id: UUID
+    query: str = Field(min_length=1, max_length=512)
+    follow: Follow | None = None
+
+    @field_validator("query")
+    @classmethod
+    def visible(cls, value):
+        return _clean(value)
+
+
+class Finding(Fixed):
+    origin: Anchor
+    role: Literal["proposal", "observation", "record", "open", "condition", "measurement", "reading"]
+    text: str = Field(min_length=1, max_length=900)
+    checked: bool = Field(strict=True)
+    relates: tuple[Anchor, ...] = Field(default=(), max_length=6)
+
+    @field_validator("text")
+    @classmethod
+    def visible(cls, value):
+        return _clean(value)
+
+    @model_validator(mode="after")
+    def others(self) -> Self:
+        if self.origin in self.relates or len(set(self.relates)) != len(self.relates):
+            raise ValueError("invalid_finding_link")
+        return self
+
+
+class SetFinding(Finding):
+    kind: Literal["finding"]
+
+
+class DropFinding(Fixed):
+    kind: Literal["withdraw"]
+    origin: Anchor
+
+
+class SavedFinding(Finding):
+    review: bool = False
+
+
+class AddEvidence(ProposalSelection):
+    kind: Literal["pin"]
+
+
+class AddExcerpt(ProposalSelection):
+    kind: Literal["excerpt"]
+    span: SpanChoice
+
+
+class AddSourceTable(ProposalSelection):
+    kind: Literal["source_table"]
+    table: TableChoice
+
+
+class Judgment(Fixed):
+    kind: Literal["note"]
+    text: str = Field(min_length=1, max_length=1800)
+    checked: bool = Field(strict=True)
+
+    @field_validator("text")
+    @classmethod
+    def visible(cls, value):
+        return _clean(value)
+
+
+class Cursor(Fixed):
+    pin_id: UUID
+    label: Slot
+
+
+class SetMarker(Cursor):
+    kind: Literal["bookmark"]
+
+
+class RemoveEvidence(Fixed):
+    kind: Literal["remove"]
+    pin_id: UUID
+
+
+class ChosenRow(Fixed):
+    label: Slot
+    kind: Literal["condition", "metric"]
+
+
+class SetRole(Fixed):
+    kind: Literal["row"]
+    pin_id: UUID
+    label: Slot
+    role: Literal["condition", "metric"] | None
+
+
+class ClearNote(Fixed):
+    kind: Literal["clear_note"]
+
+
+class UpdateTopic(Fixed):
+    operation_id: UUID
+    expected: UUID | None = None
+    change: (
+        AddExcerpt
+        | AddSourceTable
+        | SetFinding
+        | DropFinding
+        | AddEvidence
+        | Judgment
+        | SetMarker
+        | RemoveEvidence
+        | ClearNote
+        | SetRole
+    ) = Field(discriminator="kind")
+
+
+class Pin(Origin):
+    id: UUID
+    reading_hash: Hash
+    evidence_hash: Hash
+    roles: tuple[ChosenRow, ...] = ()
+    span: SpanChoice | None = Field(default=None, exclude_if=lambda x: x is None)
+    table: TableChoice | None = Field(default=None, exclude_if=lambda x: x is None)
+
+    @model_validator(mode="after")
+    def unique_source(self) -> Self:
+        if self.span and self.table:
+            raise ValueError("ambiguous_research_source")
+        return self
+
+
+class PersonalNote(Fixed):
+    text: str = Field(min_length=1, max_length=1800)
+    checked: bool
+    basis: tuple[UUID, ...]
+    comparison_hash: Hash
+
+
+class TopicState(Fixed):
+    revision: Literal["topic-v1"] = "topic-v1"
+    title: Title
+    pins: tuple[Pin, ...] = Field(min_length=1, max_length=MAX_PINS)
+    note: PersonalNote | None = None
+    marker: Cursor
+    findings: tuple[SavedFinding, ...] = Field(default=(), max_length=80, exclude_if=lambda x: not x)
+
+    @model_validator(mode="after")
+    def linked(self) -> Self:
+        unique = {p.id for p in self.pins}
+        if len(unique) != len(self.pins) or self.marker.pin_id not in unique:
+            raise ValueError("invalid_research_marker")
+        slots = {Anchor(pin_id=p.id, slot=s) for p in self.pins for s in p.slots}
+        origins = {f.origin for f in self.findings}
+        if (
+            len(origins) != len(self.findings)
+            or not origins <= slots
+            or any(not set(f.relates) <= slots for f in self.findings)
+        ):
+            raise ValueError("invalid_research_finding")
+        return self
+
+
+class Original(Fixed):
+    ref: Reference
+    text: str
+    notation: tuple[NotationPart, ...] = Field(default_factory=tuple, exclude_if=lambda x: not x)
+
+
+class NativeCell(Fixed):
+    column: int
+    colspan: int
+    rowspan: int
+    labels: tuple[str, ...]
+    held: bool
+
+
+class SourceTable(Fixed):
+    """Nearby text is cited separately. It is not an inferred title or a cell."""
+
+    number: int
+    width: int
+    caption: bool
+    list_items: tuple[str, ...]
+    before: tuple[str, ...]
+    after: tuple[str, ...]
+    rows: tuple[tuple[NativeCell, ...], ...]
+
+
+class EvidenceGroup(Fixed):
+    key: Slot
+    title: str
+    role: Category | Literal["passage", "sheet", "register", "source_table"]
+    source: ReadSource
+    labels: tuple[str, ...] = Field(min_length=1)
+    identity: tuple[str, ...] = ()
+    # Physical rows, never scores or inferred measurements. A blank corner stays blank.
+    cells: tuple[tuple[str | None, ...], ...] = ()
+    source_table: SourceTable | None = Field(default=None, exclude_if=lambda x: x is None)
+
+
+class ResearchMaterial(Fixed):
+    kb_id: UUID
+    reading_id: UUID
+    question: str
+    title: str
+    groups: tuple[EvidenceGroup, ...]
+    originals: tuple[Original, ...]
+    evidence_digest: Hash
+
+
+class TableMatch(Fixed):
+    choice: TableChoice
+    material: ResearchMaterial
+    in_cells: tuple[str, ...]
+    above: tuple[str, ...]
+
+
+class SourceTables(Fixed):
+    version: ReadSource
+    question: str
+    total: int
+    available: int
+    matched: int
+    candidates: tuple[TableMatch, ...]
+
+
+class DatedOpening(Fixed):
+    version_id: UUID
+    start: date
+    end: date
+    when: Slot
+    lines: tuple[Original, ...]
+
+
+class QuestionFocus(Fixed):
+    """Only terms present in the selected original, never reader judgments."""
+
+    direct: bool
+    earlier: tuple[str, ...]
+    reading: tuple[str, ...]
+    missing: tuple[str, ...]
+
+
+class SuggestedExcerpt(Fixed):
+    span: SpanChoice
+    material: ResearchMaterial
+    terms: tuple[str, ...]
+    from_source: tuple[str, ...]
+    shared: tuple[str, ...] = Field(default_factory=tuple, exclude_if=lambda x: not x)
+
+
+class ExcerptResults(Fixed):
+    request: Seek
+    version: ReadSource
+    paragraphs: int
+    groups: int
+    matched: int
+    omitted: int
+    missing_literals: tuple[str, ...]
+    candidates: tuple[SuggestedExcerpt, ...]
+    focus: QuestionFocus | None = Field(default=None, exclude_if=lambda x: x is None)
+
+
+class NewVersion(Fixed):
+    version_id: UUID
+    sequence: int
+    latest_sequence: int
+
+
+class Collected(Fixed):
+    id: UUID
+    roles: tuple[ChosenRow, ...]
+    material: ResearchMaterial
+    updates: tuple[NewVersion, ...]
+    openings: tuple[DatedOpening, ...] = Field(default_factory=tuple, exclude_if=lambda x: not x)
+
+
+class TopicHeading(Fixed):
+    topic_id: UUID
+    revision_id: UUID
+    title: str
+    pins: int
+    updated: AwareDatetime
+
+
+class ResearchTopic(TopicHeading):
+    entries: tuple[Collected, ...]
+    note: PersonalNote | None
+    marker: Cursor
+    changed: bool
+    findings: tuple[SavedFinding, ...] = Field(default_factory=tuple, exclude_if=lambda x: not x)

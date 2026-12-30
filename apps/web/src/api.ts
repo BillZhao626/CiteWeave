@@ -45,6 +45,17 @@ export function message(error: unknown): string {
   return (
     (
       {
+        pdf_revision_receipt:
+          "未能确认修订结果。请用本次请求重试，或在资料库核实版本。",
+        pdf_revision_stale:
+          "资料已有变化。请重新打开资料库，确认要修订的版本。",
+        pdf_revision_unchanged:
+          "这与当前版本的原件完全相同。可直接打开已有版本。",
+        pdf_revision_pending:
+          "同一份资料还有版本正在处理。完成后请核对最新原件。",
+        pdf_revision_ineligible:
+          "无法把它作为所选原件的修订版。请核对版本和阅读方式。",
+        pdf_revision_target_required: "请确认要修订的原页资料。",
         local_retry_ineligible:
           "本次失败不适合直接重试。请核对文档状态和处理授权。",
         local_retry_superseded:

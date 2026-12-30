@@ -136,7 +136,29 @@ export async function verifyAreaTopic(t: Topic) {
     )
   )
     throw Error("invalid_pdf_topic");
-  for (const e of t.entries) await verifyArea(e.material);
+  for (const e of t.entries) {
+    await verifyArea(e.material);
+    const source = e.material.groups[0].source;
+    for (const u of e.updates) {
+      if (
+        u.version_id !== source.version_id ||
+        u.sequence !== source.sequence ||
+        !Number.isSafeInteger(u.latest_sequence) ||
+        u.latest_sequence <= u.sequence
+      )
+        throw Error("invalid_pdf_update");
+      if (
+        u.selected_version_id &&
+        !t.entries.some(
+          ({ material: m }) =>
+            m.kb_id === e.material.kb_id &&
+            m.groups[0]?.source.version_id === u.selected_version_id &&
+            m.groups[0].source.sequence === u.latest_sequence,
+        )
+      )
+        throw Error("invalid_pdf_update");
+    }
+  }
 }
 const path = (b: Brief) => ({ kb_id: b.kb_id, turn_id: b.id });
 export async function findPages(b: Brief, term: string, signal: AbortSignal) {

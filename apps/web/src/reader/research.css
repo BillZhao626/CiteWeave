@@ -394,6 +394,7 @@
   background: var(--cw-soft);
   color: var(--cw-text);
 }
+.rq-checked[data-needs-review="true"],
 .rq-kind:is([data-role="open"], [data-role="unapproved"]),
 .rq .rq-alert {
   background: var(--cw-warning-soft);

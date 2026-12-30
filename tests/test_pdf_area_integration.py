@@ -1,7 +1,9 @@
 """Original PDFs through real, isolated ingestion and HTTP research mutations."""
 
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from io import BytesIO
+from threading import Barrier
 from uuid import uuid4
 
 from reportlab.pdfgen import canvas
@@ -9,6 +11,7 @@ from test_reading_integration import client, read_count, submit
 from test_reading_integration import pytestmark as pytestmark
 from test_reading_integration import workspace as workspace
 
+from citeweave import catalog, schemas
 from citeweave.document_profiles import PAGE_REVIEW
 from citeweave.ingestion import run_ingestion
 from citeweave.settings import settings
@@ -128,3 +131,121 @@ def test_page_study_survives_a_real_revision_and_feature_rollback(workspace, mon
         assert c.get(topic).json() == updated and c.put(topic, json=pin).json() == updated
         assert c.get(item).json() == first.json()
         assert read_count(ws) == n + 1
+
+        monkeypatch.setattr(cfg, flag, True)
+        later = submit(c, url, {**reading, "version_ids": [two]}).json()["reading"]
+        newer = {**area, "version_id": two, "source_sha256": draft.json()["version"]["source_sha256"]}
+        source = c.post(url + "/" + later["id"] + "/research/pdf-areas", json=newer).json()
+        add = dict(
+            operation_id=str(uuid4()),
+            expected=updated["revision_id"],
+            change=dict(
+                kind="pdf_area",
+                kb_id=str(kb),
+                reading_id=later["id"],
+                area=newer,
+                slots=[source["groups"][0]["key"]],
+                evidence_digest=source["evidence_digest"],
+            ),
+        )
+        included = c.put(topic, json=add).json()
+        assert included["changed"] and included["note"] == current["note"]
+        assert included["entries"][0]["updates"] == [{**row["updates"][0], "selected_version_id": two}]
+        assert not included["entries"][1]["updates"]
+        accepted = c.put(
+            topic, json={**edit, "operation_id": str(uuid4()), "expected": included["revision_id"]}
+        ).json()
+        assert not accepted["changed"] and c.get(topic).json() == accepted
+        drop = dict(
+            operation_id=str(uuid4()),
+            expected=accepted["revision_id"],
+            change=dict(kind="remove", pin_id=accepted["entries"][1]["id"]),
+        )
+        removed = c.put(topic, json=drop).json()
+        assert removed["changed"] and removed["entries"] == updated["entries"]
+        assert c.get(topic).json() == removed
+        assert c.put(topic, json=add).json() == removed
+        monkeypatch.setattr(cfg, flag, False)
+        assert c.get(topic).json() == removed
+
+
+def test_pdf_revision_is_a_fenced_choice_even_when_files_are_renamed(workspace, monkeypatch):
+    ws, kb, _, other, _ = workspace
+    cfg = settings()
+    monkeypatch.setattr(cfg, "reading_research_enabled", True)
+    monkeypatch.setattr(cfg, "reading_pdf_areas_enabled", True)
+    files = f"/v1/knowledge-bases/{kb}/documents"
+
+    def push(c, body, key=None, target=None, **changes):
+        params = dict(license="local-review-only", filename="renamed.pdf", ingestion_profile=PAGE_REVIEW)
+        return c.post(
+            target or files,
+            params={**params, **changes},
+            content=body,
+            headers={"content-type": "application/pdf", "Idempotency-Key": key or str(uuid4())},
+        )
+
+    def failed(r, reason):
+        assert r.status_code == 409 and r.json()["error"]["code"] == reason
+
+    with client(ws) as c:
+        base = _pages(31)
+        raw = push(c, base, filename="first.pdf")
+        assert raw.status_code == 202
+        row = raw.json()["version"]
+        target = dict(document_id=row["document_id"], revision_of=row["id"])
+        new = _pages(29)
+        failed(push(c, new, **target), "pdf_revision_stale")
+        run_ingestion(raw.json()["job"]["id"])
+        assert c.get("/v1/runtime-capabilities").json()["reading_pdf_revisions"]
+        assert push(c, new, revision_of=row["id"]).status_code == 422
+        assert push(c, new, ingestion_profile="local-review-pdf-v1", **target).status_code == 422
+        failed(push(c, base, **target), "pdf_revision_unchanged")
+        docs = c.get(files).json()
+        word = next(d for d in docs if d["active_version_id"] == other)
+        failed(push(c, new, revision_of=other, document_id=word["id"]), "pdf_revision_ineligible")
+        failed(push(c, new, revision_of=other, document_id=row["document_id"]), "pdf_revision_stale")
+        second, _ = catalog.create_kb(ws, schemas.KnowledgeBaseCreate(name="Unrelated"), str(uuid4()))
+        assert push(c, new, target=f"/v1/knowledge-bases/{second.id}/documents", **target).status_code == 404
+        with client(uuid4()) as wrong:
+            assert push(wrong, new, **target).status_code in (403, 404)
+
+        # A terminal import failure leaves the previous edition readable.
+        bad = push(c, b"%PDF-1.4\nmalformed fixture\n", **target)
+        assert bad.status_code == 202
+        run_ingestion(bad.json()["job"]["id"])
+        old = next(d for d in c.get(files).json() if d["id"] == row["document_id"])
+        assert old["active_version_id"] == row["id"]
+        assert {x["version"]["status"] for x in old["versions"]} == {"READY", "FAILED_FINAL"}
+
+        # Race two uploads on a running service, not two migration startups.
+        barrier = Barrier(2)
+
+        def race(key):
+            barrier.wait(timeout=10)
+            return key, push(c, new, key=key, **target)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            records = list(pool.map(race, [str(uuid4()), str(uuid4())]))
+        granted, denied = sorted(records, key=lambda x: x[1].status_code)
+        key, response = granted
+        assert response.status_code == 202
+        failed(denied[1], "pdf_revision_pending")
+        receipt = response.json()
+        assert push(c, new, key=key, **target).json() == receipt
+        failed(push(c, new, key=key, document_id=row["document_id"]), "idempotency_conflict")
+        run_ingestion(receipt["job"]["id"])
+        latest = push(c, new, key=key, **target).json()
+        assert latest["version"]["id"] == receipt["version"]["id"]
+        assert latest["version"]["sequence"] == 3
+        assert latest["version"]["status"] == "READY"
+        failed(push(c, new, **target), "pdf_revision_stale")
+        item = next(d for d in c.get(files).json() if d["id"] == row["document_id"])
+        assert len(item["versions"]) == 3
+        assert item["active_version_id"] == latest["version"]["id"]
+        assert c.get(f"/v1/document-versions/{row['id']}/content").content == base
+        monkeypatch.setattr(cfg, "reading_research_enabled", False)
+        assert "reading_pdf_revisions" not in c.get("/v1/runtime-capabilities").json()
+        failed(
+            push(c, base, revision_of=item["active_version_id"], document_id=item["id"]), "pdf_area_disabled"
+        )

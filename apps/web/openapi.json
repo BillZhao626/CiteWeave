@@ -658,6 +658,23 @@
             }
           },
           {
+            "name": "revision_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Of"
+            }
+          },
+          {
             "name": "ingestion_profile",
             "in": "query",
             "required": false,
@@ -12911,6 +12928,18 @@
           "latest_sequence": {
             "type": "integer",
             "title": "Latest Sequence"
+          },
+          "selected_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Version Id"
           }
         },
         "additionalProperties": false,
@@ -18622,6 +18651,10 @@
           "reading_pdf_areas": {
             "type": "boolean",
             "title": "Reading Pdf Areas"
+          },
+          "reading_pdf_revisions": {
+            "type": "boolean",
+            "title": "Reading Pdf Revisions"
           },
           "reading_source_checks": {
             "type": "boolean",

@@ -101,10 +101,9 @@ import {
   type Result,
   type Version,
 } from "./service";
+import { isPageFile } from "./review-state";
 import "./reader.css";
 
-const isPageFile = (v: Version) =>
-  v.profile?.["document_profile"] === "local-review-pdf-pages-v1";
 const tasks = [
   {
     label: "快速读懂",

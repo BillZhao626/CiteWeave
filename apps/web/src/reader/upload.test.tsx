@@ -73,6 +73,133 @@ function allowPageMode() {
   } as never);
 }
 
+function source(id = "base", kb = "scope-A") {
+  const v = {
+    id,
+    document_id: "report-" + id,
+    kb_id: kb,
+    source_sha256: "abcd1234".repeat(8),
+    filename: "same.pdf",
+    sequence: 1,
+    status: "READY",
+    license: "local-review-only",
+    profile: { document_profile: "local-review-pdf-pages-v1" },
+  };
+  return {
+    id: v.document_id,
+    kb_id: kb,
+    active_version_id: id,
+    versions: [{ version: v, job: { status: "READY" } }],
+  } as unknown as Doc;
+}
+
+async function pageFile(enabled = true) {
+  vi.mocked(api.GET).mockResolvedValue({
+    data: {
+      word_ingestion_profile: "docx-structure-v2",
+      reading_pdf_areas: true,
+      ...(enabled ? { reading_pdf_revisions: true } : {}),
+    },
+    response: new Response("{}"),
+  } as never);
+  const pending = source("waiting");
+  pending.versions.unshift({
+    version: { id: "next", status: "QUEUED" },
+  } as unknown as Doc["versions"][number]);
+  const off = source("regular");
+  off.versions[0].version.profile = { document_profile: "local-review-pdf-v1" };
+  const { useFiles } = open([
+    source(),
+    source("foreign", "scope-B"),
+    pending,
+    off,
+  ]);
+  choose("same.pdf");
+  fireEvent.click(
+    await screen.findByRole("checkbox", { name: /PDF 原页研究/ }),
+  );
+  return useFiles;
+}
+
+it.each([true, false])(
+  "requires a positive choice to link even a same-name PDF, with update capability %s",
+  async (enabled) => {
+    await pageFile(enabled);
+    const chooser = screen.queryByRole("combobox", {
+      name: "修订哪份资料",
+    }) as HTMLSelectElement | null;
+    if (enabled) {
+      expect(chooser?.value).toBe("");
+      expect(Array.from(chooser!.options, (o) => o.value)).toEqual([
+        "",
+        "base",
+        "waiting",
+      ]);
+      expect(chooser?.options[2].disabled).toBe(true);
+    } else expect(chooser).toBeNull();
+    fireEvent.click(btn("确认添加 1 份"));
+    const req = mock.post.mock.calls[0][1];
+    expect(req.params.query).not.toHaveProperty("document_id");
+    expect(req.params.query).not.toHaveProperty("revision_of");
+  },
+);
+
+it("freezes target and operation through a lost response, then resets on replacement", async () => {
+  mock.post
+    .mockRejectedValueOnce(new Error("disconnected"))
+    .mockRejectedValueOnce(new Error("disconnected"));
+  await pageFile();
+  const selector = screen.getByLabelText("修订哪份资料") as HTMLSelectElement;
+  fireEvent.change(selector, { target: { value: "base" } });
+  expect(
+    screen.getByRole("link", { name: "核对 v1 原件" }).getAttribute("href"),
+  ).toBe("/v1/document-versions/base/content");
+  fireEvent.click(btn("确认添加修订版"));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "重试未完成的上传" }),
+  );
+  await screen.findByText("重试未完成的上传");
+  expect(selector.disabled).toBe(true);
+  expect(mock.post).toHaveBeenCalledTimes(2);
+  const params = mock.post.mock.calls.map((call) => call[1].params);
+  expect(params[0]).toEqual(params[1]);
+  expect(params[0].query).toMatchObject({
+    document_id: "report-base",
+    revision_of: "base",
+    ingestion_profile: "local-review-pdf-pages-v1",
+  });
+  choose("different.pdf");
+  expect(screen.queryByLabelText("修订哪份资料")).toBeNull();
+  fireEvent.click(
+    await screen.findByRole("checkbox", { name: /PDF 原页研究/ }),
+  );
+  expect(
+    (screen.getByLabelText("修订哪份资料") as HTMLSelectElement).value,
+  ).toBe("");
+});
+
+it("does not open a returned version on a different document", async () => {
+  const useFiles = await pageFile();
+  mock.post.mockResolvedValueOnce({
+    data: {
+      version: {
+        kb_id: "scope-A",
+        document_id: "wrong",
+        sequence: 2,
+        id: "surprise",
+      },
+    },
+    response: new Response("{}", { status: 202 }),
+  });
+  fireEvent.change(screen.getByLabelText("修订哪份资料"), {
+    target: { value: "base" },
+  });
+  fireEvent.click(btn("确认添加修订版"));
+  await screen.findByText("重试未完成的上传");
+  expect(screen.queryByRole("button", { name: "打开修订版" })).toBeNull();
+  expect(useFiles).not.toHaveBeenCalled();
+});
+
 function readyFiles() {
   return ["one", "two"].map((id) => {
     mock.post.mockResolvedValueOnce({

@@ -8,6 +8,7 @@ import {
   PanelsTopLeft,
 } from "lucide-react";
 import { PdfPage } from "../pdf-page";
+import { updateLabel } from "./review-state";
 import { containsDetail } from "../pdf-ink";
 import {
   boundsOf,
@@ -244,7 +245,7 @@ export function PageStudy({
                   <b>第 {group.area!.page} 页</b> · {group.source.filename} · v
                   {group.source.sequence}
                   {mark.entries.length > 1 && " · 共用选区"}
-                  {updates.length > 0 && " · 有新版"}
+                  {updateLabel(updates)}
                 </small>
               </button>
             );

@@ -82,6 +82,7 @@ async function marked() {
     canonical_sha256: page.canonical_sha256,
     format: page.format,
     review_pages: page.review_pages,
+    sequence: 1,
     source_sha256: file,
     version_id: page.version_id,
   };
@@ -100,10 +101,25 @@ describe("a manually marked original is not a text citation", () => {
     const topic = {
       pdf_areas: true,
       pins: 1,
-      entries: [{ id: "3", material: m }],
+      entries: [{ id: "3", material: m, updates: [] }],
       marker: { pin_id: "3", label: m.groups[0].key },
-    } as Topic;
+    } as unknown as Topic;
     await verifyAreaTopic(topic);
+    const source = m.groups[0].source;
+    const misplaced = {
+      ...topic.entries[0],
+      updates: [
+        {
+          version_id: source.version_id,
+          sequence: source.sequence,
+          latest_sequence: 2,
+          selected_version_id: "absent",
+        },
+      ],
+    };
+    await expect(
+      verifyAreaTopic({ ...topic, entries: [misplaced] }),
+    ).rejects.toThrow("invalid_pdf_update");
     await expect(
       verifyAreaTopic({ ...topic, pdf_areas: false }),
     ).rejects.toThrow();

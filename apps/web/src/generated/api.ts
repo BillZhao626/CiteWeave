@@ -4451,6 +4451,8 @@ export interface components {
             sequence: number;
             /** Latest Sequence */
             latest_sequence: number;
+            /** Selected Version Id */
+            selected_version_id?: string | null;
         };
         /** NodeContext */
         NodeContext: {
@@ -6413,6 +6415,8 @@ export interface components {
             reading_section_browse?: boolean;
             /** Reading Pdf Areas */
             reading_pdf_areas?: boolean;
+            /** Reading Pdf Revisions */
+            reading_pdf_revisions?: boolean;
             /** Reading Source Checks */
             reading_source_checks?: boolean;
             /** Reading Table Discussion */
@@ -8211,6 +8215,7 @@ export interface operations {
                 filename: string;
                 license: string;
                 document_id?: string | null;
+                revision_of?: string | null;
                 ingestion_profile?: string;
                 source_metadata?: string | null;
             };

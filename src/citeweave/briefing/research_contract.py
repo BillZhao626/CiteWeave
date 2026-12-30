@@ -457,6 +457,8 @@ class NewVersion(Fixed):
     version_id: UUID
     sequence: int
     latest_sequence: int
+    # Only disclose an identifier already present in the authorized topic.
+    selected_version_id: UUID | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class Collected(Fixed):

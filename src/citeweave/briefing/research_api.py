@@ -236,13 +236,13 @@ def _load(
     return row.digest, material
 
 
-def _updates(db: Session, ws: UUID, kb: UUID, ids: set[UUID]) -> tuple[NewVersion, ...]:
+def _updates(db: Session, ws: UUID, kb: UUID, ids: set[UUID], selected: set[UUID]) -> tuple[NewVersion, ...]:
     # Only the READY active version of the very same logical document can
     # trigger a hint. Never return its contents or silently replace an old one.
     authorized_kb(db, kb, ws)
     new = aliased(VersionRow)
     query = (
-        select(VersionRow.id, VersionRow.sequence, new.sequence)
+        select(VersionRow.id, VersionRow.sequence, new.sequence, new.id)
         .join(DocumentRow, DocumentRow.id == VersionRow.document_id)
         .join(new, new.id == DocumentRow.active_version_id)
         .where(
@@ -258,7 +258,13 @@ def _updates(db: Session, ws: UUID, kb: UUID, ids: set[UUID]) -> tuple[NewVersio
         .order_by(VersionRow.id)
     )
     return tuple(
-        NewVersion(version_id=v, sequence=old, latest_sequence=latest) for v, old, latest in db.execute(query)
+        NewVersion(
+            version_id=v,
+            sequence=old,
+            latest_sequence=latest,
+            selected_version_id=current if current in selected else None,
+        )
+        for v, old, latest, current in db.execute(query)
     )
 
 
@@ -335,6 +341,7 @@ def _view(
         focuses[row.id] = pending
     entries = []
     size = 0
+    selected = {p.area.version_id for p in snap.pins if p.area}
     for pin in snap.pins:
         _, m = _load(db, ws, pin.kb_id, pin.reading_id, cache, pin)
         times = []
@@ -351,7 +358,7 @@ def _view(
         size += len(m.model_dump_json().encode())
         if size > 4 * 1024 * 1024:
             raise HTTPException(413, "research_topic_too_large")
-        updates = _updates(db, ws, pin.kb_id, {g.source.version_id for g in m.groups})
+        updates = _updates(db, ws, pin.kb_id, {g.source.version_id for g in m.groups}, selected)
         roles = {r.label for r in pin.roles}
         require(len(roles) == len(pin.roles) and roles <= _row_keys(m), INVALID)
         entries.append(

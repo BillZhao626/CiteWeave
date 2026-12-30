@@ -5,6 +5,7 @@ type UploadIntent = {
   id: string;
   file: File;
   documentId?: string | null;
+  revisionOf?: string;
   license: string;
   structuredPdf?: boolean;
   reviewPages?: boolean;
@@ -36,6 +37,7 @@ export async function uploadDocument({
   id,
   file,
   documentId,
+  revisionOf,
   license,
   structuredPdf,
   reviewPages,
@@ -86,6 +88,7 @@ export async function uploadDocument({
                 ? { ingestion_profile: "general-text-pdf-v1" }
                 : {}),
         ...(documentId ? { document_id: documentId } : {}),
+        ...(revisionOf ? { revision_of: revisionOf } : {}),
       },
       header: { "idempotency-key": key },
     },

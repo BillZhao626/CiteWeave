@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { reviewPosition } from "./pdf-position";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { containsDetail } from "./pdf-ink";
 import { openPdf, originalError } from "./pdf-original";
@@ -74,6 +75,17 @@ function PageRender({
     return () => observer.disconnect();
   }, []);
 
+  // Wait for React to attach the actual, zoomed mark. A fixed top offset
+  // can hide the last line even when the complete rectangle fits.
+  useLayoutEffect(() => {
+    if (!expectedPages || ready !== frameId || !scroll.current) return;
+    const pane = scroll.current;
+    const position = anchor.current
+      ? reviewPosition(pane, anchor.current)
+      : { top: 0, left: 0 };
+    pane.scrollTo({ ...position, behavior: "instant" });
+  }, [ready, frameId, expectedPages]);
+
   // Keep the authorized bytes only for the lifetime of this mounted document.
   // Resizing, zooming and paging never need another fetch.
   useEffect(() => {
@@ -134,6 +146,7 @@ function PageRender({
         return;
       }
       setReady(frameId);
+      if (expectedPages) return;
       frame = requestAnimationFrame(() => {
         const pane = scroll.current;
         if (!pane || stopped) return;
@@ -153,7 +166,7 @@ function PageRender({
       task?.cancel();
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [frameId, pageIndex, pdf, renderWidth, zoom, ranges]);
+  }, [frameId, pageIndex, pdf, renderWidth, zoom, ranges, expectedPages]);
   const boxes = ranges.filter((b) => b.page_index === pageIndex);
   return (
     <>
@@ -217,9 +230,18 @@ function PageRender({
           <button
             className="text-button"
             onClick={() => {
-              if (review && pageIndex === initial)
-                anchor.current?.scrollIntoView({ block: "center" });
-              else nav(initial);
+              if (
+                review &&
+                pageIndex === initial &&
+                scroll.current &&
+                anchor.current
+              ) {
+                const pane = scroll.current;
+                pane.scrollTo({
+                  ...reviewPosition(pane, anchor.current),
+                  behavior: "instant",
+                });
+              } else nav(initial);
             }}
           >
             {review ? "回到标记" : "返回引用页"}

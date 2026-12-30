@@ -145,6 +145,8 @@ def create_app(
             reading_source_checks=single,
             reading_section_browse=sections,
             reading_pdf_areas=settings().reading_research_enabled and settings().reading_pdf_areas_enabled,
+            reading_pdf_revisions=settings().reading_research_enabled
+            and settings().reading_pdf_areas_enabled,
             reading_skim=sections and settings().reading_skim_enabled,
             reading_table_discussion=single and settings().reading_table_discussion_enabled,
             reading_cover_previews=covers_enabled(),
@@ -370,6 +372,7 @@ def create_app(
         filename: str = Query(min_length=1, max_length=200),
         license: str = Query(pattern="^(original|CC0-1.0|CC-BY-4.0|permission-held|local-review-only)$"),
         document_id: UUID | None = None,
+        revision_of: UUID | None = None,
         ingestion_profile: str = Query(
             default="pdf-glyph160-e5small-bm25-rrf60-bgev2-v1",
             pattern="^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[123]|xlsx-structure-v1|local-review-pdf-v1|local-review-pdf-pages-v1|text-lines-v1|markdown-lines-v1)$",
@@ -432,6 +435,7 @@ def create_app(
             document_id,
             ingestion_profile,
             registered_source,
+            revision_of=revision_of,
         )
 
     @app.post(

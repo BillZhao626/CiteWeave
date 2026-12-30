@@ -2236,6 +2236,41 @@
   color: var(--cw-muted);
   line-height: 1.7;
 }
+.rd-revision {
+  background: var(--cw-soft);
+  border: 1px solid var(--cw-border);
+  border-radius: 10px;
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  font-size: 14px;
+  min-width: 0;
+}
+.rd-revision label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.rd-revision select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  padding: 8px;
+  border: 1px solid var(--cw-border-strong);
+  background: var(--rd-paper);
+  color: var(--cw-text);
+  border-radius: 6px;
+}
+.rd-revision p {
+  color: var(--cw-muted);
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 0;
+}
+.rd-revision a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .rd-page-choice {
   align-items: flex-start;
   border: 1px solid var(--cw-border);

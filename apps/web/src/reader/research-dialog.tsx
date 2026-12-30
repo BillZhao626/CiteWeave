@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { pageReview } from "./review-state";
 import {
   ArrowLeft,
   ArrowRight,
@@ -195,8 +196,19 @@ function Notes({
   clear: () => void;
   busy: boolean;
 }) {
-  const fields = draft ?? actualDraft(t);
+  const pages = pageReview(t);
+  const fields = draft ?? {
+    ...actualDraft(t),
+    ...(pages?.missing ? { checked: false } : {}),
+  };
   const updated = t.entries.some((e) => e.updates.length > 0);
+  const message =
+    pages?.hint ??
+    (updated
+      ? "资料已有新版。请核对差异，书签仍指向原版本。"
+      : t.changed
+        ? "依据或比较条件有变化，原判断待复核。"
+        : "");
   const [removing, ask] = useState(false);
   return (
     <section className="rq-notes">
@@ -204,21 +216,23 @@ function Notes({
         <NotebookPen size={16} />
         我的判断
       </h3>
-      {(updated || t.changed) && (
+      {message && (
         <p role="status" className="rq-alert">
-          {updated
-            ? "资料已有新版。请核对差异，书签仍指向原版本。"
-            : "依据或比较条件有变化，原判断待复核。"}
+          {message}
         </p>
       )}
       {!draft && t.note ? (
         <div>
-          <span className="rq-checked">
-            {t.changed
-              ? "原记录"
-              : t.note.checked
-                ? "我已核对所选原文"
-                : "待我核对"}
+          <span
+            className="rq-checked"
+            data-needs-review={t.pdf_areas && !!message}
+          >
+            {pages?.label ??
+              (t.changed
+                ? "原记录"
+                : t.note.checked
+                  ? "我已核对所选原文"
+                  : "待我核对")}
           </span>
           <p className="rq-note">{t.note.text}</p>
           <div className="rq-buttons">

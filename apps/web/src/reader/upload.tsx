@@ -10,6 +10,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { message, type Doc } from "../api";
+import { revisionTargets } from "./review-state";
+import type { Version } from "./service";
 import { useRuntimeCapabilities } from "../readerMode";
 import { canRetryLocal, RetryLocal } from "../retry-local";
 import {
@@ -81,6 +83,7 @@ export function ReaderUpload({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [pageMode, setPageMode] = useState(false);
+  const [base, chooseBase] = useState<Version>();
   const [queued, setItems] = useState<Entry[]>([]);
   const [examples, chooseExamples] = useState(!!destination || preview);
   const [error, setError] = useState("");
@@ -113,11 +116,27 @@ export function ReaderUpload({
         })
       : queued;
   const editable = !sending && !items.some((x) => x.id);
+  const mayRevise =
+    !!capabilities.data?.reading_pdf_revisions &&
+    !!capabilities.data.reading_pdf_areas &&
+    pageMode &&
+    !examples &&
+    !destination &&
+    queued.length === 1 &&
+    /\.pdf$/i.test(queued[0].file.name);
+  const targets = mayRevise ? revisionTargets(docs, kb) : [];
+  const stale =
+    !!base && !targets.some(({ v, pending }) => !pending && v.id === base.id);
+  const failed = items.some((x) => !!x.error);
+  // A retry must reuse the original intent and key, even if the first
+  // response was lost and the active edition is now different.
+  const unsafe = !!base && (!mayRevise || (stale && !failed));
   const prepare = (files: FileList | null) => {
     if (!files?.length || !editable) return;
     const queue = Array.from(files);
     setItems([]);
     setPageMode(false);
+    chooseBase(undefined);
     if (queue.length > 4) {
       setError("每次最多选择 4 份资料。");
       return;
@@ -139,7 +158,7 @@ export function ReaderUpload({
     );
   }
   const send = async () => {
-    if (lock.current || !items.length || !capabilities.data) return;
+    if (lock.current || !items.length || !capabilities.data || unsafe) return;
     lock.current = true;
     setSending(true);
     setError("");
@@ -177,11 +196,22 @@ export function ReaderUpload({
             license: "local-review-only",
             key: row.key,
             reviewPages: pageMode,
+            documentId: base?.document_id,
+            revisionOf: base?.id,
             wordProfile: capabilities.data.word_ingestion_profile,
           });
+          if (
+            base &&
+            (data.version.document_id !== base.document_id ||
+              data.version.kb_id !== kb ||
+              data.version.sequence <= base.sequence)
+          )
+            throw Error("pdf_revision_receipt");
           update(row, { id: data.version.id, pending: false });
           void query.invalidateQueries({ queryKey: ["documents", target] });
         } catch (reason) {
+          if (base)
+            void query.invalidateQueries({ queryKey: ["documents", target] });
           update(row, { pending: false, error: message(reason) });
         }
       }
@@ -338,7 +368,10 @@ export function ReaderUpload({
                 type="checkbox"
                 checked={pageMode}
                 disabled={!editable || queued.some((r) => !!r.error)}
-                onChange={(e) => setPageMode(e.target.checked)}
+                onChange={(e) => {
+                  chooseBase(undefined);
+                  setPageMode(e.target.checked);
+                }}
               />
               <span>
                 <strong>PDF 原页研究</strong>
@@ -347,6 +380,61 @@ export function ReaderUpload({
               </span>
             </label>
           )}
+        {mayRevise && (targets.length > 0 || base) && !allSent && (
+          <div className="rd-revision">
+            <label>
+              <strong>这份 PDF 与已有资料的关系</strong>
+              <select
+                aria-label="修订哪份资料"
+                value={base?.id ?? ""}
+                disabled={!editable || failed}
+                onChange={(e) =>
+                  chooseBase(
+                    targets.find((x) => !x.pending && x.v.id === e.target.value)
+                      ?.v,
+                  )
+                }
+              >
+                <option value="">作为独立资料添加</option>
+                {base && !targets.some((x) => x.v.id === base.id) && (
+                  <option value={base.id} disabled>
+                    原选择已变化 · {base.filename} · v{base.sequence}
+                  </option>
+                )}
+                {targets.map(({ v, pending }) => (
+                  <option key={v.id} value={v.id} disabled={pending}>
+                    修订 {v.filename} · v{v.sequence} ·{" "}
+                    {v.source_sha256.slice(0, 8)}
+                    {pending ? " · 处理中" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {base ? (
+              <p>
+                <a
+                  className="rd-inline"
+                  href={"/v1/document-versions/" + base.id + "/content"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  核对 v{base.sequence} 原件
+                </a>{" "}
+                新版就绪后成为当前版本。旧标记和判断仍保留在原版上。
+              </p>
+            ) : (
+              <p>仅在确认是同一份资料的修订时关联。文件同名也可以各自保存。</p>
+            )}
+          </div>
+        )}
+        {unsafe && !allSent && !sending && (
+          <p role="alert">原选择已变化。请确认当前可用的资料后再提交。</p>
+        )}
+        {base && allSent && ids.length > 0 && (
+          <p className="rd-file-note" role="status">
+            新版已就绪。请打开新版，把影响判断的原文标记收录到原议题。
+          </p>
+        )}
         {error && <p role="alert">{error}</p>}
         <ul className="rd-import-list" aria-live="polite">
           {rows.map((row) => (
@@ -416,7 +504,7 @@ export function ReaderUpload({
           </button>
           {items.some((x) => !x.id) && (
             <button
-              disabled={sending || !capabilities.data || full}
+              disabled={sending || !capabilities.data || full || unsafe}
               className="rd-confirm"
               onClick={send}
             >
@@ -426,7 +514,9 @@ export function ReaderUpload({
                   ? "重试未完成的上传"
                   : destination
                     ? "确认使用示例库"
-                    : "确认添加 " + left + " 份"}
+                    : base
+                      ? "确认添加修订版"
+                      : "确认添加 " + left + " 份"}
             </button>
           )}
           {!rows.some((x) => x.failure) &&
@@ -460,7 +550,9 @@ export function ReaderUpload({
                     ? "开始对读"
                     : "正在处理 " + ids.length + " / " + sampleSize
                   : ids.length
-                    ? "使用已就绪的 " + ids.length + " 份"
+                    ? base
+                      ? "打开修订版"
+                      : "使用已就绪的 " + ids.length + " 份"
                     : "正在处理资料"}
                 <ArrowRight size={14} />
               </button>

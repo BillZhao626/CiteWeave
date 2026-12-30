@@ -79,6 +79,37 @@ def _submitted(db, kb_id: UUID, key: str, digest: str) -> schemas.UploadResult |
     return None
 
 
+def _check_page_revision(db, document: DocumentRow, expected: UUID, sha: str) -> None:
+    # The quota/operation check and logical document lock are held by upload.
+    # Do not decide from a filename, or first read a cross-workspace version.
+    if document.active_version_id != expected:
+        raise HTTPException(409, "pdf_revision_stale")
+    base = db.get(VersionRow, expected)
+    if (
+        base is None
+        or base.document_id != document.id
+        or base.kb_id != document.kb_id
+        or base.status != "READY"
+        or base.license != "local-review-only"
+        or base.source_metadata
+        or not page_review(base.profile)
+    ):
+        raise HTTPException(409, "pdf_revision_ineligible")
+    if base.source_sha256 == sha:
+        raise HTTPException(409, "pdf_revision_unchanged")
+    # An in-flight upload may replace this base before the reader has seen
+    # it. A failed import does not retire the last readable edition.
+    if db.scalar(
+        select(VersionRow.id)
+        .where(
+            VersionRow.document_id == document.id,
+            VersionRow.status.not_in(("READY", "FAILED_FINAL")),
+        )
+        .limit(1)
+    ):
+        raise HTTPException(409, "pdf_revision_pending")
+
+
 def upload(
     workspace,
     kb_id,
@@ -89,6 +120,8 @@ def upload(
     document_id: UUID | None,
     ingestion_profile: str = PIPELINE_VERSION,
     source_metadata: dict | None = None,
+    *,
+    revision_of: UUID | None = None,
 ):
     try:
         registered_source = normalize_source_metadata(source_metadata)
@@ -138,11 +171,16 @@ def upload(
             raise HTTPException(422, "native_office_package_invalid") from None
     elif not data.startswith(b"%PDF-") or not 0 < len(data) <= (32 if target else 10) * 1024 * 1024:
         raise HTTPException(422, "pdf_required_max_32_mib" if target else "pdf_required_max_10_mib")
-    parts: list[object] = [hashlib.sha256(data).hexdigest(), filename, license, str(document_id)]
+    source_sha = hashlib.sha256(data).hexdigest()
+    parts: list[object] = [source_sha, filename, license, str(document_id)]
     if target:
         parts.append(profile)
     if registered_source:
         parts.append({"source_metadata": registered_source})
+    if revision_of is not None:
+        if document_id is None or not page_review(profile):
+            raise HTTPException(422, "pdf_revision_target_required")
+        parts.append({"revision_of": str(revision_of)})
     digest = fingerprint(parts)
     with transaction() as db:
         authorized_kb(db, kb_id, workspace, lock=True)
@@ -156,6 +194,8 @@ def upload(
             )
             if not document:
                 raise HTTPException(404, "document_not_found")
+            if revision_of is not None:
+                _check_page_revision(db, document, revision_of, source_sha)
             sequence = (
                 db.scalar(select(func.max(VersionRow.sequence)).where(VersionRow.document_id == document_id))
                 + 1

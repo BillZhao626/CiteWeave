@@ -132,6 +132,9 @@ def create_app(
             and settings().reading_topic_evolution_enabled
             and settings().reading_source_checks_enabled
         )
+        sections = (
+            single and settings().reading_source_capture_enabled and settings().reading_section_browse_enabled
+        )
         return schemas.RuntimeCapabilities(
             reading_headers=headers_enabled(),
             reading_research=settings().reading_research_enabled,
@@ -140,9 +143,8 @@ def create_app(
             reading_topic_evolution=settings().reading_research_enabled
             and settings().reading_topic_evolution_enabled,
             reading_source_checks=single,
-            reading_section_browse=single
-            and settings().reading_source_capture_enabled
-            and settings().reading_section_browse_enabled,
+            reading_section_browse=sections,
+            reading_skim=sections and settings().reading_skim_enabled,
             reading_table_discussion=single and settings().reading_table_discussion_enabled,
             reading_cover_previews=covers_enabled(),
             reading_scoped_guides=(

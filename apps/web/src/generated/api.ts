@@ -794,6 +794,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/skim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reading Skim */
+        get: operations["reading_skim_v1_knowledge_bases__kb_id__readings__turn_id__research_skim_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/sections": {
         parameters: {
             query?: never;
@@ -1933,6 +1950,30 @@ export interface components {
             opened: number | null;
             /** Excerpts */
             excerpts: components["schemas"]["SourceExcerpt"][];
+        };
+        /** BodySkim */
+        BodySkim: {
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            version: components["schemas"]["ReadSource"];
+            /** Sections */
+            sections: number;
+            /** Page Size */
+            page_size: number;
+            /** Paragraphs */
+            paragraphs: number;
+            /** Omitted */
+            omitted: number;
+            /** Rows */
+            rows: components["schemas"]["SkimParagraph"][];
         };
         /** Box */
         Box: {
@@ -6249,6 +6290,8 @@ export interface components {
             reading_study_comparisons?: boolean;
             /** Reading Topic Evolution */
             reading_topic_evolution?: boolean;
+            /** Reading Skim */
+            reading_skim?: boolean;
             /** Reading Section Browse */
             reading_section_browse?: boolean;
             /** Reading Source Checks */
@@ -6545,6 +6588,15 @@ export interface components {
             updated: number;
             /** Withdrawn */
             withdrawn: number;
+        };
+        /** SkimParagraph */
+        SkimParagraph: {
+            /** Entry */
+            entry: number;
+            /** Offset */
+            offset: number;
+            /** Pieces */
+            pieces: components["schemas"]["Original"][];
         };
         /** SourceBrief */
         SourceBrief: {
@@ -9155,6 +9207,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResearchMaterial"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_skim_v1_knowledge_bases__kb_id__readings__turn_id__research_skim_get: {
+        parameters: {
+            query: {
+                version_id: string;
+            };
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodySkim"];
                 };
             };
             /** @description Validation Error */

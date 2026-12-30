@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { SkimLink } from "./skim";
+import { inContext } from "./skim-data";
 import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -18,6 +20,7 @@ import "./section-reader.css";
 type Props = {
   reading: Reading;
   topic?: Topic;
+  start?: SkimLink;
   title: string;
   busy: boolean;
   save: (change: Change) => void;
@@ -27,6 +30,7 @@ type Props = {
 export function SectionReader({
   reading,
   topic,
+  start,
   title,
   busy,
   save,
@@ -36,7 +40,11 @@ export function SectionReader({
     previous: number[];
     offset: number;
     opened: number | null;
-  }>({ previous: [], offset: 0, opened: null });
+  }>({
+    previous: [],
+    offset: start?.row.offset ?? 0,
+    opened: start?.row.entry ?? null,
+  });
   const [focus, choose] = useState<string>();
   const { offset, opened, previous } = cursor;
   const selected = useRef<HTMLButtonElement>(null),
@@ -76,12 +84,25 @@ export function SectionReader({
     part && !saved(part.group.key)
       ? part.rows.find((row) => row[0].ref.label === focus)?.[0].ref
       : undefined;
-  useEffect(() => {
-    if (entry) {
+  const destination =
+    entry && start?.row.entry === entry.index ? start.row : undefined;
+  const mismatched =
+    !!destination &&
+    !inContext(destination, page?.groups.flatMap((g) => g.rows) ?? []);
+  const arrival = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (entry && !mismatched) {
       selected.current?.scrollIntoView({ block: "nearest" });
       body.current?.focus({ preventScroll: true });
+      arrival.current?.scrollIntoView({ block: "center" });
     }
-  }, [entry]);
+  }, [entry, mismatched]);
+  if (mismatched)
+    return (
+      <p role="alert" className="sr-status">
+        这处原文与速读时的位置不一致，已停止显示。请重新打开资料。
+      </p>
+    );
   if (!data)
     return (
       <div className="sr-status">
@@ -119,8 +140,11 @@ export function SectionReader({
             : previous,
     });
   }
+  const priorOffset = start
+    ? Math.max(0, offset - start.pageSize)
+    : previous.at(-1);
   function step(n: number) {
-    visit(n, n < offset ? previous.at(-1) : n >= next ? next : offset);
+    visit(n, n < offset ? priorOffset : n >= next ? next : offset);
   }
   const series = data.entries;
   return (
@@ -161,7 +185,7 @@ export function SectionReader({
               <button
                 disabled={busy || !offset}
                 aria-label="上一批目录"
-                onClick={() => visit(null, previous.at(-1))}
+                onClick={() => visit(null, priorOffset)}
               >
                 <ChevronLeft size={15} />
               </button>
@@ -233,11 +257,15 @@ export function SectionReader({
                     )}
                     {rows.map((row) => {
                       const head = row[0].ref,
+                        cameFrom =
+                          head.ordinal === destination?.pieces[0].ref.ordinal,
                         active = mark?.label === head.label,
                         priority = stored?.focus_label === head.label;
                       return (
                         <div
                           className="sr-row"
+                          ref={cameFrom ? arrival : undefined}
+                          data-arrival={cameFrom || undefined}
                           key={head.label}
                           data-current={active}
                           data-saved={priority || undefined}

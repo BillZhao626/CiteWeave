@@ -55,6 +55,8 @@ import { CompareSources } from "./research-compare";
 import { ResearchBrief } from "./research-brief";
 import "./evolution.css";
 
+import type { SkimLink } from "./skim";
+const Skim = lazy(() => import("./skim").then((m) => ({ default: m.Skim })));
 const SectionReader = lazy(() =>
   import("./section-reader").then((m) => ({ default: m.SectionReader })),
 );
@@ -66,7 +68,7 @@ type Screen = {
   evolution?: boolean;
   single?: boolean;
   browse?: boolean;
-  direct?: "body" | "table";
+  direct?: "body" | "table" | "skim";
   initialTopic?: string;
   initialSlot?: string;
   reading?: Reading;
@@ -418,9 +420,13 @@ export default function ResearchDialog({
   const [active, showEvent] = useState<Anchor>();
   const [finding, write] = useState<Edit>();
   const [pickMode, selectMode] = useState<
-    "answer" | "body" | "table" | "sections"
+    "answer" | "body" | "table" | "sections" | "skim"
   >(direct ?? "answer");
   const exploring = pickMode !== "answer";
+  const [start, locate] = useState<SkimLink>();
+  const skimmable =
+    direct === "skim" && browse && singleSource?.format === "DOCX";
+  const skim = skimmable && pickMode === "skim";
   const sections =
     browse && singleSource?.format === "DOCX" && pickMode === "sections";
   const [page, read] = useState<Location>();
@@ -733,9 +739,11 @@ export default function ResearchDialog({
                     ? "收录到「" + (t?.title ?? "…") + "」"
                     : quick
                       ? "收录此段"
-                      : direct
-                        ? "只查本文"
-                        : "新建议题"
+                      : skim
+                        ? "首尾速读"
+                        : direct
+                          ? "只查本文"
+                          : "新建议题"
                   : (t?.title ?? "打开议题")}
             </h2>
             {t && !picking && (
@@ -847,7 +855,7 @@ export default function ResearchDialog({
             )}
           </section>
         ) : picking ? (
-          <div className={"rq-new" + (sections ? " sr-new" : "")}>
+          <div className={"rq-new" + (sections || skim ? " sr-new" : "")}>
             {direct && singleSource && reading && (
               <div className="st-scope">
                 <strong>{reading.request.question}</strong>
@@ -891,7 +899,7 @@ export default function ResearchDialog({
                 )}
               </label>
             )}
-            {!id && (
+            {!id && !skim && (
               <label>
                 {direct ? "收录时使用的议题名称" : "议题名称"}
                 <input
@@ -907,6 +915,15 @@ export default function ResearchDialog({
             )}
             {!quick && evolution && reading && reading.documents.length > 0 && (
               <nav className="rq-tabs ev-choices" aria-label="收录方式">
+                {skimmable && (
+                  <button
+                    disabled={disabled || !!selected.length}
+                    aria-pressed={skim}
+                    onClick={() => selectMode("skim")}
+                  >
+                    首尾速读
+                  </button>
+                )}
                 <button
                   disabled={disabled}
                   aria-pressed={!exploring}
@@ -925,7 +942,10 @@ export default function ResearchDialog({
                   <button
                     disabled={disabled || !!selected.length}
                     aria-pressed={sections}
-                    onClick={() => selectMode("sections")}
+                    onClick={() => {
+                      locate(undefined);
+                      selectMode("sections");
+                    }}
                   >
                     按章节读
                   </button>
@@ -942,10 +962,25 @@ export default function ResearchDialog({
                 {!!selected.length && <small>取消勾选后可切换</small>}
               </nav>
             )}
-            {sections && reading ? (
+            {skim && reading ? (
+              <Suspense fallback={<p role="status">正在打开首尾原文…</p>}>
+                <Skim
+                  reading={reading}
+                  busy={disabled}
+                  returnTo={start}
+                  open={(target) => {
+                    locate(target);
+                    selectMode("sections");
+                  }}
+                />
+              </Suspense>
+            ) : sections && reading ? (
               <Suspense fallback={<p role="status">正在打开正文目录…</p>}>
                 <SectionReader
-                  key={reading.id}
+                  key={
+                    reading.id + "/" + (start?.row.pieces[0].ref.ordinal ?? "")
+                  }
+                  start={start}
                   reading={reading}
                   topic={t}
                   title={collectionTitle}

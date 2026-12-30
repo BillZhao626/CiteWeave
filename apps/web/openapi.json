@@ -2730,6 +2730,71 @@
         }
       }
     },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/skim": {
+      "get": {
+        "summary": "Reading Skim",
+        "operationId": "reading_skim_v1_knowledge_bases__kb_id__readings__turn_id__research_skim_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodySkim"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/sections": {
       "get": {
         "summary": "Research Sections",
@@ -6378,6 +6443,59 @@
           "excerpts"
         ],
         "title": "BodyIndex"
+      },
+      "BodySkim": {
+        "properties": {
+          "reading_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reading Id"
+          },
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "version": {
+            "$ref": "#/components/schemas/ReadSource"
+          },
+          "sections": {
+            "type": "integer",
+            "title": "Sections"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "paragraphs": {
+            "type": "integer",
+            "title": "Paragraphs"
+          },
+          "omitted": {
+            "type": "integer",
+            "title": "Omitted"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SkimParagraph"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reading_id",
+          "kb_id",
+          "version",
+          "sections",
+          "page_size",
+          "paragraphs",
+          "omitted",
+          "rows"
+        ],
+        "title": "BodySkim"
       },
       "Box": {
         "properties": {
@@ -18144,6 +18262,10 @@
             "type": "boolean",
             "title": "Reading Topic Evolution"
           },
+          "reading_skim": {
+            "type": "boolean",
+            "title": "Reading Skim"
+          },
           "reading_section_browse": {
             "type": "boolean",
             "title": "Reading Section Browse"
@@ -18953,6 +19075,33 @@
         ],
         "title": "SettingChanges",
         "description": "Counts for this acceptance only. No prior values, keys or selected history."
+      },
+      "SkimParagraph": {
+        "properties": {
+          "entry": {
+            "type": "integer",
+            "title": "Entry"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/Original"
+            },
+            "type": "array",
+            "title": "Pieces"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "entry",
+          "offset",
+          "pieces"
+        ],
+        "title": "SkimParagraph"
       },
       "SourceBrief": {
         "properties": {

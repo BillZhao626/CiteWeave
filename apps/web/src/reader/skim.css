@@ -1,0 +1,140 @@
+.sk {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  color: var(--cw-text);
+}
+.sk > header,
+.sk article > header {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.sk > header {
+  padding: 10px 24px;
+}
+.sk > header div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.sk > header span,
+.sk > p {
+  color: var(--cw-muted);
+}
+.sk button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: 13px;
+}
+.sk-stops {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 0 24px 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.sk-stops button {
+  min-height: 36px;
+  border: 1px solid var(--cw-border);
+  padding: 6px 9px;
+  border-radius: 6px;
+  min-width: 0;
+  max-width: min(28ch, 80%);
+  color: var(--cw-text);
+}
+.sk-stops button:hover,
+.sk-stops button:focus-visible {
+  border-color: var(--rd-ink);
+  background: var(--rd-tint);
+}
+.sk-stops bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-stops span {
+  color: var(--rd-ink);
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.sk-list article:focus-visible {
+  outline: 2px solid var(--rd-ink);
+  outline-offset: -2px;
+}
+.sk-list {
+  border-top: 1px solid var(--cw-border);
+  overflow: auto;
+  padding: 4px 24px 32px;
+  scrollbar-color: var(--cw-border) transparent;
+}
+.sk-list article {
+  margin: 0 auto;
+  max-width: 86ch;
+  border-bottom: 1px solid var(--cw-border);
+  padding: 18px 16px;
+}
+.sk article > header {
+  font-size: 14px;
+}
+.sk article > header strong {
+  overflow-wrap: anywhere;
+}
+.sk article button {
+  color: var(--rd-ink);
+  font-weight: 600;
+  padding: 4px;
+  border-radius: 5px;
+}
+.sk article button:hover {
+  text-decoration: underline;
+}
+.sk article p,
+.sk > p {
+  font-size: 16px;
+  line-height: 1.8;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.sk > p {
+  padding: 24px;
+}
+.sk article[data-resumed],
+.sr-row[data-arrival] {
+  background: var(--rd-tint);
+  box-shadow: inset 3px 0 var(--rd-ink);
+}
+@media (max-width: 720px) {
+  .sk-stops {
+    padding: 0 14px 8px;
+    gap: 5px;
+  }
+  .sk-stops button {
+    font-size: 12px;
+    padding: 6px;
+    max-width: max(115px, 33%);
+  }
+  .sk > header,
+  .sk-list {
+    padding: 10px 14px;
+  }
+  .sk-list article {
+    padding: 16px 6px;
+  }
+  .sk article > header {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .sk > header div,
+  .sk > header button {
+    font-size: 12px;
+  }
+}

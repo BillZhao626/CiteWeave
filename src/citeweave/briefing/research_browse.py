@@ -13,7 +13,8 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .contract import Fixed, Reading, ReadSource
-from .research_contract import SourceExcerpt
+from .guide_units import Paragraph
+from .research_contract import Original, SourceExcerpt
 from .research_sections import (
     BLOCK_LIMIT,
     BODY,
@@ -58,8 +59,9 @@ class Leaf:
     parts: tuple[Run, ...]
 
 
-def _index(doc: Document) -> tuple[list[Leaf], int, int]:
-    rows = readable_rows(doc)
+def _index(doc: Document, *, rows: tuple[Paragraph, ...] | None = None) -> tuple[list[Leaf], int, int]:
+    if rows is None:
+        rows = readable_rows(doc)
     titles = {p.start: p.clean for p in rows if p.heading}
     pages: list[Leaf] = []
     pending: list[Run] = []
@@ -103,6 +105,103 @@ def _index(doc: Document) -> tuple[list[Leaf], int, int]:
     if pending:
         flush()
     return pages, covered, len(rows) - len(titles) - covered
+
+
+class SkimParagraph(Fixed):
+    # The directory page is a locator. A skim never supplies a savable edit.
+    entry: int
+    offset: int
+    pieces: tuple[Original, ...]
+
+
+class BodySkim(Fixed):
+    reading_id: UUID
+    kb_id: UUID
+    version: ReadSource
+    sections: int
+    page_size: int
+    paragraphs: int
+    omitted: int
+    rows: tuple[SkimParagraph, ...]
+
+
+def _bookends(leaves: list[Leaf], rows: tuple[Paragraph, ...]) -> tuple[int, list[tuple[int, Paragraph]]]:
+    """Start each chosen section before offering any second paragraphs."""
+    # Key by the physical heading ordinal, not its wording or directory page.
+    pages = {row.start: leaf.entry.index for leaf in leaves for part in leaf.parts for row in part.rows}
+    starts: dict[int | None, list[Paragraph]] = {}
+    total = 0
+    for row in rows:
+        if row.heading:
+            continue
+        if row.start in pages:
+            total += len(row.text)
+        # Keep an omitted lead in its place. Never promote the next sentence
+        # past an oversize condition or a paragraph we cannot reopen.
+        head = starts.setdefault(row.section, [])
+        if len(head) < 2:
+            head.append(row)
+    groups = list(starts.values())
+    if len(groups) > 3:
+        groups = [groups[0], *groups[-2:]]
+    remaining = min(CHAR_LIMIT, total // 4)
+    capacity = BLOCK_LIMIT
+    chosen: list[tuple[int, Paragraph]] = []
+    for i in range(2):
+        continuing = []
+        for group in groups:
+            if i >= len(group):
+                continue
+            row = group[i]
+            if row.start not in pages or len(row.text) > remaining or len(row.at) > capacity:
+                # Never start midway through a section after skipping its lead.
+                continue
+            chosen.append((pages[row.start], row))
+            remaining -= len(row.text)
+            capacity -= len(row.at)
+            continuing.append(group)
+        groups = continuing
+    return len(starts), sorted(chosen, key=lambda x: x[1].start)
+
+
+def skim_body(db: Session, turn: Reading, doc: Document) -> BodySkim:
+    """An optional structural reading aid, independent of queries and saved answers."""
+    version = doc.source.version_id
+    require(
+        turn.request.version_ids == turn.effective_ids == (version,) and doc.source.format == "DOCX",
+        "research_scope_changed",
+    )
+    source_rows = readable_rows(doc)
+    leaves, covered, omitted = _index(doc, rows=source_rows)
+    sections, chosen = _bookends(leaves, source_rows)
+    positions = tuple(p for _, row in chosen for p in row.at)
+    refs = originals(db, doc, positions, "X") if positions else ()
+    require(
+        tuple(o.ref.ordinal for o in refs) == positions and all(o.ref.version_id == version for o in refs),
+        "research_source_incomplete",
+    )
+    rows = []
+    cursor = 0
+    for entry, row in chosen:
+        end = cursor + len(row.at)
+        rows.append(
+            SkimParagraph(
+                entry=entry,
+                offset=entry // LIST_SIZE * LIST_SIZE,
+                pieces=refs[cursor:end],
+            )
+        )
+        cursor = end
+    return BodySkim(
+        reading_id=turn.id,
+        kb_id=turn.kb_id,
+        version=doc.source,
+        sections=sections,
+        page_size=LIST_SIZE,
+        paragraphs=covered,
+        omitted=omitted,
+        rows=tuple(rows),
+    )
 
 
 def browse_body(

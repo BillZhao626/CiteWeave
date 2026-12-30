@@ -575,6 +575,7 @@ function Composer({
   reply,
   topicsEnabled,
   canExplain,
+  canSkim,
   offer,
   selectedKb,
   scope,
@@ -605,6 +606,7 @@ function Composer({
   reply?: { question: string; cancel: () => void };
   topicsEnabled: boolean;
   canExplain: boolean;
+  canSkim: boolean;
   offer: ScopeOffer | null;
   selectedKb?: string;
   scope: string[];
@@ -666,6 +668,17 @@ function Composer({
         ? "他们为什么这样建议？"
         : "各家提出这些建议的理由是什么？"
       : undefined;
+  const skim =
+    canSkim &&
+    topicsEnabled &&
+    !disabled &&
+    !busy &&
+    !reply &&
+    result &&
+    before?.length === 1 &&
+    result.reading.documents.length === 1 &&
+    result.reading.documents[0].source.version_id === before[0] &&
+    result.reading.documents[0].source.format === "DOCX";
   const browse =
     topicsEnabled &&
     result &&
@@ -681,8 +694,24 @@ function Composer({
       !proposal &&
       !changed &&
       result &&
-      (picking || browse || why || !!result.reading.suggestions.length) ? (
+      (picking ||
+        skim ||
+        browse ||
+        why ||
+        !!result.reading.suggestions.length) ? (
         <div className="rd-follow" aria-label="追问建议">
+          {skim && (
+            <ResearchButton
+              key={"skim-" + result.reading.id}
+              kb={result.reading.kb_id}
+              turn={result.reading.id}
+              reading={result.reading}
+              evolution
+              single
+              browse
+              direct="skim"
+            />
+          )}
           {picking && (
             <ProposalQuestionButton
               key={turn + picking.head}
@@ -986,7 +1015,7 @@ function ResearchButton({
   place,
 }: {
   place?: { key: string; location: string };
-  direct?: "body" | "table";
+  direct?: "body" | "table" | "skim";
   single?: boolean;
   browse?: boolean;
   kb: string;
@@ -1011,20 +1040,24 @@ function ResearchButton({
         aria-label={
           place
             ? "收录 " + place.location
-            : direct === "table"
-              ? "找原表"
-              : direct
-                ? "只查本文"
-                : "研究议题"
+            : direct === "skim"
+              ? "首尾速读"
+              : direct === "table"
+                ? "找原表"
+                : direct
+                  ? "只查本文"
+                  : "研究议题"
         }
         title={
           place
             ? "将整段原文收录到议题"
-            : direct === "table"
-              ? "查看本篇的表格及写到表号的原文"
-              : direct
-                ? "只核对本轮选定的一份资料，保留原有问答"
-                : "研究议题"
+            : direct === "skim"
+              ? "直接打开文首和靠后小节的原段，保留当前问答"
+              : direct === "table"
+                ? "查看本篇的表格及写到表号的原文"
+                : direct
+                  ? "只核对本轮选定的一份资料，保留原有问答"
+                  : "研究议题"
         }
         aria-haspopup="dialog"
         onClick={() => show(true)}
@@ -1033,6 +1066,11 @@ function ResearchButton({
           <>
             <BookMarked size={15} />
             收录此段
+          </>
+        ) : direct === "skim" ? (
+          <>
+            <BookOpen size={15} />
+            首尾速读
           </>
         ) : direct === "table" ? (
           <>
@@ -2114,6 +2152,11 @@ export default function Reader({
               !stale &&
               !awaitingCheck &&
               !blocked
+            }
+            canSkim={
+              !!features.data?.reading_skim &&
+              !!features.data.reading_section_browse &&
+              !!features.data.reading_source_checks
             }
             topicsEnabled={
               enabled &&

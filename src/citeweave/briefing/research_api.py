@@ -17,7 +17,7 @@ from .api import PATH, _hydrate, guarded
 from .contract import ReadWindow, Reference, SourceHeading
 from .history import checked, record
 from .research_brief import summarize
-from .research_browse import BodyIndex, browse_body
+from .research_browse import BodyIndex, BodySkim, browse_body, skim_body
 from .research_contract import (
     MAX_PINS,
     AddEvidence,
@@ -705,6 +705,30 @@ def mount(app, principal, cache: ProjectionCache):
             choice = TableChoice(version_id=version, number=number, layout="discussion-v1")
             return restore_table(db, turn, doc, choice)
 
+    def section_document(db, workspace, kb_id, turn_id, version_id):
+        authorized_kb(db, kb_id, workspace)
+        turn = checked(record(db, workspace, kb_id, turn_id))
+        require(turn.request.version_ids == turn.effective_ids == (version_id,), "research_scope_changed")
+        return turn, _research_doc(db, workspace, kb_id, turn, version_id, cache, browse=True)
+
+    @app.get(PATH + "/{turn_id}/research/skim", response_model=BodySkim)
+    def reading_skim(
+        kb_id: UUID,
+        turn_id: UUID,
+        version_id: UUID,
+        response: Response,
+        workspace=Depends(principal),
+    ):
+        from citeweave.settings import settings
+
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        require(_section_access() and settings().reading_skim_enabled, "research_skim_disabled")
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            turn, doc = section_document(db, workspace, kb_id, turn_id, version_id)
+            return skim_body(db, turn, doc)
+
     @app.get(PATH + "/{turn_id}/research/sections", response_model=BodyIndex)
     def research_sections(
         kb_id: UUID,
@@ -720,10 +744,7 @@ def mount(app, principal, cache: ProjectionCache):
         require(_section_access(), "research_section_browse_disabled")
         with guarded() as db:
             db.execute(text("SET TRANSACTION READ ONLY"))
-            authorized_kb(db, kb_id, workspace)
-            turn = checked(record(db, workspace, kb_id, turn_id))
-            require(turn.request.version_ids == turn.effective_ids == (version_id,), "research_scope_changed")
-            doc = _research_doc(db, workspace, kb_id, turn, version_id, cache, browse=True)
+            turn, doc = section_document(db, workspace, kb_id, turn_id, version_id)
             return browse_body(db, turn, doc, offset, opened)
 
     @app.post(PATH + "/{turn_id}/research/excerpts", response_model=ExcerptResults)

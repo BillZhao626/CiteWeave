@@ -187,6 +187,7 @@ PUBLIC_DOCS = {
     "docs/adr/0405-review-same-condition.md",
     "docs/adr/0406-passage-origin.md",
     "docs/adr/0407-compare-selections.md",
+    "docs/adr/0408-structural-skim.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

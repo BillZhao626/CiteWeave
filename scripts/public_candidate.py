@@ -193,6 +193,7 @@ PUBLIC_DOCS = {
     "docs/adr/0411-continued-measurements.md",
     "docs/adr/0412-experiment-context.md",
     "docs/adr/0415-pdf-study-areas.md",
+    "docs/adr/0416-compare-original-areas.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

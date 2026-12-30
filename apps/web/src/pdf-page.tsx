@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { containsDetail } from "./pdf-ink";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { openPdf, originalError } from "./pdf-original";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import type { components } from "./generated/api";
 
@@ -78,53 +78,14 @@ function PageRender({
   // Resizing, zooming and paging never need another fetch.
   useEffect(() => {
     const abort = new AbortController();
-    let destroy: (() => void) | undefined;
-    void (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      if (abort.signal.aborted) return;
-      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-      const response = await fetch(contentUrl, {
-        signal: abort.signal,
-        cache: "no-store",
+    void openPdf(contentUrl, abort.signal, expectedHash, expectedPages)
+      .then((doc) => {
+        if (!abort.signal.aborted) setPdf(doc);
+      })
+      .catch((e: unknown) => {
+        if (!abort.signal.aborted) setLoadError(originalError(e));
       });
-      if (!response.ok) throw new Error("source_unavailable");
-      const data = await response.arrayBuffer();
-      if (expectedHash) {
-        const digest = await crypto.subtle.digest("SHA-256", data);
-        const hex = Array.from(new Uint8Array(digest), (x) =>
-          x.toString(16).padStart(2, "0"),
-        ).join("");
-        if (hex !== expectedHash) throw new Error("source_mismatch");
-      }
-      if (abort.signal.aborted) return;
-      const task = pdfjs.getDocument({
-        data: new Uint8Array(data),
-        cMapUrl: "/pdfjs/cmaps/",
-        cMapPacked: true,
-        standardFontDataUrl: "/pdfjs/standard_fonts/",
-        wasmUrl: "/pdfjs/wasm/",
-      });
-      destroy = () => {
-        void task.destroy();
-      };
-      const doc = await task.promise;
-      if (expectedPages !== undefined && doc.numPages !== expectedPages)
-        throw Error("source_mismatch");
-      if (!abort.signal.aborted) setPdf(doc);
-    })().catch((e: unknown) => {
-      if (!abort.signal.aborted)
-        setLoadError(
-          e instanceof Error && e.message === "source_mismatch"
-            ? "文件内容与引用版本不一致，未显示原页。"
-            : e instanceof Error && e.message === "source_unavailable"
-              ? "无法读取授权文档"
-              : "无法核验或打开当前版本的原始 PDF。",
-        );
-    });
-    return () => {
-      abort.abort();
-      destroy?.();
-    };
+    return () => abort.abort();
   }, [contentUrl, expectedHash, expectedPages]);
 
   useEffect(() => {

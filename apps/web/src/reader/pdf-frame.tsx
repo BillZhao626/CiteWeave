@@ -1,6 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import type { PointerEvent as Pointer } from "react";
-import { Bookmark, BookmarkCheck, ExternalLink, Trash2 } from "lucide-react";
+import {
+  Bookmark,
+  BookmarkCheck,
+  ExternalLink,
+  Trash2,
+  PanelsTopLeft,
+} from "lucide-react";
 import { PdfPage } from "../pdf-page";
 import { containsDetail } from "../pdf-ink";
 import {
@@ -14,8 +20,8 @@ import {
 import type { Topic, Change } from "./research-data";
 import "./pdf-frame.css";
 
-const fileUrl = (s: Source) =>
-  "/v1/document-versions/" + s.version_id + "/content";
+import { fileUrl, selections } from "./pdf-strips";
+import { ComparePages, startComparison, type Display } from "./pdf-compare";
 
 function Mark({ box }: { box: Bounds }) {
   const { left, top, right, bottom } = unscale(box);
@@ -186,6 +192,13 @@ export function PageStudy({
   children: React.ReactNode;
 }) {
   const [pos, show] = useState(topic.marker.pin_id);
+  const marks = useMemo(() => selections(topic.entries), [topic.entries]);
+  const [view, change] = useState<Display>({ mode: "page" });
+  const single = view.mode === "page";
+  const open = (id: string) => {
+    show(id);
+    change({ mode: "page" });
+  };
   const entry =
     topic.entries.find((e) => e.id === pos) ??
     topic.entries.find((e) => e.id === topic.marker.pin_id)!;
@@ -197,15 +210,32 @@ export function PageStudy({
         <div className="pv-kicker">
           <Bookmark size={15} /> 已收录的原页 <span>{topic.pins} / 24</span>
         </div>
+        {single && topic.entries.length > 1 && (
+          <button
+            type="button"
+            className="pc-open"
+            onClick={() => change(startComparison(marks, entry.id))}
+          >
+            <PanelsTopLeft size={16} /> 对照标记
+          </button>
+        )}
         <nav aria-label="按问题回看标记">
           {topic.entries.map(({ id, material: m, updates }) => {
             const group = m.groups[0];
+            const mark = marks.find((x) => x.entries.some((e) => e.id === id))!;
             return (
               <button
                 key={id}
-                aria-pressed={entry.id === id}
-                onClick={() => show(id)}
+                aria-pressed={single && entry.id === id}
+                data-comparing={
+                  view.mode === "compare" &&
+                  view.ids.includes(mark.entries[0].id)
+                }
+                onClick={() => open(id)}
               >
+                {topic.entries.length > 1 && (
+                  <i className="pc-letter">{mark.badge}</i>
+                )}
                 <span>{m.question}</span>
                 <small>
                   {topic.marker.pin_id === id && (
@@ -213,47 +243,60 @@ export function PageStudy({
                   )}
                   <b>第 {group.area!.page} 页</b> · {group.source.filename} · v
                   {group.source.sequence}
+                  {mark.entries.length > 1 && " · 共用选区"}
                   {updates.length > 0 && " · 有新版"}
                 </small>
               </button>
             );
           })}
         </nav>
-        <div className="pv-actions">
-          <button
-            disabled={locked || here}
-            onClick={() =>
-              mutate({ kind: "bookmark", pin_id: entry.id, label: g.key })
-            }
-          >
-            {here ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
-            {here ? "重开时回到这里" : "设为重开位置"}
-          </button>
-          {topic.entries.length > 1 && (
+        {single && (
+          <div className="pv-actions">
             <button
-              disabled={locked}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "移除第 " +
-                      g.area!.page +
-                      " 页的这处标记？保留原件和先前的判断。",
-                  )
-                )
-                  mutate({ kind: "remove", pin_id: entry.id });
-              }}
+              disabled={locked || here}
+              onClick={() =>
+                mutate({ kind: "bookmark", pin_id: entry.id, label: g.key })
+              }
             >
-              <Trash2 size={14} /> 移除
+              {here ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+              {here ? "重开时回到这里" : "设为重开位置"}
             </button>
-          )}
-        </div>
+            {topic.entries.length > 1 && (
+              <button
+                disabled={locked}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "移除第 " +
+                        g.area!.page +
+                        " 页的这处标记？保留原件和先前的判断。",
+                    )
+                  )
+                    mutate({ kind: "remove", pin_id: entry.id });
+                }}
+              >
+                <Trash2 size={14} /> 移除
+              </button>
+            )}
+          </div>
+        )}
         {children}
       </aside>
-      <div className="pv-filepane">
-        <FileLink source={g.source} />
-        <ReturnTo key={entry.id} source={g.source} pin={g.area!} />
-        <small>绿色边框是你的选区。请对照图题、表头和脚注核实判断。</small>
-      </div>
+      {view.mode === "page" ? (
+        <div className="pv-filepane">
+          <FileLink source={g.source} />
+          <ReturnTo key={entry.id} source={g.source} pin={g.area!} />
+          <small>绿色边框是你的选区。请对照图题、表头和脚注核实判断。</small>
+        </div>
+      ) : (
+        <ComparePages
+          marks={marks}
+          revision={topic.revision_id}
+          view={view}
+          change={change}
+          open={open}
+        />
+      )}
     </div>
   );
 }

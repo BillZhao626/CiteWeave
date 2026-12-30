@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useContext, useEffect, useRef, useState, useMemo } from "react";
 import { ArrowUpRight, ChevronLeft, ListChecks } from "lucide-react";
 import { originalError } from "../pdf-original";
+import { PdfAccess } from "../pdf-session";
 import {
   compareLimit,
   paintSelections,
@@ -30,11 +31,12 @@ export function startComparison(
 type Actions = { marks: MarkedPage[]; open: (id: string) => void };
 
 function Originals({ marks, open, width }: { width: number } & Actions) {
+  const openPdf = useContext(PdfAccess);
   const [ready, display] = useState<Strip[]>();
   const [error, fail] = useState("");
   useEffect(() => {
     const ctrl = new AbortController();
-    void paintSelections(marks, width, ctrl.signal)
+    void paintSelections(marks, width, ctrl.signal, openPdf)
       .then((s) => {
         if (!ctrl.signal.aborted) display(s);
       })
@@ -49,7 +51,7 @@ function Originals({ marks, open, width }: { width: number } & Actions) {
         );
       });
     return () => ctrl.abort();
-  }, [marks, width]);
+  }, [marks, width, openPdf]);
   if (error) return <p role="alert">{error} 已停止显示这组对照。</p>;
   if (!ready) return <p role="status">正在核对原件与标记…</p>;
   const widest = Math.max(...ready.map((s) => s.image.width / s.density));

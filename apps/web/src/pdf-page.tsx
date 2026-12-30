@@ -1,8 +1,15 @@
-import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  useContext,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { reviewPosition } from "./pdf-position";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { containsDetail } from "./pdf-ink";
-import { openPdf, originalError } from "./pdf-original";
+import { originalError } from "./pdf-original";
+import { PdfAccess } from "./pdf-session";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import type { components } from "./generated/api";
 
@@ -41,6 +48,7 @@ function PageRender({
   expectedHash,
   review,
 }: Props) {
+  const openPdf = useContext(PdfAccess);
   const initial = ranges[0]?.page_index ?? 0;
   const [current, setPageIndex] = useState(initial);
   const pageIndex = review ? review.page - 1 : current;
@@ -98,7 +106,7 @@ function PageRender({
         if (!abort.signal.aborted) setLoadError(originalError(e));
       });
     return () => abort.abort();
-  }, [contentUrl, expectedHash, expectedPages]);
+  }, [contentUrl, expectedHash, expectedPages, openPdf]);
 
   useEffect(() => {
     if (!pdf || !renderWidth) return;

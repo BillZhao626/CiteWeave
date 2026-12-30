@@ -479,26 +479,42 @@ def create_app(
             catalog.authorized_kb(db, version.kb_id, workspace)
             return schemas.Job.model_validate(row)
 
+    @app.head("/v1/document-versions/{version_id}/content", response_class=Response)
     @app.get("/v1/document-versions/{version_id}/content")
-    def content(version_id: UUID, workspace=Depends(principal)):
+    def content(request: Request, version_id: UUID, workspace=Depends(principal)):
         with transaction() as db:
             row = db.get(VersionRow, version_id)
             if not row:
                 raise HTTPException(404, "version_not_found")
             catalog.authorized_kb(db, row.kb_id, workspace)
-            data = LocalBlobStore(settings().blob_root).get(row.blob_key)
-            from citeweave.document_profiles import native_source, source_mime
+            # HEAD pays the same authorization and full local blob hash check
+            # as GET. Only the payload transfer and client parsing can be saved.
+            cfg = settings()
+            data = LocalBlobStore(cfg.blob_root).get(row.blob_key)
+            from citeweave.document_profiles import native_source, page_review, source_mime
 
+            headers = {
+                "X-Content-Type-Options": "nosniff",
+                "Content-Disposition": ("attachment" if native_source(row.profile) else "inline")
+                + "; filename*=UTF-8''"
+                + quote(row.filename),
+                "Content-Length": str(len(data)),
+                "X-Source-SHA256": row.source_sha256,
+            }
+            if (
+                cfg.reading_pdf_session_enabled
+                and cfg.reading_research_enabled
+                and cfg.reading_pdf_areas_enabled
+                and row.status == "READY"
+                and row.license == "local-review-only"
+                and page_review(row.profile)
+                and row.blob_key == row.source_sha256
+            ):
+                headers["X-CiteWeave-Open-Page"] = str(row.id)
             return Response(
-                data,
+                b"" if request.method == "HEAD" else data,
                 media_type=source_mime(row.profile),
-                headers={
-                    "X-Content-Type-Options": "nosniff",
-                    "Content-Disposition": ("attachment" if native_source(row.profile) else "inline")
-                    + "; filename*=UTF-8''"
-                    + quote(row.filename),
-                    "X-Source-SHA256": row.source_sha256,
-                },
+                headers=headers,
             )
 
     @app.get(

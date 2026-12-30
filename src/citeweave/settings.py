@@ -110,6 +110,7 @@ class Settings(BaseSettings):
     reading_source_capture_enabled: bool = False
     reading_section_browse_enabled: bool = False
     reading_pdf_areas_enabled: bool = False
+    reading_pdf_session_enabled: bool = False
     reading_skim_enabled: bool = False
     reading_section_guides_enabled: bool = False
     reading_question_guides_enabled: bool = False

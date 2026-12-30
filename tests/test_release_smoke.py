@@ -192,6 +192,7 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
         desk["services"]["api"]["environment"].update(
             CW_READING_RESEARCH_ENABLED="true",
             CW_READING_PDF_AREAS_ENABLED="false",
+            CW_READING_PDF_SESSION_ENABLED="false",
             CW_READING_TOPIC_EVOLUTION_ENABLED="true",
             CW_READING_RESEARCH_BRIEFS_ENABLED="true",
             CW_READING_SOURCE_CHECKS_ENABLED="true",
@@ -215,6 +216,13 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             smoke.ensure_reader_profile(original, pages, research=True, **options)
         with pytest.raises(RuntimeError, match="unexpected reader"):
             smoke.ensure_reader_profile(original, desk, research=True, pages=True, **options)
+        active = json.loads(json.dumps(pages))
+        active["services"]["api"]["environment"]["CW_READING_PDF_SESSION_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, active, pages=True, session=True, research=True, **options)
+        with pytest.raises(RuntimeError, match="requires page review"):
+            smoke.ensure_reader_profile(original, active, session=True, research=True, **options)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, active, pages=True, research=True, **options)
         pages["services"]["m1-worker"]["environment"][flag] = "true"
         with pytest.raises(RuntimeError, match="unexpected reader"):
             smoke.ensure_reader_profile(original, pages, research=True, pages=True, **options)

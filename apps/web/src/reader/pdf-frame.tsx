@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as Pointer } from "react";
 import {
   Bookmark,
@@ -8,6 +8,8 @@ import {
   PanelsTopLeft,
 } from "lucide-react";
 import { PdfPage } from "../pdf-page";
+import { openPdf } from "../pdf-original";
+import { PdfAccess, openStudy } from "../pdf-session";
 import { updateLabel } from "./review-state";
 import { containsDetail } from "../pdf-ink";
 import {
@@ -194,6 +196,19 @@ export function PageStudy({
 }) {
   const [pos, show] = useState(topic.marker.pin_id);
   const marks = useMemo(() => selections(topic.entries), [topic.entries]);
+  const shared =
+    // Two questions can refer to the same rectangle. It is still a
+    // separate navigation even when the comparison paints one strip.
+    topic.entries.length > 1 &&
+    marks.length > 0 &&
+    marks.every((m) => m.source.version_id === marks[0].source.version_id)
+      ? marks[0].source.version_id
+      : undefined;
+  const session = useMemo(
+    () => (shared ? openStudy(shared) : undefined),
+    [shared],
+  );
+  useEffect(() => session?.release, [session]);
   const [view, change] = useState<Display>({ mode: "page" });
   const single = view.mode === "page";
   const open = (id: string) => {
@@ -283,21 +298,26 @@ export function PageStudy({
         )}
         {children}
       </aside>
-      {view.mode === "page" ? (
-        <div className="pv-filepane">
-          <FileLink source={g.source} />
-          <ReturnTo key={entry.id} source={g.source} pin={g.area!} />
-          <small>绿色边框是你的选区。请对照图题、表头和脚注核实判断。</small>
-        </div>
-      ) : (
-        <ComparePages
-          marks={marks}
-          revision={topic.revision_id}
-          view={view}
-          change={change}
-          open={open}
-        />
-      )}
+      <PdfAccess.Provider
+        key={shared ?? "separate"}
+        value={session?.read ?? openPdf}
+      >
+        {view.mode === "page" ? (
+          <div className="pv-filepane">
+            <FileLink source={g.source} />
+            <ReturnTo key={entry.id} source={g.source} pin={g.area!} />
+            <small>绿色边框是你的选区。请对照图题、表头和脚注核实判断。</small>
+          </div>
+        ) : (
+          <ComparePages
+            marks={marks}
+            revision={topic.revision_id}
+            view={view}
+            change={change}
+            open={open}
+          />
+        )}
+      </PdfAccess.Provider>
     </div>
   );
 }

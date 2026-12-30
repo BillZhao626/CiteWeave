@@ -1,5 +1,6 @@
 import { containsDetail } from "../pdf-ink";
 import { openPdf } from "../pdf-original";
+import type { PdfOpener } from "../pdf-session";
 import type { Topic } from "./research-data";
 import {
   sameArea,
@@ -76,6 +77,7 @@ export async function paintSelections(
   marks: MarkedPage[],
   cssWidth: number,
   signal: AbortSignal,
+  open: PdfOpener = openPdf,
 ) {
   if (!marks.length || marks.length > compareLimit)
     throw Error("compare_capacity");
@@ -101,7 +103,7 @@ export async function paintSelections(
     const cancel = () => controller.abort();
     signal.addEventListener("abort", cancel, { once: true });
     try {
-      const doc = await openPdf(
+      const doc = await open(
         fileUrl(source),
         controller.signal,
         source.source_sha256,

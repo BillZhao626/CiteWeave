@@ -12,6 +12,7 @@ from test_reading_integration import pytestmark as pytestmark
 from test_reading_integration import workspace as workspace
 
 from citeweave import catalog, schemas
+from citeweave.blobs import LocalBlobStore
 from citeweave.document_profiles import PAGE_REVIEW
 from citeweave.ingestion import run_ingestion
 from citeweave.settings import settings
@@ -53,7 +54,40 @@ def test_page_study_survives_a_real_revision_and_feature_rollback(workspace, mon
         assert upload1.status_code == 202
         v1 = upload1.json()["version"]
         one = v1["id"]
+        link = f"/v1/document-versions/{one}/content"
+        session = "reading_pdf_session_enabled"
+        grant = "x-citeweave-open-page"
+        monkeypatch.setattr(cfg, session, False)
+        assert grant not in c.get(link).headers and grant not in c.head(link).headers
+        monkeypatch.setattr(cfg, session, True)
+        assert grant not in c.head(link).headers  # Still processing.
         run_ingestion(upload1.json()["job"]["id"])
+        full = c.get(link)
+        assert full.status_code == 200 and full.content == original and full.headers[grant] == one
+        with monkeypatch.context() as record:
+            fetch = LocalBlobStore.get
+            keys = []
+
+            def checked(store, key):
+                keys.append(key)
+                return fetch(store, key)
+
+            record.setattr(LocalBlobStore, "get", checked)
+            proof = c.head(link)
+            assert keys == [sha256(original).hexdigest()]
+            assert proof.status_code == 200 and proof.content == b""
+            assert proof.headers["content-length"] == str(len(original))
+            assert proof.headers[grant] == one
+            assert proof.headers["x-source-sha256"] == keys[0]
+            assert proof.headers["cache-control"] == "no-store"
+            with client(uuid4()) as stranger:
+                denied = stranger.head(link)
+                assert denied.status_code in (403, 404) and grant not in denied.headers
+                assert "x-source-sha256" not in denied.headers
+                assert len(keys) == 1
+        # No session on a native document or an unknown slot.
+        assert grant not in c.head(f"/v1/document-versions/{other}/content").headers
+        assert c.head(f"/v1/document-versions/{uuid4()}/content").status_code == 404
         reading = dict(question="负载下响应时间是多少？", version_ids=[one])
         assert submit(c, url, {**reading, "version_ids": [one, other]}).status_code == 409
         n = read_count(ws)
@@ -126,6 +160,7 @@ def test_page_study_survives_a_real_revision_and_feature_rollback(workspace, mon
         assert c.get(f"/v1/document-versions/{one}/content").content == original
     monkeypatch.setattr(cfg, flag, False)
     with client(ws) as c:
+        assert grant not in c.head(link).headers
         assert submit(c, url, reading).status_code == 409
         assert c.post(preview, json=area).status_code == 409
         assert c.get(topic).json() == updated and c.put(topic, json=pin).json() == updated

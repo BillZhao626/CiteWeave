@@ -44,6 +44,7 @@ def ensure_reader_profile(
     contributions=False,
     research=False,
     pages=False,
+    session=False,
     capture=False,
     browse=False,
     passages=False,
@@ -111,6 +112,8 @@ def ensure_reader_profile(
         raise RuntimeError("condition passages in the desk require research and linked sources")
     if browse and not capture:
         raise RuntimeError("section browsing requires source capture")
+    if session and not pages:
+        raise RuntimeError("an open PDF requires page review")
     if pages and not research:
         raise RuntimeError("PDF page review requires research")
     if capture and not research:
@@ -121,6 +124,7 @@ def ensure_reader_profile(
         expected["services"]["api"]["environment"].update(
             CW_READING_RESEARCH_ENABLED="true",
             CW_READING_PDF_AREAS_ENABLED="true" if pages else "false",
+            CW_READING_PDF_SESSION_ENABLED="true" if session else "false",
             CW_READING_TOPIC_EVOLUTION_ENABLED="true",
             CW_READING_RESEARCH_BRIEFS_ENABLED="true",
             CW_READING_SOURCE_CHECKS_ENABLED="true",
@@ -191,7 +195,16 @@ def main(argv=None):
     stage = [None]
 
     def run(
-        label, args, timeout=90, *, pages=False, capture=False, browse=False, passages=False, pending=False
+        label,
+        args,
+        timeout=90,
+        *,
+        pages=False,
+        session=False,
+        capture=False,
+        browse=False,
+        passages=False,
+        pending=False,
     ):
         stage[0] = label
         result = subprocess.run(
@@ -200,6 +213,7 @@ def main(argv=None):
             env={
                 **env,
                 **({"CW_READING_PDF_AREAS_ENABLED": "true"} if pages else {}),
+                **({"CW_READING_PDF_SESSION_ENABLED": "true"} if session else {}),
                 **({"CW_READING_SOURCE_CAPTURE_ENABLED": "true"} if capture else {}),
                 **({"CW_READING_SECTION_BROWSE_ENABLED": "true"} if browse else {}),
                 **({"CW_READING_CONDITION_PASSAGES_ENABLED": "true"} if passages else {}),
@@ -430,6 +444,7 @@ networks:
                         label,
                         command + ["config", "--format", "json"],
                         pages=flags.get("pages", False),
+                        session=flags.get("session", False),
                         capture=flags.get("capture", False),
                         browse=flags.get("browse", False),
                         passages=flags.get("passages", False),
@@ -534,6 +549,7 @@ networks:
             research = dict(sources=True, contributions=True, research=True, **complete)
             verify_profile("research workspace", desk, **research)
             verify_profile("research workspace with local PDF page review", desk, pages=True, **research)
+            verify_profile("research workspace with active PDF", desk, pages=True, session=True, **research)
             verify_profile("research workspace with source capture", desk, capture=True, **research)
             verify_profile(
                 "research workspace with section browsing", desk, capture=True, browse=True, **research

@@ -7,6 +7,7 @@ export async function openPdf(
   signal: AbortSignal,
   expectedHash?: string,
   expectedPages?: number,
+  opened?: (version: string) => void,
 ) {
   const pdfjs = await import("pdfjs-dist");
   signal.throwIfAborted();
@@ -38,6 +39,16 @@ export async function openPdf(
     signal.throwIfAborted();
     if (expectedPages !== undefined && doc.numPages !== expectedPages)
       throw Error("source_mismatch");
+    const version = response.headers.get("X-CiteWeave-Open-Page");
+    if (opened && version && expectedHash && expectedPages) {
+      if (
+        response.redirected ||
+        response.headers.get("X-Source-SHA256") !== expectedHash ||
+        response.headers.get("Cache-Control") !== "no-store"
+      )
+        throw Error("source_mismatch");
+      opened(version);
+    }
     return doc;
   } catch (e) {
     if (!signal.aborted) {

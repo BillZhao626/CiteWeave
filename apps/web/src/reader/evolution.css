@@ -540,6 +540,119 @@
   font-weight: 600;
   font-size: 13px;
 }
+.ev-find form,
+.ev-results {
+  scroll-margin-top: 14px;
+}
+.ev-viewing {
+  color: var(--cw-text);
+  margin-right: 10px;
+  overflow-wrap: anywhere;
+}
+.ev-numeric {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0 12px;
+  padding: 11px 14px;
+  background: var(--rd-tint);
+  border-radius: 10px;
+  color: var(--cw-text);
+  font-size: 13px;
+}
+.ev-numeric > div {
+  flex: 1 1 215px;
+  overflow-wrap: anywhere;
+}
+.ev-numeric span {
+  line-height: 1.5;
+  display: block;
+  margin-top: 2px;
+}
+.ev-numeric button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  background: var(--rd-paper);
+  color: var(--rd-ink);
+  font-weight: 600;
+  padding: 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--rd-ink) 36%, var(--cw-border));
+  border-radius: 8px;
+}
+.ev-lines {
+  display: block;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  margin: 10px 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--rd-ink);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ev-match summary .ev-lines > small {
+  display: block;
+  color: var(--rd-ink);
+  margin: 0 0 2px;
+}
+.ev-lead {
+  font-size: 0.92em;
+}
+.ev-gap {
+  display: block;
+  line-height: 1.1;
+  color: var(--cw-muted);
+}
+.ev-read-full,
+.ev-close-full {
+  color: var(--rd-ink);
+  font-size: 13px;
+  display: block;
+  font-weight: 600;
+}
+.ev-match:not([open]) .ev-close-full,
+.ev-match[open] .ev-lines,
+.ev-match[open] .ev-read-full {
+  display: none;
+}
+.ev-match mark {
+  background: var(--rd-mark);
+  color: var(--cw-text);
+  border-radius: 3px;
+  font-weight: 600;
+}
+.ev-match[data-can-locate] {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.ev-positions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--cw-muted);
+  background: color-mix(in srgb, var(--rd-tint) 25%, var(--rd-paper));
+  border: 1px solid var(--cw-border);
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  margin-bottom: 10px;
+}
+.ev-positions span {
+  margin-right: auto;
+}
+.ev-positions .rq-btn {
+  color: var(--rd-ink);
+  font-size: 13px;
+  padding: 6px 9px;
+}
+.ev-match[open] + .ev-positions {
+  border-color: var(--rd-ink);
+}
 .ev-example {
   display: block;
   margin: 4px 0;

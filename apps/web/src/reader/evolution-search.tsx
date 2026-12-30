@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
+import { numericView } from "./numeric-view";
+import { MarkedText, NumericLines } from "./numeric-lines";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUpRight,
+  BookmarkPlus,
   BookOpen,
   FileSearch,
   Search,
@@ -96,6 +99,7 @@ export function ExcerptPicker({
   busy,
   save,
   initial = false,
+  allowFocus = false,
 }: {
   reading: Reading;
   title: string;
@@ -103,6 +107,7 @@ export function ExcerptPicker({
   busy: boolean;
   save: (change: Change) => void;
   initial?: boolean;
+  allowFocus?: boolean;
 }) {
   const [version, choose] = useState(
     reading.documents[0]?.source.version_id ?? "",
@@ -110,7 +115,12 @@ export function ExcerptPicker({
   const [query, setQuery] = useState(reading.request.question.slice(0, 512));
   const [source, select] = useState("");
   const [aligned, align] = useState(false);
-  const [request, run] = useState<Request | undefined>(() =>
+  const [showLines, setLines] = useState(false);
+  function run(next?: Request) {
+    setLines(false);
+    setRequest(next);
+  }
+  const [request, setRequest] = useState<Request | undefined>(() =>
     initial && version && query.trim() && reading.request.question.length <= 512
       ? { version_id: version, query: query.trim() }
       : undefined,
@@ -129,9 +139,22 @@ export function ExcerptPicker({
   });
   const report =
     request && !asks.isError && !asks.isFetching ? asks.data : undefined;
+  const lens = useMemo(() => report && numericView(report), [report]);
+  const lines = showLines ? lens?.rows : undefined;
+  const searchForm = useRef<HTMLFormElement>(null);
+  const resultStart = useRef<HTMLDivElement>(null);
+  function toggleLines() {
+    const destination = lines ? searchForm.current : resultStart.current;
+    setLines(!lines);
+    // Keep coverage warnings and scope in view when switching to the text.
+    requestAnimationFrame(() =>
+      destination?.scrollIntoView?.({ block: "start" }),
+    );
+  }
   return (
     <div className="ev-find">
       <form
+        ref={searchForm}
         onSubmit={(e) => {
           e.preventDefault();
           if (busy || !version || !query.trim()) return;
@@ -236,7 +259,12 @@ export function ExcerptPicker({
         <p role="status">正在逐段核对原文与版本…</p>
       ) : (
         <>
-          <div role="status" className="ev-results">
+          <div role="status" ref={resultStart} className="ev-results">
+            {lines && (
+              <span className="ev-viewing">
+                {report.version.filename} · v{report.version.sequence}
+              </span>
+            )}
             可搜索正文 {report.paragraphs - report.omitted} 段 ·{" "}
             {report.matched} 组词面匹配 · 显示 {report.candidates.length} 组
             {report.version.gaps > 0 ? " · 含解析缺口" : ""}
@@ -288,6 +316,35 @@ export function ExcerptPicker({
           {!report.matched && (
             <p>未找到匹配。试用原文术语、其他版本或旧出处继续查找。</p>
           )}
+          {lens && (
+            <div className="ev-numeric">
+              <div>
+                <strong>
+                  {lines ? (
+                    report.request.query
+                  ) : (
+                    <>
+                      {lens.rows.size} 段同时出现数字{" "}
+                      {Array.from(lens.keys).join("、")}
+                    </>
+                  )}
+                </strong>
+                <span>
+                  {lines
+                    ? `${lens.rows.size} 段含这组数字。请展开核对单位、比较对象和实验条件。`
+                    : "查看段首和数字附近的原句。"}
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-pressed={!!lines}
+                onClick={toggleLines}
+              >
+                <Search size={14} aria-hidden="true" />
+                {lines ? "返回段首预览" : "看数字原句"}
+              </button>
+            </div>
+          )}
           {report.candidates.map((x, i) => {
             const g = x.material.groups[0],
               p = x.material.originals,
@@ -300,81 +357,143 @@ export function ExcerptPicker({
               terms = Array.from(
                 new Set([...x.terms, ...shared, ...x.from_source]),
               ).slice(0, 10);
+            const located = lines && rows.filter(([head]) => lines.has(head));
             const done = topic?.entries.some(
               (e) =>
                 e.material.reading_id === reading.id &&
                 e.material.groups.some((u) => u.key === g.key),
             );
+            const disabled = busy || done || (!topic && !title.trim());
+            const positions =
+              allowFocus && !done && located?.length ? located : undefined;
+            const collect = (focus?: string) =>
+              save({
+                kind: "excerpt",
+                span: x.span,
+                kb_id: x.material.kb_id,
+                reading_id: x.material.reading_id,
+                title: topic ? undefined : title.trim(),
+                evidence_digest: x.material.evidence_digest,
+                slots: [g.key],
+                ...(focus ? { focus_label: focus } : {}),
+              });
             return (
-              <details
-                key={g.key}
-                className="ev-match"
-                data-from={p[0].ref.location}
-              >
-                <summary>
-                  <span>
-                    <BookOpen size={15} />
-                    {p[0].ref.location}
-                    {rows.length > 1
-                      ? " – " + p[p.length - 1].ref.location
-                      : ""}
-                    <small>{rows.length} 处原文</small>
-                  </span>
-                  {shared.length > 0 && (
-                    <span className="ev-borrowed">
-                      共同词 {shared.join(" · ")}
+              <Fragment key={g.key}>
+                <details
+                  data-can-locate={!!positions || undefined}
+                  className="ev-match"
+                  data-from={p[0].ref.location}
+                  onToggle={
+                    located?.length
+                      ? (e) => {
+                          const group = e.currentTarget;
+                          if (!group.open) return;
+                          group.scrollIntoView({ block: "nearest" });
+                          group
+                            .querySelector(".ev-match-text mark")
+                            ?.scrollIntoView({ block: "nearest" });
+                        }
+                      : undefined
+                  }
+                >
+                  <summary>
+                    <span>
+                      <BookOpen size={15} />
+                      {p[0].ref.location}
+                      {rows.length > 1
+                        ? " – " + p[p.length - 1].ref.location
+                        : ""}
+                      <small>{rows.length} 处原文</small>
                     </span>
-                  )}
-                  <span className="ev-example">
-                    {preview(p, terms, g.role === "passage")}
-                  </span>
-                  {(x.terms.length > 0 || !shared.length) && (
-                    <small>
-                      {x.terms.length > 0
-                        ? "本次提问　" + x.terms.slice(0, 8).join(" · ")
-                        : ""}
-                      {!shared.length && x.from_source.length > 0
-                        ? "　旧原文　" + x.from_source.slice(0, 6).join(" · ")
-                        : ""}
-                    </small>
-                  )}
-                </summary>
-                <div className="ev-match-text">
-                  {rows.map((row) => (
-                    <p key={row[0].ref.label}>
-                      <small>{row[0].ref.location}</small>
-                      {row.map((o) => (
-                        <Words key={o.ref.label} source={o} />
-                      ))}
-                    </p>
-                  ))}
-                </div>
-                <footer className="ev-save">
-                  <span>第 {i + 1} 组 · 原文整体保存</span>
-                  <button
-                    className="rq-primary"
-                    disabled={busy || done || (!topic && !title.trim())}
-                    onClick={() =>
-                      save({
-                        kind: "excerpt",
-                        span: x.span,
-                        kb_id: x.material.kb_id,
-                        reading_id: x.material.reading_id,
-                        title: topic ? undefined : title.trim(),
-                        evidence_digest: x.material.evidence_digest,
-                        slots: [g.key],
-                      })
-                    }
+                    {shared.length > 0 && (
+                      <span className="ev-borrowed">
+                        共同词 {shared.join(" · ")}
+                      </span>
+                    )}
+                    {located?.length ? (
+                      <>
+                        {located.map(([head]) => (
+                          <NumericLines
+                            key={head.ref.label}
+                            passage={lines!.get(head)!}
+                            location={head.ref.location}
+                          />
+                        ))}
+                        <span className="ev-read-full">查看整组原文</span>
+                        <span className="ev-close-full">收起整组原文</span>
+                      </>
+                    ) : (
+                      <span className="ev-example">
+                        {preview(p, terms, g.role === "passage")}
+                      </span>
+                    )}
+                    {(x.terms.length > 0 || !shared.length) && (
+                      <small>
+                        {x.terms.length > 0
+                          ? "本次提问　" + x.terms.slice(0, 8).join(" · ")
+                          : ""}
+                        {!shared.length && x.from_source.length > 0
+                          ? "　旧原文　" + x.from_source.slice(0, 6).join(" · ")
+                          : ""}
+                      </small>
+                    )}
+                  </summary>
+                  <div className="ev-match-text">
+                    {rows.map((row) => {
+                      const passage = lines?.get(row[0]);
+                      return (
+                        <p key={row[0].ref.label}>
+                          <small>{row[0].ref.location}</small>
+                          {passage ? (
+                            <MarkedText passage={passage} />
+                          ) : (
+                            row.map((o) => (
+                              <Words key={o.ref.label} source={o} />
+                            ))
+                          )}
+                        </p>
+                      );
+                    })}
+                  </div>
+                  <footer className="ev-save">
+                    <span>第 {i + 1} 组 · 原文整体保存</span>
+                    <button
+                      className="rq-primary"
+                      disabled={disabled}
+                      onClick={() => collect()}
+                    >
+                      <Plus size={16} />
+                      {done
+                        ? "已收录"
+                        : !topic && !title.trim()
+                          ? "先填写议题名称"
+                          : "收录这一组"}
+                    </button>
+                  </footer>
+                </details>
+                {positions && (
+                  <div
+                    className="ev-positions"
+                    role="group"
+                    aria-label={"选择第 " + (i + 1) + " 组的重开位置"}
                   >
-                    <Plus size={16} />
-                    {done
-                      ? "已收录"
-                      : !topic && !title.trim()
-                        ? "先填写议题名称"
-                        : "收录这一组"}
-                  </button>
-                </footer>
-              </details>
+                    <span>保留整组原文</span>
+                    {positions.map(([head]) => (
+                      <button
+                        key={head.ref.label}
+                        type="button"
+                        className="rq-btn"
+                        disabled={disabled}
+                        onClick={() => collect(head.ref.label)}
+                        aria-label={"收录整组并定位 " + head.ref.location}
+                      >
+                        <BookmarkPlus size={14} aria-hidden="true" />
+                        收录并定位 {head.ref.location}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Fragment>
             );
           })}
         </>

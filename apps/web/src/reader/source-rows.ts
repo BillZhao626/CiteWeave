@@ -18,16 +18,17 @@ function names(text: string) {
 
 // These are literal tokens, never quantities. Keep signs, precision and
 // exponents. Don't infer a unit or equate a range with a point estimate.
+export function figureMatches(text: string) {
+  // Keep indices in the original JS string, including text after a device ID.
+  return text
+    .replace(token, (s) => (identifier(s) ? " ".repeat(s.length) : s))
+    .matchAll(
+      /(?<![\d.+−-])[+−-]?\d+(?:\.\d+)?(?:[Ee][+−-]?\d+)?(?!\d|\.\d)/gu,
+    );
+}
+
 export function figures(text: string) {
-  return Array.from(
-    new Set(
-      text
-        .replace(token, (s) => (identifier(s) ? " " : s))
-        .match(
-          /(?<![\d.+−-])[+−-]?\d+(?:\.\d+)?(?:[Ee][+−-]?\d+)?(?!\d|\.\d)/gu,
-        ) ?? [],
-    ),
-  );
+  return Array.from(new Set(Array.from(figureMatches(text), (m) => m[0])));
 }
 
 function point(m: Material, c: Column, row: number) {

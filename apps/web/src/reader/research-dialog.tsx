@@ -1002,6 +1002,7 @@ export default function ResearchDialog({
               />
             ) : exploring && reading ? (
               <ExcerptPicker
+                allowFocus={browse}
                 initial={!!direct}
                 key={reading.id + "/" + (t?.revision_id ?? "")}
                 reading={reading}

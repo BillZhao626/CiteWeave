@@ -28,6 +28,7 @@ import {
   type Topic,
 } from "./research-data";
 import { SourceFrame } from "./source-tables";
+import { SectionName } from "./research-view";
 import { Passage, Words } from "./research-words";
 import "./research-brief.css";
 
@@ -99,12 +100,14 @@ function prepare(topic: Topic, brief: Data): Reviewed[] | undefined {
 }
 
 type Actions = {
+  browse?: boolean;
   focus: (x: Location) => void;
   examine: (x: Anchor) => void;
   busy: boolean;
 };
 function Originals({
   row,
+  browse,
   focus,
   examine,
   busy,
@@ -127,6 +130,9 @@ function Originals({
           {paired ? "到议题演进" : "查看完整依据"} <ArrowUpRight size={13} />
         </button>
       </div>
+      {browse && (
+        <SectionName group={row.group} material={row.entry.material} />
+      )}
       {discussion ? (
         <SourceFrame
           group={row.group}

@@ -16152,6 +16152,16 @@
             ],
             "title": "Next"
           },
+          "source_heading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceHeading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "capture_starts": {
             "items": {
               "type": "integer"
@@ -19188,6 +19198,25 @@
           "material"
         ],
         "title": "SourceExcerpt"
+      },
+      "SourceHeading": {
+        "properties": {
+          "ref": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "text"
+        ],
+        "title": "SourceHeading",
+        "description": "The actual title above the saved paragraph. Separate from the citation."
       },
       "SourceMetadata": {
         "properties": {

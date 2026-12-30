@@ -14,7 +14,7 @@ from citeweave.domain import ResearchProgressRow as Progress
 from citeweave.domain import ResearchRevisionRow as Revision
 
 from .api import PATH, _hydrate, guarded
-from .contract import ReadWindow
+from .contract import ReadWindow, Reference, SourceHeading
 from .history import checked, record
 from .research_brief import summarize
 from .research_browse import BodyIndex, browse_body
@@ -56,10 +56,12 @@ from .research_findings import locate, quoted, revise
 from .research_sections import capture, capture_starts, restore, seek
 from .research_tables import find_tables, restore_table
 from .sources import (
+    Document,
     ProjectionCache,
     bindings,
     page_coordinates,
     project,
+    references,
     require,
     resolved_blocks,
     whole_paragraphs,
@@ -583,6 +585,36 @@ def _capture_enabled() -> bool:
     return _can_check() and settings().reading_source_capture_enabled
 
 
+def _section_access() -> bool:
+    from citeweave.settings import settings
+
+    return _capture_enabled() and settings().reading_section_browse_enabled
+
+
+def _section_reference(db: Session, doc: Document, ref: Reference) -> Reference | None:
+    """Follow the saved paragraph's own heading pointer. Never search nearby text."""
+    if not ref.section or doc.source.format != "DOCX":
+        return None
+    unit = doc.units[ref.ordinal]
+    if unit.level or unit.table:
+        return None
+    at = unit.section
+    require(at is not None and 0 <= at < unit.pos and ref.version_id == doc.source.version_id, INVALID)
+    assert at is not None
+    title = doc.units[at]
+    require(
+        title.level > 0
+        and title.pos == at
+        and title.section == at
+        and title.eligible
+        and not title.table
+        and doc.heading(unit) == ref.section,
+        INVALID,
+    )
+    (heading,) = references(db, (doc,), {(ref.version_id, at): f"H{at}"})
+    return heading
+
+
 def _source_window(
     db: Session,
     workspace: UUID,
@@ -616,9 +648,17 @@ def _source_window(
         raise HTTPException(404, "research_reference_not_found")
     ref = item.ref
     bound = bindings(db, workspace, pin.kb_id, (ref.version_id,))
-    (block,) = resolved_blocks(db, bound, (ref,))
     document = _pinned_document(db, bound[0], cache, pin)
-    view = window(document, ref, center, boxes=page_coordinates(document, ref, block))
+    heading = (
+        _section_reference(db, document, ref)
+        if pin.span and not label.startswith("M") and _section_access()
+        else None
+    )
+    blocks = resolved_blocks(db, bound, (ref, heading) if heading else (ref,))
+    view = window(document, ref, center, boxes=page_coordinates(document, ref, blocks[0]))
+    if heading:
+        origin = SourceHeading(ref=heading, text=blocks[1].text)
+        view = view.model_copy(update={"source_heading": origin})
     if document.runs:
         view = whole_paragraphs(document, view)
     if _capture_enabled():
@@ -675,14 +715,9 @@ def mount(app, principal, cache: ProjectionCache):
         opened: int | None = Query(None, ge=0),
         workspace=Depends(principal),
     ):
-        from citeweave.settings import settings
-
         response.headers["Cache-Control"] = "no-store"
         _enabled()
-        require(
-            _capture_enabled() and settings().reading_section_browse_enabled,
-            "research_section_browse_disabled",
-        )
+        require(_section_access(), "research_section_browse_disabled")
         with guarded() as db:
             db.execute(text("SET TRANSACTION READ ONLY"))
             authorized_kb(db, kb_id, workspace)

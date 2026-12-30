@@ -15,6 +15,7 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   contextAt,
+  passageSection,
   readingRows,
   evidence,
   locate,
@@ -51,6 +52,25 @@ export function Version({ g }: { g: Group }) {
       <span>
         版本 {s.sequence} · {s.source_sha256.slice(0, 8)}
       </span>
+    </span>
+  );
+}
+
+export function SectionName({
+  material,
+  group,
+  compact = false,
+}: {
+  material: Material;
+  group: Group;
+  compact?: boolean;
+}) {
+  const title = passageSection(material, group);
+  if (!title) return null;
+  return (
+    <span className="rq-excerpt-section" data-compact={compact || undefined}>
+      <span>所在小节</span>
+      <bdi dir="auto">{title}</bdi>
     </span>
   );
 }
@@ -183,8 +203,15 @@ function Bundle({
   focus,
   mutate,
   busy,
+  browse,
   byline = true,
-}: { entry: Entry; group: Group; focus: Focus; byline?: boolean } & Progress) {
+}: {
+  entry: Entry;
+  group: Group;
+  focus: Focus;
+  browse?: boolean;
+  byline?: boolean;
+} & Progress) {
   const m = entry.material;
   const open = (label: string) => focus({ pin_id: entry.id, label });
   return (
@@ -195,6 +222,7 @@ function Bundle({
         </span>
         <Version g={g} />
       </div>
+      {browse && <SectionName group={g} material={m} />}
       {byline && <Byline g={g} m={m} open={open} />}
       {g.source_table ? (
         <SourceFrame group={g} material={m} open={open} />
@@ -232,8 +260,20 @@ function Bundle({
   );
 }
 
-type Pane = { topic: Topic; focus: Focus; leave: () => boolean } & Progress;
-export function ResearchTrail({ topic, focus, mutate, busy, leave }: Pane) {
+type Pane = {
+  browse?: boolean;
+  topic: Topic;
+  focus: Focus;
+  leave: () => boolean;
+} & Progress;
+export function ResearchTrail({
+  browse,
+  topic,
+  focus,
+  mutate,
+  busy,
+  leave,
+}: Pane) {
   const [remove, ask] = useState("");
   return (
     <div className="rq-sequence">
@@ -296,6 +336,7 @@ export function ResearchTrail({ topic, focus, mutate, busy, leave }: Pane) {
             ))}
             {meta.groups.map((g, j) => (
               <Bundle
+                browse={browse}
                 key={g.key}
                 entry={e}
                 group={g}
@@ -317,7 +358,7 @@ export function ResearchTrail({ topic, focus, mutate, busy, leave }: Pane) {
   );
 }
 
-export function SideBySide({ topic, focus, mutate, busy }: Pane) {
+export function SideBySide({ browse, topic, focus, mutate, busy }: Pane) {
   const versions = new Map<string, { entry: Entry; g: Group }[]>();
   for (const entry of topic.entries)
     for (const g of entry.material.groups) {
@@ -379,6 +420,7 @@ export function SideBySide({ topic, focus, mutate, busy }: Pane) {
                     </p>
                   ) : (
                     <Bundle
+                      browse={browse}
                       key={entry.id + g.key}
                       entry={entry}
                       group={g}
@@ -398,6 +440,7 @@ export function SideBySide({ topic, focus, mutate, busy }: Pane) {
         .filter((x) => [left, right].includes(x.g.source.version_id))
         .map(({ entry, g }) => (
           <Bundle
+            browse={browse}
             key={entry.id + g.key}
             entry={entry}
             group={g}
@@ -433,6 +476,7 @@ export function ResearchPage({
   };
   const { group, item } = locate(topic, pos);
   const current = useRef<HTMLElement>(null);
+  const titleSpot = useRef<HTMLElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const on =
     topic.marker.pin_id === pos.pin_id && topic.marker.label === pos.label;
@@ -451,11 +495,14 @@ export function ResearchPage({
     refetchOnWindowFocus: false,
   });
   const range = q.isError ? undefined : q.data;
+  const heading = range?.source_heading;
   useEffect(() => {
     if (!range) return;
     if (center == null) current.current?.scrollIntoView({ block: "center" });
+    else if (heading && center === heading.ref.ordinal)
+      titleSpot.current?.scrollIntoView({ block: "center" });
     else panel.current?.scrollTo(0, 0);
-  }, [range, center]);
+  }, [range, center, heading]);
   const selected = range?.display.find((b) => b.ordinal === spot);
   return (
     <>
@@ -492,6 +539,24 @@ export function ResearchPage({
             {on ? "下次从这里继续" : "记住这处原文"}
           </button>
         </div>
+        {heading && (
+          <button
+            type="button"
+            className="rq-section-link"
+            aria-label={"定位摘录所在小节 " + heading.ref.location}
+            onClick={() => {
+              if (titleSpot.current)
+                titleSpot.current.scrollIntoView({ block: "center" });
+              else shift(heading.ref.ordinal);
+            }}
+          >
+            <span>摘录所在小节</span>
+            <bdi dir="auto">{heading.text}</bdi>
+            <span>
+              {heading.ref.location} <ArrowUpRight size={14} />
+            </span>
+          </button>
+        )}
         <div className="rq-paper" ref={panel}>
           {q.isPending ? (
             <p role="status">正在核对版本、位置和原文…</p>
@@ -501,11 +566,23 @@ export function ResearchPage({
             range.display.map((b) => (
               <section
                 key={b.ordinal}
-                ref={b.selected ? current : undefined}
+                ref={
+                  b.selected
+                    ? current
+                    : b.ordinal === heading?.ref.ordinal
+                      ? titleSpot
+                      : undefined
+                }
+                data-heading-origin={
+                  b.ordinal === heading?.ref.ordinal || undefined
+                }
                 data-chosen={b.selected}
               >
                 <small>
                   {b.location}
+                  {b.ordinal === heading?.ref.ordinal && (
+                    <span>摘录所在小节</span>
+                  )}
                   {b.selected && (
                     <>
                       <MapPin size={12} />

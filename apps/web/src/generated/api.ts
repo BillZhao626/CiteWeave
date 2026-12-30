@@ -5571,6 +5571,7 @@ export interface components {
             previous: number | null;
             /** Next */
             next: number | null;
+            source_heading?: components["schemas"]["SourceHeading"] | null;
             /** Capture Starts */
             capture_starts?: number[];
             /** Paragraphs */
@@ -6628,6 +6629,15 @@ export interface components {
         SourceExcerpt: {
             span: components["schemas"]["SpanChoice"];
             material: components["schemas"]["ResearchMaterial"];
+        };
+        /**
+         * SourceHeading
+         * @description The actual title above the saved paragraph. Separate from the citation.
+         */
+        SourceHeading: {
+            ref: components["schemas"]["Reference"];
+            /** Text */
+            text: string;
         };
         /** SourceMetadata */
         SourceMetadata: {

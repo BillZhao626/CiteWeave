@@ -29,6 +29,65 @@ export function evidence(m: Material, label: string) {
   if (!item) throw Error("invalid_topic");
   return item;
 }
+// A passage is one reader selection. Never attribute a mixed group to its
+// first row, or treat the heading as a new statement about the whole file.
+export function passageSection(m: Material, g: Group) {
+  if (g.role !== "passage" || g.source.format !== "DOCX" || !g.labels.length)
+    return;
+  const rows = g.labels.map((k) => evidence(m, k).ref);
+  const title = rows[0].section;
+  if (
+    title?.trim() &&
+    rows.every(
+      (r) =>
+        r.version_id === g.source.version_id && !r.cell && r.section === title,
+    )
+  )
+    return title;
+}
+
+export async function checkSourceHeading(
+  w: Schema["ReadWindow"],
+  center?: number,
+) {
+  const origin = w.source_heading;
+  if (!origin) return;
+  const { ref: h, text } = origin;
+  const chars = Array.from(text.trim());
+  const title =
+    chars.length <= 160 ? chars.join("") : chars.slice(0, 159).join("") + "…";
+  const cited = w.reference;
+  const at = w.blocks.filter((b) => b.ordinal === h.ordinal);
+  if (
+    !title ||
+    !Number.isSafeInteger(h.ordinal) ||
+    h.ordinal < 0 ||
+    h.ordinal >= cited.ordinal ||
+    h.version_id !== cited.version_id ||
+    h.block_id === cited.block_id ||
+    !h.block_id ||
+    !h.location ||
+    h.label !== "H" + h.ordinal ||
+    h.cell ||
+    cited.cell ||
+    !h.evidence_ids.length ||
+    h.section !== title ||
+    cited.section !== title ||
+    (await originalHash(text)) !== h.text_sha256 ||
+    at.length > 1 ||
+    (center === h.ordinal && !at.length) ||
+    at.some(
+      (b) =>
+        !b.heading ||
+        b.selected ||
+        b.cell ||
+        b.location !== h.location ||
+        b.text !== text,
+    )
+  )
+    throw Error("topic_position_invalid");
+}
+
 // Search and saved excerpts are server-built from complete native paragraphs.
 // One excerpt can contain a heading and several independent paragraphs.
 // Never repair, reorder or infer missing pieces in the browser.
@@ -359,6 +418,7 @@ export async function contextAt(
     window.blocks.some((b) => b.ordinal === ref.ordinal && !b.selected)
   )
     throw Error("topic_position_invalid");
+  await checkSourceHeading(window, center);
   return { ...window, display: await researchParagraphs(window, originalHash) };
 }
 

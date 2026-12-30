@@ -110,3 +110,30 @@ def test_directory_beyond_one_list_and_empty_body(monkeypatch):
     for offset, opened in [(0, LIST_SIZE), (1, 1), (-1, 0), (0, -1), (2 * LIST_SIZE, None)]:
         with pytest.raises(HTTPException):
             browse_body(None, turn, doc, offset, opened)
+
+
+def test_saved_heading_keeps_its_physical_identity(monkeypatch):
+    from dataclasses import replace
+
+    from citeweave.briefing.research_api import _section_reference
+
+    doc, _, calls = example(
+        monkeypatch, [(1, "Preamble"), (2, "# Power"), (3, "500"), (4, "# Power"), (5, "600"), (6, "|Cell")]
+    )
+    version = doc.source.version_id
+    rows = sources.references(None, (doc,), {(version, i): f"X{i}" for i in range(6)})
+    for i in (0, 1, 3, 5):
+        assert _section_reference(None, doc, rows[i]) is None
+    first = _section_reference(None, doc, rows[2])
+    last = _section_reference(None, doc, rows[4])
+    assert first.section == last.section == "# Power"
+    assert (first.ordinal, last.ordinal) == (1, 3)
+    assert first.evidence_ids != last.evidence_ids and calls[-2:] == [[1], [3]]
+    for change in (dict(section="Another"), dict(version_id=uuid4())):
+        with pytest.raises(HTTPException):
+            _section_reference(None, doc, rows[4].model_copy(update=change))
+    for patch in [dict(section=None), dict(section=4)]:
+        units = list(doc.units)
+        units[4] = replace(units[4], **patch)
+        with pytest.raises(HTTPException):
+            _section_reference(None, replace(doc, units=tuple(units)), rows[4])

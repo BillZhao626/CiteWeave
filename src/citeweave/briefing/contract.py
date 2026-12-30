@@ -1562,6 +1562,13 @@ class OriginalParagraph(Fixed):
     text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+class SourceHeading(Fixed):
+    """The actual title above the saved paragraph. Separate from the citation."""
+
+    ref: Reference
+    text: str
+
+
 class ReadWindow(Fixed):
     reference: Reference
     blocks: tuple[NearbyBlock, ...]
@@ -1569,6 +1576,9 @@ class ReadWindow(Fixed):
     skipped: int
     previous: int | None
     next: int | None
+    # Optional research navigation. The reference and the surrounding window
+    # still refer to the reader's own selection, even when jumping to a title.
+    source_heading: SourceHeading | None = Field(default=None, exclude_if=lambda x: x is None)
     # Present only in research windows where explicit collection is enabled.
     capture_starts: tuple[int, ...] = Field(default_factory=tuple, max_length=13, exclude_if=lambda x: not x)
     paragraphs: tuple[OriginalParagraph, ...] = Field(

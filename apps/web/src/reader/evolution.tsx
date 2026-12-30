@@ -35,7 +35,7 @@ import {
   type Location,
   type Topic,
 } from "./research-data";
-import { Version, type Progress } from "./research-view";
+import { SectionName, Version, type Progress } from "./research-view";
 import { Passage, Words } from "./research-words";
 
 export type Edit = Omit<Finding, "review">;
@@ -365,6 +365,13 @@ export function Evolution({
                     </b>
                     <Status item={x} />
                   </span>
+                  {browse && (
+                    <SectionName
+                      group={x.group}
+                      material={x.entry.material}
+                      compact
+                    />
+                  )}
                   <span className="ev-claim">{compact(x)}</span>
                   <small>
                     <FileText size={13} />
@@ -507,6 +514,7 @@ export function Evolution({
             <h3>
               文档原文 <small>点选位置，查看上下文</small>
             </h3>
+            {browse && <SectionName group={group} material={entry.material} />}
             <div
               className="ev-flow"
               ref={originals}

@@ -1,11 +1,15 @@
 import { describe, it, expect } from "vitest";
 import {
+  checkSourceHeading,
+  passageSection,
+  type Material,
   paragraph,
   tableReading,
   type Entry,
   type Group,
   type Quote,
 } from "./research-data";
+import { originalHash, type ReaderWindow } from "./service";
 function piece(n: number, start: number, end: number, t: string): Quote {
   return {
     ref: {
@@ -85,5 +89,92 @@ describe("source-led research notes", () => {
         cells: [grid.cells[0], ["P3", "P4", "P4"]],
       }).warning,
     ).toContain("仍需核实");
+  });
+});
+
+describe("the section of a saved paragraph", () => {
+  const title = "Test setup";
+  function quote(n: number, heading = title) {
+    const q = piece(n, 0, 3, "Run");
+    return { ...q, ref: { ...q.ref, section: heading } };
+  }
+  const m = { originals: [quote(1), quote(2)] } as Material;
+  const g = {
+    role: "passage",
+    source: { version_id: "version", format: "DOCX" },
+    labels: ["P1", "P2"],
+  } as Group;
+  it("does not give a section to a mixed group or another document", () => {
+    expect(passageSection(m, g)).toBe(title);
+    for (const other of ["", "Unrelated"])
+      expect(
+        passageSection({ ...m, originals: [quote(1), quote(2, other)] }, g),
+      ).toBeUndefined();
+    expect(
+      passageSection(m, { ...g, source: { ...g.source, version_id: "new" } }),
+    ).toBeUndefined();
+    expect(passageSection(m, { ...g, role: "source_table" })).toBeUndefined();
+  });
+
+  it("matches the actual block when opening a distant heading and keeps the paragraph selected", async () => {
+    const text = "𠀀".repeat(159) + " first board";
+    const section = Array.from(text).slice(0, 159).join("") + "…";
+    const ref = {
+      ...quote(3, section).ref,
+      location: "P4",
+      block_id: "title",
+      label: "H3",
+      text_sha256: await originalHash(text),
+    };
+    const w = {
+      reference: quote(20, section).ref,
+      source_heading: { ref, text },
+      blocks: [],
+      boxes: [],
+      skipped: 0,
+      previous: 5,
+      next: null,
+    } satisfies ReaderWindow;
+    await expect(checkSourceHeading(w)).resolves.toBeUndefined();
+    await expect(checkSourceHeading(w, 3)).rejects.toThrow(
+      "topic_position_invalid",
+    );
+    const first = {
+      ordinal: 3,
+      heading: true,
+      location: "P4",
+      text,
+      selected: false,
+    };
+    await expect(
+      checkSourceHeading({ ...w, blocks: [first] }, 3),
+    ).resolves.toBeUndefined();
+    for (const change of [
+      { location: "elsewhere" },
+      { selected: true },
+      { heading: false },
+      { text: "other" },
+    ]) {
+      await expect(
+        checkSourceHeading({ ...w, blocks: [{ ...first, ...change }] }, 3),
+      ).rejects.toThrow("topic_position_invalid");
+    }
+    for (const change of [
+      { label: "H4" },
+      { text_sha256: "0".repeat(64) },
+      { section: "other" },
+      { version_id: "rev2" },
+      { ordinal: 21, label: "H21" },
+    ]) {
+      await expect(
+        checkSourceHeading({
+          ...w,
+          source_heading: { ...w.source_heading, ref: { ...ref, ...change } },
+        }),
+      ).rejects.toThrow("topic_position_invalid");
+    }
+    await expect(
+      checkSourceHeading({ ...w, source_heading: undefined }),
+    ).resolves.toBeUndefined();
   });
 });

@@ -1062,6 +1062,7 @@ export default function ResearchDialog({
                 {mode === "brief" ? (
                   !progress.isError && (
                     <ResearchBrief
+                      browse={browse}
                       key={t.revision_id}
                       topic={t}
                       focus={read}
@@ -1098,6 +1099,7 @@ export default function ResearchDialog({
                 ) : (
                   <div className="rq-main" key={mode}>
                     <View
+                      browse={browse}
                       topic={t}
                       focus={read}
                       mutate={mutate}

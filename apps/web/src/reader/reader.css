@@ -2236,6 +2236,26 @@
   color: var(--cw-muted);
   line-height: 1.7;
 }
+.rd-page-choice {
+  align-items: flex-start;
+  border: 1px solid var(--cw-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.rd-page-choice:has(input:checked) {
+  border-color: var(--rd-ink);
+  background: var(--rd-tint);
+}
+.rd-page-choice input {
+  margin-top: 5px;
+  accent-color: var(--rd-ink);
+}
+.rd-page-choice strong {
+  display: block;
+  color: var(--rd-ink);
+  font-size: 14px;
+}
 .rd-drop {
   font-size: 14px;
   flex-direction: column;

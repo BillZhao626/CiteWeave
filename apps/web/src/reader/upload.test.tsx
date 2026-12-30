@@ -10,7 +10,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { api } from "../api";
+import { api, type Doc } from "../api";
 import { ReaderUpload } from "./upload";
 import { Printed } from "./printed";
 
@@ -36,7 +36,7 @@ afterEach(() => {
   vi.clearAllMocks();
   HTMLDialogElement.prototype.showModal = dialog;
 });
-function open() {
+function open(docs: Doc[] = []) {
   const close = vi.fn();
   const useFiles = vi.fn();
   const client = new QueryClient({
@@ -44,7 +44,12 @@ function open() {
   });
   render(
     <QueryClientProvider client={client}>
-      <ReaderUpload docs={[]} close={close} kb="scope-A" useFiles={useFiles} />
+      <ReaderUpload
+        docs={docs}
+        close={close}
+        kb="scope-A"
+        useFiles={useFiles}
+      />
     </QueryClientProvider>,
   );
   return { close, useFiles };
@@ -58,6 +63,71 @@ function choose(...names: string[]) {
 }
 const btn = (name: string) =>
   screen.getByRole("button", { name }) as HTMLButtonElement;
+function allowPageMode() {
+  vi.mocked(api.GET).mockResolvedValue({
+    data: {
+      word_ingestion_profile: "docx-structure-v2",
+      reading_pdf_areas: true,
+    },
+    response: new Response("{}"),
+  } as never);
+}
+
+function readyFiles() {
+  return ["one", "two"].map((id) => {
+    mock.post.mockResolvedValueOnce({
+      data: { version: { id } },
+      response: new Response("{}", { status: 202 }),
+    });
+    return {
+      versions: [
+        { version: { id, status: "READY" }, job: { status: "READY" } },
+      ],
+    } as unknown as Doc;
+  });
+}
+
+it("opens only the chosen ready version after a local PDF page batch", async () => {
+  allowPageMode();
+  const { useFiles } = open(readyFiles());
+  choose("first.pdf", "second.PDF");
+  fireEvent.click(
+    await screen.findByRole("checkbox", { name: /PDF 原页研究/ }),
+  );
+  expect(screen.queryByText(/总结或比较/)).toBeNull();
+  fireEvent.click(btn("确认添加 2 份"));
+  const next = await screen.findByRole("button", { name: "打开 second.PDF" });
+  for (const [, req] of mock.post.mock.calls) {
+    expect(req.params.query).toMatchObject({
+      license: "local-review-only",
+      ingestion_profile: "local-review-pdf-pages-v1",
+    });
+  }
+  expect(mock.post).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText("使用已就绪的 2 份")).toBeNull();
+  expect(useFiles).not.toHaveBeenCalled();
+  fireEvent.click(next);
+  expect(useFiles).toHaveBeenCalledWith(["two"]);
+});
+it("preserves multi-source use on the regular route after replacing a page batch", async () => {
+  allowPageMode();
+  const { useFiles } = open(readyFiles());
+  choose("early.pdf");
+  fireEvent.click(
+    await screen.findByRole("checkbox", { name: /PDF 原页研究/ }),
+  );
+  choose("wrong.exe");
+  expect(screen.queryByText(/总结或比较/)).toBeTruthy();
+  choose("first.pdf", "second.pdf");
+  fireEvent.click(btn("确认添加 2 份"));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /使用已就绪的 2 份/ }),
+  );
+  expect(mock.post.mock.calls[0][1].params.query.ingestion_profile).toBe(
+    "local-review-pdf-v1",
+  );
+  expect(useFiles).toHaveBeenCalledWith(["one", "two"], undefined);
+});
 it("does not send an earlier queue when the next choice is invalid", async () => {
   open();
   choose("old.pdf");

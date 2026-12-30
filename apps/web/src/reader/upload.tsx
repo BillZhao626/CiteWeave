@@ -117,6 +117,7 @@ export function ReaderUpload({
     if (!files?.length || !editable) return;
     const queue = Array.from(files);
     setItems([]);
+    setPageMode(false);
     if (queue.length > 4) {
       setError("每次最多选择 4 份资料。");
       return;
@@ -128,7 +129,6 @@ export function ReaderUpload({
       return;
     }
     setError("");
-    setPageMode(false);
     setItems(queue.map((file) => ({ file, key: crypto.randomUUID() })));
   };
   function update(row: Entry, patch: Partial<Entry>) {
@@ -226,6 +226,7 @@ export function ReaderUpload({
   const left = items.filter((x) => !x.id).length;
   const allSent = items.length > 0 && left === 0;
   const full = examples && left > 0 && docs.length + left > 10;
+  const pickOne = pageMode && items.length > 1;
   const allFailed = allSent && rows.every((row) => row.bad);
   return (
     <dialog
@@ -254,7 +255,11 @@ export function ReaderUpload({
             ? `${sampleSize} 份原创虚构的 Word 文档。确认后创建或复用“${sample.name}”示例库，已有相同原件会直接复用。`
             : examples
               ? "河岸书房 · 两份原创虚构的 Word 文档。确认后添加到当前资料库，已有相同示例会直接复用。"
-              : "选入 1 至 4 份有权阅读的文件，处理完成后即可总结或比较。"}
+              : pageMode
+                ? pickOne
+                  ? "可一起添加。请从已就绪的文件中选择一份开始阅读。"
+                  : "处理完成后即可打开原页，核查图表与公式。"
+                : "选入 1 至 4 份有权阅读的文件，处理完成后即可总结或比较。"}
         </p>
         <input
           hidden
@@ -328,7 +333,7 @@ export function ReaderUpload({
         {!!capabilities.data?.reading_pdf_areas &&
           !examples &&
           queued.some((r) => /\.pdf$/i.test(r.file.name)) && (
-            <label className="rd-file-note">
+            <label className="rd-file-note rd-page-choice">
               <input
                 type="checkbox"
                 checked={pageMode}
@@ -337,7 +342,8 @@ export function ReaderUpload({
               />
               <span>
                 <strong>PDF 原页研究</strong>
-                适合含图表、公式的论文。可按原词查页、框选和记录判断。仅逐份阅读，不自动作答。导入后不能切换。
+                对本批 PDF
+                生效。可按原词查页、框选和记录判断。逐份阅读，不自动作答。导入后不能切换。
               </span>
             </label>
           )}
@@ -354,6 +360,19 @@ export function ReaderUpload({
               )}
               <strong>{row.file.name}</strong>
               <span>{row.description}</span>
+              {pickOne && allSent && row.ready && row.id && (
+                <button
+                  type="button"
+                  className="rd-small"
+                  aria-label={`打开 ${row.file.name}`}
+                  disabled={sending}
+                  onClick={() => {
+                    if (row.id) useFiles([row.id]);
+                  }}
+                >
+                  打开 <ArrowRight size={14} />
+                </button>
+              )}
               {row.failure && (
                 <RetryLocal
                   key={row.failure.version.id}
@@ -415,6 +434,7 @@ export function ReaderUpload({
               <p role="alert">资料处理失败。可从“管理资料”查看原因。</p>
             )}
           {allSent &&
+            !pickOne &&
             !allFailed &&
             !(destination && rows.some((x) => x.bad)) && (
               <button

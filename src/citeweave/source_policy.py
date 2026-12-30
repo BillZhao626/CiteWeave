@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from citeweave.conversation_contract import CoreConflict
+from citeweave.document_profiles import page_review
 from citeweave.domain import KnowledgeBaseRow, VersionRow
 
 
@@ -24,7 +25,7 @@ def public_source_policy_code(error):
 
 
 def external_model_allowed(profile):
-    if not isinstance(profile, dict):
+    if not isinstance(profile, dict) or page_review(profile):
         return False
     from citeweave.document_profiles import TEXT_MIME, native_text
 
@@ -92,7 +93,7 @@ def require_local_model_versions(db, workspace, version_ids):
     if {v.id for v in versions} != expected:
         raise CoreConflict("source_external_model_scope_invalid")
     for version in versions:
-        if not isinstance(version.profile, dict):
+        if not isinstance(version.profile, dict) or page_review(version.profile):
             raise CoreConflict("source_local_model_not_authorized")
         policy = version.profile.get("source_policy")
         if policy is not None:

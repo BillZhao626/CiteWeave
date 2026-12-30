@@ -760,6 +760,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/pdf-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pdf Pages */
+        post: operations["pdf_pages_v1_knowledge_bases__kb_id__readings__turn_id__research_pdf_pages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/pdf-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pdf Area */
+        post: operations["pdf_area_v1_knowledge_bases__kb_id__readings__turn_id__research_pdf_areas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/tables": {
         parameters: {
             query?: never;
@@ -1586,6 +1620,31 @@ export interface components {
             created_at: string;
             /** Result */
             result: components["schemas"]["ClarificationResult"] | components["schemas"]["InsufficientResult"] | components["schemas"]["DocumentaryAnswer"];
+        };
+        /** AddArea */
+        AddArea: {
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /** Slots */
+            slots: string[];
+            /** Evidence Digest */
+            evidence_digest: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "pdf_area";
+            area: components["schemas"]["PdfArea"];
         };
         /** AddEvidence */
         AddEvidence: {
@@ -3377,7 +3436,8 @@ export interface components {
             /** Title */
             title: string;
             /** Role */
-            role: ("identity" | "decision" | "proposal" | "observation" | "open" | "unapproved" | "finding" | "summary" | "mention") | ("passage" | "sheet" | "register" | "source_table");
+            role: ("identity" | "decision" | "proposal" | "observation" | "open" | "unapproved" | "finding" | "summary" | "mention") | ("passage" | "sheet" | "register" | "source_table" | "pdf_area");
+            area?: components["schemas"]["PdfArea"] | null;
             source: components["schemas"]["ReadSource"];
             /** Labels */
             labels: string[];
@@ -4610,6 +4670,26 @@ export interface components {
             /** Covered By */
             covered_by?: string[];
         };
+        /** PageHits */
+        PageHits: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Pages */
+            pages: number[];
+        };
+        /** PageQuery */
+        PageQuery: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Term */
+            term: string;
+        };
         /** PastPage */
         PastPage: {
             /**
@@ -4664,6 +4744,29 @@ export interface components {
             evidence_kind?: ("passage" | "outline" | "table" | "scope") | null;
             /** Reply To Question */
             reply_to_question?: string | null;
+        };
+        /**
+         * PdfArea
+         * @description User mark in ten-thousandths of the upright, rendered physical page.
+         */
+        PdfArea: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Page */
+            page: number;
+            /** Left */
+            left: number;
+            /** Top */
+            top: number;
+            /** Right */
+            right: number;
+            /** Bottom */
+            bottom: number;
         };
         /** PersonalNote */
         PersonalNote: {
@@ -5595,6 +5698,8 @@ export interface components {
             label: string;
             /** Identity */
             identity?: string | null;
+            /** Review Pages */
+            review_pages?: number | null;
         };
         /** ReadWindow */
         ReadWindow: {
@@ -6033,6 +6138,8 @@ export interface components {
              * Format: date-time
              */
             updated: string;
+            /** Pdf Areas */
+            pdf_areas?: boolean;
             /** Entries */
             entries: components["schemas"]["Collected"][];
             note: components["schemas"]["PersonalNote"] | null;
@@ -6304,6 +6411,8 @@ export interface components {
             reading_skim?: boolean;
             /** Reading Section Browse */
             reading_section_browse?: boolean;
+            /** Reading Pdf Areas */
+            reading_pdf_areas?: boolean;
             /** Reading Source Checks */
             reading_source_checks?: boolean;
             /** Reading Table Discussion */
@@ -7421,6 +7530,8 @@ export interface components {
              * Format: date-time
              */
             updated: string;
+            /** Pdf Areas */
+            pdf_areas?: boolean;
         };
         /**
          * TraceAnswer
@@ -7471,7 +7582,7 @@ export interface components {
             /** Expected */
             expected?: string | null;
             /** Change */
-            change: components["schemas"]["AddExcerpt"] | components["schemas"]["AddSourceTable"] | components["schemas"]["SetFinding"] | components["schemas"]["DropFinding"] | components["schemas"]["AddEvidence"] | components["schemas"]["Judgment"] | components["schemas"]["SetMarker"] | components["schemas"]["RemoveEvidence"] | components["schemas"]["ClearNote"] | components["schemas"]["SetRole"];
+            change: components["schemas"]["AddExcerpt"] | components["schemas"]["AddArea"] | components["schemas"]["AddSourceTable"] | components["schemas"]["SetFinding"] | components["schemas"]["DropFinding"] | components["schemas"]["AddEvidence"] | components["schemas"]["Judgment"] | components["schemas"]["SetMarker"] | components["schemas"]["RemoveEvidence"] | components["schemas"]["ClearNote"] | components["schemas"]["SetRole"];
         };
         /** UploadResult */
         UploadResult: {
@@ -9146,6 +9257,78 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchMaterial"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pdf_pages_v1_knowledge_bases__kb_id__readings__turn_id__research_pdf_pages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageHits"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pdf_area_v1_knowledge_bases__kb_id__readings__turn_id__research_pdf_areas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PdfArea"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

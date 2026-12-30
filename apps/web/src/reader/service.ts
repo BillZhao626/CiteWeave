@@ -776,6 +776,28 @@ function decodeResult(wire: Wire, comparison?: Brief): Result {
       return [kind, count];
     }),
   }));
+  if (documents.some((d) => d.source.review_pages != null)) {
+    const d = documents[0],
+      s = d.source;
+    if (
+      documents.length !== 1 ||
+      s.format !== "PDF" ||
+      !s.review_pages ||
+      !Number.isSafeInteger(s.review_pages) ||
+      s.review_pages < 1 ||
+      s.review_pages > 600 ||
+      !/^[a-f0-9]{64}$/.test(s.source_sha256) ||
+      reading.request.version_ids.length !== 1 ||
+      reading.request.version_ids[0] !== s.version_id ||
+      reading.focus.purpose !== "clarify" ||
+      reading.claims.length ||
+      reading.references.length ||
+      reading.choice ||
+      d.points.length ||
+      reading.suggestions.length
+    )
+      throw new Error("reading_identity_invalid");
+  }
   const { choice, request } = reading;
   const subset = choice?.group ?? [];
   const scope = subset.length
@@ -1495,6 +1517,10 @@ export function explain(err: unknown) {
       "该回答的主题限定已在后续取消。此次未保存，请在最新一轮重新指定主题。",
     reading_reply_group_changed:
       "这组资料的确认已变更。此次未保存，请在最新一轮重新核对资料。",
+    pdf_area_single_version:
+      "请只选一份原页研究 PDF，单独提问。其他版本的内容不会带入。",
+    pdf_area_disabled: "原页研究已关闭。你仍可从历史中打开已保存的原页。",
+    pdf_area_original_only: "该版本只供核对原页，请单独选择它。",
     reading_stale_head:
       "本次提问未保存。另一个窗口先提交了新问题，请核对最新一轮。",
     reading_not_observed: "暂未查到本次保存记录，提交仍可能在处理中。",

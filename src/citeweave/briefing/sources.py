@@ -23,7 +23,14 @@ from sqlalchemy.orm import Bundle, Session
 
 from citeweave.blobs import LocalBlobStore
 from citeweave.catalog import authorized_kb, kb_in_workspace
-from citeweave.document_profiles import content_hash, native_source, native_text, structural, validate_profile
+from citeweave.document_profiles import (
+    content_hash,
+    native_source,
+    native_text,
+    page_review,
+    structural,
+    validate_profile,
+)
 from citeweave.domain import (
     ChunkRow,
     IndexRow,
@@ -156,6 +163,7 @@ def bindings(db: Session, workspace: UUID, kb: UUID, ids: tuple[UUID, ...]) -> t
                 VersionRow.source_sha256,
                 VersionRow.blob_key,
                 VersionRow.canonical_key,
+                VersionRow.page_count,
                 VersionRow.status,
             ),
             Bundle(
@@ -246,6 +254,7 @@ def bindings(db: Session, workspace: UUID, kb: UUID, ids: tuple[UUID, ...]) -> t
             gaps=0,
             matched=0,
             label=v.filename,
+            review_pages=v.page_count if page_review(v.profile) else None,
         )
         size = store.path(canonical_key).stat().st_size
         result.append(
@@ -475,6 +484,7 @@ def project(
     with_discussion: bool = False,
 ) -> Document:
     src = binding.source
+    require(not page_review(binding.profile), "pdf_area_original_only")
     blob = LocalBlobStore(settings().blob_root).get(src.canonical_sha256)
     require(len(blob) == binding.size)
     native_data = (

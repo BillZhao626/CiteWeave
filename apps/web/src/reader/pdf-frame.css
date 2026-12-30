@@ -1,0 +1,379 @@
+/* Both the active question and a research bookmark use the same verified page. */
+.pv-study {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: clamp(290px, 31%, 368px) minmax(0, 1fr);
+  color: var(--cw-text);
+  background: var(--rd-paper);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow: hidden;
+}
+.pv-notebook {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--cw-border);
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.pv-reading .pv-notebook {
+  padding: 18px;
+  gap: 12px;
+}
+.pv-notebook > *,
+.pv-notebook .rq-notes {
+  flex-shrink: 0;
+}
+.pv-filepane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.pv-file,
+.pv-kicker,
+.pv-actions,
+.pv-chips,
+.pv-search form,
+.pv-goto,
+.pv-saved span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pv-kicker {
+  color: var(--rd-ink);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+.pv-kicker span {
+  margin-left: auto;
+  font-weight: 500;
+  letter-spacing: normal;
+  color: var(--cw-muted);
+}
+.pv-file {
+  font-size: 13px;
+  padding: 10px 16px;
+  min-width: 0;
+  gap: 12px;
+}
+.pv-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.pv-file small {
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--cw-muted);
+}
+.pv-file a {
+  font-size: 12px;
+  color: var(--rd-ink);
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.pv-filepane > small {
+  font-size: 12px;
+  color: var(--cw-muted);
+  padding: 7px 15px;
+}
+.pv-paper {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  background: var(--cw-soft);
+}
+.pv-paper .pdf-scroll {
+  min-height: 0;
+  flex: 1;
+  max-height: none;
+  background: var(--cw-soft);
+  padding: 14px;
+  overscroll-behavior: contain;
+}
+.pv-paper .pdf-page {
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--cw-border),
+    0 5px 24px var(--cw-shadow);
+  isolation: isolate;
+}
+.pv-paper .pdf-toolbar {
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  gap: 8px;
+  font-size: 12px;
+  background: var(--rd-paper);
+}
+.pv-paper .pdf-toolbar .text-button {
+  font-size: 12px;
+  color: var(--rd-ink);
+}
+.pv-goto input {
+  width: 60px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  border: 1px solid var(--cw-border-strong);
+  background: var(--rd-paper);
+  color: var(--cw-text);
+}
+.pv-goto button,
+.pv-saved button {
+  border: none;
+  background: transparent;
+  color: var(--rd-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 650;
+}
+.pv-study h2 {
+  font-size: clamp(16px, 1.55vw, 20px);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.5;
+  margin: 0;
+  white-space: pre-wrap;
+}
+.pv-reading .pv-notebook p,
+.pv-reading .pv-search small,
+.pv-reading .pv-search [role="status"] {
+  font-size: 12px;
+  color: var(--cw-muted);
+  margin: 0;
+}
+.pv-notebook nav,
+.pv-search,
+.pv-add,
+.pv-choice,
+.pv-choice label,
+.pv-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.pv-search,
+.pv-add {
+  border-top: 1px solid var(--cw-border);
+  padding-top: 14px;
+}
+.pv-choice {
+  background: var(--cw-soft);
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.pv-choice input,
+.pv-choice select,
+.pv-search input,
+.pv-search button,
+.pv-actions button,
+.pv-choice button {
+  font-size: 13px;
+  background: var(--rd-paper);
+  color: var(--cw-text);
+  border: 1px solid var(--cw-border-strong);
+  border-radius: 7px;
+  padding: 7px 9px;
+  line-height: 1.45;
+}
+.pv-choice input,
+.pv-choice select,
+.pv-search input {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+}
+.pv-choice button,
+.pv-actions button,
+.pv-search button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  gap: 5px;
+  color: var(--rd-ink);
+  overflow-wrap: anywhere;
+}
+.pv-actions,
+.pv-chips {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pv-search form button {
+  flex-shrink: 0;
+}
+.pv-notebook .pv-primary,
+.pv-actions button[aria-pressed="true"],
+.pv-search form button {
+  color: var(--rd-paper);
+  background: var(--rd-ink);
+  border-color: var(--rd-ink);
+}
+.pv-chips {
+  max-height: 124px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.pv-search .pv-chips button {
+  padding: 3px 8px;
+  border-radius: 6px;
+  min-width: 32px;
+  border-color: var(--cw-border);
+  font-size: 12px;
+}
+.pv-notebook nav button {
+  display: flex;
+  text-align: left;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--cw-text);
+  background: var(--rd-paper);
+  font-size: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--cw-border);
+  border-radius: 10px;
+}
+.pv-search .pv-chips button[aria-pressed="true"],
+.pv-notebook nav button[aria-pressed="true"] {
+  background: var(--rd-tint);
+  border-color: var(--rd-ink);
+  color: var(--rd-ink);
+}
+.pv-study button:not(:disabled):hover {
+  border-color: var(--rd-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pv-study button:disabled {
+  opacity: 0.64;
+  cursor: default;
+}
+.pv-notebook nav small {
+  font-size: 12px;
+  color: var(--cw-muted);
+}
+.pv-notebook nav small svg {
+  display: inline;
+  vertical-align: -2px;
+  margin-right: 5px;
+}
+.pv-notebook nav span {
+  font-weight: 600;
+}
+.pv-saved {
+  font-size: 13px;
+  background: var(--rd-tint);
+  color: var(--rd-ink);
+  padding: 12px 14px;
+  border-radius: 10px;
+  align-items: start;
+}
+.pv-study [role="alert"],
+.pv-study .pv-notebook p[role="alert"] {
+  color: var(--cw-warning);
+  background: var(--cw-warning-soft);
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.pv-study .pv-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pv-study .pv-layer[data-active="true"] {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.pv-study .pv-mark,
+.pv-study .evidence-highlight {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid #07806d;
+  border: 0;
+  background: rgba(16, 182, 148, 0.115);
+  border-radius: 2px;
+  mix-blend-mode: multiply;
+}
+.pv-whole {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  border-radius: 5px;
+  color: #125d52;
+  background: #e4f8ef;
+  border: 1px solid #699e8f;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+@media (max-width: 940px) {
+  .pv-study {
+    grid-template-columns: 267px minmax(0, 1fr);
+  }
+  .pv-notebook,
+  .pv-reading .pv-notebook {
+    padding: 13px 14px;
+  }
+  .pv-paper .pdf-toolbar,
+  .pv-file {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+}
+@media (max-width: 760px) {
+  .pv-study {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .pv-notebook {
+    border: 0;
+    overflow: visible;
+    gap: 9px;
+    flex: none;
+  }
+  .pv-reading .pv-notebook {
+    gap: 9px;
+  }
+  .pv-filepane {
+    min-height: min(76dvh, 640px);
+    flex: none;
+  }
+  .pv-reading .pv-notebook h2 {
+    font-size: 16px;
+  }
+  .pv-search,
+  .pv-add {
+    padding-top: 9px;
+    gap: 7px;
+  }
+  .pv-paper .pdf-scroll {
+    padding: 5px;
+  }
+  .pv-notebook nav {
+    max-height: 28dvh;
+    overflow: auto;
+  }
+  .pv-notebook nav button {
+    padding: 10px;
+  }
+}

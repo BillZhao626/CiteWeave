@@ -14,6 +14,7 @@ from citeweave.document_profiles import (
     canonical_blocks_hash,
     canonical_json,
     content_hash,
+    page_review,
     validate_profile,
 )
 from citeweave.evidence import Block, EvidenceSpan, bind_span, digest, resolve_span
@@ -96,6 +97,9 @@ def parse_structure(canonical_blocks, layout_hints, document_profile):
             repeats[re.sub(r"\d+", "#", block.text.strip())]
         ) >= 2:
             hint["excluded"] = "repeated_page_header_footer"
+        # Partial PDF text is only an index into physical pages, never an inferred heading.
+        if page_review(profile):
+            continue
         match = HEADING.match(block.text.strip())
         if not match or hint.get("excluded"):
             continue

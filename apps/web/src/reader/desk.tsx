@@ -103,6 +103,8 @@ import {
 } from "./service";
 import "./reader.css";
 
+const isPageFile = (v: Version) =>
+  v.profile?.["document_profile"] === "local-review-pdf-pages-v1";
 const tasks = [
   {
     label: "快速读懂",
@@ -194,7 +196,11 @@ function Library({
         </h2>
         <span>已选 {scope.length} / 4</span>
       </div>
-      <p className="rd-muted">勾选 1 至 4 份资料，限定下一轮范围。</p>
+      <p className="rd-muted">
+        {versions.some(isPageFile)
+          ? "原页研究每次只选一份，其他导读可选至多四份。"
+          : "勾选 1 至 4 份资料，限定下一轮范围。"}
+      </p>
       {(inspect || !!tagged) && (
         <div className="rd-heading-action">
           {inspect && (
@@ -285,12 +291,14 @@ function Library({
                 <div className="rd-record">
                   <div className="rd-record-label">
                     {n >= 0 && <b>{String.fromCharCode(65 + n)}</b>}
-                    {card
-                      ? names(v)
-                      : v.readingTag
-                        ? "按原文 · " + kindName(v.readingTag.kind)
-                        : m?.version_label ||
-                          v.filename.split(".").at(-1)?.toUpperCase()}{" "}
+                    {isPageFile(v)
+                      ? "PDF 原页"
+                      : card
+                        ? names(v)
+                        : v.readingTag
+                          ? "按原文 · " + kindName(v.readingTag.kind)
+                          : m?.version_label ||
+                            v.filename.split(".").at(-1)?.toUpperCase()}{" "}
                     <span>· v{v.sequence}</span>
                   </div>
                   {card ? (
@@ -384,6 +392,7 @@ function Library({
 }
 
 function Welcome({
+  pages,
   sheet,
   count,
   fill,
@@ -394,6 +403,7 @@ function Welcome({
   table,
   busy,
 }: {
+  pages: boolean;
   table?: { ready: boolean; open: () => void };
   group?: () => void;
   count: number;
@@ -404,6 +414,22 @@ function Welcome({
   add: () => void;
   busy: boolean;
 }) {
+  if (pages)
+    return (
+      <section className="rd-welcome">
+        <div className="rd-hero-symbol">
+          <FileSearch size={32} />
+        </div>
+        <div className="rd-kicker">CITEWEAVE · PDF 原页研究</div>
+        <h1>{count === 1 ? "想核实哪一条结果？" : "先单独选一份原页 PDF"}</h1>
+        <p>
+          {count === 1
+            ? "写下问题，按原文词查页。把表头和读数框在一起，保存到研究议题，下次直接回看。"
+            : "每次核对一个文件版本。要跨文献研究，可以把各处标记存进同一议题。"}
+        </p>
+        <p>此模式由你核对原件并记录判断，不生成答案。</p>
+      </section>
+    );
   return (
     <section className="rd-welcome">
       <div className="rd-hero-symbol">
@@ -568,6 +594,7 @@ function Timeline({
 }
 
 function Composer({
+  pages,
   studyOption,
   revisionOption,
   picking,
@@ -590,6 +617,7 @@ function Composer({
   disabled,
   open,
 }: {
+  pages: boolean;
   studyOption?: StudyOption;
   revisionOption?: RevisionOption;
   picking?: {
@@ -907,21 +935,24 @@ function Composer({
               }
             }}
             placeholder={
-              studyOption?.current
-                ? "想核对哪些差异？结果按本轮选定的记录和指标展示"
-                : revisionOption?.current
-                  ? "输入一个完整编号，核对文件前后关系与状态"
-                  : reply
-                    ? "接着选中的回答提问…"
-                    : turn
-                      ? "继续追问，或换个主题…"
-                      : scope.length === 1 &&
-                          versions.some(
-                            (v) =>
-                              v.id === scope[0] && /\.xlsx$/i.test(v.filename),
-                          )
-                        ? "输入行名和想核对的字段，或先查看整张表"
-                        : "例如：总结这份材料，重点看看有哪些结论？"
+              pages
+                ? "写下要在原件中核实的问题…"
+                : studyOption?.current
+                  ? "想核对哪些差异？结果按本轮选定的记录和指标展示"
+                  : revisionOption?.current
+                    ? "输入一个完整编号，核对文件前后关系与状态"
+                    : reply
+                      ? "接着选中的回答提问…"
+                      : turn
+                        ? "继续追问，或换个主题…"
+                        : scope.length === 1 &&
+                            versions.some(
+                              (v) =>
+                                v.id === scope[0] &&
+                                /\.xlsx$/i.test(v.filename),
+                            )
+                          ? "输入行名和想核对的字段，或先查看整张表"
+                          : "例如：总结这份材料，重点看看有哪些结论？"
             }
           />
           <button
@@ -983,7 +1014,9 @@ function Composer({
                 : "请指定阅读范围"
               : scope.map((id) => meta.get(id) ?? "原版本").join(" · ")}
           </span>
-          {selectedKb && scope.length && !busy && !disabled ? (
+          {pages ? (
+            <span className="rd-local">仅查原页</span>
+          ) : selectedKb && scope.length && !busy && !disabled ? (
             studyOption?.current ? (
               <span className="rd-local">按所选原表核对</span>
             ) : (
@@ -1003,6 +1036,7 @@ function Composer({
 
 import type { Brief as ResearchReading } from "./service";
 const ResearchDialog = lazy(() => import("./research-dialog"));
+const PdfWorkspace = lazy(() => import("./pdf-workspace"));
 
 function ResearchButton({
   kb,
@@ -1250,6 +1284,10 @@ export default function Reader({
         : manual.ids
       : (result?.reading.request.version_ids ??
         (turn ? [] : versions.length === 1 ? [versions[0].id] : []));
+  const pages = versions.some((v) => scope.includes(v.id) && isPageFile(v));
+  const [place, rememberPage] = useState<import("./pdf-area-data").Place>();
+  const pageBlocked =
+    pages && (scope.length !== 1 || !features.data?.reading_pdf_areas);
   function jump(
     id: string,
     practice?: ReturnType<NonNullable<typeof tour>["after"]>,
@@ -1354,6 +1392,7 @@ export default function Reader({
       : undefined;
   const draft = pick?.question ?? typed;
   const offer =
+    !pages &&
     !pick &&
     result &&
     thread &&
@@ -1684,7 +1723,11 @@ export default function Reader({
               browse={!!features.data?.reading_section_browse}
               single={!!features.data?.reading_source_checks}
               kb={kbId}
-              turn={result?.reading.id ?? ""}
+              turn={
+                result?.reading.documents[0]?.source.review_pages
+                  ? ""
+                  : (result?.reading.id ?? "")
+              }
             />
           )}
           <PastButton
@@ -1760,6 +1803,16 @@ export default function Reader({
             <div role="status" className="rd-loading">
               正在核对资料与历史…
             </div>
+          ) : result?.reading.documents[0]?.source.review_pages ? (
+            <Suspense fallback={<p role="status">核对原件…</p>}>
+              <PdfWorkspace
+                key={result.reading.id}
+                reading={result.reading}
+                writable={!!features.data?.reading_pdf_areas}
+                prior={place}
+                remember={rememberPage}
+              />
+            </Suspense>
           ) : result ? (
             <Answer
               key={turn}
@@ -1851,6 +1904,7 @@ export default function Reader({
             />
           ) : turn ? null : (
             <Welcome
+              pages={pages}
               table={
                 manual?.trial && initial?.collection === "field" && allowStudy
                   ? {
@@ -1915,10 +1969,21 @@ export default function Reader({
               </button>
             </div>
           )}
+        {pageBlocked && (
+          <p role="status" className="rd-notice warning">
+            {scope.length !== 1
+              ? "本次含原页 PDF，请只选这一份核查。"
+              : "原页研究已关闭。可从研究议题回看已保存的标记。"}
+          </p>
+        )}
         {send.isPending && (
           <p className="rd-notice" role="status">
             <LoaderCircle size={16} className="rd-spin" />
-            正在整理 {scope.length} 份资料并核对出处…
+            {pages ? (
+              "正在打开原件…"
+            ) : (
+              <>正在整理 {scope.length} 份资料并核对出处…</>
+            )}
           </p>
         )}
         {invalidPair && !docs.isPending && !problem && (
@@ -2080,6 +2145,7 @@ export default function Reader({
           </div>
         ) : (
           <Composer
+            pages={pages}
             studyOption={
               allowStudy
                 ? {
@@ -2178,7 +2244,7 @@ export default function Reader({
             text={draft}
             edit={edit}
             input={input}
-            disabled={blocked || holdForCheck || !validPick}
+            disabled={pageBlocked || blocked || holdForCheck || !validPick}
             open={open}
           />
         )}

@@ -663,7 +663,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[123]|xlsx-structure-v1|local-review-pdf-v1|text-lines-v1|markdown-lines-v1)$",
+              "pattern": "^(pdf-glyph160-e5small-bm25-rrf60-bgev2-v1|general-text-pdf-v1|telecom-protocol-pdf-v[12]|docx-structure-v[123]|xlsx-structure-v1|local-review-pdf-v1|local-review-pdf-pages-v1|text-lines-v1|markdown-lines-v1)$",
               "default": "pdf-glyph160-e5small-bm25-rrf60-bgev2-v1",
               "title": "Ingestion Profile"
             }
@@ -2587,6 +2587,136 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchMaterial"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/pdf-pages": {
+      "post": {
+        "summary": "Pdf Pages",
+        "operationId": "pdf_pages_v1_knowledge_bases__kb_id__readings__turn_id__research_pdf_pages_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageQuery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageHits"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/pdf-areas": {
+      "post": {
+        "summary": "Pdf Area",
+        "operationId": "pdf_area_v1_knowledge_bases__kb_id__readings__turn_id__research_pdf_areas_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PdfArea"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -5573,6 +5703,68 @@
           "result"
         ],
         "title": "AcceptedResult"
+      },
+      "AddArea": {
+        "properties": {
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "reading_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reading Id"
+          },
+          "slots": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Slots"
+          },
+          "evidence_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Evidence Digest"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "const": "pdf_area",
+            "title": "Kind"
+          },
+          "area": {
+            "$ref": "#/components/schemas/PdfArea"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kb_id",
+          "reading_id",
+          "slots",
+          "evidence_digest",
+          "kind",
+          "area"
+        ],
+        "title": "AddArea"
       },
       "AddEvidence": {
         "properties": {
@@ -10193,11 +10385,22 @@
                   "passage",
                   "sheet",
                   "register",
-                  "source_table"
+                  "source_table",
+                  "pdf_area"
                 ]
               }
             ],
             "title": "Role"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PdfArea"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source": {
             "$ref": "#/components/schemas/ReadSource"
@@ -13274,6 +13477,51 @@
         ],
         "title": "PackSpan"
       },
+      "PageHits": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "pages"
+        ],
+        "title": "PageHits"
+      },
+      "PageQuery": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "term": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Term"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "term"
+        ],
+        "title": "PageQuery"
+      },
       "PastPage": {
         "properties": {
           "kb_id": {
@@ -13457,6 +13705,63 @@
           "repeated_display"
         ],
         "title": "PastQuestion"
+      },
+      "PdfArea": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Sha256"
+          },
+          "page": {
+            "type": "integer",
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "left": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": 0.0,
+            "title": "Left"
+          },
+          "top": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": 0.0,
+            "title": "Top"
+          },
+          "right": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Right"
+          },
+          "bottom": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Bottom"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_id",
+          "source_sha256",
+          "page",
+          "left",
+          "top",
+          "right",
+          "bottom"
+        ],
+        "title": "PdfArea",
+        "description": "User mark in ten-thousandths of the upright, rendered physical page."
       },
       "PersonalNote": {
         "properties": {
@@ -16200,6 +16505,19 @@
               }
             ],
             "title": "Identity"
+          },
+          "review_pages": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 600.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Pages"
           }
         },
         "additionalProperties": false,
@@ -17562,6 +17880,10 @@
             "format": "date-time",
             "title": "Updated"
           },
+          "pdf_areas": {
+            "type": "boolean",
+            "title": "Pdf Areas"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/Collected"
@@ -18296,6 +18618,10 @@
           "reading_section_browse": {
             "type": "boolean",
             "title": "Reading Section Browse"
+          },
+          "reading_pdf_areas": {
+            "type": "boolean",
+            "title": "Reading Pdf Areas"
           },
           "reading_source_checks": {
             "type": "boolean",
@@ -21530,6 +21856,10 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated"
+          },
+          "pdf_areas": {
+            "type": "boolean",
+            "title": "Pdf Areas"
           }
         },
         "additionalProperties": false,
@@ -21668,6 +21998,9 @@
                 "$ref": "#/components/schemas/AddExcerpt"
               },
               {
+                "$ref": "#/components/schemas/AddArea"
+              },
+              {
                 "$ref": "#/components/schemas/AddSourceTable"
               },
               {
@@ -21704,6 +22037,7 @@
                 "excerpt": "#/components/schemas/AddExcerpt",
                 "finding": "#/components/schemas/SetFinding",
                 "note": "#/components/schemas/Judgment",
+                "pdf_area": "#/components/schemas/AddArea",
                 "pin": "#/components/schemas/AddEvidence",
                 "remove": "#/components/schemas/RemoveEvidence",
                 "row": "#/components/schemas/SetRole",

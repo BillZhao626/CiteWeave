@@ -49,6 +49,39 @@ class ProposalSelection(Origin):
         return _clean(value)
 
 
+class PdfArea(Fixed):
+    """User mark in ten-thousandths of the upright, rendered physical page."""
+
+    version_id: UUID
+    source_sha256: Hash
+    page: int = Field(ge=1, le=600, strict=True)
+    left: int = Field(ge=0, le=9999, strict=True)
+    top: int = Field(ge=0, le=9999, strict=True)
+    right: int = Field(ge=1, le=10000, strict=True)
+    bottom: int = Field(ge=1, le=10000, strict=True)
+
+    @model_validator(mode="after")
+    def nonempty(self) -> Self:
+        if self.left >= self.right or self.top >= self.bottom:
+            raise ValueError("empty_pdf_area")
+        return self
+
+
+class AddArea(ProposalSelection):
+    kind: Literal["pdf_area"]
+    area: PdfArea
+
+
+class PageQuery(Fixed):
+    version_id: UUID
+    term: str = Field(min_length=1, max_length=128)
+
+
+class PageHits(Fixed):
+    version_id: UUID
+    pages: tuple[int, ...]
+
+
 class SpanChoice(Fixed):
     version_id: UUID
     first: int = Field(ge=0, strict=True)
@@ -177,6 +210,7 @@ class UpdateTopic(Fixed):
     expected: UUID | None = None
     change: (
         AddExcerpt
+        | AddArea
         | AddSourceTable
         | SetFinding
         | DropFinding
@@ -209,10 +243,11 @@ class Pin(Origin):
     roles: tuple[ChosenRow, ...] = ()
     span: SpanChoice | WindowSpan | None = Field(default=None, exclude_if=lambda x: x is None)
     table: TableChoice | None = Field(default=None, exclude_if=lambda x: x is None)
+    area: PdfArea | None = Field(default=None, exclude_if=lambda x: x is None)
 
     @model_validator(mode="after")
     def unique_source(self) -> Self:
-        if self.span and self.table:
+        if sum(x is not None for x in (self.area, self.span, self.table)) > 1:
             raise ValueError("ambiguous_research_source")
         return self
 
@@ -237,6 +272,8 @@ class TopicState(Fixed):
         unique = {p.id for p in self.pins}
         if len(unique) != len(self.pins) or self.marker.pin_id not in unique:
             raise ValueError("invalid_research_marker")
+        if any(p.area for p in self.pins) and (not all(p.area for p in self.pins) or self.findings):
+            raise ValueError("mixed_area_topic")
         slots = {Anchor(pin_id=p.id, slot=s) for p in self.pins for s in p.slots}
         origins = {f.origin for f in self.findings}
         if (
@@ -294,13 +331,31 @@ class SourceTable(Fixed):
 class EvidenceGroup(Fixed):
     key: Slot
     title: str
-    role: Category | Literal["passage", "sheet", "register", "source_table"]
+    role: Category | Literal["passage", "sheet", "register", "source_table", "pdf_area"]
+    area: PdfArea | None = Field(default=None, exclude_if=lambda v: v is None)
     source: ReadSource
     labels: tuple[str, ...] = Field(min_length=1)
     identity: tuple[str, ...] = ()
     # Physical rows, never scores or inferred measurements. A blank corner stays blank.
     cells: tuple[tuple[str | None, ...], ...] = ()
     source_table: SourceTable | None = Field(default=None, exclude_if=lambda x: x is None)
+
+    @model_validator(mode="after")
+    def page_scope(self) -> Self:
+        if bool(self.area) != (self.role == "pdf_area"):
+            raise ValueError("invalid_pdf_area")
+        if self.area and (
+            self.labels != (self.key,)
+            or self.identity
+            or self.cells
+            or self.source_table
+            or self.source.format != "PDF"
+            or self.area.version_id != self.source.version_id
+            or self.area.source_sha256 != self.source.source_sha256
+            or self.area.page > (self.source.review_pages or 0)
+        ):
+            raise ValueError("invalid_pdf_area")
+        return self
 
 
 class ResearchMaterial(Fixed):
@@ -419,6 +474,7 @@ class TopicHeading(Fixed):
     title: str
     pins: int
     updated: AwareDatetime
+    pdf_areas: bool = Field(default_factory=bool, exclude_if=lambda v: not v)
 
 
 class MarkProgress(Fixed):

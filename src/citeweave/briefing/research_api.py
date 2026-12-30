@@ -13,6 +13,7 @@ from citeweave.domain import DocumentRow, ResearchFocusRow, VersionRow
 from citeweave.domain import ResearchProgressRow as Progress
 from citeweave.domain import ResearchRevisionRow as Revision
 
+from . import pdf_areas
 from .api import PATH, _hydrate, guarded
 from .contract import ReadWindow, Reference, SourceHeading
 from .history import checked, record
@@ -20,6 +21,7 @@ from .research_brief import summarize
 from .research_browse import BodyIndex, BodySkim, browse_body, skim_body
 from .research_contract import (
     MAX_PINS,
+    AddArea,
     AddEvidence,
     AddExcerpt,
     AddSourceTable,
@@ -32,6 +34,9 @@ from .research_contract import (
     Judgment,
     MarkProgress,
     NewVersion,
+    PageHits,
+    PageQuery,
+    PdfArea,
     PersonalNote,
     Pin,
     PreviewExcerpt,
@@ -112,6 +117,7 @@ def _heading(row: Revision, snap: TopicState) -> TopicHeading:
         revision_id=row.id,
         title=snap.title,
         pins=len(snap.pins),
+        pdf_areas=snap.pins[0].area is not None,
         updated=row.created_at,
     )
 
@@ -187,6 +193,7 @@ def _load(
     pin: Pin | None = None,
     span: SpanChoice | None = None,
     table: TableChoice | None = None,
+    area: PdfArea | None = None,
 ) -> tuple[str, ResearchMaterial]:
     authorized_kb(db, kb, ws)
     row = record(db, ws, kb, turn)
@@ -194,7 +201,13 @@ def _load(
         require(row.digest == pin.reading_hash, INVALID)
     extent = pin.span if pin else span
     choice = pin.table if pin else table
-    if extent or choice:
+    region = pin.area if pin else area
+    if region:
+        reading = checked(row)
+        material = pdf_areas.restore(reading, bindings(db, ws, kb, reading.request.version_ids), region)
+        if pin:
+            require((material.groups[0].key,) == pin.slots, INVALID)
+    elif extent or choice:
         reading = checked(row)
         if choice:
             doc = _research_doc(
@@ -259,7 +272,11 @@ def _scope(db: Session, ws: UUID, pin: Pin):
 
 def _marker_ok(marker: Cursor, entries: list[Collected]) -> bool:
     return any(
-        e.id == marker.pin_id and any(x.ref.label == marker.label for x in e.material.originals)
+        e.id == marker.pin_id
+        and (
+            any(x.ref.label == marker.label for x in e.material.originals)
+            or any(g.area and marker.label in g.labels for g in e.material.groups)
+        )
         for e in entries
     )
 
@@ -371,7 +388,7 @@ def _add(
     db: Session,
     ws: UUID,
     op: UUID,
-    change: AddEvidence | AddExcerpt | AddSourceTable,
+    change: AddEvidence | AddExcerpt | AddSourceTable | AddArea,
     prior: TopicState | None,
     cache: ProjectionCache,
 ) -> TopicState:
@@ -379,14 +396,19 @@ def _add(
     pins = prior.pins if prior else ()
     if len(pins) >= MAX_PINS:
         raise HTTPException(413, "research_topic_too_large")
+    area = change.area if isinstance(change, AddArea) else None
+    if pins:
+        require(bool(pins[0].area) == bool(area), "research_mixed_topic")
     for p in pins:
+        # One original may support different questions. Deduplicate the
+        # position within a specific reading, not across distinct follow-ups.
         if p.reading_id == change.reading_id and set(p.slots).intersection(change.slots):
             raise HTTPException(409, "research_already_selected")
     span = change.span if isinstance(change, AddExcerpt) else None
     table = change.table if isinstance(change, AddSourceTable) else None
     code, choices = (
-        _load(db, ws, change.kb_id, change.reading_id, cache, span=span, table=table)
-        if span or table
+        _load(db, ws, change.kb_id, change.reading_id, cache, span=span, table=table, area=area)
+        if span or table or area
         else _load(db, ws, change.kb_id, change.reading_id, cache)
     )
     require(change.evidence_digest == choices.evidence_digest, "research_options_changed")
@@ -395,7 +417,7 @@ def _add(
     labels = tuple(dict.fromkeys(k for s in change.slots for k in valid[s].labels + valid[s].identity))
     keys = {x.ref.label: x for x in choices.originals}
     selected = tuple(valid[s] for s in change.slots)
-    hash_ = selection_hash(choices.reading_id, selected, tuple(keys[k] for k in labels))
+    hash_ = selection_hash(choices.reading_id, selected, () if area else tuple(keys[k] for k in labels))
     pin = Pin(
         id=op,
         kb_id=change.kb_id,
@@ -405,6 +427,7 @@ def _add(
         evidence_hash=hash_,
         span=span,
         table=table,
+        area=area,
     )
     return TopicState(
         title=prior.title if prior else change.title,
@@ -421,6 +444,7 @@ def _edit(
     view: ResearchTopic,
 ) -> TopicState:
     if isinstance(change, (SetFinding, DropFinding)):
+        require(not prior.pins[0].area, "research_mixed_topic")
         return revise(prior, change, view)
     if isinstance(change, Judgment):
         note = PersonalNote(
@@ -481,6 +505,8 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
         return _view(db, ws, _head(db, ws, topic), cache)
     if isinstance(body.change, (AddExcerpt, SetFinding, DropFinding)) and not _evolution():
         raise HTTPException(409, "research_evolution_disabled")
+    if isinstance(body.change, AddArea):
+        _require_areas()
     if isinstance(body.change, AddSourceTable):
         _source_checks()
         if body.change.table.layout == "discussion-v1":
@@ -489,10 +515,12 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
     if body.expected:
         previously = _head(db, ws, topic)
         require(previously.id == body.expected, STALE)
-    elif topic != body.operation_id or not isinstance(body.change, (AddEvidence, AddExcerpt, AddSourceTable)):
+    elif topic != body.operation_id or not isinstance(
+        body.change, (AddEvidence, AddExcerpt, AddSourceTable, AddArea)
+    ):
         raise HTTPException(409, "research_origin_required")
     old = state(previously) if previously else None
-    if isinstance(body.change, (AddEvidence, AddExcerpt, AddSourceTable)):
+    if isinstance(body.change, (AddEvidence, AddExcerpt, AddSourceTable, AddArea)):
         snap = _add(db, ws, body.operation_id, body.change, old, cache)
     else:
         if old is None or previously is None:
@@ -577,6 +605,13 @@ def _enabled():
 
     if not settings().reading_research_enabled:
         raise HTTPException(409, "research_disabled")
+
+
+def _require_areas() -> None:
+    from citeweave.settings import settings
+
+    _enabled()
+    require(settings().reading_pdf_areas_enabled, "pdf_area_disabled")
 
 
 def _capture_enabled() -> bool:
@@ -673,6 +708,26 @@ def mount(app, principal, cache: ProjectionCache):
         _enabled()
         with guarded() as db:
             return _load(db, workspace, kb_id, turn_id, cache)[1]
+
+    @app.post(PATH + "/{turn_id}/research/pdf-pages", response_model=PageHits)
+    def pdf_pages(
+        kb_id: UUID, turn_id: UUID, body: PageQuery, response: Response, workspace=Depends(principal)
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        _enabled()
+        with guarded() as db:
+            authorized_kb(db, kb_id, workspace)
+            reading = checked(record(db, workspace, kb_id, turn_id))
+            return pdf_areas.locate(
+                reading, bindings(db, workspace, kb_id, reading.request.version_ids), body
+            )
+
+    @app.post(PATH + "/{turn_id}/research/pdf-areas", response_model=ResearchMaterial)
+    def pdf_area(kb_id: UUID, turn_id: UUID, body: PdfArea, response: Response, workspace=Depends(principal)):
+        response.headers["Cache-Control"] = "no-store"
+        _require_areas()
+        with guarded() as db:
+            return _load(db, workspace, kb_id, turn_id, cache, area=body)[1]
 
     @app.get(PATH + "/{turn_id}/research/tables", response_model=SourceTables)
     def research_tables(kb_id: UUID, turn_id: UUID, response: Response, workspace=Depends(principal)):

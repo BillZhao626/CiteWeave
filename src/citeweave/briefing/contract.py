@@ -246,6 +246,7 @@ class ReadSource(Fixed):
     matched: int
     label: str
     identity: str | None = None
+    review_pages: int | None = Field(default=None, ge=1, le=600, exclude_if=lambda v: v is None)
 
 
 class CellAddress(Fixed):

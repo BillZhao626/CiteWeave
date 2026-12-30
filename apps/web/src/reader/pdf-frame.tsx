@@ -1,0 +1,259 @@
+import { useMemo, useRef, useState } from "react";
+import type { PointerEvent as Pointer } from "react";
+import { Bookmark, BookmarkCheck, ExternalLink, Trash2 } from "lucide-react";
+import { PdfPage } from "../pdf-page";
+import { containsDetail } from "../pdf-ink";
+import {
+  boundsOf,
+  unscale,
+  validateSource,
+  type Source,
+  type Area,
+  type Bounds,
+} from "./pdf-area-data";
+import type { Topic, Change } from "./research-data";
+import "./pdf-frame.css";
+
+const fileUrl = (s: Source) =>
+  "/v1/document-versions/" + s.version_id + "/content";
+
+function Mark({ box }: { box: Bounds }) {
+  const { left, top, right, bottom } = unscale(box);
+  return (
+    <div
+      className="pv-mark"
+      style={{
+        left: left * 100 + "%",
+        top: top * 100 + "%",
+        width: (right - left) * 100 + "%",
+        height: (bottom - top) * 100 + "%",
+      }}
+    />
+  );
+}
+
+type Editor = {
+  area?: Area;
+  select: (v?: Bounds) => void;
+  locked: boolean;
+  active: boolean;
+  fail: (msg: string) => void;
+};
+type Point = { x: number; y: number };
+
+function Overlay({ area, select, locked, active, fail }: Editor) {
+  const origin = useRef<(Point & { pointer: number }) | null>(null);
+  const [draft, paint] = useState<Bounds>();
+  function position(e: Pointer<HTMLDivElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) / rect.width,
+      y: (e.clientY - rect.top) / rect.height,
+    };
+  }
+  function extent(e: Pointer<HTMLDivElement>) {
+    const a = origin.current;
+    if (!a || a.pointer !== e.pointerId) return;
+    const { x, y } = position(e);
+    return boundsOf(a.x, a.y, x, y);
+  }
+  function reset() {
+    origin.current = null;
+    paint(undefined);
+  }
+  function finish(node: HTMLElement, box: Bounds) {
+    if (locked) return;
+    const paper = node.closest(".pdf-page")?.querySelector("canvas");
+    const ctx = paper?.getContext("2d");
+    if (
+      box.right - box.left < 50 ||
+      box.bottom - box.top < 50 ||
+      !paper ||
+      !ctx ||
+      !containsDetail(
+        paper.width,
+        paper.height,
+        [unscale(box)],
+        (x, y, w, h) => ctx.getImageData(x, y, w, h).data,
+      )
+    ) {
+      select();
+      fail("这处太小或没有可辨认的内容。请连同上方条件重新框选。");
+      return;
+    }
+    select(box);
+  }
+  return (
+    <>
+      <div
+        className="pv-layer"
+        data-active={active && !locked}
+        aria-hidden="true"
+        onPointerDown={(e) => {
+          if (!active || locked || !e.isPrimary || e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          origin.current = { ...position(e), pointer: e.pointerId };
+        }}
+        onPointerMove={(e) => {
+          const next = extent(e);
+          if (next) paint(next);
+        }}
+        onPointerCancel={reset}
+        onLostPointerCapture={reset}
+        onPointerUp={(e) => {
+          const next = extent(e);
+          reset();
+          if (next && active) finish(e.currentTarget, next);
+        }}
+      >
+        {draft ? <Mark box={draft} /> : area ? <Mark box={area} /> : null}
+      </div>
+      {active && !locked && (
+        <button
+          className="pv-whole"
+          type="button"
+          onClick={(e) => finish(e.currentTarget, boundsOf(0, 0, 1, 1))}
+        >
+          选整页
+        </button>
+      )}
+    </>
+  );
+}
+
+export function PageFrame({
+  source,
+  page,
+  go,
+  editor,
+  pin,
+}: {
+  source: Source;
+  page: number;
+  go: (n: number) => void;
+  editor?: Editor;
+  pin?: Area;
+}) {
+  const ranges = useMemo(
+    () => (pin ? [{ page_index: pin.page - 1, ...unscale(pin) }] : []),
+    [pin],
+  );
+  return (
+    <section className="pv-paper" aria-label="查看原页">
+      <PdfPage
+        identity={source.version_id}
+        contentUrl={fileUrl(source)}
+        expectedHash={source.source_sha256}
+        ranges={ranges}
+        review={{
+          page,
+          total: validateSource(source),
+          go,
+          layer: editor && <Overlay key={page} {...editor} />,
+        }}
+      />
+    </section>
+  );
+}
+export function FileLink({ source: s }: { source: Source }) {
+  return (
+    <div className="pv-file">
+      <span title={s.filename}>{s.filename}</span>
+      <small title={"SHA-256  " + s.source_sha256}>
+        v{s.sequence} · {s.source_sha256.slice(0, 8)}
+      </small>
+      <a href={fileUrl(s)} target="_blank" rel="noopener noreferrer">
+        原件 <ExternalLink size={12} />
+      </a>
+    </div>
+  );
+}
+
+function ReturnTo({ source, pin }: { source: Source; pin: Area }) {
+  const [page, go] = useState(pin.page);
+  return <PageFrame source={source} pin={pin} page={page} go={go} />;
+}
+
+export function PageStudy({
+  topic,
+  mutate,
+  locked,
+  children,
+}: {
+  topic: Topic;
+  mutate: (cmd: Change) => void;
+  locked: boolean;
+  children: React.ReactNode;
+}) {
+  const [pos, show] = useState(topic.marker.pin_id);
+  const entry =
+    topic.entries.find((e) => e.id === pos) ??
+    topic.entries.find((e) => e.id === topic.marker.pin_id)!;
+  const g = entry.material.groups[0];
+  const here = topic.marker.pin_id === entry.id;
+  return (
+    <div className="pv-study">
+      <aside className="pv-notebook">
+        <div className="pv-kicker">
+          <Bookmark size={15} /> 已收录的原页 <span>{topic.pins} / 24</span>
+        </div>
+        <nav aria-label="按问题回看标记">
+          {topic.entries.map(({ id, material: m, updates }) => {
+            const group = m.groups[0];
+            return (
+              <button
+                key={id}
+                aria-pressed={entry.id === id}
+                onClick={() => show(id)}
+              >
+                <span>{m.question}</span>
+                <small>
+                  {topic.marker.pin_id === id && (
+                    <BookmarkCheck aria-label="从这里继续" size={13} />
+                  )}
+                  <b>第 {group.area!.page} 页</b> · {group.source.filename} · v
+                  {group.source.sequence}
+                  {updates.length > 0 && " · 有新版"}
+                </small>
+              </button>
+            );
+          })}
+        </nav>
+        <div className="pv-actions">
+          <button
+            disabled={locked || here}
+            onClick={() =>
+              mutate({ kind: "bookmark", pin_id: entry.id, label: g.key })
+            }
+          >
+            {here ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+            {here ? "重开时回到这里" : "设为重开位置"}
+          </button>
+          {topic.entries.length > 1 && (
+            <button
+              disabled={locked}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "移除第 " +
+                      g.area!.page +
+                      " 页的这处标记？保留原件和先前的判断。",
+                  )
+                )
+                  mutate({ kind: "remove", pin_id: entry.id });
+              }}
+            >
+              <Trash2 size={14} /> 移除
+            </button>
+          )}
+        </div>
+        {children}
+      </aside>
+      <div className="pv-filepane">
+        <FileLink source={g.source} />
+        <ReturnTo key={entry.id} source={g.source} pin={g.area!} />
+        <small>绿色边框是你的选区。请对照图题、表头和脚注核实判断。</small>
+      </div>
+    </div>
+  );
+}

@@ -28,6 +28,7 @@ def locate(topic: ResearchTopic, origin: Anchor) -> tuple[Collected, EvidenceGro
 
 def quoted(topic: ResearchTopic, origin: Anchor) -> str:
     entry, group = locate(topic, origin)
+    require(not group.area, "research_area_has_no_text")
     source = {item.ref.label: item for item in entry.material.originals}
     # Use only explicit evidence from this group, never a title, an inferred
     # relationship, a saved interpretation or extra context from the same pin.

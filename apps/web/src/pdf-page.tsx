@@ -10,6 +10,12 @@ type Props = {
   contentUrl: string;
   ranges: components["schemas"]["Box"][];
   expectedHash?: string;
+  review?: {
+    page: number;
+    total: number;
+    go: (page: number) => void;
+    layer?: React.ReactNode;
+  };
 };
 
 export function PdfPage(props: Props) {
@@ -27,9 +33,18 @@ export function PdfPage(props: Props) {
   );
 }
 
-function PageRender({ identity, contentUrl, ranges, expectedHash }: Props) {
-  const initial = ranges[0].page_index;
-  const [pageIndex, setPageIndex] = useState(initial);
+function PageRender({
+  identity,
+  contentUrl,
+  ranges,
+  expectedHash,
+  review,
+}: Props) {
+  const initial = ranges[0]?.page_index ?? 0;
+  const [current, setPageIndex] = useState(initial);
+  const pageIndex = review ? review.page - 1 : current;
+  const nav = (i: number) => (review ? review.go(i + 1) : setPageIndex(i));
+  const expectedPages = review?.total;
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [loadError, setLoadError] = useState("");
   const [drawError, setDrawError] = useState("");
@@ -41,7 +56,12 @@ function PageRender({ identity, contentUrl, ranges, expectedHash }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const [renderWidth, setRenderWidth] = useState(0),
     [zoom, setZoom] = useState(1);
-  const frameId = [pageIndex, renderWidth, zoom].join("/");
+  const frameId = [
+    pageIndex,
+    renderWidth,
+    zoom,
+    review ? JSON.stringify(ranges) : "",
+  ].join("/");
   const error = loadError || drawError;
 
   useEffect(() => {
@@ -88,6 +108,8 @@ function PageRender({ identity, contentUrl, ranges, expectedHash }: Props) {
         void task.destroy();
       };
       const doc = await task.promise;
+      if (expectedPages !== undefined && doc.numPages !== expectedPages)
+        throw Error("source_mismatch");
       if (!abort.signal.aborted) setPdf(doc);
     })().catch((e: unknown) => {
       if (!abort.signal.aborted)
@@ -103,7 +125,7 @@ function PageRender({ identity, contentUrl, ranges, expectedHash }: Props) {
       abort.abort();
       destroy?.();
     };
-  }, [contentUrl, expectedHash]);
+  }, [contentUrl, expectedHash, expectedPages]);
 
   useEffect(() => {
     if (!pdf || !renderWidth) return;
@@ -144,7 +166,9 @@ function PageRender({ identity, contentUrl, ranges, expectedHash }: Props) {
         )
       ) {
         setDrawError(
-          "引用位置未显示出可辨认的内容。请切换到连续原文或打开原件。",
+          expectedPages
+            ? "这处标记未显示可辨认的内容。请查看原件。"
+            : "引用位置未显示出可辨认的内容。请切换到连续原文或打开原件。",
         );
         return;
       }
@@ -190,23 +214,56 @@ function PageRender({ identity, contentUrl, ranges, expectedHash }: Props) {
         <button
           aria-label="上一页"
           disabled={pageIndex === 0}
-          onClick={() => setPageIndex((p) => p - 1)}
+          onClick={() => nav(pageIndex - 1)}
         >
           <ChevronLeft size={16} />
         </button>
-        <span>
-          第 <strong>{pageIndex + 1}</strong> / {pages || "…"} 页
-        </span>
+        {review ? (
+          <form
+            className="pv-goto"
+            key={pageIndex}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const n = Number(new FormData(e.currentTarget).get("page"));
+              if (Number.isInteger(n) && n > 0 && n <= pages) review.go(n);
+            }}
+          >
+            <input
+              required
+              aria-label="原件页码"
+              name="page"
+              type="number"
+              defaultValue={pageIndex + 1}
+              min={1}
+              max={pages || review.total}
+            />
+            <span>/ {pages || "…"} 页</span>
+            <button disabled={!pages}>跳转</button>
+          </form>
+        ) : (
+          <span>
+            第 <strong>{pageIndex + 1}</strong> / {pages || "…"} 页
+          </span>
+        )}
         <button
           aria-label="下一页"
           disabled={!pages || pageIndex + 1 >= pages}
-          onClick={() => setPageIndex((p) => p + 1)}
+          onClick={() => nav(pageIndex + 1)}
         >
           <ChevronRight size={16} />
         </button>
-        <button className="text-button" onClick={() => setPageIndex(initial)}>
-          返回引用页
-        </button>
+        {(!review || ranges.length > 0) && (
+          <button
+            className="text-button"
+            onClick={() => {
+              if (review && pageIndex === initial)
+                anchor.current?.scrollIntoView({ block: "center" });
+              else nav(initial);
+            }}
+          >
+            {review ? "回到标记" : "返回引用页"}
+          </button>
+        )}
       </div>
       {error && (
         <p className="error" role="alert">
@@ -230,6 +287,7 @@ function PageRender({ identity, contentUrl, ranges, expectedHash }: Props) {
               visibility: ready === frameId ? "visible" : "hidden",
             }}
           />
+          {ready === frameId && !error && review?.layer}
           {ready === frameId &&
             boxes.map((box, i) => (
               <div
@@ -247,9 +305,11 @@ function PageRender({ identity, contentUrl, ranges, expectedHash }: Props) {
             ))}
         </div>
       </div>
-      <small className="evidence-note">
-        高亮标记对应原文字符范围。文档和答案均绑定具体版本。
-      </small>
+      {!review && (
+        <small className="evidence-note">
+          高亮标记对应原文字符范围。文档和答案均绑定具体版本。
+        </small>
+      )}
     </>
   );
 }

@@ -1,0 +1,461 @@
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BookMarked, Check, Scan, Search, RotateCcw } from "lucide-react";
+import { ApiError } from "../api";
+import { FileLink, PageFrame } from "./pdf-frame";
+import {
+  findPages,
+  previewArea,
+  continuePage,
+  type Place,
+  type Area,
+  type Bounds,
+} from "./pdf-area-data";
+import {
+  listTopics,
+  revise,
+  researchError,
+  type Mutation,
+} from "./research-data";
+import type { Brief } from "./service";
+
+const ResearchDialog = lazy(() => import("./research-dialog"));
+const fresh = {
+  gcTime: 0,
+  staleTime: Infinity,
+  retry: false,
+  refetchOnReconnect: false,
+  refetchOnWindowFocus: false,
+} as const;
+
+function PageSearch({
+  b,
+  page,
+  go,
+}: {
+  b: Brief;
+  page: number;
+  go: (n: number) => void;
+}) {
+  const [word, type] = useState("");
+  const [term, search] = useState("");
+  const result = useQuery({
+    ...fresh,
+    enabled: !!term,
+    queryKey: ["reader", "pdf-pages", b.kb_id, b.id, term],
+    queryFn: ({ signal }) => findPages(b, term, signal),
+  });
+  const tokens = Array.from(
+    new Set(b.request.question.match(/[A-Za-z0-9]+(?:[-._/][A-Za-z0-9]+)*/g)),
+  )
+    .filter((t) => t.length >= 2 && t.length <= 32)
+    .slice(0, 5);
+  return (
+    <section className="pv-search">
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (term === word.trim() && term) void result.refetch();
+          else search(word.trim());
+        }}
+      >
+        <input
+          aria-label="查找原文词"
+          placeholder="输入原文中的词或数值"
+          value={word}
+          maxLength={128}
+          onChange={(e) => {
+            type(e.target.value);
+            search("");
+          }}
+        />
+        <button disabled={!word.trim() || result.isFetching}>
+          <Search size={15} />
+          查页
+        </button>
+      </form>
+      {!term && !!tokens.length && (
+        <div className="pv-chips">
+          <small>问题中的词</small>
+          {tokens.map((token) => (
+            <button
+              key={token}
+              onClick={() => {
+                type(token);
+                search(token);
+              }}
+            >
+              {token}
+            </button>
+          ))}
+        </div>
+      )}
+      {!!term && (
+        <div role="status">
+          {result.isError ? (
+            <p role="alert">{researchError(result.error)}</p>
+          ) : result.isFetching ? (
+            "正在查找…"
+          ) : result.data?.length ? (
+            <>
+              <small>找到 {result.data.length} 页 · 按原件顺序</small>
+              <div className="pv-chips" aria-label="命中页码">
+                {result.data.map((p) => (
+                  <button
+                    key={p}
+                    aria-label={"查看第 " + p + " 页"}
+                    aria-pressed={p === page}
+                    onClick={() => go(p)}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p>可检索文字中未找到。试试更短的原词，或直接翻页。</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function PdfWorkspace({
+  reading: b,
+  prior,
+  remember,
+  writable,
+}: {
+  prior?: Place;
+  remember: (p: Place) => void;
+  reading: Brief;
+  writable: boolean;
+}) {
+  const source = b.documents[0].source;
+  const cache = useQueryClient();
+  const [start] = useState(() => continuePage(b, prior));
+  const [page, show] = useState(start);
+  useEffect(() => {
+    remember({
+      kb: b.kb_id,
+      thread: b.thread_id,
+      turn: b.id,
+      version: source.version_id,
+      file: source.source_sha256,
+      page,
+    });
+  }, [
+    b.id,
+    b.kb_id,
+    b.thread_id,
+    source.version_id,
+    source.source_sha256,
+    page,
+    remember,
+  ]);
+  const [active, draw] = useState(false);
+  const [area, setArea] = useState<Area>();
+  const [warning, fail] = useState("");
+  const [id, target] = useState("");
+  const [offset, move] = useState(0);
+  const [name, rename] = useState(() =>
+    Array.from(
+      b.request.question.replace(/[\p{Cf}\p{Cc}\p{Cs}]+/gu, " ").trim(),
+    )
+      .slice(0, 100)
+      .join(""),
+  );
+  const [dialog, open] = useState("");
+  const latch = useRef(false);
+  const history = useQuery({
+    ...fresh,
+    enabled: !!area,
+    queryKey: ["reader", "research", "list", offset],
+    queryFn: ({ signal }) => listTopics(offset, signal),
+  });
+  const preview = useQuery({
+    ...fresh,
+    enabled: !!area,
+    queryKey: ["reader", "preview-area", b.kb_id, b.id, area],
+    queryFn: ({ signal }) => previewArea(b, area!, signal),
+  });
+  const receipt = useMutation({
+    mutationFn: revise,
+    retry: false,
+    gcTime: 0,
+    onSuccess: (data) => {
+      cache.setQueryData(["reader", "research", "topic", data.topic_id], data);
+      void cache.invalidateQueries({
+        queryKey: ["reader", "research", "list"],
+      });
+      setArea(undefined);
+      draw(false);
+      fail("");
+      target(data.topic_id);
+      move(0);
+    },
+  });
+  const unsure =
+    receipt.isError &&
+    (!(receipt.error instanceof ApiError) || receipt.error.status >= 500);
+  const locked = receipt.isPending || unsure;
+  const chosen = history.data?.find((h) => h.pdf_areas && h.topic_id === id);
+  const choices = history.data?.filter((h) => h.pdf_areas) ?? [];
+  const valid = !!(
+    area &&
+    preview.data &&
+    !preview.isError &&
+    !preview.isFetching &&
+    (id ? chosen && !history.isFetching && !history.isError : name.trim())
+  );
+  function select(box?: Bounds) {
+    if (locked) return;
+    fail("");
+    receipt.reset();
+    setArea(
+      box
+        ? {
+            ...box,
+            page,
+            version_id: source.version_id,
+            source_sha256: source.source_sha256,
+          }
+        : undefined,
+    );
+  }
+  function go(n: number) {
+    if (
+      page === n ||
+      locked ||
+      (area && !window.confirm("当前选区还未保存。放弃选区并换页？"))
+    )
+      return;
+    if (area) select();
+    show(n);
+    draw(false);
+    fail("");
+  }
+  function send(request: Mutation) {
+    if (latch.current) return;
+    latch.current = true;
+    receipt.mutate(request, {
+      onSettled: () => {
+        latch.current = false;
+      },
+    });
+  }
+  function save() {
+    if (!writable || !area || !preview.data || !valid || locked) return;
+    const op = crypto.randomUUID();
+    send({
+      topic: id || op,
+      body: {
+        operation_id: op,
+        expected: chosen?.revision_id,
+        change: {
+          kind: "pdf_area",
+          title: id ? undefined : name.trim(),
+          reading_id: b.id,
+          kb_id: b.kb_id,
+          area,
+          evidence_digest: preview.data.evidence_digest,
+          slots: [preview.data.groups[0].key],
+        },
+      },
+    });
+  }
+  return (
+    <div className="pv-study pv-reading">
+      <aside className="pv-notebook">
+        <div className="pv-kicker">
+          <Scan size={16} /> 原页研究
+        </div>
+        <h2>{b.request.question}</h2>
+        <p>{b.guidance}</p>
+        {start > 1 && page === start && (
+          <small className="pv-kicker">接着上次读到的第 {start} 页</small>
+        )}
+        <PageSearch b={b} page={page} go={go} />
+        {writable ? (
+          <section className="pv-add">
+            <div className="pv-actions">
+              <button
+                aria-pressed={active}
+                disabled={locked}
+                onClick={() => {
+                  draw(!active);
+                  fail("");
+                }}
+              >
+                <Scan size={16} />
+                {active ? "退出框选" : "框选依据"}
+              </button>
+              {area && (
+                <button disabled={locked} onClick={() => select()}>
+                  <RotateCcw size={14} />
+                  清除选区
+                </button>
+              )}
+            </div>
+            {warning && <p role="alert">{warning}</p>}
+            {!area && !warning && (
+              <p>
+                {active
+                  ? "在页上拖出矩形，或用右上角的“选整页”。"
+                  : "把数据、表头和条件一起带回研究议题。"}
+              </p>
+            )}
+            {area && (
+              <div className="pv-choice">
+                <strong>
+                  第 {area.page} 页 ·{" "}
+                  {preview.isError
+                    ? "选区无法核实"
+                    : preview.isFetching
+                      ? "核对中…"
+                      : "选区待保存"}
+                </strong>
+                {preview.isError && (
+                  <button onClick={() => void preview.refetch()}>
+                    重新核验
+                  </button>
+                )}
+                <label>
+                  保存到原页议题
+                  <select
+                    aria-label="保存到原页议题"
+                    disabled={locked || history.isFetching}
+                    value={id}
+                    onChange={(e) => {
+                      receipt.reset();
+                      target(e.target.value);
+                    }}
+                  >
+                    <option value="">新建议题</option>
+                    {id && !chosen && (
+                      <option disabled value={id}>
+                        请重新选择
+                      </option>
+                    )}
+                    {choices.map((h) => (
+                      <option key={h.topic_id} value={h.topic_id}>
+                        {h.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {history.isError ? (
+                  <button onClick={() => void history.refetch()}>
+                    重新读取已有议题
+                  </button>
+                ) : (
+                  (offset > 0 || history.data?.length === 30) && (
+                    <div className="pv-actions">
+                      {offset > 0 && (
+                        <button
+                          disabled={locked}
+                          onClick={() => {
+                            target("");
+                            move(offset - 30);
+                          }}
+                        >
+                          上一批
+                        </button>
+                      )}
+                      {history.data?.length === 30 && (
+                        <button
+                          disabled={locked}
+                          onClick={() => {
+                            target("");
+                            move(offset + 30);
+                          }}
+                        >
+                          更早的议题
+                        </button>
+                      )}
+                    </div>
+                  )
+                )}
+                {!id && (
+                  <input
+                    aria-label="原页议题名称"
+                    placeholder="议题名称"
+                    value={name}
+                    disabled={locked}
+                    onChange={(e) => rename(e.target.value)}
+                    maxLength={100}
+                  />
+                )}
+                {receipt.isError && (
+                  <div role="alert">
+                    {unsure
+                      ? "未收到有效回执。用同一个请求确认后再操作。"
+                      : researchError(receipt.error)}
+                    {unsure && receipt.variables ? (
+                      <button onClick={() => send(receipt.variables)}>
+                        确认本次操作
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          receipt.reset();
+                          void history.refetch();
+                        }}
+                      >
+                        重读议题列表
+                      </button>
+                    )}
+                  </div>
+                )}
+                <button
+                  className="pv-primary"
+                  disabled={locked || !valid || receipt.isError}
+                  onClick={save}
+                >
+                  <BookMarked size={16} />
+                  {receipt.isPending ? "正在保存…" : "保存选区和问题"}
+                </button>
+              </div>
+            )}
+          </section>
+        ) : (
+          <p>当前只可查看。未启用原页收录。</p>
+        )}
+        {receipt.isSuccess && (
+          <div className="pv-saved" role="status">
+            <span>
+              <Check size={16} />
+              {receipt.data.revision_id === receipt.variables.body.operation_id
+                ? "已收录"
+                : "操作已处理，记录又有更新"}
+            </span>
+            <button onClick={() => open(receipt.data.topic_id)}>
+              回看标记与判断
+            </button>
+          </div>
+        )}
+      </aside>
+      <div className="pv-filepane">
+        <FileLink source={source} />
+        <PageFrame
+          source={source}
+          page={page}
+          go={go}
+          editor={writable ? { area, active, select, fail, locked } : undefined}
+        />
+      </div>
+      {dialog && (
+        <Suspense fallback={<span>读取标记…</span>}>
+          <ResearchDialog
+            initialTopic={dialog}
+            kb={b.kb_id}
+            turn=""
+            close={() => open("")}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}

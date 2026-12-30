@@ -7,6 +7,7 @@ type UploadIntent = {
   documentId?: string | null;
   license: string;
   structuredPdf?: boolean;
+  reviewPages?: boolean;
   wordProfile?: components["schemas"]["RuntimeCapabilities"]["word_ingestion_profile"];
   key: string;
 };
@@ -37,6 +38,7 @@ export async function uploadDocument({
   documentId,
   license,
   structuredPdf,
+  reviewPages,
   wordProfile,
   key,
 }: UploadIntent) {
@@ -75,7 +77,11 @@ export async function uploadDocument({
                     : ("xlsx-structure-v1" as const),
               }
             : localPdf
-              ? { ingestion_profile: "local-review-pdf-v1" }
+              ? {
+                  ingestion_profile: reviewPages
+                    ? "local-review-pdf-pages-v1"
+                    : "local-review-pdf-v1",
+                }
               : generalPdf
                 ? { ingestion_profile: "general-text-pdf-v1" }
                 : {}),

@@ -17,7 +17,7 @@ from citeweave.domain import KnowledgeBaseRow, VersionRow
 from citeweave.domain import ReadingTurnRow as Row
 from citeweave.settings import settings
 
-from . import condition_passages, decision_scope, guide, rationale, revisions, study
+from . import condition_passages, decision_scope, guide, pdf_areas, rationale, revisions, study
 from .amounts import matching_ranges
 from .approval import assess_sources, attach_byline, proposal_status, status_claims
 from .arithmetic import calculate
@@ -202,10 +202,14 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
         or val.focus.target in MEETING_TARGETS
         else None
     )
+    current = bindings(db, workspace, row.kb_id, val.request.version_ids)
+    if any(b.source.review_pages for b in current) or any(d.source.review_pages for d in val.documents):
+        pdf_areas.verified(val, current)
+        return ReadResult(reading=val, excerpts=())
     prepared: dict[UUID, Document] = {}
     checked = confirm_headers(
         db,
-        bindings(db, workspace, row.kb_id, val.request.version_ids),
+        current,
         val.request.header_checks,
         cache,
         prepared=prepared,
@@ -717,6 +721,17 @@ def create(
             "study_matches_disabled",
         )
         raw = bindings(db, workspace, kb, request.version_ids)
+        if any(b.source.review_pages for b in raw):
+            require(
+                settings().reading_research_enabled and settings().reading_pdf_areas_enabled,
+                "pdf_area_disabled",
+            )
+            if existing := _lock_head(db, workspace, kb, request, key, fp, head, prior, cache):
+                return existing
+            final = bindings(db, workspace, kb, request.version_ids)
+            require(raw == final, "reading_version_changed")
+            value = pdf_areas.begin(request, final, kb, turn, db.scalar(select(func.clock_timestamp())))
+            return _publish(db, workspace, key, fp, value, (), ())
         prepared: dict[UUID, Document] = {}
         initial = confirm_headers(db, raw, request.header_checks, cache, prepared=prepared)
         if request.reply_to and prior:

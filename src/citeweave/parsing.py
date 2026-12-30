@@ -1,5 +1,6 @@
 """M0 horizontal and 90/270-degree text PDF adapter. No OCR or layout guessing."""
 
+import unicodedata
 from pathlib import Path
 
 import pdfplumber
@@ -63,6 +64,17 @@ def parse_simple_pdf(path: Path, scope: Scope) -> list[Block]:
     return blocks
 
 
+def _locatable(row: list[dict], width: float, height: float) -> bool:
+    """Keep a full glyph band or none of it. Its text can locate a page only."""
+    return all(
+        glyph_mapping_supported(c["text"])
+        and all(not unicodedata.category(s).startswith("C") for s in c["text"])
+        and 0 <= c["x0"] < c["x1"] <= width
+        and 0 <= c["top"] < c["bottom"] <= height
+        for c in row
+    )
+
+
 def parse_structural_pdf(path: Path, scope: Scope, profile: dict):
     """New-version extractor. Original glyphs stay literal; layout is a sidecar.
 
@@ -73,10 +85,11 @@ def parse_structural_pdf(path: Path, scope: Scope, profile: dict):
     from collections import Counter
     from statistics import median
 
-    from citeweave.document_profiles import validate_profile
+    from citeweave.document_profiles import page_review, validate_profile
     from citeweave.trace import ingestion_guard
 
     validate_profile(profile)
+    locator = page_review(profile)
     if path.stat().st_size > profile["limits"]["bytes"]:
         raise ValueError("structural_pdf_byte_limit")
     source_hash = digest(path.read_bytes())
@@ -117,7 +130,7 @@ def parse_structural_pdf(path: Path, scope: Scope, profile: dict):
             chars = page.chars
             if not chars:
                 raise ValueError("unsupported_no_text")
-            if any(not glyph_mapping_supported(c["text"]) for c in chars):
+            if not locator and any(not glyph_mapping_supported(c["text"]) for c in chars):
                 raise ValueError("unsupported_glyph_to_codepoint_mapping")
             vertical = page.rotation in (90, 270)
             axis = "x0" if vertical else "top"
@@ -128,10 +141,16 @@ def parse_structural_pdf(path: Path, scope: Scope, profile: dict):
                 groups[-1].append(char)
             body_size = Counter(round(c["size"], 1) for c in chars).most_common(1)[0][0]
             # Only explicit ruling lines establish cells. Borderless layouts remain unresolved.
-            tables = page.find_tables() if not vertical and len(page.lines) + len(page.rects) >= 4 else []
+            tables = (
+                page.find_tables()
+                if not locator and not vertical and len(page.lines) + len(page.rects) >= 4
+                else []
+            )
             previous_end = 0
             large_gaps = 0
             for number, line in enumerate(groups):
+                if locator and not _locatable(line, page.width, page.height):
+                    continue
                 line.sort(key=lambda c: c["top"] if vertical else c["x0"], reverse=page.rotation == 270)
                 # Marginal line labels remain canonical blocks with an exclusion reason.
                 margin = [c for c in line if not vertical and c["x1"] < page.width * 0.095]
@@ -175,7 +194,9 @@ def parse_structural_pdf(path: Path, scope: Scope, profile: dict):
                                 ),
                             ),
                             char_boxes=boxes,
-                            normalizer_revision="pdfplumber-structural-glyph-v3-rfc-editor-map-v1"
+                            normalizer_revision="pdfplumber-locator-only-v1"
+                            if locator
+                            else "pdfplumber-structural-glyph-v3-rfc-editor-map-v1"
                             if recovery
                             else "pdfplumber-structural-glyph-v2",
                         )
@@ -198,7 +219,7 @@ def parse_structural_pdf(path: Path, scope: Scope, profile: dict):
                         top=top / page.height,
                         bottom=bottom / page.height,
                         monospace=mono,
-                        table_confidence="unresolved" if mono or "|" in text else None,
+                        table_confidence="unresolved" if not locator and (mono or "|" in text) else None,
                     )
                     offset, glyph_groups = 0, []
                     for glyph in glyphs:

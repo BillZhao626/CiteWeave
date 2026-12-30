@@ -80,6 +80,7 @@ export function ReaderUpload({
   retryDocs?: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const [pageMode, setPageMode] = useState(false);
   const [queued, setItems] = useState<Entry[]>([]);
   const [examples, chooseExamples] = useState(!!destination || preview);
   const [error, setError] = useState("");
@@ -127,6 +128,7 @@ export function ReaderUpload({
       return;
     }
     setError("");
+    setPageMode(false);
     setItems(queue.map((file) => ({ file, key: crypto.randomUUID() })));
   };
   function update(row: Entry, patch: Partial<Entry>) {
@@ -174,6 +176,7 @@ export function ReaderUpload({
             id: target,
             license: "local-review-only",
             key: row.key,
+            reviewPages: pageMode,
             wordProfile: capabilities.data.word_ingestion_profile,
           });
           update(row, { id: data.version.id, pending: false });
@@ -322,6 +325,22 @@ export function ReaderUpload({
             <ArrowRight size={14} />
           </button>
         )}
+        {!!capabilities.data?.reading_pdf_areas &&
+          !examples &&
+          queued.some((r) => /\.pdf$/i.test(r.file.name)) && (
+            <label className="rd-file-note">
+              <input
+                type="checkbox"
+                checked={pageMode}
+                disabled={!editable || queued.some((r) => !!r.error)}
+                onChange={(e) => setPageMode(e.target.checked)}
+              />
+              <span>
+                <strong>PDF 原页研究</strong>
+                适合含图表、公式的论文。可按原词查页、框选和记录判断。仅逐份阅读，不自动作答。导入后不能切换。
+              </span>
+            </label>
+          )}
         {error && <p role="alert">{error}</p>}
         <ul className="rd-import-list" aria-live="polite">
           {rows.map((row) => (

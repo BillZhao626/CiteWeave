@@ -17,6 +17,7 @@ from citeweave.document_profiles import (
     local_processing_only,
     native_office,
     native_text,
+    page_review,
     structural,
     validate_profile,
 )
@@ -95,6 +96,11 @@ def upload(
         raise HTTPException(422, "source_metadata_invalid") from None
     profile = document_profile(ingestion_profile)
     target = structural(profile)
+    if page_review(profile):
+        if not (settings().reading_research_enabled and settings().reading_pdf_areas_enabled):
+            raise HTTPException(409, "pdf_area_disabled")
+        if license != "local-review-only" or registered_source:
+            raise HTTPException(422, "pdf_area_local_source_required")
     if license == "local-review-only" and not local_processing_only(profile):
         raise HTTPException(422, "local_review_license_requires_native_profile")
     if native_text(profile):

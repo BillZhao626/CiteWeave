@@ -10,7 +10,8 @@ CHILD_POLICY = "structural-child-v1"
 STRUCTURAL_PIPELINE = "pdf-structure-e5-child-v1"
 TARGETS = ("general-text-pdf-v1", "telecom-protocol-pdf-v1", "telecom-protocol-pdf-v2")
 OFFICE_TARGETS = ("docx-structure-v1", "xlsx-structure-v1", "docx-structure-v2", "docx-structure-v3")
-LOCAL_PDF_TARGETS = ("local-review-pdf-v1",)
+PAGE_REVIEW = "local-review-pdf-pages-v1"
+LOCAL_PDF_TARGETS = ("local-review-pdf-v1", PAGE_REVIEW)
 TEXT_TARGETS = {"text-lines-v1": "TEXT", "markdown-lines-v1": "MARKDOWN"}
 TEXT_MIME = {"TEXT": "text/plain", "MARKDOWN": "text/markdown"}
 OFFICE_MIME = {
@@ -46,6 +47,12 @@ def canonical_blocks_hash(blocks):
 def document_profile(name=PIPELINE_VERSION):
     if name == PIPELINE_VERSION:
         return dict(PROFILE)
+    if name == PAGE_REVIEW:
+        return {
+            **document_profile("local-review-pdf-v1"),
+            "document_profile": PAGE_REVIEW,
+            "parser_revision": "glyph-locator-only-v1",
+        }
     if name in LOCAL_PDF_TARGETS:
         return {
             **document_profile("general-text-pdf-v1"),
@@ -138,6 +145,10 @@ def document_profile(name=PIPELINE_VERSION):
 
 def structural(profile):
     return profile.get("document_profile") in (*TARGETS, *OFFICE_TARGETS, *TEXT_TARGETS, *LOCAL_PDF_TARGETS)
+
+
+def page_review(profile):
+    return profile.get("document_profile") == PAGE_REVIEW
 
 
 def native_office(profile):

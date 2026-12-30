@@ -1,3 +1,4 @@
+import { verifyAreaTopic, sameArea } from "./pdf-area-data";
 import { checkDiscussions } from "./source-grid";
 import { researchParagraphs } from "./find-window";
 import { paragraph } from "./source-paragraph";
@@ -23,6 +24,7 @@ export const researchNames: Record<Group["role"], string> = {
   passage: "原文段落",
   sheet: "原始表格",
   register: "文件关系",
+  pdf_area: "原页标记",
 };
 export function evidence(m: Material, label: string) {
   const item = m.originals.find((x) => x.ref.label === label);
@@ -161,6 +163,7 @@ export function focusedRow(entry: Entry) {
 }
 
 async function verifiedTopic(topic: Topic) {
+  await verifyAreaTopic(topic);
   for (const e of topic.entries) {
     for (const q of focusedRow(e) ?? []) {
       if ((await originalHash(q.text)) !== q.ref.text_sha256)
@@ -222,6 +225,23 @@ export async function revise({ topic, body }: Mutation) {
       added.material.evidence_digest !== body.change.evidence_digest
     )
       throw Error("topic_focus_mismatch");
+  }
+  if (
+    body.change.kind === "pdf_area" &&
+    data.revision_id === body.operation_id
+  ) {
+    const added = data.entries.find(
+      (e) => e.id === body.operation_id,
+    )?.material;
+    if (
+      !data.pdf_areas ||
+      !added ||
+      added.kb_id !== body.change.kb_id ||
+      added.reading_id !== body.change.reading_id ||
+      !sameArea(added.groups[0]?.area, body.change.area) ||
+      added.evidence_digest !== body.change.evidence_digest
+    )
+      throw Error("unexpected_area_revision");
   }
   return verifiedTopic(data);
 }

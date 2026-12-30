@@ -56,6 +56,9 @@ import { ResearchBrief } from "./research-brief";
 import "./evolution.css";
 
 import type { SkimLink } from "./skim";
+const PageStudy = lazy(() =>
+  import("./pdf-frame").then((m) => ({ default: m.PageStudy })),
+);
 const Skim = lazy(() => import("./skim").then((m) => ({ default: m.Skim })));
 const SectionReader = lazy(() =>
   import("./section-reader").then((m) => ({ default: m.SectionReader })),
@@ -263,7 +266,11 @@ function Notes({
             onChange={(e) =>
               edit({ ...fields, text: e.target.value, checked: false })
             }
-            placeholder="哪些已有约定？还有什么需要确认？"
+            placeholder={
+              t.pdf_areas
+                ? "写下核实的条件、结果和仍有疑问的地方。"
+                : "哪些已有约定？还有什么需要确认？"
+            }
           />
           <label className="rq-check">
             <input
@@ -314,6 +321,7 @@ function Listing({
           <span>
             <strong>{h.title}</strong>
             <small>
+              {h.pdf_areas ? "PDF 原页 · " : ""}
               {h.pins} 组依据 ·{" "}
               {new Date(h.updated).toLocaleString("zh-CN", { hour12: false })}
             </small>
@@ -763,7 +771,7 @@ export default function ResearchDialog({
               </>
             ) : null}
           </span>
-          {!picking && !page && turn && (
+          {!picking && !page && turn && !t?.pdf_areas && (
             <button
               className="rq-primary"
               disabled={disabled || (!t && !home)}
@@ -884,11 +892,13 @@ export default function ResearchDialog({
                   }}
                 >
                   <option value="">新建议题</option>
-                  {history.data?.map((h) => (
-                    <option key={h.topic_id} value={h.topic_id}>
-                      {h.title}
-                    </option>
-                  ))}
+                  {history.data
+                    ?.filter((h) => !h.pdf_areas)
+                    .map((h) => (
+                      <option key={h.topic_id} value={h.topic_id}>
+                        {h.title}
+                      </option>
+                    ))}
                 </select>
                 {history.isError ? (
                   <button type="button" onClick={() => void history.refetch()}>
@@ -1066,6 +1076,24 @@ export default function ResearchDialog({
               </>
             )}
           </div>
+        ) : t?.pdf_areas ? (
+          <Suspense fallback={<p role="status">正在打开原页…</p>}>
+            <PageStudy
+              key={t.topic_id}
+              topic={t}
+              mutate={mutate}
+              locked={disabled || !!draft}
+            >
+              <Notes
+                topic={t}
+                draft={draft}
+                edit={edit}
+                busy={disabled}
+                commit={submit}
+                clear={() => mutate({ kind: "clear_note" })}
+              />
+            </PageStudy>
+          </Suspense>
         ) : t ? (
           <div className="rq-body">
             {rechecking && (

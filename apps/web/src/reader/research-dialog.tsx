@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -36,7 +43,6 @@ import {
   Byline,
   Marker,
   ResearchTrail,
-  SideBySide,
   ResearchPage,
   Version,
 } from "./research-view";
@@ -45,6 +51,7 @@ import { ExcerptPicker } from "./evolution-search";
 import { TablePicker } from "./source-tables";
 import { canRecover, same, type Anchor, type Reading } from "./evolution-data";
 import "./research.css";
+import { CompareSources } from "./research-compare";
 import { ResearchBrief } from "./research-brief";
 import "./evolution.css";
 
@@ -417,6 +424,36 @@ export default function ResearchDialog({
   const sections =
     browse && singleSource?.format === "DOCX" && pickMode === "sections";
   const [page, read] = useState<Location>();
+  // On narrow screens the board and the original share the outer scroller.
+  // Hiding the long board can clamp its scrollTop before the reader returns.
+  const returnPlace = useRef<{
+    scroller: HTMLElement;
+    top: number;
+    button: HTMLElement | null;
+  } | null>(null);
+  function inspectComparison(pos: Location) {
+    const scroller = dialog.current?.querySelector<HTMLElement>(".rq-body");
+    const active = document.activeElement;
+    if (scroller) {
+      returnPlace.current = {
+        scroller,
+        top: scroller.scrollTop,
+        button:
+          active instanceof HTMLElement && scroller.contains(active)
+            ? active
+            : null,
+      };
+    }
+    read(pos);
+  }
+  useLayoutEffect(() => {
+    if (page) return;
+    const place = returnPlace.current;
+    returnPlace.current = null;
+    if (!place || !place.scroller.isConnected || mode !== "pair") return;
+    place.scroller.scrollTop = place.top;
+    if (place.button?.isConnected) place.button.focus({ preventScroll: true });
+  }, [page, mode]);
   const [draft, edit] = useState<Draft>();
   const [message, announce] = useState("");
   const cache = useQueryClient();
@@ -652,7 +689,7 @@ export default function ResearchDialog({
     write({ ...finding, checked: false });
     announce("草稿未提交，请重新核对");
   }
-  const View = mode === "trail" ? ResearchTrail : SideBySide;
+  const View = mode === "trail" ? ResearchTrail : CompareSources;
   const files = t
     ? new Set(
         t.entries.flatMap((e) =>
@@ -1101,7 +1138,9 @@ export default function ResearchDialog({
                     <View
                       browse={browse}
                       topic={t}
-                      focus={read}
+                      focus={
+                        browse && mode === "pair" ? inspectComparison : read
+                      }
                       mutate={mutate}
                       busy={disabled || !!draft}
                       leave={leave}

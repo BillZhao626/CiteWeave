@@ -260,7 +260,7 @@ function Bundle({
   );
 }
 
-type Pane = {
+export type Pane = {
   browse?: boolean;
   topic: Topic;
   focus: Focus;

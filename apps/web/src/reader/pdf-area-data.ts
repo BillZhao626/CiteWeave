@@ -161,32 +161,84 @@ export async function verifyAreaTopic(t: Topic) {
   }
 }
 const path = (b: Brief) => ({ kb_id: b.kb_id, turn_id: b.id });
-export async function findPages(b: Brief, term: string, signal: AbortSignal) {
+export type FoundPage = { page: number; centers: number[] };
+
+export async function checkedHits(
+  b: Brief,
+  term: string,
+  positioned: boolean,
+  results: components["schemas"]["PageHits"],
+): Promise<FoundPage[]> {
   const source = b.documents[0].source;
   const total = validateSource(source);
+  const loc = results.positions;
+  if (
+    b.documents.length !== 1 ||
+    b.request.version_ids.length !== 1 ||
+    b.request.version_ids[0] !== source.version_id ||
+    results.version_id !== source.version_id ||
+    !Array.isArray(results.pages) ||
+    results.pages.length > total ||
+    (positioned
+      ? !loc ||
+        loc.reading_id !== b.id ||
+        loc.source_sha256 !== source.source_sha256 ||
+        loc.term_sha256 !== (await originalHash(term)) ||
+        !Array.isArray(loc.lines) ||
+        loc.lines.length !== results.pages.length
+      : loc != null)
+  )
+    throw Error("invalid_page_hits");
+  return results.pages.map((page, i, list) => {
+    if (
+      !Number.isSafeInteger(page) ||
+      page < 1 ||
+      page > total ||
+      (i > 0 && page <= list[i - 1])
+    )
+      throw Error("invalid_page_hits");
+    if (!loc) return { page, centers: [] };
+    const point = loc.lines[i];
+    if (
+      point?.page !== page ||
+      !Array.isArray(point.centers) ||
+      point.centers.length < 1 ||
+      point.centers.length > 10001 ||
+      point.centers.some(
+        (n, j, ns) =>
+          !Number.isSafeInteger(n) ||
+          n < 0 ||
+          n > 10000 ||
+          (j > 0 && n <= ns[j - 1]),
+      )
+    )
+      throw Error("invalid_page_hits");
+    return point;
+  });
+}
+
+export async function findPages(
+  b: Brief,
+  term: string,
+  signal: AbortSignal,
+  positioned = false,
+) {
   const results = unwrap(
     await api.POST(
       "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/pdf-pages",
       {
         cache: "no-store",
         params: { path: path(b) },
-        body: { term, version_id: source.version_id },
+        body: {
+          term,
+          version_id: b.documents[0].source.version_id,
+          ...(positioned && { include_positions: true }),
+        },
         signal,
       },
     ),
   );
-  if (
-    results.version_id !== source.version_id ||
-    results.pages.some(
-      (p, i, list) =>
-        !Number.isSafeInteger(p) ||
-        p < 1 ||
-        p > total ||
-        (i > 0 && p <= list[i - 1]),
-    )
-  )
-    throw Error("invalid_page_hits");
-  return results.pages;
+  return checkedHits(b, term, positioned, results);
 }
 export async function previewArea(b: Brief, area: Area, signal: AbortSignal) {
   const m = unwrap(

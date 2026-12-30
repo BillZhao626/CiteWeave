@@ -1,6 +1,13 @@
+import {
+  QueryClient,
+  QueryObserver,
+  isCancelledError,
+} from "@tanstack/react-query";
 import { describe, it, expect } from "vitest";
 import {
   checkSourceHeading,
+  refreshTopicLists,
+  topicListKey,
   passageSection,
   type Material,
   paragraph,
@@ -176,5 +183,75 @@ describe("the section of a saved paragraph", () => {
     await expect(
       checkSourceHeading({ ...w, source_heading: undefined }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("topic lists after a confirmed revision", () => {
+  it("rejects late first reads for every offset without dropping detail or unrelated queries", async () => {
+    const cache = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    });
+    const topic = ["reader", "research", "topic", "abc"] as const;
+    const other = ["reader", "pdf-pages", "abc"] as const;
+    const keys = [0, 30].map((n) => [...topicListKey, n] as const);
+    let release!: () => void;
+    const gate = new Promise<void>((done) => {
+      release = done;
+    });
+    const signals: AbortSignal[] = [];
+    const pending = keys.map((queryKey) =>
+      cache
+        .fetchQuery({
+          queryKey,
+          queryFn: async ({ signal }) => {
+            signals.push(signal);
+            await gate;
+            return ["old"];
+          },
+        })
+        .catch((e) => (isCancelledError(e) ? "cancelled" : Promise.reject(e))),
+    );
+    const unrelated = cache.fetchQuery({
+      queryKey: other,
+      queryFn: async () => {
+        await gate;
+        return [4];
+      },
+    });
+    cache.setQueryData(topic, "saved revision");
+    await refreshTopicLists(cache);
+    expect(signals.map((s) => s.aborted)).toEqual([true, true]);
+    const rows = await cache.fetchQuery({
+      queryKey: keys[0],
+      queryFn: async () => ["new"],
+    });
+    release();
+    expect(await Promise.all(pending)).toEqual(["cancelled", "cancelled"]);
+    expect(await unrelated).toEqual([4]);
+    expect(rows).toEqual(["new"]);
+    expect(cache.getQueryData(keys[0])).toEqual(["new"]);
+    expect(cache.getQueryData(keys[1])).toBeUndefined();
+    expect(cache.getQueryData(topic)).toBe("saved revision");
+    cache.clear();
+  });
+
+  it("refetches the mounted list and leaves any inactive page stale until requested", async () => {
+    const cache = new QueryClient();
+    const open = [...topicListKey, 0];
+    const closed = [...topicListKey, 30];
+    cache.setQueryData(open, ["old"]);
+    cache.setQueryData(closed, ["unseen"]);
+    const observer = new QueryObserver(cache, {
+      queryKey: open,
+      staleTime: Infinity,
+      queryFn: async () => ["updated"],
+    });
+    const release = observer.subscribe(() => {});
+    await refreshTopicLists(cache);
+    expect(observer.getCurrentResult().data).toEqual(["updated"]);
+    expect(cache.getQueryState(closed)?.isInvalidated).toBe(true);
+    expect(cache.getQueryData(closed)).toEqual(["unseen"]);
+    release();
+    cache.clear();
   });
 });

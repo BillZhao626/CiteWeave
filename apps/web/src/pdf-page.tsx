@@ -65,6 +65,7 @@ function PageRender({
   const canvas = useRef<HTMLCanvasElement>(null),
     anchor = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  const aligned = useRef("");
   const [renderWidth, setRenderWidth] = useState(0),
     [zoom, setZoom] = useState(1);
   const frameId = [
@@ -90,6 +91,10 @@ function PageRender({
   useLayoutEffect(() => {
     if (!expectedPages || ready !== frameId || !scroll.current) return;
     const pane = scroll.current;
+    // Dismissing a lookup on a rendered page must not erase the reader's
+    // scroll position. A different page, scale or selection still realigns.
+    if (aligned.current === frameId && !anchor.current) return;
+    aligned.current = frameId;
     const position = anchor.current
       ? reviewPosition(
           pane,
@@ -104,7 +109,12 @@ function PageRender({
     if (pointer && !ranges.length && anchor.current) {
       const reader = pane.closest<HTMLElement>(".pv-reading");
       if (reader && reader.scrollHeight > reader.clientHeight) {
-        const { top } = reviewPosition(reader, anchor.current, "line");
+        const file = pane.closest<HTMLElement>(".pv-filepane");
+        const compare = file?.querySelector(".pv-reference");
+        const top =
+          file && compare && file.offsetHeight <= reader.clientHeight + 1
+            ? reader.scrollHeight - reader.clientHeight
+            : reviewPosition(reader, anchor.current, "line").top;
         reader.scrollTo({ top, behavior: "instant" });
       }
     }

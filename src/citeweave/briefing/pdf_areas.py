@@ -1,6 +1,7 @@
 """A visual check never promotes locator text or a reader annotation into an answer."""
 
 from datetime import datetime
+from hashlib import sha256
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -10,7 +11,16 @@ from citeweave.document_profiles import content_hash, page_review
 from citeweave.settings import settings
 
 from .contract import Reading, ReadingFocus, ReadRequest, SourceBrief
-from .research_contract import EvidenceGroup, PageHits, PageLeads, PageQuery, PdfArea, ResearchMaterial
+from .research_contract import (
+    EvidenceGroup,
+    PageHits,
+    PageLeads,
+    PageLines,
+    PageQuery,
+    PdfArea,
+    ResearchMaterial,
+    SearchPositions,
+)
 from .research_evidence import selection_hash
 from .sources import Binding, require
 
@@ -61,7 +71,8 @@ def _fold(text: str) -> str:
 
 
 def locate(reading: Reading, bound: tuple[Binding, ...], query: PageQuery) -> PageHits:
-    """Use whole, individually validated bands for page numbers only. Never join rows."""
+    """Use whole, individually validated bands. Never join rows or expose text."""
+    from .pdf_leads import line_position, verified_bands
     from .sources import _blocks
 
     doc = verified(reading, bound)
@@ -70,14 +81,26 @@ def locate(reading: Reading, bound: tuple[Binding, ...], query: PageQuery) -> Pa
     require(term and query.version_id == source.version_id, "pdf_area_invalid_search")
     body = _load_blob(source.canonical_sha256)
     require(len(body) == doc.size)
-    pages: set[int] = set()
-    for row in _blocks(doc, body):
+    # With coordinates enabled we need neither the per-glyph payload nor a
+    # second scan. Keep exactly the original folding, membership and order.
+    positioned = query.include_positions
+    rows = verified_bands(doc, body) if positioned else _blocks(doc, body)
+    hits: dict[int, set[int]] = {}
+    for row in rows:
         if term not in _fold(row["text"]):
             continue
-        page = row["boxes"][0]["page_index"] + 1
-        require(1 <= page <= (source.review_pages or 0), "pdf_area_source_changed")
-        pages.add(page)
-    return PageHits(version_id=query.version_id, pages=tuple(sorted(pages)))
+        page, y = line_position(row, source.review_pages or 0)
+        hits.setdefault(page, set()).add(y)
+    pages = tuple(sorted(hits))
+    positions = None
+    if positioned:
+        positions = SearchPositions(
+            reading_id=reading.id,
+            source_sha256=source.source_sha256,
+            term_sha256=sha256(query.term.encode()).hexdigest(),
+            lines=tuple(PageLines(page=p, centers=tuple(sorted(hits[p]))) for p in pages),
+        )
+    return PageHits(version_id=query.version_id, pages=pages, positions=positions)
 
 
 def leads(reading: Reading, bound: tuple[Binding, ...]) -> PageLeads:

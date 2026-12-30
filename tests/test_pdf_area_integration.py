@@ -113,6 +113,30 @@ def test_page_study_survives_a_real_revision_and_feature_rollback(workspace, mon
         find = item + "/research/pdf-pages"
         page = c.post(find, json=dict(version_id=one, term="17ms"))
         assert page.headers["cache-control"] == "no-store" and page.json()["pages"] == [2]
+        query = dict(version_id=one, term="17ms", include_positions=True)
+        monkeypatch.setattr(cfg, "reading_pdf_check_enabled", False)
+        assert "positions" not in page.json() and c.post(find, json=query).status_code == 409
+        monkeypatch.setattr(cfg, "reading_pdf_check_enabled", True)
+        assert c.get("/v1/runtime-capabilities").json()["reading_pdf_check"]
+        assert c.post(find, json={**query, "include_positions": 1}).status_code == 422
+        assert c.post(find, json={**query, "version_id": other}).status_code == 409
+        checked_page = c.post(find, json=query)
+        assert checked_page.status_code == 200 and checked_page.headers["cache-control"] == "no-store"
+        assert checked_page.json()["pages"] == page.json()["pages"]
+        here = checked_page.json()["positions"]
+        assert here["reading_id"] == b["id"] and here["source_sha256"] == sha256(original).hexdigest()
+        assert here["term_sha256"] == sha256(b"17ms").hexdigest()
+        assert len(here["lines"]) == 1 and here["lines"][0]["page"] == 2
+        assert 0 < here["lines"][0]["centers"][0] < 10000
+        with client(uuid4()) as stranger:
+            denied = stranger.post(find, json=query)
+            assert denied.status_code in (403, 404) and "positions" not in denied.json()
+        monkeypatch.setattr(cfg, flag, False)
+        assert c.post(find, json=query).status_code == 409
+        assert "reading_pdf_check" not in c.get("/v1/runtime-capabilities").json()
+        assert c.post(find, json=dict(version_id=one, term="17ms")).json() == page.json()
+        monkeypatch.setattr(cfg, flag, True)
+        assert c.get(item).json() == first.json() and read_count(ws) == n + 1
         area = dict(
             page=2,
             version_id=one,

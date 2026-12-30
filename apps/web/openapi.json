@@ -13610,6 +13610,16 @@
             },
             "type": "array",
             "title": "Pages"
+          },
+          "positions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchPositions"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -13703,6 +13713,35 @@
         ],
         "title": "PageLeads"
       },
+      "PageLines": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "centers": {
+            "items": {
+              "type": "integer",
+              "maximum": 10000.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 10001,
+            "minItems": 1,
+            "title": "Centers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page",
+          "centers"
+        ],
+        "title": "PageLines",
+        "description": "Distinct line centers, not occurrences, ranges or verified statements."
+      },
       "PageQuery": {
         "properties": {
           "version_id": {
@@ -13715,6 +13754,10 @@
             "maxLength": 128,
             "minLength": 1,
             "title": "Term"
+          },
+          "include_positions": {
+            "type": "boolean",
+            "title": "Include Positions"
           }
         },
         "additionalProperties": false,
@@ -18834,6 +18877,10 @@
             "type": "boolean",
             "title": "Reading Pdf Leads"
           },
+          "reading_pdf_check": {
+            "type": "boolean",
+            "title": "Reading Pdf Check"
+          },
           "reading_source_checks": {
             "type": "boolean",
             "title": "Reading Source Checks"
@@ -19354,6 +19401,42 @@
         ],
         "title": "SearchFacet",
         "description": "A frozen set of literal alternatives, unique within a selected aspect."
+      },
+      "SearchPositions": {
+        "properties": {
+          "reading_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reading Id"
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Sha256"
+          },
+          "term_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Term Sha256"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PageLines"
+            },
+            "type": "array",
+            "maxItems": 600,
+            "title": "Lines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reading_id",
+          "source_sha256",
+          "term_sha256",
+          "lines"
+        ],
+        "title": "SearchPositions"
       },
       "Seek": {
         "properties": {

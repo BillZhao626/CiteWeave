@@ -1,0 +1,91 @@
+.pv-reference {
+  color: var(--cw-text);
+  position: relative;
+  background: var(--rd-paper);
+  border-block: 1px solid var(--cw-border);
+  flex: none;
+  min-width: 0;
+  padding: 0 12px 8px;
+}
+.pv-reference header,
+.pv-reference header > span,
+.pv-reference header > button,
+.pv-lines,
+.pv-saved .pv-hold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pv-reference header {
+  padding-block: 4px;
+  font-size: 12px;
+}
+.pv-reference header > span {
+  color: var(--rd-ink);
+  font-weight: 650;
+  margin-right: auto;
+}
+.pv-reference header > button {
+  min-height: 26px;
+  justify-content: center;
+  background: none;
+  color: var(--rd-ink);
+  line-height: 1.4;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+.pv-reference p {
+  margin: 4px;
+  font-size: 13px;
+}
+.pv-reference-paper {
+  max-height: clamp(76px, 16dvh, 180px);
+  overflow: auto;
+  scrollbar-width: thin;
+  background: white;
+  box-shadow: 0 0 0 1px var(--cw-border);
+  border-radius: 4px;
+}
+.pv-reference-paper canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.pv-reference-paper:focus-visible {
+  outline: 2px solid var(--rd-ink);
+  outline-offset: 1px;
+}
+.pv-lines {
+  margin-top: 7px;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.pv-lines > span {
+  margin-right: auto;
+}
+.pv-lines button {
+  font-size: 12px;
+  padding: 3px 7px;
+}
+.pv-saved .pv-hold {
+  font-weight: 600;
+  align-self: flex-start;
+}
+@media (max-width: 760px) {
+  .pv-reading:has(.pv-reference) .pv-filepane {
+    height: 100%;
+    min-height: 340px;
+  }
+  .pv-reference {
+    padding-inline: 7px;
+  }
+  .pv-reading .pv-reference header {
+    gap: 2px;
+  }
+  .pv-reading:has(.pv-reference) .pv-paper .pdf-scroll {
+    overscroll-behavior-y: auto;
+  }
+}

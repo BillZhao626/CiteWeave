@@ -13,7 +13,7 @@ export const PdfAccess = createContext<PdfOpener>(openPdf);
 // Only the active topic may own this single, already open document. A view
 // still asks the server for current access before displaying it. No response,
 // raw byte array or crop is saved in a cache.
-export function openStudy(version: string) {
+export function openStudy(version: string, invalidated?: () => void) {
   let active:
     | {
         hash: string;
@@ -62,7 +62,10 @@ export function openStudy(version: string) {
           throw Error("source_mismatch");
         return current.doc;
       } catch (error) {
-        if (!signal.aborted && active === current) release();
+        if (!signal.aborted && active === current) {
+          release();
+          invalidated?.();
+        }
         throw error;
       }
     }

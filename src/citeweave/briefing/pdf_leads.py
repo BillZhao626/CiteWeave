@@ -25,15 +25,34 @@ class _Band(TypedDict):
 _bands = TypeAdapter(list[_Band])
 
 
-def locate_lines(doc: Binding, body: bytes, question: str) -> tuple[PageLead, ...]:
+def verified_bands(doc: Binding, body: bytes) -> list[dict]:
     """Skip per-glyph arrays only after reading the hash-verified canonical blob."""
     try:
         bands = _bands.validate_json(body, strict=True)
     except ValidationError:
         raise HTTPException(409, "pdf_area_source_changed") from None
     # The same count, uniqueness, scope and source checks as full projections.
-    rows = _verified_blocks(doc, cast(list[dict], bands))
-    return locations(question, rows, doc.source.review_pages or 0)
+    return _verified_blocks(doc, cast(list[dict], bands))
+
+
+def line_position(b: dict, pages: int) -> tuple[int, int]:
+    require(len(b["boxes"]) == 1, "pdf_area_source_changed")
+    box = b["boxes"][0]
+    index, top, bottom = box.get("page_index"), box.get("top"), box.get("bottom")
+    require(
+        type(index) is int
+        and 0 <= index < pages
+        and type(top) in (int, float)
+        and type(bottom) in (int, float)
+        and 0 <= top < bottom <= 1,
+        "pdf_area_source_changed",
+    )
+    p = box["page_index"] + 1
+    return p, round((box["top"] + box["bottom"]) * 5000)
+
+
+def locate_lines(doc: Binding, body: bytes, question: str) -> tuple[PageLead, ...]:
+    return locations(question, verified_bands(doc, body), doc.source.review_pages or 0)
 
 
 # Same literal fragments as the existing page search shortcuts. An explicit
@@ -102,24 +121,13 @@ def locations(question: str, blocks: list[dict], pages: int) -> tuple[PageLead, 
     frequencies: dict[int, Counter] = defaultdict(Counter)
     df: Counter = Counter()
     for b in blocks:
-        require(len(b["boxes"]) == 1, "pdf_area_source_changed")
-        box = b["boxes"][0]
-        index, top, bottom = box.get("page_index"), box.get("top"), box.get("bottom")
-        require(
-            type(index) is int
-            and 0 <= index < pages
-            and type(top) in (int, float)
-            and type(bottom) in (int, float)
-            and 0 <= top < bottom <= 1,
-            "pdf_area_source_changed",
-        )
-        p = box["page_index"] + 1
+        p, y = line_position(b, pages)
         text = _compact(b["text"])
         folded = text.casefold()
         matched = tuple(w for w in terms if w in folded)
         for w in matched:
             frequencies[p][w] += folded.count(w)
-        groups[p].append(_Line(matched, _labels(text), round((box["top"] + box["bottom"]) * 5000)))
+        groups[p].append(_Line(matched, _labels(text), y))
     for tf in frequencies.values():
         df.update(tf.keys())
     rarity = {w: math.log1p((pages - n + 0.5) / (n + 0.5)) for w, n in df.items()}

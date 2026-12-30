@@ -4699,6 +4699,7 @@ export interface components {
             version_id: string;
             /** Pages */
             pages: number[];
+            positions?: components["schemas"]["SearchPositions"] | null;
         };
         /**
          * PageLead
@@ -4731,6 +4732,16 @@ export interface components {
             /** Locations */
             locations: components["schemas"]["PageLead"][];
         };
+        /**
+         * PageLines
+         * @description Distinct line centers, not occurrences, ranges or verified statements.
+         */
+        PageLines: {
+            /** Page */
+            page: number;
+            /** Centers */
+            centers: number[];
+        };
         /** PageQuery */
         PageQuery: {
             /**
@@ -4740,6 +4751,8 @@ export interface components {
             version_id: string;
             /** Term */
             term: string;
+            /** Include Positions */
+            include_positions?: boolean;
         };
         /** PastPage */
         PastPage: {
@@ -6468,6 +6481,8 @@ export interface components {
             reading_pdf_revisions?: boolean;
             /** Reading Pdf Leads */
             reading_pdf_leads?: boolean;
+            /** Reading Pdf Check */
+            reading_pdf_check?: boolean;
             /** Reading Source Checks */
             reading_source_checks?: boolean;
             /** Reading Table Discussion */
@@ -6648,6 +6663,20 @@ export interface components {
             name: string;
             /** Alternatives */
             alternatives: string[];
+        };
+        /** SearchPositions */
+        SearchPositions: {
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Term Sha256 */
+            term_sha256: string;
+            /** Lines */
+            lines: components["schemas"]["PageLines"][];
         };
         /** Seek */
         Seek: {

@@ -46,6 +46,7 @@ def ensure_reader_profile(
     pages=False,
     session=False,
     leads=False,
+    positions=False,
     capture=False,
     browse=False,
     passages=False,
@@ -113,6 +114,8 @@ def ensure_reader_profile(
         raise RuntimeError("condition passages in the desk require research and linked sources")
     if browse and not capture:
         raise RuntimeError("section browsing requires source capture")
+    if positions and not pages:
+        raise RuntimeError("PDF lookup positions require page review")
     if leads and not pages:
         raise RuntimeError("PDF page hints require page review")
     if session and not pages:
@@ -127,6 +130,7 @@ def ensure_reader_profile(
         expected["services"]["api"]["environment"].update(
             CW_READING_RESEARCH_ENABLED="true",
             CW_READING_PDF_AREAS_ENABLED="true" if pages else "false",
+            CW_READING_PDF_CHECK_ENABLED="true" if positions else "false",
             CW_READING_PDF_LEADS_ENABLED="true" if leads else "false",
             CW_READING_PDF_SESSION_ENABLED="true" if session else "false",
             CW_READING_TOPIC_EVOLUTION_ENABLED="true",
@@ -206,6 +210,7 @@ def main(argv=None):
         pages=False,
         session=False,
         leads=False,
+        positions=False,
         capture=False,
         browse=False,
         passages=False,
@@ -218,6 +223,7 @@ def main(argv=None):
             env={
                 **env,
                 **({"CW_READING_PDF_AREAS_ENABLED": "true"} if pages else {}),
+                **({"CW_READING_PDF_CHECK_ENABLED": "true"} if positions else {}),
                 **({"CW_READING_PDF_LEADS_ENABLED": "true"} if leads else {}),
                 **({"CW_READING_PDF_SESSION_ENABLED": "true"} if session else {}),
                 **({"CW_READING_SOURCE_CAPTURE_ENABLED": "true"} if capture else {}),
@@ -450,6 +456,7 @@ networks:
                         label,
                         command + ["config", "--format", "json"],
                         pages=flags.get("pages", False),
+                        positions=flags.get("positions", False),
                         leads=flags.get("leads", False),
                         session=flags.get("session", False),
                         capture=flags.get("capture", False),
@@ -556,6 +563,7 @@ networks:
             research = dict(sources=True, contributions=True, research=True, **complete)
             verify_profile("research workspace", desk, **research)
             verify_profile("research workspace with local PDF page review", desk, pages=True, **research)
+            verify_profile("desk with PDF lookup positions", desk, pages=True, positions=True, **research)
             verify_profile("desk with PDF page hints", desk, pages=True, leads=True, **research)
             verify_profile("research workspace with active PDF", desk, pages=True, session=True, **research)
             verify_profile("research workspace with source capture", desk, capture=True, **research)

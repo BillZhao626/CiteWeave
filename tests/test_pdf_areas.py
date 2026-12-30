@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 from datetime import UTC, datetime
+from hashlib import sha256
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -170,6 +171,42 @@ def test_search_only_distinct_physical_pages_and_no_cross_band_matches(study):
     with pytest.raises(HTTPException) as ex:
         pdf_areas.locate(b, (doc,), PageQuery(version_id=area.version_id, term="ms"))
     assert ex.value.status_code == 409
+
+
+def test_line_locations_keep_page_semantics_and_bind_term_turn_source(study):
+    store, b, doc, area = study
+    for term in ("teleMETRY", "MS", "e", "17 mS", "TelemetrynOT", "load 17", "s", "not below"):
+        original = PageQuery(version_id=area.version_id, term=term)
+        plain = pdf_areas.locate(b, (doc,), original)
+        assert "positions" not in plain.model_dump()
+        with_lines = pdf_areas.locate(b, (doc,), original.model_copy(update={"include_positions": True}))
+        assert with_lines.pages == plain.pages
+        places = with_lines.positions
+        assert places and places.source_sha256 == area.source_sha256
+        assert places.reading_id == b.id and places.term_sha256 == sha256(term.encode()).hexdigest()
+        assert tuple(x.page for x in places.lines) == plain.pages
+        for page in places.lines:
+            assert tuple(sorted(set(page.centers))) == page.centers
+            assert all(0 < x < 10000 for x in page.centers)
+        if term == "e":
+            assert [len(p.centers) for p in places.lines] == [2, 1]
+        assert "Telemetry" not in with_lines.model_dump_json()
+    q = PageQuery(version_id=area.version_id, term="ms", include_positions=True)
+    with pytest.raises(HTTPException):
+        pdf_areas.locate(b, (doc,), q.model_copy(update={"version_id": uuid4()}))
+    with pytest.raises(HTTPException):
+        pdf_areas.locate(b.model_copy(update={"guidance": "other"}), (doc,), q)
+    store.path(doc.source.canonical_sha256).write_bytes(b"unusable")
+    with pytest.raises(HTTPException):
+        pdf_areas.locate(b, (doc,), q)
+
+
+@pytest.mark.parametrize("bad", [False, 0.5, -1, 2])
+def test_line_anchor_rejects_invalid_physical_page(study, bad):
+    from citeweave.briefing.pdf_leads import line_position
+
+    with pytest.raises(HTTPException):
+        line_position({"boxes": [{"page_index": bad, "top": 0, "bottom": 1}]}, 2)
 
 
 def test_cannot_reinterpret_as_machine_answer_or_change_profiles(study):

@@ -75,11 +75,29 @@ class AddArea(ProposalSelection):
 class PageQuery(Fixed):
     version_id: UUID
     term: str = Field(min_length=1, max_length=128)
+    include_positions: bool = Field(default_factory=bool, strict=True, exclude_if=lambda value: not value)
+
+
+class PageLines(Fixed):
+    """Distinct line centers, not occurrences, ranges or verified statements."""
+
+    page: int = Field(ge=1, le=600, strict=True)
+    centers: tuple[Annotated[int, Field(ge=0, le=10000, strict=True)], ...] = Field(
+        min_length=1, max_length=10001
+    )
+
+
+class SearchPositions(Fixed):
+    reading_id: UUID
+    source_sha256: Hash
+    term_sha256: Hash
+    lines: tuple[PageLines, ...] = Field(max_length=600)
 
 
 class PageHits(Fixed):
     version_id: UUID
     pages: tuple[int, ...]
+    positions: SearchPositions | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class PageLead(Fixed):

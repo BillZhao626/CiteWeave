@@ -28,6 +28,8 @@ import {
   readingRows,
   evidence,
   listTopics,
+  topicListKey,
+  refreshTopicLists,
   readTopic,
   rememberProgress,
   researchNames,
@@ -84,7 +86,6 @@ const fresh = {
   refetchOnReconnect: false,
   refetchOnWindowFocus: false,
 } as const;
-const listKey = ["reader", "research", "list"] as const;
 const key = (id: string) => ["reader", "research", "topic", id] as const;
 
 function Including({
@@ -487,7 +488,7 @@ export default function ResearchDialog({
   const cache = useQueryClient();
   const history = useQuery({
     ...fresh,
-    queryKey: [...listKey, offset],
+    queryKey: [...topicListKey, offset],
     queryFn: ({ signal }) => listTopics(offset, signal),
     enabled: (!id && !picking) || !!quick,
   });
@@ -526,7 +527,7 @@ export default function ResearchDialog({
     onSuccess: (current, request) => {
       const changed = current.revision_id !== request.body.operation_id;
       cache.setQueryData(key(current.topic_id), current);
-      void cache.invalidateQueries({ queryKey: listKey });
+      void refreshTopicLists(cache);
       const action = request.body.change;
       if (
         action.kind === "pin" ||
@@ -710,7 +711,7 @@ export default function ResearchDialog({
   function carry(next: Topic) {
     if (!finding || !t || !canRecover(t, next, finding)) return;
     cache.setQueryData(key(next.topic_id), next);
-    void cache.invalidateQueries({ queryKey: listKey });
+    void refreshTopicLists(cache);
     changes.reset();
     read(undefined);
     showEvent(finding.origin);

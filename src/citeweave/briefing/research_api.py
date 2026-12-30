@@ -735,8 +735,15 @@ def mount(app, principal, cache: ProjectionCache):
         kb_id: UUID, turn_id: UUID, body: PageQuery, response: Response, workspace=Depends(principal)
     ):
         response.headers["Cache-Control"] = "no-store"
-        _enabled()
+        if body.include_positions:
+            from citeweave.settings import settings
+
+            _require_areas()
+            require(settings().reading_pdf_check_enabled, "pdf_check_disabled")
+        else:
+            _enabled()
         with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
             authorized_kb(db, kb_id, workspace)
             reading = checked(record(db, workspace, kb_id, turn_id))
             return pdf_areas.locate(

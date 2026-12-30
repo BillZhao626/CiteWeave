@@ -21,7 +21,7 @@ import { useRuntimeCapabilities } from "./readerMode";
 import { newLibrary } from "./reader/library";
 import { latestReading, recentInLibrary, recentKey } from "./reader/service";
 import { trials, type ExampleSet } from "./reader/examples";
-import { listTopics } from "./reader/research-data";
+import { listTopics, topicListKey } from "./reader/research-data";
 import "./reader/start.css";
 
 const Trial = lazy(() => import("./reader/trial"));
@@ -33,7 +33,7 @@ function TopicResume({ kb, browse }: { kb: string; browse: boolean }) {
   // Do not infer a library scope or resurrect the last open question.
   const [id, open] = useState("");
   const recent = useQuery({
-    queryKey: ["reader", "research", "list", 0],
+    queryKey: [...topicListKey, 0],
     queryFn: ({ signal }) => listTopics(0, signal),
     enabled: !id,
     retry: false,

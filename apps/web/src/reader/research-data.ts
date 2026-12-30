@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { verifyAreaTopic, sameArea } from "./pdf-area-data";
 import { checkDiscussions } from "./source-grid";
 import { researchParagraphs } from "./find-window";
@@ -171,6 +172,17 @@ async function verifiedTopic(topic: Topic) {
     }
   }
   return checkDiscussions(topic);
+}
+
+export const topicListKey = ["reader", "research", "list"] as const;
+
+// An initial list read may predate a successful write. Invalidating alone
+// can reuse that in-flight request when there is no data yet. Retire it
+// before refreshing active pages or marking a closed picker stale. Never
+// cancel a write or infer the contents/order of a page from a single topic.
+export async function refreshTopicLists(cache: QueryClient) {
+  await cache.cancelQueries({ queryKey: topicListKey });
+  await cache.invalidateQueries({ queryKey: topicListKey });
 }
 
 export async function listTopics(offset: number, signal: AbortSignal) {

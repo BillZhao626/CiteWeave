@@ -7,11 +7,14 @@ import {
   LocateFixed,
   Scan,
   Search,
+  Pin,
   RotateCcw,
 } from "lucide-react";
 import { leadsFor, nextPlaces, shortcuts, type Lead } from "./pdf-leads";
 import { ApiError } from "../api";
 import { FileLink, PageFrame } from "./pdf-frame";
+import { CheckPaper, Reference, referenceFor } from "./pdf-check";
+import type { MarkedPage } from "./pdf-strips";
 import {
   findPages,
   previewArea,
@@ -22,6 +25,8 @@ import {
 } from "./pdf-area-data";
 import {
   listTopics,
+  topicListKey,
+  refreshTopicLists,
   revise,
   researchError,
   type Mutation,
@@ -111,32 +116,54 @@ function PageSuggestions({
   );
 }
 
+type Position = { page: number; y: number; word?: string };
+type Focus = Lead | Position;
+
 function PageSearch({
   b,
   page,
   go,
+  check,
+  cursor,
+  clear,
+  locked,
 }: {
   b: Brief;
   page: number;
-  go: (n: number) => void;
+  go: (n: number, line?: Position) => void;
+  check: boolean;
+  cursor?: Position;
+  clear: () => void;
+  locked: boolean;
 }) {
   const [word, type] = useState("");
   const [term, search] = useState("");
+  const [plain, fallback] = useState(false);
+  const positioned = check && !plain;
   const result = useQuery({
     ...fresh,
     enabled: !!term,
-    queryKey: ["reader", "pdf-pages", b.kb_id, b.id, term],
-    queryFn: ({ signal }) => findPages(b, term, signal),
+    queryKey: ["reader", "pdf-pages", b.kb_id, b.id, term, positioned],
+    queryFn: ({ signal }) => findPages(b, term, signal, positioned),
   });
   const tokens = shortcuts(b.request.question);
+  const points = result.data?.find((p) => p.page === page)?.centers ?? [];
+  const at =
+    cursor && term === cursor.word && page === cursor.page
+      ? points.indexOf(cursor.y)
+      : -1;
+  const visit = (n: number, y?: number) =>
+    go(n, y === undefined ? undefined : { page: n, y, word: term });
   return (
     <section className="pv-search">
       <form
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          if (term === word.trim() && term) void result.refetch();
-          else search(word.trim());
+          if (term === word.trim() && term) {
+            clear();
+            void result.refetch();
+          } else search(word.trim());
         }}
       >
         <input
@@ -147,6 +174,7 @@ function PageSearch({
           onChange={(e) => {
             type(e.target.value);
             search("");
+            clear();
           }}
         />
         <button disabled={!word.trim() || result.isFetching}>
@@ -161,6 +189,7 @@ function PageSearch({
             <button
               key={token}
               onClick={() => {
+                clear();
                 type(token);
                 search(token);
               }}
@@ -173,24 +202,62 @@ function PageSearch({
       {!!term && (
         <div role="status">
           {result.isError ? (
-            <p role="alert">{researchError(result.error)}</p>
+            <>
+              <p role="alert">{researchError(result.error)}</p>
+              {positioned && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clear();
+                    fallback(true);
+                  }}
+                >
+                  改用普通查页
+                </button>
+              )}
+            </>
           ) : result.isFetching ? (
             "正在查找…"
           ) : result.data?.length ? (
             <>
               <small>找到 {result.data.length} 页 · 按原件顺序</small>
               <div className="pv-chips" aria-label="命中页码">
-                {result.data.map((p) => (
+                {result.data.map(({ page: p, centers }) => (
                   <button
                     key={p}
                     aria-label={"查看第 " + p + " 页"}
                     aria-pressed={p === page}
-                    onClick={() => go(p)}
+                    disabled={locked}
+                    onClick={() => visit(p, centers[0])}
                   >
                     {p}
                   </button>
                 ))}
               </div>
+              {positioned &&
+                (points.length > 1 && at >= 0 ? (
+                  <div className="pv-lines">
+                    <span>
+                      本页第 {at + 1} / {points.length} 处
+                    </span>
+                    <button
+                      type="button"
+                      disabled={locked || at === 0}
+                      onClick={() => visit(page, points[at - 1])}
+                    >
+                      上一处
+                    </button>
+                    <button
+                      type="button"
+                      disabled={locked || at === points.length - 1}
+                      onClick={() => visit(page, points[at + 1])}
+                    >
+                      下一处
+                    </button>
+                  </div>
+                ) : (
+                  <small>点页码定位到首个命中行。请核对原件。</small>
+                ))}
             </>
           ) : (
             <p>可检索文字中未找到。试试更短的原词，或直接翻页。</p>
@@ -207,7 +274,9 @@ export default function PdfWorkspace({
   remember,
   writable,
   leads,
+  check = false,
 }: {
+  check?: boolean;
   leads?: boolean;
   prior?: Place;
   remember: (p: Place) => void;
@@ -218,7 +287,8 @@ export default function PdfWorkspace({
   const cache = useQueryClient();
   const [start] = useState(() => continuePage(b, prior));
   const [page, show] = useState(start);
-  const [focus, point] = useState<Lead>();
+  const [focus, point] = useState<Focus>();
+  const [held, hold] = useState<MarkedPage>();
   useEffect(() => {
     remember({
       kb: b.kb_id,
@@ -254,7 +324,7 @@ export default function PdfWorkspace({
   const history = useQuery({
     ...fresh,
     enabled: !!area,
-    queryKey: ["reader", "research", "list", offset],
+    queryKey: [...topicListKey, offset],
     queryFn: ({ signal }) => listTopics(offset, signal),
   });
   const preview = useQuery({
@@ -269,9 +339,7 @@ export default function PdfWorkspace({
     gcTime: 0,
     onSuccess: (data) => {
       cache.setQueryData(["reader", "research", "topic", data.topic_id], data);
-      void cache.invalidateQueries({
-        queryKey: ["reader", "research", "list"],
-      });
+      void refreshTopicLists(cache);
       setArea(undefined);
       draw(false);
       fail("");
@@ -307,7 +375,7 @@ export default function PdfWorkspace({
         : undefined,
     );
   }
-  function go(n: number, lead?: Lead) {
+  function go(n: number, lead?: Focus) {
     if (page === n) {
       if (lead && !area && !locked) point({ ...lead });
       return;
@@ -352,6 +420,39 @@ export default function PdfWorkspace({
       },
     });
   }
+  const request = receipt.isSuccess ? receipt.variables.body.change : undefined;
+  const latest =
+    check && receipt.isSuccess && request?.kind === "pdf_area"
+      ? referenceFor(b, receipt.data, request.area)
+      : undefined;
+  const manual = focus && !("terms" in focus) ? focus : undefined;
+  const frame = (
+    <>
+      {held && check && (
+        <Reference
+          key={held.entries[0].id}
+          mark={held}
+          close={() => hold(undefined)}
+          locked={locked || !!area || active}
+          back={() =>
+            go(held.area.page, {
+              page: held.area.page,
+              y: Math.round((held.area.top + held.area.bottom) / 2),
+            })
+          }
+        />
+      )}
+      <PageFrame
+        source={source}
+        page={page}
+        pointer={
+          manual ? (check ? manual : undefined) : leads ? focus : undefined
+        }
+        go={go}
+        editor={writable ? { area, active, select, fail, locked } : undefined}
+      />
+    </>
+  );
   return (
     <div className="pv-study pv-reading">
       <aside className="pv-notebook">
@@ -368,12 +469,22 @@ export default function PdfWorkspace({
             b={b}
             start={start}
             page={page}
-            focus={focus}
+            focus={focus && "terms" in focus ? focus : undefined}
             locked={locked || active || !!area}
             visit={go}
           />
         )}
-        <PageSearch b={b} page={page} go={go} />
+        <PageSearch
+          b={b}
+          page={page}
+          go={go}
+          cursor={manual}
+          check={check}
+          locked={locked}
+          clear={() => {
+            if (manual?.word) point(undefined);
+          }}
+        />
         {writable ? (
           <section className="pv-add">
             <div className="pv-actions">
@@ -488,7 +599,10 @@ export default function PdfWorkspace({
                   <div role="alert">
                     {unsure
                       ? "未收到有效回执。用同一个请求确认后再操作。"
-                      : researchError(receipt.error)}
+                      : receipt.error instanceof ApiError &&
+                          receipt.error.message === "research_revision_changed"
+                        ? "另一处已更新议题。本次修改未提交，选区仍保留。请重读列表，核对议题后再保存。"
+                        : researchError(receipt.error)}
                     {unsure && receipt.variables ? (
                       <button onClick={() => send(receipt.variables)}>
                         确认本次操作
@@ -527,6 +641,17 @@ export default function PdfWorkspace({
                 ? "已收录"
                 : "操作已处理，记录又有更新"}
             </span>
+            {latest && latest.entries[0].id !== held?.entries[0].id && (
+              <button
+                className="pv-hold"
+                type="button"
+                disabled={locked || active}
+                onClick={() => hold(latest)}
+              >
+                <Pin size={14} />
+                {held ? "改用这段对照" : "留在上方对照"}
+              </button>
+            )}
             <button onClick={() => open(receipt.data.topic_id)}>
               回看标记与判断
             </button>
@@ -535,13 +660,11 @@ export default function PdfWorkspace({
       </aside>
       <div className="pv-filepane">
         <FileLink source={source} />
-        <PageFrame
-          source={source}
-          page={page}
-          pointer={leads ? focus : undefined}
-          go={go}
-          editor={writable ? { area, active, select, fail, locked } : undefined}
-        />
+        {check ? (
+          <CheckPaper version={source.version_id}>{frame}</CheckPaper>
+        ) : (
+          frame
+        )}
       </div>
       {dialog && (
         <Suspense fallback={<span>读取标记…</span>}>

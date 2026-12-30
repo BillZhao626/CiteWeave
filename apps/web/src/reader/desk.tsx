@@ -1808,6 +1808,7 @@ export default function Reader({
                 key={result.reading.id}
                 reading={result.reading}
                 leads={!!features.data?.reading_pdf_leads}
+                check={!!features.data?.reading_pdf_check}
                 writable={!!features.data?.reading_pdf_areas}
                 prior={place}
                 remember={rememberPage}

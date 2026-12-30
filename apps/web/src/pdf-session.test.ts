@@ -13,7 +13,7 @@ const headers = {
 };
 const doc = { numPages: 9 } as PDFDocumentProxy;
 const transport = vi.fn();
-function setup(version = "sample") {
+function setup(version = "sample", invalidated?: () => void) {
   vi.stubGlobal(
     "fetch",
     transport.mockResolvedValue(new Response(null, { headers })),
@@ -26,7 +26,7 @@ function setup(version = "sample") {
       return doc;
     },
   );
-  return { signals, session: openStudy("sample") };
+  return { signals, session: openStudy("sample", invalidated) };
 }
 const view = () => new AbortController();
 afterEach(() => {
@@ -122,6 +122,19 @@ it("an obsolete view cannot use a successful check that arrived after close", as
   session.release();
   await expect(next).rejects.toThrow("source_unavailable");
   expect(signals[0].aborted).toBe(true);
+});
+it("alerts a simultaneous viewer when a second check denies the grant", async () => {
+  const invalidated = vi.fn();
+  const { signals, session } = setup("sample", invalidated);
+  await session.read(source, view().signal, digest, 9);
+  transport.mockResolvedValueOnce(new Response(null, { status: 403 }));
+  await expect(
+    session.read(source, view().signal, digest, 9),
+  ).rejects.toThrow();
+  expect(invalidated).toHaveBeenCalledTimes(1);
+  expect(signals[0].aborted).toBe(true);
+  session.release();
+  expect(invalidated).toHaveBeenCalledTimes(1);
 });
 it("a failed request invalidates access and never shows the last good source", async () => {
   const { signals, session } = setup();

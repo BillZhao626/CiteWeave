@@ -97,6 +97,19 @@ def test_page_study_survives_a_real_revision_and_feature_rollback(workspace, mon
         assert b["guidance"] and not b["references"] and not b["claims"]
         item = url + "/" + b["id"]
         preview = item + "/research/pdf-areas"
+        hints = item + "/research/pdf-leads"
+        monkeypatch.setattr(cfg, "reading_pdf_leads_enabled", False)
+        assert c.get(hints).status_code == 409
+        monkeypatch.setattr(cfg, "reading_pdf_leads_enabled", True)
+        assert c.get("/v1/runtime-capabilities").json()["reading_pdf_leads"]
+        hint = c.get(hints)
+        assert hint.status_code == 200 and hint.headers["cache-control"] == "no-store"
+        result = hint.json()
+        assert result["reading_id"] == b["id"] and result["version_id"] == one
+        assert result["source_sha256"] == sha256(original).hexdigest()
+        assert result["locations"] == []
+        assert c.get(item).json() == first.json()
+        assert read_count(ws) == n + 1
         find = item + "/research/pdf-pages"
         page = c.post(find, json=dict(version_id=one, term="17ms"))
         assert page.headers["cache-control"] == "no-store" and page.json()["pages"] == [2]
@@ -143,6 +156,7 @@ def test_page_study_survives_a_real_revision_and_feature_rollback(workspace, mon
         assert c.put(topic, json=pin).json() == current
         with client(uuid4()) as foreign:
             assert foreign.get(topic).status_code in (403, 404)
+            assert foreign.get(hints).status_code in (403, 404)
             assert foreign.post(preview, json=area).status_code in (403, 404)
             assert foreign.post(find, json=dict(version_id=one, term="17")).status_code in (403, 404)
         draft = upload(c, _pages(23), document_id=v1["document_id"])
@@ -150,6 +164,7 @@ def test_page_study_survives_a_real_revision_and_feature_rollback(workspace, mon
         assert c.get(topic).json() == current
         two = draft.json()["version"]["id"]
         run_ingestion(draft.json()["job"]["id"])
+        assert c.get(hints).json() == result
         updated = c.get(topic).json()
         row = updated["entries"][0]
         assert row["updates"] == [dict(version_id=one, sequence=1, latest_sequence=2)]
@@ -162,6 +177,7 @@ def test_page_study_survives_a_real_revision_and_feature_rollback(workspace, mon
     with client(ws) as c:
         assert grant not in c.head(link).headers
         assert submit(c, url, reading).status_code == 409
+        assert c.get(hints).status_code == 409
         assert c.post(preview, json=area).status_code == 409
         assert c.get(topic).json() == updated and c.put(topic, json=pin).json() == updated
         assert c.get(item).json() == first.json()
@@ -169,6 +185,15 @@ def test_page_study_survives_a_real_revision_and_feature_rollback(workspace, mon
 
         monkeypatch.setattr(cfg, flag, True)
         later = submit(c, url, {**reading, "version_ids": [two]}).json()["reading"]
+        probe = submit(c, url, dict(question="响应时间是多少 ms？", version_ids=[two])).json()["reading"]
+        path = url + "/" + probe["id"] + "/research/pdf-leads"
+        count = read_count(ws)
+        data = c.get(path).json()
+        assert data["source_sha256"] == draft.json()["version"]["source_sha256"]
+        assert data["version_id"] == two and data["reading_id"] == probe["id"]
+        assert [(x["page"], x["terms"]) for x in data["locations"]] == [(2, ["ms"])]
+        assert read_count(ws) == count
+        assert c.get(hints).json() == result
         newer = {**area, "version_id": two, "source_sha256": draft.json()["version"]["source_sha256"]}
         source = c.post(url + "/" + later["id"] + "/research/pdf-areas", json=newer).json()
         add = dict(

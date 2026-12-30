@@ -761,6 +761,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/pdf-leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page Leads */
+        get: operations["page_leads_v1_knowledge_bases__kb_id__readings__turn_id__research_pdf_leads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research/pdf-pages": {
         parameters: {
             query?: never;
@@ -4683,6 +4700,37 @@ export interface components {
             /** Pages */
             pages: number[];
         };
+        /**
+         * PageLead
+         * @description Scroll target only. It cannot identify an excerpt or enter a study as a mark.
+         */
+        PageLead: {
+            /** Page */
+            page: number;
+            /** Y */
+            y: number;
+            /** Terms */
+            terms: string[];
+            /** Label */
+            label: string | null;
+        };
+        /** PageLeads */
+        PageLeads: {
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Locations */
+            locations: components["schemas"]["PageLead"][];
+        };
         /** PageQuery */
         PageQuery: {
             /**
@@ -6418,6 +6466,8 @@ export interface components {
             reading_pdf_areas?: boolean;
             /** Reading Pdf Revisions */
             reading_pdf_revisions?: boolean;
+            /** Reading Pdf Leads */
+            reading_pdf_leads?: boolean;
             /** Reading Source Checks */
             reading_source_checks?: boolean;
             /** Reading Table Discussion */
@@ -9300,6 +9350,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResearchMaterial"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_leads_v1_knowledge_bases__kb_id__readings__turn_id__research_pdf_leads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kb_id: string;
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageLeads"];
                 };
             };
             /** @description Validation Error */

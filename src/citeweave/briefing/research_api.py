@@ -35,6 +35,7 @@ from .research_contract import (
     MarkProgress,
     NewVersion,
     PageHits,
+    PageLeads,
     PageQuery,
     PdfArea,
     PersonalNote,
@@ -715,6 +716,19 @@ def mount(app, principal, cache: ProjectionCache):
         _enabled()
         with guarded() as db:
             return _load(db, workspace, kb_id, turn_id, cache)[1]
+
+    @app.get(PATH + "/{turn_id}/research/pdf-leads", response_model=PageLeads)
+    def page_leads(kb_id: UUID, turn_id: UUID, response: Response, workspace=Depends(principal)):
+        from citeweave.settings import settings
+
+        response.headers["Cache-Control"] = "no-store"
+        _require_areas()
+        require(settings().reading_pdf_leads_enabled, "pdf_leads_disabled")
+        with guarded() as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            authorized_kb(db, kb_id, workspace)
+            reading = checked(record(db, workspace, kb_id, turn_id))
+            return pdf_areas.leads(reading, bindings(db, workspace, kb_id, reading.request.version_ids))
 
     @app.post(PATH + "/{turn_id}/research/pdf-pages", response_model=PageHits)
     def pdf_pages(

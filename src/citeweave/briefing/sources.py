@@ -573,7 +573,10 @@ def project(
 
 
 def _blocks(binding: Binding, blob: bytes) -> list[dict]:
-    blocks = json.loads(blob)
+    return _verified_blocks(binding, json.loads(blob))
+
+
+def _verified_blocks(binding: Binding, blocks: list[dict]) -> list[dict]:
     if not isinstance(blocks, list) or not 0 < len(blocks) <= _MAX_BLOCKS:
         raise HTTPException(413, "reading_scope_too_large")
     scope = binding.scope.model_dump(mode="json")

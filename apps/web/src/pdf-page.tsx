@@ -23,6 +23,7 @@ type Props = {
     total: number;
     go: (page: number) => void;
     layer?: React.ReactNode;
+    pointer?: { page: number; y: number };
   };
 };
 
@@ -53,6 +54,7 @@ function PageRender({
   const [current, setPageIndex] = useState(initial);
   const pageIndex = review ? review.page - 1 : current;
   const nav = (i: number) => (review ? review.go(i + 1) : setPageIndex(i));
+  const pointer = review?.pointer;
   const expectedPages = review?.total;
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [loadError, setLoadError] = useState("");
@@ -89,10 +91,24 @@ function PageRender({
     if (!expectedPages || ready !== frameId || !scroll.current) return;
     const pane = scroll.current;
     const position = anchor.current
-      ? reviewPosition(pane, anchor.current)
+      ? reviewPosition(
+          pane,
+          anchor.current,
+          pointer && !ranges.length ? "line" : "selection",
+        )
       : { top: 0, left: 0 };
     pane.scrollTo({ ...position, behavior: "instant" });
-  }, [ready, frameId, expectedPages]);
+    // In a stacked layout the page can be entirely below the question.
+    // Reveal the requested line in that second viewport as well. Keep
+    // keyboard focus on the button and leave saved areas and the body alone.
+    if (pointer && !ranges.length && anchor.current) {
+      const reader = pane.closest<HTMLElement>(".pv-reading");
+      if (reader && reader.scrollHeight > reader.clientHeight) {
+        const { top } = reviewPosition(reader, anchor.current, "line");
+        reader.scrollTo({ top, behavior: "instant" });
+      }
+    }
+  }, [ready, frameId, expectedPages, pointer, ranges.length]);
 
   // Keep the authorized bytes only for the lifetime of this mounted document.
   // Resizing, zooming and paging never need another fetch.
@@ -278,6 +294,17 @@ function PageRender({
               visibility: ready === frameId ? "visible" : "hidden",
             }}
           />
+          {ready === frameId &&
+            !error &&
+            pointer?.page === pageIndex + 1 &&
+            !boxes.length && (
+              <div
+                className="pv-pointer"
+                ref={anchor}
+                aria-hidden
+                style={{ top: (pointer.y / 10000) * size.height }}
+              />
+            )}
           {ready === frameId && !error && review?.layer}
           {ready === frameId &&
             boxes.map((box, i) => (

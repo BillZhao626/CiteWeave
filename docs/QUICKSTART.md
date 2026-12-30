@@ -79,6 +79,8 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 若常需在同一篇 PDF 的几处标记间往返，可在同一实例的 `.env` 另加 `CW_READING_PDF_SESSION_ENABLED=true`，同样重启。默认关闭。每次切换仍核对权限和文件。关闭该项并重新打开议题即可恢复逐次下载。详见[核对与回退](adr/0418-open-study-document.md)。
 
+第一次翻论文时想看[原页线索](RESEARCH_WORKSPACE.md#从原问找到第一处可核对的位置)，在已启用原页研究的实例另加 `CW_READING_PDF_LEADS_ENABLED=true`，按上面方法重启。它使用原问里的词和图表编号在本机找页。系统没有替你判定哪个数字可比。该项默认关闭，独立于同篇原件保持打开的选项。改回 `false`、重启并刷新页面即可停用。
+
 这条路径包含 `-TraceContributions`。按[试读步骤](RESEARCH_WORKSPACE.md#看清上次核对后有哪些变化)核对几条判断，记下进度，再改写一条，重开时可以直接看到变化。新功能默认关闭，CPU 版不调用云端回答模型。停用前先结束或取消手头的编辑。改回原有启动组合时保留新程序与数据库。要继续查看议题，请重新开启研究工作台。
 
 要试用[原文选段](RESEARCH_WORKSPACE.md#在原文里看见一条会改变结论的限制)，先用上面的安装命令生成本地配置，再按原参数停止实例。在该实例已生成的 `.env` 中设置 `CW_READING_SOURCE_CAPTURE_ENABLED=true`。默认关闭。仍使用上面的 `-ReaderCpu -ResearchDesk`。停止后将该项设为 `false` 并重新启动，可隐藏选段入口和卡片上的位置，已保存的原文和修订仍在。若终端也设置了同名变量，以启动时实际传给 Compose 的值为准。先备份，整套旧程序不能直接读取升级后的库，见[回退说明](adr/0403-reader-selected-passage.md#上线验证和回退)。

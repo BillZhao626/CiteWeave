@@ -1,6 +1,15 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookMarked, Check, Scan, Search, RotateCcw } from "lucide-react";
+import {
+  BookMarked,
+  Check,
+  ChevronRight,
+  LocateFixed,
+  Scan,
+  Search,
+  RotateCcw,
+} from "lucide-react";
+import { leadsFor, nextPlaces, shortcuts, type Lead } from "./pdf-leads";
 import { ApiError } from "../api";
 import { FileLink, PageFrame } from "./pdf-frame";
 import {
@@ -28,6 +37,80 @@ const fresh = {
   refetchOnWindowFocus: false,
 } as const;
 
+function PageSuggestions({
+  b,
+  start,
+  focus,
+  page,
+  locked,
+  visit,
+}: {
+  b: Brief;
+  start: number;
+  focus?: Lead;
+  page: number;
+  locked: boolean;
+  visit: (n: number, h?: Lead) => void;
+}) {
+  const result = useQuery({
+    ...fresh,
+    queryKey: [
+      "reader",
+      "pdf-leads",
+      b.kb_id,
+      b.id,
+      b.documents[0].source.version_id,
+    ],
+    queryFn: ({ signal }) => leadsFor(b, signal),
+  });
+  if (result.isError)
+    return <small role="status">暂时无法定位，可用原词查页。</small>;
+  if (!result.data) return <small role="status">正在按原问定位…</small>;
+  const here = result.data.find((v) => v.page === start);
+  const options = nextPlaces(result.data, start);
+  if (!options.length && !here)
+    return (
+      <small role="status">没有定位到合适的原页。可试试原文中的术语。</small>
+    );
+  return (
+    <section className="pv-leads" aria-label="按原问找页">
+      <div>
+        <strong>
+          <LocateFixed size={15} />
+          原页线索
+        </strong>
+        {here || page !== start ? (
+          <button
+            type="button"
+            disabled={locked}
+            onClick={() => visit(start, here)}
+          >
+            {page === start ? "定位本页" : "回第 " + start + " 页"}
+          </button>
+        ) : (
+          <span>按原问查找</span>
+        )}
+      </div>
+      {options.map((h) => (
+        <button
+          type="button"
+          key={h.page}
+          disabled={locked}
+          aria-pressed={page === h.page && focus?.page === h.page}
+          onClick={() => visit(h.page, h)}
+        >
+          <strong>第 {h.page} 页</strong>
+          <span>
+            {[...(h.label ? [h.label + " 附近"] : []), ...h.terms].join(" · ")}
+          </span>
+          <ChevronRight size={15} aria-hidden />
+        </button>
+      ))}
+      <small>只提示查找位置，条件请在原页核对。</small>
+    </section>
+  );
+}
+
 function PageSearch({
   b,
   page,
@@ -45,11 +128,7 @@ function PageSearch({
     queryKey: ["reader", "pdf-pages", b.kb_id, b.id, term],
     queryFn: ({ signal }) => findPages(b, term, signal),
   });
-  const tokens = Array.from(
-    new Set(b.request.question.match(/[A-Za-z0-9]+(?:[-._/][A-Za-z0-9]+)*/g)),
-  )
-    .filter((t) => t.length >= 2 && t.length <= 32)
-    .slice(0, 5);
+  const tokens = shortcuts(b.request.question);
   return (
     <section className="pv-search">
       <form
@@ -127,7 +206,9 @@ export default function PdfWorkspace({
   prior,
   remember,
   writable,
+  leads,
 }: {
+  leads?: boolean;
   prior?: Place;
   remember: (p: Place) => void;
   reading: Brief;
@@ -137,6 +218,7 @@ export default function PdfWorkspace({
   const cache = useQueryClient();
   const [start] = useState(() => continuePage(b, prior));
   const [page, show] = useState(start);
+  const [focus, point] = useState<Lead>();
   useEffect(() => {
     remember({
       kb: b.kb_id,
@@ -225,14 +307,18 @@ export default function PdfWorkspace({
         : undefined,
     );
   }
-  function go(n: number) {
+  function go(n: number, lead?: Lead) {
+    if (page === n) {
+      if (lead && !area && !locked) point({ ...lead });
+      return;
+    }
     if (
-      page === n ||
       locked ||
       (area && !window.confirm("当前选区还未保存。放弃选区并换页？"))
     )
       return;
     if (area) select();
+    point(lead);
     show(n);
     draw(false);
     fail("");
@@ -276,6 +362,16 @@ export default function PdfWorkspace({
         <p>{b.guidance}</p>
         {start > 1 && page === start && (
           <small className="pv-kicker">接着上次读到的第 {start} 页</small>
+        )}
+        {leads && (
+          <PageSuggestions
+            b={b}
+            start={start}
+            page={page}
+            focus={focus}
+            locked={locked || active || !!area}
+            visit={go}
+          />
         )}
         <PageSearch b={b} page={page} go={go} />
         {writable ? (
@@ -442,6 +538,7 @@ export default function PdfWorkspace({
         <PageFrame
           source={source}
           page={page}
+          pointer={leads ? focus : undefined}
           go={go}
           editor={writable ? { area, active, select, fail, locked } : undefined}
         />

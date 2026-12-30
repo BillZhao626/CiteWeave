@@ -82,6 +82,22 @@ class PageHits(Fixed):
     pages: tuple[int, ...]
 
 
+class PageLead(Fixed):
+    """Scroll target only. It cannot identify an excerpt or enter a study as a mark."""
+
+    page: int = Field(ge=1, le=600, strict=True)
+    y: int = Field(ge=0, le=10000, strict=True)
+    terms: tuple[Annotated[str, Field(pattern=r"^[A-Za-z0-9._/-]{2,32}$")], ...] = Field(max_length=5)
+    label: Annotated[str, Field(pattern=r"^[图表][0-9]{1,5}(\.[0-9]{1,5})?$")] | None
+
+
+class PageLeads(Fixed):
+    reading_id: UUID
+    version_id: UUID
+    source_sha256: Hash
+    locations: tuple[PageLead, ...] = Field(max_length=3)
+
+
 class SpanChoice(Fixed):
     version_id: UUID
     first: int = Field(ge=0, strict=True)

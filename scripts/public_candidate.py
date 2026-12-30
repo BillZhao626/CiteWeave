@@ -196,6 +196,7 @@ PUBLIC_DOCS = {
     "docs/adr/0416-compare-original-areas.md",
     "docs/adr/0417-review-revised-sources.md",
     "docs/adr/0418-open-study-document.md",
+    "docs/adr/0419-find-source-pages.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

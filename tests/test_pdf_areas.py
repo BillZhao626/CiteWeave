@@ -1,5 +1,6 @@
 """Authored PDFs for locator integrity. None of these tests grades an answer."""
 
+import json
 from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -104,6 +105,49 @@ def study(tmp_path, monkeypatch):
         version_id=src.version_id, source_sha256=raw, page=2, left=1, top=0, right=5124, bottom=9000
     )
     return store, b, binding, area
+
+
+def test_fast_locator_keeps_scope_and_cannot_supply_citation_offsets(study):
+    from citeweave.briefing.pdf_leads import _bands, locate_lines, locations
+    from citeweave.briefing.sources import _blocks
+
+    store, b, doc, _ = study
+    data = store.get(doc.source.canonical_sha256)
+    question = b.request.question
+    full = _blocks(doc, data)
+    projected = _bands.validate_json(data, strict=True)
+    assert all("char_boxes" in r for r in full)
+    assert all(set(r) == {"scope", "source_sha256", "block_id", "text", "boxes"} for r in projected)
+    assert locate_lines(doc, data, question) == locations(question, full, 2)
+    row = full[0]
+    cases = [
+        [],
+        full + [row],
+        [row | {"scope": dict(row["scope"], extra="a")}],
+        [row | {"source_sha256": "a" * 64}],
+        [row | {"boxes": []}],
+        [row | {"text": 123}],
+        [row | {"boxes": [row["boxes"][0] | {"page_index": True}]}],
+    ]
+    for malformed in [b"not json", *(json.dumps(r).encode() for r in cases)]:
+        with pytest.raises(HTTPException) as err:
+            locate_lines(doc, malformed, question)
+        assert err.value.status_code in (409, 413)
+
+
+def test_page_leads_are_bounded_read_only_and_need_the_same_source(study):
+    store, b, doc, area = study
+    original = b.model_dump_json()
+    leads = pdf_areas.leads(b, (doc,))
+    assert leads.reading_id == b.id and leads.version_id == area.version_id
+    assert [v.page for v in leads.locations] == [2]
+    assert b.model_dump_json() == original
+    with pytest.raises(HTTPException):
+        pdf_areas.leads(b.model_copy(update={"guidance": "replaced"}), (doc,))
+    store.path(doc.source.canonical_sha256).write_bytes(b"bad")
+    with pytest.raises(HTTPException) as ex:
+        pdf_areas.leads(b, (doc,))
+    assert ex.value.status_code == 409
 
 
 def test_search_only_distinct_physical_pages_and_no_cross_band_matches(study):

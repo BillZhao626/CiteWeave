@@ -1807,6 +1807,7 @@ export default function Reader({
               <PdfWorkspace
                 key={result.reading.id}
                 reading={result.reading}
+                leads={!!features.data?.reading_pdf_leads}
                 writable={!!features.data?.reading_pdf_areas}
                 prior={place}
                 remember={rememberPage}

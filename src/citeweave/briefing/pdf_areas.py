@@ -10,7 +10,7 @@ from citeweave.document_profiles import content_hash, page_review
 from citeweave.settings import settings
 
 from .contract import Reading, ReadingFocus, ReadRequest, SourceBrief
-from .research_contract import EvidenceGroup, PageHits, PageQuery, PdfArea, ResearchMaterial
+from .research_contract import EvidenceGroup, PageHits, PageLeads, PageQuery, PdfArea, ResearchMaterial
 from .research_evidence import selection_hash
 from .sources import Binding, require
 
@@ -78,6 +78,21 @@ def locate(reading: Reading, bound: tuple[Binding, ...], query: PageQuery) -> Pa
         require(1 <= page <= (source.review_pages or 0), "pdf_area_source_changed")
         pages.add(page)
     return PageHits(version_id=query.version_id, pages=tuple(sorted(pages)))
+
+
+def leads(reading: Reading, bound: tuple[Binding, ...]) -> PageLeads:
+    from .pdf_leads import locate_lines
+
+    doc = verified(reading, bound)
+    source = doc.source
+    body = _load_blob(source.canonical_sha256)
+    require(len(body) == doc.size, "pdf_area_source_changed")
+    return PageLeads(
+        reading_id=reading.id,
+        version_id=source.version_id,
+        source_sha256=source.source_sha256,
+        locations=locate_lines(doc, body, reading.request.question),
+    )
 
 
 def restore(reading: Reading, bound: tuple[Binding, ...], area: PdfArea) -> ResearchMaterial:

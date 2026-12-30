@@ -136,7 +136,9 @@ export function PageFrame({
   go,
   editor,
   pin,
+  pointer,
 }: {
+  pointer?: { page: number; y: number };
   source: Source;
   page: number;
   go: (n: number) => void;
@@ -157,6 +159,7 @@ export function PageFrame({
         review={{
           page,
           total: validateSource(source),
+          pointer: pin ? undefined : pointer,
           go,
           layer: editor && <Overlay key={page} {...editor} />,
         }}

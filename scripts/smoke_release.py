@@ -43,6 +43,7 @@ def ensure_reader_profile(
     sources=False,
     contributions=False,
     research=False,
+    pages=False,
     capture=False,
     browse=False,
     passages=False,
@@ -110,6 +111,8 @@ def ensure_reader_profile(
         raise RuntimeError("condition passages in the desk require research and linked sources")
     if browse and not capture:
         raise RuntimeError("section browsing requires source capture")
+    if pages and not research:
+        raise RuntimeError("PDF page review requires research")
     if capture and not research:
         raise RuntimeError("source capture requires research")
     if research:
@@ -117,6 +120,7 @@ def ensure_reader_profile(
             raise RuntimeError("research requires contribution comparison")
         expected["services"]["api"]["environment"].update(
             CW_READING_RESEARCH_ENABLED="true",
+            CW_READING_PDF_AREAS_ENABLED="true" if pages else "false",
             CW_READING_TOPIC_EVOLUTION_ENABLED="true",
             CW_READING_RESEARCH_BRIEFS_ENABLED="true",
             CW_READING_SOURCE_CHECKS_ENABLED="true",
@@ -186,13 +190,16 @@ def main(argv=None):
     checks = []
     stage = [None]
 
-    def run(label, args, timeout=90, *, capture=False, browse=False, passages=False, pending=False):
+    def run(
+        label, args, timeout=90, *, pages=False, capture=False, browse=False, passages=False, pending=False
+    ):
         stage[0] = label
         result = subprocess.run(
             args,
             cwd=ROOT,
             env={
                 **env,
+                **({"CW_READING_PDF_AREAS_ENABLED": "true"} if pages else {}),
                 **({"CW_READING_SOURCE_CAPTURE_ENABLED": "true"} if capture else {}),
                 **({"CW_READING_SECTION_BROWSE_ENABLED": "true"} if browse else {}),
                 **({"CW_READING_CONDITION_PASSAGES_ENABLED": "true"} if passages else {}),
@@ -422,6 +429,7 @@ networks:
                     run(
                         label,
                         command + ["config", "--format", "json"],
+                        pages=flags.get("pages", False),
                         capture=flags.get("capture", False),
                         browse=flags.get("browse", False),
                         passages=flags.get("passages", False),
@@ -525,6 +533,7 @@ networks:
             desk = overlay(roles_profile, "reading-contributions", "research-desk")
             research = dict(sources=True, contributions=True, research=True, **complete)
             verify_profile("research workspace", desk, **research)
+            verify_profile("research workspace with local PDF page review", desk, pages=True, **research)
             verify_profile("research workspace with source capture", desk, capture=True, **research)
             verify_profile(
                 "research workspace with section browsing", desk, capture=True, browse=True, **research

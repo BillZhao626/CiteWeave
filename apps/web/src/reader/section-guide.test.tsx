@@ -170,6 +170,33 @@ it("keeps each original numeric value clickable, and joins same-paragraph fragme
   expect(render()).not.toContain("data-numbers");
 });
 
+it("keeps an in-document comparison bound to its single file and complete paragraphs", () => {
+  const packet = guide();
+  const b = packet.reading;
+  b.focus.purpose = "compare";
+  b.guide_revision = "within-document-v1";
+  expect(() => validate(packet)).toThrow("reading_identity_invalid");
+  delete b.documents[0].points[0].display_range;
+  const render = () =>
+    renderToStaticMarkup(
+      <SectionGuide
+        result={validate(packet)}
+        expanded={false}
+        show={() => {}}
+      />,
+    );
+  expect(render().match(/<blockquote/g)).toHaveLength(1);
+  b.references[1].location = "正文 ¶4";
+  expect(render().match(/<blockquote/g)).toHaveLength(2);
+  b.request.version_ids = ["different"];
+  expect(() => validate(packet)).toThrow("reading_identity_invalid");
+  b.request.version_ids = ["a", "b"];
+  expect(() => validate(packet)).toThrow("reading_identity_invalid");
+  b.request.version_ids = ["a"];
+  b.focus.purpose = "find";
+  expect(() => validate(packet)).toThrow("reading_identity_invalid");
+});
+
 it("fails closed for a reading revision the client cannot interpret", () => {
   const wrong = guide();
   Object.assign(wrong.reading, { guide_revision: "future-revision" });

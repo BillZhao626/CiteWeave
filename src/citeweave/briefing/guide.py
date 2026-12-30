@@ -27,6 +27,7 @@ from .extract import identity
 from .focus import _COMPARE, _QUOTED, _SUMMARY, _UNSUPPORTED, _names
 from .grouped_tables import HeaderTable
 from .guide_article import article
+from .guide_comparison import within
 from .guide_minutes import minutes
 from .guide_origins import submissions
 from .guide_papers import study
@@ -216,6 +217,13 @@ def _pack(
             return None
         plan.trace_answer = TraceAnswer(label=anchors[0], text=guide.answer.text)
     return focus, plan
+
+
+def within_document(
+    docs: tuple[Document, ...], request: ReadRequest, turn: UUID, prior: Reading | None
+) -> tuple[ReadingFocus, BriefPlan] | None:
+    value = within(docs, request, turn, prior)
+    return _pack(docs, turn, value, prior) if value else None
 
 
 def option_check(

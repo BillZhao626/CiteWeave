@@ -54,8 +54,9 @@ from .find_text import (
     find,
     open_hit,
 )
-from .focus import returning, route
+from .focus import NEED_PAIR, returning, route
 from .grids import check_grid, frames, grid_window, selected_rows, table_plan
+from .guide_comparison import LOCAL_GAP, local
 from .guide_quantities import quantities
 from .header_sources import confirm_headers, eligible, headers_enabled, inspect_header
 from .highlights import highlights
@@ -246,7 +247,9 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
     if val.focus.target == "section-guide-v1":
         originals = tuple(load(b).with_paragraphs() for b in bound)
         restored_guide = (
-            guide.option_check(originals, val.request, val.id)
+            guide.within_document(originals, val.request, val.id, context)
+            if val.guide_revision == "within-document-v1"
+            else guide.option_check(originals, val.request, val.id)
             if val.guide_revision == "option-check-v1"
             else guide.cover_list(originals, val.request, val.id)
             if val.guide_revision == "cover-list-v1"
@@ -677,7 +680,18 @@ def create(
         existing = _existing(db, workspace, kb, key, fp, cache)
         if existing:
             return existing
-        head = _previous(db, workspace, kb, request)
+        try:
+            head = _previous(db, workspace, kb, request)
+        except HTTPException as error:
+            # READ COMMITTED may see a successor inserted just after the
+            # key lookup. Reauthorize and replay only an exact receipt.
+            if error.status_code != 409 or error.detail != "reading_stale_head":
+                raise
+            authorized_kb(db, kb, workspace)
+            existing = _existing(db, workspace, kb, key, fp, cache)
+            if existing is None:
+                raise
+            return existing
         prior = head
         if request.reply_to:
             require(
@@ -957,7 +971,22 @@ def create(
             )
             if followups and not issue:
                 eligible_clauses = linked_clauses(context, query, focus)
-            plan = compose(docs, focus, issue, question=query.question, eligible_clauses=eligible_clauses)
+            comparison = None
+            if (
+                issue == NEED_PAIR
+                and questions
+                and settings().reading_same_file_enabled
+                and local(opened, query, context)
+            ):
+                comparison = guide.within_document(opened, query, turn, context)
+                if not comparison:
+                    issue = LOCAL_GAP
+            if comparison:
+                docs = opened
+                focus, plan = comparison
+                guide_revision = "within-document-v1"
+            else:
+                plan = compose(docs, focus, issue, question=query.question, eligible_clauses=eligible_clauses)
             if followups and not issue and settings().reading_condition_checks_enabled and query == request:
                 restored = recover_condition(
                     docs,
@@ -971,7 +1000,7 @@ def create(
                 )
                 if restored is not None:
                     focus, plan = routed, restored
-            if settings().reading_proceedings_enabled:
+            if not comparison and settings().reading_proceedings_enabled:
                 attach_index(plan, docs, focus, with_examples=True)
                 attach_byline(plan, docs, focus)
         if scope.choice and scope.choice.record_number:

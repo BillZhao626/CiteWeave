@@ -293,6 +293,7 @@ function validateGuide({ reading: b, excerpts }: Wire) {
         "cover-list-v1",
         "option-check-v1",
         "topic-return-v1",
+        "within-document-v1",
         "contributions-v1",
         "contributions-v2",
         "contributions-reply-v1",
@@ -302,6 +303,18 @@ function validateGuide({ reading: b, excerpts }: Wire) {
   if (
     guide &&
     (b.guide_revision === "topic-return-v1") !== (b.focus.origin === "returned")
+  )
+    throw new Error("reading_identity_invalid");
+  if (
+    b.guide_revision === "within-document-v1" &&
+    (b.request.version_ids.length !== 1 ||
+      b.documents.length !== 1 ||
+      b.documents[0].source.version_id !== b.request.version_ids[0] ||
+      b.request.reply_to ||
+      b.request.header_checks?.length ||
+      b.choice ||
+      b.focus.purpose !== "compare" ||
+      b.documents[0].points.some((p) => p.display_range))
   )
     throw new Error("reading_identity_invalid");
   if (

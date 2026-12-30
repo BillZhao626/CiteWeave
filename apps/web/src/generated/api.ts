@@ -5674,7 +5674,7 @@ export interface components {
             record_order?: components["schemas"]["RecordOrder"] | null;
             record_digest?: components["schemas"]["RecordDigest"] | null;
             /** Guide Revision */
-            guide_revision?: ("relations-v2" | "questions-v3" | "scopes-v4" | "scopes-v5" | "sources-v6" | "cover-list-v1" | "option-check-v1" | "topic-return-v1" | "contributions-v1" | "contributions-v2" | "contributions-reply-v1") | null;
+            guide_revision?: ("relations-v2" | "questions-v3" | "scopes-v4" | "scopes-v5" | "sources-v6" | "cover-list-v1" | "option-check-v1" | "topic-return-v1" | "within-document-v1" | "contributions-v1" | "contributions-v2" | "contributions-reply-v1") | null;
             trace_answer?: components["schemas"]["TraceAnswer"] | null;
             /** Draft Titles */
             draft_titles?: string[] | null;

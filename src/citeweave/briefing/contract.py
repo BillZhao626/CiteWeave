@@ -846,6 +846,7 @@ class Reading(Fixed):
             "cover-list-v1",
             "option-check-v1",
             "topic-return-v1",
+            "within-document-v1",
             "contributions-v1",
             "contributions-v2",
             "contributions-reply-v1",
@@ -962,6 +963,17 @@ class Reading(Fixed):
             or self.documents[0].grid is None
         ):
             raise ValueError("reading_revision_mixing")
+        if self.guide_revision == "within-document-v1" and (
+            len(self.request.version_ids) != 1
+            or len(self.documents) != 1
+            or self.documents[0].source.version_id != self.request.version_ids[0]
+            or any(p.display_range for p in self.documents[0].points)
+            or self.focus.purpose != "compare"
+            or self.choice
+            or self.request.reply_to
+            or self.request.header_checks
+        ):
+            raise ValueError("reading_comparison_scope")
         if self.guide_revision == "option-check-v1" and (
             self.request.reply_to
             or self.request.header_checks

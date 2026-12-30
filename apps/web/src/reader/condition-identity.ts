@@ -19,6 +19,26 @@ export async function checkConditionLines(
   }
   const versions = b.documents.map((d) => d.source.version_id);
   const values = proof.method === "value-locations-v1";
+  const review = proof.review;
+  if ((proof.method === "pending-context-v1") !== !!review) invalid();
+  if (
+    review &&
+    (!review.parent ||
+      review.parent !== (b.request.reply_to ?? b.request.expected_head) ||
+      !/^[0-9a-f]{64}$/.test(review.parent_sha256) ||
+      proof.projection_stamp != null ||
+      b.focus.turn_id !== review.parent ||
+      b.focus.origin !== "continued" ||
+      b.focus.purpose !== "status" ||
+      b.focus.category !== "open" ||
+      b.focus.target ||
+      b.references.length ||
+      b.claims.length ||
+      b.excluded?.length ||
+      !Array.isArray(review.signals) ||
+      review.signals.length > lines.length)
+  )
+    invalid();
   if (
     values
       ? versions.length !== 1 ||
@@ -35,9 +55,10 @@ export async function checkConditionLines(
   if (
     (proof.method !== "quantity-context-v1" &&
       proof.method !== "quantity-context-v2" &&
-      !values) ||
+      !values &&
+      !review) ||
     !proof.expression ||
-    !b.request.question.includes(proof.expression) ||
+    (!review && !b.request.question.includes(proof.expression)) ||
     !proof.groups.length ||
     !lines.length ||
     lines.length > 72 ||
@@ -137,6 +158,24 @@ export async function checkConditionLines(
       ];
     }),
   );
+  if (review) {
+    let offset = 0;
+    for (const s of review.signals) {
+      if (
+        ![
+          "consensus-gap",
+          "confirmation",
+          "open",
+          "conditional",
+          "option",
+          "support",
+        ].includes(s.kind)
+      )
+        invalid();
+      while (offset < lines.length && lines[offset].label !== s.label) offset++;
+      if (offset++ >= lines.length) invalid();
+    }
+  }
   const identity =
     proof.method !== "quantity-context-v1"
       ? [
@@ -145,6 +184,13 @@ export async function checkConditionLines(
           versions,
           b.focus.topic,
           b.focus.terms,
+          ...(review
+            ? [
+                review.parent,
+                review.parent_sha256,
+                review.signals.map((s) => [s.label, s.kind]),
+              ]
+            : []),
           ...(values
             ? [proof.matched_paragraphs, proof.groups.map((g) => g.match_span)]
             : []),

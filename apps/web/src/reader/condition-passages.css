@@ -168,3 +168,111 @@
     gap: 5px;
   }
 }
+
+.rc-pending .rc-intro {
+  gap: 6px 12px;
+  margin-bottom: 7px;
+}
+.rc-pending .rc-intro > span {
+  margin-left: 0;
+}
+.rc-pending .rc-intro h2 {
+  font-size: 17px;
+}
+.rc-pending .rc-remark {
+  margin: 8px 0 14px;
+  font-size: 13px;
+}
+.rc-pending .rc-edition > header {
+  padding: 10px 14px;
+}
+.rc-pending summary {
+  font-size: 13px;
+  color: var(--cw-muted);
+  padding: 14px;
+  cursor: pointer;
+}
+.rc-pending summary:hover,
+.rc-pending summary:focus-visible {
+  color: var(--rd-ink);
+}
+.rc-pending .rc-band p[data-signal] {
+  border-inline-start: 3px solid var(--rd-ink);
+  padding: 7px 6px;
+  align-items: start;
+  background: var(--rd-tint);
+  margin: 6px 0;
+  border-radius: 0 6px 6px 0;
+}
+.rc-pending
+  .rc-band
+  p:is(
+    [data-signal="open"],
+    [data-signal="confirmation"],
+    [data-signal="consensus-gap"]
+  ) {
+  border-inline-start-color: var(--rc-note);
+  background: color-mix(in srgb, var(--rc-note) 8%, transparent);
+  --rc-note: light-dark(#8c4803, #ffbf72);
+}
+.rc-signal {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 640;
+  color: var(--rc-note, var(--rd-ink));
+}
+.rc-pending .rc-band p[data-signal="option"] {
+  border: 0;
+  background: none;
+  margin: 0;
+  padding: 3px 0;
+}
+.rc-pending .rc-band p[data-signal="option"] .rc-signal {
+  display: inline;
+  margin-right: 7px;
+}
+.rc-pending .rc-band p[data-signal] button {
+  color: inherit;
+}
+
+.rc-review-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 7px 0 14px;
+}
+.rc-review-links:empty {
+  display: none;
+}
+.rc-review-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 5px 9px;
+  font-size: 13px;
+  border: 1px solid var(--cw-border);
+  border-radius: 7px;
+  background: var(--rd-paper);
+  color: var(--rd-ink);
+}
+.rc-review-links
+  button:is(
+    [data-signal="open"],
+    [data-signal="confirmation"],
+    [data-signal="consensus-gap"]
+  ) {
+  color: light-dark(#8c4803, #ffbf72);
+}
+.rc-review-links button span {
+  color: var(--cw-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.rc-review-links button:is(:hover, :focus-visible) {
+  border-color: currentColor;
+}
+.rc-review-links button:is(:hover, :focus-visible) span {
+  color: inherit;
+}

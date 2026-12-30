@@ -354,7 +354,12 @@ function Library({
               }
               onClick={() => jump(item.id)}
             >
-              <span>{item.question}</span>
+              {item.parent_id && item.title !== item.question && (
+                <span className="rd-recent-scope" title={item.title}>
+                  {item.title}
+                </span>
+              )}
+              <span title={item.question}>{item.question}</span>
               <small>
                 {item.source_count} 份资料 ·{" "}
                 {item.id === latest

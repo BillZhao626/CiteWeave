@@ -17,7 +17,7 @@ from citeweave.domain import KnowledgeBaseRow, VersionRow
 from citeweave.domain import ReadingTurnRow as Row
 from citeweave.settings import settings
 
-from . import condition_passages, guide, rationale, revisions, study
+from . import condition_passages, decision_scope, guide, rationale, revisions, study
 from .amounts import matching_ranges
 from .approval import assess_sources, attach_byline, proposal_status, status_claims
 from .arithmetic import calculate
@@ -25,7 +25,9 @@ from .choice import Resolved, resolve_choice
 from .compose import BriefPlan, compose, identify_record
 from .conditions import recover_condition
 from .contract import (
+    ConditionLine,
     CoverPreview,
+    Excerpt,
     HeaderPreview,
     ReadHistory,
     Reading,
@@ -423,7 +425,7 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
             and plan.wanted == {(r.version_id, r.ordinal): r.label for r in val.references},
             "reading_history_invalid",
         )
-    lines = condition_passages.reopen(db, bound, val, cache)
+    lines = _condition_lines(db, workspace, bound, val, cache, context)
     return ReadResult(reading=val, excerpts=resolve(db, bound, val.references), condition_lines=lines)
 
 
@@ -576,6 +578,93 @@ def _choose_sources(
     )
 
 
+def _lock_head(
+    db: Session,
+    workspace: UUID,
+    kb: UUID,
+    request: ReadRequest,
+    key: str,
+    fp: str,
+    head: Reading | None,
+    prior: Reading | None,
+    cache: ProjectionCache | None,
+) -> ReadResult | None:
+    # Serialize the same idempotency key across KBs and writers; a second
+    # unique constraint fences two different keys for the same parent.
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k,0))"), {"k": f"cw-brief:{workspace}:{key}"}
+    )
+    authorized_kb(db, kb, workspace, lock=True)
+    existing = _existing(db, workspace, kb, key, fp, cache)
+    if existing:
+        return existing
+    require(
+        _previous(db, workspace, kb, request) == head
+        and (not request.reply_to or _reply_for_write(db, workspace, kb, request) == prior),
+        "reading_stale_head",
+    )
+    return None
+
+
+def _publish(
+    db: Session,
+    workspace: UUID,
+    key: str,
+    fp: str,
+    value: Reading,
+    excerpts: tuple[Excerpt, ...],
+    lines: tuple[ConditionLine, ...],
+) -> ReadResult:
+    turn, kb, request = value.id, value.kb_id, value.request
+    payload = value.model_dump(mode="json")
+    # Keep the previous stored shape for legacy plans. A v2 turn still
+    # needs a v2-capable reader, even with new v2 writes disabled.
+    if value.focus.minutes_view is None:
+        payload["focus"].pop("minutes_view", None)
+    if value.choice and not value.choice.ordered:
+        payload["choice"].pop("ordered", None)
+    db.add(
+        Row(
+            id=turn,
+            thread_id=value.thread_id,
+            parent_id=request.expected_head,
+            workspace_id=workspace,
+            kb_id=kb,
+            key=key,
+            fingerprint=fp,
+            created_at=value.created_at,
+            payload=payload,
+            digest=content_hash(payload),
+        )
+    )
+    db.flush()
+    stored = _checked(_record(db, workspace, kb, turn))
+    require(stored == value, "reading_history_invalid")
+    return ReadResult(reading=stored, excerpts=excerpts, condition_lines=lines)
+
+
+def _condition_lines(
+    db: Session,
+    workspace: UUID,
+    bound: tuple[Binding, ...],
+    value: Reading,
+    cache: ProjectionCache | None,
+    context: Reading | None = None,
+) -> tuple[ConditionLine, ...]:
+    if not (value.condition_passages and value.condition_passages.review):
+        return condition_passages.reopen(db, bound, value, cache)
+    parent = context or context_for_replay(db, workspace, value.kb_id, value.request)
+    if not parent or not (focus := decision_scope.intent(value.request, parent, value.id)):
+        raise ValueError("condition_review_parent")
+    _verify_context(parent, bound)
+    lines = condition_passages.reopen(db, bound, parent, cache)
+    require(
+        decision_scope.build(parent, value.request, value.id, value.created_at, focus, lines) == value,
+        "condition_review_changed",
+    )
+    return lines
+
+
 def create(
     workspace: UUID, kb: UUID, request: ReadRequest, key: str, cache: ProjectionCache | None = None
 ) -> ReadResult:
@@ -691,6 +780,29 @@ def create(
                     scope = Resolved(request)
         query = scope.request
         earlier = None if scope.issue or explicit_table else _return_to(db, workspace, kb, query, prior)
+        # Only an unqualified follow-up on the same ordered editions can
+        # reuse an earlier, already bounded view. No new candidate search.
+        if (
+            followups
+            and settings().reading_decision_scope_enabled
+            and settings().reading_condition_passages_enabled
+            and prior is not None
+            and query == request
+            and not (
+                scope.issue or scope.choice or proof or why or task or earlier or returning(request.question)
+            )
+            and (pending_focus := decision_scope.intent(request, prior, turn))
+        ):
+            _verify_context(prior, initial)
+            if existing := _lock_head(db, workspace, kb, request, key, fp, head, prior, cache):
+                return existing
+            final = bindings(db, workspace, kb, request.version_ids)
+            require(raw == final and initial == final, "reading_version_changed")
+            lines = condition_passages.reopen(db, final, prior, cache)
+            value = decision_scope.build(
+                prior, request, turn, db.scalar(select(func.clock_timestamp())), pending_focus, lines
+            )
+            return _publish(db, workspace, key, fp, value, (), lines)
         # Make a single verified projection. The existing planner must receive
         # exactly its ordinary view, including its original opaque boundaries.
         # Prepared layouts change how a source is read, never which questions
@@ -865,19 +977,10 @@ def create(
         if scope.choice and scope.choice.record_number:
             identify_record(plan, docs[0])
     with guarded() as db:
-        # Serialize the same idempotency key across KBs and writers; a second
-        # unique constraint fences two different keys for the same parent.
-        db.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:k,0))"), {"k": f"cw-brief:{workspace}:{key}"}
-        )
-        authorized_kb(db, kb, workspace, lock=True)
-        existing = _existing(db, workspace, kb, key, fp, cache)
-        if existing:
+        if existing := _lock_head(db, workspace, kb, request, key, fp, head, prior, cache):
             return existing
         require(
-            _previous(db, workspace, kb, request) == head
-            and (not request.reply_to or _reply_for_write(db, workspace, kb, request) == prior)
-            and (task is None or _checked(_record(db, workspace, kb, task.id)) == task)
+            (task is None or _checked(_record(db, workspace, kb, task.id)) == task)
             and (
                 before_check is None or _checked(_record(db, workspace, kb, before_check.id)) == before_check
             )
@@ -997,32 +1100,7 @@ def create(
             locations, lines = condition_passages.locations(db, final, value, docs)
             if locations:
                 value = value.model_copy(update={"condition_passages": locations})
-        payload = value.model_dump(mode="json")
-        # Keep the previous stored shape for legacy plans. A v2 turn still
-        # needs a v2-capable reader, even with new v2 writes disabled.
-        if value.focus.minutes_view is None:
-            payload["focus"].pop("minutes_view", None)
-        if value.choice and not value.choice.ordered:
-            payload["choice"].pop("ordered", None)
-        db.add(
-            Row(
-                id=turn,
-                thread_id=value.thread_id,
-                parent_id=request.expected_head,
-                workspace_id=workspace,
-                kb_id=kb,
-                key=key,
-                fingerprint=fp,
-                created_at=value.created_at,
-                payload=payload,
-                digest=content_hash(payload),
-            )
-        )
-        db.flush()
-        stored = _checked(_record(db, workspace, kb, turn))
-        require(stored == value, "reading_history_invalid")
-        result = ReadResult(reading=stored, excerpts=excerpts, condition_lines=lines)
-    return result
+        return _publish(db, workspace, key, fp, value, excerpts, lines)
 
 
 def mount(app, principal):
@@ -1476,7 +1554,7 @@ def mount(app, principal):
                     bound = bindings(db, workspace, kb_id, value.request.version_ids)
                     for entry, side in zip(value.documents, bound, strict=True):
                         _unchanged(entry.source, side)
-                    condition_passages.reopen(db, bound, value, cache)
+                    _condition_lines(db, workspace, bound, value, cache)
                     side = next(b for b in bound if b.source.version_id == marked.version_id)
                     if proof.matched_paragraphs is not None:
                         body = project(db, side, cache).with_paragraphs()

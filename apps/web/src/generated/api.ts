@@ -2471,7 +2471,8 @@ export interface components {
              * Method
              * @enum {string}
              */
-            method: "quantity-context-v1" | "quantity-context-v2" | "value-locations-v1";
+            method: "quantity-context-v1" | "quantity-context-v2" | "value-locations-v1" | "pending-context-v1";
+            review?: components["schemas"]["DecisionReview"] | null;
             /** Matched Paragraphs */
             matched_paragraphs?: number | null;
             /** Expression */
@@ -2873,6 +2874,31 @@ export interface components {
             when: string;
             /** Lines */
             lines: components["schemas"]["Original"][];
+        };
+        /** DecisionReview */
+        DecisionReview: {
+            /**
+             * Parent
+             * Format: uuid
+             */
+            parent: string;
+            /** Parent Sha256 */
+            parent_sha256: string;
+            /** Signals */
+            signals: components["schemas"]["DecisionSignal"][];
+        };
+        /**
+         * DecisionSignal
+         * @description A reading aid on one whole line, never a claim that a proposal passed.
+         */
+        DecisionSignal: {
+            /** Label */
+            label: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "consensus-gap" | "confirmation" | "open" | "option" | "conditional" | "support";
         };
         /** DevelopmentAIView */
         DevelopmentAIView: {

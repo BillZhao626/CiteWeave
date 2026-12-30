@@ -196,12 +196,31 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             CW_READING_SOURCE_CHECKS_ENABLED="true",
             CW_READING_SOURCE_CAPTURE_ENABLED="false",
             CW_READING_SECTION_BROWSE_ENABLED="false",
+            CW_READING_CONDITION_PASSAGES_ENABLED="false",
+            CW_READING_DECISION_SCOPE_ENABLED="false",
             CW_READING_REVISION_LINKS_ENABLED="true",
             CW_READING_STUDY_COMPARISONS_ENABLED="true",
             CW_READING_STUDY_BASIS_ENABLED="true",
             CW_READING_MATCHED_DIFFERENCES_ENABLED="true",
         )
         smoke.ensure_reader_profile(original, desk, research=True, **options)
+        passages = json.loads(json.dumps(desk))
+        passages["services"]["api"]["environment"]["CW_READING_CONDITION_PASSAGES_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, passages, research=True, passages=True, **options)
+        with pytest.raises(RuntimeError, match="require research"):
+            smoke.ensure_reader_profile(original, passages, passages=True, **options)
+        pending = json.loads(json.dumps(passages))
+        pending["services"]["api"]["environment"]["CW_READING_DECISION_SCOPE_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, pending, research=True, passages=True, pending=True, **options)
+        with pytest.raises(RuntimeError, match="requires condition passages"):
+            smoke.ensure_reader_profile(original, pending, research=True, pending=True, **options)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, pending, research=True, passages=True, **options)
+        pending["services"]["m1-worker"]["environment"]["CW_READING_DECISION_SCOPE_ENABLED"] = "true"
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(
+                original, pending, research=True, passages=True, pending=True, **options
+            )
         flagged = json.loads(json.dumps(desk))
         capture = "CW_READING_SOURCE_CAPTURE_ENABLED"
         flagged["services"]["api"]["environment"][capture] = "true"

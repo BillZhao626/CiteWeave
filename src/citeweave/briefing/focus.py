@@ -41,6 +41,10 @@ _COMPARE = re.compile(
     r"比较|对比|差别|区别|变化|不同|相比|上次|上一[份轮次]|分别|异同|多了什么|哪些变|两家|几家|各家|\b(?:versus|vs|compar\w*|differ\w*|chang\w*|previous|both|each)\b",
     re.I,
 )
+PENDING = re.compile(
+    r"待定|未决|待议|没定|还没|悬而未决|仍在讨论|未明确|待确认|尚未|仍需讨论|还在讨论|未解决|\b(?:unresolved|open issues?|pending|FFS)\b",
+    re.I,
+)
 _STATUS = re.compile(
     r"明确|定下|定了|确定|待定|待议|讨论|结论|共识|通过|决定|进展|采纳|建议|提案|提了|决定|还没|落地|未决|达成|\b(?:agreed?|decid\w*|status|unresolved|open issues?|decision\w*|conclusions?|propos\w*|pending)\b",
     re.I,
@@ -290,11 +294,7 @@ def route(
     many = len(request.version_ids) > 1
     compare = bool(_COMPARE.search(q))
     category: FilterCategory | None = None
-    pending = re.search(
-        r"待定|未决|待议|没定|还没|悬而未决|仍在讨论|未明确|待确认|尚未|仍需讨论|还在讨论|未解决|\b(?:unresolved|open issues?|pending|FFS)\b",
-        q,
-        re.I,
-    )
+    pending = PENDING.search(q)
     settled = re.search(
         r"已(?:经)?(?:定|达成|确认|明确)|有了结论|共识|已决定|\b(?:agreement|agreed|decided)\b", q, re.I
     )

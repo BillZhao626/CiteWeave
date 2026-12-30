@@ -681,10 +681,24 @@ class ConditionGroup(Fixed):
     match_span: tuple[int, int] | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
+class DecisionSignal(Fixed):
+    """A reading aid on one whole line, never a claim that a proposal passed."""
+
+    label: str = Field(pattern=r"^Q[1-9][0-9]?$")
+    kind: Literal["consensus-gap", "confirmation", "open", "option", "conditional", "support"]
+
+
+class DecisionReview(Fixed):
+    parent: UUID
+    parent_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    signals: tuple[DecisionSignal, ...] = Field(max_length=72)
+
+
 class ConditionPassages(Fixed):
     """A separately bound source view. The ordinary claim vector is immutable."""
 
-    method: Literal["quantity-context-v1", "quantity-context-v2", "value-locations-v1"]
+    method: Literal["quantity-context-v1", "quantity-context-v2", "value-locations-v1", "pending-context-v1"]
+    review: DecisionReview | None = Field(default=None, exclude_if=lambda v: v is None)
     matched_paragraphs: int | None = Field(default=None, ge=1, le=100000, exclude_if=lambda v: v is None)
     expression: str = Field(min_length=1, max_length=1200)
     groups: tuple[ConditionGroup, ...] = Field(min_length=1, max_length=72)
@@ -701,6 +715,12 @@ class ConditionPassages(Fixed):
     def locked(self):
         if len(self.links()) > 72:
             raise ValueError("condition_view_overflow")
+        if (self.method == "pending-context-v1") != bool(self.review):
+            raise ValueError("condition_review_method")
+        if self.review:
+            selected = [s.label for s in self.review.signals]
+            if self.projection_stamp or selected != [r.label for r in self.links() if r.label in selected]:
+                raise ValueError("condition_review_selection")
         locations = self.method == "value-locations-v1"
         if locations != (self.matched_paragraphs is not None) or (
             locations
@@ -744,6 +764,7 @@ def condition_digest(
     lines: tuple[ConditionLine, ...],
     reading: "Reading | None" = None,
     matched: int | None = None,
+    review: DecisionReview | None = None,
 ) -> str:
     # A compact, ordered array also verified by the reader. The raw text is
     # separately hashed, including any original OMML representation.
@@ -778,6 +799,17 @@ def condition_digest(
             reading.focus.terms,
         ]
     )
+    if review:
+        if reading is None or matched is not None:
+            raise ValueError("condition_review_context")
+        identity[0] = "pending-context-v1"
+        identity.extend(
+            [
+                str(review.parent),
+                review.parent_sha256,
+                [[s.label, s.kind] for s in review.signals],
+            ]
+        )
     if matched is not None:
         identity.extend([matched, [g.match_span for g in groups]])
     return sha256(
@@ -845,7 +877,22 @@ class Reading(Fixed):
         if paths := self.condition_passages:
             refs = paths.links()
             if (
-                paths.expression not in self.request.question
+                (paths.expression not in self.request.question and paths.review is None)
+                or (
+                    paths.review is not None
+                    and (
+                        paths.review.parent != self.request.context_id
+                        or self.focus.turn_id != paths.review.parent
+                        or self.focus.origin != "continued"
+                        or self.focus.purpose != "status"
+                        or self.focus.category != "open"
+                        or self.focus.target
+                        or self.choice
+                        or self.claims
+                        or self.references
+                        or self.excluded
+                    )
+                )
                 or (
                     paths.matched_paragraphs is not None
                     and (
@@ -1289,6 +1336,7 @@ class ReadResult(Fixed):
                 self.condition_lines,
                 self.reading if proof.method != "quantity-context-v1" else None,
                 proof.matched_paragraphs,
+                proof.review,
             )
         ):
             raise ValueError("condition_view_mismatch")

@@ -407,6 +407,12 @@
 .rd-recent-list button small {
   display: block;
 }
+.rd-recent-scope {
+  color: var(--rd-ink);
+  margin-bottom: 3px;
+  font-weight: 600;
+  font-size: 12px;
+}
 .rd-recent-list button[aria-current] {
   background: var(--cw-soft);
   color: var(--rd-ink);

@@ -119,6 +119,7 @@ class Settings(BaseSettings):
     reading_explicit_replies_enabled: bool = False
     reading_condition_checks_enabled: bool = False
     reading_condition_passages_enabled: bool = False
+    reading_decision_scope_enabled: bool = False
     reading_quantity_review_enabled: bool = False
     reading_table_discussion_enabled: bool = False
     reading_evidence_roles_enabled: bool = False

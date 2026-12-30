@@ -231,7 +231,7 @@ function SourceScope({ b }: { b: Brief }) {
                 {s.blocks.toLocaleString()} 个原文块，{s.sections} 个章节，
                 {s.gaps} 处解析提示。
               </span>
-              {b.focus.terms.length > 0 && (
+              {!b.condition_passages?.review && b.focus.terms.length > 0 && (
                 <span>
                   检索词 {b.focus.terms.join(" / ")} · {s.matched} 块命中。
                 </span>
@@ -260,9 +260,11 @@ function SourceScope({ b }: { b: Brief }) {
           {b.focus.target === "table"
             ? "按原表对齐，未核实的值不可用于计算。"
             : "按文档原有顺序整理正文。"}
-          {b.condition_passages
-            ? "主题摘录的命中数按普通正文计算。条件原文另行核对同句中的量值、相邻列表和注释，可显示已校验的简单公式及上下标。只列部分匹配，不能据此认定适用范围相同或作出决定。"
-            : "公式、图片、未核实的内容和部分表格不参与要点提取。"}
+          {b.condition_passages?.review
+            ? "本轮只复核所沿用的原段，没有对全文再次检索。点击上方条件可回到提问来源。"
+            : b.condition_passages
+              ? "主题摘录的命中数按普通正文计算。条件原文另行核对同句中的量值、相邻列表和注释，可显示已校验的简单公式及上下标。只列部分匹配，不能据此认定适用范围相同或作出决定。"
+              : "公式、图片、未核实的内容和部分表格不参与要点提取。"}
           数字是原文块或标记数量，不能视为通过的方案数量。所选文件的版本不会随资料库更新而改变。
         </p>
       </div>
@@ -472,7 +474,7 @@ export function Answer({
             </button>
             {all.length > 0 && (
               <>
-                {(!values || !isEmpty) && (
+                {!passages?.review && (!values || !isEmpty) && (
                   <button
                     className="rd-small"
                     disabled={isEmpty && !passages}
@@ -934,7 +936,17 @@ export function Answer({
               沿用文件选择 <ArrowUpRight size={12} />
             </button>
           )}
-          {(q.origin === "continued" || q.origin === "returned") &&
+          {passages?.review && !b.request.reply_to && (
+            <button
+              type="button"
+              className="rd-trace"
+              onClick={() => jump(passages.review!.parent)}
+            >
+              沿用上轮条件 <ArrowUpRight size={12} />
+            </button>
+          )}
+          {!passages?.review &&
+            (q.origin === "continued" || q.origin === "returned") &&
             q.turn_id && (
               <button className="rd-trace" onClick={() => jump(q.turn_id!)}>
                 {q.origin === "returned"

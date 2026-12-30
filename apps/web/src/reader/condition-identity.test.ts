@@ -137,3 +137,117 @@ it.each(edits)("rejects %s before displaying text", async (_, edit) => {
   edit(f);
   await expect(verify(f)).rejects.toThrow("reading_identity_invalid");
 });
+
+async function followUp() {
+  const base = await fixture();
+  const b = base.reading;
+  const parent = "52a6b3a3-4192-4dc0-8941-fb6889110906";
+  const q = "Which items are still open?";
+  const v = b.request.version_ids[0];
+  const proof = b.condition_passages;
+  const review = {
+    parent,
+    parent_sha256: proof.view_sha256,
+    signals: [{ label: "Q1", kind: "confirmation" }],
+  };
+  const r = proof.groups[0].references[0];
+  const view = await hash(
+    JSON.stringify([
+      "pending-context-v1",
+      q,
+      [v],
+      "Power",
+      ["Power"],
+      parent,
+      proof.view_sha256,
+      [["Q1", "confirmation"]],
+      proof.expression,
+      [
+        [
+          1,
+          [
+            [
+              "Q1",
+              v,
+              1,
+              r.block_id,
+              r.location,
+              r.section,
+              r.evidence_ids,
+              r.text_sha256,
+            ],
+          ],
+        ],
+      ],
+      [["Q1", base.condition_lines[0].notation.map((p) => [p.kind, p.value])]],
+    ]),
+  );
+  return {
+    ...base,
+    reading: {
+      ...b,
+      claims: [],
+      request: { ...b.request, question: q, expected_head: parent },
+      focus: {
+        ...b.focus,
+        turn_id: parent,
+        purpose: "status",
+        category: "open",
+        origin: "continued",
+      },
+      condition_passages: {
+        ...proof,
+        method: "pending-context-v1",
+        view_sha256: view,
+        review,
+      },
+    },
+  };
+}
+
+type Linked = Awaited<ReturnType<typeof followUp>>;
+it("ties a bounded follow-up to the chosen context, not to words in the current question", async () => {
+  const f = await followUp();
+  await verify(f);
+  await verify({
+    ...f,
+    reading: {
+      ...f.reading,
+      request: Object.assign(
+        { ...f.reading.request },
+        {
+          reply_to: f.reading.request.expected_head,
+          expected_head: "different",
+        },
+      ),
+    },
+  });
+});
+const swaps: [string, (r: Linked["reading"]) => void][] = [
+  ["different parent", (b) => (b.request.expected_head = "different")],
+  ["cleared topic", (b) => (b.focus.origin = "cleared")],
+  ["new question", (b) => (b.request.question = "What was approved?")],
+  [
+    "same wording but different evidence",
+    (b) => (b.condition_passages.review.parent_sha256 = "a".repeat(64)),
+  ],
+  [
+    "another reference",
+    (b) => (b.condition_passages.review.signals[0].label = "Q2"),
+  ],
+  [
+    "changed status",
+    (b) => (b.condition_passages.review.signals[0].kind = "support"),
+  ],
+  ["removed qualifier", (b) => (b.condition_passages.review.signals = [])],
+  [
+    "unknown type",
+    (b) => (b.condition_passages.method = "quantity-context-v2"),
+  ],
+  ["another version", (b) => (b.documents[0].source.version_id = "different")],
+];
+it.each(swaps)("rejects a continuation with %s", async (_, edit) => {
+  const f = await followUp();
+  edit(f.reading);
+  await expect(verify(f)).rejects.toThrow("reading_identity_invalid");
+});

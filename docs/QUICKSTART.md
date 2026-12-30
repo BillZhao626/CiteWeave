@@ -81,6 +81,8 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 还想[按章节核对原话](RESEARCH_WORKSPACE.md#不知道原文用什么词)时，在同一 `.env` 中保留 `CW_READING_SOURCE_CAPTURE_ENABLED=true`，再加上 `CW_READING_SECTION_BROWSE_ENABLED=true`，按原参数启动。仅在单份 DOCX 阅读中提供入口，默认关闭。关闭第二项即可保留原文选段，已有议题不受影响。
 
+要在已有条件原文上[复核未决事项](RESEARCH_WORKSPACE.md#同一个缩写可能指两组不同条件)，在同一试验实例的 `.env` 设置 `CW_READING_CONDITION_PASSAGES_ENABLED=true` 和 `CW_READING_DECISION_SCOPE_ENABLED=true`，按原参数重新启动研究工作台。两项默认关闭，无需外部模型。第一项只开通首问的条件原文，第二项允许在相同资料范围内核查未决表述。要停用新追问请将第二项改回 `false`，用当前应用重开已保存的记录。
+
 ## 从空库试读会议和提案
 
 在满足[Windows 本地运行条件](#在-windows-上用-cpu-读自己的文件)的仓库根目录，选择这一组启动参数即可试读风港无线。首次安装执行前两条。已有同一套 CPU 依赖和模型文件可直接用第三条。复用自己信任的缓存时，在每条命令上加相同的 `-ModelCache` 路径。先停止同端口上的其他工作台。

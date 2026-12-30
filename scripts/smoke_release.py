@@ -45,6 +45,8 @@ def ensure_reader_profile(
     research=False,
     capture=False,
     browse=False,
+    passages=False,
+    pending=False,
 ):
     """Only the documented environment switches may differ inside this namespace."""
     expected = deepcopy(default)
@@ -102,6 +104,10 @@ def ensure_reader_profile(
         if not sources:
             raise RuntimeError("contribution comparison requires source roles")
         expected["services"]["api"]["environment"]["CW_READING_CONTRIBUTION_TRACE_ENABLED"] = "true"
+    if pending and not passages:
+        raise RuntimeError("pending review requires condition passages")
+    if passages and not (research and linked):
+        raise RuntimeError("condition passages in the desk require research and linked sources")
     if browse and not capture:
         raise RuntimeError("section browsing requires source capture")
     if capture and not research:
@@ -116,6 +122,8 @@ def ensure_reader_profile(
             CW_READING_SOURCE_CHECKS_ENABLED="true",
             CW_READING_SOURCE_CAPTURE_ENABLED="true" if capture else "false",
             CW_READING_SECTION_BROWSE_ENABLED="true" if browse else "false",
+            CW_READING_CONDITION_PASSAGES_ENABLED="true" if passages else "false",
+            CW_READING_DECISION_SCOPE_ENABLED="true" if pending else "false",
             CW_READING_REVISION_LINKS_ENABLED="true",
             CW_READING_STUDY_COMPARISONS_ENABLED="true",
             CW_READING_STUDY_BASIS_ENABLED="true",
@@ -178,7 +186,7 @@ def main(argv=None):
     checks = []
     stage = [None]
 
-    def run(label, args, timeout=90, *, capture=False, browse=False):
+    def run(label, args, timeout=90, *, capture=False, browse=False, passages=False, pending=False):
         stage[0] = label
         result = subprocess.run(
             args,
@@ -187,6 +195,8 @@ def main(argv=None):
                 **env,
                 **({"CW_READING_SOURCE_CAPTURE_ENABLED": "true"} if capture else {}),
                 **({"CW_READING_SECTION_BROWSE_ENABLED": "true"} if browse else {}),
+                **({"CW_READING_CONDITION_PASSAGES_ENABLED": "true"} if passages else {}),
+                **({"CW_READING_DECISION_SCOPE_ENABLED": "true"} if pending else {}),
             },
             capture_output=True,
             text=True,
@@ -414,6 +424,8 @@ networks:
                         command + ["config", "--format", "json"],
                         capture=flags.get("capture", False),
                         browse=flags.get("browse", False),
+                        passages=flags.get("passages", False),
+                        pending=flags.get("pending", False),
                     )
                 )
                 ensure_reader_profile(config, actual, **flags)
@@ -516,6 +528,10 @@ networks:
             verify_profile("research workspace with source capture", desk, capture=True, **research)
             verify_profile(
                 "research workspace with section browsing", desk, capture=True, browse=True, **research
+            )
+            verify_profile("desk with condition passages", desk, passages=True, **research)
+            verify_profile(
+                "desk with pending condition review", desk, passages=True, pending=True, **research
             )
             verify_profile("explicit reply profile", replies, linked=True, replies=True)
             verify_profile("evidence profile", overlay(linked, *review), **check_all)

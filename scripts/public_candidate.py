@@ -184,6 +184,7 @@ PUBLIC_DOCS = {
     "docs/adr/0401-reopen-source-projections.md",
     "docs/adr/0403-reader-selected-passage.md",
     "docs/adr/0404-browse-research-sections.md",
+    "docs/adr/0405-review-same-condition.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

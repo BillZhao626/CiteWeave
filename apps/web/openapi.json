@@ -7632,9 +7632,20 @@
             "enum": [
               "quantity-context-v1",
               "quantity-context-v2",
-              "value-locations-v1"
+              "value-locations-v1",
+              "pending-context-v1"
             ],
             "title": "Method"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "matched_paragraphs": {
             "anyOf": [
@@ -8899,6 +8910,65 @@
           "lines"
         ],
         "title": "DatedOpening"
+      },
+      "DecisionReview": {
+        "properties": {
+          "parent": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Parent"
+          },
+          "parent_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Parent Sha256"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionSignal"
+            },
+            "type": "array",
+            "maxItems": 72,
+            "title": "Signals"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "parent",
+          "parent_sha256",
+          "signals"
+        ],
+        "title": "DecisionReview"
+      },
+      "DecisionSignal": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "pattern": "^Q[1-9][0-9]?$",
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "consensus-gap",
+              "confirmation",
+              "open",
+              "option",
+              "conditional",
+              "support"
+            ],
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "kind"
+        ],
+        "title": "DecisionSignal",
+        "description": "A reading aid on one whole line, never a claim that a proposal passed."
       },
       "DevelopmentAIView": {
         "properties": {

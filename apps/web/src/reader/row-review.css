@@ -1,0 +1,217 @@
+.cv-lines {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--cw-text);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.cv-intro,
+.cv-bundle h4,
+.cv-line header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.cv-intro,
+.cv-line header {
+  justify-content: space-between;
+}
+.cv-intro strong {
+  font-size: 16px;
+  letter-spacing: 0.01em;
+}
+.cv-lines > p,
+.cv-intro span,
+.cv-caption,
+.cv-line dt,
+.cv-bundle h4 span {
+  color: var(--cw-muted);
+  font-size: 13px;
+}
+.cv-lines > p {
+  margin: 5px 0 10px;
+}
+.cv-bundle {
+  padding: 9px 0 14px;
+  border-top: 1px solid var(--cw-border);
+}
+.cv-bundle h4 {
+  margin: 0 0 7px;
+  align-items: center;
+}
+.cv-bundle h4 b {
+  font-size: 16px;
+}
+.cv-bundle h4 em {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, #dda53c 14%, var(--rd-paper));
+}
+.cv-pair {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.cv-line:only-child {
+  grid-column: 1/-1;
+}
+.cv-line {
+  min-width: 0;
+  background: var(--rd-paper);
+  border-radius: 9px;
+  border: 1px solid var(--cw-border);
+  overflow: clip;
+}
+.cv-line header {
+  padding: 7px 12px;
+  background: color-mix(in srgb, var(--rd-ink) 6%, var(--rd-paper));
+  font-size: 13px;
+}
+.cv-line header span {
+  color: var(--rd-ink);
+  font-weight: 650;
+}
+.cv-caption {
+  padding: 7px 12px 8px;
+  line-height: 1.45;
+}
+.cv-caption span + span {
+  margin-left: 0.45em;
+}
+.cv-bundle button {
+  border: 0;
+  text-align: inherit;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  vertical-align: baseline;
+}
+.cv-bundle button svg {
+  display: inline-block;
+  opacity: 0;
+  vertical-align: baseline;
+  margin-left: 2px;
+}
+.cv-bundle button:hover svg,
+.cv-bundle button:focus-visible svg {
+  opacity: 1;
+}
+.cv-bundle button:hover,
+.cv-bundle button:focus-visible {
+  color: var(--rd-ink);
+  text-decoration: underline;
+}
+.cv-line dl {
+  display: grid;
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(43%, 148px), 1fr));
+  align-items: stretch;
+}
+.cv-line dl > div {
+  min-width: 0;
+  padding: 6px 12px;
+  border-top: 1px solid var(--cw-border);
+}
+.cv-line dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cv-line dt {
+  line-height: 1.4;
+  font-size: 12px;
+}
+.cv-line .cv-second {
+  display: block;
+  margin-top: 3px;
+}
+.cv-second .cv-context,
+.cv-bundle h4 .cv-bound {
+  color: var(--rd-ink);
+  font-weight: 600;
+}
+.cv-line [data-hit] {
+  background: var(--rd-tint);
+  box-shadow: inset 3px 0 0 var(--rd-ink);
+}
+.cv-line [data-hit] dd {
+  color: var(--rd-ink);
+  font-weight: 750;
+}
+.cv-return .st-point[data-cued] {
+  outline: 2px solid var(--rd-ink);
+  border-radius: 3px;
+  outline-offset: 2px;
+  background-color: var(--rd-tint);
+  scroll-margin: 76px 20px;
+}
+.cv-return .st-return {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 6px 0;
+  background: var(--rd-paper);
+}
+.cv-return .st-return b {
+  color: var(--rd-ink);
+}
+@container (max-width:650px) {
+  .cv-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cv-line button {
+    min-height: 26px;
+  }
+}
+
+.cv-where {
+  overflow-wrap: anywhere;
+  max-width: min(220px, 38vw);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-inline-start: 1px solid var(--cw-border);
+  padding-inline-start: 10px;
+  font-weight: 500;
+  color: var(--cw-text);
+}
+.cv-where strong {
+  color: var(--rd-ink);
+  padding-inline-start: 4px;
+}
+.cv-gap {
+  padding-bottom: 12px;
+}
+.cv-gap > p {
+  font-size: 13px;
+  background: var(--rd-tint);
+  padding: 9px 12px;
+  color: var(--cw-text);
+  border-radius: 6px;
+}
+.cv-gap .st-original {
+  margin-top: 7px;
+}
+@media (max-width: 550px) {
+  .cv-return .st-return {
+    gap: 7px;
+  }
+  .cv-return .st-return b {
+    font-size: 12px;
+  }
+  .cv-where {
+    font-size: 12px;
+  }
+}

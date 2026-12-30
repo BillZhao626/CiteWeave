@@ -22,6 +22,7 @@ from .research_contract import (
     EvidenceGroup,
     NativeCell,
     ResearchMaterial,
+    RowHint,
     SourceTable,
     SourceTables,
     TableChoice,
@@ -286,7 +287,63 @@ def restore_table(db: Session, reading: Reading, doc: Document, choice: TableCho
     raise HTTPException(409, "research_selection_changed")
 
 
-def find_tables(db: Session, reading: Reading, doc: Document) -> SourceTables:
+def _row_keys(doc: Document, grid: Table):
+    """Yield literal first-column coordinates in the same unmerged grid.
+
+    Only the directory is searched. Do not assign a semantic role to a
+    column, or let a visible fragment of a split/unsupported cell match.
+    """
+    if len(grid.rows) < 2 or grid.width < 2:
+        return
+    if any(
+        (cell.row, cell.col, cell.span) != (i, j, 1)
+        for i, line in enumerate(grid.rows, 1)
+        for j, cell in enumerate(line, 1)
+    ):
+        return
+
+    def key(i: int):
+        cell = grid.rows[i][0]
+        if not cell.held and len(cell.blocks) == 1:
+            unit = doc.units[cell.blocks[0]]
+            if unit.text.strip() and not unit.notation and not unit.numbering:
+                return unit.text
+        return None
+
+    top = key(0)
+    if top:
+        for i in range(1, len(grid.rows)):
+            if name := key(i):
+                yield (top, name), f"T{grid.rows[i][0].blocks[0]}"
+
+
+def _row_hints(
+    doc: Document, index: TableIndex, shown: tuple[Table, ...], listed: set[int]
+) -> tuple[RowHint, ...]:
+    """Directory addresses only. No new evidence in the matched list."""
+    budget = RESULT_LIMIT - len(shown)
+    if budget <= 0:
+        return ()
+    sources: dict[tuple[str, str], list[str]] = {}
+    for grid in shown:
+        for pair, label in _row_keys(doc, grid):
+            sources.setdefault(pair, []).append(label)
+    if not sources:
+        return ()
+    others = listed.difference(t.number for t in shown)
+    hints = []
+    for table in index.guides or ():
+        if table.number not in others:
+            continue
+        labels = dict.fromkeys(label for pair, _ in _row_keys(doc, table) for label in sources.get(pair, ()))
+        if labels:
+            hints.append(RowHint(number=table.number, anchors=tuple(labels)))
+            if len(hints) == budget:
+                break
+    return tuple(hints)
+
+
+def find_tables(db: Session, reading: Reading, doc: Document, *, rows: bool = False) -> SourceTables:
     index = _index(reading, doc)
     question = reading.request.question
     need = words(question)
@@ -307,12 +364,18 @@ def find_tables(db: Session, reading: Reading, doc: Document) -> SourceTables:
     # Prefer terms corroborated at both boundaries, then distinct query
     # terms. Ties keep physical order. Never rank by text after the table.
     pool.sort(key=lambda x: (-len(x[1] & x[2]), -len(x[1] | x[2])))
+    catalogue = directory(doc, index.guides) if index.guides is not None else None
+    hints = None
+    if rows and catalogue is not None:
+        shown = tuple(f.grid for f, _, _ in pool[:RESULT_LIMIT])
+        hints = _row_hints(doc, index, shown, {entry.number for entry in catalogue.entries})
     return SourceTables(
         version=doc.source,
         question=question,
         total=index.total,
         available=len(index.frames),
-        directory=directory(doc, index.guides) if index.guides is not None else None,
+        directory=catalogue,
+        row_hints=hints,
         matched=len(pool),
         candidates=tuple(
             TableMatch(

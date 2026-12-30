@@ -242,3 +242,52 @@ def test_show_omission_instead_of_shortening_a_mention_or_guessing_across_a_gap(
     r, _, d, choice = compare_layouts(monkeypatch, gap="<w:del/>")
     grid = rt.restore_table(None, r, d, choice).groups[0].source_table
     assert not grid.before and grid.discussion.status == "unlabelled"
+
+
+def test_directory_hints_keep_the_original_search_and_version_gate(monkeypatch):
+    r, legacy, doc, _ = compare_layouts(monkeypatch)
+    prior = rt.find_tables(None, r, doc)
+    assert "row_hints" not in prior.model_dump()
+    assert rt.find_tables(None, r, legacy, rows=True).row_hints is None
+    offered = rt.find_tables(None, r, doc, rows=True)
+    assert offered.row_hints == ()
+    assert offered.model_dump(exclude={"row_hints"}) == prior.model_dump()
+    r.effective_ids = (uuid4(),)
+    with pytest.raises(HTTPException) as e:
+        rt.find_tables(None, r, doc, rows=True)
+    assert e.value.status_code == 409
+
+
+def test_directory_hints_are_exact_bounded_addresses_not_a_second_ranker():
+    from citeweave.briefing.study_tables import Cell, Table
+
+    units = []
+
+    def make(number, stub, *names):
+        rows = []
+        for i, value in enumerate((stub, *names), 1):
+            p = len(units)
+            units.append(Unit(p, str(p), value, ""))
+            rows.append((Cell(i, 1, 1, (p,)), Cell(i, 2, 1, ())))
+        return Table(number, tuple(rows))
+
+    one = make(1, "Run", "A", "A", "C")
+    two = make(2, "Run", "A", "A", "B")
+    # Changing any one of heading, spelling or condition must stop a link.
+    other = (make(3, "Role", "A"), make(4, "Run", "a"), make(5, "Run", "A (cold)"))
+    hidden = make(6, "Run", "A")
+    merged = replace(two, number=7, rows=(two.rows[0], two.rows[2]))
+    blocked = replace(two.rows[1][0], held=True)
+    hole = Table(8, (two.rows[0], (blocked, two.rows[1][1])))
+    more = tuple(make(i, "Run", "C") for i in range(9, 18))
+    grids = (one, two, *other, hidden, merged, hole, *more)
+    doc = SimpleNamespace(units=units)
+    index = rt.TableIndex(len(grids), (), grids)
+    listed = {g.number for g in grids} - {hidden.number}
+    hits = rt._row_hints(doc, index, (one,), listed)
+    assert len(hits) + 1 == rt.RESULT_LIMIT
+    assert hits[0].number == 2 and hits[0].anchors == ("T1", "T2")
+    assert all(h.number >= 9 and h.anchors == ("T3",) for h in hits[1:])
+    assert rt._row_hints(doc, index, grids[: rt.RESULT_LIMIT], listed) == ()
+    units[0] = replace(units[0], numbering=(1, 0))
+    assert not rt._row_hints(doc, index, (one,), listed)

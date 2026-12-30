@@ -685,7 +685,9 @@ def mount(app, principal, cache: ProjectionCache):
             turn = checked(record(db, workspace, kb_id, turn_id))
             require(len(turn.request.version_ids) == 1, "research_scope_changed")
             doc = _research_doc(db, workspace, kb_id, turn, turn.request.version_ids[0], cache, tables=True)
-            return find_tables(db, turn, doc)
+            from citeweave.settings import settings
+
+            return find_tables(db, turn, doc, rows=settings().reading_row_review_enabled)
 
     @app.get(PATH + "/{turn_id}/research/tables/{number}", response_model=ResearchMaterial)
     def reading_table(

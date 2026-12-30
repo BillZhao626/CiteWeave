@@ -17920,6 +17920,31 @@
         ],
         "title": "Rollback"
       },
+      "RowHint": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Number"
+          },
+          "anchors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Anchors"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "number",
+          "anchors"
+        ],
+        "title": "RowHint",
+        "description": "Directory table sharing a first-column heading and text with these cells."
+      },
       "Run": {
         "properties": {
           "id": {
@@ -19587,6 +19612,20 @@
                 "type": "null"
               }
             ]
+          },
+          "row_hints": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RowHint"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Hints"
           }
         },
         "additionalProperties": false,

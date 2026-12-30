@@ -123,6 +123,7 @@ class Settings(BaseSettings):
     reading_decision_scope_enabled: bool = False
     reading_quantity_review_enabled: bool = False
     reading_table_discussion_enabled: bool = False
+    reading_row_review_enabled: bool = False
     reading_evidence_roles_enabled: bool = False
     # Trusted deployment pins for verified Word layout metadata, never user input.
     reading_docx_layouts: dict[str, str] = Field(default_factory=dict, max_length=8)

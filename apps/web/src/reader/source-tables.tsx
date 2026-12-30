@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { components } from "../generated/api";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -10,6 +10,8 @@ import {
   Table2,
 } from "lucide-react";
 import { findTables, openTable } from "./source-grid";
+import { planRows } from "./source-rows";
+import { RowReview } from "./row-review";
 import { preview, type Reading } from "./evolution-data";
 import {
   evidence,
@@ -511,7 +513,7 @@ function DirectoryView({
 
 export function TablePicker(props: PickProps) {
   const { reading, busy } = props;
-  const [old, setOld] = useState(false);
+  const [view, select] = useState<"home" | "matched" | "rows">("home");
   const result = useQuery({
     queryKey: ["reader", "source-tables", reading.kb_id, reading.id],
     queryFn: ({ signal }) => findTables(reading, signal),
@@ -521,6 +523,13 @@ export function TablePicker(props: PickProps) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const review = useMemo(() => {
+    try {
+      return { plan: result.data && planRows(result.data) };
+    } catch (error) {
+      return { error: researchError(error) };
+    }
+  }, [result.data]);
   if (result.isError)
     return (
       <p role="alert">
@@ -546,8 +555,8 @@ export function TablePicker(props: PickProps) {
           <button
             type="button"
             disabled={busy}
-            aria-pressed={!old}
-            onClick={() => setOld(false)}
+            aria-pressed={view === "home"}
+            onClick={() => select("home")}
           >
             <BookOpen size={14} />
             对读目录 · {dir.entries.length}
@@ -555,15 +564,55 @@ export function TablePicker(props: PickProps) {
           <button
             type="button"
             disabled={busy}
-            aria-pressed={old}
-            onClick={() => setOld(true)}
+            aria-pressed={view === "matched"}
+            onClick={() => select("matched")}
           >
             原问匹配 · {r.candidates.length}
           </button>
-          {!old && !r.matched && <small>未匹配到原问，可直接选表</small>}
+          {review.plan && (
+            <button
+              type="button"
+              className="cv-check"
+              disabled={busy}
+              aria-pressed={view === "rows"}
+              onClick={() => select("rows")}
+            >
+              数值核对
+            </button>
+          )}
+          {review.error && (
+            <small role="alert">数值核对不可用。{review.error}</small>
+          )}
+          {view === "home" && !r.matched && (
+            <small>未匹配到原问，可直接选表</small>
+          )}
         </div>
       )}
-      {dir && !old ? (
+      {view === "rows" && review.plan ? (
+        <RowReview
+          reading={reading}
+          plan={review.plan}
+          key={reading.id}
+          source={(m) => {
+            const g = m.groups[0],
+              grid = g.source_table!;
+            return (
+              <>
+                <SourceFrame group={g} material={m} />
+                <SaveTable
+                  {...props}
+                  material={m}
+                  choice={{
+                    number: grid.number,
+                    version_id: g.source.version_id,
+                    layout: grid.discussion ? "discussion-v1" : "context-v1",
+                  }}
+                />
+              </>
+            );
+          }}
+        />
+      ) : dir && view !== "matched" ? (
         <DirectoryView {...props} directory={dir} total={r.total} />
       ) : (
         <>

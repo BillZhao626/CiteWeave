@@ -6164,6 +6164,16 @@ export interface components {
              */
             expected_active_version_id: string;
         };
+        /**
+         * RowHint
+         * @description Directory table sharing a first-column heading and text with these cells.
+         */
+        RowHint: {
+            /** Number */
+            number: number;
+            /** Anchors */
+            anchors: string[];
+        };
         /** Run */
         Run: {
             /**
@@ -6764,6 +6774,8 @@ export interface components {
             /** Candidates */
             candidates: components["schemas"]["TableMatch"][];
             directory?: components["schemas"]["TableDirectory"] | null;
+            /** Row Hints */
+            row_hints?: components["schemas"]["RowHint"][] | null;
         };
         /** SpanChoice */
         SpanChoice: {

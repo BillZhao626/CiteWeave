@@ -3103,6 +3103,73 @@ def test_identity_interruption_preserves_actual_topic_but_not_the_old_write_head
         assert read_count(ws) == before + 3
 
 
+def test_row_review_links_are_optional_positions_in_one_authorized_version(workspace, monkeypatch):
+    ws, kb, url, _, _ = workspace
+    cfg = settings()
+    for feature in (
+        "reading_research_enabled",
+        "reading_topic_evolution_enabled",
+        "reading_source_checks_enabled",
+        "reading_table_discussion_enabled",
+    ):
+        monkeypatch.setattr(cfg, feature, True)
+    monkeypatch.setattr(cfg, "reading_row_review_enabled", False)
+
+    def para(s):
+        return f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>"
+
+    def sample(caption, header, reading):
+        def row(left, right):
+            return "<w:tr>" + "".join("<w:tc>" + para(v) + "</w:tc>" for v in (left, right)) + "</w:tr>"
+
+        return (
+            para(caption)
+            + "<w:tbl><w:tblGrid><w:gridCol/><w:gridCol/></w:tblGrid>"
+            + row("Run", header)
+            + row("Bench", reading)
+            + "</w:tbl>"
+        )
+
+    xml = sample("Table 1: Delay", "Delay (us)", "8.30") + sample("Table 2: Payload", "Size (B)", "512")
+    upload = catalog.upload(
+        ws, kb, archive(docx_parts(xml)), "timing.docx", "original", "run-index", None, "docx-structure-v2"
+    )
+    run_ingestion(str(upload.job.id))
+    version = str(upload.version.id)
+    req = {"question": "Delay 8.30 的时候，测的是多大的包？", "version_ids": [version]}
+    with client(ws) as c:
+        initial = submit(c, url, req, "examine-row").json()
+        turn = initial["reading"]["id"]
+        path = url + "/" + turn + "/research/tables"
+        original = c.get(path).json()
+        assert "row_hints" not in original and len(original["candidates"]) == 1
+        monkeypatch.setattr(cfg, "reading_row_review_enabled", True)
+        response = c.get(path)
+        assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+        enriched = response.json()
+        (hint,) = enriched.pop("row_hints")
+        assert enriched == original
+        row = original["candidates"][0]["material"]["groups"][0]["source_table"]["rows"][1]
+        assert hint == {"number": 2, "anchors": row[0]["labels"]}
+        assert "512" not in json.dumps(hint)
+        opened = c.get(path + "/2").json()
+        assert opened["groups"][0]["source"]["version_id"] == version
+        assert any(v["text"] == "512" for v in opened["originals"])
+        assert submit(c, url, req, "examine-row").json() == initial
+        assert c.get(path + "/3").status_code == 409
+        monkeypatch.setattr(cfg, "reading_table_discussion_enabled", False)
+        assert "row_hints" not in c.get(path).json()
+        assert c.get(path + "/2").status_code == 409
+        monkeypatch.setattr(cfg, "reading_table_discussion_enabled", True)
+        monkeypatch.setattr(cfg, "reading_row_review_enabled", False)
+        assert c.get(path).json() == original
+
+    monkeypatch.setattr(cfg, "reading_row_review_enabled", True)
+    with client(uuid4()) as outside:
+        for endpoint in (path, path + "/2"):
+            assert outside.get(endpoint).status_code in (403, 404)
+
+
 def test_table_discussion_is_a_checked_choice_and_survives_switch_off(workspace, monkeypatch):
     ws, kb, url, _, _ = workspace
     f = settings()

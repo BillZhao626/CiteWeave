@@ -332,6 +332,13 @@ class TableDirectory(Fixed):
     entries: tuple[TableListing, ...]
 
 
+class RowHint(Fixed):
+    """Directory table sharing a first-column heading and text with these cells."""
+
+    number: int = Field(ge=1)
+    anchors: tuple[str, ...] = Field(min_length=1)
+
+
 class SourceTables(Fixed):
     version: ReadSource
     question: str
@@ -340,6 +347,7 @@ class SourceTables(Fixed):
     matched: int
     candidates: tuple[TableMatch, ...]
     directory: TableDirectory | None = Field(default=None, exclude_if=lambda x: x is None)
+    row_hints: tuple[RowHint, ...] | None = Field(default=None, exclude_if=lambda x: x is None)
 
 
 class DatedOpening(Fixed):

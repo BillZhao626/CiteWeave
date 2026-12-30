@@ -273,6 +273,65 @@ function Contribution({
   );
 }
 
+function ComparisonContext({
+  points,
+  expanded,
+  refs,
+  originals,
+  show,
+}: {
+  points: Point[];
+  expanded: boolean;
+  refs: Map<string, Ref>;
+  originals: Map<string, string>;
+  show: Show;
+}) {
+  const [lead, ...other] = points.filter((p) => p.category === "summary");
+  const links = points.filter((p) => p.category === "mention");
+  const line = (point: Point) => (
+    <div className="rd-pair-line" key={point.labels[0]}>
+      <div className="rd-pair-key">
+        <strong>{point.summary}</strong>
+        <span>{refs.get(point.labels[0])?.location}</span>
+        <div>
+          {point.labels.map((label) => (
+            <Pill
+              key={label}
+              label={label}
+              group={point.labels}
+              show={show}
+              description={refs.get(label)?.location}
+            />
+          ))}
+        </div>
+      </div>
+      <blockquote dir="auto">
+        {passage(point, originals, refs, expanded)}
+      </blockquote>
+    </div>
+  );
+  return (
+    <div className="rd-pair-context">
+      {line(lead)}
+      {!!links.length && (
+        <section aria-label="同篇指标原句">
+          <h3>同篇指标原句</h3>
+          {links.map(line)}
+        </section>
+      )}
+      {other.length > 0 &&
+        (expanded ? (
+          other.map(line)
+        ) : (
+          <details>
+            <summary>还有 {other.length} 段同时出现这两项读数</summary>
+            {other.map(line)}
+          </details>
+        ))}
+    </div>
+  );
+}
+
 export function SectionGuide({
   result,
   expanded,
@@ -336,19 +395,30 @@ export function SectionGuide({
               <strong>{source.filename}</strong>
               <small>v{source.sequence}</small>
             </header>
-            {points.map((p, i) => (
-              <EvidenceLine
-                key={i}
-                point={p}
-                compact={focused}
-                scoped={scoped}
-                expanded={expanded}
+            {b.guide_revision === "comparison-context-v1" ? (
+              <ComparisonContext
+                key={b.id}
+                points={points}
+                show={show}
                 originals={originals}
                 refs={refs}
-                show={show}
-                filename={source.filename}
+                expanded={expanded}
               />
-            ))}
+            ) : (
+              points.map((p, i) => (
+                <EvidenceLine
+                  key={i}
+                  point={p}
+                  compact={focused}
+                  scoped={scoped}
+                  expanded={expanded}
+                  originals={originals}
+                  refs={refs}
+                  show={show}
+                  filename={source.filename}
+                />
+              ))
+            )}
           </section>
         ))}
       </div>

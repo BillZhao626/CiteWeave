@@ -910,9 +910,12 @@ def whole_paragraphs(doc: Document, view: ReadWindow) -> ReadWindow:
     )
 
 
-def window(doc: Document, ref: Reference, center: int | None, *, boxes: tuple[Box, ...] = ()) -> ReadWindow:
+def matches_unit(doc: Document, ref: Reference) -> bool:
+    """Compare an authorized location with the exact immutable local unit."""
+    if not 0 <= ref.ordinal < len(doc.units):
+        return False
     u = doc.units[ref.ordinal]
-    require(
+    return (
         doc.source.version_id == ref.version_id
         and u.eligible
         and u.block_id == ref.block_id
@@ -920,6 +923,11 @@ def window(doc: Document, ref: Reference, center: int | None, *, boxes: tuple[Bo
         and u.cell == ref.cell
         and sha256(u.text.encode()).hexdigest() == ref.text_sha256
     )
+
+
+def window(doc: Document, ref: Reference, center: int | None, *, boxes: tuple[Box, ...] = ()) -> ReadWindow:
+    require(matches_unit(doc, ref))
+    u = doc.units[ref.ordinal]
     cursor = u.pos if center is None else center
     if not 0 <= cursor < len(doc.units):
         raise HTTPException(422, "invalid_reading_position")

@@ -294,6 +294,7 @@ function validateGuide({ reading: b, excerpts }: Wire) {
         "option-check-v1",
         "topic-return-v1",
         "within-document-v1",
+        "comparison-context-v1",
         "contributions-v1",
         "contributions-v2",
         "contributions-reply-v1",
@@ -303,6 +304,27 @@ function validateGuide({ reading: b, excerpts }: Wire) {
   if (
     guide &&
     (b.guide_revision === "topic-return-v1") !== (b.focus.origin === "returned")
+  )
+    throw new Error("reading_identity_invalid");
+  if (
+    b.guide_revision === "comparison-context-v1" &&
+    (!b.request.expected_head ||
+      b.focus.origin !== "continued" ||
+      b.focus.turn_id !== b.request.expected_head ||
+      b.focus.purpose !== "find" ||
+      b.focus.terms.length !== 2 ||
+      new Set(b.focus.terms).size !== 2 ||
+      b.documents[0]?.points?.[0]?.category !== "summary" ||
+      b.documents[0]?.points?.some(
+        (point) => point.category !== "summary" && point.category !== "mention",
+      ) ||
+      b.focus.topic !== b.focus.terms.join("、") ||
+      b.request.reply_to ||
+      b.request.header_checks?.length ||
+      b.choice ||
+      b.request.version_ids.length !== 1 ||
+      b.documents.length !== 1 ||
+      b.documents[0].source.version_id !== b.request.version_ids[0])
   )
     throw new Error("reading_identity_invalid");
   if (

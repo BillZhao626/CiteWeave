@@ -18,6 +18,7 @@ from .contract import (
 )
 from .extract import Item, labelled_statement, select, topic_labels
 from .outline import belongs, chapters
+from .quantity import Value, asked_value
 from .series import status_pair
 from .sources import Document
 
@@ -170,6 +171,17 @@ def _content(doc: Document) -> Document:
     return replace(doc, units=tuple(units))
 
 
+def _source_label(item: Item, value: Value | None) -> str:
+    """A locatable caption, with no relationship inferred between tags."""
+    body = item.body
+    if value is not None and (at := value.location(body.text)) is not None:
+        return f"{body.location} · {body.text[at[0] : at[1]]}"
+    for row in reversed(item.anchors):
+        if row.level and row.text.strip() and len(row.text.strip()) <= 96:
+            return f"{body.location} · {row.text.strip()}"
+    return body.location
+
+
 def compose(
     documents: tuple[Document, ...],
     focus: ReadingFocus,
@@ -177,6 +189,7 @@ def compose(
     *,
     question: str = "",
     eligible_clauses: frozenset[tuple[UUID, tuple[int, ...]]] = frozenset(),
+    source_labels: bool = False,
 ) -> BriefPlan:
     refs: dict[tuple[UUID, int], str] = {}
 
@@ -187,6 +200,17 @@ def compose(
         return refs[key]
 
     documents = tuple(_content(doc) for doc in documents)
+    label_by_source = (
+        source_labels
+        and not issue
+        and len(documents) == 1
+        and documents[0].source.kind == "UNCLASSIFIED"
+        and documents[0].source.format == "DOCX"
+        and focus.purpose == "find"
+        and not focus.target
+        and not focus.category
+    )
+    measurement = asked_value(question) if label_by_source else None
     parts = []
     excluded: dict[tuple[UUID, int], str] = {}
     paired = align(documents, focus) if not issue else None
@@ -246,7 +270,11 @@ def compose(
             return ReadPoint(
                 category=i.kind,
                 chapter=ids[area.heading.pos] if (area := belongs(areas, i.body.pos)) else None,
-                summary=i.body.text if literal else describe(i),
+                summary=i.body.text
+                if literal
+                else _source_label(i, measurement)
+                if label_by_source
+                else describe(i),
                 qualifications=i.qualifiers,
                 topics=topics,
                 matches=tuple(term for term in focus.aspects if term in i.body.text),

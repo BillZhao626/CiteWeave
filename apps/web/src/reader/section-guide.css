@@ -397,3 +397,69 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+
+/* A past comparison is the point of departure. Repeated notation from
+   elsewhere in this version stays separate, with its own source links. */
+.rd-pair-line {
+  display: grid;
+  gap: 8px 22px;
+  padding: 14px 0;
+  align-items: start;
+}
+.rd-pair-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--cw-muted);
+}
+.rd-pair-key strong {
+  color: var(--rd-ink);
+  font-size: 15px;
+}
+.rd-pair-key div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rd-pair-context blockquote {
+  color: var(--cw-text);
+  line-height: 1.7;
+  margin: 0;
+  min-width: 0;
+  font-size: 15px;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
+.rd-pair-context mark {
+  background: var(--rd-mark);
+  color: inherit;
+}
+.rd-pair-context h3 {
+  font-size: 13px;
+  margin: 8px 0 0;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: var(--cw-soft);
+  color: var(--cw-muted);
+}
+.rd-pair-line + .rd-pair-line,
+.rd-pair-context details {
+  border-top: 1px solid var(--cw-border);
+}
+.rd-pair-context summary {
+  cursor: pointer;
+  padding: 14px 0;
+  color: var(--rd-ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+@container (min-width: 620px) {
+  .rd-pair-line {
+    grid-template-columns: 156px minmax(0, 1fr);
+  }
+  .rd-pair-key div {
+    width: 100%;
+  }
+}

@@ -50,6 +50,58 @@ function guide(): Result {
 const validate = (v: Result) =>
   readResult(v as Parameters<typeof readResult>[0]);
 
+it("keeps the prior pair and the new supporting sentence in separate cited positions", () => {
+  const v = guide();
+  const b = v.reading;
+  b.guide_revision = "comparison-context-v1";
+  b.request.expected_head = "previous";
+  Object.assign(b.focus, {
+    purpose: "find",
+    turn_id: "previous",
+    origin: "continued",
+    terms: ["11ms", "14ms"],
+    topic: "11ms、14ms",
+  });
+  const [p] = b.documents[0].points;
+  p.category = "summary";
+  const second = {
+    ...p,
+    category: "mention" as const,
+    labels: ["E3"],
+    summary: "RT",
+    continuation: [],
+    display_range: undefined,
+  };
+  b.documents[0].points.push(second);
+  b.claims.push({ ...b.claims[0], text: "RT", labels: ["E3"], quotes: ["E3"] });
+  b.references.push({
+    ...b.references[0],
+    label: "E3",
+    ordinal: 2,
+    location: "正文 ¶4",
+  });
+  v.excerpts.push({
+    label: "E3",
+    text: "The rise time (RT) includes warm-up.",
+  });
+  const result = validate(v);
+  const html = renderToStaticMarkup(
+    <SectionGuide result={result} expanded={false} show={() => {}} />,
+  );
+  expect(html).toContain("同篇指标原句");
+  expect(html).toContain("rise time (RT)");
+  expect(html).toContain("核对原文 E3");
+  expect(html).toContain("正文 ¶4");
+  b.focus.turn_id = "elsewhere";
+  expect(() => validate(v)).toThrow("reading_identity_invalid");
+  b.focus.turn_id = "previous";
+  b.focus.terms = ["11ms", "11ms"];
+  expect(() => validate(v)).toThrow("reading_identity_invalid");
+  b.focus.terms = ["11ms", "14ms"];
+  b.documents[0].points[1].category = "proposal";
+  expect(() => validate(v)).toThrow("reading_identity_invalid");
+});
+
 it("opens the entire proof for a codepoint range crossing a native boundary", () => {
   const result = validate(guide());
   const b = result.reading;

@@ -847,6 +847,7 @@ class Reading(Fixed):
             "option-check-v1",
             "topic-return-v1",
             "within-document-v1",
+            "comparison-context-v1",
             "contributions-v1",
             "contributions-v2",
             "contributions-reply-v1",
@@ -963,6 +964,26 @@ class Reading(Fixed):
             or self.documents[0].grid is None
         ):
             raise ValueError("reading_revision_mixing")
+        if self.guide_revision == "comparison-context-v1" and (
+            not self.request.expected_head
+            or self.focus.origin != "continued"
+            or self.focus.turn_id != self.request.expected_head
+            or self.focus.purpose != "find"
+            or len(self.focus.terms) != 2
+            or len(set(self.focus.terms)) != 2
+            or not self.documents
+            or not self.documents[0].points
+            or self.documents[0].points[0].category != "summary"
+            or any(p.category not in ("summary", "mention") for p in self.documents[0].points)
+            or self.focus.topic != "、".join(self.focus.terms)
+            or self.request.reply_to
+            or self.request.header_checks
+            or self.choice
+            or len(self.request.version_ids) != 1
+            or len(self.documents) != 1
+            or self.documents[0].source.version_id != self.request.version_ids[0]
+        ):
+            raise ValueError("reading_comparison_history")
         if self.guide_revision == "within-document-v1" and (
             len(self.request.version_ids) != 1
             or len(self.documents) != 1

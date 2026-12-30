@@ -57,6 +57,7 @@ from .find_text import (
 from .focus import NEED_PAIR, returning, route
 from .grids import check_grid, frames, grid_window, selected_rows, table_plan
 from .guide_comparison import LOCAL_GAP, local
+from .guide_context import independent_reading, uncertainty
 from .guide_quantities import quantities
 from .header_sources import confirm_headers, eligible, headers_enabled, inspect_header
 from .highlights import highlights
@@ -247,7 +248,9 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
     if val.focus.target == "section-guide-v1":
         originals = tuple(load(b).with_paragraphs() for b in bound)
         restored_guide = (
-            guide.within_document(originals, val.request, val.id, context)
+            guide.follow_comparison(originals, val.request, val.id, context)
+            if val.guide_revision == "comparison-context-v1"
+            else guide.within_document(originals, val.request, val.id, context)
             if val.guide_revision == "within-document-v1"
             else guide.option_check(originals, val.request, val.id)
             if val.guide_revision == "option-check-v1"
@@ -889,9 +892,21 @@ def create(
     else:
         context = None if scope.choice and scope.choice.repeated else prior
         focus, issue = route(query, turn, context, earlier, linked=followups)
-        if guides:
-            focus = guide.whole_record(docs, query.question, focus)
-        lookup = table_plan(docs, query, turn, context, earlier, focus)
+        paired = (
+            questions
+            and settings().reading_same_file_enabled
+            and settings().reading_comparison_context_enabled
+        )
+        pause = uncertainty(query, context, turn, focus) if paired and not issue else ""
+        if pause:
+            focus = ReadingFocus(topic="", terms=(), origin="none", turn_id=None, purpose="clarify")
+            lookup = focus, compose(docs, focus, pause)
+        else:
+            if paired and not issue:
+                focus = independent_reading(docs, query, turn, context, focus) or focus
+            if guides:
+                focus = guide.whole_record(docs, query.question, focus)
+            lookup = table_plan(docs, query, turn, context, earlier, focus)
         if lookup is None and settings().reading_schedules_enabled:
             lookup = schedule_plan(docs, query, turn, context)
         if lookup is None and settings().reading_proceedings_enabled:
@@ -954,6 +969,10 @@ def create(
                 lookup = guide.option_check(opened, query, turn)
                 if lookup is not None:
                     guide_revision = "option-check-v1"
+            if lookup is None and paired:
+                lookup = guide.follow_comparison(opened, query, turn, context)
+                if lookup is not None:
+                    guide_revision = "comparison-context-v1"
             if lookup is not None:
                 docs = opened
         if lookup is not None:
@@ -986,7 +1005,14 @@ def create(
                 focus, plan = comparison
                 guide_revision = "within-document-v1"
             else:
-                plan = compose(docs, focus, issue, question=query.question, eligible_clauses=eligible_clauses)
+                plan = compose(
+                    docs,
+                    focus,
+                    issue,
+                    question=query.question,
+                    eligible_clauses=eligible_clauses,
+                    source_labels=paired,
+                )
             if followups and not issue and settings().reading_condition_checks_enabled and query == request:
                 restored = recover_condition(
                     docs,

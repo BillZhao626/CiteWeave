@@ -169,6 +169,7 @@ function PageSearch({
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
+          if (run && locked) return;
           if (term === word.trim() && term) {
             clear();
             void result.refetch();
@@ -177,6 +178,7 @@ function PageSearch({
       >
         <input
           aria-label="查找原文词"
+          disabled={!!run && locked}
           placeholder="输入原文中的词或数值"
           value={word}
           maxLength={128}
@@ -186,7 +188,9 @@ function PageSearch({
             clear();
           }}
         />
-        <button disabled={!word.trim() || result.isFetching}>
+        <button
+          disabled={!word.trim() || result.isFetching || (!!run && locked)}
+        >
           <Search size={15} />
           查页
         </button>
@@ -385,9 +389,10 @@ export default function PdfWorkspace({
     (!(receipt.error instanceof ApiError) || receipt.error.status >= 500);
   const locked = receipt.isPending || unsure;
   const canRead = check && !locked && !active && !area;
-  const run = canRead ? flow : undefined;
+  const run = check ? flow : undefined;
+  const inCapture = !!run && !canRead;
   function exit() {
-    browse(undefined);
+    if (!inCapture) browse(undefined);
   }
   const chosen = history.data?.find((h) => h.pdf_areas && h.topic_id === id);
   const choices = history.data?.filter((h) => h.pdf_areas) ?? [];
@@ -398,7 +403,7 @@ export default function PdfWorkspace({
     !preview.isFetching &&
     (id ? chosen && !history.isFetching && !history.isError : name.trim())
   );
-  function select(box?: Bounds) {
+  function select(box?: Bounds, onPage = page) {
     if (locked) return;
     fail("");
     receipt.reset();
@@ -406,7 +411,7 @@ export default function PdfWorkspace({
       box
         ? {
             ...box,
-            page,
+            page: onPage,
             version_id: source.version_id,
             source_sha256: source.source_sha256,
           }
@@ -414,6 +419,7 @@ export default function PdfWorkspace({
     );
   }
   function go(n: number, lead?: Focus) {
+    if (inCapture) return;
     exit();
     if (page === n) {
       if (lead && !area && !locked) point({ ...lead });
@@ -488,6 +494,21 @@ export default function PdfWorkspace({
             run={run}
             visit={(page, y) => go(page, { page, y })}
             exit={exit}
+            capture={
+              inCapture
+                ? (n) => ({
+                    area: area?.page === n ? area : undefined,
+                    active,
+                    locked,
+                    fail,
+                    select: (box) => {
+                      if (!writable || locked || area || !active) return;
+                      select(box, n);
+                      if (box) draw(false);
+                    },
+                  })
+                : undefined
+            }
           />
         </Suspense>
       ) : (
@@ -532,25 +553,18 @@ export default function PdfWorkspace({
           check={check}
           run={run}
           browse={canRead ? browse : undefined}
-          locked={locked}
+          locked={locked || inCapture}
           clear={() => {
             exit();
             if (manual?.word) point(undefined);
           }}
         />
-        {run ? (
-          <section className="pv-add">
-            <p>连读不会收录原文或更改上次的位置。</p>
-            <button className="pv-return" type="button" onClick={exit}>
-              返回第 {page} 页
-            </button>
-          </section>
-        ) : writable ? (
+        {writable ? (
           <section className="pv-add">
             <div className="pv-actions">
               <button
                 aria-pressed={active}
-                disabled={locked}
+                disabled={locked || (!!run && !!area)}
                 onClick={() => {
                   draw(!active);
                   fail("");
@@ -571,7 +585,9 @@ export default function PdfWorkspace({
               <p>
                 {active
                   ? "在页上拖出矩形，或用右上角的“选整页”。"
-                  : "把数据、表头和条件一起带回研究议题。"}
+                  : run
+                    ? "可在连读时直接框选。只有保存后才会收录到议题。"
+                    : "把数据、表头和条件一起带回研究议题。"}
               </p>
             )}
             {area && (

@@ -12,6 +12,7 @@ import { PdfAccess } from "../pdf-session";
 import { originalError } from "../pdf-original";
 import { type FoundPage, type Source, validateSource } from "./pdf-area-data";
 import { fileUrl } from "./pdf-strips";
+import { Overlay, type Editor } from "./pdf-frame";
 import {
   paintResult,
   relativePoint,
@@ -26,6 +27,7 @@ export type PageRun = {
   word: string;
 };
 type Visit = (page: number, y: number) => void;
+type Capture = (page: number) => Editor;
 
 function ResultPage({
   hit,
@@ -34,6 +36,7 @@ function ResultPage({
   reserve,
   visit,
   ratio,
+  capture,
 }: {
   hit: FoundPage;
   pdf: PDFDocumentProxy;
@@ -41,10 +44,12 @@ function ResultPage({
   reserve: Surface;
   visit: Visit;
   ratio: (value: number) => void;
+  capture?: Capture;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, set] = useState<"opening" | "painted" | "error">("opening");
   const n = hit.page;
+  const editor = capture?.(n);
   useEffect(() => {
     const ctrl = new AbortController();
     paintResult(
@@ -71,7 +76,7 @@ function ResultPage({
     <>
       <button
         type="button"
-        disabled={state !== "painted"}
+        disabled={state !== "painted" || !!capture}
         className="pv-result-button"
         aria-label={"回第 " + n + " 页核查"}
         title="点击原文，回到这一处"
@@ -102,10 +107,15 @@ function ResultPage({
           </svg>
         )}
       </button>
+      {editor && state === "painted" && <Overlay {...editor} />}
       {state === "error" && (
         <p role="alert">
           第 {n} 页未能显示。
-          <button type="button" onClick={() => visit(n, hit.centers[0])}>
+          <button
+            type="button"
+            disabled={!!capture}
+            onClick={() => visit(n, hit.centers[0])}
+          >
             改用单页查看
           </button>
         </p>
@@ -122,6 +132,7 @@ function Space({
   pdf,
   reserve,
   visit,
+  capture,
 }: {
   hit: FoundPage;
   gap: number;
@@ -129,6 +140,7 @@ function Space({
   pdf?: PDFDocumentProxy;
   reserve: Surface;
   visit: Visit;
+  capture?: Capture;
 }) {
   // Keep only the dimensions when the canvas leaves the viewport.
   const [ratio, setRatio] = useState(Math.SQRT2);
@@ -152,6 +164,7 @@ function Space({
             reserve={reserve}
             visit={visit}
             ratio={setRatio}
+            capture={capture}
           />
         )}
       </div>
@@ -164,11 +177,13 @@ export default function PageResults({
   run,
   visit,
   exit,
+  capture,
 }: {
   source: Source;
   run: PageRun;
   visit: Visit;
   exit: () => void;
+  capture?: Capture;
 }) {
   const pane = useRef<HTMLDivElement>(null);
   const open = useContext(PdfAccess);
@@ -244,6 +259,11 @@ export default function PageResults({
     if (!item) return;
     root.scrollTop +=
       item.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    // On a stacked desk the search results and page can't be seen together.
+    // Move only the study pane, keeping the pinned reference and exit in view.
+    const study = root.closest<HTMLElement>(".pv-study");
+    if (study && getComputedStyle(study).flexDirection === "column")
+      study.scrollTop = study.scrollHeight;
     root.focus({ preventScroll: true });
   }, [run]);
 
@@ -255,16 +275,20 @@ export default function PageResults({
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();
-          exit();
+          if (!capture) exit();
         }
       }}
     >
       <header>
         <strong>
-          第 {middle} 页 · 连读 {hits.length} 页
+          第 {middle} 页 · 共 {hits.length} 页命中
         </strong>
-        <span>蓝线标出命中行，点原文回单页核查</span>
-        <button type="button" onClick={exit}>
+        <span>
+          {capture
+            ? "框选时暂停跳转，保存或清除选区后可继续"
+            : "蓝线标出命中行，点原文回单页核查"}
+        </span>
+        <button type="button" disabled={!!capture} onClick={exit}>
           <ArrowUpLeft size={15} />
           退出连读
         </button>
@@ -291,6 +315,7 @@ export default function PageResults({
             reserve={reserve}
             gap={hit.page - 1 - (hits[i - 1]?.page ?? 0)}
             visit={visit}
+            capture={capture}
           />
         ))}
         <footer>已到最后一处 · 仅列出可检索文字命中的页</footer>

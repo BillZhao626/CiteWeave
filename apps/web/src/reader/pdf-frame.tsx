@@ -41,7 +41,7 @@ function Mark({ box }: { box: Bounds }) {
   );
 }
 
-type Editor = {
+export type Editor = {
   area?: Area;
   select: (v?: Bounds) => void;
   locked: boolean;
@@ -50,7 +50,7 @@ type Editor = {
 };
 type Point = { x: number; y: number };
 
-function Overlay({ area, select, locked, active, fail }: Editor) {
+export function Overlay({ area, select, locked, active, fail }: Editor) {
   const origin = useRef<(Point & { pointer: number }) | null>(null);
   const [draft, paint] = useState<Bounds>();
   function position(e: Pointer<HTMLDivElement>) {
@@ -72,7 +72,9 @@ function Overlay({ area, select, locked, active, fail }: Editor) {
   }
   function finish(node: HTMLElement, box: Bounds) {
     if (locked) return;
-    const paper = node.closest(".pdf-page")?.querySelector("canvas");
+    const paper = node
+      .closest(".pdf-page, .pv-result-space")
+      ?.querySelector("canvas");
     const ctx = paper?.getContext("2d");
     if (
       box.right - box.left < 50 ||

@@ -1,3 +1,22 @@
+.pv-hit-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-height: 24px;
+}
+.pv-hit-tools > button,
+.pv-add .pv-return {
+  padding: 3px 6px;
+  font-size: 12px;
+  border: 1px solid var(--cw-border);
+  border-radius: 6px;
+  color: var(--rd-ink);
+  background: var(--cw-soft);
+  align-self: flex-start;
+  font-weight: 600;
+}
 .pv-reference {
   color: var(--cw-text);
   position: relative;

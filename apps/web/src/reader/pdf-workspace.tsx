@@ -4,6 +4,7 @@ import {
   BookMarked,
   Check,
   ChevronRight,
+  GalleryVertical,
   LocateFixed,
   Scan,
   Search,
@@ -15,6 +16,7 @@ import { ApiError } from "../api";
 import { FileLink, PageFrame } from "./pdf-frame";
 import { CheckPaper, Reference, referenceFor } from "./pdf-check";
 import type { MarkedPage } from "./pdf-strips";
+import type { PageRun } from "./pdf-results";
 import {
   findPages,
   previewArea,
@@ -34,6 +36,7 @@ import {
 import type { Brief } from "./service";
 
 const ResearchDialog = lazy(() => import("./research-dialog"));
+const PageResults = lazy(() => import("./pdf-results"));
 const fresh = {
   gcTime: 0,
   staleTime: Infinity,
@@ -127,6 +130,8 @@ function PageSearch({
   cursor,
   clear,
   locked,
+  run,
+  browse,
 }: {
   b: Brief;
   page: number;
@@ -135,6 +140,8 @@ function PageSearch({
   cursor?: Position;
   clear: () => void;
   locked: boolean;
+  run?: PageRun;
+  browse?: (value: PageRun) => void;
 }) {
   const [word, type] = useState("");
   const [term, search] = useState("");
@@ -153,7 +160,9 @@ function PageSearch({
       ? points.indexOf(cursor.y)
       : -1;
   const visit = (n: number, y?: number) =>
-    go(n, y === undefined ? undefined : { page: n, y, word: term });
+    run && browse
+      ? browse({ ...run, target: n })
+      : go(n, y === undefined ? undefined : { page: n, y, word: term });
   return (
     <section className="pv-search">
       <form
@@ -220,13 +229,27 @@ function PageSearch({
             "正在查找…"
           ) : result.data?.length ? (
             <>
-              <small>找到 {result.data.length} 页 · 按原件顺序</small>
+              <div className="pv-hit-tools">
+                <small>找到 {result.data.length} 页 · 按原件顺序</small>
+                {positioned && result.data.length > 1 && browse && !run && (
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={() => {
+                      const hits = result.data!;
+                      browse({ hits, word: term, target: hits[0].page });
+                    }}
+                  >
+                    <GalleryVertical size={14} /> 连读命中页
+                  </button>
+                )}
+              </div>
               <div className="pv-chips" aria-label="命中页码">
                 {result.data.map(({ page: p, centers }) => (
                   <button
                     key={p}
                     aria-label={"查看第 " + p + " 页"}
-                    aria-pressed={p === page}
+                    aria-pressed={run ? undefined : p === page}
                     disabled={locked}
                     onClick={() => visit(p, centers[0])}
                   >
@@ -234,7 +257,15 @@ function PageSearch({
                   </button>
                 ))}
               </div>
-              {positioned &&
+              {run ? (
+                <small>
+                  点页码跳转。
+                  {result.data.length === b.documents[0].source.review_pages
+                    ? "每一页都有匹配。"
+                    : "已略过未命中的页。"}
+                </small>
+              ) : (
+                positioned &&
                 (points.length > 1 && at >= 0 ? (
                   <div className="pv-lines">
                     <span>
@@ -257,7 +288,8 @@ function PageSearch({
                   </div>
                 ) : (
                   <small>点页码定位到首个命中行。请核对原件。</small>
-                ))}
+                ))
+              )}
             </>
           ) : (
             <p>可检索文字中未找到。试试更短的原词，或直接翻页。</p>
@@ -288,6 +320,7 @@ export default function PdfWorkspace({
   const [start] = useState(() => continuePage(b, prior));
   const [page, show] = useState(start);
   const [focus, point] = useState<Focus>();
+  const [flow, browse] = useState<PageRun>();
   const [held, hold] = useState<MarkedPage>();
   useEffect(() => {
     remember({
@@ -351,6 +384,11 @@ export default function PdfWorkspace({
     receipt.isError &&
     (!(receipt.error instanceof ApiError) || receipt.error.status >= 500);
   const locked = receipt.isPending || unsure;
+  const canRead = check && !locked && !active && !area;
+  const run = canRead ? flow : undefined;
+  function exit() {
+    browse(undefined);
+  }
   const chosen = history.data?.find((h) => h.pdf_areas && h.topic_id === id);
   const choices = history.data?.filter((h) => h.pdf_areas) ?? [];
   const valid = !!(
@@ -376,6 +414,7 @@ export default function PdfWorkspace({
     );
   }
   function go(n: number, lead?: Focus) {
+    exit();
     if (page === n) {
       if (lead && !area && !locked) point({ ...lead });
       return;
@@ -442,15 +481,26 @@ export default function PdfWorkspace({
           }
         />
       )}
-      <PageFrame
-        source={source}
-        page={page}
-        pointer={
-          manual ? (check ? manual : undefined) : leads ? focus : undefined
-        }
-        go={go}
-        editor={writable ? { area, active, select, fail, locked } : undefined}
-      />
+      {run ? (
+        <Suspense fallback={<p role="status">打开命中页…</p>}>
+          <PageResults
+            source={source}
+            run={run}
+            visit={(page, y) => go(page, { page, y })}
+            exit={exit}
+          />
+        </Suspense>
+      ) : (
+        <PageFrame
+          source={source}
+          page={page}
+          pointer={
+            manual ? (check ? manual : undefined) : leads ? focus : undefined
+          }
+          go={go}
+          editor={writable ? { area, active, select, fail, locked } : undefined}
+        />
+      )}
     </>
   );
   return (
@@ -480,12 +530,22 @@ export default function PdfWorkspace({
           go={go}
           cursor={manual}
           check={check}
+          run={run}
+          browse={canRead ? browse : undefined}
           locked={locked}
           clear={() => {
+            exit();
             if (manual?.word) point(undefined);
           }}
         />
-        {writable ? (
+        {run ? (
+          <section className="pv-add">
+            <p>连读不会收录原文或更改上次的位置。</p>
+            <button className="pv-return" type="button" onClick={exit}>
+              返回第 {page} 页
+            </button>
+          </section>
+        ) : writable ? (
           <section className="pv-add">
             <div className="pv-actions">
               <button

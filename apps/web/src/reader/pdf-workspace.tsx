@@ -450,7 +450,7 @@ function Paper({
   const latch = useRef<Save | null>(null);
   const [queuedPage, queuePage] = useState<number>();
   const notebook = useRef<HTMLElement>(null);
-  const controls = useRef<HTMLDivElement>(null);
+  const controls = useRef<HTMLElement>(null);
   const history = useQuery({
     ...fresh,
     enabled: !!area,
@@ -495,18 +495,28 @@ function Paper({
     return () => onNotice();
   }, [notice, onNotice]);
   const locked = !!savingQuestion || receipt.isPending || unsure;
-  // Only reveal the controls in the independent sidebar. Do not move
-  // focus, the PDF viewport or a reader's manually chosen zoom.
+  // Reveal the controls without changing keyboard focus or the PDF's
+  // own scroll position, selection or zoom.
   useLayoutEffect(() => {
     const pane = notebook.current,
       card = controls.current;
-    if (!area || !pane || !card || pane.clientHeight >= pane.scrollHeight)
+    if (!area || !pane || !card) return;
+    if (pane.clientHeight >= pane.scrollHeight) {
+      // In a stacked reader the expanding save form can push both the
+      // toolbar and the original out of view. Keep them below the form.
+      const stack = pane.parentElement;
+      if (!stack || stack.scrollHeight <= stack.clientHeight || flow) return;
+      const offset =
+        card.getBoundingClientRect().top - stack.getBoundingClientRect().top;
+      if (offset > 0) stack.scrollTop += Math.ceil(offset);
       return;
+    }
     const below =
       card.getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom;
     if (below > 0) pane.scrollTop += Math.ceil(below) + 12;
   }, [
     area,
+    flow,
     id,
     history.isError,
     history.data,
@@ -844,7 +854,7 @@ function Paper({
         {gallery ? (
           <p>先看原页缩览，打开后可核对图号、坐标轴与条件。</p>
         ) : writable ? (
-          <section className="pv-add">
+          <section className="pv-add" ref={controls}>
             <div className="pv-actions">
               <button
                 aria-pressed={active}
@@ -875,7 +885,7 @@ function Paper({
               </p>
             )}
             {area && (
-              <div className="pv-choice" ref={controls}>
+              <div className="pv-choice">
                 <strong>
                   第 {area.page} 页 ·{" "}
                   {receipt.isPending

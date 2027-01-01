@@ -1,0 +1,225 @@
+.rx-panel .lc-work {
+  grid-template-columns: minmax(330px, 34%) minmax(0, 1fr);
+}
+.rx-panel .lc-work aside {
+  padding: 16px 20px;
+}
+.rx-file {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--cw-border);
+}
+.rx-file .lc-filename strong {
+  min-width: 0;
+}
+.rx-file small,
+.rx-privacy,
+.rx-kept small {
+  display: block;
+}
+.rx-privacy {
+  margin-top: 14px;
+}
+.rx-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rx-panel .lc-results code {
+  margin-top: 12px;
+}
+.rx-panel .lc-work fieldset {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.rx-privacy,
+.rx-warning {
+  line-height: 1.65;
+}
+.rx-preview .lc-table {
+  max-height: 265px;
+  overflow: auto;
+  margin: 8px 0 18px;
+}
+.rx-preview .lc-table :is(td, th):nth-child(2) {
+  text-align: left;
+}
+.rx-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 40px 28px;
+  color: var(--cw-muted);
+  border: 1px dashed var(--cw-border-strong);
+  border-radius: 10px;
+  margin-top: 30px;
+  background: var(--cw-bg);
+  align-items: center;
+}
+.rx-empty svg {
+  color: var(--cw-success);
+}
+.rx-empty strong {
+  font-size: 16px;
+  color: var(--cw-text);
+  margin: 8px 0;
+}
+.rx-dist,
+.rx-kept {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--cw-border);
+  background: var(--cw-bg);
+  border-radius: 10px;
+  margin: 8px 0;
+  font-size: 13px;
+  min-width: 0;
+}
+.rx-dist > span {
+  color: var(--cw-muted);
+}
+.rx-dist > div {
+  padding: 6px 4px;
+}
+.rx-dist strong {
+  display: block;
+  color: var(--cw-text);
+  font-weight: 680;
+  font-size: 21px;
+}
+.rx-panel .rx-dist button {
+  justify-content: space-between;
+  background: var(--cw-surface);
+  padding: 6px 9px;
+  text-align: left;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.rx-dist button b {
+  overflow-wrap: anywhere;
+}
+.rx-kept > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.rx-panel .rx-kept button {
+  padding: 4px;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.rx-panel footer > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.rx-panel footer code {
+  white-space: pre-wrap;
+}
+.rx-warning {
+  color: var(--cw-muted);
+  font-size: 13px;
+  margin: 6px 0 12px;
+}
+.rx-categories,
+.rx-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 14px 0 5px;
+}
+.rx-step {
+  padding-top: 12px;
+  border-top: 1px solid var(--cw-border);
+  font-size: 12px;
+}
+.rx-step strong {
+  margin-right: auto;
+}
+.rx-panel .rx-step button {
+  padding: 4px 7px;
+  font-size: 12px;
+}
+.rx-step input {
+  width: 76px;
+  background: var(--cw-bg);
+  border: 1px solid var(--cw-border-strong);
+  border-radius: 6px;
+  padding: 4px;
+}
+.rx-panel .lc-work .rx-step label {
+  display: block;
+  white-space: nowrap;
+}
+.rx-missing {
+  color: var(--cw-muted);
+  padding: 14px 0;
+}
+.rx-panel .lc-original dd {
+  white-space: pre-wrap;
+}
+.rx-panel .lc-original dl div[data-read="true"] {
+  background: var(--cw-success-soft);
+  box-shadow: inset 3px 0 var(--cw-success);
+}
+.rx-panel .lc-original dl div[data-guard="true"] {
+  background: var(--cw-tint);
+  box-shadow: inset 3px 0 var(--cw-iris);
+}
+@media (max-width: 600px) {
+  .rx-panel .lc-results .rx-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rx-panel header h2 {
+    font-size: 15px;
+  }
+  .rx-panel .lc-work aside {
+    padding: 14px;
+  }
+  .rx-empty {
+    padding: 20px 14px;
+    align-items: flex-start;
+  }
+  .rx-panel footer > div:first-child {
+    flex-basis: 100%;
+  }
+}
+.rx-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 5px 0;
+}
+.rx-values span {
+  font-size: 12px;
+  background: var(--cw-success-soft);
+  border-radius: 5px;
+  padding: 3px 7px;
+}
+.rx-values span + span {
+  background: var(--cw-tint);
+}
+.rx-values bdi + bdi {
+  font-weight: 650;
+  margin-left: 4px;
+}
+.rx-panel :is(.lc-results, [role="alert"], footer) {
+  scroll-margin-top: 70px;
+}
+
+.rx-tail {
+  display: block;
+  color: var(--cw-text);
+  padding: 5px 8px;
+  margin-top: 6px;
+  background: var(--cw-tint);
+  border-left: 3px solid var(--cw-iris);
+}
+.rx-dist strong {
+  overflow-wrap: anywhere;
+}
+.rx-dist button bdi {
+  font-variant-numeric: tabular-nums;
+}

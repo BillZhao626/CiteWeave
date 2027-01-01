@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useRef, useState } from "react";
 import {
   Calculator,
+  Columns2,
   Check,
   CornerDownLeft,
   ExternalLink,
@@ -15,7 +16,10 @@ import {
 } from "./reading-arithmetic";
 import type { MarkedPage } from "./pdf-strips";
 import { heading, recordLine, type RecordLine } from "./paired-note";
+import { runRecord, type RunRecord } from "./run-note";
 import "./reading-math.css";
+
+const RunPanel = lazy(() => import("./run-panel"));
 
 const PairedPanel = lazy(() => import("./paired-panel"));
 
@@ -109,6 +113,7 @@ export default function ReadingMath({
   saved?: boolean;
 }) {
   const [draft, setDraft] = useState<Trial>();
+  const [runs, setRuns] = useState<true | RunRecord>();
   const [sheet, setSheet] = useState<true | RecordLine>();
   const [original, replace] = useState<ReturnType<typeof trials>[number]>();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -175,7 +180,7 @@ export default function ReadingMath({
   function prose(from: number, until?: number) {
     if (!saved) return;
     const lines = text.split("\n").slice(from, until);
-    const records = lines.map(recordLine);
+    const records = lines.map((line) => recordLine(line) ?? runRecord(line));
     if (records.some(Boolean)) {
       return lines.map((line, i) => {
         const check = records[i];
@@ -184,6 +189,32 @@ export default function ReadingMath({
             <p className="rq-note" key={i}>
               {line || "\u00a0"}
             </p>
+          );
+        if ("hashes" in check)
+          return (
+            <section key={i} className="rm-math-record">
+              <strong>
+                两表核对 · {check.spec.paired ? "按编号" : "分别统计"}
+              </strong>
+              <span>{check.summary}</span>
+              <small>{check.how}</small>
+              <small>
+                保存时的个人记录，需选两份原表复算。
+                {changed ? "资料有变化，请先核对来源。" : ""}
+              </small>
+              <details>
+                <summary>查看保存的内容</summary>
+                <code>{line}</code>
+              </details>
+              <button
+                type="button"
+                disabled={disabled || !!draft}
+                onClick={() => setRuns(check)}
+              >
+                <Columns2 size={14} />
+                选两表复算
+              </button>
+            </section>
           );
         return (
           <section key={i} className="rm-math-record">
@@ -443,6 +474,28 @@ export default function ReadingMath({
           <FileSpreadsheet size={15} />
           核对逐行数据
         </button>
+      )}
+      {!draft && (
+        <button
+          className="rm-math-start"
+          type="button"
+          disabled={disabled}
+          onClick={() => setRuns(true)}
+        >
+          <Columns2 size={15} />
+          核对两份表
+        </button>
+      )}
+      {runs && (
+        <Suspense fallback={<small role="status">正在打开核对表…</small>}>
+          <RunPanel
+            saved={runs === true ? undefined : runs}
+            text={text}
+            disabled={disabled}
+            leave={() => setRuns(undefined)}
+            append={update}
+          />
+        </Suspense>
       )}
       {sheet && (
         <Suspense fallback={<small role="status">正在打开核对表…</small>}>

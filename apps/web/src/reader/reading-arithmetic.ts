@@ -23,6 +23,12 @@ const si: [string, number][] = [
   ["G", 9],
   ["T", 12],
 ];
+// For readers explicitly interpreting a column in one common base unit.
+// Never guess the meaning of a bare prefix in a formula.
+export function prefixPower(mark: string) {
+  const symbol = mark === "μ" || mark === "u" ? "µ" : mark;
+  return si.find(([s]) => s === symbol)?.[1];
+}
 const byDimension = new Map<string, Unit[]>();
 function define(
   dim: Dimension,

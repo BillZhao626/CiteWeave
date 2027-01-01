@@ -43,7 +43,7 @@ export type Comparison = {
   spec: PairSpec;
 };
 
-const scale = 10n ** 36n;
+export const scale = 10n ** 36n;
 const abs = (v: bigint) => (v < 0n ? -v : v);
 function fail(reason: string): never {
   throw new InvalidSheet(reason);
@@ -51,7 +51,7 @@ function fail(reason: string): never {
 
 // Do not let a displayed rounded decimal determine which side of an edge a
 // measurement belongs to. Only finite, bounded decimal literals are supported.
-function fixed(token: string, where: string) {
+export function fixed(token: string, where: string) {
   const bad = () =>
     fail(where + "需要十进制数，可用科学记数。请检查空值、单位和精度。");
   if (token.length > 64) return bad();
@@ -118,7 +118,7 @@ function append(s: Section, item: Item, a: bigint, b: bigint) {
   }
 }
 
-function identity(text: string, name: string, where: string) {
+export function identity(text: string, name: string, where: string) {
   if (!text.trim() || text !== text.trim() || text.length > 120)
     fail(where + name + "缺失、过长或有首尾空格。");
   return text.normalize("NFC");

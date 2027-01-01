@@ -25,6 +25,7 @@ function refersTo(prefix: string, filename: string, side: number) {
     ).test(text)
   )
     return true;
+  if (!filename) return false;
   const stem = filename
     .normalize("NFKC")
     .toLowerCase()
@@ -38,13 +39,7 @@ function refersTo(prefix: string, filename: string, side: number) {
   );
 }
 
-// Associate two independently named positions with the displayed files.
-// The order of mention, range of page counts and presence of a matching word
-// in a document are not in themselves evidence of which file the user meant.
-export function requestedPair(
-  question: string,
-  names: readonly [string, string],
-): [Anchor, Anchor] | undefined {
+function positionsIn(question: string, names: readonly [string, string]) {
   const text = question.normalize("NFKC");
   const positions =
     /第?\s*(\d{1,4}|[一二三四五六七八九十]{1,3})\s*页|(?<![a-z0-9_])(?:(p(?:age)?\.?)|(图|表|fig(?:ure)?\.?|table))\s*(\d{1,4})(?![\w]|[.-]\d|\s*\([a-z]\))/gi;
@@ -69,6 +64,32 @@ export function requestedPair(
     end = (m.index ?? 0) + m[0].length;
   }
   if (refs.length !== 2) return;
+  return refs;
+}
+
+// When a reader explicitly opened one file, both locations belong to that
+// version. File-side labels are ambiguous in that context. Never carry the
+// assumption over to two documents.
+export function requestedSpread(
+  question: string,
+): [Anchor, Anchor] | undefined {
+  const refs = positionsIn(question, ["", ""]);
+  if (!refs || refs.some((r) => r.side !== undefined)) return;
+  const [a, b] = refs;
+  if (a.anchor.kind === b.anchor.kind && a.anchor.number === b.anchor.number)
+    return;
+  return [a.anchor, b.anchor];
+}
+
+// Associate two independently named positions with the displayed files.
+// The order of mention, range of page counts and presence of a matching word
+// in a document are not in themselves evidence of which file the user meant.
+export function requestedPair(
+  question: string,
+  names: readonly [string, string],
+): [Anchor, Anchor] | undefined {
+  const refs = positionsIn(question, names);
+  if (!refs) return;
   const [a, b] = refs;
   if (a.side === b.side) return;
   return a.side === 0 || b.side === 1

@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { requestedPair } from "./page-anchors";
-import { captionLine, locateCaption } from "./page-passages";
+import { requestedPair, requestedSpread } from "./page-anchors";
+import { captionLine, locateCaption, locateCaptions } from "./page-passages";
 
 const figure = { kind: "figure", number: 6 } as const;
 const page = { kind: "page", number: 21 } as const;
@@ -182,4 +182,36 @@ it("does not attach more distant alternatives as one rectangular passage", async
       new AbortController().signal,
     ),
   ).toEqual({ page: 2, y: 2200 });
+});
+
+it("allows two locations in one explicit file without assuming a two-file binding", () => {
+  const q = "对照第 21 页和图 6";
+  expect(requestedSpread(q)).toEqual([page, figure]);
+  expect(requestedPair(q, files)).toBeUndefined();
+  expect(requestedSpread("Figure 6 and Table 8")).toEqual([figure, table]);
+  for (const x of [
+    "图6",
+    "表8和表8",
+    "表8与图6和第21页",
+    "A 的表8和 B 的图6",
+    "Figure 6a and table 8",
+  ])
+    expect(requestedSpread(x)).toBeUndefined();
+});
+it("reads each page once and leaves an ambiguous item manual independently", async () => {
+  const doc = volume([
+    ["Figure 6. Alpha"],
+    ["Figure 6. Beta"],
+    ["Table 8. Accuracy"],
+  ]);
+  const get = vi.spyOn(doc, "getPage");
+  const signal = new AbortController().signal;
+  const pair = await locateCaptions(doc, [figure, table], signal);
+  expect(get).toHaveBeenCalledTimes(3);
+  expect(pair[0]).toBeUndefined();
+  expect(pair[1]?.page).toBe(3);
+  await expect(
+    locateCaptions(doc, [figure, table, page], signal),
+  ).resolves.toEqual([]);
+  expect(get).toHaveBeenCalledTimes(3);
 });

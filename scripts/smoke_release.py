@@ -50,6 +50,7 @@ def ensure_reader_profile(
     pages=False,
     figures=False,
     pdf_pairs=False,
+    pdf_spreads=False,
     session=False,
     leads=False,
     positions=False,
@@ -132,6 +133,8 @@ def ensure_reader_profile(
         raise RuntimeError("figure notes require page review")
     if pdf_pairs and not pages:
         raise RuntimeError("PDF pairs require page review")
+    if pdf_spreads and not pdf_pairs:
+        raise RuntimeError("PDF spreads require paired originals")
     if positions and not pages:
         raise RuntimeError("PDF lookup positions require page review")
     if leads and not pages:
@@ -153,6 +156,7 @@ def ensure_reader_profile(
             CW_READING_TABLE_READOUT_ENABLED="true" if readout else "false",
             CW_READING_PDF_AREAS_ENABLED="true" if pages else "false",
             CW_READING_PDF_PAIRS_ENABLED="true" if pdf_pairs else "false",
+            CW_READING_PDF_SPREADS_ENABLED="true" if pdf_spreads else "false",
             CW_READING_FIGURE_NOTES_ENABLED="true" if figures else "false",
             CW_READING_PDF_CHECK_ENABLED="true" if positions else "false",
             CW_READING_PDF_LEADS_ENABLED="true" if leads else "false",
@@ -238,6 +242,7 @@ def main(argv=None):
         pages=False,
         figures=False,
         pdf_pairs=False,
+        pdf_spreads=False,
         session=False,
         leads=False,
         positions=False,
@@ -258,6 +263,7 @@ def main(argv=None):
                 **({"CW_READING_TABLE_READOUT_ENABLED": "true"} if readout else {}),
                 **({"CW_READING_PDF_AREAS_ENABLED": "true"} if pages else {}),
                 **({"CW_READING_PDF_PAIRS_ENABLED": "true"} if pdf_pairs else {}),
+                **({"CW_READING_PDF_SPREADS_ENABLED": "true"} if pdf_spreads else {}),
                 **({"CW_READING_FIGURE_NOTES_ENABLED": "true"} if figures else {}),
                 **({"CW_READING_PDF_CHECK_ENABLED": "true"} if positions else {}),
                 **({"CW_READING_PDF_LEADS_ENABLED": "true"} if leads else {}),
@@ -497,6 +503,7 @@ networks:
                         readout=flags.get("readout", False),
                         pages=flags.get("pages", False),
                         pdf_pairs=flags.get("pdf_pairs", False),
+                        pdf_spreads=flags.get("pdf_spreads", False),
                         figures=flags.get("figures", False),
                         positions=flags.get("positions", False),
                         leads=flags.get("leads", False),
@@ -622,6 +629,9 @@ networks:
             )
             verify_profile("research workspace with local PDF page review", desk, pages=True, **research)
             verify_profile("paired PDF originals", desk, pages=True, pdf_pairs=True, **research)
+            verify_profile(
+                "two positions in one PDF", desk, pages=True, pdf_pairs=True, pdf_spreads=True, **research
+            )
             verify_profile("desk with PDF lookup positions", desk, pages=True, positions=True, **research)
             verify_profile("desk with PDF page hints", desk, pages=True, leads=True, **research)
             verify_profile("research workspace with active PDF", desk, pages=True, session=True, **research)

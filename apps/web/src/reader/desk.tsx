@@ -102,7 +102,7 @@ import {
   type Version,
 } from "./service";
 import { isPageFile } from "./review-state";
-import { pageFiles, type Originals } from "./page-originals";
+import { pageFiles, spreadFile, type Originals } from "./page-originals";
 import "./reader.css";
 
 const tasks = [
@@ -404,6 +404,7 @@ function Library({
 
 function Welcome({
   browse,
+  spread,
   allowPair,
   pair,
   pages,
@@ -420,6 +421,7 @@ function Welcome({
   pages: boolean;
   allowPair: boolean;
   browse?: () => void;
+  spread?: { open: () => void; drafted: boolean };
   pair?: Originals;
   table?: { ready: boolean; open: () => void };
   group?: () => void;
@@ -491,6 +493,21 @@ function Welcome({
               ? "选择一份原页 PDF 按词查页，或任选两份原页 PDF 并排翻阅。"
               : "每次核对一个文件版本。要跨文献研究，可以把各处标记存进同一议题。"}
         </p>
+        {spread && (
+          <>
+            <button
+              type="button"
+              className="rd-primary rd-browse-pair"
+              disabled={busy}
+              onClick={spread.open}
+            >
+              <Columns2 size={17} />
+              {spread.drafted ? "按问题对照两处" : "并排看这篇的两处"}
+              <ArrowRight size={16} />
+            </button>
+            <p>先翻阅，也可以写下两个位置，如「图 2 和表 1」。收录时才保存。</p>
+          </>
+        )}
         <p>此模式由你核对原件并记录判断，不生成答案。</p>
       </section>
     );
@@ -1362,11 +1379,12 @@ export default function Reader({
     order?: string[];
     trial?: boolean;
   } | null>(initial);
-  const [pairStudy, pairUp] = useState<{
-    files: Originals;
-    question: string;
+  const [pairStudy, pairUp] = useState<import("./pair-review").Review>();
+  const [pairedTopic, inspectPair] = useState<{
+    kb: string;
+    id: string;
+    turn: string;
   }>();
-  const [pairedTopic, inspectPair] = useState<{ kb: string; id: string }>();
   function change(next: typeof manual) {
     pairUp(undefined);
     chooseMark(undefined);
@@ -1419,13 +1437,15 @@ export default function Reader({
       ? pickedMark
       : undefined;
   const [place, rememberPage] = useState<import("./pdf-area-data").Place>();
-  const allowPair =
-    !turn &&
+  const pairFeature =
     !docs.isError &&
     !kb.isError &&
     !!features.data?.reading_pdf_pairs &&
     features.data.reading_pdf_areas &&
     features.data.reading_research;
+  const allowPair = !turn && pairFeature;
+  const enhanced = !!pairFeature && !!features.data?.reading_pdf_spreads;
+  const single = enhanced ? spreadFile(kbId, scope, versions) : undefined;
   const pair = allowPair ? pageFiles(kbId, scope, versions) : undefined;
   const pageShelf =
     !!allowPair &&
@@ -1791,6 +1811,36 @@ export default function Reader({
         )
       : undefined;
   const originals = pair ?? preview;
+  const readSpread =
+    single &&
+    !pick &&
+    !holdForCheck &&
+    !paperNotice &&
+    !blocked &&
+    !stale &&
+    !awaitingCheck &&
+    !manual?.trial
+      ? (origin?: { id: string; page: number }) => {
+          if (locked.current || busy || (origin?.id ?? "") !== turn) return;
+          if (
+            origin &&
+            (!result ||
+              trail.isError ||
+              result.reading.id !== origin.id ||
+              result.reading.request.version_ids.length !== 1 ||
+              result.reading.request.version_ids[0] !== single[0].id ||
+              result.reading.documents[0]?.source.source_sha256 !==
+                single[0].source_sha256)
+          )
+            return;
+          pairUp({
+            files: single,
+            question:
+              origin && result ? result.reading.request.question : draft.trim(),
+            origin,
+          });
+        }
+      : undefined;
   const browse =
     originals &&
     !draft.trim() &&
@@ -1999,6 +2049,11 @@ export default function Reader({
               <PdfWorkspace
                 key={result.reading.id}
                 reading={result.reading}
+                spread={
+                  readSpread
+                    ? (page) => readSpread({ id: result.reading.id, page })
+                    : undefined
+                }
                 leads={!!features.data?.reading_pdf_leads}
                 check={!!features.data?.reading_pdf_check}
                 writable={!!features.data?.reading_pdf_areas}
@@ -2144,6 +2199,11 @@ export default function Reader({
               allowPair={!!allowPair}
               browse={browse}
               pair={originals}
+              spread={
+                readSpread
+                  ? { open: () => readSpread(), drafted: !!draft.trim() }
+                  : undefined
+              }
               pages={pages || pageShelf}
               table={
                 manual?.trial && initial?.collection === "field" && allowStudy
@@ -2500,26 +2560,29 @@ export default function Reader({
         )}
       </section>
       {pairStudy &&
-        !turn &&
+        (pairStudy.origin?.id ?? "") === turn &&
+        (pairStudy.files.length === 2 ? allowPair : enhanced) &&
+        scope.length === pairStudy.files.length &&
         pairStudy.files.every(
           (v, i) => v.kb_id === kbId && scope[i] === v.id,
         ) && (
-          <Suspense fallback={<p role="status">打开两份原件…</p>}>
+          <Suspense fallback={<p role="status">打开原件…</p>}>
             <PairReview
               {...pairStudy}
+              enhanced={enhanced}
               close={(id) => {
                 pairUp(undefined);
-                if (id) inspectPair({ id, kb: kbId });
+                if (id) inspectPair({ id, kb: kbId, turn });
                 else input.current?.focus({ preventScroll: true });
               }}
             />
           </Suspense>
         )}
-      {pairedTopic?.kb === kbId && !turn && (
+      {pairedTopic?.kb === kbId && turn === pairedTopic.turn && (
         <Suspense fallback={<p role="status">读取最新议题…</p>}>
           <ResearchDialog
             kb={kbId}
-            turn=""
+            turn={turn}
             initialTopic={pairedTopic.id}
             evolution={!!features.data?.reading_topic_evolution}
             browse={!!features.data?.reading_section_browse}

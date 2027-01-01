@@ -115,6 +115,7 @@ class Settings(BaseSettings):
     reading_pdf_leads_enabled: bool = False
     reading_pdf_check_enabled: bool = False
     reading_pdf_pairs_enabled: bool = False
+    reading_pdf_spreads_enabled: bool = False
     reading_skim_enabled: bool = False
     reading_section_guides_enabled: bool = False
     reading_question_guides_enabled: bool = False

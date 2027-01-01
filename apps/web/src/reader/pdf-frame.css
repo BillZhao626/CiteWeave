@@ -474,3 +474,27 @@
     padding: 10px;
   }
 }
+
+.pv-notebook button.pv-compare-here {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  align-self: stretch;
+  margin: 0;
+  border: 1px solid var(--cw-border-strong);
+  border-radius: 8px;
+  color: var(--rd-ink);
+  background: var(--rd-tint);
+  padding: 9px 12px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+}
+.pv-notebook button.pv-compare-here:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.pv-notebook button.pv-compare-here:enabled:hover {
+  border-color: var(--rd-ink);
+}

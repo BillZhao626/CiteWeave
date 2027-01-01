@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { openPdf } from "../pdf-original";
 import { startComparison } from "./pdf-compare";
 import { verifyNavigation } from "./pdf-area-data";
-import { edges, regionLabel, retiredLabels, selections } from "./pdf-strips";
+import {
+  edges,
+  regionLabel,
+  retiredLabels,
+  selections,
+  paintRegions,
+} from "./pdf-strips";
 import type { Topic } from "./research-data";
 
 const getDocument = vi.hoisted(() => vi.fn());
@@ -249,4 +255,24 @@ describe("Topic identity when the evidence list changes", () => {
     stale.entries.reverse();
     expect(() => verifyNavigation(stale)).toThrow();
   });
+});
+
+it("checks all unsaved regions on a file before fetching it", async () => {
+  const open = vi.fn();
+  for (const invalid of [
+    { page: 4 },
+    { page: 0 },
+    { source_sha256: "c".repeat(64) },
+    { version_id: "other" },
+  ]) {
+    await expect(
+      paintRegions(
+        [{ area: box }, { area: { ...box, ...invalid } }],
+        500,
+        new AbortController().signal,
+        () => ({ id: "one", hash, pages: 3, open }),
+      ),
+    ).rejects.toThrow();
+  }
+  expect(open).not.toHaveBeenCalled();
 });

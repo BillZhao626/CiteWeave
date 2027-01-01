@@ -72,10 +72,7 @@ class AddArea(ProposalSelection):
     area: PdfArea
 
 
-class StartPagePair(Fixed):
-    """Create two single-file page records in one new research topic."""
-
-    kind: Literal["pdf_pair"]
+class _OriginalComparison(Fixed):
     kb_id: UUID
     title: Title
     question: str = Field(min_length=1, max_length=1200)
@@ -94,10 +91,32 @@ class StartPagePair(Fixed):
     def visible(cls, value: str | None) -> str | None:
         return _clean(value) if value is not None else None
 
+
+class StartPagePair(_OriginalComparison):
+    """Create two single-file page records in one new research topic."""
+
+    kind: Literal["pdf_pair"]
+
     @model_validator(mode="after")
     def separate(self) -> Self:
         if self.areas[0].version_id == self.areas[1].version_id:
             raise ValueError("distinct_page_versions_required")
+        return self
+
+
+class StartPageSpread(_OriginalComparison):
+    """Keep two different regions from one reading of the same immutable PDF."""
+
+    kind: Literal["pdf_spread"]
+    reading_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def same_original(self) -> Self:
+        first, second = self.areas
+        if first.version_id != second.version_id or first.source_sha256 != second.source_sha256:
+            raise ValueError("one_page_version_required")
+        if first == second:
+            raise ValueError("distinct_pdf_regions_required")
         return self
 
 
@@ -306,6 +325,7 @@ class UpdateTopic(Fixed):
         AddExcerpt
         | AddArea
         | StartPagePair
+        | StartPageSpread
         | AddSourceTable
         | SetFinding
         | DropFinding

@@ -256,7 +256,7 @@ export async function revise({ topic, body }: Mutation) {
       throw Error("unexpected_area_revision");
   }
   if (
-    body.change.kind === "pdf_pair" &&
+    (body.change.kind === "pdf_pair" || body.change.kind === "pdf_spread") &&
     data.revision_id === body.operation_id
   ) {
     const pair = body.change;
@@ -268,7 +268,12 @@ export async function revise({ topic, body }: Mutation) {
       data.title !== pair.title ||
       data.pins !== 2 ||
       data.changed ||
-      entries[0].material.reading_id === entries[1].material.reading_id ||
+      (pair.kind === "pdf_spread"
+        ? entries[0].material.reading_id !== entries[1].material.reading_id ||
+          (!!pair.reading_id &&
+            pair.reading_id !== entries[0].material.reading_id)
+        : entries[0].material.reading_id === entries[1].material.reading_id) ||
+      entries[0].id === entries[1].id ||
       (data.note?.text ?? null) !== (pair.note ?? null) ||
       data.note?.checked ||
       data.page_navigation?.comparison.length !== 2 ||

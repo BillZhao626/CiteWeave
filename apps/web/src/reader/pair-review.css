@@ -372,3 +372,267 @@
     grid-template-rows: repeat(2, minmax(max-content, max(72dvh, 560px)));
   }
 }
+
+.du-layout {
+  display: flex;
+  gap: 2px;
+  background: var(--cw-soft);
+  border: 1px solid var(--cw-border);
+  border-radius: 10px;
+  padding: 3px;
+  flex: none;
+}
+.du-layout button {
+  padding: 5px 12px;
+  min-height: 27px;
+  font-size: 13px;
+}
+.du-layout button[aria-pressed="true"] {
+  background: var(--rd-paper);
+  color: var(--rd-ink);
+  border-color: var(--cw-border);
+  box-shadow: 0 1px 2px var(--cw-shadow);
+}
+.du-volume {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.du-volume .pv-paper {
+  min-width: 0;
+}
+.du-modal .du-spread.pv-study[data-reading] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+.du-spread[data-reading] .du-sheet[data-wide="false"] {
+  display: none;
+}
+.du-sheet[data-wide="true"] .pdf-scroll {
+  padding: 14px 24px 28px;
+}
+.du-chapters {
+  width: clamp(224px, 22%, 310px);
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding: 12px 10px;
+  border-right: 1px solid var(--cw-border);
+}
+.du-chapters > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 4px 10px 10px;
+  color: var(--rd-ink);
+}
+.du-chapters ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.du-chapters ol li {
+  margin: 0;
+  padding: 0;
+}
+.du-chapters ol button {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: left;
+  border: 1px solid transparent;
+  background: none;
+  border-radius: 7px;
+  color: var(--cw-text);
+  cursor: pointer;
+  padding: 7px 9px;
+}
+.du-chapters button[aria-current] {
+  color: var(--rd-ink);
+  font-weight: 600;
+  background: var(--rd-tint);
+}
+.du-chapters button span {
+  font-size: 12px;
+  color: var(--cw-muted);
+  font-variant-numeric: tabular-nums;
+}
+.du-chapters small {
+  display: block;
+  padding: 12px 10px;
+  color: var(--cw-muted);
+  font-size: 12px;
+}
+.du-spread.pv-study,
+.du-preview {
+  grid-area: 2/1;
+}
+/* Descendant canvases set their own visibility after a render. Exclude
+   the whole reader from painting while the two selected crops are active. */
+.du-spread.pv-study[inert] {
+  display: none;
+}
+.du-shell .du-foot {
+  grid-row: 3;
+}
+.du-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-width: 100%;
+  overflow: auto;
+  background: var(--cw-soft);
+  color: var(--cw-text);
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding: 12px 18px;
+}
+.du-preview h3 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0 auto 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--rd-ink);
+  max-width: 100%;
+  flex: none;
+  white-space: nowrap;
+}
+.du-preview h3 button {
+  display: none;
+}
+.du-preview h3 span {
+  color: var(--cw-muted);
+  font-size: 13px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.du-preview > p {
+  margin: auto;
+  color: var(--cw-muted);
+  padding: 22px;
+}
+.du-slips {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  width: 100%;
+  max-width: 1290px;
+  margin: auto;
+}
+.du-slips figure {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  border-radius: 10px;
+  border: 1px solid var(--cw-border-strong);
+  overflow: hidden;
+  margin: 0;
+  background: var(--rd-paper);
+}
+.du-slips figcaption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  color: var(--cw-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.du-slips figcaption b {
+  color: var(--rd-ink);
+  background: var(--rd-tint);
+  width: 29px;
+  line-height: 27px;
+  text-align: center;
+  font-size: 15px;
+  border-radius: 7px;
+}
+.du-slips figure:last-child b {
+  color: var(--cw-iris);
+  background: var(--cw-elevated);
+}
+.du-slips figure div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  padding: 3px;
+}
+.du-slips canvas {
+  max-width: 100%;
+  height: auto !important;
+}
+@media (max-width: 820px) {
+  .du-sheet[data-wide="true"] .pdf-scroll {
+    padding: 7px;
+  }
+  .du-layout button {
+    padding: 4px 8px;
+  }
+  .du-preview {
+    padding: 8px;
+  }
+  .du-slips figure {
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
+}
+@media (max-width: 690px) {
+  .du-chapters {
+    display: none;
+  }
+  .du-head:has(.du-layout) {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .du-head:has(.du-layout) > div {
+    order: 4;
+    flex-basis: 100%;
+    border-left: 0;
+    padding-left: 0;
+    max-height: 1.65em;
+  }
+  .du-layout {
+    margin-left: auto;
+  }
+  .du-layout button {
+    font-size: 12px;
+  }
+  .du-preview h3 {
+    font-size: 13px;
+  }
+  .du-slips figure div {
+    justify-content: safe center;
+    overflow: auto;
+  }
+  .du-preview h3 button {
+    display: block;
+    flex-shrink: 0;
+    color: var(--rd-ink);
+    padding: 5px 8px;
+    border: 1px solid var(--cw-border-strong);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .du-slips[data-native="true"] canvas {
+    max-width: none;
+  }
+}
+@media (max-height: 500px) {
+  .du-modal .du-spread.pv-study[data-reading] {
+    grid-template-rows: minmax(424px, 1fr);
+    overflow: auto;
+  }
+}

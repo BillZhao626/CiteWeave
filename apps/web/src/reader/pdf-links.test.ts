@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { figurePages } from "./pdf-links";
+import { figurePages, localChapters } from "./pdf-links";
 
 const link = (name: string, rect = [50, 300, 70, 320]) => ({
   subtype: "Link",
@@ -159,4 +159,48 @@ it("ends when the link load exceeds its work limit", async () => {
   ).rejects.toThrow("link_capacity");
   expect(drop).toHaveBeenCalledOnce();
   expect(destination).not.toHaveBeenCalled();
+});
+
+it("uses only local page destinations for the outline and skips broken bookmarks", async () => {
+  const { asDoc, doc, destination, get } = volume([[], [], []]);
+  const outline = [
+    {
+      title: "\u202eTest\nsetup",
+      dest: "good",
+      items: [{ title: "Detail", dest: [0, { name: "Fit" }] }],
+    },
+    { title: "Action", dest: "not-used", action: "NextPage" },
+    { title: "URL", dest: "not-used", url: "https://example.org/" },
+    { title: "Invalid", dest: resolve(50) },
+    { title: "Broken", dest: "bad" },
+    { title: "Empty", dest: [] },
+    { title: "Appendix", dest: resolve(3) },
+  ];
+  Object.assign(doc, { getOutline: async () => outline });
+  const result = await localChapters(asDoc, new AbortController().signal);
+  expect(result.chapters).toEqual([
+    { title: "Test setup", page: 2, depth: 0 },
+    { title: "Detail", page: 1, depth: 1 },
+    { title: "Appendix", page: 3, depth: 0 },
+  ]);
+  expect(destination.mock.calls).toEqual([["good"], ["bad"]]);
+  expect(get).not.toHaveBeenCalled();
+});
+it("stops outline traversal on cancellation and respects a finite entry budget", async () => {
+  const { asDoc, doc, destination } = volume([[], []]);
+  Object.assign(doc, {
+    getOutline: async () => Array(500).fill({ title: "More", dest: "x" }),
+  });
+  const abort = new AbortController();
+  const bounded = await localChapters(asDoc, abort.signal);
+  expect(bounded.limited).toBe(true);
+  expect(destination).toHaveBeenCalledTimes(200);
+  destination.mockImplementationOnce(async () => {
+    abort.abort();
+    return resolve(1);
+  });
+  await expect(localChapters(asDoc, abort.signal)).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  expect(destination).toHaveBeenCalledTimes(201);
 });

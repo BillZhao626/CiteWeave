@@ -197,6 +197,7 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             CW_READING_TABLE_READOUT_ENABLED="false",
             CW_READING_PDF_AREAS_ENABLED="false",
             CW_READING_PDF_PAIRS_ENABLED="false",
+            CW_READING_PDF_SPREADS_ENABLED="false",
             CW_READING_FIGURE_NOTES_ENABLED="false",
             CW_READING_PDF_CHECK_ENABLED="false",
             CW_READING_PDF_LEADS_ENABLED="false",
@@ -262,6 +263,19 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             smoke.ensure_reader_profile(original, pair, pages=True, research=True, **options)
         with pytest.raises(RuntimeError, match="unexpected reader"):
             smoke.ensure_reader_profile(original, pages, pages=True, pdf_pairs=True, research=True, **options)
+        spread = json.loads(json.dumps(pair))
+        spread["services"]["api"]["environment"]["CW_READING_PDF_SPREADS_ENABLED"] = "true"
+        smoke.ensure_reader_profile(
+            original, spread, pages=True, pdf_pairs=True, pdf_spreads=True, research=True, **options
+        )
+        with pytest.raises(RuntimeError, match="require paired originals"):
+            smoke.ensure_reader_profile(
+                original, spread, pages=True, pdf_spreads=True, research=True, **options
+            )
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(
+                original, spread, pages=True, pdf_pairs=True, research=True, **options
+            )
         figures = json.loads(json.dumps(pages))
         figures["services"]["api"]["environment"]["CW_READING_FIGURE_NOTES_ENABLED"] = "true"
         smoke.ensure_reader_profile(original, figures, pages=True, research=True, figures=True, **options)

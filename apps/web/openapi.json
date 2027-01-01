@@ -19208,6 +19208,10 @@
             "type": "boolean",
             "title": "Reading Pdf Pairs"
           },
+          "reading_pdf_spreads": {
+            "type": "boolean",
+            "title": "Reading Pdf Spreads"
+          },
           "reading_source_checks": {
             "type": "boolean",
             "title": "Reading Source Checks"
@@ -20701,11 +20705,6 @@
       },
       "StartPagePair": {
         "properties": {
-          "kind": {
-            "type": "string",
-            "const": "pdf_pair",
-            "title": "Kind"
-          },
           "kb_id": {
             "type": "string",
             "format": "uuid",
@@ -20744,19 +20743,95 @@
               }
             ],
             "title": "Note"
+          },
+          "kind": {
+            "type": "string",
+            "const": "pdf_pair",
+            "title": "Kind"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "kind",
           "kb_id",
           "title",
           "question",
-          "areas"
+          "areas",
+          "kind"
         ],
         "title": "StartPagePair",
         "description": "Create two single-file page records in one new research topic."
+      },
+      "StartPageSpread": {
+        "properties": {
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/PdfArea"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Areas"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1800,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "kind": {
+            "type": "string",
+            "const": "pdf_spread",
+            "title": "Kind"
+          },
+          "reading_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kb_id",
+          "title",
+          "question",
+          "areas",
+          "kind"
+        ],
+        "title": "StartPageSpread",
+        "description": "Keep two different regions from one reading of the same immutable PDF."
       },
       "StateValue": {
         "properties": {
@@ -22797,6 +22872,9 @@
                 "$ref": "#/components/schemas/StartPagePair"
               },
               {
+                "$ref": "#/components/schemas/StartPageSpread"
+              },
+              {
                 "$ref": "#/components/schemas/AddSourceTable"
               },
               {
@@ -22839,6 +22917,7 @@
                 "page_comparison": "#/components/schemas/SetPageComparison",
                 "pdf_area": "#/components/schemas/AddArea",
                 "pdf_pair": "#/components/schemas/StartPagePair",
+                "pdf_spread": "#/components/schemas/StartPageSpread",
                 "pin": "#/components/schemas/AddEvidence",
                 "remove": "#/components/schemas/RemoveEvidence",
                 "row": "#/components/schemas/SetRole",

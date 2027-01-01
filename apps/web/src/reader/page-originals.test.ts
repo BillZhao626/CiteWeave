@@ -1,7 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { openPdf } from "../pdf-original";
-import { pageFiles, openOriginals, type Originals } from "./page-originals";
+import {
+  pageFiles,
+  openOriginals,
+  spreadFile,
+  type Originals,
+} from "./page-originals";
 import type { Version } from "./service";
 
 vi.mock("../pdf-original", () => ({ openPdf: vi.fn() }));
@@ -96,4 +101,50 @@ it("never yields one side when a reply identifies the wrong version", async () =
       new AbortController().signal,
     ),
   ).rejects.toThrow("source_mismatch");
+});
+
+it("owns one PDF for two positions until close and respects the active page", async () => {
+  expect(spreadFile("desk", ["a", "a"], files)).toBeUndefined();
+  expect(spreadFile("other", ["a"], files)).toBeUndefined();
+  const single = spreadFile("desk", ["a"], files)!;
+  const owner = new AbortController();
+  const [a, b] = await openOriginals(
+    single,
+    "page 1 and page 3",
+    owner,
+    owner.signal,
+    3,
+  );
+  expect(fetchPDF).toHaveBeenCalledTimes(1);
+  expect(a.open).toBe(b.open);
+  expect(a.hint).toEqual({ page: 3 });
+  expect(b.hint).toEqual({ page: 1 });
+  owner.abort();
+  await expect(
+    b.open(b.url, new AbortController().signal, b.file.source_sha256, 4),
+  ).rejects.toThrow();
+});
+it("does not rebind a reading to a new position, second document or invalid page", async () => {
+  const ctrl = new AbortController();
+  const single = spreadFile("desk", ["a"], files)!;
+  await expect(openOriginals(single, "", ctrl, ctrl.signal, 5)).rejects.toThrow(
+    "source_mismatch",
+  );
+  await expect(openOriginals(files, "", ctrl, ctrl.signal, 2)).rejects.toThrow(
+    "source_mismatch",
+  );
+  await expect(
+    openOriginals([files[0], files[0]], "", ctrl, ctrl.signal),
+  ).rejects.toThrow("source_mismatch");
+  expect(fetchPDF).not.toHaveBeenCalled();
+  const [a, b] = await openOriginals(
+    single,
+    "page 1 and page 3",
+    ctrl,
+    ctrl.signal,
+    2,
+  );
+  expect(a.hint).toEqual({ page: 2 });
+  expect(b.hint).toBeUndefined();
+  expect(a.open).toBe(b.open);
 });

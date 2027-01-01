@@ -98,50 +98,83 @@ export function edges(a: Area, width: number, height: number) {
   return { left, top, width: right - left, height: bottom - top };
 }
 
-export type Strip = {
-  mark: MarkedPage;
+export type Strip<T = MarkedPage> = {
+  mark: T;
   image: HTMLCanvasElement;
   density: number;
 };
 
-// Render in the same coordinate system as the original page. Do not extract
-// text, merge adjacent selections or synthesize missing rows.
 export async function paintSelections(
   marks: MarkedPage[],
   cssWidth: number,
   signal: AbortSignal,
   open: PdfOpener = openPdf,
 ) {
+  return paintRegions(marks, cssWidth, signal, (m) => ({
+    id: m.source.version_id,
+    hash: m.source.source_sha256,
+    pages: validateSource(m.source),
+    open,
+  }));
+}
+
+// The saved and unsaved views have different authorities. This renderer
+// receives an opener tied to the current file, never a synthetic saved topic.
+export async function paintRegions<T extends { area: Area }>(
+  marks: T[],
+  cssWidth: number,
+  signal: AbortSignal,
+  resolve: (m: T) => {
+    id: string;
+    hash: string;
+    pages: number;
+    open: PdfOpener;
+  },
+) {
   if (!marks.length || marks.length > compareLimit)
     throw Error("compare_capacity");
-  const density = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-  const sheets = new Map<MarkedPage, Strip>();
-  const budget = 4096 * 4096;
-  let remaining = budget;
-  // Match a fresh full-page view. Reusing a canvas after pixel reads can
-  // change rasterization of subsequent pages. Release one page before the next.
-  for (const id of new Set(marks.map((m) => m.source.version_id))) {
-    signal.throwIfAborted();
-    const targets = marks.filter((m) => m.source.version_id === id);
-    const source = targets[0].source;
+  signal.throwIfAborted();
+  const grouped = new Map<
+    string,
+    ReturnType<typeof resolve> & { targets: T[] }
+  >();
+  for (const item of marks) {
+    const { id, hash, pages, open } = resolve(item);
+    const { area } = item;
+    const group = grouped.get(id);
     if (
-      targets.some(
-        (m) =>
-          m.source.source_sha256 !== source.source_sha256 ||
-          m.source.review_pages !== source.review_pages,
-      )
+      id !== area.version_id ||
+      hash !== area.source_sha256 ||
+      (group && (group.hash !== hash || group.pages !== pages)) ||
+      !Number.isSafeInteger(pages) ||
+      pages < 1 ||
+      pages > 600 ||
+      !Number.isSafeInteger(area.page) ||
+      area.page < 1 ||
+      area.page > pages
     )
       throw Error("source_mismatch");
+    if (group) group.targets.push(item);
+    else grouped.set(id, { id, hash, pages, open, targets: [item] });
+  }
+  const density = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  const sheets = new Map<T, Strip<T>>();
+  const budget = 4096 * 4096;
+  let remaining = budget;
+  // Match a fresh full-page view and release it before rendering the next.
+  for (const { id, hash, pages, open, targets } of grouped.values()) {
+    signal.throwIfAborted();
     const controller = new AbortController();
     const cancel = () => controller.abort();
     signal.addEventListener("abort", cancel, { once: true });
     try {
       const doc = await open(
-        fileUrl(source),
+        "/v1/document-versions/" + id + "/content",
         controller.signal,
-        source.source_sha256,
-        validateSource(source),
+        hash,
+        pages,
       );
+      signal.throwIfAborted();
       for (const pageNo of new Set(targets.map((m) => m.area.page))) {
         const page = await doc.getPage(pageNo);
         signal.throwIfAborted();

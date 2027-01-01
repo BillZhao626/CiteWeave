@@ -14,6 +14,7 @@ import {
   ChevronRight,
   GalleryVertical,
   Images,
+  Columns2,
   LocateFixed,
   Scan,
   Search,
@@ -326,6 +327,7 @@ function PageSearch({
 }
 
 type WorkspaceProps = {
+  spread?: (page: number) => void;
   check?: boolean;
   leads?: boolean;
   prior?: Place;
@@ -384,6 +386,7 @@ export default function PdfWorkspace(props: WorkspaceProps) {
 
 function Paper({
   reading: b,
+  spread,
   prior,
   remember,
   writable,
@@ -754,6 +757,17 @@ function Paper({
           )}
         </div>
         <h2>{b.request.question}</h2>
+        {spread && !view && !returning && !held && (
+          <button
+            type="button"
+            className="pv-map-toggle pv-compare-here"
+            disabled={locked || !!area || active}
+            onClick={() => spread(page)}
+          >
+            <Columns2 size={15} />
+            保留此页对照
+          </button>
+        )}
         <p>{b.guidance}</p>
         {previous && (
           <section className="pv-prior" aria-label="上问选区">

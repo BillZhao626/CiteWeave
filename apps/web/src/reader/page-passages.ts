@@ -171,11 +171,23 @@ export async function locateCaption(
   ref: Anchor,
   signal: AbortSignal,
 ): Promise<PageHint | undefined> {
-  const found: Row[] = [],
-    labels: Row[] = [],
-    references: Band[] = [];
-  // Incomplete search cannot establish uniqueness. Stop optional extraction
-  // independently of paging and close each page before visiting the next.
+  return (await locateCaptions(doc, [ref], signal))[0];
+}
+
+// Keep a single item budget per original even for two requested positions.
+// Release each page once both queries have seen its rows.
+export async function locateCaptions(
+  doc: import("pdfjs-dist").PDFDocumentProxy,
+  refs: readonly Anchor[],
+  signal: AbortSignal,
+): Promise<(PageHint | undefined)[]> {
+  if (!refs.length || refs.length > 2) return [];
+  const slots = refs.map((ref) => ({
+    ref,
+    found: [] as Row[],
+    references: [] as Band[],
+  }));
+  const labels: Row[] = [];
   let chunks = 0;
   for (let page = 1; page <= doc.numPages; page++) {
     signal.throwIfAborted();
@@ -185,51 +197,61 @@ export async function locateCaption(
       const { items } = await p.getTextContent();
       signal.throwIfAborted();
       chunks += items.length;
-      if (chunks > 250000) return;
+      if (chunks > 250000) return [];
       const rows = rowsOf(page, v, items);
       for (const l of rows) {
-        if (
-          captionLine(l.text, ref) &&
-          !found.some((other) => overprint(l, other))
-        )
-          found.push(l);
         if (solitary.test(l.text)) labels.push(l);
-        if (found.length > 1 || labels.length > 1000) return;
+        if (labels.length > 1000) return [];
+        for (const { ref, found } of slots) {
+          if (
+            found.length < 2 &&
+            captionLine(l.text, ref) &&
+            !found.some((other) => overprint(l, other))
+          )
+            found.push(l);
+        }
+        if (slots.every((s) => s.found.length > 1)) return [];
       }
-      const passage = paragraph(rows, ref, v.height / v.width);
-      if (passage) references.push(passage);
+      for (const { ref, found, references } of slots) {
+        if (found.length > 1) continue;
+        const passage = paragraph(rows, ref, v.height / v.width);
+        if (passage) references.push(passage);
+      }
     } finally {
       p.cleanup();
     }
   }
-  // An isolated identifier may be part of a sentence broken across lines.
-  // Require another number using the same label style in the document.
-  for (const label of labels) {
-    const m = solitary.exec(label.text)!;
-    if (
-      label.h &&
-      label.face &&
-      matches(m, ref) &&
-      labels.some((l) => {
-        const n = solitary.exec(l.text)!;
-        return (
-          n[1] === m[1] &&
-          Number(n[2]) !== ref.number &&
-          l.face === label.face &&
-          Math.abs(l.h - label.h) < label.h / 8
-        );
-      }) &&
-      !found.some((l) => overprint(l, label))
-    )
-      found.push(label);
+  return slots.map(({ ref, found, references }): PageHint | undefined => {
     if (found.length > 1) return;
-  }
-  if (found.length !== 1) return;
-  const { page, y } = found[0];
-  const elsewhere = references.filter((r) => r.page !== page);
-  return {
-    page,
-    y: Math.round(y),
-    ...(elsewhere.length === 1 ? { related: elsewhere[0] } : {}),
-  };
+    // An isolated identifier may be part of a sentence broken across lines.
+    // Require another number using the same label style in the document.
+    for (const label of labels) {
+      const m = solitary.exec(label.text)!;
+      if (
+        label.h &&
+        label.face &&
+        matches(m, ref) &&
+        labels.some((l) => {
+          const n = solitary.exec(l.text)!;
+          return (
+            n[1] === m[1] &&
+            Number(n[2]) !== ref.number &&
+            l.face === label.face &&
+            Math.abs(l.h - label.h) < label.h / 8
+          );
+        }) &&
+        !found.some((l) => overprint(l, label))
+      )
+        found.push(label);
+      if (found.length > 1) return;
+    }
+    if (found.length !== 1) return;
+    const { page, y } = found[0];
+    const elsewhere = references.filter((r) => r.page !== page);
+    return {
+      page,
+      y: Math.round(y),
+      ...(elsewhere.length === 1 ? { related: elsewhere[0] } : {}),
+    };
+  });
 }

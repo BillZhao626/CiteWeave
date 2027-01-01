@@ -6580,6 +6580,8 @@ export interface components {
             reading_pdf_check?: boolean;
             /** Reading Pdf Pairs */
             reading_pdf_pairs?: boolean;
+            /** Reading Pdf Spreads */
+            reading_pdf_spreads?: boolean;
             /** Reading Source Checks */
             reading_source_checks?: boolean;
             /** Reading Table Discussion */
@@ -7117,10 +7119,29 @@ export interface components {
          */
         StartPagePair: {
             /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /** Title */
+            title: string;
+            /** Question */
+            question: string;
+            /** Areas */
+            areas: components["schemas"]["PdfArea"][];
+            /** Note */
+            note?: string | null;
+            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "pdf_pair";
+        };
+        /**
+         * StartPageSpread
+         * @description Keep two different regions from one reading of the same immutable PDF.
+         */
+        StartPageSpread: {
             /**
              * Kb Id
              * Format: uuid
@@ -7134,6 +7155,13 @@ export interface components {
             areas: components["schemas"]["PdfArea"][];
             /** Note */
             note?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "pdf_spread";
+            /** Reading Id */
+            reading_id?: string | null;
         };
         /** StateValue */
         StateValue: {
@@ -7829,7 +7857,7 @@ export interface components {
             /** Expected */
             expected?: string | null;
             /** Change */
-            change: components["schemas"]["AddExcerpt"] | components["schemas"]["AddArea"] | components["schemas"]["StartPagePair"] | components["schemas"]["AddSourceTable"] | components["schemas"]["SetFinding"] | components["schemas"]["DropFinding"] | components["schemas"]["AddEvidence"] | components["schemas"]["Judgment"] | components["schemas"]["SetMarker"] | components["schemas"]["SetPageComparison"] | components["schemas"]["RemoveEvidence"] | components["schemas"]["ClearNote"] | components["schemas"]["SetRole"];
+            change: components["schemas"]["AddExcerpt"] | components["schemas"]["AddArea"] | components["schemas"]["StartPagePair"] | components["schemas"]["StartPageSpread"] | components["schemas"]["AddSourceTable"] | components["schemas"]["SetFinding"] | components["schemas"]["DropFinding"] | components["schemas"]["AddEvidence"] | components["schemas"]["Judgment"] | components["schemas"]["SetMarker"] | components["schemas"]["SetPageComparison"] | components["schemas"]["RemoveEvidence"] | components["schemas"]["ClearNote"] | components["schemas"]["SetRole"];
         };
         /** UploadResult */
         UploadResult: {

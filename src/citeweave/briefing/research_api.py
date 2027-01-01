@@ -55,6 +55,7 @@ from .research_contract import (
     SourceTables,
     SpanChoice,
     StartPagePair,
+    StartPageSpread,
     TableChoice,
     TopicHeading,
     TopicState,
@@ -469,30 +470,46 @@ def _view(
     )
 
 
-def _start_pair(db: Session, ws: UUID, op: UUID, change: StartPagePair) -> TopicState:
+def _start_pair(db: Session, ws: UUID, op: UUID, change: StartPagePair | StartPageSpread) -> TopicState:
     from citeweave.settings import settings
 
     _require_areas()
     require(settings().reading_pdf_pairs_enabled, "pdf_pair_disabled")
+    if isinstance(change, StartPageSpread):
+        require(settings().reading_pdf_spreads_enabled, "pdf_spread_disabled")
     kb = change.kb_id
     authorized_kb(db, kb, ws, lock=True)
-    ids = tuple(a.version_id for a in change.areas)
+    # One independently verified reading per original, not per rectangle.
+    # The input models enforce the two different scope contracts.
+    ids = tuple(dict.fromkeys(a.version_id for a in change.areas))
     bound = bindings(db, ws, kb, ids)
     pins: list[Pin] = []
-    for doc, area in zip(bound, change.areas, strict=True):
-        reading = start_page_record(db, ws, kb, change.question, doc)
-        m = pdf_areas.restore(reading, (doc,), area)
-        pins.append(
-            Pin(
-                id=op if not pins else uuid4(),
-                kb_id=kb,
-                reading_id=reading.id,
-                reading_hash=record(db, ws, kb, reading.id).digest,
-                slots=(m.groups[0].key,),
-                evidence_hash=m.evidence_digest,
-                area=area,
+    for doc in bound:
+        areas = tuple(a for a in change.areas if a.version_id == doc.source.version_id)
+        if isinstance(change, StartPageSpread) and change.reading_id is not None:
+            origin = record(db, ws, kb, change.reading_id)
+            reading = checked(origin)
+            require(
+                reading.request.question == change.question and reading.request.version_ids == ids,
+                "research_scope_changed",
             )
-        )
+        else:
+            reading = start_page_record(db, ws, kb, change.question, doc)
+            origin = record(db, ws, kb, reading.id)
+        materials = pdf_areas.restore_many(reading, (doc,), areas)
+        for area, m in zip(areas, materials, strict=True):
+            pins.append(
+                Pin(
+                    id=op if not pins else uuid4(),
+                    kb_id=kb,
+                    reading_id=reading.id,
+                    reading_hash=origin.digest,
+                    slots=(m.groups[0].key,),
+                    evidence_hash=m.evidence_digest,
+                    area=area,
+                )
+            )
+    require(tuple(p.area for p in pins) == change.areas, "research_scope_changed")
     require(bound == bindings(db, ws, kb, ids), "reading_version_changed")
     # The locator and any text found in the browser are never saved as answers.
     note = None
@@ -643,11 +660,11 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
         previously = _head(db, ws, topic)
         require(previously.id == body.expected, STALE)
     elif topic != body.operation_id or not isinstance(
-        body.change, (AddEvidence, AddExcerpt, AddSourceTable, AddArea, StartPagePair)
+        body.change, (AddEvidence, AddExcerpt, AddSourceTable, AddArea, StartPagePair, StartPageSpread)
     ):
         raise HTTPException(409, "research_origin_required")
     old = state(previously) if previously else None
-    if isinstance(body.change, StartPagePair):
+    if isinstance(body.change, StartPagePair | StartPageSpread):
         require(old is None and topic == body.operation_id, "research_origin_required")
         snap = _start_pair(db, ws, topic, body.change)
     elif isinstance(body.change, (AddEvidence, AddExcerpt, AddSourceTable, AddArea)):
@@ -664,7 +681,7 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
     if snap.pins[0].area:
         prior = _page_navigation(db, previously, old) if previously and old else None
         action = body.change if isinstance(body.change, SetPageComparison) else None
-        if isinstance(body.change, StartPagePair):
+        if isinstance(body.change, StartPagePair | StartPageSpread):
             action = SetPageComparison(kind="page_comparison", pin_ids=tuple(p.id for p in snap.pins))
         navigation = advance(prior, snap.pins, action).model_dump(mode="json")
     row = Revision(

@@ -5,9 +5,10 @@ import { ApiError } from "../api";
 import { PdfPage } from "../pdf-page";
 import { PdfAccess } from "../pdf-session";
 import { originalError } from "../pdf-original";
-import { openOriginals, type Originals, type Side } from "./page-originals";
+import { openOriginals, type Selection, type Side } from "./page-originals";
 import { Overlay } from "./pdf-frame";
-import type { Area } from "./pdf-area-data";
+import { sameArea, type Area } from "./pdf-area-data";
+import { ChapterList, ReviewPositions } from "./review-positions";
 import {
   refreshTopicLists,
   researchError,
@@ -18,8 +19,13 @@ import { recentKey } from "./service";
 import { RelatedPage } from "./related-page";
 import "./pair-review.css";
 
-type Review = { files: Originals; question: string };
-type Props = Review & { close: (topic?: string) => void };
+type Tag = "A" | "B";
+export type Review = {
+  files: Selection;
+  question: string;
+  origin?: { id: string; page: number };
+};
+type Props = Review & { close: (topic?: string) => void; enhanced?: boolean };
 type Mark = (box?: Area) => void;
 const empty: never[] = [];
 
@@ -46,7 +52,17 @@ function Original({
   choose,
   locked,
   ready,
+  wide,
+  mirror,
+  restore,
+  resume,
+  remember,
 }: {
+  wide?: boolean;
+  mirror?: () => void;
+  restore?: boolean;
+  resume?: number;
+  remember: (n: number) => void;
   side: Side;
   tag: string;
   mark?: Area;
@@ -55,7 +71,7 @@ function Original({
   ready: (ok: boolean) => void;
 }) {
   const { file, url, open, hint } = side;
-  const [page, show] = useState(hint?.page ?? 1);
+  const [page, show] = useState(resume ?? hint?.page ?? 1);
   const [pending, defer] = useState<number>();
   const [drawing, draw] = useState(false);
   const [error, notify] = useState("");
@@ -91,10 +107,11 @@ function Original({
     notify("");
     draw(false);
     defer(undefined);
+    remember(n);
     show(n);
   }
   return (
-    <section className="du-sheet" aria-label={"原件 " + tag}>
+    <section className="du-sheet" data-wide={wide} aria-label={"原件 " + tag}>
       <div className="du-file">
         <b>{tag}</b>
         <a
@@ -154,7 +171,15 @@ function Original({
             ) : (
               <span>{place(side)}</span>
             )}
-            {linked ? (
+            {linked && wide ? (
+              <button
+                type="button"
+                disabled={locked || !!pending}
+                onClick={() => move(linked.page)}
+              >
+                看第 {linked.page} 页正文
+              </button>
+            ) : linked ? (
               <button
                 type="button"
                 disabled={locked}
@@ -167,7 +192,12 @@ function Original({
               hint && at && hint.y !== undefined && <span>请核对图表本身</span>
             )}
             {hint?.related?.page === page && <span>正文提及，非题注</span>}
-            {!hint && <span>从第 1 页打开</span>}
+            {!hint && !mirror && page === 1 && <span>从第 1 页打开</span>}
+            {mirror && (
+              <button type="button" onClick={mirror} disabled={locked}>
+                {restore ? "恢复两篇" : "另一栏也看这篇"}
+              </button>
+            )}
             {mark && (
               <button type="button" disabled={locked} onClick={() => choose()}>
                 移除框选
@@ -176,54 +206,65 @@ function Original({
           </>
         )}
       </div>
-      <section className="pv-paper">
-        <PdfAccess.Provider value={open}>
-          <PdfPage
-            identity={file.id}
-            contentUrl={url}
-            expectedHash={file.source_sha256}
-            ranges={empty}
-            review={{
-              page,
-              total: file.page_count,
-              go: move,
-              sideBySide: hint?.y !== undefined ? "width" : "page",
-              caption:
-                at && side.request?.kind !== "page"
-                  ? side.request?.kind
-                  : undefined,
-              zoomArea: mark,
-              pointer,
-              layer: (
-                <>
-                  <OnScreen ready={ready} />
-                  <Overlay
-                    key={page}
-                    area={mark}
-                    select={(bounds) => {
-                      if (locked) return;
-                      if (bounds) {
-                        choose({
-                          ...bounds,
-                          version_id: file.id,
-                          source_sha256: file.source_sha256,
-                          page,
-                        });
-                        draw(false);
-                        notify("");
-                      } else choose();
-                    }}
-                    active={drawing}
-                    locked={locked || !!pending}
-                    fail={notify}
-                  />
-                </>
-              ),
-            }}
+      <div className="du-volume">
+        {wide && (
+          <ChapterList
+            side={side}
+            page={page}
+            move={move}
+            disabled={locked || !!pending || drawing}
           />
-        </PdfAccess.Provider>
-      </section>
-      {linked && !folded && (
+        )}
+        <section className="pv-paper">
+          <PdfAccess.Provider value={open}>
+            <PdfPage
+              identity={file.id}
+              contentUrl={url}
+              expectedHash={file.source_sha256}
+              ranges={empty}
+              review={{
+                page,
+                total: file.page_count,
+                go: move,
+                wide,
+                sideBySide: hint?.y !== undefined ? "width" : "page",
+                caption:
+                  at && side.request?.kind !== "page"
+                    ? side.request?.kind
+                    : undefined,
+                zoomArea: mark,
+                pointer,
+                layer: (
+                  <>
+                    <OnScreen ready={ready} />
+                    <Overlay
+                      key={page}
+                      area={mark}
+                      select={(bounds) => {
+                        if (locked) return;
+                        if (bounds) {
+                          choose({
+                            ...bounds,
+                            version_id: file.id,
+                            source_sha256: file.source_sha256,
+                            page,
+                          });
+                          draw(false);
+                          notify("");
+                        } else choose();
+                      }}
+                      active={drawing}
+                      locked={locked || !!pending}
+                      fail={notify}
+                    />
+                  </>
+                ),
+              }}
+            />
+          </PdfAccess.Provider>
+        </section>
+      </div>
+      {linked && !folded && !wide && (
         <RelatedPage
           side={side}
           region={linked}
@@ -235,7 +276,13 @@ function Original({
   );
 }
 
-export default function PairReview({ files, question, close }: Props) {
+export default function PairReview({
+  files,
+  question,
+  origin,
+  close,
+  enhanced = false,
+}: Props) {
   const kb = files[0].kb_id;
   const cache = useQueryClient();
   const modal = useRef<HTMLDialogElement>(null);
@@ -243,6 +290,17 @@ export default function PairReview({ files, question, close }: Props) {
   const blocked = useRef(false);
   const [sides, show] = useState<Awaited<ReturnType<typeof openOriginals>>>();
   const [problem, fail] = useState("");
+  const [wide, expand] = useState<Tag>();
+  const [mirrored, repeat] = useState<Tag>();
+  const [places, remember] = useState<Record<string, number>>({});
+  const [previewed, verify] = useState(false);
+  const [a, b] = sides
+    ? [
+        mirrored === "B" ? sides[1] : sides[0],
+        mirrored === "A" ? sides[0] : sides[1],
+      ]
+    : [];
+  const same = !!a && !!b && a.file.id === b.file.id;
   const [first, markFirst] = useState<Area>();
   const [second, markSecond] = useState<Area>();
   const [left, seeLeft] = useState(false);
@@ -268,7 +326,42 @@ export default function PairReview({ files, question, close }: Props) {
       title !== suggested ||
       saving ||
       !!pending);
-  const canSave = !!first && !!second && left && right;
+  const duplicate = !!first && !!second && sameArea(first, second);
+  const canSave = !!first && !!second && left && right && !duplicate;
+  const canCommit = canSave && (!same || previewed);
+  function pane(tag: Tag, side: Side) {
+    const isA = tag === "A";
+    const key = tag + side.file.id;
+    const mayReplace =
+      enhanced &&
+      files.length === 2 &&
+      !question &&
+      !locked &&
+      !(isA ? second : first);
+    return (
+      <Original
+        key={key}
+        tag={tag}
+        side={side}
+        ready={isA ? seeLeft : seeRight}
+        choose={isA ? markFirst : markSecond}
+        mark={isA ? first : second}
+        locked={locked}
+        wide={enhanced ? wide === tag : undefined}
+        resume={places[key]}
+        remember={(n) => remember((was) => ({ ...was, [key]: n }))}
+        mirror={
+          mayReplace && (!mirrored || mirrored === tag)
+            ? () => {
+                repeat(mirrored ? undefined : tag);
+                expand(undefined);
+              }
+            : undefined
+        }
+        restore={!!mirrored}
+      />
+    );
+  }
 
   useEffect(() => {
     const node = modal.current!;
@@ -276,7 +369,7 @@ export default function PairReview({ files, question, close }: Props) {
     const owner = new AbortController();
     const search = new AbortController();
     lookup.current = search;
-    void openOriginals(files, question, owner, search.signal)
+    void openOriginals(files, question, owner, search.signal, origin?.page)
       .then((pair) => {
         if (!owner.signal.aborted) show(pair);
       })
@@ -291,7 +384,7 @@ export default function PairReview({ files, question, close }: Props) {
       owner.abort();
       node.close();
     };
-  }, [files, question]);
+  }, [files, question, origin]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -308,14 +401,16 @@ export default function PairReview({ files, question, close }: Props) {
     if (blocked.current || receipt || discard || !editing) return;
     let tx = pending;
     if (!tx) {
-      if (!canSave || !title.trim()) return;
+      if (!canCommit || !title.trim()) return;
       const id = crypto.randomUUID();
       tx = {
         topic: id,
         body: {
           operation_id: id,
           change: {
-            kind: "pdf_pair",
+            ...(same
+              ? { kind: "pdf_spread" as const, reading_id: origin?.id ?? null }
+              : { kind: "pdf_pair" as const }),
             kb_id: kb,
             question: question || title.trim(),
             title: title.trim(),
@@ -367,9 +462,24 @@ export default function PairReview({ files, question, close }: Props) {
         <header className="du-head">
           <h2 id="du-heading">
             <Columns2 size={19} />
-            并排核对
+            {same ? "同篇对照" : "并排核对"}
           </h2>
           <div tabIndex={0}>{question || "浏览原件 · 收录时再写核查问题"}</div>
+          {enhanced && sides && !editing && (
+            <section className="du-layout" aria-label="阅读布局">
+              {(["A", undefined, "B"] as const).map((tag) => (
+                <button
+                  type="button"
+                  key={tag ?? "both"}
+                  aria-pressed={wide === tag}
+                  disabled={locked}
+                  onClick={() => expand(tag)}
+                >
+                  {tag ? "细读 " + tag : "并排"}
+                </button>
+              ))}
+            </section>
+          )}
           <button
             type="button"
             aria-label="关闭并排核对"
@@ -379,34 +489,33 @@ export default function PairReview({ files, question, close }: Props) {
             <X size={19} />
           </button>
         </header>
-        {sides ? (
-          <div className="pv-study du-spread">
-            <Original
-              tag="A"
-              side={sides[0]}
-              mark={first}
-              choose={markFirst}
-              locked={locked}
-              ready={seeLeft}
-            />
-            <Original
-              tag="B"
-              side={sides[1]}
-              mark={second}
-              choose={markSecond}
-              locked={locked}
-              ready={seeRight}
-            />
-          </div>
+        {a && b ? (
+          <>
+            <div
+              className="pv-study du-spread"
+              data-reading={wide}
+              inert={same && editing}
+            >
+              {pane("A", a)}
+              {pane("B", b)}
+            </div>
+            {same && editing && first && second && (
+              <ReviewPositions
+                a={a}
+                b={b}
+                left={first}
+                right={second}
+                verified={verify}
+              />
+            )}
+          </>
         ) : (
           <section className="du-wait">
             {problem ? (
-              <div role="alert">
-                {problem} 请关闭并检查两份文件的版本和权限。
-              </div>
+              <div role="alert">{problem} 请关闭并检查文件的版本和权限。</div>
             ) : (
               <>
-                <div role="status">正在核对两份原件和页码…</div>
+                <div role="status">正在核对原件和页码…</div>
                 <button type="button" onClick={() => lookup.current?.abort()}>
                   跳过题注查找，手动翻页
                 </button>
@@ -485,7 +594,11 @@ export default function PairReview({ files, question, close }: Props) {
                     <div role="alert">{message}</div>
                   ) : (
                     <div role="status">
-                      将创建一个研究议题和两条原页阅读记录。
+                      {same
+                        ? origin
+                          ? "将在新议题中引用本次阅读的两处原文。"
+                          : "将创建一个研究议题和一条原页阅读记录。"
+                        : "将创建一个研究议题和两条原页阅读记录。"}
                     </div>
                   )}
                   {!pending && (
@@ -504,7 +617,7 @@ export default function PairReview({ files, question, close }: Props) {
                     type="button"
                     className="du-primary"
                     disabled={
-                      saving || (!pending && (!canSave || !title.trim()))
+                      saving || (!pending && (!canCommit || !title.trim()))
                     }
                     onClick={() => void save()}
                   >
@@ -519,13 +632,15 @@ export default function PairReview({ files, question, close }: Props) {
             ) : (
               <div className="du-line">
                 <div role="status">
-                  {canSave
-                    ? "已选 A 第 " +
-                      first.page +
-                      " 页和 B 第 " +
-                      second.page +
-                      " 页。可一起保存，稍后继续。"
-                    : "当前只读。可分别框选条件和结果，留给下次复查。"}
+                  {duplicate
+                    ? "两处框选相同。请保留一处，重新框选另一处。"
+                    : canSave
+                      ? "已选 A 第 " +
+                        first.page +
+                        " 页和 B 第 " +
+                        second.page +
+                        " 页。可一起保存，稍后继续。"
+                      : "当前只读。可分别框选条件和结果，留给下次复查。"}
                 </div>
                 <span>{Number(!!first) + Number(!!second)} / 2 处</span>
                 <button
@@ -534,7 +649,7 @@ export default function PairReview({ files, question, close }: Props) {
                   disabled={!canSave}
                   onClick={() => edit(true)}
                 >
-                  收录到新议题
+                  {same ? "核对选区并收录" : "收录到新议题"}
                 </button>
               </div>
             )}

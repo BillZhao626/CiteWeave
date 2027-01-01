@@ -27,6 +27,8 @@ type Props = {
     // A second original may share the screen. Keep both legible without
     // changing the existing single-page layout and navigation.
     sideBySide?: "page" | "width";
+    // Temporary wider reading leaves both paper cursors and marks intact.
+    wide?: boolean;
     caption?: "figure" | "table";
     zoomArea?: { left: number; top: number; right: number; bottom: number };
     pointer?: { page: number; y: number };
@@ -75,7 +77,36 @@ function PageRender({
   const paired = !!(review?.sideBySide || review?.zoomArea);
   const [renderWidth, setRenderWidth] = useState(0),
     [maxHeight, setMaxHeight] = useState(0),
-    [scaleMode, setZoom] = useState(review?.sideBySide === "page" ? 0 : 1);
+    [narrowScale, setNarrow] = useState(review?.sideBySide === "page" ? 0 : 1),
+    [wideScale, setWide] = useState(1);
+  const scaleMode = review?.wide ? wideScale : narrowScale;
+  const setZoom = review?.wide ? setWide : setNarrow;
+  const resume = useRef<{ page: number; x: number; y: number } | undefined>(
+    undefined,
+  );
+  const auto = useRef({ x: 0, y: 0 });
+  const rememberScroll = () => {
+    const pane = scroll.current;
+    const sheet = canvas.current;
+    if (
+      review?.wide === undefined ||
+      !pane ||
+      !sheet ||
+      ready !== frameId ||
+      (Math.abs(pane.scrollLeft - auto.current.x) < 1 &&
+        Math.abs(pane.scrollTop - auto.current.y) < 1)
+    )
+      return;
+    const frame = pane.getBoundingClientRect(),
+      rect = sheet.getBoundingClientRect();
+    if (!rect.width || !rect.height || !pane.clientHeight || !pane.clientWidth)
+      return;
+    resume.current = {
+      page: pageIndex,
+      x: (frame.x + pane.clientWidth / 2 - rect.x) / rect.width,
+      y: (frame.y + pane.clientHeight / 2 - rect.y) / rect.height,
+    };
+  };
   const area = review?.zoomArea;
   const selection = scaleMode === -1 ? area : undefined;
   const zoom = scaleMode === -1 && !selection ? 1 : scaleMode;
@@ -84,6 +115,7 @@ function PageRender({
   const ratioY = selection ? (selection.bottom - selection.top) / 10000 : 1;
   const frameId = [
     pageIndex,
+    review?.wide ? "wide" : "",
     renderWidth,
     fitHeight,
     zoom,
@@ -92,17 +124,21 @@ function PageRender({
   ].join("/");
   const error = loadError || drawError;
 
+  const temporary = review?.wide !== undefined;
   useEffect(() => {
     const element = scroll.current;
     if (!element) return;
     const observer = new ResizeObserver(([entry]) => {
+      // A temporarily hidden pane in the optional reading layout retains
+      // its last width. Other viewers still size from width alone.
+      if (temporary && entry.contentRect.width === 0) return;
       setRenderWidth(Math.max(160, Math.floor(entry.contentRect.width - 8)));
       if (paired)
         setMaxHeight(Math.max(140, Math.floor(entry.contentRect.height - 4)));
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [paired]);
+  }, [paired, temporary]);
 
   // Wait for React to attach the actual, zoomed mark. A fixed top offset
   // can hide the last line even when the complete rectangle fits.
@@ -111,7 +147,12 @@ function PageRender({
     const pane = scroll.current;
     // Dismissing a lookup on a rendered page must not erase the reader's
     // scroll position. A different page, scale or selection still realigns.
-    if (aligned.current === frameId && !anchor.current) return;
+    if (
+      aligned.current === frameId &&
+      (!anchor.current || review?.wide !== undefined)
+    )
+      return;
+    if (resume.current?.page !== pageIndex) resume.current = undefined;
     aligned.current = frameId;
     const position = anchor.current
       ? reviewPosition(
@@ -135,6 +176,21 @@ function PageRender({
         container.top +
         (page.height * (selection.top + selection.bottom)) / 20000 -
         pane.clientHeight / 2;
+      if (review?.wide !== undefined) resume.current = undefined;
+    } else if (page && review?.wide !== undefined && resume.current) {
+      const center = resume.current;
+      position.left =
+        pane.scrollLeft +
+        page.left -
+        container.left +
+        page.width * center.x -
+        pane.clientWidth / 2;
+      position.top =
+        pane.scrollTop +
+        page.top -
+        container.top +
+        page.height * center.y -
+        pane.clientHeight / 2;
     } else if (review?.caption && anchor.current && pointer) {
       // A caption at the edge leaves room for the plot above or rows below.
       const y =
@@ -145,6 +201,7 @@ function PageRender({
         y - (review.caption === "figure" ? pane.clientHeight - 42 : 28);
     }
     pane.scrollTo({ ...position, behavior: "instant" });
+    auto.current = { x: pane.scrollLeft, y: pane.scrollTop };
     // In a stacked layout the page can be entirely below the question.
     // Reveal the requested line in that second viewport as well. Keep
     // keyboard focus on the button and leave saved areas and the body alone.
@@ -168,6 +225,8 @@ function PageRender({
     ranges.length,
     selection,
     review?.caption,
+    review?.wide,
+    pageIndex,
   ]);
 
   // Keep the authorized bytes only for the lifetime of this mounted document.
@@ -400,7 +459,11 @@ function PageRender({
           {error}
         </p>
       )}
-      <div className="pdf-scroll" ref={scroll}>
+      <div
+        className="pdf-scroll"
+        ref={scroll}
+        onScroll={review?.wide === undefined ? undefined : rememberScroll}
+      >
         <div
           className="pdf-page"
           style={{ width: size.width, height: size.height }}

@@ -608,3 +608,132 @@ def test_one_deliberate_pair_is_all_or_nothing_and_reopens_after_rollback(worksp
         assert one["changed"] and one["pins"] == 1 and one["page_navigation"]["interrupted"]
         assert not one["page_navigation"]["comparison"]
         assert c.put(path, json=data).json() == one and read_count(ws) == n + 2
+
+
+def test_two_places_on_one_original_commit_once_and_can_use_the_current_reading(workspace, monkeypatch):
+    ws, kb, url, _, _ = workspace
+    cfg = settings()
+    monkeypatch.setattr(cfg, "reading_research_enabled", True)
+    monkeypatch.setattr(cfg, "reading_pdf_areas_enabled", True)
+    monkeypatch.setattr(cfg, "reading_pdf_pairs_enabled", True)
+    flag = "reading_pdf_spreads_enabled"
+    monkeypatch.setattr(cfg, flag, False)
+    body = _pages(9)
+    with client(ws) as c:
+        upload = c.post(
+            f"/v1/knowledge-bases/{kb}/documents",
+            params=dict(license="local-review-only", filename="study.pdf", ingestion_profile=PAGE_REVIEW),
+            content=body,
+            headers={"content-type": "application/pdf", "Idempotency-Key": str(uuid4())},
+        )
+        assert upload.status_code == 202
+        run_ingestion(upload.json()["job"]["id"])
+        version = upload.json()["version"]["id"]
+        first = dict(
+            version_id=version,
+            source_sha256=sha256(body).hexdigest(),
+            page=1,
+            left=990,
+            top=1010,
+            right=8010,
+            bottom=3010,
+        )
+        second = dict(first, page=2)
+        question = "Are the two loads equal?"
+        op = str(uuid4())
+        change = dict(
+            kind="pdf_spread",
+            kb_id=str(kb),
+            question=question,
+            areas=[first, second],
+            title="Measured delays",
+            note="Missing load on the first page.",
+        )
+        path = "/v1/research-topics/" + op
+        data = dict(operation_id=op, change=change)
+        capabilities = "/v1/runtime-capabilities"
+        n = read_count(ws)
+        assert "reading_pdf_spreads" not in c.get(capabilities).json()
+        assert c.put(path, json=data).status_code == 409
+        monkeypatch.setattr(cfg, flag, True)
+        with monkeypatch.context() as m:
+            m.setattr(cfg, "reading_pdf_pairs_enabled", False)
+            assert "reading_pdf_spreads" not in c.get(capabilities).json()
+            assert c.put(path, json=data).status_code == 409
+        assert c.get(capabilities).json()["reading_pdf_spreads"]
+        with client(uuid4()) as stranger:
+            assert stranger.put(path, json=data).status_code == 404
+        for bad in [
+            dict(kind="pdf_pair"),
+            dict(areas=[first]),
+            dict(areas=[first, first]),
+            dict(areas=[first, second, second]),
+            dict(areas=[first, dict(second, version_id=str(uuid4()))]),
+            dict(areas=[first, dict(second, source_sha256="a" * 64)]),
+        ]:
+            assert c.put(path, json=dict(data, change={**change, **bad})).status_code == 422
+        for areas in (
+            [first, dict(second, page=3)],
+            [dict(first, source_sha256="a" * 64), dict(second, source_sha256="a" * 64)],
+        ):
+            assert c.put(path, json=dict(data, change=dict(change, areas=areas))).status_code == 409
+        assert read_count(ws) == n
+        # Both areas are rebuilt twice in total: prepare, then verify the final view.
+        batches = []
+        restore = pdf_areas.restore_many
+
+        def fail_on_recheck(*args):
+            batches.append([a.page for a in args[2]])
+            if len(batches) == 2:
+                raise HTTPException(409, "pdf_area_source_changed")
+            return restore(*args)
+
+        with monkeypatch.context() as m:
+            m.setattr(pdf_areas, "restore_many", fail_on_recheck)
+            assert c.put(path, json=data).status_code == 409
+            assert batches == [[1, 2], [1, 2]]
+        assert c.get(path).status_code == 404 and read_count(ws) == n
+        gate = Barrier(2)
+
+        def send(_):
+            gate.wait(timeout=20)
+            response = c.put(path, json=data)
+            assert response.status_code == 200
+            return response.json()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            one, two = pool.map(send, range(2))
+        assert one == two == c.get(path).json()
+        assert read_count(ws) == n + 1
+        entries = one["entries"]
+        (turn,) = {e["material"]["reading_id"] for e in entries}
+        assert one["note"]["basis"] == one["page_navigation"]["comparison"] == [e["id"] for e in entries]
+        assert not one["note"]["checked"] and one["note"]["text"] == change["note"]
+        assert [e["material"]["groups"][0]["area"] for e in entries] == [first, second]
+        assert c.put(path, json=dict(data, change=dict(change, reading_id=turn))).status_code == 409
+        # An explicit existing question can start a second comparison, without
+        # appending a reading, changing the question, or reviving a removed mark.
+        next_id = str(uuid4())
+        next_path = "/v1/research-topics/" + next_id
+        new = dict(change, reading_id=turn, areas=[first, dict(first, left=2000)], note=None)
+        for bad in [dict(question="A different question"), dict(reading_id=str(uuid4()))]:
+            r = c.put(next_path, json=dict(operation_id=next_id, change={**new, **bad}))
+            assert r.status_code in (404, 409)
+        with client(uuid4()) as stranger:
+            assert stranger.put(next_path, json=dict(operation_id=next_id, change=new)).status_code == 404
+        ok = c.put(next_path, json=dict(operation_id=next_id, change=new))
+        assert ok.status_code == 200
+        assert [e["material"]["reading_id"] for e in ok.json()["entries"]] == [turn, turn]
+        assert len(set(ok.json()["page_navigation"]["comparison"])) == 2
+        assert ok.json().get("note") is None
+        monkeypatch.setattr(cfg, flag, False)
+        assert c.get(path).json() == c.put(path, json=data).json() == one
+        removed = c.put(
+            path,
+            json=dict(
+                operation_id=str(uuid4()), expected=op, change=dict(kind="remove", pin_id=entries[1]["id"])
+            ),
+        )
+        assert removed.status_code == 200 and removed.json()["page_navigation"]["interrupted"]
+        assert c.put(path, json=data).json() == removed.json()
+        assert read_count(ws) == n + 1

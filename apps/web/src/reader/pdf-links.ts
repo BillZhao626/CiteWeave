@@ -42,10 +42,11 @@ function originOf(page: PDFPageProxy, rect: unknown): SourceLink | undefined {
 
 async function resolvePage(
   pdf: PDFDocumentProxy,
-  name: string,
+  name: string | unknown[],
   signal: AbortSignal,
 ) {
-  const destination = await pdf.getDestination(name);
+  const destination =
+    typeof name === "string" ? await pdf.getDestination(name) : name;
   signal.throwIfAborted();
   if (!Array.isArray(destination) || destination.length < 2) return;
   const [ref, view] = destination;
@@ -68,6 +69,7 @@ async function resolvePage(
       return;
     n = pdf.cachedPageNumber(ref) ?? (await pdf.getPageIndex(ref)) + 1;
   }
+  signal.throwIfAborted();
   if (Number.isSafeInteger(n) && n > 0 && n <= pdf.numPages) return n;
 }
 
@@ -155,4 +157,67 @@ export async function figurePages(pdf: PDFDocumentProxy, signal: AbortSignal) {
     hits: [...found.values()].sort((a, b) => a.page - b.page),
     incomplete,
   };
+}
+
+export type Chapter = { title: string; page: number; depth: number };
+
+type Item = {
+  title?: unknown;
+  dest?: unknown;
+  url?: unknown;
+  unsafeUrl?: unknown;
+  action?: unknown;
+  items?: unknown;
+};
+
+// Outline text is untrusted navigation metadata. Resolve only local PDF
+// destinations. No fetch of URLs, launch actions, document text or attachments.
+export async function localChapters(
+  pdf: PDFDocumentProxy,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const outline: unknown = await pdf.getOutline();
+  signal.throwIfAborted();
+  const chapters: Chapter[] = [];
+  let left = 200;
+  async function visit(nodes: unknown, depth: number): Promise<void> {
+    if (!Array.isArray(nodes) || depth > 8) return;
+    for (const item of nodes) {
+      if (!left) return;
+      left--;
+      signal.throwIfAborted();
+      if (!item || typeof item !== "object") continue;
+      const node = item as Item;
+      const { dest } = node;
+      const title =
+        typeof node.title === "string"
+          ? node.title
+              .slice(0, 200)
+              .replace(/[\p{Cc}\p{Bidi_Control}]/gu, " ")
+              .replace(/\s+/g, " ")
+              .trim()
+          : "";
+      if (
+        title &&
+        !node.url &&
+        !node.unsafeUrl &&
+        !node.action &&
+        ((typeof dest === "string" && dest.length > 0 && dest.length <= 512) ||
+          (Array.isArray(dest) && dest.length <= 6))
+      ) {
+        try {
+          const page = await resolvePage(pdf, dest, signal);
+          if (page) chapters.push({ title, page, depth });
+        } catch {
+          // One dangling reference must not discard every other bookmark.
+          signal.throwIfAborted();
+        }
+      }
+      if (left && depth < 8) await visit(node.items, depth + 1);
+    }
+  }
+  await visit(outline, 0);
+  signal.throwIfAborted();
+  return { chapters, limited: left === 0 };
 }

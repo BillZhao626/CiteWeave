@@ -1,14 +1,47 @@
 """M0 horizontal and 90/270-degree text PDF adapter. No OCR or layout guessing."""
 
+import re
 import unicodedata
 from pathlib import Path
 
 import pdfplumber
 from pdfminer.pdfdocument import PDFPasswordIncorrect
 from pdfminer.pdfparser import PDFSyntaxError
+from pdfminer.pdftypes import PDFStream, resolve1
 from pdfplumber.utils.exceptions import PdfminerException
 
 from citeweave.evidence import Block, Box, Scope, digest
+
+_PDF_NUMBER = re.compile(rb"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)\Z")
+_PDF_WHITESPACE = re.compile(rb"[\x00\x09\x0a\x0c\x0d\x20]+")
+_EMPTY_PAGE_OPERATORS = {b"q": 0, b"Q": 0, b"cm": 6, b"g": 1, b"G": 1, b"rg": 3, b"RG": 3}
+
+
+def _verified_empty_page(page):
+    """Admit only a missing or single bounded, state-only page stream."""
+    streams = page.page_obj.contents
+    if page.objects or page.page_obj.annots or len(streams) > 1:
+        return False
+    if not streams:
+        return True
+    stream = resolve1(streams[0])
+    if not isinstance(stream, PDFStream) or "F" in stream.attrs:
+        return False
+    payload = stream.get_data()
+    if len(payload) > 4096:
+        return False
+    depth = operands = 0
+    for token in filter(None, _PDF_WHITESPACE.split(payload)):
+        if _PDF_NUMBER.fullmatch(token):
+            operands += 1
+            continue
+        if _EMPTY_PAGE_OPERATORS.get(token) != operands:
+            return False
+        operands = 0
+        depth += (token == b"q") - (token == b"Q")
+        if depth < 0:
+            return False
+    return operands == depth == 0
 
 
 def glyph_mapping_supported(text: str) -> bool:
@@ -129,6 +162,9 @@ def parse_structural_pdf(path: Path, scope: Scope, profile: dict):
                 raise ValueError("unsupported_page_geometry")
             chars = page.chars
             if not chars:
+                if locator and _verified_empty_page(page):
+                    page.close()
+                    continue
                 raise ValueError("unsupported_no_text")
             if not locator and any(not glyph_mapping_supported(c["text"]) for c in chars):
                 raise ValueError("unsupported_glyph_to_codepoint_mapping")
@@ -285,4 +321,6 @@ def parse_structural_pdf(path: Path, scope: Scope, profile: dict):
             if sum((len(b.text) + 159) // 160 for b in blocks) > profile["limits"]["atoms"]:
                 raise ValueError("structural_atom_limit")
             page.close()
+    if locator and not blocks:
+        raise ValueError("unsupported_no_text")
     return blocks, hints, page_count

@@ -19212,6 +19212,10 @@
             "type": "boolean",
             "title": "Reading Pdf Spreads"
           },
+          "reading_pdf_arithmetic": {
+            "type": "boolean",
+            "title": "Reading Pdf Arithmetic"
+          },
           "reading_source_checks": {
             "type": "boolean",
             "title": "Reading Source Checks"

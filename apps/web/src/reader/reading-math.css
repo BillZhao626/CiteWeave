@@ -1,0 +1,169 @@
+/* The page stays in place. Arithmetic belongs to the reader's notebook. */
+.rm-math,
+.rm-math-pad,
+.rm-math-record,
+.rm-math-out {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--cw-text);
+}
+.rm-math * {
+  min-width: 0;
+}
+.rm-math small,
+.rm-math details,
+.rm-math-help {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--cw-muted);
+}
+.rm-math button,
+.rm-math-top strong,
+.rm-math-out > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rm-math button {
+  padding: 5px 8px;
+  color: var(--rd-ink);
+  border: 1px solid var(--cw-border);
+  border-radius: 7px;
+  background: var(--rd-paper);
+  font-size: 12px;
+  font-weight: 550;
+  max-width: 100%;
+  justify-content: center;
+}
+.rm-math button svg,
+.rm-math-out svg {
+  flex: none;
+}
+.rm-math .rm-math-start {
+  background: var(--rd-tint);
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.rm-math-pad,
+.rm-math-record {
+  padding: 12px;
+  margin: 0;
+  border: 1px solid var(--cw-border);
+  border-radius: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.rm-math-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rd-ink);
+}
+.rm-math-top button {
+  padding: 3px 6px;
+  background: transparent;
+  border-color: transparent;
+}
+.rm-math .rq-note {
+  margin: 0 !important;
+  font-size: 14px;
+}
+.rm-math-record {
+  gap: 6px;
+  padding: 10px;
+}
+.rm-math-record .rm-math-top span {
+  color: var(--cw-text);
+  font-size: 13px;
+}
+.rm-math-record .rm-math-top button {
+  flex: none;
+}
+.rm-math-record .rm-math-refs button {
+  padding: 3px 6px;
+}
+.rm-math-record .rm-math-out {
+  padding: 7px 9px;
+}
+.rm-math-record details code {
+  display: block;
+  padding-top: 5px;
+  color: var(--cw-text);
+}
+.rm-math-pad {
+  background: var(--cw-soft);
+}
+.rm-math-pad input,
+.rq .rm-math-pad textarea {
+  width: 100%;
+  padding: 8px;
+  background: var(--rd-paper);
+  border: 1px solid var(--cw-border);
+  color: var(--cw-text);
+  border-radius: 7px;
+  font-size: 13px;
+}
+.rq .rm-math-pad textarea {
+  min-height: 39px;
+  resize: vertical;
+  font-family: ui-monospace, monospace, system-ui;
+  font-size: 14px;
+}
+.rm-math-ops {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+.rm-math-ops button {
+  font-size: 16px;
+  padding: 3px 0;
+}
+.rm-math-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.rm-math-refs button[aria-pressed="true"],
+.rm-math-refs .rm-math-add {
+  color: var(--rd-paper);
+  background: var(--rd-ink);
+  border-color: var(--rd-ink);
+}
+.rm-math button:not(:disabled):hover {
+  box-shadow: 0 0 0 1px var(--rd-ink);
+}
+.rm-math details summary {
+  cursor: pointer;
+  color: var(--rd-ink);
+}
+.rm-math-record code {
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.rm-math-tokens {
+  max-height: 103px;
+  overflow-y: auto;
+}
+.rm-math-out {
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--rd-tint);
+  font-size: 12px;
+  gap: 4px;
+}
+.rm-math-out > div {
+  font-size: 15px;
+  color: var(--rd-ink);
+  line-height: 1.4;
+}
+.rm-math-out[data-warn="true"] {
+  background: var(--cw-warning-soft);
+}
+.rm-math-out[data-warn="true"] > div,
+.rm-math-missing {
+  color: var(--cw-warning);
+}

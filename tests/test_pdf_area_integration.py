@@ -610,6 +610,28 @@ def test_one_deliberate_pair_is_all_or_nothing_and_reopens_after_rollback(worksp
         assert c.put(path, json=data).json() == one and read_count(ws) == n + 2
 
 
+def test_local_arithmetic_requires_pdf_research_only(workspace, monkeypatch):
+    cfg = settings()
+    monkeypatch.setattr(cfg, "reading_pdf_pairs_enabled", False)
+    monkeypatch.setattr(cfg, "reading_pdf_spreads_enabled", False)
+    key = "reading_pdf_arithmetic"
+    with client(workspace[0]) as c:
+        for feature, pages, research in [
+            (False, True, True),
+            (True, False, True),
+            (True, True, False),
+            (True, True, True),
+        ]:
+            monkeypatch.setattr(cfg, "reading_research_enabled", research)
+            monkeypatch.setattr(cfg, "reading_pdf_areas_enabled", pages)
+            monkeypatch.setattr(cfg, key + "_enabled", feature)
+            flags = c.get("/v1/runtime-capabilities").json()
+            if feature and pages and research:
+                assert flags[key] is True
+            else:
+                assert key not in flags
+
+
 def test_two_places_on_one_original_commit_once_and_can_use_the_current_reading(workspace, monkeypatch):
     ws, kb, url, _, _ = workspace
     cfg = settings()

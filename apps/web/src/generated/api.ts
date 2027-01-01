@@ -6582,6 +6582,8 @@ export interface components {
             reading_pdf_pairs?: boolean;
             /** Reading Pdf Spreads */
             reading_pdf_spreads?: boolean;
+            /** Reading Pdf Arithmetic */
+            reading_pdf_arithmetic?: boolean;
             /** Reading Source Checks */
             reading_source_checks?: boolean;
             /** Reading Table Discussion */

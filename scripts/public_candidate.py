@@ -208,6 +208,7 @@ PUBLIC_DOCS = {
     "docs/adr/0429-page-save-navigation.md",
     "docs/adr/0430-paired-originals.md",
     "docs/adr/0431-same-original.md",
+    "docs/adr/0432-reading-arithmetic.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

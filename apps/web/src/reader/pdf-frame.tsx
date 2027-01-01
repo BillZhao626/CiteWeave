@@ -23,6 +23,7 @@ import {
   type Bounds,
 } from "./pdf-area-data";
 import type { Topic, Change } from "./research-data";
+import type { Review } from "./reading-math";
 import "./pdf-frame.css";
 
 import { fileUrl, selections, retiredLabels } from "./pdf-strips";
@@ -240,7 +241,7 @@ export function PageStudy({
   topic: Topic;
   mutate: (cmd: Change) => void;
   locked: boolean;
-  children: React.ReactNode;
+  children: React.ReactNode | ((review?: Review) => React.ReactNode);
 }) {
   const [pos, show] = useState(topic.marker.pin_id);
   const features = useRuntimeCapabilities();
@@ -411,7 +412,13 @@ export function PageStudy({
             )}
           </div>
         )}
-        {children}
+        {typeof children === "function"
+          ? children(
+              features.data?.reading_pdf_arithmetic && guide
+                ? { marks, open }
+                : undefined,
+            )
+          : children}
       </aside>
       <PdfAccess.Provider
         key={shared ?? "separate"}

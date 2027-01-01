@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { pageReview } from "./review-state";
+import type { Review } from "./reading-math";
 import {
   ArrowLeft,
   ArrowRight,
@@ -62,6 +63,7 @@ import "./evolution.css";
 
 import type { SkimLink } from "./skim";
 const FigureNotes = lazy(() => import("./figure-notes"));
+const ReadingMath = lazy(() => import("./reading-math"));
 const PageStudy = lazy(() =>
   import("./pdf-frame").then((m) => ({ default: m.PageStudy })),
 );
@@ -187,6 +189,7 @@ function actualDraft(t: Topic) {
   return { text: t.note?.text ?? "", checked: !!t.note?.checked && !t.changed };
 }
 function Notes({
+  review,
   topic: t,
   draft,
   edit,
@@ -194,6 +197,7 @@ function Notes({
   clear,
   busy,
 }: {
+  review?: Review;
   topic: Topic;
   draft?: Draft;
   edit: (d?: Draft) => void;
@@ -215,6 +219,24 @@ function Notes({
         ? "依据或比较条件有变化，原判断待复核。"
         : "");
   const [removing, ask] = useState(false);
+  const plain = t.note && <p className="rq-note">{t.note.text}</p>;
+  const notebook = review ? (
+    <Suspense fallback={draft ? null : plain}>
+      <ReadingMath
+        key={t.revision_id}
+        review={review}
+        saved={!!t.note && !draft}
+        changed={t.changed || updated}
+        basis={draft ? undefined : t.note?.basis}
+        text={fields.text}
+        disabled={busy}
+        update={(text) => {
+          ask(false);
+          edit({ text, checked: false });
+        }}
+      />
+    </Suspense>
+  ) : null;
   return (
     <section className="rq-notes">
       <h3>
@@ -239,7 +261,7 @@ function Notes({
                   ? "我已核对所选原文"
                   : "待我核对")}
           </span>
-          <p className="rq-note">{t.note.text}</p>
+          {notebook ?? plain}
           <div className="rq-buttons">
             <button
               className="rq-btn"
@@ -321,6 +343,7 @@ function Notes({
           </div>
         </form>
       )}
+      {(draft || !t.note) && notebook}
       <p>仅留在本工作区。个人判断不参与自动回答，也不改变资料的效力。</p>
     </section>
   );
@@ -1119,14 +1142,17 @@ export default function ResearchDialog({
               mutate={mutate}
               locked={disabled || !!draft}
             >
-              <Notes
-                topic={t}
-                draft={draft}
-                edit={edit}
-                busy={disabled}
-                commit={submit}
-                clear={() => mutate({ kind: "clear_note" })}
-              />
+              {(review) => (
+                <Notes
+                  review={review}
+                  topic={t}
+                  draft={draft}
+                  edit={edit}
+                  busy={disabled}
+                  commit={submit}
+                  clear={() => mutate({ kind: "clear_note" })}
+                />
+              )}
             </PageStudy>
           </Suspense>
         ) : t ? (

@@ -109,6 +109,7 @@ class RuntimeCapabilities(BaseModel):
     reading_pdf_check: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
     reading_pdf_pairs: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
     reading_pdf_spreads: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
+    reading_pdf_arithmetic: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
     reading_source_checks: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
     reading_table_discussion: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
     reading_table_readout: bool = Field(default_factory=bool, exclude_if=lambda value: not value)

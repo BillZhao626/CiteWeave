@@ -3740,6 +3740,28 @@
   }
 }
 
+.rd-browse-pair {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 4px auto 18px;
+  min-height: 42px;
+  padding: 8px 20px;
+  background: var(--rd-ink);
+  color: var(--rd-paper);
+  font-size: 15px;
+  font-weight: 650;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+.rd-browse-pair:enabled:hover {
+  box-shadow: 0 0 0 4px var(--rd-tint);
+}
+.rd-browse-pair:focus-visible {
+  outline: solid 2px var(--rd-ink);
+  outline-offset: 3px;
+}
 .rd-pair-files {
   margin: 20px auto;
   display: grid;

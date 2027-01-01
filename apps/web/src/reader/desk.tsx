@@ -127,6 +127,7 @@ const tasks = [
 ];
 
 function Library({
+  allowPair,
   shelf,
   versions,
   scope,
@@ -146,6 +147,7 @@ function Library({
 }: {
   versions: Version[];
   scope: string[];
+  allowPair: boolean;
   onChange: (ids: string[], isBatch?: boolean) => void;
   busy: boolean;
   kbId: string;
@@ -163,6 +165,9 @@ function Library({
 }) {
   const [filter, setFilter] = useState("");
   const sets = readingSets(versions, trail, thread);
+  const onlyPages =
+    allowPair && versions.length > 0 && versions.every(isPageFile);
+  const limit = onlyPages ? 2 : 4;
   const tagged = versions.filter((v) => v.readingTag).length;
   const pick = (ids: string[]) => {
     setFilter("");
@@ -194,12 +199,18 @@ function Library({
             添加资料
           </button>
         </h2>
-        <span>已选 {scope.length} / 4</span>
+        <span>
+          已选 {scope.length} / {limit}
+        </span>
       </div>
       <p className="rd-muted">
-        {versions.some(isPageFile)
-          ? "原页研究每次只选一份，其他导读可选至多四份。"
-          : "勾选 1 至 4 份资料，限定下一轮范围。"}
+        {onlyPages
+          ? "单选可查页，选两份可并排翻阅。"
+          : allowPair && versions.some(isPageFile)
+            ? "原页 PDF 可单选或选两份并排看，其他导读至多四份。"
+            : versions.some(isPageFile)
+              ? "原页研究每次只选一份，其他导读可选至多四份。"
+              : "勾选 1 至 4 份资料，限定下一轮范围。"}
       </p>
       {(inspect || !!tagged) && (
         <div className="rd-heading-action">
@@ -278,7 +289,7 @@ function Library({
                 <input
                   type="checkbox"
                   checked={n >= 0}
-                  disabled={busy || (n < 0 && scope.length >= 4)}
+                  disabled={busy || (n < 0 && scope.length >= limit)}
                   onChange={() => select(v.id)}
                   aria-label={v.filename + " · v" + v.sequence}
                   aria-description={
@@ -392,6 +403,8 @@ function Library({
 }
 
 function Welcome({
+  browse,
+  allowPair,
   pair,
   pages,
   sheet,
@@ -405,6 +418,8 @@ function Welcome({
   busy,
 }: {
   pages: boolean;
+  allowPair: boolean;
+  browse?: () => void;
   pair?: Originals;
   table?: { ready: boolean; open: () => void };
   group?: () => void;
@@ -423,7 +438,7 @@ function Welcome({
           <Columns2 size={32} />
         </div>
         <div className="rd-kicker">CITEWEAVE · 双文档原页</div>
-        <h1>想把哪两处放在一起看？</h1>
+        <h1>{count ? "想把哪两处放在一起看？" : "先看原件，再留下判断"}</h1>
         <div className="rd-pair-files">
           {pair.map((v, i) => (
             <div key={v.id}>
@@ -435,11 +450,24 @@ function Welcome({
             </div>
           ))}
         </div>
+        {browse && (
+          <button
+            type="button"
+            className="rd-primary rd-browse-pair"
+            disabled={busy}
+            onClick={browse}
+          >
+            <Columns2 size={17} />
+            {count ? "先并排翻阅" : "并排翻阅这两份"}
+            <ArrowRight size={16} />
+          </button>
+        )}
         <p>
-          可写「A 的图 2 和 B 的第 3
-          页」，也可直接写下要核对的问题，再手动翻页。页码从 PDF 首页算起。
+          {count
+            ? "也可以写下位置，如「A 的图 2 和 B 的第 3 页」。页码从 PDF 首页算起。"
+            : "单选一份按词查页，或一起打开，在原件上框出需要比较的条件和结果。"}
         </p>
-        <p>并排查看原文，不自动下结论。只有主动保存才会留下阅读记录。</p>
+        <p>这里不自动回答。只有主动保存才会留下阅读记录。</p>
       </section>
     );
   if (pages)
@@ -449,11 +477,19 @@ function Welcome({
           <FileSearch size={32} />
         </div>
         <div className="rd-kicker">CITEWEAVE · PDF 原页研究</div>
-        <h1>{count === 1 ? "想核实哪一条结果？" : "先单独选一份原页 PDF"}</h1>
+        <h1>
+          {count === 1
+            ? "想核实哪一条结果？"
+            : allowPair
+              ? "选择要看的原件"
+              : "先单独选一份原页 PDF"}
+        </h1>
         <p>
           {count === 1
             ? "写下问题，按原文词查页。把表头和读数框在一起，保存到研究议题，下次直接回看。"
-            : "每次核对一个文件版本。要跨文献研究，可以把各处标记存进同一议题。"}
+            : allowPair
+              ? "选择一份原页 PDF 按词查页，或任选两份原页 PDF 并排翻阅。"
+              : "每次核对一个文件版本。要跨文献研究，可以把各处标记存进同一议题。"}
         </p>
         <p>此模式由你核对原件并记录判断，不生成答案。</p>
       </section>
@@ -973,7 +1009,9 @@ function Composer({
               pair
                 ? "写下要核对的内容，也可指定两处原页…"
                 : pages
-                  ? "写下要在原件中核实的问题…"
+                  ? scope.length
+                    ? "写下要在原件中核实的问题…"
+                    : "选中资料后，可提问或指定原页位置…"
                   : studyOption?.current
                     ? "想核对哪些差异？结果按本轮选定的记录和指标展示"
                     : revisionOption?.current
@@ -1381,14 +1419,19 @@ export default function Reader({
       ? pickedMark
       : undefined;
   const [place, rememberPage] = useState<import("./pdf-area-data").Place>();
-  const pair =
+  const allowPair =
     !turn &&
     !docs.isError &&
-    features.data?.reading_pdf_pairs &&
+    !kb.isError &&
+    !!features.data?.reading_pdf_pairs &&
     features.data.reading_pdf_areas &&
-    features.data.reading_research
-      ? pageFiles(kbId, scope, versions)
-      : undefined;
+    features.data.reading_research;
+  const pair = allowPair ? pageFiles(kbId, scope, versions) : undefined;
+  const pageShelf =
+    !!allowPair &&
+    !scope.length &&
+    !!versions.length &&
+    versions.every(isPageFile);
   const pageBlocked =
     pages && !pair && (scope.length !== 1 || !features.data?.reading_pdf_areas);
   function jump(
@@ -1736,10 +1779,43 @@ export default function Reader({
       !kb.isError,
     ),
   );
+  const listed = inReadingOrder(versions, displayOrder);
+  // Only offer the whole folder when both identities are visible here.
+  // Never fill a partial selection, or take a question meant for another scope.
+  const preview =
+    pageShelf && listed.length === 2 && !draft.trim() && !manual?.trial
+      ? pageFiles(
+          kbId,
+          listed.map((v) => v.id),
+          versions,
+        )
+      : undefined;
+  const originals = pair ?? preview;
+  const browse =
+    originals &&
+    !draft.trim() &&
+    !pick &&
+    !holdForCheck &&
+    !paperNotice &&
+    !blocked &&
+    !stale &&
+    !awaitingCheck
+      ? () => {
+          if (locked.current || busy) return;
+          if (preview)
+            change({
+              turn,
+              ids: preview.map((v) => v.id),
+              order: displayOrder,
+            });
+          pairUp({ files: originals, question: "" });
+        }
+      : undefined;
   const library = (
     <Library
+      allowPair={!!allowPair}
       shelf={shelf}
-      versions={inReadingOrder(versions, displayOrder)}
+      versions={listed}
       scope={scope}
       busy={busy || holdForCheck || replying || !!pick}
       kbId={kbId}
@@ -2065,8 +2141,10 @@ export default function Reader({
             />
           ) : turn ? null : (
             <Welcome
-              pair={pair}
-              pages={pages}
+              allowPair={!!allowPair}
+              browse={browse}
+              pair={originals}
+              pages={pages || pageShelf}
               table={
                 manual?.trial && initial?.collection === "field" && allowStudy
                   ? {
@@ -2134,7 +2212,9 @@ export default function Reader({
         {pageBlocked && (
           <p role="status" className="rd-notice warning">
             {scope.length !== 1
-              ? "本次含原页 PDF，请只选这一份核查。"
+              ? allowPair
+                ? "请单选一份原页 PDF，或只选两份可并排查看的原页 PDF。"
+                : "本次含原页 PDF，请只选这一份核查。"
               : "原页研究已关闭。可从研究议题回看已保存的标记。"}
           </p>
         )}
@@ -2315,7 +2395,7 @@ export default function Reader({
                 cancel: () => chooseMark(undefined),
               }
             }
-            pages={pages}
+            pages={pages || pageShelf}
             studyOption={
               allowStudy
                 ? {

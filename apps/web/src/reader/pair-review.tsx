@@ -317,7 +317,7 @@ export default function PairReview({ files, question, close }: Props) {
           change: {
             kind: "pdf_pair",
             kb_id: kb,
-            question,
+            question: question || title.trim(),
             title: title.trim(),
             note: note.trim() || null,
             areas: [first, second],
@@ -369,7 +369,7 @@ export default function PairReview({ files, question, close }: Props) {
             <Columns2 size={19} />
             并排核对
           </h2>
-          <div tabIndex={0}>{question}</div>
+          <div tabIndex={0}>{question || "浏览原件 · 收录时再写核查问题"}</div>
           <button
             type="button"
             aria-label="关闭并排核对"
@@ -421,7 +421,9 @@ export default function PairReview({ files, question, close }: Props) {
                 <div role="alert">
                   {pending
                     ? "保存可能已完成。关闭前请记下议题名，从研究议题检查。"
-                    : "尚未保存的框选和判断会被清除。原问题会保留。"}
+                    : question
+                      ? "尚未保存的框选和判断会被清除。原问题会保留。"
+                      : "尚未保存的框选、问题和判断会被清除。"}
                 </div>
                 <button type="button" onClick={() => close()}>
                   仍然关闭
@@ -458,7 +460,7 @@ export default function PairReview({ files, question, close }: Props) {
               <>
                 <div className="du-fields">
                   <label>
-                    新议题名称
+                    {question ? "新议题名称" : "核查问题（同时用作新议题名称）"}
                     <input
                       maxLength={100}
                       value={title}

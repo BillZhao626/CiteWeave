@@ -31,6 +31,7 @@ def config():
         ("0028", "0027", "cw1_research_revisions"),
         ("0029", "0028", "cw1_research_progress"),
         ("0030", "0029", "cw1_research_focus"),
+        ("0031", "0030", "cw1_research_pairs"),
     ],
 )
 def test_saves_cannot_slip_between_the_empty_check_and_drop(revision, prior, table):
@@ -153,3 +154,32 @@ def test_saved_reader_pointer_blocks_destructive_downgrade():
                 db.scalar(text("SELECT label FROM cw1_research_focus WHERE revision_id=:k"), dict(k=key))
                 == "X2"
             )
+
+
+def test_personal_decision_blocks_downgrade_even_after_the_source_ledger_is_complete():
+    cfg = config()
+    with owned_database():
+        command.upgrade(cfg, "0031")
+        key = uuid4()
+        pair = uuid4()
+        ws = uuid4()
+        with engine().begin() as db:
+            require_owned_database(db)
+            db.execute(
+                text("""INSERT INTO cw1_research_revisions
+                (id,topic_id,workspace_id,fingerprint,payload,digest,created_at)
+                VALUES (:id,:id,:ws,:sha,'{}',:sha,now())"""),
+                dict(id=key, ws=ws, sha="0" * 64),
+            )
+            db.execute(
+                text("""INSERT INTO cw1_research_pairs
+                (id,topic_id,workspace_id,text_revision_id,payload,digest,created_at)
+                VALUES (:pair,:id,:ws,:id,'{}',:sha,now())"""),
+                dict(pair=pair, id=key, ws=ws, sha="a" * 64),
+            )
+        with pytest.raises(RuntimeError, match="research_pairs_present"):
+            command.downgrade(cfg, "0030")
+        with engine().connect() as db:
+            require_owned_database(db)
+            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0031"
+            assert db.scalar(text("SELECT id FROM cw1_research_pairs")) == pair

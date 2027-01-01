@@ -511,6 +511,7 @@ class TopicHeading(Fixed):
     pins: int
     updated: AwareDatetime
     pdf_areas: bool = Field(default_factory=bool, exclude_if=lambda v: not v)
+    figure_notes: Literal["start", "open"] | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class MarkProgress(Fixed):

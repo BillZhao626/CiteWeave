@@ -52,23 +52,25 @@ def test_version_hint_tracks_only_the_same_document_and_never_changes_old_id():
             db.flush()
             doc.active_version_id = nxt
             db.flush()
-            assert not api._updates(db, ws, s.kb_id, {old})
+            assert not api._updates(db, ws, s.kb_id, {old}, set())
             fresh.status = "READY"
             doc.active_version_id = old
             db.flush()
-            assert not api._updates(db, ws, s.kb_id, {old})
+            assert not api._updates(db, ws, s.kb_id, {old}, set())
             doc.active_version_id = nxt
             db.flush()
-            (alert,) = api._updates(db, ws, s.kb_id, {old})
+            (alert,) = api._updates(db, ws, s.kb_id, {old}, set())
             assert (alert.version_id, alert.sequence, alert.latest_sequence) == (old, 1, 2)
-            assert not api._updates(db, ws, s.kb_id, {nxt})
-            assert not api._updates(db, other, elsewhere.kb_id, {old})
+            assert alert.selected_version_id is None
+            assert api._updates(db, ws, s.kb_id, {old}, {nxt})[0].selected_version_id == nxt
+            assert not api._updates(db, ws, s.kb_id, {nxt}, set())
+            assert not api._updates(db, other, elsewhere.kb_id, {old}, set())
             with pytest.raises(HTTPException) as err:
-                api._updates(db, other, s.kb_id, {old})
+                api._updates(db, other, s.kb_id, {old}, set())
             assert err.value.status_code == 404
             doc.active_version_id = elsewhere.version_ids[0]
             db.flush()
-            assert not api._updates(db, ws, s.kb_id, {old})
+            assert not api._updates(db, ws, s.kb_id, {old}, set())
             assert db.get(VersionRow, old).status == "READY"
 
 

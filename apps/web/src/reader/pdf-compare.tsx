@@ -30,7 +30,12 @@ export function startComparison(
 
 type Actions = { marks: MarkedPage[]; open: (id: string) => void };
 
-function Originals({ marks, open, width }: { width: number } & Actions) {
+export function Originals({
+  marks,
+  open,
+  width,
+  verified,
+}: { width: number; verified?: () => void } & Actions) {
   const openPdf = useContext(PdfAccess);
   const [ready, display] = useState<Strip[]>();
   const [error, fail] = useState("");
@@ -38,7 +43,10 @@ function Originals({ marks, open, width }: { width: number } & Actions) {
     const ctrl = new AbortController();
     void paintSelections(marks, width, ctrl.signal, openPdf)
       .then((s) => {
-        if (!ctrl.signal.aborted) display(s);
+        if (!ctrl.signal.aborted) {
+          display(s);
+          verified?.();
+        }
       })
       .catch((e: unknown) => {
         if (ctrl.signal.aborted) return;
@@ -51,7 +59,7 @@ function Originals({ marks, open, width }: { width: number } & Actions) {
         );
       });
     return () => ctrl.abort();
-  }, [marks, width, openPdf]);
+  }, [marks, width, openPdf, verified]);
   if (error) return <p role="alert">{error} 已停止显示这组对照。</p>;
   if (!ready) return <p role="status">正在核对原件与标记…</p>;
   const widest = Math.max(...ready.map((s) => s.image.width / s.density));

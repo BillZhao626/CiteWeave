@@ -279,6 +279,26 @@ class ResearchRevisionRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class ResearchPairRow(Base):
+    """A private cross-reading, never a mutation of either referenced study."""
+
+    __tablename__ = "cw1_research_pairs"
+    __table_args__ = (
+        UniqueConstraint("parent_id", name="uq_research_pair_successor"),
+        Index("uq_research_pair_root", "topic_id", unique=True, postgresql_where=text("parent_id IS NULL")),
+        Index("ix_research_pairs", "workspace_id", "topic_id"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    topic_id: Mapped[UUID] = mapped_column(ForeignKey("cw1_research_revisions.id"))
+    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("cw1_research_pairs.id"))
+    workspace_id: Mapped[UUID] = mapped_column()
+    text_revision_id: Mapped[UUID] = mapped_column(ForeignKey("cw1_research_revisions.id"))
+    figure_revision_id: Mapped[UUID | None] = mapped_column(ForeignKey("cw1_research_revisions.id"))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    digest: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ResearchFocusRow(Base):
     """Optional pointer to one collected physical label, never a quote or a finding."""
 

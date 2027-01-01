@@ -197,7 +197,7 @@ function Matrix({
   );
 }
 
-function Bundle({
+export function Bundle({
   entry,
   group: g,
   focus,

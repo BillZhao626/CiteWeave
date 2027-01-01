@@ -212,6 +212,34 @@
 .rq-list > button span {
   flex: 1;
 }
+.rq-list:has(.rq-place) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.rq-list:has(.rq-place) > button:not(:has(+ .rq-place)) {
+  grid-column: 1/-1;
+}
+.rq-place {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--cw-border);
+}
+.rq-place .rq-btn {
+  color: var(--rd-ink);
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .rq-list:has(.rq-place) {
+    display: block;
+  }
+  .rq-list > button:has(+ .rq-place) {
+    border-bottom: 0;
+    padding-bottom: 4px;
+  }
+  .rq-place {
+    padding: 0 0 10px 10px;
+  }
+}
 .rq-list strong,
 .rq-list small {
   display: block;

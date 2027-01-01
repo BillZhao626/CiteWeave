@@ -113,7 +113,10 @@ def _head(db: Session, ws: UUID, topic: UUID) -> Revision:
 
 
 def _heading(row: Revision, snap: TopicState) -> TopicHeading:
+    from .research_pairs import enabled
+
     return TopicHeading(
+        figure_notes="start" if not snap.pins[0].area and enabled() else None,
         topic_id=row.topic_id,
         revision_id=row.id,
         title=snap.title,
@@ -710,6 +713,10 @@ def _source_window(
 
 
 def mount(app, principal, cache: ProjectionCache):
+    from . import research_pairs
+
+    research_pairs.mount(app, principal, cache)
+
     @app.get(PATH + "/{turn_id}/research", response_model=ResearchMaterial)
     def research_choices(kb_id: UUID, turn_id: UUID, response: Response, workspace=Depends(principal)):
         response.headers["Cache-Control"] = "no-store"
@@ -880,7 +887,7 @@ def mount(app, principal, cache: ProjectionCache):
                         continue
                     raise
                 result.append(_heading(row, snap))
-            return tuple(result)
+            return research_pairs.headings(db, workspace, result)
 
     @app.get(ROOT + "/{topic_id}", response_model=ResearchTopic)
     def read_research_topic(topic_id: UUID, response: Response, workspace=Depends(principal)):

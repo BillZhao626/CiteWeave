@@ -744,6 +744,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/research-pairs/{topic_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paired Reading */
+        get: operations["paired_reading_v1_research_pairs__topic_id__get"];
+        /** Revise Pair */
+        put: operations["revise_pair_v1_research_pairs__topic_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research": {
         parameters: {
             query?: never;
@@ -4754,6 +4772,56 @@ export interface components {
             /** Include Positions */
             include_positions?: boolean;
         };
+        /** PairChoice */
+        PairChoice: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "pair";
+            /**
+             * Figure Topic Id
+             * Format: uuid
+             */
+            figure_topic_id: string;
+            /**
+             * Figure Revision Id
+             * Format: uuid
+             */
+            figure_revision_id: string;
+            /** Selections */
+            selections: string[];
+            /** Note */
+            note: string;
+            /** Checked */
+            checked: boolean;
+        };
+        /** PairedReading */
+        PairedReading: {
+            text: components["schemas"]["ResearchTopic"];
+            /** Revision Id */
+            revision_id: string | null;
+            /** Updated */
+            updated: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "empty" | "recorded" | "recheck" | "unavailable";
+            figures?: components["schemas"]["ResearchTopic"] | null;
+            /**
+             * Selections
+             * @default []
+             */
+            selections: string[];
+            /** Note */
+            note?: string | null;
+            /**
+             * Checked
+             * @default false
+             */
+            checked: boolean;
+        };
         /** PastPage */
         PastPage: {
             /**
@@ -6204,6 +6272,8 @@ export interface components {
             updated: string;
             /** Pdf Areas */
             pdf_areas?: boolean;
+            /** Figure Notes */
+            figure_notes?: ("start" | "open") | null;
             /** Entries */
             entries: components["schemas"]["Collected"][];
             note: components["schemas"]["PersonalNote"] | null;
@@ -6521,6 +6591,23 @@ export interface components {
              * @constant
              */
             semantic_certification: "NOT_CERTIFIED";
+        };
+        /** SavePair */
+        SavePair: {
+            /**
+             * Operation Id
+             * Format: uuid
+             */
+            operation_id: string;
+            /** Expected */
+            expected: string | null;
+            /**
+             * Text Revision Id
+             * Format: uuid
+             */
+            text_revision_id: string;
+            /** Change */
+            change: components["schemas"]["PairChoice"] | components["schemas"]["Unpair"];
         };
         /** SavedFinding */
         SavedFinding: {
@@ -7618,6 +7705,8 @@ export interface components {
             updated: string;
             /** Pdf Areas */
             pdf_areas?: boolean;
+            /** Figure Notes */
+            figure_notes?: ("start" | "open") | null;
         };
         /**
          * TraceAnswer
@@ -7657,6 +7746,14 @@ export interface components {
             scope: components["schemas"]["ConversationScope"];
             /** Expected Head */
             expected_head: string | null;
+        };
+        /** Unpair */
+        Unpair: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "unpair";
         };
         /** UpdateTopic */
         UpdateTopic: {
@@ -9349,6 +9446,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvidenceReadingContext"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paired_reading_v1_research_pairs__topic_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairedReading"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_pair_v1_research_pairs__topic_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePair"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairedReading"];
                 };
             };
             /** @description Validation Error */

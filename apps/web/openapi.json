@@ -2609,6 +2609,104 @@
         }
       }
     },
+    "/v1/research-pairs/{topic_id}": {
+      "get": {
+        "summary": "Paired Reading",
+        "operationId": "paired_reading_v1_research_pairs__topic_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairedReading"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Revise Pair",
+        "operationId": "revise_pair_v1_research_pairs__topic_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePair"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairedReading"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/knowledge-bases/{kb_id}/readings/{turn_id}/research": {
       "get": {
         "summary": "Research Choices",
@@ -13768,6 +13866,141 @@
         ],
         "title": "PageQuery"
       },
+      "PairChoice": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "pair",
+            "title": "Kind"
+          },
+          "figure_topic_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Figure Topic Id"
+          },
+          "figure_revision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Figure Revision Id"
+          },
+          "selections": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Selections"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1800,
+            "minLength": 1,
+            "title": "Note"
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "figure_topic_id",
+          "figure_revision_id",
+          "selections",
+          "note",
+          "checked"
+        ],
+        "title": "PairChoice"
+      },
+      "PairedReading": {
+        "properties": {
+          "text": {
+            "$ref": "#/components/schemas/ResearchTopic"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "recorded",
+              "recheck",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "figures": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchTopic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selections": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Selections",
+            "default": []
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "revision_id",
+          "updated",
+          "status"
+        ],
+        "title": "PairedReading"
+      },
       "PastPage": {
         "properties": {
           "kb_id": {
@@ -18131,6 +18364,21 @@
             "type": "boolean",
             "title": "Pdf Areas"
           },
+          "figure_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "start",
+                  "open"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Figure Notes"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/Collected"
@@ -18958,6 +19206,59 @@
           "word_ingestion_profile"
         ],
         "title": "RuntimeCapabilities"
+      },
+      "SavePair": {
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Operation Id"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "text_revision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Text Revision Id"
+          },
+          "change": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PairChoice"
+              },
+              {
+                "$ref": "#/components/schemas/Unpair"
+              }
+            ],
+            "title": "Change",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "pair": "#/components/schemas/PairChoice",
+                "unpair": "#/components/schemas/Unpair"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "operation_id",
+          "expected",
+          "text_revision_id",
+          "change"
+        ],
+        "title": "SavePair"
       },
       "SavedFinding": {
         "properties": {
@@ -22159,6 +22460,21 @@
           "pdf_areas": {
             "type": "boolean",
             "title": "Pdf Areas"
+          },
+          "figure_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "start",
+                  "open"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Figure Notes"
           }
         },
         "additionalProperties": false,
@@ -22271,6 +22587,21 @@
           "expected_head"
         ],
         "title": "TurnSubmit"
+      },
+      "Unpair": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "unpair",
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "Unpair"
       },
       "UpdateTopic": {
         "properties": {

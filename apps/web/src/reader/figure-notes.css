@@ -1,0 +1,354 @@
+.fn-dialog .rq-shell {
+  background: var(--rd-paper);
+  isolation: isolate;
+}
+.fn-head,
+.fn-actions,
+.fn-actions strong,
+.fn-actions label,
+.fn-option,
+.fn-head span,
+.fn-basis section > header,
+.fn-page header,
+.fn-choices label,
+.fn-error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.fn-head {
+  border-bottom: 1px solid var(--cw-border);
+  padding: 12px 18px;
+  gap: 16px;
+  flex: none;
+}
+.fn-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.fn-head small {
+  color: var(--rd-ink);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+.fn-head h2 {
+  font-size: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fn-head span {
+  color: var(--rd-ink);
+  font-size: 13px;
+}
+.fn-main:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.fn-basis {
+  display: grid;
+  grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
+  min-height: 0;
+  flex: 1;
+}
+.fn-basis > section {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-bottom: 16px;
+}
+.fn-text {
+  border-right: 1px solid var(--cw-border);
+}
+.fn-text > article {
+  margin: 0 18px 14px;
+}
+.fn-text h3 {
+  margin: 10px 0;
+  font-size: 15px;
+}
+.fn-text .rq-group {
+  margin-top: 8px;
+}
+.fn-graphics {
+  background: var(--rd-tint);
+}
+.fn-basis > section > header {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--rd-ink);
+  padding: 12px 18px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--rd-paper);
+  border-bottom: 1px solid var(--cw-border);
+}
+.fn-basis > section > header :is(small, button) {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.fn-pick,
+.fn-choices,
+.fn-hint,
+.fn-questions {
+  padding: 12px 18px;
+}
+.fn-options,
+.fn-choices,
+.fn-sample {
+  font-size: 13px;
+}
+.fn-choices p,
+.fn-pick p {
+  margin-bottom: 10px;
+  color: var(--cw-muted);
+}
+.fn-choices label {
+  padding: 6px 0;
+  cursor: pointer;
+}
+.fn-dialog input[type="checkbox"] {
+  flex: none;
+  accent-color: var(--rd-ink);
+  width: 16px;
+  height: 16px;
+}
+.fn-pick > strong {
+  display: block;
+  margin: 6px 0 12px;
+}
+.fn-pick .fn-option,
+.fn-sample {
+  padding: 12px 14px;
+  justify-content: space-between;
+  text-align: left;
+  margin-bottom: 8px;
+  border: 1px solid var(--cw-border);
+  border-radius: 10px;
+  background: var(--rd-paper);
+  width: 100%;
+}
+.fn-pick :is(.fn-option, .fn-sample) small {
+  display: block;
+  color: var(--cw-muted);
+  font-size: 12px;
+}
+.fn-pick .fn-option:hover {
+  border-color: var(--rd-ink);
+}
+.fn-questions {
+  font-size: 13px;
+  padding-bottom: 3px;
+}
+.fn-questions > div,
+.fn-questions > div > div,
+.fn-questions button,
+.fn-actions button.rq-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fn-questions > div {
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 5px;
+}
+.fn-questions > div > div {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.fn-questions button {
+  flex: none;
+  background: var(--rd-paper);
+  color: var(--rd-ink);
+  padding: 4px 8px;
+  white-space: nowrap;
+  font-size: 12px;
+  border: 1px solid var(--cw-border);
+  border-radius: 7px;
+}
+.fn-questions button:hover {
+  border-color: var(--rd-ink);
+}
+.fn-place {
+  width: 15px;
+  height: 19px;
+  padding: 1px;
+  flex: none;
+  color: var(--rd-ink);
+  border: 1px solid var(--cw-border-strong);
+  border-radius: 2px;
+}
+.fn-actions button.rq-link {
+  white-space: nowrap;
+}
+.fn-questions b {
+  font-size: 14px;
+}
+.fn-actions .rq-link svg {
+  flex: none;
+}
+@media (max-width: 540px) {
+  .fn-questions > div {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-bottom: 10px;
+  }
+}
+.fn-caption {
+  margin: 3px 18px;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.fn-graphics .pc-strips {
+  padding: 10px 16px;
+  grid-template-columns: 62px minmax(0, 1fr) !important;
+}
+.fn-graphics .pc-strip:hover,
+.fn-graphics .pc-strip:focus-visible {
+  outline: 2px solid var(--rd-ink);
+}
+.fn-graphics .pc-slice canvas {
+  max-width: 100%;
+  height: auto !important;
+}
+.fn-graphics > [role] {
+  padding: 14px 18px;
+}
+.fn-decision {
+  padding: 12px 22px 16px;
+  border-top: 1px solid var(--cw-border-strong);
+  max-height: 42%;
+  overflow: auto;
+  flex: none;
+}
+.fn-actions {
+  flex-wrap: wrap;
+}
+.fn-actions strong {
+  color: var(--rd-ink);
+  font-size: 15px;
+}
+.fn-actions .rq-buttons {
+  margin-left: auto;
+}
+.fn-decision .fn-label {
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cw-muted);
+  margin: 4px 0;
+}
+.fn-decision .fn-label[data-verified="true"] {
+  color: var(--rd-ink);
+}
+.fn-note {
+  font-size: 15px;
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+.fn-decision form {
+  margin-top: 8px;
+}
+.fn-decision textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 9px 12px;
+  resize: vertical;
+  font-size: 14px;
+  line-height: 1.6;
+  border-radius: 10px;
+  border: 1px solid var(--cw-border-strong);
+  background: var(--rd-paper);
+}
+.fn-decision textarea:focus-visible {
+  outline: 2px solid var(--rd-ink);
+}
+.fn-error {
+  background: var(--rd-tint);
+  border-bottom: 1px solid var(--cw-border);
+  padding: 8px 16px;
+  flex-wrap: wrap;
+}
+.fn-error p {
+  flex: 1;
+  min-width: 160px;
+}
+.fn-page.pv-filepane {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  position: relative;
+}
+.fn-page header {
+  padding: 10px 14px;
+  justify-content: space-between;
+}
+.fn-page header button {
+  flex: none;
+}
+.fn-page .pv-paper {
+  flex: 1;
+  min-height: 0;
+}
+.fn-page .pv-file {
+  min-width: 0;
+}
+@media (max-width: 800px) {
+  .fn-dialog .fn-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px;
+  }
+  .fn-head .rq-btn {
+    padding: 5px 8px;
+  }
+  .fn-head h2 {
+    font-size: 15px;
+  }
+  .fn-head span:not(:empty) {
+    order: 4;
+    width: 100%;
+  }
+  .fn-main:not([hidden]) {
+    display: block;
+    overflow: auto;
+  }
+  .fn-basis {
+    display: block;
+  }
+  .fn-basis > section {
+    max-height: none;
+    overflow: visible;
+  }
+  .fn-text {
+    border-right: none;
+    border-bottom: 1px solid var(--cw-border);
+  }
+  .fn-text > article {
+    margin-inline: 10px;
+  }
+  .fn-decision {
+    max-height: none;
+    padding: 12px;
+    overflow: visible;
+  }
+  .fn-actions {
+    gap: 6px;
+  }
+  .fn-head span:empty {
+    display: none;
+  }
+  .fn-graphics .pc-strips {
+    padding-inline: 8px;
+    grid-template-columns: 50px minmax(0, 1fr) !important;
+  }
+  .fn-page header {
+    flex-wrap: wrap;
+  }
+}

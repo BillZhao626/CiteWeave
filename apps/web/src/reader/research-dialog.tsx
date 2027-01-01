@@ -1,4 +1,5 @@
 import {
+  Fragment,
   lazy,
   Suspense,
   useEffect,
@@ -60,6 +61,7 @@ import { ResearchBrief } from "./research-brief";
 import "./evolution.css";
 
 import type { SkimLink } from "./skim";
+const FigureNotes = lazy(() => import("./figure-notes"));
 const PageStudy = lazy(() =>
   import("./pdf-frame").then((m) => ({ default: m.PageStudy })),
 );
@@ -326,25 +328,36 @@ function Notes({
 function Listing({
   data,
   open,
+  compare,
 }: {
+  compare: (id: string) => void;
   data: Heading[];
   open: (id: string) => void;
 }) {
   return (
     <div className="rq-list">
       {data.map((h) => (
-        <button key={h.topic_id} onClick={() => open(h.topic_id)}>
-          <BookMarked size={20} />
-          <span>
-            <strong>{h.title}</strong>
-            <small>
-              {h.pdf_areas ? "PDF 原页 · " : ""}
-              {h.pins} 组依据 ·{" "}
-              {new Date(h.updated).toLocaleString("zh-CN", { hour12: false })}
-            </small>
-          </span>
-          <ChevronRight size={16} />
-        </button>
+        <Fragment key={h.topic_id}>
+          <button onClick={() => open(h.topic_id)}>
+            <BookMarked size={20} />
+            <span>
+              <strong>{h.title}</strong>
+              <small>
+                {h.pdf_areas ? "PDF 原页 · " : ""}
+                {h.pins} 组依据 ·{" "}
+                {new Date(h.updated).toLocaleString("zh-CN", { hour12: false })}
+              </small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+          {h.figure_notes && (
+            <div className="rq-place">
+              <button className="rq-btn" onClick={() => compare(h.topic_id)}>
+                {h.figure_notes === "open" ? "继续图文核对" : "图文核对"}
+              </button>
+            </div>
+          )}
+        </Fragment>
       ))}
     </div>
   );
@@ -416,6 +429,7 @@ export default function ResearchDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const [offset, move] = useState(0);
   const [id, setId] = useState(initialTopic);
+  const [paired, compare] = useState("");
   const [quick, setQuick] = useState(initialSlot);
   const [picking, pick] = useState(!!direct || !!initialSlot);
   const singleSource =
@@ -846,7 +860,9 @@ export default function ResearchDialog({
               <p role="status">正在读取…</p>
             ) : (
               !error &&
-              history.data && <Listing data={history.data} open={route} />
+              history.data && (
+                <Listing data={history.data} open={route} compare={compare} />
+              )
             )}
             {history.data?.length === 0 && !error && (
               <div className="rq-empty">
@@ -1127,6 +1143,14 @@ export default function ResearchDialog({
             >
               <div className="rq-left">
                 <nav className="rq-tabs" aria-label="议题视图">
+                  {t.figure_notes && (
+                    <button
+                      disabled={!!draft || !!finding || disabled}
+                      onClick={() => compare(t.topic_id)}
+                    >
+                      图文核对
+                    </button>
+                  )}
                   {evolution && (
                     <button
                       disabled={!!draft || disabled}
@@ -1266,6 +1290,11 @@ export default function ResearchDialog({
           )
         )}
       </div>
+      {paired && (
+        <Suspense fallback={<p role="status">载入图文核对…</p>}>
+          <FigureNotes id={paired} close={() => compare("")} />
+        </Suspense>
+      )}
     </dialog>
   );
 }

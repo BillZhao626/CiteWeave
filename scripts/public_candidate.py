@@ -203,6 +203,7 @@ PUBLIC_DOCS = {
     "docs/adr/0423-linked-table-readout.md",
     "docs/adr/0424-source-table-fallback.md",
     "docs/adr/0425-author-comparison.md",
+    "docs/adr/0427-research-pairs.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

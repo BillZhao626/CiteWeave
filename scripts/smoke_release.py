@@ -48,6 +48,7 @@ def ensure_reader_profile(
     discussion=False,
     readout=False,
     pages=False,
+    figures=False,
     session=False,
     leads=False,
     positions=False,
@@ -126,6 +127,8 @@ def ensure_reader_profile(
         raise RuntimeError("condition passages in the desk require research and linked sources")
     if browse and not capture:
         raise RuntimeError("section browsing requires source capture")
+    if figures and not pages:
+        raise RuntimeError("figure notes require page review")
     if positions and not pages:
         raise RuntimeError("PDF lookup positions require page review")
     if leads and not pages:
@@ -146,6 +149,7 @@ def ensure_reader_profile(
             CW_READING_TABLE_DISCUSSION_ENABLED="true" if discussion else "false",
             CW_READING_TABLE_READOUT_ENABLED="true" if readout else "false",
             CW_READING_PDF_AREAS_ENABLED="true" if pages else "false",
+            CW_READING_FIGURE_NOTES_ENABLED="true" if figures else "false",
             CW_READING_PDF_CHECK_ENABLED="true" if positions else "false",
             CW_READING_PDF_LEADS_ENABLED="true" if leads else "false",
             CW_READING_PDF_SESSION_ENABLED="true" if session else "false",
@@ -228,6 +232,7 @@ def main(argv=None):
         discussion=False,
         readout=False,
         pages=False,
+        figures=False,
         session=False,
         leads=False,
         positions=False,
@@ -247,6 +252,7 @@ def main(argv=None):
                 **({"CW_READING_TABLE_DISCUSSION_ENABLED": "true"} if discussion else {}),
                 **({"CW_READING_TABLE_READOUT_ENABLED": "true"} if readout else {}),
                 **({"CW_READING_PDF_AREAS_ENABLED": "true"} if pages else {}),
+                **({"CW_READING_FIGURE_NOTES_ENABLED": "true"} if figures else {}),
                 **({"CW_READING_PDF_CHECK_ENABLED": "true"} if positions else {}),
                 **({"CW_READING_PDF_LEADS_ENABLED": "true"} if leads else {}),
                 **({"CW_READING_PDF_SESSION_ENABLED": "true"} if session else {}),
@@ -484,6 +490,7 @@ networks:
                         discussion=flags.get("discussion", False),
                         readout=flags.get("readout", False),
                         pages=flags.get("pages", False),
+                        figures=flags.get("figures", False),
                         positions=flags.get("positions", False),
                         leads=flags.get("leads", False),
                         session=flags.get("session", False),
@@ -596,6 +603,7 @@ networks:
             verify_profile(
                 "link study with original figures and tables",
                 desk,
+                figures=True,
                 pages=True,
                 positions=True,
                 session=True,

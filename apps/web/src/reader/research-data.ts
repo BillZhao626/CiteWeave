@@ -163,7 +163,7 @@ export function focusedRow(entry: Entry) {
   return row;
 }
 
-async function verifiedTopic(topic: Topic) {
+export async function verifiedTopic(topic: Topic) {
   await verifyAreaTopic(topic);
   for (const e of topic.entries) {
     for (const q of focusedRow(e) ?? []) {

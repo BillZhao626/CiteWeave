@@ -385,6 +385,11 @@
   padding: 12px;
   line-height: 1.65;
 }
+.rq .rq-rebase {
+  color: var(--cw-muted);
+  font-size: 12px;
+  margin: 0 0 6px;
+}
 .rq-check,
 .rq-notes > p {
   font-size: 12px;

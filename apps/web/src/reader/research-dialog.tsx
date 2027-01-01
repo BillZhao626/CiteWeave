@@ -298,6 +298,9 @@ function Notes({
             if (fields.text.trim() && !busy) commit(fields);
           }}
         >
+          {t.pdf_areas && t.note && t.changed && (
+            <p className="rq-rebase">保存后，判断将关联当前收录的全部标记。</p>
+          )}
           <textarea
             aria-label="我的判断"
             maxLength={1800}

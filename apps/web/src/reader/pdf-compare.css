@@ -184,12 +184,29 @@
   color: var(--cw-muted);
   font-size: 12px;
 }
-.pv-notebook nav.pc-locations {
+.pc-period,
+.pc-questions {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.pc-period-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--cw-muted);
+}
+.pv-notebook .pc-period-title small {
+  color: var(--cw-warning);
+}
+.pv-notebook .pc-locations {
   display: grid;
   gap: 6px;
   grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
 }
-.pv-notebook nav.pc-locations button:has(.pc-letter) {
+.pv-notebook .pc-locations button:has(.pc-letter) {
   display: grid;
   grid-template-columns: auto 1fr auto;
   padding: 7px 5px;

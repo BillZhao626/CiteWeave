@@ -26,6 +26,7 @@ import type { Topic, Change } from "./research-data";
 import type { Review } from "./reading-math";
 import "./pdf-frame.css";
 
+import { SavedLocations } from "./saved-locations";
 import { fileUrl, selections, retiredLabels } from "./pdf-strips";
 import { ComparePages, startComparison, type Display } from "./pdf-compare";
 
@@ -339,11 +340,8 @@ export function PageStudy({
             </small>
           </div>
         )}
-        <nav
-          aria-label="按问题回看标记"
-          className={common ? "pc-locations" : undefined}
-        >
-          {topic.entries.map(({ id, material: m, updates }) => {
+        <SavedLocations topic={topic} compact={common}>
+          {({ id, material: m, updates }) => {
             const group = m.groups[0];
             const mark = marks.find((x) => x.entries.some((e) => e.id === id))!;
             return (
@@ -380,8 +378,8 @@ export function PageStudy({
                 </small>
               </button>
             );
-          })}
-        </nav>
+          }}
+        </SavedLocations>
         {single && (
           <div className="pv-actions">
             <button

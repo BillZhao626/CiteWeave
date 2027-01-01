@@ -1,0 +1,58 @@
+.pv-prior {
+  padding: 10px 12px;
+  background: var(--cw-soft);
+  border-radius: 8px;
+  border-left: 3px solid var(--rd-ink);
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.pv-prior > div,
+.pv-saved .pv-next {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pv-prior > div:first-child,
+.rd-write .rd-select.pv-pick {
+  color: var(--rd-ink);
+  font-weight: 600;
+}
+.pv-prior > div:first-child button {
+  margin-left: auto;
+  color: var(--cw-muted);
+  font-weight: 400;
+}
+.pv-reading .pv-prior p {
+  color: var(--cw-text);
+  margin: 0;
+  max-height: 12dvh;
+  overflow: auto;
+}
+.pv-prior button {
+  padding: 2px 3px;
+  color: var(--rd-ink);
+}
+.pv-prior button:hover,
+.pv-prior button:focus-visible {
+  text-decoration: underline;
+}
+.pv-saved button.pv-next {
+  background: var(--rd-paper);
+  border: 1px solid var(--cw-border);
+  font-weight: 600;
+  padding: 6px 10px;
+  align-self: flex-start;
+}
+.pv-next[aria-pressed="true"],
+.rd-write .rd-select.pv-pick {
+  border-color: var(--rd-ink);
+}
+.rd-meta-line .pv-notice {
+  font-size: 12px;
+  color: var(--rd-ink);
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

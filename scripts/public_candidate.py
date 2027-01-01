@@ -199,6 +199,7 @@ PUBLIC_DOCS = {
     "docs/adr/0419-find-source-pages.md",
     "docs/adr/0420-check-pdf-reference.md",
     "docs/adr/0421-follow-paper-figures.md",
+    "docs/adr/0422-follow-selected-area.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

@@ -593,6 +593,8 @@ function Timeline({
 }
 
 function Composer({
+  paperNotice,
+  comparison,
   pages,
   studyOption,
   revisionOption,
@@ -616,6 +618,8 @@ function Composer({
   disabled,
   open,
 }: {
+  paperNotice?: string;
+  comparison?: { page: number; cancel: () => void };
   pages: boolean;
   studyOption?: StudyOption;
   revisionOption?: RevisionOption;
@@ -668,7 +672,8 @@ function Composer({
       preview.current?.focus();
       return;
     }
-    if (!disabled && !busy && text.trim() && scope.length) send(text);
+    if (!disabled && !busy && !paperNotice && text.trim() && scope.length)
+      send(text);
   };
   const meta = new Map(
     versions.map((v) => [v.id, displayInfo(v)?.version_label || names(v)]),
@@ -960,7 +965,10 @@ function Composer({
             aria-label={
               busy ? "正在整理" : proposal ? "核对资料选择" : "发送导读问题"
             }
-            disabled={disabled || busy || !scope.length || !text.trim()}
+            disabled={
+              disabled || busy || !!paperNotice || !scope.length || !text.trim()
+            }
+            title={paperNotice}
           >
             {busy ? (
               <LoaderCircle className="rd-spin" size={20} />
@@ -1005,14 +1013,32 @@ function Composer({
               blocked={busy || disabled}
             />
           )}
-          <span className="rd-current-files" aria-live="polite">
-            {changed ? "已更改 · " : ""}
-            {unresolved
-              ? prepared
-                ? "将核对 " + prepared.pick.item.publisher + " 的建议"
-                : "请指定阅读范围"
-              : scope.map((id) => meta.get(id) ?? "原版本").join(" · ")}
-          </span>
+          {comparison && (
+            <button
+              type="button"
+              className="rd-select pv-pick"
+              aria-label="取消下问对照"
+              title="仅用作原页核对，点击取消"
+              disabled={busy}
+              onClick={comparison.cancel}
+            >
+              对照第 {comparison.page} 页 <X size={13} />
+            </button>
+          )}
+          {paperNotice ? (
+            <span className="pv-notice" role="status">
+              {paperNotice}
+            </span>
+          ) : (
+            <span className="rd-current-files" aria-live="polite">
+              {changed ? "已更改 · " : ""}
+              {unresolved
+                ? prepared
+                  ? "将核对 " + prepared.pick.item.publisher + " 的建议"
+                  : "请指定阅读范围"
+                : scope.map((id) => meta.get(id) ?? "原版本").join(" · ")}
+            </span>
+          )}
           {pages ? (
             <span className="rd-local">仅查原页</span>
           ) : selectedKb && scope.length && !busy && !disabled ? (
@@ -1034,6 +1060,7 @@ function Composer({
 }
 
 import type { Brief as ResearchReading } from "./service";
+import { afterReceipt, useCurrentMark, type NextMark } from "./pdf-question";
 const ResearchDialog = lazy(() => import("./research-dialog"));
 const PdfWorkspace = lazy(() => import("./pdf-workspace"));
 
@@ -1243,12 +1270,18 @@ export default function Reader({
   const tour = features.data?.reading_scoped_guides
     ? practiceStep(nav.state, kbId, turn)
     : null;
-  const [manual, change] = useState<{
+  const [paperNotice, setPaperNotice] = useState<string>();
+  const [pickedMark, chooseMark] = useState<NextMark>();
+  const [manual, setManual] = useState<{
     turn: string;
     ids: string[];
     order?: string[];
     trial?: boolean;
   } | null>(initial);
+  function change(next: typeof manual) {
+    chooseMark(undefined);
+    setManual(next);
+  }
   const [pendingPick, prepare] = useState<PendingQuestion>();
   const [typed, edit] = useState(
     initial ? trials[initial.collection].question : "",
@@ -1284,12 +1317,24 @@ export default function Reader({
       : (result?.reading.request.version_ids ??
         (turn ? [] : versions.length === 1 ? [versions[0].id] : []));
   const pages = versions.some((v) => scope.includes(v.id) && isPageFile(v));
+  const selectedMark = useCurrentMark(result?.reading, pickedMark);
+  const comparison =
+    selectedMark &&
+    features.data?.reading_pdf_check &&
+    pages &&
+    pickedMark &&
+    pickedMark.from === turn &&
+    scope.length === 1 &&
+    pickedMark.version === scope[0]
+      ? pickedMark
+      : undefined;
   const [place, rememberPage] = useState<import("./pdf-area-data").Place>();
   const pageBlocked =
     pages && (scope.length !== 1 || !features.data?.reading_pdf_areas);
   function jump(
     id: string,
     practice?: ReturnType<NonNullable<typeof tour>["after"]>,
+    view?: ReturnType<typeof afterReceipt>,
   ) {
     prepare(undefined);
     link(null);
@@ -1297,7 +1342,7 @@ export default function Reader({
     change(null);
     setParams(
       id ? { ask: "read", reading: id } : { ask: "read" },
-      practice ? { state: practice } : undefined,
+      practice || view ? { state: practice ?? view } : undefined,
     );
     toggle(false);
     setRecovered("");
@@ -1332,7 +1377,11 @@ export default function Reader({
           ? { ...current, thread: b.thread_id }
           : current,
       );
-      jump(b.id, tour?.after(b.id, b.request.version_ids, b.request.question));
+      jump(
+        b.id,
+        tour?.after(b.id, b.request.version_ids, b.request.question),
+        afterReceipt(b, comparison),
+      );
       setRecovered(restored ? b.id : "");
       void cache.invalidateQueries({ queryKey: recentKey(kbId) });
     },
@@ -1518,6 +1567,7 @@ export default function Reader({
       locked.current ||
       !scope.length ||
       !value.trim() ||
+      paperNotice ||
       (stale && !replying) ||
       blocked ||
       (turn && !result)
@@ -1812,6 +1862,28 @@ export default function Reader({
                 writable={!!features.data?.reading_pdf_areas}
                 prior={place}
                 remember={rememberPage}
+                savingQuestion={busy}
+                onNotice={setPaperNotice}
+                state={nav.state}
+                dismiss={() =>
+                  setParams(params, { replace: true, state: null })
+                }
+                picked={comparison}
+                pick={
+                  busy ||
+                  stale ||
+                  blocked ||
+                  holdForCheck ||
+                  docs.isError ||
+                  trail.isError ||
+                  scope.length !== 1 ||
+                  scope[0] !== result.reading.request.version_ids[0]
+                    ? undefined
+                    : (mark) => {
+                        chooseMark(mark);
+                        input.current?.focus();
+                      }
+                }
               />
             </Suspense>
           ) : result ? (
@@ -2146,6 +2218,13 @@ export default function Reader({
           </div>
         ) : (
           <Composer
+            paperNotice={paperNotice}
+            comparison={
+              comparison && {
+                page: comparison.page,
+                cancel: () => chooseMark(undefined),
+              }
+            }
             pages={pages}
             studyOption={
               allowStudy

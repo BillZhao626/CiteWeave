@@ -1,4 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+  useLayoutEffect,
+} from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookMarked,
@@ -36,6 +44,14 @@ import {
   type Mutation,
 } from "./research-data";
 import type { Brief } from "./service";
+import {
+  priorMark,
+  visitFor,
+  useMarkTopic,
+  useCurrentMark,
+  type NextMark,
+} from "./pdf-question";
+import "./pdf-question.css";
 
 const ResearchDialog = lazy(() => import("./research-dialog"));
 const FigureGallery = lazy(() => import("./pdf-figures"));
@@ -309,29 +325,95 @@ function PageSearch({
   );
 }
 
-export default function PdfWorkspace({
-  reading: b,
-  prior,
-  remember,
-  writable,
-  leads,
-  check = false,
-}: {
+type WorkspaceProps = {
   check?: boolean;
   leads?: boolean;
   prior?: Place;
   remember: (p: Place) => void;
   reading: Brief;
   writable: boolean;
+  state?: unknown;
+  savingQuestion?: boolean;
+  onNotice?: (message?: string) => void;
+  dismiss?: () => void;
+  picked?: NextMark;
+  pick?: (mark: NextMark | undefined) => void;
+};
+
+export default function PdfWorkspace(props: WorkspaceProps) {
+  const { check, writable, reading, state } = props;
+  const visit = useMemo(
+    () => (check && writable ? visitFor(reading, state) : undefined),
+    [check, writable, reading, state],
+  );
+  const topic = useMarkTopic(visit?.topic, true);
+  const previous = useMemo(
+    () =>
+      visit && !topic.isError && topic.data
+        ? priorMark(reading, visit, topic.data)
+        : undefined,
+    [reading, visit, topic.data, topic.isError],
+  );
+
+  // Show only the accepted question and guidance until a fresh authorized
+  // topic read has completed. Its cached marks could have been withdrawn.
+  if (visit && !topic.isFetchedAfterMount && !topic.isError)
+    return (
+      <div className="pv-study pv-reading">
+        <aside className="pv-notebook">
+          <div className="pv-kicker">
+            <Scan size={16} /> 原页研究
+          </div>
+          <h2>{reading.request.question}</h2>
+          <p>{reading.guidance}</p>
+        </aside>
+        <div role="status" className="rd-loading">
+          正在核对上问的原件标记…
+        </div>
+      </div>
+    );
+  return (
+    <Paper
+      {...props}
+      previous={previous}
+      returning={visit?.topic}
+      unavailable={!!visit && !previous}
+    />
+  );
+}
+
+function Paper({
+  reading: b,
+  prior,
+  remember,
+  writable,
+  leads,
+  check = false,
+  pick,
+  picked,
+  previous,
+  savingQuestion,
+  onNotice,
+  returning,
+  unavailable,
+  dismiss,
+}: WorkspaceProps & {
+  previous?: MarkedPage;
+  returning?: string;
+  unavailable: boolean;
 }) {
   const source = b.documents[0].source;
   const cache = useQueryClient();
-  const [start] = useState(() => continuePage(b, prior));
+  const [start] = useState(
+    () => previous?.area.page ?? (returning ? 1 : continuePage(b, prior)),
+  );
   const [page, show] = useState(start);
   const [focus, point] = useState<Focus>();
   const [flow, browse] = useState<PageRun | FigureRun | { gallery: number }>();
   const [returnTo, offerReturn] = useState<FigureRun>();
-  const [held, hold] = useState<MarkedPage>();
+  const [kept, hold] = useState<NextMark | "prior">();
+  const confirmed = useCurrentMark(b, kept === "prior" ? undefined : kept);
+  const held = kept === "prior" ? previous : confirmed;
   useEffect(() => {
     remember({
       kb: b.kb_id,
@@ -353,7 +435,8 @@ export default function PdfWorkspace({
   const [active, draw] = useState(false);
   const [area, setArea] = useState<Area>();
   const [warning, fail] = useState("");
-  const [id, target] = useState("");
+  const [targetId, target] = useState<string>();
+  const id = targetId ?? (previous ? returning! : "");
   const [offset, move] = useState(0);
   const [name, rename] = useState(() =>
     Array.from(
@@ -393,7 +476,21 @@ export default function PdfWorkspace({
   const unsure =
     receipt.isError &&
     (!(receipt.error instanceof ApiError) || receipt.error.status >= 500);
-  const locked = receipt.isPending || unsure;
+  const notice = unsure
+    ? "请先确认选区是否已保存"
+    : receipt.isPending
+      ? "正在保存选区…"
+      : area
+        ? "先保存或清除选区，再发送"
+        : undefined;
+  // Sending a new question replaces this page. Preserve the draft and
+  // the original operation id until the selection has a known outcome.
+  useLayoutEffect(() => {
+    if (!notice || !onNotice) return;
+    onNotice(notice);
+    return () => onNotice();
+  }, [notice, onNotice]);
+  const locked = !!savingQuestion || receipt.isPending || unsure;
   const canRead = check && !locked && !active && !area;
   const view = check ? flow : undefined;
   const gallery = view && "gallery" in view ? view : undefined;
@@ -475,11 +572,32 @@ export default function PdfWorkspace({
     });
   }
   const request = receipt.isSuccess ? receipt.variables.body.change : undefined;
+  const current = useMarkTopic(
+    check && receipt.isSuccess ? receipt.data.topic_id : undefined,
+  );
+  const found =
+    receipt.isSuccess &&
+    current.data &&
+    !current.isError &&
+    request?.kind === "pdf_area"
+      ? referenceFor(b, current.data, request.area)
+      : undefined;
   const latest =
-    check && receipt.isSuccess && request?.kind === "pdf_area"
-      ? referenceFor(b, receipt.data, request.area)
+    receipt.isSuccess &&
+    found &&
+    found.entries[0].id === receipt.variables.body.operation_id
+      ? {
+          from: b.id,
+          version: source.version_id,
+          topic: receipt.data.topic_id,
+          entry: found.entries[0].id,
+          page: found.area.page,
+        }
       : undefined;
   const manual = focus && !("terms" in focus) ? focus : undefined;
+  const marked =
+    previous && page === previous.area.page && !focus && kept !== "prior";
+  const attached = !!latest && picked?.entry === latest.entry;
   const frame = (
     <>
       {held && check && (
@@ -544,6 +662,7 @@ export default function PdfWorkspace({
         <PageFrame
           source={source}
           page={page}
+          pin={marked ? previous.area : undefined}
           pointer={
             manual ? (check ? manual : undefined) : leads ? focus : undefined
           }
@@ -574,7 +693,60 @@ export default function PdfWorkspace({
         </div>
         <h2>{b.request.question}</h2>
         <p>{b.guidance}</p>
-        {start > 1 && page === start && (
+        {previous && (
+          <section className="pv-prior" aria-label="上问选区">
+            <div>
+              <BookMarked size={15} />
+              上问选区 · 第 {previous.area.page} 页
+              <button
+                type="button"
+                aria-label="取消本问对照"
+                disabled={!canRead}
+                onClick={dismiss}
+              >
+                取消
+              </button>
+            </div>
+            <p>{previous.entries[0].material.question}</p>
+            <div>
+              {(!marked || view) && (
+                <button
+                  type="button"
+                  disabled={!canRead}
+                  onClick={() => {
+                    hold(undefined);
+                    point(undefined);
+                    go(previous.area.page);
+                  }}
+                >
+                  回到选区
+                </button>
+              )}
+              {kept !== "prior" && (
+                <button
+                  type="button"
+                  disabled={!canRead}
+                  onClick={() => hold("prior")}
+                >
+                  {held ? "换成上问选区" : "上问留在上方"}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!canRead}
+                onClick={() => open(returning!)}
+              >
+                查看原议题
+              </button>
+            </div>
+          </section>
+        )}
+        {unavailable && (
+          <p className="pv-prior-missing" role="alert">
+            上问选区已移除或无法核对。可以查看原页，请在研究议题中重新确认。
+          </p>
+        )}
+        {!returning && start > 1 && page === start && (
           <small className="pv-kicker">接着上次读到的第 {start} 页</small>
         )}
         {check && !view && returnTo && (
@@ -773,11 +945,14 @@ export default function PdfWorkspace({
           <div className="pv-saved" role="status">
             <span>
               <Check size={16} />
-              {receipt.data.revision_id === receipt.variables.body.operation_id
-                ? "已收录"
-                : "操作已处理，记录又有更新"}
+              {check && !latest
+                ? "标记已移除或无法核对"
+                : receipt.data.revision_id ===
+                    receipt.variables.body.operation_id
+                  ? "已收录"
+                  : "操作已处理，记录又有更新"}
             </span>
-            {latest && latest.entries[0].id !== held?.entries[0].id && (
+            {latest && latest.entry !== held?.entries[0].id && (
               <button
                 className="pv-hold"
                 type="button"
@@ -786,6 +961,20 @@ export default function PdfWorkspace({
               >
                 <Pin size={14} />
                 {held ? "改用这段对照" : "留在上方对照"}
+              </button>
+            )}
+            {latest && pick && (
+              <button
+                className="pv-next"
+                type="button"
+                aria-pressed={attached}
+                disabled={!canRead}
+                onClick={() => pick(attached ? undefined : latest)}
+              >
+                <BookMarked size={14} />
+                {attached
+                  ? "下问将对照第 " + latest.page + " 页"
+                  : "接着这处问"}
               </button>
             )}
             <button onClick={() => open(receipt.data.topic_id)}>

@@ -86,8 +86,12 @@ it("requires intent to write and demands the original sheet before replay", asyn
   ).toContain("xy-one");
   fireEvent.click(button("预览核算记录"));
   expect(x.update).not.toHaveBeenCalled();
-  fireEvent.click(button("放入判断草稿"));
+  fireEvent.click(await screen.findByRole("button", { name: "放入判断草稿" }));
   const value = x.update.mock.calls[0][0] as string;
+  expect(recordLine(value.split("\n")[1])?.position).toEqual({
+    group: 1,
+    band: 1,
+  });
   expect(value.split("\n")[0]).toEqual("另有一个条件");
   expect(recordLine(value.split("\n")[1])?.spec.by).toEqual(5);
   expect(value).not.toMatch(
@@ -104,6 +108,26 @@ it("requires intent to write and demands the original sheet before replay", asyn
   expect(screen.queryByRole("table")).toBeNull();
   supply(original);
   await screen.findByText(/本次重算与记录一致/);
+  expect(screen.getByRole("table", { name: "原始样本" }).textContent).toContain(
+    "xy-one",
+  );
+  expect(
+    screen.getByRole("table", { name: "原始样本" }).textContent,
+  ).not.toContain("xy-two");
+  fireEvent.click(button("分组表"));
+  expect(screen.queryByText("本次重算与记录一致")).toBeNull();
+  fireEvent.click(button("> 0.1"));
+  fireEvent.click(button("第 3 行"));
+  expect(
+    screen.getByRole("region", { name: "原行全部字段" }).textContent,
+  ).toContain("xy-two");
+  expect(screen.queryByText("本次重算与记录一致")).toBeNull();
+  fireEvent.click(button("回到记录范围"));
+  expect(screen.getByRole("table", { name: "原始样本" }).textContent).toContain(
+    "xy-one",
+  );
+  expect(screen.queryByRole("region", { name: "原行全部字段" })).toBeNull();
+  expect(screen.getByText("本次重算与记录一致")).toBeTruthy();
   fireEvent.click(button("用这张表另算"));
   expect(screen.queryByRole("table", { name: "逐行比较汇总" })).toBeNull();
   fireEvent.click(button("关闭逐行核对"));
@@ -122,4 +146,35 @@ it("clears stale results on changes and does not truncate or replace a long note
     expect(screen.getByRole("alert").textContent).toContain("依次增大"),
   );
   expect(x.update).not.toHaveBeenCalled();
+});
+
+it("cancels an interval preview when the reader returns to all rows", async () => {
+  const x = enter("", false);
+  await form();
+  fireEvent.click(button("≤ 0.1"));
+  fireEvent.click(button("预览核算记录"));
+  await screen.findByRole("button", { name: "放入判断草稿" });
+  fireEvent.click(button("分组表"));
+  expect(screen.queryByText("放入判断草稿")).toBeNull();
+  fireEvent.click(button("预览核算记录"));
+  fireEvent.click(button("放入判断草稿"));
+  const line = x.update.mock.calls[0][0] as string;
+  expect(line.startsWith("逐行核对〔1〕 2 对")).toBe(true);
+  expect(recordLine(line)?.position).toBeUndefined();
+});
+it("never displays a different group as a successful replay", async () => {
+  const x = enter("", false);
+  await form();
+  fireEvent.click(button("≤ 0.1"));
+  fireEvent.click(button("预览核算记录"));
+  fireEvent.click(await screen.findByRole("button", { name: "放入判断草稿" }));
+  const line = x.update.mock.calls[0][0] as string;
+  x.unmount();
+  enter(line.replace("档序1", "档序2"), true);
+  fireEvent.click(button("选原表复算"));
+  await screen.findByText("选择当时用的 CSV");
+  supply(original);
+  await screen.findByText(/重算与记录不符/);
+  expect(screen.queryByText("本次重算与记录一致")).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
 });

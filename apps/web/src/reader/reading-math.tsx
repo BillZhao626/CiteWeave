@@ -14,7 +14,7 @@ import {
   type Check as Result,
 } from "./reading-arithmetic";
 import type { MarkedPage } from "./pdf-strips";
-import { recordLine, type RecordLine } from "./paired-note";
+import { heading, recordLine, type RecordLine } from "./paired-note";
 import "./reading-math.css";
 
 const PairedPanel = lazy(() => import("./paired-panel"));
@@ -187,12 +187,14 @@ export default function ReadingMath({
           );
         return (
           <section key={i} className="rm-math-record">
-            <strong>
-              原表核算 · {check.spec.group ? "所有组汇总" : "全表汇总"}
-            </strong>
+            <strong>原表核算 · {heading(check)}</strong>
             <span>{check.summary}</span>
+            {check.context && <small>全表 · {check.context}</small>}
             <small>{check.how}</small>
-            <small>保存时的读数，需选原表复算。</small>
+            <small>
+              {check.position?.group ? "按组在原表中首次出现的顺序编号。" : ""}
+              保存时的读数，需选原表复算。
+            </small>
             <details>
               <summary>查看保存的内容</summary>
               <code>{line}</code>

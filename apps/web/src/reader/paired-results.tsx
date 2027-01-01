@@ -14,14 +14,60 @@ import {
   type Section,
 } from "./paired-readings";
 
+import { isPart, type Position, type Selection } from "./paired-position";
+
+function ScopeStats({
+  selection,
+  result,
+}: {
+  selection: Selection;
+  result: Comparison;
+}) {
+  if (!isPart(selection.position)) return null;
+  const item = (title: string, section: Section) => {
+    const { items, sums, higher, equal, lower } = section;
+    return (
+      <div>
+        <span>
+          {title} · {items.length.toLocaleString("en-US")} 对
+        </span>
+        {sums ? (
+          <strong>
+            A−B = {sums.a > sums.b ? "+" : ""}
+            {(sums.a - sums.b).toLocaleString("en-US")}
+            <small>
+              A {sums.a.toLocaleString("en-US")} · B{" "}
+              {sums.b.toLocaleString("en-US")}
+            </small>
+          </strong>
+        ) : (
+          <strong>
+            A 较大 {higher}
+            <small>
+              相同 {equal} · B 较大 {lower}
+            </small>
+          </strong>
+        )}
+      </div>
+    );
+  };
+  return (
+    <section className="lc-scope" aria-label="选中范围与整体">
+      {item(selection.position.band ? "本段" : "本组", selection.section)}
+      {selection.parent && item("本组", selection.parent)}
+      {item("全表", result.all)}
+    </section>
+  );
+}
+
 type Data = { sheet: LocalSheet; result: Comparison };
 function RowDetail({
   sheet,
   result,
-  section,
-  label,
+  selection,
   back,
-}: Data & { section: Section; label: string; back: () => void }) {
+}: Data & { selection: Selection; back: () => void }) {
+  const { section, label } = selection;
   const [filter, setFilter] = useState<Direction>();
   const [page, turn] = useState(0);
   const [line, show] = useState<number>();
@@ -45,6 +91,7 @@ function RowDetail({
         </button>
         <strong>{label}</strong>
       </div>
+      <ScopeStats result={result} selection={selection} />
       <div className="lc-filters">
         {filters.map(([name, txt, n]) => (
           <button
@@ -63,7 +110,8 @@ function RowDetail({
         ))}
       </div>
       <p className="lc-hint">
-        先看绝对差较大的样本。分档列显示文件原值，行号含第一行表头。
+        {filter ? "仅筛选明细，汇总范围不变。" : "先看绝对差较大的样本。"}
+        行号含第一行表头。
       </p>
       <div className="lc-table">
         <table aria-label="原始样本">
@@ -71,8 +119,8 @@ function RowDetail({
             <tr>
               <th>原行</th>
               {!!group && <th>组别</th>}
-              <th>编号</th>
-              {!!by && <th>条件原值</th>}
+              <th>{result.spec.useKey ? "编号（分档）" : "编号"}</th>
+              {!!by && by !== key && <th>条件原值</th>}
               <th>A</th>
               <th>B</th>
               <th>A−B</th>
@@ -96,7 +144,7 @@ function RowDetail({
                     </th>
                     {!!group && <td>{r[group - 1]}</td>}
                     <td>{r[key - 1]}</td>
-                    {!!by && <td>{r[by - 1]}</td>}
+                    {!!by && by !== key && <td>{r[by - 1]}</td>}
                     <td>{r[a - 1]}</td>
                     <td>{r[b - 1]}</td>
                     <td>{exact(delta)}</td>
@@ -178,27 +226,41 @@ function Description({ sheet, result }: Data) {
   );
 }
 
-export function Results({ sheet, result }: Data) {
+export function Results({
+  sheet,
+  result,
+  selected,
+  select,
+  restore,
+}: Data & {
+  restore?: { label: string; position?: Position };
+  selected?: Selection;
+  select: (position?: Position) => void;
+}) {
   const { groups, all, spec } = result;
-  const [together, pool] = useState(false);
-  const [selected, select] = useState<{ section: Section; label: string }>();
+  const [together, pool] = useState(
+    !!selected?.position.band && !selected.position.group && !!spec.group,
+  );
   const top = useRef<HTMLDivElement>(null);
-  function jump(to?: typeof selected) {
+  function jump(to?: Position) {
     select(to);
     if (top.current) top.current.scrollTop = 0;
   }
   const bins = groups[0].bands.length;
-  const row = (label: string, section: Section, total = false, scope = "") => {
+  const row = (
+    label: string,
+    section: Section,
+    position: Position,
+    total = false,
+  ) => {
     const { sums, higher, equal, lower, items } = section;
     return (
-      <tr key={label} data-total={total}>
+      <tr key={position.band} data-total={total}>
         <th>
           {items.length ? (
             <button
               type="button"
-              onClick={() =>
-                jump({ section, label: scope ? scope + " · " + label : label })
-              }
+              onClick={() => jump(position)}
               title="查看对应的原表记录"
             >
               {label}
@@ -227,20 +289,33 @@ export function Results({ sheet, result }: Data) {
   return (
     <div className="lc-results" ref={top} aria-label="核算结果">
       <Description sheet={sheet} result={result} />
+      {restore && (
+        <div className="lc-restore" role="status">
+          <span>正在查看其他范围。记录的是{restore.label}。</span>
+          <button
+            type="button"
+            onClick={() => {
+              const pos = restore.position;
+              pool(!!pos?.band && !pos.group && !!spec.group);
+              jump(isPart(pos) ? pos : undefined);
+            }}
+          >
+            回到记录范围
+          </button>
+        </div>
+      )}
       {selected ? (
         <RowDetail
+          key={selected.position.group + "/" + selected.position.band}
           sheet={sheet}
           result={result}
-          {...selected}
+          selection={selected}
           back={() => jump()}
         />
       ) : (
         <>
           <div className="lc-topline">
-            <button
-              type="button"
-              onClick={() => jump({ section: all, label: "全部记录" })}
-            >
+            <button type="button" onClick={() => jump({ group: 0, band: 0 })}>
               全部 {all.items.length.toLocaleString("en-US")} 对{" "}
               <ChevronRight size={14} />
             </button>
@@ -279,7 +354,7 @@ export function Results({ sheet, result }: Data) {
             </span>
           </div>
           <p className="lc-hint">
-            点首列追到原行。
+            点首列看明细，选中后可单独记录。
             {together
               ? "正在合看 " + groups.length + " 组，合并前请核对条件。"
               : bins > 0
@@ -307,21 +382,27 @@ export function Results({ sheet, result }: Data) {
               {(together
                 ? [{ name: "", total: all, bands: result.pooled }]
                 : groups
-              ).map((g) => (
+              ).map((g, i) => (
                 <tbody key={g.name}>
                   {bins > 0 && g.name && (
                     <tr className="lc-section">
                       <th colSpan={spec.counts ? 8 : 5}>
-                        {sheet.columns[spec.group - 1]} · {g.name}
+                        第 {i + 1} 组 · {sheet.columns[spec.group - 1]} ·{" "}
+                        {g.name}
                       </th>
                     </tr>
                   )}
-                  {g.bands.map((band) => row(band.label, band, false, g.name))}
+                  {g.bands.map((band, j) =>
+                    row(band.label, band, {
+                      group: g.name ? i + 1 : 0,
+                      band: j + 1,
+                    }),
+                  )}
                   {row(
                     bins ? (together ? "全表" : "小计") : g.name || "全部",
                     g.total,
+                    { group: g.name ? i + 1 : 0, band: 0 },
                     !!bins,
-                    bins ? g.name : "",
                   )}
                 </tbody>
               ))}

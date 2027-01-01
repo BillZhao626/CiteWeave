@@ -499,3 +499,52 @@
     gap: 5px;
   }
 }
+
+.lc-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.lc-scope > div {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--cw-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lc-scope > div:first-child {
+  background: var(--cw-tint);
+  color: var(--cw-text);
+  box-shadow: inset 3px 0 var(--cw-iris);
+}
+.lc-scope strong,
+.lc-scope small {
+  display: block;
+}
+.lc-scope strong {
+  margin-top: 4px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.lc-scope small {
+  font-weight: 400;
+}
+
+.lc-restore {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--cw-tint);
+}
+.lc-restore button {
+  flex-shrink: 0;
+}

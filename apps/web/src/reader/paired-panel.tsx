@@ -19,7 +19,13 @@ import {
   type Comparison,
   type PairSpec,
 } from "./paired-readings";
-import { makeLine, type RecordLine } from "./paired-note";
+import { heading, makeLine, type RecordLine } from "./paired-note";
+import {
+  isPart,
+  locate,
+  type Position,
+  type Selection,
+} from "./paired-position";
 import { Results, Sample } from "./paired-results";
 import "./paired-panel.css";
 
@@ -49,12 +55,16 @@ function Controls({
       <select
         aria-label={label}
         value={spec[field]}
-        onChange={(e) => edit({ ...spec, [field]: Number(e.target.value) })}
+        onChange={(e) => {
+          const next = { ...spec, [field]: Number(e.target.value) };
+          edit({ ...next, useKey: !!next.by && next.key === next.by });
+        }}
       >
         <option value={0}>{none}</option>
         {sheet.columns.map((s, i) => (
           <option key={s} value={i + 1}>
             {i + 1} · {s}
+            {field === "by" && i + 1 === spec.key ? "（按编号数值）" : ""}
           </option>
         ))}
       </select>
@@ -84,6 +94,9 @@ function Controls({
       {column("按数值分档", "by", "不分档")}
       {!!spec.by && (
         <>
+          {spec.useKey && (
+            <small>按编号的数值划分。编号本身仍按原文本区分。</small>
+          )}
           {toggle("absolute", "取绝对值")}
           {toggle("percent", "比例转为百分数（0.01 → 1%）")}
           <label>
@@ -118,7 +131,12 @@ export default function PairedPanel({
   const [error, report] = useState("");
   const [busy, setBusy] = useState(false);
   const [replay, setReplay] = useState(!!saved);
-  const [preview, setPreview] = useState(false);
+  const [selected, setSelected] = useState<Selection>();
+  const [draft, setDraft] = useState<{
+    result: Comparison;
+    target?: Selection;
+    line: string;
+  }>();
 
   useLayoutEffect(() => {
     const el = panel.current!;
@@ -127,21 +145,54 @@ export default function PairedPanel({
   }, []);
 
   const check = saved && replay ? saved : undefined;
+  const part = isPart(selected?.position);
+  const current = selected?.position;
+  const sameScope =
+    (check?.position?.group ?? 0) === (current?.group ?? 0) &&
+    (check?.position?.band ?? 0) === (current?.band ?? 0);
+  const preview =
+    draft && draft.result === active?.result && draft.target === selected
+      ? draft.line
+      : undefined;
+  const line = preview ?? (part ? undefined : active?.line);
   const combined =
-    text + (text && !text.endsWith("\n") ? "\n" : "") + (active?.line ?? "");
-  const repeated = !!active && text.split("\n").includes(active.line);
+    text + (text && !text.endsWith("\n") ? "\n" : "") + (line ?? "");
+  const repeated = !!line && text.split("\n").includes(line);
+  function selectPart(position?: Position) {
+    setDraft(undefined);
+    report("");
+    setSelected(
+      position && active ? locate(active.result, position) : undefined,
+    );
+  }
+  async function prepare() {
+    if (!active || !file || check || waiting) return;
+    setBusy(true);
+    try {
+      const record = part
+        ? await makeLine(file.sheet, active.result, selected?.position)
+        : active.line;
+      setDraft({ result: active.result, target: selected, line: record });
+    } catch {
+      report("无法生成核算记录，请重新核对。");
+    } finally {
+      setBusy(false);
+    }
+  }
   function edit(s: PairSpec) {
     change(s);
     report("");
     show(undefined);
-    setPreview(false);
+    setSelected(undefined);
+    setDraft(undefined);
   }
   async function job(task: () => Promise<void>) {
     if (busy || disabled) return;
     setBusy(true);
     report("");
     show(undefined);
-    setPreview(false);
+    setSelected(undefined);
+    setDraft(undefined);
     try {
       await task();
     } catch (e) {
@@ -156,11 +207,13 @@ export default function PairedPanel({
   }
   async function run(sheet: LocalSheet) {
     const result = compare(sheet, spec);
-    const line = await makeLine(sheet, result);
+    const line = await makeLine(sheet, result, check?.position);
     if (check && check.line !== line)
       throw new InvalidSheet(
         "原表指纹相同，但重算与记录不符。请检查笔记或算法版本。",
       );
+    if (check?.position && isPart(check.position))
+      setSelected(locate(result, check.position));
     show({ result, line });
   }
   function choose(f: File) {
@@ -225,7 +278,10 @@ export default function PairedPanel({
           <h3>{check ? "选择当时用的 CSV" : "用原始记录复核这项判断"}</h3>
           {check ? (
             <>
-              <p>{check.summary}</p>
+              <p>
+                <strong>{heading(check)}</strong> · {check.summary}
+              </p>
+              {check.context && <small>全表 · {check.context}</small>}
               <p>{check.how}</p>
               <code>SHA-256 {check.digest}</code>
               <p>
@@ -269,7 +325,7 @@ export default function PairedPanel({
                 {file.sheet.columns.length} 列 ·{" "}
                 {file.sheet.digest.slice(0, 10)}
               </small>
-              {check && active && (
+              {check && active && sameScope && (
                 <span className="lc-ok" role="status">
                   <Check size={15} />
                   本次重算与记录一致
@@ -301,7 +357,17 @@ export default function PairedPanel({
               )}
             </aside>
             {active ? (
-              <Results sheet={file.sheet} result={active.result} />
+              <Results
+                sheet={file.sheet}
+                result={active.result}
+                selected={selected}
+                select={selectPart}
+                restore={
+                  check && !sameScope
+                    ? { label: heading(check), position: check.position }
+                    : undefined
+                }
+              />
             ) : (
               <Sample sheet={file.sheet} />
             )}
@@ -309,8 +375,20 @@ export default function PairedPanel({
           {active && !check && (
             <footer>
               <div>
-                <strong>只记录全表汇总和核算方法。</strong>{" "}
-                原始行、列名和文件名不会放进笔记。请自行判断条件是否可比。
+                {part ? (
+                  <>
+                    <strong>
+                      记录当前{selected?.position.band ? "区间" : "组"}
+                      和全表汇总。
+                    </strong>{" "}
+                    筛选方向和翻页不影响记录。不写入组名和原始行。
+                  </>
+                ) : (
+                  <>
+                    <strong>只记录全表汇总和核算方法。</strong>{" "}
+                    原始行、列名和文件名不会放进笔记。请自行判断条件是否可比。
+                  </>
+                )}
                 {repeated && <p role="status">这条记录已在判断中。</p>}
                 {combined.length > 1800 && (
                   <p role="alert">追加会超过 1,800 字，请先精简个人判断。</p>
@@ -320,7 +398,14 @@ export default function PairedPanel({
                     <p>
                       以下汇总、选法和指纹将放入草稿。另点「保存判断」才会写入工作区。
                     </p>
-                    <code>{active.line}</code>
+                    <code>{preview}</code>
+                    <button
+                      type="button"
+                      disabled={waiting}
+                      onClick={() => setDraft(undefined)}
+                    >
+                      取消预览
+                    </button>
                   </>
                 )}
               </div>
@@ -328,7 +413,7 @@ export default function PairedPanel({
                 <button
                   type="button"
                   disabled={waiting || repeated || combined.length > 1800}
-                  onClick={() => setPreview(true)}
+                  onClick={() => void prepare()}
                 >
                   预览核算记录
                 </button>

@@ -7,6 +7,8 @@ export type PairSpec = {
   b: number;
   group: number;
   by: number;
+  // Explicit numeric axis. The same value remains an opaque text ID for uniqueness.
+  useKey?: boolean;
   absolute: boolean;
   percent: boolean;
   limits: string;
@@ -122,26 +124,31 @@ function identity(text: string, name: string, where: string) {
   return text.normalize("NFC");
 }
 
-export function compare(sheet: LocalSheet, spec: PairSpec): Comparison {
-  const { key, a, b, group, by, counts } = spec;
-  if (!key || !a || !b) fail("请选择样本编号、A 和 B 两列。");
-  const roles = [key, a, b, group, by].filter((n) => n !== 0);
-  if (
-    roles.some(
-      (n) => !Number.isSafeInteger(n) || n < 1 || n > sheet.columns.length,
-    ) ||
-    new Set(roles).size !== roles.length
-  )
-    fail("不同用途请选不同的列。");
-  const limits = boundaries(spec);
-  const cuts = limits.map((x) => exact(x) + (spec.percent ? "%" : ""));
-  const labels = cuts.length
+export function bandNames(values: string[], percent: boolean) {
+  const cuts = values.map((x) => x + (percent ? "%" : ""));
+  return cuts.length
     ? [
         "≤ " + cuts[0],
         ...cuts.slice(1).map((v, i) => "(" + cuts[i] + ", " + v + "]"),
         "> " + cuts.at(-1),
       ]
     : [];
+}
+
+export function compare(sheet: LocalSheet, spec: PairSpec): Comparison {
+  const { key, a, b, group, by, counts } = spec;
+  if (!key || !a || !b) fail("请选择样本编号、A 和 B 两列。");
+  if (spec.useKey && by !== key) fail("按编号分档时，编号列必须与分档列相同。");
+  const roles = [key, a, b, group, spec.useKey ? 0 : by].filter((n) => n !== 0);
+  if (
+    roles.some(
+      (n) => !Number.isSafeInteger(n) || n < 1 || n > sheet.columns.length,
+    ) ||
+    new Set(roles).size !== roles.length
+  )
+    fail("除编号可兼作分档列外，请为不同用途选择不同的列。");
+  const limits = boundaries(spec);
+  const labels = bandNames(limits.map(exact), spec.percent);
   const all = section("全部记录", counts);
   const pooled = labels.map((label) => section(label, counts));
   const groups = new Map<string, Slice>();

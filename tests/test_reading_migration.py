@@ -183,3 +183,39 @@ def test_personal_decision_blocks_downgrade_even_after_the_source_ledger_is_comp
             require_owned_database(db)
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0031"
             assert db.scalar(text("SELECT id FROM cw1_research_pairs")) == pair
+
+
+def test_page_labels_do_not_rewrite_history_and_cannot_be_discarded():
+    cfg = config()
+    with owned_database():
+        command.upgrade(cfg, "0031")
+        key = uuid4()
+        query = text("SELECT payload,digest FROM cw1_research_revisions WHERE id=:key")
+        with engine().begin() as db:
+            require_owned_database(db)
+            db.execute(
+                text("""INSERT INTO cw1_research_revisions
+                (id,topic_id,workspace_id,fingerprint,payload,digest,created_at)
+                VALUES (:id,:id,:ws,:sha,'{}',:sha,now())"""),
+                dict(id=key, ws=uuid4(), sha="2" * 64),
+            )
+            old = db.execute(query, dict(key=key)).one()
+        command.upgrade(cfg, "0032")
+        command.downgrade(cfg, "0031")
+        command.upgrade(cfg, "0032")
+        with engine().begin() as db:
+            require_owned_database(db)
+            assert db.execute(query, dict(key=key)).one() == old
+            assert db.scalar(text("SELECT page_navigation FROM cw1_research_revisions")) is None
+            db.execute(
+                text("""INSERT INTO cw1_research_revisions
+                (id,topic_id,workspace_id,fingerprint,payload,digest,created_at,page_navigation)
+                VALUES (:id,:id,:ws,:sha,'{}',:sha,now(),'{}')"""),
+                dict(id=uuid4(), ws=uuid4(), sha="3" * 64),
+            )
+        with pytest.raises(RuntimeError, match="page_navigation_present"):
+            command.downgrade(cfg, "0031")
+        with engine().connect() as db:
+            require_owned_database(db)
+            assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0032"
+            assert db.scalar(text("SELECT count(page_navigation) FROM cw1_research_revisions")) == 1

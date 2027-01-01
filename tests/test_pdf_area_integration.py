@@ -240,15 +240,40 @@ def test_page_study_survives_a_real_revision_and_feature_rollback(workspace, mon
             topic, json={**edit, "operation_id": str(uuid4()), "expected": included["revision_id"]}
         ).json()
         assert not accepted["changed"] and c.get(topic).json() == accepted
+        # Keep the primary note independent from this explicit navigation choice.
+        ids = [e["id"] for e in included["entries"]]
+        remember = dict(
+            expected=accepted["revision_id"],
+            operation_id=str(uuid4()),
+            change=dict(kind="page_comparison", pin_ids=ids),
+        )
+
+        def attempt(keys):
+            return c.put(topic, json={**remember, "change": dict(kind="page_comparison", pin_ids=keys)})
+
+        assert attempt(ids[:1]).status_code == 422
+        assert attempt([ids[0], ids[0]]).status_code == 422
+        assert attempt([ids[0], str(uuid4())]).status_code == 409
+        assert c.get(topic).json() == accepted
+        kept = c.put(topic, json=remember).json()
+        assert c.put(topic, json=remember).json() == c.get(topic).json() == kept
+        assert kept["page_navigation"]["comparison"] == ids
+        assert not kept["changed"] and kept["note"] == accepted["note"]
+        assert c.put(topic, json={**remember, "operation_id": str(uuid4())}).status_code == 409
+        assert attempt([]).status_code == 409
         drop = dict(
             operation_id=str(uuid4()),
-            expected=accepted["revision_id"],
+            expected=kept["revision_id"],
             change=dict(kind="remove", pin_id=accepted["entries"][1]["id"]),
         )
         removed = c.put(topic, json=drop).json()
         assert removed["changed"] and removed["entries"] == updated["entries"]
         assert c.get(topic).json() == removed
         assert c.put(topic, json=add).json() == removed
+        assert c.put(topic, json=remember).json() == removed
+        assert removed["page_navigation"]["interrupted"]
+        assert not removed["page_navigation"]["comparison"]
+        assert removed["note"] == accepted["note"]
         monkeypatch.setattr(cfg, flag, False)
         assert c.get(topic).json() == removed
 

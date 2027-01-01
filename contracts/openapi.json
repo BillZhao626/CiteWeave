@@ -13728,6 +13728,28 @@
         ],
         "title": "PageHits"
       },
+      "PageLabel": {
+        "properties": {
+          "pin_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Pin Id"
+          },
+          "number": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Number"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pin_id",
+          "number"
+        ],
+        "title": "PageLabel"
+      },
       "PageLead": {
         "properties": {
           "page": {
@@ -13839,6 +13861,48 @@
         ],
         "title": "PageLines",
         "description": "Distinct line centers, not occurrences, ranges or verified statements."
+      },
+      "PageNavigation": {
+        "properties": {
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/PageLabel"
+            },
+            "type": "array",
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Labels"
+          },
+          "issued": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Issued"
+          },
+          "comparison": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Comparison"
+          },
+          "interrupted": {
+            "type": "boolean",
+            "title": "Interrupted"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "labels",
+          "issued",
+          "comparison",
+          "interrupted"
+        ],
+        "title": "PageNavigation",
+        "description": "Label physical regions, but pin a comparison to the exact questions selected."
       },
       "PageQuery": {
         "properties": {
@@ -18379,6 +18443,16 @@
             ],
             "title": "Figure Notes"
           },
+          "page_navigation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageNavigation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/Collected"
@@ -19956,6 +20030,32 @@
           "kind"
         ],
         "title": "SetMarker"
+      },
+      "SetPageComparison": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "page_comparison",
+            "title": "Kind"
+          },
+          "pin_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Pin Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "pin_ids"
+        ],
+        "title": "SetPageComparison",
+        "description": "A reader's shortcut. Empty explicitly clears the selection."
       },
       "SetRole": {
         "properties": {
@@ -22649,6 +22749,9 @@
                 "$ref": "#/components/schemas/SetMarker"
               },
               {
+                "$ref": "#/components/schemas/SetPageComparison"
+              },
+              {
                 "$ref": "#/components/schemas/RemoveEvidence"
               },
               {
@@ -22667,6 +22770,7 @@
                 "excerpt": "#/components/schemas/AddExcerpt",
                 "finding": "#/components/schemas/SetFinding",
                 "note": "#/components/schemas/Judgment",
+                "page_comparison": "#/components/schemas/SetPageComparison",
                 "pdf_area": "#/components/schemas/AddArea",
                 "pin": "#/components/schemas/AddEvidence",
                 "remove": "#/components/schemas/RemoveEvidence",

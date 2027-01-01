@@ -275,6 +275,7 @@ class ResearchRevisionRow(Base):
     workspace_id: Mapped[UUID] = mapped_column()
     fingerprint: Mapped[str] = mapped_column(String(64))
     payload: Mapped[dict] = mapped_column(JSONB)
+    page_navigation: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     digest: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

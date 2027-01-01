@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Trash2,
   PanelsTopLeft,
+  Pin,
 } from "lucide-react";
 import { PdfPage } from "../pdf-page";
 import { openPdf } from "../pdf-original";
@@ -23,7 +24,7 @@ import {
 import type { Topic, Change } from "./research-data";
 import "./pdf-frame.css";
 
-import { fileUrl, selections } from "./pdf-strips";
+import { fileUrl, selections, retiredLabels } from "./pdf-strips";
 import { ComparePages, startComparison, type Display } from "./pdf-compare";
 
 function Mark({ box }: { box: Bounds }) {
@@ -188,6 +189,21 @@ function ReturnTo({ source, pin }: { source: Source; pin: Area }) {
   return <PageFrame source={source} pin={pin} page={page} go={go} />;
 }
 
+function RegionLocation({ area }: { area: Area }) {
+  return (
+    <span className="pc-location" aria-hidden="true">
+      <span
+        style={{
+          left: area.left / 100 + "%",
+          top: area.top / 100 + "%",
+          width: (area.right - area.left) / 100 + "%",
+          height: (area.bottom - area.top) / 100 + "%",
+        }}
+      />
+    </span>
+  );
+}
+
 export function PageStudy({
   topic,
   mutate,
@@ -200,7 +216,10 @@ export function PageStudy({
   children: React.ReactNode;
 }) {
   const [pos, show] = useState(topic.marker.pin_id);
-  const marks = useMemo(() => selections(topic.entries), [topic.entries]);
+  const marks = useMemo(
+    () => selections(topic.entries, topic.page_navigation),
+    [topic.entries, topic.page_navigation],
+  );
   const shared =
     // Two questions can refer to the same rectangle. It is still a
     // separate navigation even when the comparison paints one strip.
@@ -225,11 +244,35 @@ export function PageStudy({
     topic.entries.find((e) => e.id === topic.marker.pin_id)!;
   const g = entry.material.groups[0];
   const here = topic.marker.pin_id === entry.id;
+  const guide = topic.page_navigation;
+  const gaps = retiredLabels(guide);
+  const first = topic.entries[0];
+  const common =
+    topic.entries.length > 1 &&
+    !!shared &&
+    topic.entries.every(
+      (e) =>
+        e.material.reading_id === first.material.reading_id &&
+        e.material.question === first.material.question,
+    );
+  const saved = marks.filter((m) =>
+    m.entries.some((e) => guide?.comparison.includes(e.id)),
+  );
+  const ids = saved.map((m) => m.entries[0].id);
+  const keep = (pin_ids: string[]) =>
+    mutate({ kind: "page_comparison", pin_ids });
+  const resume = () => change({ mode: "compare", ids });
+
   return (
     <div className="pv-study">
       <aside className="pv-notebook">
         <div className="pv-kicker">
           <Bookmark size={15} /> 已收录的原页 <span>{topic.pins} / 24</span>
+          {gaps && (
+            <small className="pc-gaps" title="旧编号保留，不代表当前可用的原文">
+              {gaps}
+            </small>
+          )}
         </div>
         {single && topic.entries.length > 1 && (
           <button
@@ -240,7 +283,37 @@ export function PageStudy({
             <PanelsTopLeft size={16} /> 对照标记
           </button>
         )}
-        <nav aria-label="按问题回看标记">
+        {guide?.interrupted && (
+          <div className="pc-lost" role="status">
+            固定对照中的标记已移除。请重新选择要复查的原文。
+            <button
+              type="button"
+              className="rq-link"
+              disabled={locked}
+              onClick={() => keep([])}
+            >
+              知道了
+            </button>
+          </div>
+        )}
+        {single && ids.length > 1 && (
+          <button type="button" className="pc-open pc-resume" onClick={resume}>
+            <Pin size={14} /> 复查 {saved.map((m) => m.badge).join(" · ")}
+          </button>
+        )}
+        {common && (
+          <div className="pc-shared">
+            <strong>{first.material.question}</strong>
+            <small>
+              {g.source.filename} · v{g.source.sequence}
+              {updateLabel(entry.updates)}
+            </small>
+          </div>
+        )}
+        <nav
+          aria-label="按问题回看标记"
+          className={common ? "pc-locations" : undefined}
+        >
           {topic.entries.map(({ id, material: m, updates }) => {
             const group = m.groups[0];
             const mark = marks.find((x) => x.entries.some((e) => e.id === id))!;
@@ -254,18 +327,27 @@ export function PageStudy({
                 }
                 onClick={() => open(id)}
               >
-                {topic.entries.length > 1 && (
+                {(topic.entries.length > 1 || (guide?.issued ?? 0) > 1) && (
                   <i className="pc-letter">{mark.badge}</i>
                 )}
-                <span>{m.question}</span>
+                {common ? (
+                  <RegionLocation area={mark.area} />
+                ) : (
+                  <span>{m.question}</span>
+                )}
                 <small>
                   {topic.marker.pin_id === id && (
                     <BookmarkCheck aria-label="从这里继续" size={13} />
                   )}
-                  <b>第 {group.area!.page} 页</b> · {group.source.filename} · v
-                  {group.source.sequence}
+                  <b>第 {group.area!.page} 页</b>
+                  {!common && (
+                    <>
+                      {" "}
+                      · {group.source.filename} · v{group.source.sequence}
+                      {updateLabel(updates)}
+                    </>
+                  )}
                   {mark.entries.length > 1 && " · 共用选区"}
-                  {updateLabel(updates)}
                 </small>
               </button>
             );
@@ -318,6 +400,9 @@ export function PageStudy({
             marks={marks}
             revision={topic.revision_id}
             view={view}
+            locked={locked}
+            saved={ids}
+            save={guide ? keep : undefined}
             change={change}
             open={open}
           />

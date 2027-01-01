@@ -239,6 +239,37 @@ class ClearNote(Fixed):
     kind: Literal["clear_note"]
 
 
+class SetPageComparison(Fixed):
+    """A reader's shortcut. Empty explicitly clears the selection."""
+
+    kind: Literal["page_comparison"]
+    pin_ids: tuple[UUID, ...] = Field(max_length=4)
+
+    @field_validator("pin_ids")
+    @classmethod
+    def distinct(cls, ids: tuple[UUID, ...]) -> tuple[UUID, ...]:
+        if len(ids) == 1 or len(set(ids)) != len(ids):
+            raise ValueError("invalid_page_comparison")
+        return ids
+
+
+PageNumber = Annotated[int, Field(ge=1, le=2147483647, strict=True)]
+
+
+class PageLabel(Fixed):
+    pin_id: UUID
+    number: PageNumber
+
+
+class PageNavigation(Fixed):
+    """Label physical regions, but pin a comparison to the exact questions selected."""
+
+    labels: tuple[PageLabel, ...] = Field(min_length=1, max_length=MAX_PINS)
+    issued: PageNumber
+    comparison: tuple[UUID, ...] = Field(max_length=4)
+    interrupted: bool = Field(strict=True)
+
+
 class UpdateTopic(Fixed):
     operation_id: UUID
     expected: UUID | None = None
@@ -251,6 +282,7 @@ class UpdateTopic(Fixed):
         | AddEvidence
         | Judgment
         | SetMarker
+        | SetPageComparison
         | RemoveEvidence
         | ClearNote
         | SetRole
@@ -537,6 +569,7 @@ class ResearchBrief(Fixed):
 
 
 class ResearchTopic(TopicHeading):
+    page_navigation: PageNavigation | None = Field(default=None, exclude_if=lambda v: v is None)
     entries: tuple[Collected, ...]
     note: PersonalNote | None
     marker: Cursor

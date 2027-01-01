@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openPdf } from "../pdf-original";
 import { startComparison } from "./pdf-compare";
-import { edges, selections } from "./pdf-strips";
+import { verifyNavigation } from "./pdf-area-data";
+import { edges, regionLabel, retiredLabels, selections } from "./pdf-strips";
 import type { Topic } from "./research-data";
 
 const getDocument = vi.hoisted(() => vi.fn());
@@ -164,5 +165,88 @@ describe("Original bytes", () => {
     resolve({ numPages: 2 });
     await expect(loading).rejects.toThrow();
     expect(destroy).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Topic identity when the evidence list changes", () => {
+  it("reports a retired letter only after its last region is gone", () => {
+    const guide = topic().page_navigation!;
+    expect(retiredLabels(undefined)).toBe("");
+    expect(retiredLabels({ ...guide, issued: 2147483647 })).toBe(
+      "已留空 2147483645 个旧编号",
+    );
+    const labels = guide.labels.map((x) => ({
+      ...x,
+      number: x.number === 27 ? 3 : x.number,
+    }));
+    expect(retiredLabels({ ...guide, issued: 3, labels })).toBe("已留空 A");
+  });
+  function topic() {
+    const entries = [
+      pin("second"),
+      pin("later", { left: 101 }),
+      pin("another"),
+    ];
+    return {
+      pdf_areas: true,
+      entries,
+      page_navigation: {
+        labels: [
+          { pin_id: "second", number: 2 },
+          { pin_id: "later", number: 27 },
+          { pin_id: "another", number: 2 },
+        ],
+        issued: 27,
+        comparison: ["second", "later"],
+        interrupted: false,
+      },
+    } as unknown as Topic;
+  }
+
+  it("keeps region letters when earlier entries were removed", () => {
+    const t = topic();
+    verifyNavigation(t);
+    const marks = selections(t.entries, t.page_navigation);
+    expect(marks.map((m) => m.badge)).toEqual(["B", "AA"]);
+    expect(marks[0].entries.map((e) => e.id)).toEqual(["second", "another"]);
+    expect([1, 26, 27, 52, 53, 702, 703].map(regionLabel)).toEqual([
+      "A",
+      "Z",
+      "AA",
+      "AZ",
+      "BA",
+      "ZZ",
+      "AAA",
+    ]);
+    for (const n of [0, -1, 0.5, Infinity, 2 ** 31])
+      expect(() => regionLabel(n)).toThrow();
+  });
+  it("rejects a stale, ambiguous or partial selection instead of retargeting it", () => {
+    for (const change of [
+      { comparison: ["second", "another"] },
+      { comparison: ["second", "removed"] },
+      { comparison: ["second"] },
+      { comparison: ["second", "second"] },
+      { issued: 26 },
+      { interrupted: true },
+      { labels: [] },
+    ]) {
+      const t = topic();
+      Object.assign(t.page_navigation!, change);
+      expect(() => verifyNavigation(t)).toThrow();
+    }
+    for (const [i, n] of [
+      [0, 3],
+      [1, 2],
+      [2, 7],
+      [0, 0],
+    ]) {
+      const t = topic();
+      t.page_navigation!.labels[i].number = n;
+      expect(() => verifyNavigation(t)).toThrow();
+    }
+    const stale = topic();
+    stale.entries.reverse();
+    expect(() => verifyNavigation(stale)).toThrow();
   });
 });

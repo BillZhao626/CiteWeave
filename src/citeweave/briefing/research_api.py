@@ -17,6 +17,7 @@ from . import pdf_areas
 from .api import PATH, _hydrate, guarded
 from .contract import ReadWindow, Reference, SourceHeading
 from .history import checked, record
+from .page_navigation import advance, checked_navigation
 from .research_brief import summarize
 from .research_browse import BodyIndex, BodySkim, browse_body, skim_body
 from .research_contract import (
@@ -36,6 +37,7 @@ from .research_contract import (
     NewVersion,
     PageHits,
     PageLeads,
+    PageNavigation,
     PageQuery,
     PdfArea,
     PersonalNote,
@@ -47,6 +49,7 @@ from .research_contract import (
     Seek,
     SetFinding,
     SetMarker,
+    SetPageComparison,
     SetRole,
     SourceExcerpt,
     SourceTables,
@@ -89,6 +92,7 @@ def digest(row: Revision) -> str:
             row.fingerprint,
             row.created_at.astimezone(UTC).isoformat(),
             row.payload,
+            *([row.page_navigation] if row.page_navigation is not None else []),
         ]
     )
 
@@ -331,6 +335,36 @@ def _focus_label(pin: Pin, material: ResearchMaterial, saved: ResearchFocusRow |
     raise HTTPException(409, "research_focus_invalid")
 
 
+def _page_navigation(db: Session, row: Revision, snap: TopicState) -> PageNavigation | None:
+    if row.page_navigation is not None:
+        return checked_navigation(PageNavigation.model_validate(row.page_navigation), snap.pins)
+    if not snap.pins[0].area:
+        return None
+    if snap.note is None:
+        return advance(None, snap.pins)
+
+    # Pre-migration notes already recorded the ordered pin IDs. Compute the
+    # physical grouping at note time, including shared regions. An old slot
+    # is never itself returned or used to revive a removed selection.
+    pins = {p.id: p for p in snap.pins}
+    basis = snap.note.basis
+    require(0 < len(basis) <= MAX_PINS and len(basis) == len(set(basis)), INVALID)
+    missing = set(basis) - pins.keys()
+    if missing:
+        query = select(Revision).where(
+            Revision.workspace_id == row.workspace_id,
+            Revision.topic_id == row.topic_id,
+            Revision.id.in_(missing),
+        )
+        for old in db.scalars(query):
+            added = state(old).pins[-1]
+            require(added.id == old.id and added.area is not None, INVALID)
+            pins[old.id] = added
+        require(missing <= pins.keys(), INVALID)
+    before = advance(None, tuple(pins[k] for k in basis))
+    return advance(before, snap.pins)
+
+
 def _view(
     db: Session, ws: UUID, row: Revision, cache: ProjectionCache, pending: ResearchFocusRow | None = None
 ) -> ResearchTopic:
@@ -379,6 +413,7 @@ def _view(
     return ResearchTopic(
         **_heading(row, snap).model_dump(),
         entries=tuple(entries),
+        page_navigation=_page_navigation(db, row, snap),
         brief=summarize(snap, tuple(entries), row.id, _last_mark(db, ws, row.topic_id))
         if _briefs()
         else None,
@@ -516,7 +551,7 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
         return _view(db, ws, _head(db, ws, topic), cache)
     if isinstance(body.change, (AddExcerpt, SetFinding, DropFinding)) and not _evolution():
         raise HTTPException(409, "research_evolution_disabled")
-    if isinstance(body.change, AddArea):
+    if isinstance(body.change, (AddArea, SetPageComparison)):
         _require_areas()
     if isinstance(body.change, AddSourceTable):
         _source_checks()
@@ -533,10 +568,19 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
     old = state(previously) if previously else None
     if isinstance(body.change, (AddEvidence, AddExcerpt, AddSourceTable, AddArea)):
         snap = _add(db, ws, body.operation_id, body.change, old, cache)
+    elif isinstance(body.change, SetPageComparison):
+        if old is None or not old.pins[0].area:
+            raise HTTPException(409, "research_page_topic_required")
+        snap = old
     else:
         if old is None or previously is None:
             raise HTTPException(409, "research_origin_required")
         snap = _edit(old, body.change, _view(db, ws, previously, cache))
+    navigation = None
+    if snap.pins[0].area:
+        prior = _page_navigation(db, previously, old) if previously and old else None
+        action = body.change if isinstance(body.change, SetPageComparison) else None
+        navigation = advance(prior, snap.pins, action).model_dump(mode="json")
     row = Revision(
         id=body.operation_id,
         topic_id=topic,
@@ -544,6 +588,7 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
         workspace_id=ws,
         fingerprint=fingerprint,
         payload=snap.model_dump(mode="json"),
+        page_navigation=navigation,
         created_at=datetime.now(UTC),
     )
     row.digest = digest(row)

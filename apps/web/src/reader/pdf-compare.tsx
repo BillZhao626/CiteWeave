@@ -1,5 +1,18 @@
-import { useContext, useEffect, useRef, useState, useMemo } from "react";
-import { ArrowUpRight, ChevronLeft, ListChecks } from "lucide-react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+} from "react";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ListChecks,
+  Pin,
+  PinOff,
+} from "lucide-react";
 import { originalError } from "../pdf-original";
 import { PdfAccess } from "../pdf-session";
 import {
@@ -173,10 +186,16 @@ export function ComparePages({
   open,
   revision,
   change,
+  save,
+  saved = [],
+  locked,
 }: Actions & {
   view: Exclude<Display, { mode: "page" }>;
   change: (x: Display) => void;
   revision: string;
+  save?: (ids: string[]) => void;
+  saved?: string[];
+  locked?: boolean;
 }) {
   const area = useRef<HTMLDivElement>(null);
   const [width, resize] = useState(0);
@@ -213,6 +232,20 @@ export function ComparePages({
     view.mode === "compare" &&
     visible.length === view.ids.length &&
     visible.length > 0;
+  const check = useMemo(
+    () => ({ visible, width, revision, view }),
+    [visible, width, revision, view],
+  );
+  const [painted, confirm] = useState<typeof check>();
+  const verified = useCallback(() => confirm(check), [check]);
+  const eligible =
+    ok &&
+    visible.length >= 2 &&
+    !!save &&
+    (marks.length > compareLimit || !!saved.length);
+  const pinned =
+    visible.length === saved.length &&
+    visible.every((m) => saved.includes(firstId(m)));
   const active = visible.reduce((a, b) => a + b.entries.length, 0);
   const multiple = new Set(visible.map((m) => m.source.version_id)).size > 1;
   const leave = () => change({ mode: "page" });
@@ -237,6 +270,27 @@ export function ComparePages({
           </span>
         )}
         {ok && <small>仅显示选区。点选区回原页核对表头和条件。</small>}
+        {eligible && (
+          <button
+            type="button"
+            className="pc-save"
+            disabled={locked || painted !== check}
+            title="在这个议题中保留一组快捷对照，不改变个人判断及重开位置"
+            onClick={() => {
+              if (!save || painted !== check) return;
+              if (
+                !pinned &&
+                saved.length &&
+                !window.confirm("替换之前保留的对照？原页标记和判断不会改变。")
+              )
+                return;
+              save(pinned ? [] : visible.map(firstId));
+            }}
+          >
+            {pinned ? <PinOff size={15} /> : <Pin size={15} />}
+            {pinned ? "取消固定" : saved.length ? "改为这组" : "固定这组"}
+          </button>
+        )}
         {ok && marks.length > compareLimit && (
           <button
             type="button"
@@ -253,6 +307,7 @@ export function ComparePages({
             <Originals
               key={revision + "/" + width + "/" + view.ids.join(",")}
               marks={visible}
+              verified={eligible ? verified : undefined}
               width={width}
               open={open}
             />

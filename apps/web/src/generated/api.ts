@@ -4719,6 +4719,16 @@ export interface components {
             pages: number[];
             positions?: components["schemas"]["SearchPositions"] | null;
         };
+        /** PageLabel */
+        PageLabel: {
+            /**
+             * Pin Id
+             * Format: uuid
+             */
+            pin_id: string;
+            /** Number */
+            number: number;
+        };
         /**
          * PageLead
          * @description Scroll target only. It cannot identify an excerpt or enter a study as a mark.
@@ -4759,6 +4769,20 @@ export interface components {
             page: number;
             /** Centers */
             centers: number[];
+        };
+        /**
+         * PageNavigation
+         * @description Label physical regions, but pin a comparison to the exact questions selected.
+         */
+        PageNavigation: {
+            /** Labels */
+            labels: components["schemas"]["PageLabel"][];
+            /** Issued */
+            issued: number;
+            /** Comparison */
+            comparison: string[];
+            /** Interrupted */
+            interrupted: boolean;
         };
         /** PageQuery */
         PageQuery: {
@@ -6274,6 +6298,7 @@ export interface components {
             pdf_areas?: boolean;
             /** Figure Notes */
             figure_notes?: ("start" | "open") | null;
+            page_navigation?: components["schemas"]["PageNavigation"] | null;
             /** Entries */
             entries: components["schemas"]["Collected"][];
             note: components["schemas"]["PersonalNote"] | null;
@@ -6851,6 +6876,19 @@ export interface components {
              * @enum {string}
              */
             kind: "bookmark";
+        };
+        /**
+         * SetPageComparison
+         * @description A reader's shortcut. Empty explicitly clears the selection.
+         */
+        SetPageComparison: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "page_comparison";
+            /** Pin Ids */
+            pin_ids: string[];
         };
         /** SetRole */
         SetRole: {
@@ -7765,7 +7803,7 @@ export interface components {
             /** Expected */
             expected?: string | null;
             /** Change */
-            change: components["schemas"]["AddExcerpt"] | components["schemas"]["AddArea"] | components["schemas"]["AddSourceTable"] | components["schemas"]["SetFinding"] | components["schemas"]["DropFinding"] | components["schemas"]["AddEvidence"] | components["schemas"]["Judgment"] | components["schemas"]["SetMarker"] | components["schemas"]["RemoveEvidence"] | components["schemas"]["ClearNote"] | components["schemas"]["SetRole"];
+            change: components["schemas"]["AddExcerpt"] | components["schemas"]["AddArea"] | components["schemas"]["AddSourceTable"] | components["schemas"]["SetFinding"] | components["schemas"]["DropFinding"] | components["schemas"]["AddEvidence"] | components["schemas"]["Judgment"] | components["schemas"]["SetMarker"] | components["schemas"]["SetPageComparison"] | components["schemas"]["RemoveEvidence"] | components["schemas"]["ClearNote"] | components["schemas"]["SetRole"];
         };
         /** UploadResult */
         UploadResult: {

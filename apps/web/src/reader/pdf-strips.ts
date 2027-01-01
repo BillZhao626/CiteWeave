@@ -22,9 +22,37 @@ export const fileUrl = (source: Source) =>
 
 export const compareLimit = 4;
 
+export function regionLabel(n: number) {
+  if (!Number.isSafeInteger(n) || n < 1 || n > 2147483647)
+    throw Error("invalid_page_navigation");
+  let text = "";
+  do {
+    n -= 1;
+    text = String.fromCharCode(65 + (n % 26)) + text;
+    n = Math.floor(n / 26);
+  } while (n);
+  return text;
+}
+
+export function retiredLabels(guide: Topic["page_navigation"]) {
+  if (!guide) return "";
+  const live = new Set(guide.labels.map((label) => label.number));
+  const count = guide.issued - live.size;
+  if (count < 1) return "";
+  // At most 24 live positions. Never iterate an unbounded lifetime counter.
+  if (count > compareLimit) return "已留空 " + count + " 个旧编号";
+  const labels: string[] = [];
+  for (let n = 1; n <= guide.issued; n += 1)
+    if (!live.has(n)) labels.push(regionLabel(n));
+  return "已留空 " + labels.join("、");
+}
+
 // Keep both questions when a reader used the same spot twice. Page number,
 // digest, or filename alone is insufficient to identify a selection.
-export function selections(entries: Entry[]) {
+export function selections(
+  entries: Entry[],
+  navigation?: Topic["page_navigation"],
+) {
   const groups: MarkedPage[] = [];
   for (const entry of entries) {
     const { source, area } = entry.material.groups[0];
@@ -39,7 +67,12 @@ export function selections(entries: Entry[]) {
     if (same) same.entries.push(entry);
     else
       groups.push({
-        badge: String.fromCharCode(65 + groups.length),
+        badge: regionLabel(
+          navigation
+            ? (navigation.labels.find((s) => s.pin_id === entry.id)?.number ??
+                0)
+            : groups.length + 1,
+        ),
         area,
         source,
         entries: [entry],

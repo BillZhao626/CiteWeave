@@ -115,7 +115,58 @@ export async function verifyArea(m: Material) {
   return g;
 }
 
+export function verifyNavigation(t: Topic) {
+  const nav = t.page_navigation;
+  if (!nav) return;
+  const fail = () => {
+    throw Error("invalid_page_navigation");
+  };
+  if (
+    !t.pdf_areas ||
+    !Array.isArray(nav.labels) ||
+    nav.labels.length !== t.entries.length ||
+    !Number.isSafeInteger(nav.issued) ||
+    nav.issued < 1 ||
+    nav.issued > 2147483647 ||
+    typeof nav.interrupted !== "boolean" ||
+    !Array.isArray(nav.comparison) ||
+    nav.comparison.length === 1 ||
+    nav.comparison.length > 4 ||
+    (nav.interrupted && nav.comparison.length > 0)
+  )
+    fail();
+  const byPin = new Map<string, number>();
+  const byBox = new Map<string, number>();
+  const used = new Set<number>();
+  for (const [i, e] of t.entries.entries()) {
+    const slot = nav.labels[i],
+      box = e.material.groups[0]?.area;
+    if (
+      !box ||
+      slot?.pin_id !== e.id ||
+      byPin.has(e.id) ||
+      !Number.isSafeInteger(slot.number) ||
+      slot.number < 1 ||
+      slot.number > nav.issued
+    )
+      fail();
+    const rect = canonical(box);
+    const previous = byBox.get(rect);
+    if (
+      previous === undefined ? used.has(slot.number) : previous !== slot.number
+    )
+      fail();
+    byBox.set(rect, slot.number);
+    byPin.set(e.id, slot.number);
+    used.add(slot.number);
+  }
+  const chosen = nav.comparison.map((k) => byPin.get(k));
+  if (chosen.includes(undefined) || new Set(chosen).size !== chosen.length)
+    fail();
+}
+
 export async function verifyAreaTopic(t: Topic) {
+  verifyNavigation(t);
   if (!t.pdf_areas) {
     if (
       t.entries.some((e) =>

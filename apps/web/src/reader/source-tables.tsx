@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { findTables, openTable } from "./source-grid";
 import { planRows } from "./source-rows";
+import type { TableSpot } from "./table-matrix";
 import { RowReview } from "./row-review";
 import { preview, type Reading } from "./evolution-data";
 import {
@@ -169,10 +170,12 @@ function useGridEdges(grid: Group["source_table"]) {
 }
 
 export function SourceFrame({
+  spot,
   group,
   material,
   open,
 }: {
+  spot?: TableSpot;
   group: Group;
   material: Material;
   open?: (label: string) => void;
@@ -180,6 +183,14 @@ export function SourceFrame({
   const grid = group.source_table;
   const box = useGridEdges(grid);
   const [wide, setWide] = useState(false);
+  const selected = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!spot || !selected.current) return;
+    const handle = requestAnimationFrame(() =>
+      selected.current?.scrollIntoView({ block: "center", inline: "center" }),
+    );
+    return () => cancelAnimationFrame(handle);
+  }, [spot]);
   if (!grid) return null;
   const held = grid.rows.flat().filter((x) => x.held).length;
   function show(k: string) {
@@ -196,7 +207,19 @@ export function SourceFrame({
       </>
     );
     return (
-      <div className="st-point" key={k} data-label={k}>
+      <div
+        className="st-point"
+        key={k}
+        data-label={k}
+        ref={spot?.value === k ? selected : undefined}
+        data-spot={
+          spot?.value === k
+            ? "value"
+            : spot?.labels.includes(k)
+              ? "label"
+              : undefined
+        }
+      >
         {open ? (
           <button
             type="button"
@@ -228,6 +251,17 @@ export function SourceFrame({
     >
       <div className="st-guide">
         <strong>{group.title}</strong>
+        {spot && (
+          <span className="st-trace">
+            选中 {evidence(material, spot.value).text} ·{" "}
+            {evidence(material, spot.value).ref.location}（按文件顺序）
+            <br />
+            {spot.labels
+              .filter((k) => !grid.before.includes(k))
+              .map((k) => evidence(material, k).text)
+              .join(" / ")}
+          </span>
+        )}
         {!grid.discussion && (
           <>
             <span>
@@ -324,6 +358,7 @@ type Choice = components["schemas"]["TableChoice"];
 type Directory = components["schemas"]["TableDirectory"];
 type Listing = Directory["entries"][number];
 type PickProps = {
+  startAt?: TableSpot;
   reading: Reading;
   topic?: Topic;
   title: string;
@@ -408,6 +443,8 @@ function Review({
     refetchOnReconnect: false,
   });
   const m = result.data;
+  const spot =
+    props.startAt?.number === entry.number ? props.startAt : undefined;
   return (
     <div className="st-review">
       <div className="st-return">
@@ -433,9 +470,13 @@ function Review({
         </p>
       ) : !m || result.isFetching ? (
         <p role="status">正在核对表格与引文中的题注编号…</p>
+      ) : spot &&
+        (spot.digest !== m.evidence_digest ||
+          !m.groups[0].labels.includes(spot.value)) ? (
+        <p role="alert">所选读数与本次原表不一致，请从目录重新核对。</p>
       ) : (
         <>
-          <SourceFrame group={m.groups[0]} material={m} />
+          <SourceFrame group={m.groups[0]} material={m} spot={spot} />
           <SaveTable
             {...props}
             choice={{
@@ -456,7 +497,7 @@ function DirectoryView({
   total,
   ...props
 }: PickProps & { directory: Directory; total: number }) {
-  const [at, setAt] = useState<number>();
+  const [at, setAt] = useState<number | undefined>(props.startAt?.number);
   const entry = directory.entries.find((x) => x.number === at);
   const [previous, setPrevious] = useState<number>();
   const focus = useRef<HTMLButtonElement | null>(null);

@@ -127,6 +127,7 @@ class Settings(BaseSettings):
     reading_decision_scope_enabled: bool = False
     reading_quantity_review_enabled: bool = False
     reading_table_discussion_enabled: bool = False
+    reading_table_readout_enabled: bool = False
     reading_row_review_enabled: bool = False
     reading_same_file_enabled: bool = False
     reading_comparison_context_enabled: bool = False

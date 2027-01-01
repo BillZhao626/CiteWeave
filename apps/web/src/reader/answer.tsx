@@ -382,10 +382,12 @@ export function Answer({
   prompt,
   askReason,
   sourceCheck,
+  tableReadout,
   collect,
 }: {
   collect?: (key: string, location: string) => React.ReactNode;
   sourceCheck?: React.ReactNode;
+  tableReadout?: React.ReactNode;
   askReason?: (label: string) => React.ReactNode;
   result: Result;
   jump: (id: string) => void;
@@ -522,6 +524,7 @@ export function Answer({
       )}
       {q.target === "adoption" && <p className="rd-limit">{b.guidance}</p>}
       <DraftNotice result={result} show={setTarget} />
+      {tableReadout}
       {guided ? (
         <SectionGuide result={result} show={setTarget} expanded={expanded} />
       ) : rationale ? (

@@ -6487,6 +6487,8 @@ export interface components {
             reading_source_checks?: boolean;
             /** Reading Table Discussion */
             reading_table_discussion?: boolean;
+            /** Reading Table Readout */
+            reading_table_readout?: boolean;
             /** Reading Proposal Reasons */
             reading_proposal_reasons?: boolean;
             /** Reading Scoped Guides */

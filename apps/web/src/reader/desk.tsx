@@ -1063,6 +1063,7 @@ import type { Brief as ResearchReading } from "./service";
 import { afterReceipt, useCurrentMark, type NextMark } from "./pdf-question";
 const ResearchDialog = lazy(() => import("./research-dialog"));
 const PdfWorkspace = lazy(() => import("./pdf-workspace"));
+const TableReadout = lazy(() => import("./table-readout"));
 
 function ResearchButton({
   kb,
@@ -1889,6 +1890,28 @@ export default function Reader({
           ) : result ? (
             <Answer
               key={turn}
+              tableReadout={
+                features.data?.reading_table_readout &&
+                result.reading.request.version_ids.length === 1 &&
+                result.reading.documents.length === 1 &&
+                result.reading.documents[0].source.format === "DOCX" &&
+                result.reading.documents[0].source.version_id ===
+                  result.reading.request.version_ids[0] ? (
+                  <Suspense
+                    fallback={
+                      <span className="rd-kicker" role="status">
+                        准备读表…
+                      </span>
+                    }
+                  >
+                    <TableReadout
+                      key={result.reading.id}
+                      reading={result.reading}
+                      browse={!!features.data.reading_section_browse}
+                    />
+                  </Suspense>
+                ) : undefined
+              }
               result={result}
               collect={
                 features.data?.reading_research

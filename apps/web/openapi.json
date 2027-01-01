@@ -18889,6 +18889,10 @@
             "type": "boolean",
             "title": "Reading Table Discussion"
           },
+          "reading_table_readout": {
+            "type": "boolean",
+            "title": "Reading Table Readout"
+          },
           "reading_proposal_reasons": {
             "type": "boolean",
             "title": "Reading Proposal Reasons"

@@ -52,6 +52,7 @@ import {
 import { Evolution, type Edit } from "./evolution";
 import { ExcerptPicker } from "./evolution-search";
 import { TablePicker } from "./source-tables";
+import type { TableSpot } from "./table-matrix";
 import { canRecover, same, type Anchor, type Reading } from "./evolution-data";
 import "./research.css";
 import { CompareSources } from "./research-compare";
@@ -77,6 +78,7 @@ type Screen = {
   direct?: "body" | "table" | "skim";
   initialTopic?: string;
   initialSlot?: string;
+  startAt?: TableSpot;
   reading?: Reading;
 };
 const fresh = {
@@ -408,6 +410,7 @@ export default function ResearchDialog({
   direct,
   initialTopic = "",
   initialSlot,
+  startAt,
   reading,
 }: Screen) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -1018,6 +1021,7 @@ export default function ResearchDialog({
               reading &&
               singleSource?.format === "DOCX" ? (
               <TablePicker
+                startAt={startAt}
                 key={reading.id + "/" + (t?.revision_id ?? "")}
                 reading={reading}
                 topic={t}

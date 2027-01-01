@@ -20,12 +20,21 @@ import {
   type Surface,
 } from "./pdf-result-pages";
 import "./pdf-results.css";
+import type { FigurePage } from "./pdf-links";
 
 export type PageRun = {
   hits: FoundPage[];
   target: number;
   word: string;
 };
+export type FigureRun = {
+  linked: true;
+  target: number;
+  hits: FigurePage[];
+  incomplete: boolean;
+};
+type Entry = FoundPage | FigurePage;
+type ShowOrigin = (item: FigurePage) => void;
 type Visit = (page: number, y: number) => void;
 type Capture = (page: number) => Editor;
 
@@ -38,7 +47,7 @@ function ResultPage({
   ratio,
   capture,
 }: {
-  hit: FoundPage;
+  hit: Entry;
   pdf: PDFDocumentProxy;
   width: number;
   reserve: Surface;
@@ -49,6 +58,7 @@ function ResultPage({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, set] = useState<"opening" | "painted" | "error">("opening");
   const n = hit.page;
+  const place = "centers" in hit ? hit.centers[0] : 5000;
   const editor = capture?.(n);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -85,13 +95,13 @@ function ResultPage({
           visit(
             n,
             event.detail === 0
-              ? hit.centers[0]
+              ? place
               : relativePoint(rect.top, rect.height, event.clientY),
           );
         }}
       >
         <canvas hidden={state !== "painted"} ref={canvas} aria-hidden />
-        {state === "painted" && (
+        {state === "painted" && "centers" in hit && (
           <svg
             className="pv-result-gutter"
             aria-hidden
@@ -114,7 +124,7 @@ function ResultPage({
           <button
             type="button"
             disabled={!!capture}
-            onClick={() => visit(n, hit.centers[0])}
+            onClick={() => visit(n, place)}
           >
             改用单页查看
           </button>
@@ -126,6 +136,7 @@ function ResultPage({
 }
 
 function Space({
+  origin,
   hit,
   gap,
   width,
@@ -134,7 +145,8 @@ function Space({
   visit,
   capture,
 }: {
-  hit: FoundPage;
+  origin?: ShowOrigin;
+  hit: Entry;
   gap: number;
   width: number;
   pdf?: PDFDocumentProxy;
@@ -148,8 +160,23 @@ function Space({
     <article data-result-page={hit.page}>
       <header>
         <strong>第 {hit.page} 页</strong>
-        <span>{hit.centers.length} 处</span>
+        {"centers" in hit ? (
+          <span>{hit.centers.length} 处</span>
+        ) : (
+          <span>{hit.kind}</span>
+        )}
         {gap > 0 && <span>已略过 {gap} 页</span>}
+        {pdf && origin && "from" in hit && (
+          <button
+            type="button"
+            className="pv-backlink"
+            disabled={!!capture}
+            onClick={() => origin(hit)}
+            title="回到原文中指向本页的链接"
+          >
+            查看第 {hit.from.page} 页引用处
+          </button>
+        )}
       </header>
       <div
         className="pv-result-space"
@@ -174,13 +201,17 @@ function Space({
 
 export default function PageResults({
   source,
+  origin,
+  index,
   run,
   visit,
   exit,
   capture,
 }: {
   source: Source;
-  run: PageRun;
+  run: PageRun | FigureRun;
+  origin?: ShowOrigin;
+  index?: (page: number) => void;
   visit: Visit;
   exit: () => void;
   capture?: Capture;
@@ -196,6 +227,7 @@ export default function PageResults({
     hash = source.source_sha256,
     count = validateSource(source);
   const hits = run.hits;
+  const linked = "linked" in run;
   const [middle, identify] = useState(run.target);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -270,7 +302,7 @@ export default function PageResults({
   return (
     <section
       className="pv-result-reader"
-      aria-label="连读命中页"
+      aria-label={linked ? "连读图表原页" : "连读命中页"}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -279,15 +311,31 @@ export default function PageResults({
         }
       }}
     >
-      <header>
+      <header className={linked ? "pv-figure-tools" : undefined}>
         <strong>
-          第 {middle} 页 · 共 {hits.length} 页命中
+          第 {middle} 页 ·{" "}
+          {linked
+            ? "图表链接所指 " + hits.length + " 页"
+            : "共 " + hits.length + " 页命中"}
         </strong>
         <span>
           {capture
             ? "框选时暂停跳转，保存或清除选区后可继续"
-            : "蓝线标出命中行，点原文回单页核查"}
+            : linked
+              ? run.incomplete
+                ? "部分链接不可用，点原页核查"
+                : "点原文回单页核查"
+              : "蓝线标出命中行，点原文回单页核查"}
         </span>
+        {linked && index && (
+          <button
+            type="button"
+            disabled={!!capture}
+            onClick={() => index(middle)}
+          >
+            图表缩览
+          </button>
+        )}
         <button type="button" disabled={!!capture} onClick={exit}>
           <ArrowUpLeft size={15} />
           退出连读
@@ -304,12 +352,15 @@ export default function PageResults({
         ref={pane}
         tabIndex={0}
         role="region"
-        aria-label={"按原件顺序查看命中页 · " + run.word}
+        aria-label={
+          linked ? "按原件顺序查看图表页" : "按原件顺序查看命中页 · " + run.word
+        }
       >
         {hits.map((hit, i) => (
           <Space
             key={hit.page}
             hit={hit}
+            origin={linked ? origin : undefined}
             width={width}
             pdf={visible.has(hit.page) ? pdf : undefined}
             reserve={reserve}
@@ -318,7 +369,11 @@ export default function PageResults({
             capture={capture}
           />
         ))}
-        <footer>已到最后一处 · 仅列出可检索文字命中的页</footer>
+        <footer>
+          {linked
+            ? "已到最后一页 · 只列出文内图表链接指向的页，仍可手动翻阅原件"
+            : "已到最后一处 · 仅列出可检索文字命中的页"}
+        </footer>
       </div>
     </section>
   );

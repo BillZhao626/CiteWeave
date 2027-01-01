@@ -5,6 +5,7 @@ import {
   Check,
   ChevronRight,
   GalleryVertical,
+  Images,
   LocateFixed,
   Scan,
   Search,
@@ -16,7 +17,8 @@ import { ApiError } from "../api";
 import { FileLink, PageFrame } from "./pdf-frame";
 import { CheckPaper, Reference, referenceFor } from "./pdf-check";
 import type { MarkedPage } from "./pdf-strips";
-import type { PageRun } from "./pdf-results";
+import type { PageRun, FigureRun } from "./pdf-results";
+import "./pdf-figures.css";
 import {
   findPages,
   previewArea,
@@ -36,6 +38,7 @@ import {
 import type { Brief } from "./service";
 
 const ResearchDialog = lazy(() => import("./research-dialog"));
+const FigureGallery = lazy(() => import("./pdf-figures"));
 const PageResults = lazy(() => import("./pdf-results"));
 const fresh = {
   gcTime: 0,
@@ -123,6 +126,7 @@ type Position = { page: number; y: number; word?: string };
 type Focus = Lead | Position;
 
 function PageSearch({
+  hidden,
   b,
   page,
   go,
@@ -140,6 +144,7 @@ function PageSearch({
   cursor?: Position;
   clear: () => void;
   locked: boolean;
+  hidden?: boolean;
   run?: PageRun;
   browse?: (value: PageRun) => void;
 }) {
@@ -164,7 +169,7 @@ function PageSearch({
       ? browse({ ...run, target: n })
       : go(n, y === undefined ? undefined : { page: n, y, word: term });
   return (
-    <section className="pv-search">
+    <section className="pv-search" hidden={hidden}>
       <form
         role="search"
         onSubmit={(e) => {
@@ -324,7 +329,8 @@ export default function PdfWorkspace({
   const [start] = useState(() => continuePage(b, prior));
   const [page, show] = useState(start);
   const [focus, point] = useState<Focus>();
-  const [flow, browse] = useState<PageRun>();
+  const [flow, browse] = useState<PageRun | FigureRun | { gallery: number }>();
+  const [returnTo, offerReturn] = useState<FigureRun>();
   const [held, hold] = useState<MarkedPage>();
   useEffect(() => {
     remember({
@@ -389,7 +395,10 @@ export default function PdfWorkspace({
     (!(receipt.error instanceof ApiError) || receipt.error.status >= 500);
   const locked = receipt.isPending || unsure;
   const canRead = check && !locked && !active && !area;
-  const run = check ? flow : undefined;
+  const view = check ? flow : undefined;
+  const gallery = view && "gallery" in view ? view : undefined;
+  const run = view && "hits" in view ? view : undefined;
+  const figures = run && "linked" in run ? run : undefined;
   const inCapture = !!run && !canRead;
   function exit() {
     if (!inCapture) browse(undefined);
@@ -487,9 +496,29 @@ export default function PdfWorkspace({
           }
         />
       )}
-      {run ? (
+      {gallery ? (
+        <Suspense fallback={<p role="status">打开原件图表…</p>}>
+          <FigureGallery
+            key={source.version_id}
+            source={source}
+            back={gallery.gallery}
+            visit={browse}
+            close={exit}
+          />
+        </Suspense>
+      ) : run ? (
         <Suspense fallback={<p role="status">打开命中页…</p>}>
           <PageResults
+            index={(n) => browse({ gallery: n })}
+            origin={
+              figures
+                ? (link) => {
+                    if (!canRead) return;
+                    offerReturn({ ...figures, target: link.page });
+                    go(link.from.page, link.from);
+                  }
+                : undefined
+            }
             source={source}
             run={run}
             visit={(page, y) => go(page, { page, y })}
@@ -529,13 +558,40 @@ export default function PdfWorkspace({
       <aside className="pv-notebook">
         <div className="pv-kicker">
           <Scan size={16} /> 原页研究
+          {check && !view && (
+            <button
+              className="pv-map-toggle"
+              type="button"
+              disabled={!canRead}
+              onClick={() => {
+                offerReturn(undefined);
+                browse({ gallery: 0 });
+              }}
+            >
+              <Images size={15} /> 图表页
+            </button>
+          )}
         </div>
         <h2>{b.request.question}</h2>
         <p>{b.guidance}</p>
         {start > 1 && page === start && (
           <small className="pv-kicker">接着上次读到的第 {start} 页</small>
         )}
-        {leads && (
+        {check && !view && returnTo && (
+          <div className="pv-actions">
+            <button
+              type="button"
+              disabled={!canRead}
+              onClick={() => {
+                browse(returnTo);
+                offerReturn(undefined);
+              }}
+            >
+              <RotateCcw size={14} /> 回到图表 · 第 {returnTo.target} 页
+            </button>
+          </div>
+        )}
+        {leads && !gallery && !figures && (
           <PageSuggestions
             b={b}
             start={start}
@@ -546,20 +602,24 @@ export default function PdfWorkspace({
           />
         )}
         <PageSearch
+          hidden={!!gallery || !!figures}
           b={b}
           page={page}
           go={go}
           cursor={manual}
           check={check}
-          run={run}
+          run={run && "word" in run ? run : undefined}
           browse={canRead ? browse : undefined}
           locked={locked || inCapture}
           clear={() => {
+            offerReturn(undefined);
             exit();
             if (manual?.word) point(undefined);
           }}
         />
-        {writable ? (
+        {gallery ? (
+          <p>先看原页缩览，打开后可核对图号、坐标轴与条件。</p>
+        ) : writable ? (
           <section className="pv-add">
             <div className="pv-actions">
               <button

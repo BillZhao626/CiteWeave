@@ -77,6 +77,8 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 要试用[PDF 原页研究](RESEARCH_WORKSPACE.md#在原页上保留一项有条件的判断)，先完成安装并备份数据。用上面的参数停止试验实例，在该实例已生成的 `.env` 将 `CW_READING_PDF_AREAS_ENABLED` 设为 `true`，然后用同一组 `-ReaderCpu -ResearchDesk` 参数重新启动。导入 PDF 时还需勾选「PDF 原页研究」。默认关闭。关闭时保留新程序和研究服务，将该项改回 `false` 并重启。该模式只供本机查页、标记和核实，不能使用自动回答。旧版本不自动切换。[实现和回退](adr/0415-pdf-study-areas.md#兼容与验证)。
 
+要[同时核对两份原页资料](RESEARCH_WORKSPACE.md#从两份-pdf-开始核对)，在已启用 PDF 原页研究的同一实例增加 `CW_READING_PDF_PAIRS_ENABLED=true`，重启并刷新。新开一个问题，选择同一资料库中的两份原页资料。无需开启题注或查找的其他实验开关。改回 `false` 并重启可停用新入口，保留原页研究和研究议题可继续查阅已收录的原件。
+
 若常需在同一篇 PDF 的几处标记间往返，可在同一实例的 `.env` 另加 `CW_READING_PDF_SESSION_ENABLED=true`，同样重启。默认关闭。每次切换仍核对权限和文件。关闭该项并重新打开议题即可恢复逐次下载。详见[核对与回退](adr/0418-open-study-document.md)。
 
 要在收录前[核对两段原文](RESEARCH_WORKSPACE.md#在收录前核对两段原文)，在同一原页研究实例设置 `CW_READING_PDF_CHECK_ENABLED=true` 并重启。用自己看见的词查找，点页码定位命中行。刚保存的选区可留在正文上方作对照。不要求开启原页线索。改回 `false`、重启并刷新可以停用，不会删除已保存标记。

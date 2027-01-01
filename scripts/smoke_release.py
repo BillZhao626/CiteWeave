@@ -49,6 +49,7 @@ def ensure_reader_profile(
     readout=False,
     pages=False,
     figures=False,
+    pdf_pairs=False,
     session=False,
     leads=False,
     positions=False,
@@ -129,6 +130,8 @@ def ensure_reader_profile(
         raise RuntimeError("section browsing requires source capture")
     if figures and not pages:
         raise RuntimeError("figure notes require page review")
+    if pdf_pairs and not pages:
+        raise RuntimeError("PDF pairs require page review")
     if positions and not pages:
         raise RuntimeError("PDF lookup positions require page review")
     if leads and not pages:
@@ -149,6 +152,7 @@ def ensure_reader_profile(
             CW_READING_TABLE_DISCUSSION_ENABLED="true" if discussion else "false",
             CW_READING_TABLE_READOUT_ENABLED="true" if readout else "false",
             CW_READING_PDF_AREAS_ENABLED="true" if pages else "false",
+            CW_READING_PDF_PAIRS_ENABLED="true" if pdf_pairs else "false",
             CW_READING_FIGURE_NOTES_ENABLED="true" if figures else "false",
             CW_READING_PDF_CHECK_ENABLED="true" if positions else "false",
             CW_READING_PDF_LEADS_ENABLED="true" if leads else "false",
@@ -233,6 +237,7 @@ def main(argv=None):
         readout=False,
         pages=False,
         figures=False,
+        pdf_pairs=False,
         session=False,
         leads=False,
         positions=False,
@@ -252,6 +257,7 @@ def main(argv=None):
                 **({"CW_READING_TABLE_DISCUSSION_ENABLED": "true"} if discussion else {}),
                 **({"CW_READING_TABLE_READOUT_ENABLED": "true"} if readout else {}),
                 **({"CW_READING_PDF_AREAS_ENABLED": "true"} if pages else {}),
+                **({"CW_READING_PDF_PAIRS_ENABLED": "true"} if pdf_pairs else {}),
                 **({"CW_READING_FIGURE_NOTES_ENABLED": "true"} if figures else {}),
                 **({"CW_READING_PDF_CHECK_ENABLED": "true"} if positions else {}),
                 **({"CW_READING_PDF_LEADS_ENABLED": "true"} if leads else {}),
@@ -490,6 +496,7 @@ networks:
                         discussion=flags.get("discussion", False),
                         readout=flags.get("readout", False),
                         pages=flags.get("pages", False),
+                        pdf_pairs=flags.get("pdf_pairs", False),
                         figures=flags.get("figures", False),
                         positions=flags.get("positions", False),
                         leads=flags.get("leads", False),
@@ -614,6 +621,7 @@ networks:
                 **research,
             )
             verify_profile("research workspace with local PDF page review", desk, pages=True, **research)
+            verify_profile("paired PDF originals", desk, pages=True, pdf_pairs=True, **research)
             verify_profile("desk with PDF lookup positions", desk, pages=True, positions=True, **research)
             verify_profile("desk with PDF page hints", desk, pages=True, leads=True, **research)
             verify_profile("research workspace with active PDF", desk, pages=True, session=True, **research)

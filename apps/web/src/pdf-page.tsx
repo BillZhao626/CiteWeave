@@ -22,6 +22,7 @@ type Props = {
     page: number;
     total: number;
     go: (page: number) => void;
+    queuedPage?: number;
     layer?: React.ReactNode;
     pointer?: { page: number; y: number };
   };
@@ -230,9 +231,16 @@ function PageRender({
           <form
             className="pv-goto"
             key={pageIndex}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget))
+                e.currentTarget.reset();
+            }}
             onSubmit={(e) => {
               e.preventDefault();
               const n = Number(new FormData(e.currentTarget).get("page"));
+              // The request may be deferred or declined. Only the rendered
+              // page can change the toolbar's persistent page number.
+              e.currentTarget.reset();
               if (Number.isInteger(n) && n > 0 && n <= pages) review.go(n);
             }}
           >
@@ -246,7 +254,14 @@ function PageRender({
               max={pages || review.total}
             />
             <span>/ {pages || "…"} 页</span>
-            <button disabled={!pages}>跳转</button>
+            <button
+              disabled={!pages}
+              onPointerDown={(e) =>
+                e.currentTarget.focus({ preventScroll: true })
+              }
+            >
+              跳转
+            </button>
           </form>
         ) : (
           <span>
@@ -260,6 +275,18 @@ function PageRender({
         >
           <ChevronRight size={16} />
         </button>
+        {review?.queuedPage && (
+          <div className="pv-turn">
+            <span role="status">保存后去第 {review.queuedPage} 页</span>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => review.go(review.page)}
+            >
+              取消翻页
+            </button>
+          </div>
+        )}
         {(!review || ranges.length > 0) && (
           <button
             className="text-button"

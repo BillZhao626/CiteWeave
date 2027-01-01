@@ -446,7 +446,11 @@ function Paper({
       .join(""),
   );
   const [dialog, open] = useState("");
-  const latch = useRef(false);
+  type Save = { canTurn: boolean; destination?: number };
+  const latch = useRef<Save | null>(null);
+  const [queuedPage, queuePage] = useState<number>();
+  const notebook = useRef<HTMLElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const history = useQuery({
     ...fresh,
     enabled: !!area,
@@ -491,6 +495,24 @@ function Paper({
     return () => onNotice();
   }, [notice, onNotice]);
   const locked = !!savingQuestion || receipt.isPending || unsure;
+  // Only reveal the controls in the independent sidebar. Do not move
+  // focus, the PDF viewport or a reader's manually chosen zoom.
+  useLayoutEffect(() => {
+    const pane = notebook.current,
+      card = controls.current;
+    if (!area || !pane || !card || pane.clientHeight >= pane.scrollHeight)
+      return;
+    const below =
+      card.getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom;
+    if (below > 0) pane.scrollTop += Math.ceil(below) + 12;
+  }, [
+    area,
+    id,
+    history.isError,
+    history.data,
+    preview.isError,
+    receipt.isError,
+  ]);
   const canRead = check && !locked && !active && !area;
   const view = check ? flow : undefined;
   const gallery = view && "gallery" in view ? view : undefined;
@@ -526,6 +548,13 @@ function Paper({
   }
   function go(n: number, lead?: Focus) {
     if (inCapture) return;
+    if (latch.current) {
+      if (!lead && !savingQuestion && latch.current.canTurn) {
+        latch.current.destination = n === page ? undefined : n;
+        queuePage(latch.current.destination);
+      }
+      return;
+    }
     exit();
     if (page === n) {
       if (lead && !area && !locked) point({ ...lead });
@@ -542,34 +571,56 @@ function Paper({
     draw(false);
     fail("");
   }
-  function send(request: Mutation) {
+  function send(request: Mutation, canTurn = false) {
     if (latch.current) return;
-    latch.current = true;
+    // This single, replaceable intent belongs to this mounted page and
+    // operation only. Never carry it over to a retry or a newer head.
+    const flight: Save = { canTurn };
+    latch.current = flight;
     receipt.mutate(request, {
-      onSettled: () => {
-        latch.current = false;
+      onSettled: (data, error) => {
+        if (latch.current !== flight) return;
+        latch.current = null;
+        queuePage(undefined);
+        const { change, operation_id } = request.body;
+        if (
+          error ||
+          !data ||
+          !flight.destination ||
+          data.topic_id !== request.topic ||
+          data.revision_id !== operation_id ||
+          change.kind !== "pdf_area" ||
+          change.area.page !== page ||
+          referenceFor(b, data, change.area)?.entries[0].id !== operation_id
+        )
+          return;
+        point(undefined);
+        show(flight.destination);
       },
     });
   }
   function save() {
     if (!writable || !area || !preview.data || !valid || locked) return;
     const op = crypto.randomUUID();
-    send({
-      topic: id || op,
-      body: {
-        operation_id: op,
-        expected: chosen?.revision_id,
-        change: {
-          kind: "pdf_area",
-          title: id ? undefined : name.trim(),
-          reading_id: b.id,
-          kb_id: b.kb_id,
-          area,
-          evidence_digest: preview.data.evidence_digest,
-          slots: [preview.data.groups[0].key],
+    send(
+      {
+        topic: id || op,
+        body: {
+          operation_id: op,
+          expected: chosen?.revision_id,
+          change: {
+            kind: "pdf_area",
+            title: id ? undefined : name.trim(),
+            reading_id: b.id,
+            kb_id: b.kb_id,
+            area,
+            evidence_digest: preview.data.evidence_digest,
+            slots: [preview.data.groups[0].key],
+          },
         },
       },
-    });
+      !view,
+    );
   }
   const request = receipt.isSuccess ? receipt.variables.body.change : undefined;
   const current = useMarkTopic(
@@ -667,6 +718,7 @@ function Paper({
             manual ? (check ? manual : undefined) : leads ? focus : undefined
           }
           go={go}
+          queuedPage={queuedPage}
           editor={writable ? { area, active, select, fail, locked } : undefined}
         />
       )}
@@ -674,7 +726,7 @@ function Paper({
   );
   return (
     <div className="pv-study pv-reading">
-      <aside className="pv-notebook">
+      <aside className="pv-notebook" ref={notebook}>
         <div className="pv-kicker">
           <Scan size={16} /> 原页研究
           {check && !view && (
@@ -823,14 +875,18 @@ function Paper({
               </p>
             )}
             {area && (
-              <div className="pv-choice">
+              <div className="pv-choice" ref={controls}>
                 <strong>
                   第 {area.page} 页 ·{" "}
-                  {preview.isError
-                    ? "选区无法核实"
-                    : preview.isFetching
-                      ? "核对中…"
-                      : "选区待保存"}
+                  {receipt.isPending
+                    ? "正在保存选区"
+                    : unsure
+                      ? "保存状态待确认"
+                      : preview.isError
+                        ? "选区无法核实"
+                        : preview.isFetching
+                          ? "核对中…"
+                          : "选区待保存"}
                 </strong>
                 {preview.isError && (
                   <button onClick={() => void preview.refetch()}>
@@ -949,7 +1005,9 @@ function Paper({
                 ? "标记已移除或无法核对"
                 : receipt.data.revision_id ===
                     receipt.variables.body.operation_id
-                  ? "已收录"
+                  ? request?.kind === "pdf_area"
+                    ? "已收录第 " + request.area.page + " 页"
+                    : "已收录"
                   : "操作已处理，记录又有更新"}
             </span>
             {latest && latest.entry !== held?.entries[0].id && (

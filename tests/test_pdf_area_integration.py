@@ -1,11 +1,14 @@
 """Original PDFs through real, isolated ingestion and HTTP research mutations."""
 
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
 from threading import Barrier
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+import pytest
+from fastapi import HTTPException
 from reportlab.pdfgen import canvas
 from test_reading_integration import client, read_count, submit
 from test_reading_integration import pytestmark as pytestmark
@@ -13,6 +16,9 @@ from test_reading_integration import workspace as workspace
 
 from citeweave import catalog, schemas
 from citeweave.blobs import LocalBlobStore
+from citeweave.briefing import pdf_areas
+from citeweave.briefing import research_api as api
+from citeweave.db import transaction
 from citeweave.document_profiles import PAGE_REVIEW
 from citeweave.ingestion import run_ingestion
 from citeweave.settings import settings
@@ -358,3 +364,110 @@ def test_pdf_revision_is_a_fenced_choice_even_when_files_are_renamed(workspace, 
         failed(
             push(c, base, revision_of=item["active_version_id"], document_id=item["id"]), "pdf_area_disabled"
         )
+
+
+def test_area_proof_is_scoped_to_a_reading_and_a_single_view(workspace, monkeypatch):
+    ws, kb, url, _, _ = workspace
+    cfg = settings()
+    for flag in ("reading_research_enabled", "reading_pdf_areas_enabled", "reading_topic_evolution_enabled"):
+        monkeypatch.setattr(cfg, flag, True)
+    raw = _pages(29)
+    file_hash = sha256(raw).hexdigest()
+    with client(ws) as c:
+        doc = c.post(
+            f"/v1/knowledge-bases/{kb}/documents",
+            params=dict(license="local-review-only", filename="report.pdf", ingestion_profile=PAGE_REVIEW),
+            content=raw,
+            headers={"content-type": "application/pdf", "Idempotency-Key": str(uuid4())},
+        ).json()
+        run_ingestion(doc["job"]["id"])
+        vid = doc["version"]["id"]
+
+        def ask(question):
+            return submit(c, url, dict(question=question, version_ids=[vid])).json()["reading"]["id"]
+
+        a, b = ask("What was measured?"), ask("Which unit was used?")
+        topic_id = str(uuid4())
+        topic = "/v1/research-topics/" + topic_id
+        previous = None
+        materials = []
+        for turn, page in [(a, 2), (b, 2), (a, 1)]:
+            area = dict(
+                page=page, version_id=vid, source_sha256=file_hash, left=0, top=0, right=10000, bottom=10000
+            )
+            view = c.post(f"{url}/{turn}/research/pdf-areas", json=area).json()
+            materials.append(view)
+            change = dict(
+                kind="pdf_area",
+                kb_id=str(kb),
+                reading_id=turn,
+                area=area,
+                slots=[view["groups"][0]["key"]],
+                evidence_digest=view["evidence_digest"],
+            )
+            if not previous:
+                change["title"] = "Compare conditions"
+            op = topic_id if not previous else str(uuid4())
+            save = dict(operation_id=op, expected=previous, change=change)
+            saved = c.put(topic, json=save)
+            assert saved.status_code == 200
+            previous = op
+        assert [x["material"] for x in saved.json()["entries"]] == materials
+        fetch = pdf_areas._load_blob
+        reads = []
+
+        def counted(key):
+            reads.append(key)
+            return fetch(key)
+
+        monkeypatch.setattr(pdf_areas, "_load_blob", counted)
+        for i in range(1, 3):
+            assert c.get(topic).json() == saved.json()
+            assert reads == [file_hash] * (2 * i)
+        with client(uuid4()) as stranger:
+            assert stranger.get(topic).status_code in (403, 404)
+            assert reads == [file_hash] * 4
+
+        # A corrupted later selection must still fail even if the outer row
+        # digest is valid. Use a detached copy, never rewrite stored history.
+        with transaction() as db:
+            row = db.get(api.Revision, UUID(previous))
+            db.expunge(row)
+            payload = row.payload
+            for patch in (
+                {"reading_hash": "0" * 64},
+                {"evidence_hash": "0" * 64},
+                {"slots": ["wrong"]},
+                {"kb_id": str(uuid4())},
+                {"reading_id": b},
+                {"roles": [{"label": "unseen", "kind": "metric"}]},
+            ):
+                row.payload = deepcopy(payload)
+                row.payload["pins"][-1].update(patch)
+                row.digest = api.digest(row)
+                with pytest.raises(HTTPException) as invalid:
+                    api._view(db, ws, row, api.ProjectionCache())
+                assert invalid.value.status_code in (404, 409)
+
+        # The pre-edit check cannot authorize the subsequent commit.
+        reads.clear()
+
+        def disappear(key):
+            if len(reads) == 2:
+                raise HTTPException(409, "pdf_area_source_changed")
+            return counted(key)
+
+        edit = dict(
+            operation_id=str(uuid4()),
+            expected=previous,
+            change=dict(kind="note", text="Timing", checked=True),
+        )
+        with monkeypatch.context() as ctx:
+            ctx.setattr(pdf_areas, "_load_blob", disappear)
+            failed = c.put(topic, json=edit)
+            assert failed.status_code == 409
+            assert failed.json()["error"]["code"] == "pdf_area_source_changed"
+        assert c.get(topic).json() == saved.json()
+        accepted = c.put(topic, json=edit)
+        assert accepted.status_code == 200
+        assert c.put(topic, json=edit).json() == accepted.json()

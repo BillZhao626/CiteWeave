@@ -267,3 +267,30 @@ def test_review_is_a_position_and_never_a_transcription(study):
     with pytest.raises(HTTPException) as err:
         pdf_areas.restore(b, (doc,), area)
     assert err.value.detail == "pdf_area_source_changed"
+
+
+def test_batch_verifies_later_areas_and_reopens_the_original_each_time(study, monkeypatch):
+    store, reading, doc, last = study
+    first = last.model_copy(update={"page": 1})
+    pieces = (first, last)
+    expected = tuple(pdf_areas.restore(reading, (doc,), a) for a in pieces)
+    calls = []
+    read = pdf_areas._load_blob
+
+    def observe(key):
+        calls.append(key)
+        return read(key)
+
+    monkeypatch.setattr(pdf_areas, "_load_blob", observe)
+    assert pdf_areas.restore_many(reading, (doc,), pieces) == expected
+    assert calls == [last.source_sha256]
+    for patch in [{"version_id": uuid4()}, {"source_sha256": "0" * 64}, {"page": 3}]:
+        with pytest.raises(HTTPException) as bad:
+            pdf_areas.restore_many(reading, (doc,), (first, last.model_copy(update=patch)))
+        assert bad.value.detail == "pdf_area_source_changed"
+    assert calls == [last.source_sha256]
+    store.path(last.source_sha256).unlink()
+    with pytest.raises(HTTPException) as gone:
+        pdf_areas.restore_many(reading, (doc,), pieces)
+    assert gone.value.detail == "pdf_area_source_changed"
+    assert calls == [last.source_sha256] * 2

@@ -10,7 +10,7 @@ from citeweave.blobs import LocalBlobStore
 from citeweave.document_profiles import content_hash, page_review
 from citeweave.settings import settings
 
-from .contract import Reading, ReadingFocus, ReadRequest, SourceBrief
+from .contract import Reading, ReadingFocus, ReadRequest, ReadSource, SourceBrief
 from .research_contract import (
     EvidenceGroup,
     PageHits,
@@ -119,15 +119,30 @@ def leads(reading: Reading, bound: tuple[Binding, ...]) -> PageLeads:
 
 
 def restore(reading: Reading, bound: tuple[Binding, ...], area: PdfArea) -> ResearchMaterial:
+    return restore_many(reading, bound, (area,))[0]
+
+
+def restore_many(
+    reading: Reading, bound: tuple[Binding, ...], areas: tuple[PdfArea, ...]
+) -> tuple[ResearchMaterial, ...]:
+    """Verify the one immutable original of a reading once for this call."""
     source = verified(reading, bound).source
     require(
-        area.version_id == source.version_id
-        and area.source_sha256 == source.source_sha256
-        and area.page <= (source.review_pages or 0),
+        areas
+        and all(
+            area.version_id == source.version_id
+            and area.source_sha256 == source.source_sha256
+            and area.page <= (source.review_pages or 0)
+            for area in areas
+        ),
         "pdf_area_source_changed",
     )
-    # Recheck the authoritative original, not just the locator representation.
+    # Never retain this proof or the bytes across reads, edits or retries.
     _load_blob(source.source_sha256)
+    return tuple(_material(reading, source, area) for area in areas)
+
+
+def _material(reading: Reading, source: ReadSource, area: PdfArea) -> ResearchMaterial:
     # One physical selection, made by a person. No reconstructed text, synthetic
     # citation, screenshot or browser-reported title is admitted as a source.
     label = "area-" + content_hash(area.model_dump(mode="json"))

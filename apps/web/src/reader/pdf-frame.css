@@ -125,6 +125,16 @@
   font-size: 12px;
   color: var(--rd-ink);
 }
+.pv-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--rd-tint);
+  color: var(--rd-ink);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+}
 .pv-goto input {
   width: 60px;
   padding: 3px 5px;

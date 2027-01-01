@@ -192,6 +192,12 @@ def _pinned_document(db, b, cache, pin: Pin):
     ).with_paragraphs()
 
 
+def _verify_pin(pin: Pin, material: ResearchMaterial) -> None:
+    if pin.area or pin.span or pin.table:
+        require((material.groups[0].key,) == pin.slots, INVALID)
+    require(pin.evidence_hash == material.evidence_digest, INVALID)
+
+
 def _load(
     db: Session,
     ws: UUID,
@@ -213,8 +219,6 @@ def _load(
     if region:
         reading = checked(row)
         material = pdf_areas.restore(reading, bindings(db, ws, kb, reading.request.version_ids), region)
-        if pin:
-            require((material.groups[0].key,) == pin.slots, INVALID)
     elif extent or choice:
         reading = checked(row)
         if choice:
@@ -233,14 +237,12 @@ def _load(
             assert extent is not None
             doc = _research_doc(db, ws, kb, reading, extent.version_id, cache)
             material = restore(db, reading, doc, extent)
-        if pin:
-            require((material.groups[0].key,) == pin.slots, INVALID)
     else:
         result = _hydrate(db, ws, row, cache)
         current = bindings(db, ws, kb, result.reading.effective_ids)
         material = collect(db, result, current, cache, pin.slots if pin else None)
     if pin:
-        require(pin.evidence_hash == material.evidence_digest, INVALID)
+        _verify_pin(pin, material)
     return row.digest, material
 
 
@@ -281,7 +283,38 @@ def _scope(db: Session, ws: UUID, pin: Pin):
     row = record(db, ws, pin.kb_id, pin.reading_id)
     require(row.digest == pin.reading_hash, INVALID)
     item = checked(row)
-    bindings(db, ws, pin.kb_id, item.request.version_ids)
+    return item, bindings(db, ws, pin.kb_id, item.request.version_ids)
+
+
+def _per_reading(pins: tuple[Pin, ...]) -> tuple[list[Pin], ...]:
+    # Different turns about the same file are separate authorities. Including
+    # the expected digest ensures a bad later pin cannot borrow a valid check.
+    groups: dict[tuple[UUID, UUID, str], list[Pin]] = {}
+    for pin in pins:
+        groups.setdefault((pin.kb_id, pin.reading_id, pin.reading_hash), []).append(pin)
+    return tuple(groups.values())
+
+
+def _page_materials(
+    db: Session, ws: UUID, pins: tuple[Pin, ...], selected: set[UUID]
+) -> dict[UUID, tuple[ResearchMaterial, tuple[NewVersion, ...]]]:
+    result = {}
+    for group in _per_reading(pins):
+        first = group[0]
+        reading, bound = _scope(db, ws, first)
+        areas = tuple(p.area for p in group if p.area)
+        require(len(areas) == len(group), INVALID)
+        batch = pdf_areas.restore_many(reading, bound, areas)
+        versions = reading.request.version_ids
+        if _evolution():
+            # Keep the post-read publication check. PDF positions never
+            # require the dated text projection used for Word and Markdown.
+            require(bindings(db, ws, first.kb_id, versions) == bound, INVALID)
+        updates = _updates(db, ws, first.kb_id, set(versions), selected)
+        for pin, material in zip(group, batch, strict=True):
+            _verify_pin(pin, material)
+            result[pin.id] = material, updates
+    return result
 
 
 def _marker_ok(marker: Cursor, entries: list[Collected]) -> bool:
@@ -380,10 +413,14 @@ def _view(
     entries = []
     size = 0
     selected = {p.area.version_id for p in snap.pins if p.area}
+    pages = _page_materials(db, ws, snap.pins, selected) if selected else {}
     for pin in snap.pins:
-        _, m = _load(db, ws, pin.kb_id, pin.reading_id, cache, pin)
+        if pin.area:
+            m, updates = pages[pin.id]
+        else:
+            _, m = _load(db, ws, pin.kb_id, pin.reading_id, cache, pin)
         times = []
-        if _evolution() or pin.span or pin.table:
+        if not pin.area and (_evolution() or pin.span or pin.table):
             versions = tuple(dict.fromkeys(g.source.version_id for g in m.groups))
             for i, b in enumerate(bindings(db, ws, pin.kb_id, versions)):
                 if b.source.format not in {"DOCX", "TXT", "MD"}:
@@ -396,7 +433,8 @@ def _view(
         size += len(m.model_dump_json().encode())
         if size > 4 * 1024 * 1024:
             raise HTTPException(413, "research_topic_too_large")
-        updates = _updates(db, ws, pin.kb_id, {g.source.version_id for g in m.groups}, selected)
+        if not pin.area:
+            updates = _updates(db, ws, pin.kb_id, {g.source.version_id for g in m.groups}, selected)
         roles = {r.label for r in pin.roles}
         require(len(roles) == len(pin.roles) and roles <= _row_keys(m), INVALID)
         entries.append(
@@ -924,8 +962,8 @@ def mount(app, principal, cache: ProjectionCache):
             ):
                 snap = state(row)
                 try:
-                    for pin in snap.pins:
-                        _scope(db, workspace, pin)
+                    for group in _per_reading(snap.pins):
+                        _scope(db, workspace, group[0])
                 except HTTPException as e:
                     # No title or user text is exposed for an inaccessible source.
                     if e.status_code in {403, 404} or e.detail == "reading_source_not_ready":

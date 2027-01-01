@@ -137,6 +137,7 @@ export function PageFrame({
   source,
   page,
   go,
+  queuedPage,
   editor,
   pin,
   pointer,
@@ -145,6 +146,7 @@ export function PageFrame({
   source: Source;
   page: number;
   go: (n: number) => void;
+  queuedPage?: number;
   editor?: Editor;
   pin?: Area;
 }) {
@@ -164,6 +166,7 @@ export function PageFrame({
           total: validateSource(source),
           pointer: pin ? undefined : pointer,
           go,
+          queuedPage,
           layer: editor && <Overlay key={page} {...editor} />,
         }}
       />

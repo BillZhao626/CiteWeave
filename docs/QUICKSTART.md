@@ -109,6 +109,8 @@ uv run --frozen python scripts/reader_walkthrough.py .\receiver-run --ofdm
 
 要复现工作台画面，按上面的 `-ReaderCpu -ResearchDesk` 说明准备独立实例及本地向量模型。按相同参数停止，在该实例的配置中将 `CW_READING_PDF_AREAS_ENABLED`、`CW_READING_PDF_PAIRS_ENABLED` 设为 `true`，重新启动。在同一资料库先后添加两份 PDF，各自勾选「PDF 原页研究」。保留其他原始数据用于本机计算。按[核查步骤](RESEARCH_WORKSPACE.md#哪些包值得精校正)打开、框选和重开。若要关闭试用入口，恢复这两项的原值并重启。已有标记与材料仍在，需要同一功能配置才可继续核查。
 
+若要对照逐包记录，同时开启 `CW_READING_PDF_ARITHMETIC_ENABLED=true` 并重启刷新。保留 `OFDM-paired.csv`，从已保存的议题点「核对逐行数据」。[从分组追到同一个包](RESEARCH_WORKSPACE.md#从分组追到同一个包)演示改分界、查看反例和选回原表。保存前请先检查汇总能否写入工作区。关闭这项后，已保存的明文笔记仍可读。
+
 ### 核查一次可复算的链路实验
 
 从仓库根目录执行以下命令。使用上面安装步骤所含的开发依赖，指定一个不存在的新目录。

@@ -17,6 +17,8 @@ React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
 [生成两份原始 PDF 和逐包数据](docs/QUICKSTART.md#生成接收机实验记录) · [核查分组与随机对照](docs/RESEARCH_WORKSPACE.md#哪些包值得精校正) · [仿真源码](scripts/ofdm_experiment.py)
 
+研究议题里还能[用原表换一个分界，追到同一个包](docs/RESEARCH_WORKSPACE.md#从分组追到同一个包)。两个种子合计少错了 1,081 位，但 8,192 个包中有 1,725 个反而变差。逐行核算在本机浏览器完成，需要手动选列，默认关闭。
+
 图中为 18 dB、种子 9257 的本机开发示例。读者选择两处原文并写下自己的判断。示例可离线复算，使用合成信号，未做硬件测试。
 
 ## 多发两次，效果就更好吗？

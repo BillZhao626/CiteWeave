@@ -1,9 +1,10 @@
-import { Fragment, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useRef, useState } from "react";
 import {
   Calculator,
   Check,
   CornerDownLeft,
   ExternalLink,
+  FileSpreadsheet,
   TriangleAlert,
   X,
 } from "lucide-react";
@@ -13,7 +14,10 @@ import {
   type Check as Result,
 } from "./reading-arithmetic";
 import type { MarkedPage } from "./pdf-strips";
+import { recordLine, type RecordLine } from "./paired-note";
 import "./reading-math.css";
+
+const PairedPanel = lazy(() => import("./paired-panel"));
 
 export type Review = {
   marks: MarkedPage[];
@@ -105,6 +109,7 @@ export default function ReadingMath({
   saved?: boolean;
 }) {
   const [draft, setDraft] = useState<Trial>();
+  const [sheet, setSheet] = useState<true | RecordLine>();
   const [original, replace] = useState<ReturnType<typeof trials>[number]>();
   const input = useRef<HTMLTextAreaElement>(null);
   const parsed = trials(text);
@@ -169,7 +174,42 @@ export default function ReadingMath({
   // already has the full original text in the editor.
   function prose(from: number, until?: number) {
     if (!saved) return;
-    const words = text.split("\n").slice(from, until).join("\n");
+    const lines = text.split("\n").slice(from, until);
+    const records = lines.map(recordLine);
+    if (records.some(Boolean)) {
+      return lines.map((line, i) => {
+        const check = records[i];
+        if (!check)
+          return (
+            <p className="rq-note" key={i}>
+              {line || "\u00a0"}
+            </p>
+          );
+        return (
+          <section key={i} className="rm-math-record">
+            <strong>
+              原表核算 · {check.spec.group ? "所有组汇总" : "全表汇总"}
+            </strong>
+            <span>{check.summary}</span>
+            <small>{check.how}</small>
+            <small>保存时的读数，需选原表复算。</small>
+            <details>
+              <summary>查看保存的内容</summary>
+              <code>{line}</code>
+            </details>
+            <button
+              type="button"
+              disabled={disabled || !!draft}
+              onClick={() => setSheet(check)}
+            >
+              <FileSpreadsheet size={14} />
+              选原表复算
+            </button>
+          </section>
+        );
+      });
+    }
+    const words = lines.join("\n");
     return words ? <p className="rq-note">{words}</p> : null;
   }
   return (
@@ -390,6 +430,28 @@ export default function ReadingMath({
           <Calculator size={15} />
           {parsed.length ? "再算一笔" : "试算数值与单位"}
         </button>
+      )}
+      {!draft && (
+        <button
+          type="button"
+          className="rm-math-start"
+          disabled={disabled}
+          onClick={() => setSheet(true)}
+        >
+          <FileSpreadsheet size={15} />
+          核对逐行数据
+        </button>
+      )}
+      {sheet && (
+        <Suspense fallback={<small role="status">正在打开核对表…</small>}>
+          <PairedPanel
+            saved={sheet === true ? undefined : sheet}
+            text={text}
+            disabled={disabled}
+            leave={() => setSheet(undefined)}
+            append={update}
+          />
+        </Suspense>
       )}
     </div>
   );

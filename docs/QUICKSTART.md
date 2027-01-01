@@ -11,7 +11,7 @@
 新工作目录可用下面的命令取回评审分支。若本机已有项目，请保留原工作树、分支、配置、数据库和原文，先确认正在评审的提交。升级前请阅读[迁移和历史兼容范围](ARCHITECTURE.md#本机导读的证据与历史)。
 
 ```powershell
-git clone --single-branch --branch codex/v03-research-brief-20261229 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-receiver-study-20270102 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 ```
 
@@ -96,6 +96,18 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 还想[按章节核对原话](RESEARCH_WORKSPACE.md#不知道原文用什么词)时，在同一 `.env` 中保留 `CW_READING_SOURCE_CAPTURE_ENABLED=true`，再加上 `CW_READING_SECTION_BROWSE_ENABLED=true`，按原参数启动。仅在单份 DOCX 阅读中提供入口，默认关闭。关闭第二项即可保留原文选段，已有议题不受影响。
 
 要在已有条件原文上[复核未决事项](RESEARCH_WORKSPACE.md#同一个缩写可能指两组不同条件)，在同一试验实例的 `.env` 设置 `CW_READING_CONDITION_PASSAGES_ENABLED=true` 和 `CW_READING_DECISION_SCOPE_ENABLED=true`，按原参数重新启动研究工作台。两项默认关闭，无需外部模型。第一项只开通首问的条件原文，第二项允许在相同资料范围内核查未决表述。要停用新追问请将第二项改回 `false`，用当前应用重开已保存的记录。
+
+### 生成接收机实验记录
+
+先按[安装说明](#安装依赖与离线检查)准备 Python 开发依赖。在仓库根目录运行下面的命令，输出目录必须尚未存在。单独生成文件只用本机 CPU，无需启动服务、下载模型或设置 API 密钥。
+
+```powershell
+uv run --frozen python scripts/reader_walkthrough.py .\receiver-run --ofdm
+```
+
+打开 `OFDM-receiver-notebook.pdf` 看实验参数及误码计数，用 `OFDM-paired-audit.pdf` 按接收包追溯差异。另有六份 CSV 和两份 NumPy 数据供[复算](RESEARCH_WORKSPACE.md#哪些包值得精校正)。其中两份 PDF 引用同一批数据。请保留终端输出的 SHA-256 以及本次 Git 提交号。
+
+要复现工作台画面，按上面的 `-ReaderCpu -ResearchDesk` 说明准备独立实例及本地向量模型。按相同参数停止，在该实例的配置中将 `CW_READING_PDF_AREAS_ENABLED`、`CW_READING_PDF_PAIRS_ENABLED` 设为 `true`，重新启动。在同一资料库先后添加两份 PDF，各自勾选「PDF 原页研究」。保留其他原始数据用于本机计算。按[核查步骤](RESEARCH_WORKSPACE.md#哪些包值得精校正)打开、框选和重开。若要关闭试用入口，恢复这两项的原值并重启。已有标记与材料仍在，需要同一功能配置才可继续核查。
 
 ### 核查一次可复算的链路实验
 

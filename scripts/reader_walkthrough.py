@@ -265,6 +265,14 @@ def link_experiment() -> dict[str, bytes]:
     return documents()
 
 
+def receiver_experiment() -> dict[str, bytes]:
+    if __package__:
+        from .ofdm_notebook import documents
+    else:
+        from ofdm_notebook import documents
+    return documents()
+
+
 def write(
     folder: Path,
     *,
@@ -275,6 +283,7 @@ def write(
     study: bool = False,
     register: bool = False,
     link: bool = False,
+    ofdm: bool = False,
 ) -> None:
     selected = [
         factory
@@ -286,11 +295,14 @@ def write(
             (study, field_test),
             (register, proceedings),
             (link, link_experiment),
+            (ofdm, receiver_experiment),
         )
         if enabled
     ]
     if len(selected) > 1:
         raise ValueError("choose a single walkthrough")
+    if ofdm and folder.exists():
+        raise FileExistsError(folder)
     files = (selected[0] if selected else proposals)()
     folder.mkdir()
     if versions:
@@ -318,6 +330,9 @@ if __name__ == "__main__":
     demo.add_argument("--study", action="store_true", help="生成带场景限制的语音回传试验记录。")
     demo.add_argument("--register", action="store_true", help="生成馆藏手稿的提案和部分批准的纪要。")
     demo.add_argument("--link", action="store_true", help="运行 BPSK 链路仿真，生成 PDF 曲线和 Word 原表。")
+    demo.add_argument(
+        "--ofdm", action="store_true", help="生成接收机实验的原始误码记录、配对差值和核查用 PDF。"
+    )
     args = parser.parse_args()
     try:
         write(
@@ -329,6 +344,7 @@ if __name__ == "__main__":
             study=args.study,
             register=args.register,
             link=args.link,
+            ofdm=args.ofdm,
         )
     except FileExistsError:
         parser.error("指定位置已经存在。请换一个空闲目录名。")

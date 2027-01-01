@@ -6,8 +6,18 @@
 
 React / TypeScript / FastAPI / PostgreSQL / Redis / Celery / Qdrant
 
-[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-research-brief-20261229)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
+[![CI](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml/badge.svg?branch=codex%2Fv03-receiver-study-20270102)](https://github.com/BillZhao626/CiteWeave/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+## 误码减少主要来自哪些包？
+
+同一次接收机仿真中，打开频偏精校正后一共少错 541 位。把总表和分组表放在一起看，能发现其中 529 位来自残余频偏较大的 1,539 个包。这个分组用了仿真真值。换成接收前导能测到的量，还能提前找出值得精校正的包吗？
+
+![在研究议题核查同一组接收机仿真的误码总数、分组贡献和个人判断](docs/assets/product/receiver-study.png)
+
+[生成两份原始 PDF 和逐包数据](docs/QUICKSTART.md#生成接收机实验记录) · [核查分组与随机对照](docs/RESEARCH_WORKSPACE.md#哪些包值得精校正) · [仿真源码](scripts/ofdm_experiment.py)
+
+图中为 18 dB、种子 9257 的本机开发示例。读者选择两处原文并写下自己的判断。示例可离线复算，使用合成信号，未做硬件测试。
 
 ## 多发两次，效果就更好吗？
 
@@ -150,7 +160,7 @@ Memory M1 与 Retrieval R1 已封存为 **HOLD**，研究候选保持默认关�
 准备 Python 3.12、Node 22.20+、pnpm 11.19.0。在仓库根目录运行：
 
 ```powershell
-git clone --single-branch --branch codex/v03-research-brief-20261229 https://github.com/BillZhao626/CiteWeave.git
+git clone --single-branch --branch codex/v03-receiver-study-20270102 https://github.com/BillZhao626/CiteWeave.git
 cd CiteWeave
 python -m pip install uv==0.12.13
 uv sync --frozen

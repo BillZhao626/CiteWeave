@@ -27,6 +27,7 @@ from .extract import identity
 from .focus import _COMPARE, _QUOTED, _SUMMARY, _UNSUPPORTED, _names
 from .grouped_tables import HeaderTable
 from .guide_article import article
+from .guide_authored import authored
 from .guide_comparison import within
 from .guide_context import continued
 from .guide_minutes import minutes
@@ -224,6 +225,13 @@ def follow_comparison(
     docs: tuple[Document, ...], request: ReadRequest, turn: UUID, prior: Reading | None
 ) -> tuple[ReadingFocus, BriefPlan] | None:
     value = continued(docs, request, turn, prior)
+    return _pack(docs, turn, value, prior) if value else None
+
+
+def author_comparison(
+    docs: tuple[Document, ...], request: ReadRequest, turn: UUID, prior: Reading | None
+) -> tuple[ReadingFocus, BriefPlan] | None:
+    value = authored(docs, request, turn, prior)
     return _pack(docs, turn, value, prior) if value else None
 
 

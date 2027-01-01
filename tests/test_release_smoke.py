@@ -191,6 +191,8 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             smoke.ensure_reader_profile(original, trace, research=True, **options)
         desk["services"]["api"]["environment"].update(
             CW_READING_RESEARCH_ENABLED="true",
+            CW_READING_SAME_FILE_ENABLED="false",
+            CW_READING_AUTHORED_COMPARISONS_ENABLED="false",
             CW_READING_TABLE_DISCUSSION_ENABLED="false",
             CW_READING_TABLE_READOUT_ENABLED="false",
             CW_READING_PDF_AREAS_ENABLED="false",
@@ -210,6 +212,20 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             CW_READING_MATCHED_DIFFERENCES_ENABLED="true",
         )
         smoke.ensure_reader_profile(original, desk, research=True, **options)
+        compared = json.loads(json.dumps(desk))
+        settings = compared["services"]["api"]["environment"]
+        settings["CW_READING_SAME_FILE_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, compared, research=True, same_file=True, **options)
+        settings["CW_READING_AUTHORED_COMPARISONS_ENABLED"] = "true"
+        smoke.ensure_reader_profile(
+            original, compared, research=True, same_file=True, authored=True, **options
+        )
+        with pytest.raises(RuntimeError, match="require same-file"):
+            smoke.ensure_reader_profile(original, compared, research=True, authored=True, **options)
+        with pytest.raises(RuntimeError, match="requires research"):
+            smoke.ensure_reader_profile(original, compared, same_file=True, **options)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, compared, research=True, **options)
         tables = json.loads(json.dumps(desk))
         tables["services"]["api"]["environment"]["CW_READING_TABLE_DISCUSSION_ENABLED"] = "true"
         smoke.ensure_reader_profile(original, tables, research=True, discussion=True, **options)

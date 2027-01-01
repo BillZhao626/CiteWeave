@@ -848,6 +848,7 @@ class Reading(Fixed):
             "option-check-v1",
             "topic-return-v1",
             "within-document-v1",
+            "author-comparison-v1",
             "comparison-context-v1",
             "contributions-v1",
             "contributions-v2",
@@ -985,7 +986,7 @@ class Reading(Fixed):
             or self.documents[0].source.version_id != self.request.version_ids[0]
         ):
             raise ValueError("reading_comparison_history")
-        if self.guide_revision == "within-document-v1" and (
+        if self.guide_revision in ("within-document-v1", "author-comparison-v1") and (
             len(self.request.version_ids) != 1
             or len(self.documents) != 1
             or self.documents[0].source.version_id != self.request.version_ids[0]

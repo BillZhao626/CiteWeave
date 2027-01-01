@@ -367,7 +367,8 @@ export function SectionGuide({
     b.guide_revision === "cover-list-v1" ||
     b.guide_revision === "option-check-v1" ||
     b.guide_revision === "topic-return-v1" ||
-    b.guide_revision === "within-document-v1";
+    b.guide_revision === "within-document-v1" ||
+    b.guide_revision === "author-comparison-v1";
   return (
     <section
       className="rd-guide"

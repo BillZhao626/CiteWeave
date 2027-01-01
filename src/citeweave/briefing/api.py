@@ -254,6 +254,8 @@ def _hydrate(db: Session, workspace: UUID, row: Row, cache: ProjectionCache | No
         restored_guide = (
             guide.follow_comparison(originals, val.request, val.id, context)
             if val.guide_revision == "comparison-context-v1"
+            else guide.author_comparison(originals, val.request, val.id, context)
+            if val.guide_revision == "author-comparison-v1"
             else guide.within_document(originals, val.request, val.id, context)
             if val.guide_revision == "within-document-v1"
             else guide.option_check(originals, val.request, val.id)
@@ -1013,12 +1015,17 @@ def create(
                 and local(opened, query, context)
             ):
                 comparison = guide.within_document(opened, query, turn, context)
+                if comparison:
+                    guide_revision = "within-document-v1"
+                elif settings().reading_authored_comparisons_enabled:
+                    comparison = guide.author_comparison(opened, query, turn, context)
+                    if comparison:
+                        guide_revision = "author-comparison-v1"
                 if not comparison:
                     issue = LOCAL_GAP
             if comparison:
                 docs = opened
                 focus, plan = comparison
-                guide_revision = "within-document-v1"
             else:
                 plan = compose(
                     docs,

@@ -43,6 +43,8 @@ def ensure_reader_profile(
     sources=False,
     contributions=False,
     research=False,
+    same_file=False,
+    authored=False,
     discussion=False,
     readout=False,
     pages=False,
@@ -110,6 +112,10 @@ def ensure_reader_profile(
         if not sources:
             raise RuntimeError("contribution comparison requires source roles")
         expected["services"]["api"]["environment"]["CW_READING_CONTRIBUTION_TRACE_ENABLED"] = "true"
+    if authored and not same_file:
+        raise RuntimeError("author comparisons require same-file reading")
+    if same_file and not research:
+        raise RuntimeError("same-file reading requires research")
     if readout and not discussion:
         raise RuntimeError("table readout requires original table discussion")
     if discussion and not research:
@@ -135,6 +141,8 @@ def ensure_reader_profile(
             raise RuntimeError("research requires contribution comparison")
         expected["services"]["api"]["environment"].update(
             CW_READING_RESEARCH_ENABLED="true",
+            CW_READING_SAME_FILE_ENABLED="true" if same_file else "false",
+            CW_READING_AUTHORED_COMPARISONS_ENABLED="true" if authored else "false",
             CW_READING_TABLE_DISCUSSION_ENABLED="true" if discussion else "false",
             CW_READING_TABLE_READOUT_ENABLED="true" if readout else "false",
             CW_READING_PDF_AREAS_ENABLED="true" if pages else "false",
@@ -215,6 +223,8 @@ def main(argv=None):
         args,
         timeout=90,
         *,
+        same_file=False,
+        authored=False,
         discussion=False,
         readout=False,
         pages=False,
@@ -232,6 +242,8 @@ def main(argv=None):
             cwd=ROOT,
             env={
                 **env,
+                **({"CW_READING_SAME_FILE_ENABLED": "true"} if same_file else {}),
+                **({"CW_READING_AUTHORED_COMPARISONS_ENABLED": "true"} if authored else {}),
                 **({"CW_READING_TABLE_DISCUSSION_ENABLED": "true"} if discussion else {}),
                 **({"CW_READING_TABLE_READOUT_ENABLED": "true"} if readout else {}),
                 **({"CW_READING_PDF_AREAS_ENABLED": "true"} if pages else {}),
@@ -467,6 +479,8 @@ networks:
                     run(
                         label,
                         command + ["config", "--format", "json"],
+                        same_file=flags.get("same_file", False),
+                        authored=flags.get("authored", False),
                         discussion=flags.get("discussion", False),
                         readout=flags.get("readout", False),
                         pages=flags.get("pages", False),
@@ -577,6 +591,8 @@ networks:
             research = dict(sources=True, contributions=True, research=True, **complete)
             verify_profile("research workspace", desk, **research)
             verify_profile("original tables", desk, discussion=True, **research)
+            verify_profile("within one file", desk, same_file=True, **research)
+            verify_profile("author comparisons", desk, same_file=True, authored=True, **research)
             verify_profile(
                 "link study with original figures and tables",
                 desk,
@@ -585,6 +601,8 @@ networks:
                 session=True,
                 discussion=True,
                 readout=True,
+                same_file=True,
+                authored=True,
                 **research,
             )
             verify_profile("research workspace with local PDF page review", desk, pages=True, **research)

@@ -294,6 +294,7 @@ function validateGuide({ reading: b, excerpts }: Wire) {
         "option-check-v1",
         "topic-return-v1",
         "within-document-v1",
+        "author-comparison-v1",
         "comparison-context-v1",
         "contributions-v1",
         "contributions-v2",
@@ -328,7 +329,8 @@ function validateGuide({ reading: b, excerpts }: Wire) {
   )
     throw new Error("reading_identity_invalid");
   if (
-    b.guide_revision === "within-document-v1" &&
+    (b.guide_revision === "within-document-v1" ||
+      b.guide_revision === "author-comparison-v1") &&
     (b.request.version_ids.length !== 1 ||
       b.documents.length !== 1 ||
       b.documents[0].source.version_id !== b.request.version_ids[0] ||

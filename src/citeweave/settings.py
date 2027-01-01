@@ -130,6 +130,7 @@ class Settings(BaseSettings):
     reading_table_readout_enabled: bool = False
     reading_row_review_enabled: bool = False
     reading_same_file_enabled: bool = False
+    reading_authored_comparisons_enabled: bool = False
     reading_comparison_context_enabled: bool = False
     reading_evidence_roles_enabled: bool = False
     # Trusted deployment pins for verified Word layout metadata, never user input.

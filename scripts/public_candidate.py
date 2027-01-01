@@ -206,6 +206,7 @@ PUBLIC_DOCS = {
     "docs/adr/0427-research-pairs.md",
     "docs/adr/0428-stable-page-comparisons.md",
     "docs/adr/0429-page-save-navigation.md",
+    "docs/adr/0430-paired-originals.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

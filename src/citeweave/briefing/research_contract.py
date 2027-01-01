@@ -72,6 +72,35 @@ class AddArea(ProposalSelection):
     area: PdfArea
 
 
+class StartPagePair(Fixed):
+    """Create two single-file page records in one new research topic."""
+
+    kind: Literal["pdf_pair"]
+    kb_id: UUID
+    title: Title
+    question: str = Field(min_length=1, max_length=1200)
+    areas: tuple[PdfArea, ...] = Field(min_length=2, max_length=2)
+    note: str | None = Field(default=None, min_length=1, max_length=1800)
+
+    @field_validator("title")
+    @classmethod
+    def single_line(cls, value: str) -> str:
+        if "\n" in value:
+            raise ValueError("invalid_research_title")
+        return _clean(value)
+
+    @field_validator("question", "note")
+    @classmethod
+    def visible(cls, value: str | None) -> str | None:
+        return _clean(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def separate(self) -> Self:
+        if self.areas[0].version_id == self.areas[1].version_id:
+            raise ValueError("distinct_page_versions_required")
+        return self
+
+
 class PageQuery(Fixed):
     version_id: UUID
     term: str = Field(min_length=1, max_length=128)
@@ -276,6 +305,7 @@ class UpdateTopic(Fixed):
     change: (
         AddExcerpt
         | AddArea
+        | StartPagePair
         | AddSourceTable
         | SetFinding
         | DropFinding

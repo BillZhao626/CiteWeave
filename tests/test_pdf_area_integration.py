@@ -471,3 +471,140 @@ def test_area_proof_is_scoped_to_a_reading_and_a_single_view(workspace, monkeypa
         accepted = c.put(topic, json=edit)
         assert accepted.status_code == 200
         assert c.put(topic, json=edit).json() == accepted.json()
+
+
+def test_one_deliberate_pair_is_all_or_nothing_and_reopens_after_rollback(workspace, monkeypatch):
+    ws, kb, url, other, _ = workspace
+    cfg = settings()
+    monkeypatch.setattr(cfg, "reading_research_enabled", True)
+    monkeypatch.setattr(cfg, "reading_pdf_areas_enabled", True)
+    flag = "reading_pdf_pairs_enabled"
+    monkeypatch.setattr(cfg, flag, False)
+    question = "Can these two timing measurements be compared?"
+    with client(ws) as c:
+
+        def file(n):
+            body = _pages(n)
+            uploaded = c.post(
+                f"/v1/knowledge-bases/{kb}/documents",
+                params=dict(
+                    license="local-review-only", filename=f"timing-{n}.pdf", ingestion_profile=PAGE_REVIEW
+                ),
+                content=body,
+                headers={"content-type": "application/pdf", "Idempotency-Key": str(uuid4())},
+            )
+            assert uploaded.status_code == 202
+            run_ingestion(uploaded.json()["job"]["id"])
+            return dict(
+                version_id=uploaded.json()["version"]["id"],
+                page=2,
+                source_sha256=sha256(body).hexdigest(),
+                left=1100,
+                right=5100,
+                top=510,
+                bottom=5600,
+            )
+
+        first, second = file(35), file(74)
+        op = str(uuid4())
+        path = "/v1/research-topics/" + op
+        change = dict(
+            kind="pdf_pair",
+            kb_id=str(kb),
+            question=question,
+            areas=[first, second],
+            title="Original times",
+            note="Different loads. Check before comparing.",
+        )
+        data = dict(operation_id=op, change=change)
+        n = read_count(ws)
+        assert "reading_pdf_pairs" not in c.get("/v1/runtime-capabilities").json()
+        assert c.put(path, json=data).status_code == 409
+        monkeypatch.setattr(cfg, flag, True)
+        assert c.get("/v1/runtime-capabilities").json()["reading_pdf_pairs"]
+        with client(uuid4()) as stranger:
+            assert stranger.put(path, json=data).status_code == 404
+        # The ordinary reading still accepts only one original.
+        assert (
+            submit(
+                c, url, dict(question=question, version_ids=[a["version_id"] for a in change["areas"]])
+            ).status_code
+            == 409
+        )
+        for bad in ([first], [first, first], [first, second, first], [first, dict(second, bottom=510)]):
+            assert c.put(path, json=dict(data, change=dict(change, areas=bad))).status_code == 422
+        for bad, status in [
+            ({"version_id": str(uuid4())}, 404),
+            ({"source_sha256": "a" * 64}, 409),
+            ({"page": 3}, 409),
+            ({"version_id": str(other)}, 409),
+        ]:
+            assert (
+                c.put(
+                    path, json=dict(data, change=dict(change, areas=[first, dict(second, **bad)]))
+                ).status_code
+                == status
+            )
+            assert read_count(ws) == n
+        # Fail the second source at the final rebuild after both inserts have flushed.
+        restore = pdf_areas.restore_many
+        second_reads = []
+
+        def unavailable(b, bound, areas):
+            if areas[0].version_id == UUID(second["version_id"]):
+                second_reads.append(1)
+                if len(second_reads) == 2:
+                    raise HTTPException(409, "pdf_area_source_changed")
+            return restore(b, bound, areas)
+
+        with monkeypatch.context() as m:
+            m.setattr(pdf_areas, "restore_many", unavailable)
+            assert c.put(path, json=data).status_code == 409
+            assert len(second_reads) == 2
+        assert read_count(ws) == n and c.get(path).status_code == 404
+
+        gate = Barrier(2)
+
+        # Concurrent requests against one service that has completed startup.
+        def execute(_):
+            gate.wait(timeout=20)
+            response = c.put(path, json=data)
+            assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+            return response.json()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            created, replay = pool.map(execute, range(2))
+        assert created == replay == c.get(path).json()
+        assert created["revision_id"] == created["topic_id"] == op and created["pins"] == 2
+        assert created["note"]["text"] == change["note"] and not created["note"]["checked"]
+        ids = [entry["id"] for entry in created["entries"]]
+        assert ids == created["page_navigation"]["comparison"] == created["note"]["basis"]
+        assert [x["number"] for x in created["page_navigation"]["labels"]] == [1, 2]
+        assert len({entry["material"]["reading_id"] for entry in created["entries"]}) == 2
+        for area, entry in zip(change["areas"], created["entries"], strict=True):
+            item = entry["material"]
+            assert item["question"] == question and item["groups"][0]["area"] == area
+            origin = c.get(url + "/" + item["reading_id"]).json()["reading"]
+            assert (
+                len(origin["documents"]) == 1
+                and origin["documents"][0]["source"]["version_id"] == area["version_id"]
+            )
+            assert not origin["references"] and origin["request"]["question"] == question
+        assert read_count(ws) == n + 2
+        assert c.put(path, json=dict(data, change=dict(change, title="Altered title"))).status_code == 409
+        with client(uuid4()) as stranger:
+            assert stranger.get(path).status_code == 404
+            assert stranger.put(path, json=data).status_code in {404, 409}
+        # A second start cannot replace the current topic. Existing read and edit paths
+        # can still open, edit and remove marks with new paired writes disabled.
+        assert c.put(path, json=dict(data, operation_id=str(uuid4()), expected=op)).status_code == 409
+        monkeypatch.setattr(cfg, flag, False)
+        assert c.get(path).json() == created
+        assert c.put(path, json=data).json() == created
+        remove = dict(kind="remove", pin_id=ids[1])
+        response = c.put(path, json=dict(operation_id=str(uuid4()), expected=op, change=remove))
+        assert response.status_code == 200
+        one = response.json()
+        assert one["changed"] and one["pins"] == 1 and one["page_navigation"]["interrupted"]
+        assert not one["page_navigation"]["comparison"]
+        assert c.put(path, json=data).json() == one and read_count(ws) == n + 2

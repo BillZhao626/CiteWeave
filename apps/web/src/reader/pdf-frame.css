@@ -401,6 +401,13 @@
   border-radius: 2px;
   mix-blend-mode: multiply;
 }
+/* Preserve plotted colors between curves when working with two originals. */
+.pv-study.du-spread .pv-mark,
+.pv-study .pv-paper[data-framed] .evidence-highlight {
+  background: transparent;
+  mix-blend-mode: normal;
+  outline: 2px solid #07806d;
+}
 .pv-whole {
   position: absolute;
   right: 5px;

@@ -6578,6 +6578,8 @@ export interface components {
             reading_pdf_leads?: boolean;
             /** Reading Pdf Check */
             reading_pdf_check?: boolean;
+            /** Reading Pdf Pairs */
+            reading_pdf_pairs?: boolean;
             /** Reading Source Checks */
             reading_source_checks?: boolean;
             /** Reading Table Discussion */
@@ -7108,6 +7110,30 @@ export interface components {
             first: number;
             /** Last */
             last: number;
+        };
+        /**
+         * StartPagePair
+         * @description Create two single-file page records in one new research topic.
+         */
+        StartPagePair: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "pdf_pair";
+            /**
+             * Kb Id
+             * Format: uuid
+             */
+            kb_id: string;
+            /** Title */
+            title: string;
+            /** Question */
+            question: string;
+            /** Areas */
+            areas: components["schemas"]["PdfArea"][];
+            /** Note */
+            note?: string | null;
         };
         /** StateValue */
         StateValue: {
@@ -7803,7 +7829,7 @@ export interface components {
             /** Expected */
             expected?: string | null;
             /** Change */
-            change: components["schemas"]["AddExcerpt"] | components["schemas"]["AddArea"] | components["schemas"]["AddSourceTable"] | components["schemas"]["SetFinding"] | components["schemas"]["DropFinding"] | components["schemas"]["AddEvidence"] | components["schemas"]["Judgment"] | components["schemas"]["SetMarker"] | components["schemas"]["SetPageComparison"] | components["schemas"]["RemoveEvidence"] | components["schemas"]["ClearNote"] | components["schemas"]["SetRole"];
+            change: components["schemas"]["AddExcerpt"] | components["schemas"]["AddArea"] | components["schemas"]["StartPagePair"] | components["schemas"]["AddSourceTable"] | components["schemas"]["SetFinding"] | components["schemas"]["DropFinding"] | components["schemas"]["AddEvidence"] | components["schemas"]["Judgment"] | components["schemas"]["SetMarker"] | components["schemas"]["SetPageComparison"] | components["schemas"]["RemoveEvidence"] | components["schemas"]["ClearNote"] | components["schemas"]["SetRole"];
         };
         /** UploadResult */
         UploadResult: {

@@ -255,8 +255,38 @@ export async function revise({ topic, body }: Mutation) {
     )
       throw Error("unexpected_area_revision");
   }
+  if (
+    body.change.kind === "pdf_pair" &&
+    data.revision_id === body.operation_id
+  ) {
+    const pair = body.change;
+    const entries = data.entries;
+    if (
+      !data.pdf_areas ||
+      entries.length !== 2 ||
+      entries[0].id !== body.operation_id ||
+      data.title !== pair.title ||
+      data.pins !== 2 ||
+      data.changed ||
+      entries[0].material.reading_id === entries[1].material.reading_id ||
+      (data.note?.text ?? null) !== (pair.note ?? null) ||
+      data.note?.checked ||
+      data.page_navigation?.comparison.length !== 2 ||
+      entries.some(
+        ({ id, material: m }, i) =>
+          m.kb_id !== pair.kb_id ||
+          m.question !== pair.question ||
+          !sameArea(m.groups[0]?.area, pair.areas[i]) ||
+          data.page_navigation?.comparison[i] !== id ||
+          (data.note &&
+            (data.note.basis.length !== 2 || data.note.basis[i] !== id)),
+      )
+    )
+      throw Error("unexpected_page_pair");
+  }
   return verifiedTopic(data);
 }
+
 export async function rememberProgress(then: Topic) {
   const data = unwrap(
     await api.PUT("/v1/research-topics/{topic_id}/progress", {

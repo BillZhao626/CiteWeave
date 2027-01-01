@@ -655,6 +655,15 @@ def _publish(
     return ReadResult(reading=stored, excerpts=excerpts, condition_lines=lines)
 
 
+def start_page_record(db: Session, workspace: UUID, kb: UUID, question: str, source: Binding) -> Reading:
+    """Create one leg inside a locked, idempotent research operation. Never attach to an old thread."""
+    request = ReadRequest(version_ids=(source.source.version_id,), question=question)
+    value = pdf_areas.begin(request, (source,), kb, uuid4(), db.scalar(select(func.clock_timestamp())))
+    # Retry is fenced by the parent operation. Do not reuse another
+    # reading merely because it asked the same question about the file.
+    return _publish(db, workspace, str(uuid4()), _fingerprint(kb, request), value, (), ()).reading
+
+
 def _condition_lines(
     db: Session,
     workspace: UUID,

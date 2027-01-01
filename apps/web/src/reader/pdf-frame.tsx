@@ -9,6 +9,7 @@ import {
   Pin,
 } from "lucide-react";
 import { PdfPage } from "../pdf-page";
+import { useRuntimeCapabilities } from "../readerMode";
 import { openPdf } from "../pdf-original";
 import { PdfAccess, openStudy } from "../pdf-session";
 import { updateLabel } from "./review-state";
@@ -140,6 +141,7 @@ export function PageFrame({
   queuedPage,
   editor,
   pin,
+  fitMark,
   pointer,
 }: {
   pointer?: { page: number; y: number };
@@ -149,13 +151,18 @@ export function PageFrame({
   queuedPage?: number;
   editor?: Editor;
   pin?: Area;
+  fitMark?: boolean;
 }) {
   const ranges = useMemo(
     () => (pin ? [{ page_index: pin.page - 1, ...unscale(pin) }] : []),
     [pin],
   );
   return (
-    <section className="pv-paper" aria-label="查看原页">
+    <section
+      className="pv-paper"
+      data-framed={fitMark || undefined}
+      aria-label="查看原页"
+    >
       <PdfPage
         identity={source.version_id}
         contentUrl={fileUrl(source)}
@@ -165,6 +172,7 @@ export function PageFrame({
           page,
           total: validateSource(source),
           pointer: pin ? undefined : pointer,
+          zoomArea: fitMark && pin?.page === page ? pin : undefined,
           go,
           queuedPage,
           layer: editor && <Overlay key={page} {...editor} />,
@@ -187,9 +195,25 @@ export function FileLink({ source: s }: { source: Source }) {
   );
 }
 
-function ReturnTo({ source, pin }: { source: Source; pin: Area }) {
+function ReturnTo({
+  source,
+  pin,
+  fitMark,
+}: {
+  source: Source;
+  pin: Area;
+  fitMark: boolean;
+}) {
   const [page, go] = useState(pin.page);
-  return <PageFrame source={source} pin={pin} page={page} go={go} />;
+  return (
+    <PageFrame
+      source={source}
+      pin={pin}
+      page={page}
+      go={go}
+      fitMark={fitMark}
+    />
+  );
 }
 
 function RegionLocation({ area }: { area: Area }) {
@@ -219,6 +243,7 @@ export function PageStudy({
   children: React.ReactNode;
 }) {
   const [pos, show] = useState(topic.marker.pin_id);
+  const features = useRuntimeCapabilities();
   const marks = useMemo(
     () => selections(topic.entries, topic.page_navigation),
     [topic.entries, topic.page_navigation],
@@ -395,7 +420,16 @@ export function PageStudy({
         {view.mode === "page" ? (
           <div className="pv-filepane">
             <FileLink source={g.source} />
-            <ReturnTo key={entry.id} source={g.source} pin={g.area!} />
+            <ReturnTo
+              key={entry.id}
+              source={g.source}
+              pin={g.area!}
+              fitMark={
+                !!features.data?.reading_pdf_pairs &&
+                !shared &&
+                marks.length > 1
+              }
+            />
             <small>绿色边框是你的选区。请对照图题、表头和脚注核实判断。</small>
           </div>
         ) : (

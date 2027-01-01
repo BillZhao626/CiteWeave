@@ -1,0 +1,374 @@
+.du-modal {
+  max-width: none;
+  max-height: none;
+  width: min(1680px, calc(100% - 24px));
+  height: calc(100dvh - 24px);
+  border-radius: 16px;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--cw-border-strong);
+  background: var(--rd-paper);
+  color: var(--cw-text);
+  box-shadow: 0 16px 80px #00141355;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.du-modal::backdrop {
+  background: #051917a6;
+}
+.du-shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.du-head,
+.du-line,
+.du-file,
+.du-strip,
+.du-file a,
+.du-modal h2,
+.du-modal button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.du-modal h2 {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 0;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--rd-ink);
+}
+.du-head {
+  justify-content: space-between;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--cw-border);
+  gap: 18px;
+}
+.du-head > div {
+  flex: 1;
+  min-width: 0;
+  max-height: 4.6em;
+  overflow: auto;
+  border-left: 1px solid var(--cw-border);
+  padding-left: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.du-head button,
+.du-file button,
+.du-foot button,
+.du-wait button,
+.du-strip button {
+  flex: none;
+  padding: 6px 10px;
+  min-height: 31px;
+  border-radius: 8px;
+  color: var(--rd-ink);
+  font-weight: 550;
+  font-size: 13px;
+  background: transparent;
+  justify-content: center;
+  border: 1px solid var(--cw-border);
+  cursor: pointer;
+}
+.du-head button {
+  color: var(--cw-muted);
+  padding: 6px;
+  border-color: transparent;
+}
+.du-modal button:not(:disabled):hover {
+  background: var(--rd-tint);
+  color: var(--rd-ink);
+}
+.du-modal button:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+.du-modal :focus-visible {
+  outline: 2px solid var(--cw-accent);
+  outline-offset: 2px;
+}
+.du-spread.pv-study {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1px;
+  background: var(--cw-border-strong);
+  overflow: hidden;
+}
+.du-sheet {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--rd-paper);
+}
+.du-file {
+  padding: 9px 16px 1px;
+  gap: 10px;
+}
+.du-file b {
+  min-width: 24px;
+  text-align: center;
+  line-height: 24px;
+  color: var(--rd-ink);
+  background: var(--rd-tint);
+  border-radius: 6px;
+}
+.du-sheet:last-child .du-file b {
+  background: var(--cw-elevated);
+  color: var(--cw-iris);
+}
+.du-file a {
+  min-width: 0;
+  color: inherit;
+  font-weight: 550;
+  text-decoration: none;
+}
+.du-file a:hover {
+  text-decoration: underline;
+}
+.du-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.du-file small,
+.du-file a svg {
+  flex: none;
+  color: var(--cw-muted);
+}
+.du-file .du-draw {
+  margin-left: auto;
+  gap: 5px;
+}
+.du-file button[aria-pressed="true"],
+.du-draw[data-chosen="true"] {
+  background: var(--rd-tint);
+  border-color: var(--rd-ink);
+}
+.du-strip {
+  font-size: 12px;
+  min-height: 24px;
+  flex-wrap: wrap;
+  color: var(--cw-muted);
+  padding: 0 16px 0 50px;
+}
+.du-strip span:first-child {
+  color: var(--rd-ink);
+}
+.du-strip button {
+  font-size: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  min-height: 24px;
+  text-decoration: underline;
+}
+.du-sheet .pdf-toolbar {
+  padding: 5px 16px 9px;
+  gap: 8px;
+  border-bottom: 1px solid var(--cw-border);
+  justify-content: flex-start;
+}
+.du-sheet .pdf-scroll {
+  padding: 9px;
+  scrollbar-width: thin;
+}
+.du-sheet .pdf-page {
+  max-width: none;
+}
+.du-foot {
+  border-top: 1px solid var(--cw-border);
+  padding: 12px 18px;
+  max-height: 43dvh;
+  overflow: auto;
+}
+.du-line {
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.du-line > div {
+  flex: 1;
+  min-width: min(260px, 100%);
+  overflow-wrap: anywhere;
+}
+.du-line > span {
+  font-variant-numeric: tabular-nums;
+  color: var(--cw-muted);
+  font-size: 13px;
+}
+.du-line [role="alert"] {
+  color: var(--cw-warning);
+}
+.du-foot button.du-primary {
+  background: var(--rd-ink);
+  color: var(--rd-paper);
+  border: 1px solid var(--rd-ink);
+  padding: 8px 17px;
+}
+.du-fields {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 16px;
+  margin-bottom: 9px;
+}
+.du-fields label {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--cw-muted);
+}
+.du-fields input,
+.du-fields textarea {
+  width: 100%;
+  padding: 8px 10px;
+  color: var(--cw-text);
+  background: var(--cw-surface);
+  border: 1px solid var(--cw-border-strong);
+  border-radius: 7px;
+  resize: vertical;
+  font-size: 14px;
+}
+.du-wait {
+  display: grid;
+  place-content: center;
+  gap: 15px;
+  padding: 24px;
+  text-align: center;
+}
+@media (max-width: 920px) {
+  .du-modal {
+    height: 100dvh;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .du-sheet .pdf-toolbar {
+    gap: 5px;
+    padding: 5px 9px;
+  }
+}
+@media (max-width: 800px) {
+  .du-spread.pv-study {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, max(62dvh, 410px));
+    overflow: auto;
+    scroll-snap-type: y proximity;
+  }
+  .du-sheet {
+    scroll-snap-align: start;
+  }
+  .du-sheet .pdf-scroll {
+    overscroll-behavior-y: auto;
+  }
+  .du-head {
+    padding: 6px 9px;
+    gap: 10px;
+  }
+  .du-modal h2 {
+    font-size: 14px;
+  }
+  .du-modal h2 svg {
+    display: none;
+  }
+  .du-head > div {
+    padding-left: 10px;
+    font-size: 13px;
+    max-height: 3em;
+  }
+  .du-file {
+    padding: 8px 9px 2px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .du-strip {
+    padding: 2px 9px;
+    gap: 6px;
+  }
+  .du-foot {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .du-line {
+    gap: 5px;
+    justify-content: flex-end;
+  }
+  .du-line > div {
+    min-width: 100%;
+  }
+  .du-line > span {
+    margin-right: auto;
+  }
+  .du-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+.du-related {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  width: 100%;
+  height: clamp(155px, 26dvh, 260px);
+  padding: 4px 10px 9px;
+  border-top: 1px solid var(--cw-border-strong);
+  border-radius: 0;
+  background: var(--cw-soft);
+  color: var(--cw-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.du-related[data-state="failed"] {
+  height: auto;
+}
+.du-related > span:first-child {
+  gap: 14px;
+}
+.du-related > span:first-child,
+.du-related b {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--rd-ink);
+  font-weight: 550;
+}
+.du-related > span:first-child b {
+  border-left: 1px solid var(--cw-border-strong);
+  padding-left: 14px;
+}
+.du-related > span:last-child {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+}
+.du-related canvas {
+  max-height: 100%;
+  max-width: 100%;
+  box-shadow: 0 1px 4px var(--cw-shadow);
+}
+.du-sheet .pv-paper {
+  min-height: 175px;
+}
+@media (max-height: 620px) {
+  .du-spread.pv-study {
+    overflow: auto;
+    grid-template-rows: minmax(535px, 1fr);
+  }
+}
+@media (max-width: 800px) {
+  .du-sheet:has(.du-related) .du-related {
+    height: 145px;
+  }
+  .du-spread.pv-study:has(.du-related) {
+    grid-template-rows: repeat(2, minmax(max-content, max(72dvh, 560px)));
+  }
+}

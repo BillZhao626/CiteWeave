@@ -1,7 +1,7 @@
 """A research topic is a user selection, never new documentary evidence."""
 
 from datetime import UTC, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import Depends, HTTPException, Query, Response
 from sqlalchemy import select, text
@@ -14,7 +14,7 @@ from citeweave.domain import ResearchProgressRow as Progress
 from citeweave.domain import ResearchRevisionRow as Revision
 
 from . import pdf_areas
-from .api import PATH, _hydrate, guarded
+from .api import PATH, _hydrate, guarded, start_page_record
 from .contract import ReadWindow, Reference, SourceHeading
 from .history import checked, record
 from .page_navigation import advance, checked_navigation
@@ -54,6 +54,7 @@ from .research_contract import (
     SourceExcerpt,
     SourceTables,
     SpanChoice,
+    StartPagePair,
     TableChoice,
     TopicHeading,
     TopicState,
@@ -468,6 +469,48 @@ def _view(
     )
 
 
+def _start_pair(db: Session, ws: UUID, op: UUID, change: StartPagePair) -> TopicState:
+    from citeweave.settings import settings
+
+    _require_areas()
+    require(settings().reading_pdf_pairs_enabled, "pdf_pair_disabled")
+    kb = change.kb_id
+    authorized_kb(db, kb, ws, lock=True)
+    ids = tuple(a.version_id for a in change.areas)
+    bound = bindings(db, ws, kb, ids)
+    pins: list[Pin] = []
+    for doc, area in zip(bound, change.areas, strict=True):
+        reading = start_page_record(db, ws, kb, change.question, doc)
+        m = pdf_areas.restore(reading, (doc,), area)
+        pins.append(
+            Pin(
+                id=op if not pins else uuid4(),
+                kb_id=kb,
+                reading_id=reading.id,
+                reading_hash=record(db, ws, kb, reading.id).digest,
+                slots=(m.groups[0].key,),
+                evidence_hash=m.evidence_digest,
+                area=area,
+            )
+        )
+    require(bound == bindings(db, ws, kb, ids), "reading_version_changed")
+    # The locator and any text found in the browser are never saved as answers.
+    note = None
+    if change.note is not None:
+        note = PersonalNote(
+            text=change.note,
+            checked=False,
+            basis=tuple(p.id for p in pins),
+            comparison_hash=_comparisons(tuple(pins)),
+        )
+    return TopicState(
+        title=change.title,
+        pins=tuple(pins),
+        note=note,
+        marker=Cursor(pin_id=pins[0].id, label=pins[0].slots[0]),
+    )
+
+
 def _add(
     db: Session,
     ws: UUID,
@@ -600,11 +643,14 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
         previously = _head(db, ws, topic)
         require(previously.id == body.expected, STALE)
     elif topic != body.operation_id or not isinstance(
-        body.change, (AddEvidence, AddExcerpt, AddSourceTable, AddArea)
+        body.change, (AddEvidence, AddExcerpt, AddSourceTable, AddArea, StartPagePair)
     ):
         raise HTTPException(409, "research_origin_required")
     old = state(previously) if previously else None
-    if isinstance(body.change, (AddEvidence, AddExcerpt, AddSourceTable, AddArea)):
+    if isinstance(body.change, StartPagePair):
+        require(old is None and topic == body.operation_id, "research_origin_required")
+        snap = _start_pair(db, ws, topic, body.change)
+    elif isinstance(body.change, (AddEvidence, AddExcerpt, AddSourceTable, AddArea)):
         snap = _add(db, ws, body.operation_id, body.change, old, cache)
     elif isinstance(body.change, SetPageComparison):
         if old is None or not old.pins[0].area:
@@ -618,6 +664,8 @@ def apply(db: Session, ws: UUID, topic: UUID, body: UpdateTopic, cache: Projecti
     if snap.pins[0].area:
         prior = _page_navigation(db, previously, old) if previously and old else None
         action = body.change if isinstance(body.change, SetPageComparison) else None
+        if isinstance(body.change, StartPagePair):
+            action = SetPageComparison(kind="page_comparison", pin_ids=tuple(p.id for p in snap.pins))
         navigation = advance(prior, snap.pins, action).model_dump(mode="json")
     row = Revision(
         id=body.operation_id,

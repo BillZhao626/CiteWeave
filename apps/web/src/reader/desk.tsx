@@ -102,6 +102,7 @@ import {
   type Version,
 } from "./service";
 import { isPageFile } from "./review-state";
+import { pageFiles, type Originals } from "./page-originals";
 import "./reader.css";
 
 const tasks = [
@@ -391,6 +392,7 @@ function Library({
 }
 
 function Welcome({
+  pair,
   pages,
   sheet,
   count,
@@ -403,6 +405,7 @@ function Welcome({
   busy,
 }: {
   pages: boolean;
+  pair?: Originals;
   table?: { ready: boolean; open: () => void };
   group?: () => void;
   count: number;
@@ -413,6 +416,32 @@ function Welcome({
   add: () => void;
   busy: boolean;
 }) {
+  if (pair)
+    return (
+      <section className="rd-welcome rd-pair-welcome">
+        <div className="rd-hero-symbol">
+          <Columns2 size={32} />
+        </div>
+        <div className="rd-kicker">CITEWEAVE · 双文档原页</div>
+        <h1>想把哪两处放在一起看？</h1>
+        <div className="rd-pair-files">
+          {pair.map((v, i) => (
+            <div key={v.id}>
+              <b>{i ? "B" : "A"}</b>
+              <span>{v.filename}</span>
+              <small>
+                v{v.sequence} · {v.page_count} 页
+              </small>
+            </div>
+          ))}
+        </div>
+        <p>
+          可写「A 的图 2 和 B 的第 3
+          页」，也可直接写下要核对的问题，再手动翻页。页码从 PDF 首页算起。
+        </p>
+        <p>并排查看原文，不自动下结论。只有主动保存才会留下阅读记录。</p>
+      </section>
+    );
   if (pages)
     return (
       <section className="rd-welcome">
@@ -593,6 +622,7 @@ function Timeline({
 }
 
 function Composer({
+  pair,
   paperNotice,
   comparison,
   pages,
@@ -618,6 +648,7 @@ function Composer({
   disabled,
   open,
 }: {
+  pair?: boolean;
   paperNotice?: string;
   comparison?: { page: number; cancel: () => void };
   pages: boolean;
@@ -939,31 +970,39 @@ function Composer({
               }
             }}
             placeholder={
-              pages
-                ? "写下要在原件中核实的问题…"
-                : studyOption?.current
-                  ? "想核对哪些差异？结果按本轮选定的记录和指标展示"
-                  : revisionOption?.current
-                    ? "输入一个完整编号，核对文件前后关系与状态"
-                    : reply
-                      ? "接着选中的回答提问…"
-                      : turn
-                        ? "继续追问，或换个主题…"
-                        : scope.length === 1 &&
-                            versions.some(
-                              (v) =>
-                                v.id === scope[0] &&
-                                /\.xlsx$/i.test(v.filename),
-                            )
-                          ? "输入行名和想核对的字段，或先查看整张表"
-                          : "例如：总结这份材料，重点看看有哪些结论？"
+              pair
+                ? "写下要核对的内容，也可指定两处原页…"
+                : pages
+                  ? "写下要在原件中核实的问题…"
+                  : studyOption?.current
+                    ? "想核对哪些差异？结果按本轮选定的记录和指标展示"
+                    : revisionOption?.current
+                      ? "输入一个完整编号，核对文件前后关系与状态"
+                      : reply
+                        ? "接着选中的回答提问…"
+                        : turn
+                          ? "继续追问，或换个主题…"
+                          : scope.length === 1 &&
+                              versions.some(
+                                (v) =>
+                                  v.id === scope[0] &&
+                                  /\.xlsx$/i.test(v.filename),
+                              )
+                            ? "输入行名和想核对的字段，或先查看整张表"
+                            : "例如：总结这份材料，重点看看有哪些结论？"
             }
           />
           <button
             type="submit"
-            className="rd-submit"
+            className={pair ? "rd-submit rd-pair-submit" : "rd-submit"}
             aria-label={
-              busy ? "正在整理" : proposal ? "核对资料选择" : "发送导读问题"
+              busy
+                ? "正在整理"
+                : pair
+                  ? "并排核对"
+                  : proposal
+                    ? "核对资料选择"
+                    : "发送导读问题"
             }
             disabled={
               disabled || busy || !!paperNotice || !scope.length || !text.trim()
@@ -972,6 +1011,11 @@ function Composer({
           >
             {busy ? (
               <LoaderCircle className="rd-spin" size={20} />
+            ) : pair ? (
+              <>
+                <Columns2 size={16} />
+                并排核对
+              </>
             ) : proposal ? (
               <ListChecks size={20} />
             ) : (
@@ -1063,6 +1107,7 @@ import type { Brief as ResearchReading } from "./service";
 import { afterReceipt, useCurrentMark, type NextMark } from "./pdf-question";
 const ResearchDialog = lazy(() => import("./research-dialog"));
 const PdfWorkspace = lazy(() => import("./pdf-workspace"));
+const PairReview = lazy(() => import("./pair-review"));
 const TableReadout = lazy(() => import("./table-readout"));
 
 function ResearchButton({
@@ -1279,7 +1324,13 @@ export default function Reader({
     order?: string[];
     trial?: boolean;
   } | null>(initial);
+  const [pairStudy, pairUp] = useState<{
+    files: Originals;
+    question: string;
+  }>();
+  const [pairedTopic, inspectPair] = useState<{ kb: string; id: string }>();
   function change(next: typeof manual) {
+    pairUp(undefined);
     chooseMark(undefined);
     setManual(next);
   }
@@ -1330,8 +1381,16 @@ export default function Reader({
       ? pickedMark
       : undefined;
   const [place, rememberPage] = useState<import("./pdf-area-data").Place>();
+  const pair =
+    !turn &&
+    !docs.isError &&
+    features.data?.reading_pdf_pairs &&
+    features.data.reading_pdf_areas &&
+    features.data.reading_research
+      ? pageFiles(kbId, scope, versions)
+      : undefined;
   const pageBlocked =
-    pages && (scope.length !== 1 || !features.data?.reading_pdf_areas);
+    pages && !pair && (scope.length !== 1 || !features.data?.reading_pdf_areas);
   function jump(
     id: string,
     practice?: ReturnType<NonNullable<typeof tour>["after"]>,
@@ -1576,6 +1635,12 @@ export default function Reader({
       return;
     if (holdForCheck || !validPick || (pick && (value !== draft || consented)))
       return;
+    if (pair) {
+      if (!busy && !consented && !pick && value === draft)
+        pairUp({ files: pair, question: value.trim() });
+      return;
+    }
+    if (pageBlocked) return;
     if (consented) {
       if (
         !offer ||
@@ -2000,6 +2065,7 @@ export default function Reader({
             />
           ) : turn ? null : (
             <Welcome
+              pair={pair}
               pages={pages}
               table={
                 manual?.trial && initial?.collection === "field" && allowStudy
@@ -2241,6 +2307,7 @@ export default function Reader({
           </div>
         ) : (
           <Composer
+            pair={!!pair}
             paperNotice={paperNotice}
             comparison={
               comparison && {
@@ -2352,6 +2419,38 @@ export default function Reader({
           />
         )}
       </section>
+      {pairStudy &&
+        !turn &&
+        pairStudy.files.every(
+          (v, i) => v.kb_id === kbId && scope[i] === v.id,
+        ) && (
+          <Suspense fallback={<p role="status">打开两份原件…</p>}>
+            <PairReview
+              {...pairStudy}
+              close={(id) => {
+                pairUp(undefined);
+                if (id) inspectPair({ id, kb: kbId });
+                else input.current?.focus({ preventScroll: true });
+              }}
+            />
+          </Suspense>
+        )}
+      {pairedTopic?.kb === kbId && !turn && (
+        <Suspense fallback={<p role="status">读取最新议题…</p>}>
+          <ResearchDialog
+            kb={kbId}
+            turn=""
+            initialTopic={pairedTopic.id}
+            evolution={!!features.data?.reading_topic_evolution}
+            browse={!!features.data?.reading_section_browse}
+            single={!!features.data?.reading_source_checks}
+            close={() => {
+              inspectPair(undefined);
+              input.current?.focus({ preventScroll: true });
+            }}
+          />
+        </Suspense>
+      )}
       {inspecting?.kb === kbId && inspecting.turn === turn && (
         <HeadingPicker
           kb={kbId}

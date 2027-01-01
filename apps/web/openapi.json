@@ -19204,6 +19204,10 @@
             "type": "boolean",
             "title": "Reading Pdf Check"
           },
+          "reading_pdf_pairs": {
+            "type": "boolean",
+            "title": "Reading Pdf Pairs"
+          },
           "reading_source_checks": {
             "type": "boolean",
             "title": "Reading Source Checks"
@@ -20694,6 +20698,65 @@
           "last"
         ],
         "title": "SpanChoice"
+      },
+      "StartPagePair": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "pdf_pair",
+            "title": "Kind"
+          },
+          "kb_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kb Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/PdfArea"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Areas"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1800,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "kb_id",
+          "title",
+          "question",
+          "areas"
+        ],
+        "title": "StartPagePair",
+        "description": "Create two single-file page records in one new research topic."
       },
       "StateValue": {
         "properties": {
@@ -22731,6 +22794,9 @@
                 "$ref": "#/components/schemas/AddArea"
               },
               {
+                "$ref": "#/components/schemas/StartPagePair"
+              },
+              {
                 "$ref": "#/components/schemas/AddSourceTable"
               },
               {
@@ -22772,6 +22838,7 @@
                 "note": "#/components/schemas/Judgment",
                 "page_comparison": "#/components/schemas/SetPageComparison",
                 "pdf_area": "#/components/schemas/AddArea",
+                "pdf_pair": "#/components/schemas/StartPagePair",
                 "pin": "#/components/schemas/AddEvidence",
                 "remove": "#/components/schemas/RemoveEvidence",
                 "row": "#/components/schemas/SetRole",

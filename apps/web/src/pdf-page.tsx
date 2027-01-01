@@ -24,6 +24,11 @@ type Props = {
     go: (page: number) => void;
     queuedPage?: number;
     layer?: React.ReactNode;
+    // A second original may share the screen. Keep both legible without
+    // changing the existing single-page layout and navigation.
+    sideBySide?: "page" | "width";
+    caption?: "figure" | "table";
+    zoomArea?: { left: number; top: number; right: number; bottom: number };
     pointer?: { page: number; y: number };
   };
 };
@@ -67,12 +72,22 @@ function PageRender({
     anchor = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const aligned = useRef("");
+  const paired = !!(review?.sideBySide || review?.zoomArea);
   const [renderWidth, setRenderWidth] = useState(0),
-    [zoom, setZoom] = useState(1);
+    [maxHeight, setMaxHeight] = useState(0),
+    [scaleMode, setZoom] = useState(review?.sideBySide === "page" ? 0 : 1);
+  const area = review?.zoomArea;
+  const selection = scaleMode === -1 ? area : undefined;
+  const zoom = scaleMode === -1 && !selection ? 1 : scaleMode;
+  const fitHeight = zoom > 0 ? 0 : maxHeight;
+  const ratioX = selection ? (selection.right - selection.left) / 10000 : 1;
+  const ratioY = selection ? (selection.bottom - selection.top) / 10000 : 1;
   const frameId = [
     pageIndex,
     renderWidth,
+    fitHeight,
     zoom,
+    selection ? JSON.stringify(selection) : "",
     review ? JSON.stringify(ranges) : "",
   ].join("/");
   const error = loadError || drawError;
@@ -80,12 +95,14 @@ function PageRender({
   useEffect(() => {
     const element = scroll.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setRenderWidth(Math.max(160, Math.floor(entry.contentRect.width - 8))),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      setRenderWidth(Math.max(160, Math.floor(entry.contentRect.width - 8)));
+      if (paired)
+        setMaxHeight(Math.max(140, Math.floor(entry.contentRect.height - 4)));
+    });
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [paired]);
 
   // Wait for React to attach the actual, zoomed mark. A fixed top offset
   // can hide the last line even when the complete rectangle fits.
@@ -103,6 +120,30 @@ function PageRender({
           pointer && !ranges.length ? "line" : "selection",
         )
       : { top: 0, left: 0 };
+    const page = canvas.current?.getBoundingClientRect();
+    const container = pane.getBoundingClientRect();
+    if (selection && page) {
+      position.left =
+        pane.scrollLeft +
+        page.left -
+        container.left +
+        (page.width * (selection.left + selection.right)) / 20000 -
+        pane.clientWidth / 2;
+      position.top =
+        pane.scrollTop +
+        page.top -
+        container.top +
+        (page.height * (selection.top + selection.bottom)) / 20000 -
+        pane.clientHeight / 2;
+    } else if (review?.caption && anchor.current && pointer) {
+      // A caption at the edge leaves room for the plot above or rows below.
+      const y =
+        anchor.current.getBoundingClientRect().top -
+        container.top +
+        pane.scrollTop;
+      position.top =
+        y - (review.caption === "figure" ? pane.clientHeight - 42 : 28);
+    }
     pane.scrollTo({ ...position, behavior: "instant" });
     // In a stacked layout the page can be entirely below the question.
     // Reveal the requested line in that second viewport as well. Keep
@@ -119,7 +160,15 @@ function PageRender({
         reader.scrollTo({ top, behavior: "instant" });
       }
     }
-  }, [ready, frameId, expectedPages, pointer, ranges.length]);
+  }, [
+    ready,
+    frameId,
+    expectedPages,
+    pointer,
+    ranges.length,
+    selection,
+    review?.caption,
+  ]);
 
   // Keep the authorized bytes only for the lifetime of this mounted document.
   // Resizing, zooming and paging never need another fetch.
@@ -149,9 +198,23 @@ function PageRender({
       if (stopped) return;
       const viewport = page.getViewport({ scale: 1 });
       const display = page.getViewport({
-        scale: (renderWidth * zoom) / viewport.width,
+        scale:
+          zoom > 0
+            ? (renderWidth * zoom) / viewport.width
+            : Math.min(
+                renderWidth / viewport.width / ratioX,
+                fitHeight / viewport.height / ratioY,
+                (4 * renderWidth) / viewport.width,
+              ),
       });
-      const dpr = window.devicePixelRatio || 1;
+      const density = window.devicePixelRatio || 1;
+      const dpr = paired
+        ? Math.min(
+            density,
+            Math.sqrt(9000000 / (display.width * display.height)),
+            8192 / Math.max(display.width, display.height),
+          )
+        : density;
       target.width = display.width * dpr;
       target.height = display.height * dpr;
       setSize({ width: display.width, height: display.height });
@@ -201,7 +264,19 @@ function PageRender({
       task?.cancel();
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [frameId, pageIndex, pdf, renderWidth, zoom, ranges, expectedPages]);
+  }, [
+    frameId,
+    pageIndex,
+    pdf,
+    renderWidth,
+    fitHeight,
+    ratioX,
+    ratioY,
+    paired,
+    zoom,
+    ranges,
+    expectedPages,
+  ]);
   const boxes = ranges.filter((b) => b.page_index === pageIndex);
   return (
     <>
@@ -213,6 +288,8 @@ function PageRender({
             value={zoom}
             onChange={(event) => setZoom(Number(event.target.value))}
           >
+            {paired && <option value={0}>全页</option>}
+            {area && <option value={-1}>按选区</option>}
             <option value={0.75}>75%</option>
             <option value={1}>适宽</option>
             <option value={1.25}>125%</option>
@@ -275,6 +352,15 @@ function PageRender({
         >
           <ChevronRight size={16} />
         </button>
+        {area && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setZoom(selection ? 1 : -1)}
+          >
+            {selection ? "回到适宽" : "按选区缩放"}
+          </button>
+        )}
         {review?.queuedPage && (
           <div className="pv-turn">
             <span role="status">保存后去第 {review.queuedPage} 页</span>

@@ -151,6 +151,9 @@ def create_app(
             reading_pdf_check=settings().reading_research_enabled
             and settings().reading_pdf_areas_enabled
             and settings().reading_pdf_check_enabled,
+            reading_pdf_pairs=settings().reading_research_enabled
+            and settings().reading_pdf_areas_enabled
+            and settings().reading_pdf_pairs_enabled,
             reading_pdf_revisions=settings().reading_research_enabled
             and settings().reading_pdf_areas_enabled,
             reading_skim=sections and settings().reading_skim_enabled,

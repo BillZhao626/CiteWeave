@@ -207,6 +207,16 @@
   opacity: 0.65;
   flex-shrink: 0;
 }
+.tr-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.tr-source .rd-small {
+  flex-shrink: 0;
+  color: var(--rd-ink);
+}
 .tr-read .tr-note {
   margin: 9px 0 0;
   line-height: 1.6;

@@ -388,7 +388,11 @@ _COLLECTIONS = {
 
 
 def _doc(
-    title: str, intro: str | tuple[str, ...], sections: Sequence[tuple[str, Sequence[str | Numbered | Table]]]
+    title: str,
+    intro: str | tuple[str, ...],
+    sections: Sequence[tuple[str, Sequence[str | Numbered | Table]]],
+    *,
+    note: str = "CiteWeave 原创演示资料，场景与数据均为虚构。",
 ) -> bytes:
     def paragraph(text: str, style: str = "Normal", group: int = 0) -> str:
         num = f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{group}"/></w:numPr>' if group else ""
@@ -398,7 +402,7 @@ def _doc(
 
     rows = [
         paragraph(title, "Title"),
-        paragraph("CiteWeave 原创演示资料，场景与数据均为虚构。", "Note"),
+        paragraph(note, "Note"),
         *(paragraph(line) for line in ((intro,) if isinstance(intro, str) else intro)),
     ]
     groups = []

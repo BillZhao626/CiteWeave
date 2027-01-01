@@ -91,6 +91,26 @@ docker compose --env-file .env.example -f deploy/compose.m0.yml -f deploy/compos
 
 要在已有条件原文上[复核未决事项](RESEARCH_WORKSPACE.md#同一个缩写可能指两组不同条件)，在同一试验实例的 `.env` 设置 `CW_READING_CONDITION_PASSAGES_ENABLED=true` 和 `CW_READING_DECISION_SCOPE_ENABLED=true`，按原参数重新启动研究工作台。两项默认关闭，无需外部模型。第一项只开通首问的条件原文，第二项允许在相同资料范围内核查未决表述。要停用新追问请将第二项改回 `false`，用当前应用重开已保存的记录。
 
+### 核查一次可复算的链路实验
+
+从仓库根目录执行以下命令。使用上面安装步骤所含的开发依赖，指定一个不存在的新目录。
+
+```powershell
+uv run --frozen python scripts/reader_walkthrough.py .\my-link --link
+```
+
+生成一份 PDF 图表和一份 Word 计数记录。文件内容由本机按位仿真生成。阅读时使用上面的 `-ReaderCpu -ResearchDesk`，先按同一配置停止实例，在本地生成的 `.env` 中设置以下选项并按原配置重启。修改已存在的项，不要重复追加。
+
+```dotenv
+CW_READING_PDF_AREAS_ENABLED=true
+CW_READING_PDF_CHECK_ENABLED=true
+CW_READING_PDF_SESSION_ENABLED=true
+CW_READING_TABLE_DISCUSSION_ENABLED=true
+CW_READING_TABLE_READOUT_ENABLED=true
+```
+
+[从三次提问、核对原图到写下个人判断](RESEARCH_WORKSPACE.md#用有限样本判断链路是否可靠)。仅本地导读，无需生成模型密钥。首次安装和建立索引仍需要前述依赖与本地向量模型。五项均可改回 `false`、重启并刷新，原有议题与文件不会因此删除。
+
 ## 从空库试读会议和提案
 
 在满足[Windows 本地运行条件](#在-windows-上用-cpu-读自己的文件)的仓库根目录，选择这一组启动参数即可试读风港无线。首次安装执行前两条。已有同一套 CPU 依赖和模型文件可直接用第三条。复用自己信任的缓存时，在每条命令上加相同的 `-ModelCache` 路径。先停止同端口上的其他工作台。

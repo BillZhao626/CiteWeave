@@ -11,7 +11,11 @@ import {
 } from "lucide-react";
 import { findTables, openTable } from "./source-grid";
 import { planRows } from "./source-rows";
-import type { TableSpot } from "./table-matrix";
+import {
+  matchesTarget,
+  type TableSpot,
+  type TableTarget,
+} from "./table-matrix";
 import { RowReview } from "./row-review";
 import { preview, type Reading } from "./evolution-data";
 import {
@@ -358,7 +362,7 @@ type Choice = components["schemas"]["TableChoice"];
 type Directory = components["schemas"]["TableDirectory"];
 type Listing = Directory["entries"][number];
 type PickProps = {
-  startAt?: TableSpot;
+  startAt?: TableTarget;
   reading: Reading;
   topic?: Topic;
   title: string;
@@ -428,14 +432,17 @@ function Review({
 }: PickProps & { entry: Listing; back: () => void }) {
   const { reading, busy } = props;
   const result = useQuery({
+    // The inline readout may still be mounted. A click must check the
+    // authorized original again instead of consuming its preview cache.
     queryKey: [
       "reader",
-      "table-discussion",
+      "table-review",
       reading.kb_id,
       reading.id,
       entry.number,
     ],
     queryFn: ({ signal }) => openTable(reading, entry, signal),
+    refetchOnMount: "always",
     retry: false,
     staleTime: Infinity,
     gcTime: 0,
@@ -443,8 +450,9 @@ function Review({
     refetchOnReconnect: false,
   });
   const m = result.data;
-  const spot =
+  const target =
     props.startAt?.number === entry.number ? props.startAt : undefined;
+  const spot = target && target.value !== null ? target : undefined;
   return (
     <div className="st-review">
       <div className="st-return">
@@ -470,10 +478,8 @@ function Review({
         </p>
       ) : !m || result.isFetching ? (
         <p role="status">正在核对表格与引文中的题注编号…</p>
-      ) : spot &&
-        (spot.digest !== m.evidence_digest ||
-          !m.groups[0].labels.includes(spot.value)) ? (
-        <p role="alert">所选读数与本次原表不一致，请从目录重新核对。</p>
+      ) : target && !matchesTarget(m, target) ? (
+        <p role="alert">所选出处与本次原表不一致，请从目录重新核对。</p>
       ) : (
         <>
           <SourceFrame group={m.groups[0]} material={m} spot={spot} />

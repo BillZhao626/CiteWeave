@@ -52,7 +52,7 @@ import {
 import { Evolution, type Edit } from "./evolution";
 import { ExcerptPicker } from "./evolution-search";
 import { TablePicker } from "./source-tables";
-import type { TableSpot } from "./table-matrix";
+import type { TableTarget } from "./table-matrix";
 import { canRecover, same, type Anchor, type Reading } from "./evolution-data";
 import "./research.css";
 import { CompareSources } from "./research-compare";
@@ -78,7 +78,7 @@ type Screen = {
   direct?: "body" | "table" | "skim";
   initialTopic?: string;
   initialSlot?: string;
-  startAt?: TableSpot;
+  startAt?: TableTarget;
   reading?: Reading;
 };
 const fresh = {

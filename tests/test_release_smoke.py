@@ -191,6 +191,8 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             smoke.ensure_reader_profile(original, trace, research=True, **options)
         desk["services"]["api"]["environment"].update(
             CW_READING_RESEARCH_ENABLED="true",
+            CW_READING_TABLE_DISCUSSION_ENABLED="false",
+            CW_READING_TABLE_READOUT_ENABLED="false",
             CW_READING_PDF_AREAS_ENABLED="false",
             CW_READING_PDF_CHECK_ENABLED="false",
             CW_READING_PDF_LEADS_ENABLED="false",
@@ -208,6 +210,21 @@ def test_reader_mode_does_not_change_service_ownership(monkeypatch, tmp_path):
             CW_READING_MATCHED_DIFFERENCES_ENABLED="true",
         )
         smoke.ensure_reader_profile(original, desk, research=True, **options)
+        tables = json.loads(json.dumps(desk))
+        tables["services"]["api"]["environment"]["CW_READING_TABLE_DISCUSSION_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, tables, research=True, discussion=True, **options)
+        with pytest.raises(RuntimeError, match="requires research"):
+            smoke.ensure_reader_profile(original, tables, discussion=True, **options)
+        tables["services"]["api"]["environment"]["CW_READING_TABLE_READOUT_ENABLED"] = "true"
+        smoke.ensure_reader_profile(original, tables, research=True, discussion=True, readout=True, **options)
+        with pytest.raises(RuntimeError, match="requires original table discussion"):
+            smoke.ensure_reader_profile(original, tables, research=True, readout=True, **options)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(original, tables, research=True, discussion=True, **options)
+        with pytest.raises(RuntimeError, match="unexpected reader"):
+            smoke.ensure_reader_profile(
+                original, desk, research=True, discussion=True, readout=True, **options
+            )
         pages = json.loads(json.dumps(desk))
         flag = "CW_READING_PDF_AREAS_ENABLED"
         pages["services"]["api"]["environment"][flag] = "true"

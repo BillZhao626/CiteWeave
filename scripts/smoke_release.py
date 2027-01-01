@@ -43,6 +43,8 @@ def ensure_reader_profile(
     sources=False,
     contributions=False,
     research=False,
+    discussion=False,
+    readout=False,
     pages=False,
     session=False,
     leads=False,
@@ -108,6 +110,10 @@ def ensure_reader_profile(
         if not sources:
             raise RuntimeError("contribution comparison requires source roles")
         expected["services"]["api"]["environment"]["CW_READING_CONTRIBUTION_TRACE_ENABLED"] = "true"
+    if readout and not discussion:
+        raise RuntimeError("table readout requires original table discussion")
+    if discussion and not research:
+        raise RuntimeError("table discussion requires research")
     if pending and not passages:
         raise RuntimeError("pending review requires condition passages")
     if passages and not (research and linked):
@@ -129,6 +135,8 @@ def ensure_reader_profile(
             raise RuntimeError("research requires contribution comparison")
         expected["services"]["api"]["environment"].update(
             CW_READING_RESEARCH_ENABLED="true",
+            CW_READING_TABLE_DISCUSSION_ENABLED="true" if discussion else "false",
+            CW_READING_TABLE_READOUT_ENABLED="true" if readout else "false",
             CW_READING_PDF_AREAS_ENABLED="true" if pages else "false",
             CW_READING_PDF_CHECK_ENABLED="true" if positions else "false",
             CW_READING_PDF_LEADS_ENABLED="true" if leads else "false",
@@ -207,6 +215,8 @@ def main(argv=None):
         args,
         timeout=90,
         *,
+        discussion=False,
+        readout=False,
         pages=False,
         session=False,
         leads=False,
@@ -222,6 +232,8 @@ def main(argv=None):
             cwd=ROOT,
             env={
                 **env,
+                **({"CW_READING_TABLE_DISCUSSION_ENABLED": "true"} if discussion else {}),
+                **({"CW_READING_TABLE_READOUT_ENABLED": "true"} if readout else {}),
                 **({"CW_READING_PDF_AREAS_ENABLED": "true"} if pages else {}),
                 **({"CW_READING_PDF_CHECK_ENABLED": "true"} if positions else {}),
                 **({"CW_READING_PDF_LEADS_ENABLED": "true"} if leads else {}),
@@ -455,6 +467,8 @@ networks:
                     run(
                         label,
                         command + ["config", "--format", "json"],
+                        discussion=flags.get("discussion", False),
+                        readout=flags.get("readout", False),
                         pages=flags.get("pages", False),
                         positions=flags.get("positions", False),
                         leads=flags.get("leads", False),
@@ -562,6 +576,17 @@ networks:
             desk = overlay(roles_profile, "reading-contributions", "research-desk")
             research = dict(sources=True, contributions=True, research=True, **complete)
             verify_profile("research workspace", desk, **research)
+            verify_profile("original tables", desk, discussion=True, **research)
+            verify_profile(
+                "link study with original figures and tables",
+                desk,
+                pages=True,
+                positions=True,
+                session=True,
+                discussion=True,
+                readout=True,
+                **research,
+            )
             verify_profile("research workspace with local PDF page review", desk, pages=True, **research)
             verify_profile("desk with PDF lookup positions", desk, pages=True, positions=True, **research)
             verify_profile("desk with PDF page hints", desk, pages=True, leads=True, **research)

@@ -1,4 +1,4 @@
-"""Write original, fictional Word documents for the reader walkthroughs.
+"""Write original example documents for the reader walkthroughs.
 
 No services, database, credentials, model, precomputed answers or user files.
 Run in the installed project, with a new directory as the only argument.
@@ -256,6 +256,15 @@ def proceedings() -> dict[str, bytes]:
     return {"北岸书库-试点提案.docx": paper, "数字化工作组-18会议纪要.docx": minutes}
 
 
+def link_experiment() -> dict[str, bytes]:
+    # Other examples can run without the optional PDF tooling.
+    if __package__:
+        from .link_experiment import documents
+    else:
+        from link_experiment import documents
+    return documents()
+
+
 def write(
     folder: Path,
     *,
@@ -265,6 +274,7 @@ def write(
     scope: bool = False,
     study: bool = False,
     register: bool = False,
+    link: bool = False,
 ) -> None:
     selected = [
         factory
@@ -275,6 +285,7 @@ def write(
             (scope, counters),
             (study, field_test),
             (register, proceedings),
+            (link, link_experiment),
         )
         if enabled
     ]
@@ -293,7 +304,7 @@ def write(
 
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description="生成 CiteWeave 原创虚构的 Word 演示资料，仅写入新建目录。")
+    parser = ArgumentParser(description="生成 CiteWeave 原创导读示例，仅写入新建目录。")
     parser.add_argument("directory", type=Path, help="父目录必须存在，目标目录不能已存在。")
     demo = parser.add_mutually_exclusive_group()
     demo.add_argument(
@@ -306,6 +317,7 @@ if __name__ == "__main__":
     demo.add_argument("--scope", action="store_true", help="生成两份图书节提案，比较原因和时间。")
     demo.add_argument("--study", action="store_true", help="生成带场景限制的语音回传试验记录。")
     demo.add_argument("--register", action="store_true", help="生成馆藏手稿的提案和部分批准的纪要。")
+    demo.add_argument("--link", action="store_true", help="运行 BPSK 链路仿真，生成 PDF 曲线和 Word 原表。")
     args = parser.parse_args()
     try:
         write(
@@ -316,6 +328,7 @@ if __name__ == "__main__":
             scope=args.scope,
             study=args.study,
             register=args.register,
+            link=args.link,
         )
     except FileExistsError:
         parser.error("指定位置已经存在。请换一个空闲目录名。")

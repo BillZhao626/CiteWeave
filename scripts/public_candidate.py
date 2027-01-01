@@ -201,6 +201,7 @@ PUBLIC_DOCS = {
     "docs/adr/0421-follow-paper-figures.md",
     "docs/adr/0422-follow-selected-area.md",
     "docs/adr/0423-linked-table-readout.md",
+    "docs/adr/0424-source-table-fallback.md",
     "docs/assets/product/research-issue.png",
     "docs/assets/product/research-progress.png",
     "docs/assets/product/research-pairs.png",

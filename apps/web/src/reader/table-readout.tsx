@@ -18,6 +18,7 @@ import {
   type Matrix,
   type Selection,
   type TableSpot,
+  type TableTarget,
 } from "./table-matrix";
 import "./table-readout.css";
 
@@ -76,6 +77,73 @@ function Filter({
           {x}
         </button>
       ))}
+    </div>
+  );
+}
+
+function returnTo(trigger: HTMLButtonElement | null) {
+  // While the native modal is open, the rest of the page is inert. Restore
+  // focus after it unmounts, without stealing it from a subsequent action.
+  requestAnimationFrame(() => {
+    if (trigger?.isConnected && document.activeElement === document.body)
+      trigger.focus({ preventScroll: true });
+  });
+}
+
+function Original({
+  reading,
+  browse,
+  target,
+  close,
+}: Props & { target: TableTarget; close: () => void }) {
+  return (
+    <Suspense fallback={<span role="status">核对出处…</span>}>
+      <ResearchDialog
+        evolution
+        single
+        direct="table"
+        browse={browse}
+        reading={reading}
+        startAt={target}
+        kb={reading.kb_id}
+        turn={reading.id}
+        close={close}
+      />
+    </Suspense>
+  );
+}
+
+function SourceOnly({
+  manual,
+  target,
+  ...props
+}: Props & { manual: boolean; target: TableTarget }) {
+  // Manual selection is a request to read the source. Background matches
+  // must not interrupt reading or move focus into a dialog.
+  const [opened, show] = useState(manual);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <div className="tr-source">
+      <p className="tr-note">无法可靠整理这张表的读数，请对照作者原表。</p>
+      <button
+        className="rd-small"
+        ref={trigger}
+        type="button"
+        onClick={() => show(true)}
+      >
+        查看作者原表
+        <ArrowUpRight size={13} aria-hidden="true" />
+      </button>
+      {opened && (
+        <Original
+          {...props}
+          target={target}
+          close={() => {
+            show(false);
+            returnTo(trigger.current);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -228,32 +296,26 @@ function Numbers({
       )}
       <p className="tr-note">原数照录。比较前请核实正文和脚注。</p>
       {target && (
-        <Suspense fallback={<span role="status">核对出处…</span>}>
-          <ResearchDialog
-            evolution
-            single
-            direct="table"
-            browse={browse}
-            reading={reading}
-            startAt={target}
-            kb={reading.kb_id}
-            turn={reading.id}
-            close={() => {
-              show(undefined);
-              trigger.current?.focus({ preventScroll: true });
-            }}
-          />
-        </Suspense>
+        <Original
+          reading={reading}
+          browse={browse}
+          target={target}
+          close={() => {
+            show(undefined);
+            returnTo(trigger.current);
+          }}
+        />
       )}
     </>
   );
 }
 
 function Sheet({
+  manual,
   entry,
   context,
   ...props
-}: Props & { entry: Listing; context?: string }) {
+}: Props & { manual: boolean; entry: Listing; context?: string }) {
   const { reading } = props;
   const selected = useQuery({
     queryKey: [
@@ -278,9 +340,15 @@ function Sheet({
     (context && !sameLabel(matrix, context).side.includes(context))
   )
     return (
-      <p className="tr-note">
-        无法确认连续数值列或完整表头。请用「找原表」检查原件。
-      </p>
+      <SourceOnly
+        {...props}
+        manual={manual}
+        target={{
+          number: entry.number,
+          digest: selected.data.evidence_digest,
+          value: null,
+        }}
+      />
     );
   return (
     <Numbers
@@ -368,6 +436,7 @@ export default function TableReadout(props: Props) {
         <Sheet
           {...props}
           key={selected.number}
+          manual={choice !== undefined}
           entry={selected}
           context={context}
         />

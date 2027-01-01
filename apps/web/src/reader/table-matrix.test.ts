@@ -4,6 +4,7 @@ import {
   automatic,
   inherited,
   locate,
+  matchesTarget,
   options,
   pinpoint,
   readMatrix,
@@ -107,6 +108,23 @@ function example(): Material {
 }
 
 describe("reading with the original table", () => {
+  it("opens an authored table even when its cells cannot be simplified", () => {
+    const m = example();
+    const original = { number: 7, digest: m.evidence_digest, value: null };
+    const k = m.groups[0].source_table!.rows[2].at(-1)!.labels[0];
+    m.originals.find((o) => o.ref.label === k)!.text = "1.21 dB";
+    expect(readMatrix(m)).toBeUndefined();
+    expect(matchesTarget(m, original)).toBe(true);
+    expect(matchesTarget(m, { ...original, number: 8 })).toBe(false);
+    expect(matchesTarget(m, { ...original, digest: "b".repeat(64) })).toBe(
+      false,
+    );
+    expect(matchesTarget({ ...m, groups: [] }, original)).toBe(false);
+    expect(
+      matchesTarget({ ...m, groups: [...m.groups, ...m.groups] }, original),
+    ).toBe(false);
+  });
+
   it("recovers both headers and the origin of a merged side; keeps authored precision", () => {
     const m = example(),
       grid = readMatrix(m)!;
@@ -125,6 +143,9 @@ describe("reading with the original table", () => {
     ]);
     const spot = pinpoint(m, grid, view.rows[0], view.columns[1]);
     expect(spot.number).toBe(7);
+    expect(matchesTarget(m, spot)).toBe(true);
+    expect(matchesTarget(m, { ...spot, value: "missing" })).toBe(false);
+    expect(matchesTarget(m, { ...spot, labels: ["missing"] })).toBe(false);
     expect(spot.digest).toBe(m.evidence_digest);
     const at = (id: string) =>
       m.originals.find((o) => o.ref.label === id)!.text;

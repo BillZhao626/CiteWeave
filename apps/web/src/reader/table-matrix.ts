@@ -13,12 +13,30 @@ export type Matrix = {
   columns: Column[];
   rows: Row[];
 };
-export type TableSpot = {
-  number: number;
-  digest: string;
+type OriginalTable = { number: number; digest: string };
+export type TableSpot = OriginalTable & {
   value: string;
   labels: string[];
 };
+
+// A verified source may be readable even when we cannot infer column roles.
+// Only a linked cell may be highlighted. Never invent a cell for a whole table.
+export type TableTarget = (OriginalTable & { value: null }) | TableSpot;
+
+export function matchesTarget(m: Material, target: TableTarget) {
+  const group = m.groups[0];
+  if (
+    m.groups.length !== 1 ||
+    group?.source_table?.number !== target.number ||
+    target.digest !== m.evidence_digest
+  )
+    return false;
+  return (
+    target.value === null ||
+    (group.labels.includes(target.value) &&
+      target.labels.every((label) => group.labels.includes(label)))
+  );
+}
 
 const scalar =
   /^[+\u2212-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+\u2212-]?\d+)?(?:[ \u00a0]?[%‰])?$/u;

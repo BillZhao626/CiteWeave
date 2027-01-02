@@ -103,7 +103,4 @@
   .pv-reading .pv-reference header {
     gap: 2px;
   }
-  .pv-reading:has(.pv-reference) .pv-paper .pdf-scroll {
-    overscroll-behavior-y: auto;
-  }
 }

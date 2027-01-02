@@ -26,6 +26,7 @@ import { ApiError } from "../api";
 import { FileLink, PageFrame } from "./pdf-frame";
 import { CheckPaper, Reference, referenceFor } from "./pdf-check";
 import type { MarkedPage } from "./pdf-strips";
+import { useReadingSpot } from "./reading-spot";
 import type { PageRun, FigureRun } from "./pdf-results";
 import "./pdf-figures.css";
 import {
@@ -330,6 +331,7 @@ type WorkspaceProps = {
   spread?: (page: number) => void;
   check?: boolean;
   leads?: boolean;
+  entryKey?: string;
   prior?: Place;
   remember: (p: Place) => void;
   reading: Brief;
@@ -386,6 +388,7 @@ export default function PdfWorkspace(props: WorkspaceProps) {
 
 function Paper({
   reading: b,
+  entryKey,
   spread,
   prior,
   remember,
@@ -410,7 +413,19 @@ function Paper({
   const [start] = useState(
     () => previous?.area.page ?? (returning ? 1 : continuePage(b, prior)),
   );
-  const [page, show] = useState(start);
+  // Reopen only this visit. A deliberately carried mark has its own, stricter
+  // verification flow, including when the mark has since been withdrawn.
+  const { pane, spot } = useReadingSpot(
+    b,
+    check && writable && !returning ? entryKey : undefined,
+  );
+  const [page, setPage] = useState(spot?.page ?? start);
+  const [resuming, setResuming] = useState(!!spot);
+  const originalPage = resuming ? start : page;
+  function show(n: number) {
+    setResuming(false);
+    setPage(n);
+  }
   const [focus, point] = useState<Focus>();
   const [flow, browse] = useState<PageRun | FigureRun | { gallery: number }>();
   const [returnTo, offerReturn] = useState<FigureRun>();
@@ -424,7 +439,8 @@ function Paper({
       turn: b.id,
       version: source.version_id,
       file: source.source_sha256,
-      page,
+      // A tab hint is not the context for a follow-up question.
+      page: originalPage,
     });
   }, [
     b.id,
@@ -432,7 +448,7 @@ function Paper({
     b.thread_id,
     source.version_id,
     source.source_sha256,
-    page,
+    originalPage,
     remember,
   ]);
   const [active, draw] = useState(false);
@@ -726,6 +742,9 @@ function Paper({
         <PageFrame
           source={source}
           page={page}
+          landing={
+            resuming && spot?.page === page && !focus ? spot.y : undefined
+          }
           pin={marked ? previous.area : undefined}
           pointer={
             manual ? (check ? manual : undefined) : leads ? focus : undefined
@@ -822,7 +841,7 @@ function Paper({
             上问选区已移除或无法核对。可以查看原页，请在研究议题中重新确认。
           </p>
         )}
-        {!returning && start > 1 && page === start && (
+        {!resuming && !returning && start > 1 && page === start && (
           <small className="pv-kicker">接着上次读到的第 {start} 页</small>
         )}
         {check && !view && returnTo && (
@@ -1065,7 +1084,7 @@ function Paper({
           </div>
         )}
       </aside>
-      <div className="pv-filepane">
+      <div className="pv-filepane" ref={pane}>
         <FileLink source={source} />
         {check ? (
           <CheckPaper version={source.version_id}>{frame}</CheckPaper>

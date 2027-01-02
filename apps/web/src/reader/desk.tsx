@@ -2057,6 +2057,7 @@ export default function Reader({
                 leads={!!features.data?.reading_pdf_leads}
                 check={!!features.data?.reading_pdf_check}
                 writable={!!features.data?.reading_pdf_areas}
+                entryKey={nav.key}
                 prior={place}
                 remember={rememberPage}
                 savingQuestion={busy}

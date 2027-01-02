@@ -510,7 +510,8 @@
   .pv-paper .pdf-scroll {
     padding: 5px;
   }
-  .pv-reading:has(.pv-leads) .pv-paper .pdf-scroll {
+  /* At a page edge, keep scrolling the stacked reader over the PDF. */
+  .pv-reading .pv-paper .pdf-scroll {
     overscroll-behavior-y: auto;
   }
   .pv-notebook nav {

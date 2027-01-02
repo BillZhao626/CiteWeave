@@ -144,11 +144,13 @@ export function PageFrame({
   editor,
   pin,
   fitMark,
+  landing,
   pointer,
   returnTo,
 }: {
   returnTo?: React.Ref<() => void>;
   pointer?: { page: number; y: number };
+  landing?: number;
   source: Source;
   page: number;
   go: (n: number) => void;
@@ -177,6 +179,7 @@ export function PageFrame({
           returnTo,
           total: validateSource(source),
           pointer: pin ? undefined : pointer,
+          landing: pin ? undefined : landing,
           zoomArea: fitMark && pin?.page === page ? pin : undefined,
           go,
           queuedPage,

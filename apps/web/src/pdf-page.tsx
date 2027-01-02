@@ -34,6 +34,7 @@ type Props = {
     caption?: "figure" | "table";
     zoomArea?: { left: number; top: number; right: number; bottom: number };
     pointer?: { page: number; y: number };
+    landing?: number;
   };
 };
 
@@ -155,6 +156,10 @@ function PageRender({
     )
       return;
     if (resume.current?.page !== pageIndex) resume.current = undefined;
+    const landing =
+      !aligned.current && !anchor.current && !pointer && !ranges.length
+        ? review?.landing
+        : undefined;
     aligned.current = frameId;
     const position = anchor.current
       ? reviewPosition(
@@ -193,6 +198,14 @@ function PageRender({
         container.top +
         page.height * center.y -
         pane.clientHeight / 2;
+    } else if (page && landing !== undefined) {
+      // Apply to the first verified canvas once, without a citation or a marker.
+      position.top =
+        pane.scrollTop +
+        page.top -
+        container.top +
+        (page.height * landing) / 10000 -
+        pane.clientHeight / 2;
     } else if (review?.caption && anchor.current && pointer) {
       // A caption at the edge leaves room for the plot above or rows below.
       const y =
@@ -207,7 +220,18 @@ function PageRender({
     // In a stacked layout the page can be entirely below the question.
     // Reveal the requested line in that second viewport as well. Keep
     // keyboard focus on the button and leave saved areas and the body alone.
-    if (pointer && !ranges.length && anchor.current) {
+    if (landing !== undefined && canvas.current) {
+      const reader = pane.closest<HTMLElement>(".pv-reading");
+      if (reader && reader.scrollHeight > reader.clientHeight) {
+        const frame = reader.getBoundingClientRect();
+        const rect = canvas.current.getBoundingClientRect();
+        const target = rect.top + (rect.height * landing) / 10000;
+        reader.scrollTo({
+          top: reader.scrollTop + target - frame.top - reader.clientHeight / 2,
+          behavior: "instant",
+        });
+      }
+    } else if (pointer && !ranges.length && anchor.current) {
       const reader = pane.closest<HTMLElement>(".pv-reading");
       if (reader && reader.scrollHeight > reader.clientHeight) {
         const file = pane.closest<HTMLElement>(".pv-filepane");
@@ -227,6 +251,7 @@ function PageRender({
     ranges.length,
     selection,
     review?.caption,
+    review?.landing,
     review?.wide,
     pageIndex,
   ]);
@@ -430,6 +455,11 @@ function PageRender({
           >
             {selection ? "回到适宽" : "按选区缩放"}
           </button>
+        )}
+        {review?.landing !== undefined && ready === frameId && !error && (
+          <small className="pv-kicker pv-continuation">
+            本标签页续读 · 第 {pageIndex + 1} 页
+          </small>
         )}
         {review?.queuedPage && (
           <div className="pv-turn">

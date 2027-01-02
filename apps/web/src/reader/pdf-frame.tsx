@@ -27,6 +27,7 @@ import type { Review } from "./reading-math";
 import "./pdf-frame.css";
 
 import { SavedLocations, SavedPages } from "./saved-locations";
+import { StudyNote } from "./study-note";
 import { fileUrl, selections, retiredLabels } from "./pdf-strips";
 import { ComparePages, startComparison, type Display } from "./pdf-compare";
 
@@ -462,13 +463,22 @@ export function PageStudy({
                 ? { marks, open }
                 : undefined,
               features.data?.reading_pdf_pairs && guide && topic.note ? (
-                <SavedPages
-                  topic={topic}
-                  marks={marks}
-                  activeLink={activeLink}
-                  selected={single ? entry.id : undefined}
-                  open={open}
-                />
+                <>
+                  <SavedPages
+                    topic={topic}
+                    marks={marks}
+                    activeLink={activeLink}
+                    selected={single ? entry.id : undefined}
+                    open={open}
+                  />
+                  {!locked && (
+                    <StudyNote
+                      key={topic.revision_id}
+                      topic={topic}
+                      marks={marks}
+                    />
+                  )}
+                </>
               ) : undefined,
             )
           : children}

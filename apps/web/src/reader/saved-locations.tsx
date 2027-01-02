@@ -6,7 +6,7 @@ type Place = Topic["entries"][number];
 
 // A note records all collected pin IDs at the time it was saved. Display
 // letters can be shared, and a pinned comparison can be any subset.
-function savedIds(topic: Topic) {
+export function savedIds(topic: Topic) {
   const basis = topic.note?.basis;
   if (!Array.isArray(basis) || !basis.length || basis.length > 24) return;
   const then = new Set(basis);

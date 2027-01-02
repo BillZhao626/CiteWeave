@@ -167,3 +167,37 @@
 .rm-math-missing {
   color: var(--cw-warning);
 }
+
+.rm-before,
+.rm-reuse {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+}
+.rm-before {
+  padding: 0 10px 4px;
+  color: var(--cw-muted);
+  overflow-wrap: anywhere;
+}
+.rm-reuse {
+  flex-wrap: wrap;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--cw-warning-soft);
+  color: var(--cw-warning);
+}
+.rm-reuse span {
+  flex: 1 1 140px;
+}
+.rm-reuse[data-confirmed="true"] {
+  background: var(--rd-tint);
+  color: var(--rd-ink);
+}
+
+.rq-notes .rq-draft-status {
+  margin: 0 0 8px;
+  color: var(--cw-warning);
+  font-size: 13px;
+  font-weight: 600;
+}

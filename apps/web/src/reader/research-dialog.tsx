@@ -221,6 +221,18 @@ function Notes({
         ? "依据或比较条件有变化，原判断待复核。"
         : "");
   const [removing, ask] = useState(false);
+  const draftStatus = useRef<HTMLParagraphElement>(null);
+  const returnToDraft = useRef(false);
+  useLayoutEffect(() => {
+    if (!returnToDraft.current) return;
+    returnToDraft.current = false;
+    const status = draftStatus.current;
+    if (!status || !draft) return;
+    // The calculator can be several screens below the note. Bring back the
+    // editor, without opening a mobile keyboard or focusing the submit button.
+    status.focus({ preventScroll: true });
+    status.closest("form")?.scrollIntoView?.({ block: "center" });
+  }, [draft]);
   const plain = t.note && <p className="rq-note">{t.note.text}</p>;
   const notebook = review ? (
     <Suspense fallback={draft ? null : plain}>
@@ -234,6 +246,7 @@ function Notes({
         disabled={busy}
         update={(text) => {
           ask(false);
+          returnToDraft.current = true;
           edit({ text, checked: false });
         }}
       />
@@ -301,6 +314,16 @@ function Notes({
             if (fields.text.trim() && !busy) commit(fields);
           }}
         >
+          {review && draft && !busy && (
+            <p
+              ref={draftStatus}
+              tabIndex={-1}
+              role="status"
+              className="rq-draft-status"
+            >
+              判断草稿 · 尚未保存
+            </p>
+          )}
           {t.pdf_areas && t.note && t.changed && (
             <p className="rq-rebase">保存后，判断将关联当前收录的全部标记。</p>
           )}
@@ -825,7 +848,7 @@ export default function ResearchDialog({
           <span className="rq-status" role="status">
             {busy ? (
               "正在提交…"
-            ) : !error && message ? (
+            ) : !error && message && !(draft && t?.pdf_areas) ? (
               <>
                 <Check size={14} />
                 {message}

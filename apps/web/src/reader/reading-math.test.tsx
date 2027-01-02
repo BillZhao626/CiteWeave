@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import ReadingMath, { trials, type Review } from "./reading-math";
 
@@ -121,8 +127,89 @@ it("can retain an earlier hypothesis or replace only the one explicitly selected
   const v = renderNotes(note);
   fireEvent.click(find("改算"));
   type("试算式", "3% → 6%");
+  expect(find("替换原式").disabled).toBe(true);
+  expect(find("另加一式").disabled).toBe(true);
+  fireEvent.click(find("沿用原假设"));
+  expect(v.update).not.toHaveBeenCalled();
   fireEvent.click(find("替换原式"));
   expect(v.update).toHaveBeenCalledWith(note.replace("4%", "6%"));
   v.set({ disabled: true });
   expect(find("改算").disabled).toBe(true);
+});
+
+it("lets a new condition replace the old one without a second decision", () => {
+  const note = "试算〔A〕 6 mW / 2 Mb/s ｜ 低速";
+  const v = renderNotes(note, ["one"]);
+  v.set({ saved: true });
+  fireEvent.click(find("改算"));
+  type("试算式", "6 mW / 3 Mb/s");
+  expect(screen.getByText("改算前")).toBeTruthy();
+  expect(screen.getByText("2 nJ/bit")).toBeTruthy();
+  expect(find("替换原式").disabled).toBe(true);
+  type("试算假设", "  低速 ");
+  expect(find("替换原式").disabled).toBe(true);
+  type("试算假设", "高速");
+  expect(screen.queryByRole("button", { name: "沿用原假设" })).toBeNull();
+  fireEvent.click(find("另加一式"));
+  expect(v.update).toHaveBeenCalledWith(
+    note + "\n试算〔A〕 6 mW / 3 Mb/s ｜ 高速",
+  );
+});
+it("does not carry a decision through subsequent edits or a closed draft", () => {
+  const v = renderNotes("试算〔A〕 2 W ｜ 满载");
+  fireEvent.click(find("改算"));
+  type("试算式", "3 W");
+  fireEvent.click(find("沿用原假设"));
+  expect(find("替换原式").disabled).toBe(false);
+  fireEvent.click(find("取消沿用"));
+  expect(find("替换原式").disabled).toBe(true);
+  fireEvent.click(find("沿用原假设"));
+  type("试算式", "4 W");
+  type("试算式", "3 W");
+  expect(find("替换原式").disabled).toBe(true);
+  fireEvent.click(find("沿用原假设"));
+  fireEvent.click(find("放弃"));
+  fireEvent.click(find("改算"));
+  type("试算式", "3 W");
+  expect(find("替换原式").disabled).toBe(true);
+  expect(v.update).not.toHaveBeenCalled();
+});
+function selectReference(name: string) {
+  const editor = within(screen.getByRole("group", { name: "编辑试算" }));
+  fireEvent.click(editor.getByRole("button", { name }));
+}
+it("checks a changed source even if the numbers and their result stayed equal", () => {
+  const v = renderNotes("试算〔A〕 24/2 ｜ 同相位");
+  fireEvent.click(find("改算"));
+  selectReference("B · 第 15 页 · v1");
+  expect(screen.getByText(/依据已改/)).toBeTruthy();
+  expect(find("另加一式").disabled).toBe(true);
+  fireEvent.click(find("沿用原假设"));
+  selectReference("A · 第 3 页 · v2");
+  expect(find("替换原式").disabled).toBe(true);
+  type("试算假设", "");
+  fireEvent.click(find("替换原式"));
+  expect(v.update).toHaveBeenCalledWith("试算〔B〕 24/2");
+});
+it("does not add a gate to a condition-only edit, or treat reordering as new evidence", () => {
+  const v = renderNotes("试算〔A B〕 50 mW ｜ 常温");
+  fireEvent.click(find("改算"));
+  selectReference("A · 第 3 页 · v2");
+  selectReference("A · 第 3 页 · v2");
+  expect(screen.queryByRole("button", { name: "沿用原假设" })).toBeNull();
+  type("试算假设", "室温，含外围");
+  fireEvent.click(find("替换原式"));
+  expect(v.update).toHaveBeenCalledWith("试算〔B A〕 50 mW ｜ 室温，含外围");
+});
+it("never lets a confirmation override invalid arithmetic or a missing selection", () => {
+  const v = renderNotes("试算〔A〕 5/1 ｜ 平均");
+  fireEvent.click(find("改算"));
+  type("试算式", "5/0");
+  fireEvent.click(find("沿用原假设"));
+  expect(find("替换原式").disabled).toBe(true);
+  type("试算式", "5/2");
+  selectReference("A · 第 3 页 · v2");
+  fireEvent.click(find("沿用原假设"));
+  expect(find("另加一式").disabled).toBe(true);
+  expect(v.update).not.toHaveBeenCalled();
 });

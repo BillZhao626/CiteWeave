@@ -113,6 +113,9 @@ export default function ReadingMath({
   saved?: boolean;
 }) {
   const [draft, setDraft] = useState<Trial>();
+  // A confirmation belongs to this exact immutable draft. Each edit, even a
+  // change back to a previous value, creates a new one.
+  const [confirmed, confirmUse] = useState<Trial>();
   const [runs, setRuns] = useState<true | RunRecord>();
   const [sheet, setSheet] = useState<true | RecordLine>();
   const [original, replace] = useState<ReturnType<typeof trials>[number]>();
@@ -153,8 +156,27 @@ export default function ReadingMath({
   const revision = lines.join("\n");
   const canReplace = same && revision !== text;
   const tooLong = addition.length > 1800;
+  const formulaChanged =
+    original && draft && original.formula !== draft.formula.trim();
+  const refsChanged =
+    original &&
+    draft &&
+    (original.refs.length !== draft.refs.length ||
+      draft.refs.some((ref) => !original.refs.includes(ref)));
+  const reusing =
+    !!original?.condition &&
+    !!draft &&
+    draft.condition.trim() === original.condition &&
+    (formulaChanged || refsChanged);
+  const needsReview = reusing && confirmed !== draft;
+  const previous =
+    original && formulaChanged ? checkArithmetic(original.formula) : undefined;
   const invalid =
-    !draft?.refs.length || !hit || hit.kind === "invalid" || disabled;
+    needsReview ||
+    !draft?.refs.length ||
+    !hit ||
+    hit.kind === "invalid" ||
+    disabled;
   function save(v: string) {
     if (invalid || v.length > 1800) return;
     update(v);
@@ -311,7 +333,11 @@ export default function ReadingMath({
         </small>
       )}
       {draft ? (
-        <fieldset disabled={disabled} className="rm-math-pad">
+        <fieldset
+          aria-label="编辑试算"
+          disabled={disabled}
+          className="rm-math-pad"
+        >
           <div className="rm-math-top">
             <strong>
               <Calculator size={15} /> 试算
@@ -372,6 +398,12 @@ export default function ReadingMath({
           )}
           {hit && (
             <div role="status">
+              {previous && (
+                <div className="rm-before">
+                  <span>改算前</span>
+                  <strong>{previous.value}</strong>
+                </div>
+              )}
               <Readout result={hit} />
             </div>
           )}
@@ -423,6 +455,26 @@ export default function ReadingMath({
             placeholder="适用条件或假设（可选）"
             onChange={(e) => setDraft({ ...draft, condition: e.target.value })}
           />
+          {reusing && (
+            <div className="rm-reuse" data-confirmed={!needsReview}>
+              <span role="status">
+                {needsReview
+                  ? (formulaChanged && refsChanged
+                      ? "算式和依据"
+                      : formulaChanged
+                        ? "算式"
+                        : "依据") + "已改。请修改上面的假设，或确认仍然适用。"
+                  : "本次沿用原假设。"}
+              </span>
+              <button
+                type="button"
+                aria-pressed={!needsReview}
+                onClick={() => confirmUse(needsReview ? draft : undefined)}
+              >
+                {needsReview ? "沿用原假设" : "取消沿用"}
+              </button>
+            </div>
+          )}
           {tooLong && (
             <span role="status">追加会超过 1800 字，请先精简判断。</span>
           )}

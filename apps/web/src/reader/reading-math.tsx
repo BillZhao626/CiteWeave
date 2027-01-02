@@ -25,7 +25,7 @@ const PairedPanel = lazy(() => import("./paired-panel"));
 
 export type Review = {
   marks: MarkedPage[];
-  open: (pin: string) => void;
+  open: (pin: string, button: HTMLButtonElement) => void;
 };
 
 type Trial = {
@@ -313,7 +313,7 @@ export default function ReadingMath({
                     key={key}
                     type="button"
                     title={description(m)}
-                    onClick={() => open(entry.id)}
+                    onClick={(event) => open(entry.id, event.currentTarget)}
                   >
                     <ExternalLink size={12} />
                     {key} · 第 {m.area.page} 页 · v{m.source.sequence}

@@ -284,15 +284,38 @@ export function PageStudy({
     [shared],
   );
   useEffect(() => session?.release, [session]);
-  const [view, change] = useState<Display>({ mode: "page" });
+  const [view, change] = useState<
+    Display & {
+      origin?: { label: string; revision: string };
+    }
+  >({ mode: "page" });
+  const trigger = useRef<HTMLButtonElement>(null);
+  const origin =
+    view.origin?.revision === topic.revision_id ? view.origin : undefined;
   const single = view.mode === "page";
-  const open = (id: string) => {
-    show(id);
-    change({ mode: "page" });
-  };
   const entry =
     topic.entries.find((e) => e.id === pos) ??
     topic.entries.find((e) => e.id === topic.marker.pin_id)!;
+
+  function open(id: string, button?: HTMLButtonElement, label = "回到算式") {
+    // The same pin can still be showing a different page or scroll position.
+    // Only an explicit visit should realign it. Keep the mounted PDF and zoom.
+    if (single && entry.id === id) returnTo.current?.();
+    else show(id);
+    trigger.current = button ?? null;
+    change({
+      mode: "page",
+      origin: button ? { label, revision: topic.revision_id } : undefined,
+    });
+    // The return button participates in layout only on stacked screens.
+    requestAnimationFrame(() => {
+      const link = back.current;
+      if (!link?.getClientRects().length) return;
+      link.scrollIntoView({ block: "start" });
+      link.focus({ preventScroll: true });
+    });
+  }
+
   const g = entry.material.groups[0];
   const here = topic.marker.pin_id === entry.id;
   const guide = topic.page_navigation;
@@ -373,7 +396,9 @@ export function PageStudy({
                   view.mode === "compare" &&
                   view.ids.includes(mark.entries[0].id)
                 }
-                onClick={() => open(id)}
+                onClick={(event) =>
+                  open(id, event.currentTarget, "回到标记列表")
+                }
               >
                 {(topic.entries.length > 1 || (guide?.issued ?? 0) > 1) && (
                   <i className="pc-letter">{mark.badge}</i>
@@ -442,17 +467,7 @@ export function PageStudy({
                   marks={marks}
                   activeLink={activeLink}
                   selected={single ? entry.id : undefined}
-                  open={(id) => {
-                    if (single && entry.id === id) returnTo.current?.();
-                    else open(id);
-                    // Only stacked layouts move the reader away from the note.
-                    requestAnimationFrame(() => {
-                      const button = back.current;
-                      if (!button?.getClientRects().length) return;
-                      button.scrollIntoView({ block: "start" });
-                      button.focus({ preventScroll: true });
-                    });
-                  }}
+                  open={open}
                 />
               ) : undefined,
             )
@@ -469,12 +484,17 @@ export function PageStudy({
                 ref={back}
                 type="button"
                 className="pv-note-back"
+                data-origin={origin && true}
                 onClick={() => {
-                  activeLink.current?.scrollIntoView({ block: "center" });
-                  activeLink.current?.focus({ preventScroll: true });
+                  const link =
+                    origin && trigger.current?.isConnected
+                      ? trigger.current
+                      : activeLink.current;
+                  link?.scrollIntoView({ block: "center" });
+                  link?.focus({ preventScroll: true });
                 }}
               >
-                回到判断
+                {origin?.label ?? "回到判断"}
               </button>
             </FileLink>
             <ReturnTo

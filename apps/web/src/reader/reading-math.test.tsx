@@ -98,8 +98,9 @@ it("opens only a pin in the basis and never substitutes another position", () =>
   const v = renderNotes("试算〔A B C〕 1/0", ["two"], true);
   expect(screen.getByText(/除数不能为零/)).toBeTruthy();
   expect(screen.getByText(/请复核原先/)).toBeTruthy();
-  fireEvent.click(find("A · 第 3 页 · v2"));
-  expect(v.review.open).toHaveBeenCalledWith("two");
+  const source = find("A · 第 3 页 · v2");
+  fireEvent.click(source);
+  expect(v.review.open).toHaveBeenCalledWith("two", source);
   expect(screen.getByText("B 不在原依据中")).toBeTruthy();
   expect(screen.getByText("C 当前没有此选区")).toBeTruthy();
   fireEvent.click(find("改算"));

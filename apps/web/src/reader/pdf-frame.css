@@ -471,6 +471,7 @@
   }
 }
 @media (max-width: 760px) {
+  .pv-note-back[data-origin],
   .pv-study:has(.pv-note-pages [aria-pressed="true"]) .pv-note-back {
     display: inline-flex;
     flex: none;

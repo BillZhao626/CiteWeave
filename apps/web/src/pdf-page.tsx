@@ -3,6 +3,7 @@ import {
   useState,
   useEffect,
   useLayoutEffect,
+  useImperativeHandle,
   useRef,
 } from "react";
 import { reviewPosition } from "./pdf-position";
@@ -22,6 +23,7 @@ type Props = {
     page: number;
     total: number;
     go: (page: number) => void;
+    returnTo?: React.Ref<() => void>;
     queuedPage?: number;
     layer?: React.ReactNode;
     // A second original may share the screen. Keep both legible without
@@ -337,6 +339,15 @@ function PageRender({
     expectedPages,
   ]);
   const boxes = ranges.filter((b) => b.page_index === pageIndex);
+  function backToMark() {
+    if (review && pageIndex === initial && scroll.current && anchor.current) {
+      scroll.current.scrollTo({
+        ...reviewPosition(scroll.current, anchor.current),
+        behavior: "instant",
+      });
+    } else nav(initial);
+  }
+  useImperativeHandle(review?.returnTo, () => backToMark);
   return (
     <>
       <div className="pdf-toolbar">
@@ -433,23 +444,7 @@ function PageRender({
           </div>
         )}
         {(!review || ranges.length > 0) && (
-          <button
-            className="text-button"
-            onClick={() => {
-              if (
-                review &&
-                pageIndex === initial &&
-                scroll.current &&
-                anchor.current
-              ) {
-                const pane = scroll.current;
-                pane.scrollTo({
-                  ...reviewPosition(pane, anchor.current),
-                  behavior: "instant",
-                });
-              } else nav(initial);
-            }}
-          >
+          <button className="text-button" onClick={backToMark}>
             {review ? "回到标记" : "返回引用页"}
           </button>
         )}

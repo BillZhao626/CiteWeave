@@ -26,7 +26,7 @@ import type { Topic, Change } from "./research-data";
 import type { Review } from "./reading-math";
 import "./pdf-frame.css";
 
-import { SavedLocations } from "./saved-locations";
+import { SavedLocations, SavedPages } from "./saved-locations";
 import { fileUrl, selections, retiredLabels } from "./pdf-strips";
 import { ComparePages, startComparison, type Display } from "./pdf-compare";
 
@@ -145,7 +145,9 @@ export function PageFrame({
   pin,
   fitMark,
   pointer,
+  returnTo,
 }: {
+  returnTo?: React.Ref<() => void>;
   pointer?: { page: number; y: number };
   source: Source;
   page: number;
@@ -172,6 +174,7 @@ export function PageFrame({
         ranges={ranges}
         review={{
           page,
+          returnTo,
           total: validateSource(source),
           pointer: pin ? undefined : pointer,
           zoomArea: fitMark && pin?.page === page ? pin : undefined,
@@ -183,9 +186,16 @@ export function PageFrame({
     </section>
   );
 }
-export function FileLink({ source: s }: { source: Source }) {
+export function FileLink({
+  source: s,
+  children,
+}: {
+  source: Source;
+  children?: React.ReactNode;
+}) {
   return (
     <div className="pv-file">
+      {children}
       <span title={s.filename}>{s.filename}</span>
       <small title={"SHA-256  " + s.source_sha256}>
         v{s.sequence} · {s.source_sha256.slice(0, 8)}
@@ -201,10 +211,12 @@ function ReturnTo({
   source,
   pin,
   fitMark,
+  returnTo,
 }: {
   source: Source;
   pin: Area;
   fitMark: boolean;
+  returnTo: React.Ref<() => void>;
 }) {
   const [page, go] = useState(pin.page);
   return (
@@ -214,6 +226,7 @@ function ReturnTo({
       page={page}
       go={go}
       fitMark={fitMark}
+      returnTo={returnTo}
     />
   );
 }
@@ -242,9 +255,14 @@ export function PageStudy({
   topic: Topic;
   mutate: (cmd: Change) => void;
   locked: boolean;
-  children: React.ReactNode | ((review?: Review) => React.ReactNode);
+  children:
+    | React.ReactNode
+    | ((review?: Review, pagesAtSave?: React.ReactNode) => React.ReactNode);
 }) {
   const [pos, show] = useState(topic.marker.pin_id);
+  const returnTo = useRef<() => void>(null);
+  const activeLink = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
   const features = useRuntimeCapabilities();
   const marks = useMemo(
     () => selections(topic.entries, topic.page_navigation),
@@ -415,6 +433,25 @@ export function PageStudy({
               features.data?.reading_pdf_arithmetic && guide
                 ? { marks, open }
                 : undefined,
+              features.data?.reading_pdf_pairs && guide && topic.note ? (
+                <SavedPages
+                  topic={topic}
+                  marks={marks}
+                  activeLink={activeLink}
+                  selected={single ? entry.id : undefined}
+                  open={(id) => {
+                    if (single && entry.id === id) returnTo.current?.();
+                    else open(id);
+                    // Only stacked layouts move the reader away from the note.
+                    requestAnimationFrame(() => {
+                      const button = back.current;
+                      if (!button?.getClientRects().length) return;
+                      button.scrollIntoView({ block: "start" });
+                      button.focus({ preventScroll: true });
+                    });
+                  }}
+                />
+              ) : undefined,
             )
           : children}
       </aside>
@@ -424,9 +461,22 @@ export function PageStudy({
       >
         {view.mode === "page" ? (
           <div className="pv-filepane">
-            <FileLink source={g.source} />
+            <FileLink source={g.source}>
+              <button
+                ref={back}
+                type="button"
+                className="pv-note-back"
+                onClick={() => {
+                  activeLink.current?.scrollIntoView({ block: "center" });
+                  activeLink.current?.focus({ preventScroll: true });
+                }}
+              >
+                回到判断
+              </button>
+            </FileLink>
             <ReturnTo
               key={entry.id}
+              returnTo={returnTo}
               source={g.source}
               pin={g.area!}
               fitMark={

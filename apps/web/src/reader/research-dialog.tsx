@@ -190,6 +190,7 @@ function actualDraft(t: Topic) {
 }
 function Notes({
   review,
+  pagesAtSave,
   topic: t,
   draft,
   edit,
@@ -198,6 +199,7 @@ function Notes({
   busy,
 }: {
   review?: Review;
+  pagesAtSave?: React.ReactNode;
   topic: Topic;
   draft?: Draft;
   edit: (d?: Draft) => void;
@@ -261,6 +263,7 @@ function Notes({
                   ? "我已核对所选原文"
                   : "待我核对")}
           </span>
+          {pagesAtSave}
           {notebook ?? plain}
           <div className="rq-buttons">
             <button
@@ -1145,9 +1148,10 @@ export default function ResearchDialog({
               mutate={mutate}
               locked={disabled || !!draft}
             >
-              {(review) => (
+              {(review, pagesAtSave) => (
                 <Notes
                   review={review}
+                  pagesAtSave={pagesAtSave}
                   topic={t}
                   draft={draft}
                   edit={edit}

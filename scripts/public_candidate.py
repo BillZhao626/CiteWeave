@@ -214,6 +214,7 @@ PUBLIC_DOCS = {
     "docs/adr/0436-local-paired-readings.md",
     "docs/adr/0437-recheck-a-subset.md",
     "docs/adr/0438-reconcile-runs.md",
+    "docs/adr/0439-note-originals.md",
     "docs/assets/product/packet-rows.png",
     "docs/assets/product/packet-segment.png",
     "docs/assets/product/run-conditions.png",
